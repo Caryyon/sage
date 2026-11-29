@@ -9,7 +9,13 @@
 //!   the question) weigh more, terms that occur in fewer candidate sentences weigh a
 //!   little more, and terms that occur nowhere in the passages (not even in a heading) weigh
 //!   `absent_term_weight` times more: when the thing asked about ("phone number") isn't in
-//!   the passages at all, every sentence's coverage drops and SAGE abstains.
+//!   the passages at all, every sentence's coverage drops and SAGE abstains. The noun that
+//!   names a time or quantity answer right after the wh-word ("What *time* ...", "Which
+//!   *port* ...") counts as covered by a sentence that has such an answer, since answers
+//!   rarely repeat it ("It starts at 02:15"). On the dev split this raised extractive answer
+//!   accuracy from 0.581 to 0.629 with near-miss abstention unchanged (0.7); a grid over the
+//!   numeric parameters below found nothing that held up under 5-fold CV, so they keep their
+//!   defaults (eval/results/tuning-v0.7.md).
 //! - **attribute**: a sentence that matches none of the question's ordinary terms (only
 //!   names/numbers) mentions the right entity but not what was asked about it
 //!   ("When was Kestrel founded?" vs "Maria leads Kestrel."): `× no_attribute_factor`.
@@ -441,7 +447,16 @@ const PERSON_NOUNS: &[&str] = &[
 ];
 
 /// The kind of answer a question asks for, from its first wh-word.
+#[cfg(test)]
 pub(crate) fn answer_type(question: &str) -> Option<AnswerType> {
+    answer_type_and_noun(question).map(|(t, _)| t)
+}
+
+/// The kind of answer a question asks for (from its first wh-word), plus the noun right after
+/// the wh-word that named the type, if one did ("time" in "What time does it start?", "port"
+/// in "Which port does staging use?"). That noun says what kind of answer is wanted, not what
+/// it is about: an answer sentence ("It starts at 02:15") usually doesn't repeat it.
+pub(crate) fn answer_type_and_noun(question: &str) -> Option<(AnswerType, Option<String>)> {
     let toks: Vec<String> = words_with_pos(question)
         .into_iter()
         .map(|(_, w)| w.to_lowercase())
@@ -453,12 +468,12 @@ pub(crate) fn answer_type(question: &str) -> Option<AnswerType> {
         )
     })?;
     match toks[i].as_str() {
-        "who" | "whom" | "whose" => Some(AnswerType::Person),
-        "when" => Some(AnswerType::Time),
-        "where" => Some(AnswerType::Place),
+        "who" | "whom" | "whose" => Some((AnswerType::Person, None)),
+        "when" => Some((AnswerType::Time, None)),
+        "where" => Some((AnswerType::Place, None)),
         "how" => match toks.get(i + 1).map(String::as_str) {
-            Some("soon") => Some(AnswerType::Time),
-            Some(w) if HOW_QUANTITY.contains(&w) => Some(AnswerType::Quantity),
+            Some("soon") => Some((AnswerType::Time, None)),
+            Some(w) if HOW_QUANTITY.contains(&w) => Some((AnswerType::Quantity, None)),
             _ => None,
         },
         _ => {
@@ -468,7 +483,7 @@ pub(crate) fn answer_type(question: &str) -> Option<AnswerType> {
             if matches!(first, Some(&("does" | "did" | "do"))) {
                 return match after.last() {
                     Some(&("cost" | "weigh" | "measure" | "pay" | "charge" | "earn")) => {
-                        Some(AnswerType::Quantity)
+                        Some((AnswerType::Quantity, None))
                     }
                     _ => None,
                 };
@@ -486,16 +501,20 @@ pub(crate) fn answer_type(question: &str) -> Option<AnswerType> {
                 .take(2)
                 .collect();
             let base = |w: &str| stem(w);
-            let any_in =
-                |list: &[&str]| next.iter().any(|w| list.iter().any(|l| base(l) == base(w)));
-            if any_in(TIME_NOUNS) {
-                return Some(AnswerType::Time);
-            } else if any_in(QUANTITY_NOUNS) {
-                return Some(AnswerType::Quantity);
-            } else if any_in(PLACE_NOUNS) {
-                return Some(AnswerType::Place);
-            } else if any_in(PERSON_NOUNS) {
-                return Some(AnswerType::Person);
+            let find_in = |list: &[&str]| {
+                next.iter()
+                    .find(|w| list.iter().any(|l| base(l) == base(w)))
+                    .map(|w| w.to_string())
+            };
+            for (list, t) in [
+                (TIME_NOUNS, AnswerType::Time),
+                (QUANTITY_NOUNS, AnswerType::Quantity),
+                (PLACE_NOUNS, AnswerType::Place),
+                (PERSON_NOUNS, AnswerType::Person),
+            ] {
+                if let Some(noun) = find_in(list) {
+                    return Some((t, Some(noun)));
+                }
             }
             // "What is Maria's phone number?", "What is the deployment port for staging?":
             // a time/quantity noun later on, at the end or before a preposition.
@@ -510,11 +529,13 @@ pub(crate) fn answer_type(question: &str) -> Option<AnswerType> {
                 if !head {
                     return None;
                 }
+                // No noun returned: one found this late is usually the head of a compound
+                // that is itself the attribute asked about ("phone number").
                 let is = |list: &[&str]| list.iter().any(|l| base(l) == base(w));
                 if is(TIME_NOUNS) {
-                    Some(AnswerType::Time)
+                    Some((AnswerType::Time, None))
                 } else if is(QUANTITY_NOUNS) {
-                    Some(AnswerType::Quantity)
+                    Some((AnswerType::Quantity, None))
                 } else {
                     None
                 }
@@ -931,6 +952,21 @@ struct Candidate {
     words: usize,
 }
 
+/// The question's answer type, and the stem of the noun that a sentence with an answer of that
+/// type covers even without repeating it ("time" in "What time ...", "year", "port",
+/// "temperature"). Only for times and quantities, whose cues (dates, clock times, numbers) are
+/// precise; place and person cues are capitalised words, and their nouns are often half of a
+/// compound ("email address", "team lead").
+fn credited_type_noun(question: &str) -> (Option<AnswerType>, Option<String>) {
+    match answer_type_and_noun(question) {
+        Some((t @ (AnswerType::Time | AnswerType::Quantity), noun)) => {
+            (Some(t), noun.map(|w| stem(&w)))
+        }
+        Some((t, _)) => (Some(t), None),
+        None => (None, None),
+    }
+}
+
 /// The best answer sentence(s) from `hits` (best first), or `None` to abstain.
 pub(crate) fn best_answer(
     question: &str,
@@ -942,7 +978,8 @@ pub(crate) fn best_answer(
         return None;
     }
     let query_stems: HashSet<String> = terms.iter().map(|t| t.stem.clone()).collect();
-    let atype = answer_type(question);
+    let (atype, type_noun) = credited_type_noun(question);
+    let is_type_noun = |t: &QueryTerm| type_noun.as_deref() == Some(t.stem.as_str());
 
     let sentences: Vec<Vec<String>> = hits.iter().map(|h| split_sentences(&h.text)).collect();
     let heading_stems: Vec<HashSet<String>> = hits
@@ -1000,16 +1037,18 @@ pub(crate) fn best_answer(
         t.base_weight * (1.0 + 0.5 * idf) * absent_factor
     };
     let total: f32 = terms.iter().map(weight).sum();
-    let has_attributes = terms.iter().any(|t| !t.specific);
+    let is_attribute = |t: &QueryTerm| !t.specific && !is_type_noun(t);
+    let has_attributes = terms.iter().any(is_attribute);
 
     let mut best: Option<(f32, &Candidate)> = None;
     for c in &cands {
+        let has_type = atype.map(|t| has_answer_type(&sentences[c.hit][c.idx], t, &query_stems));
         let matched =
             |t: &QueryTerm| c.stems.contains(&t.stem) || heading_stems[c.hit].contains(&t.stem);
         let covered: f32 = terms
             .iter()
             .map(|t| {
-                if c.stems.contains(&t.stem) {
+                if c.stems.contains(&t.stem) || (is_type_noun(t) && has_type == Some(true)) {
                     weight(t)
                 } else if heading_stems[c.hit].contains(&t.stem) {
                     weight(t) * params.heading_credit
@@ -1019,17 +1058,15 @@ pub(crate) fn best_answer(
             })
             .sum();
         let coverage = covered / total;
-        let attribute_factor = if has_attributes && !terms.iter().any(|t| !t.specific && matched(t))
-        {
-            params.no_attribute_factor
-        } else {
-            1.0
-        };
-        let type_factor = match atype {
-            Some(t) if has_answer_type(&sentences[c.hit][c.idx], t, &query_stems) => {
-                1.0 + params.answer_type_bonus
-            }
-            Some(_) => 1.0 - params.answer_type_penalty,
+        let attribute_factor =
+            if has_attributes && !terms.iter().any(|t| is_attribute(t) && matched(t)) {
+                params.no_attribute_factor
+            } else {
+                1.0
+            };
+        let type_factor = match has_type {
+            Some(true) => 1.0 + params.answer_type_bonus,
+            Some(false) => 1.0 - params.answer_type_penalty,
             None => 1.0,
         };
         let length_factor = if c.words > params.long_sentence_words {
@@ -1097,6 +1134,150 @@ mod tests {
             .collect();
         // port (ordinary), KES (capitalised), 1418 (digits), use (ordinary; "use" is short)
         assert_eq!(specific, vec![1.0, 1.5, 1.5, 1.0]);
+    }
+
+    #[test]
+    fn answer_type_nouns() {
+        let noun = |q: &str| answer_type_and_noun(q).and_then(|(_, n)| n);
+        assert_eq!(
+            noun("What time does the backup start?").as_deref(),
+            Some("time")
+        );
+        assert_eq!(
+            noun("In what year was the bridge built?").as_deref(),
+            Some("year")
+        );
+        assert_eq!(
+            noun("Which port does staging use?").as_deref(),
+            Some("port")
+        );
+        assert_eq!(
+            noun("At what oven temperature is the cake baked?").as_deref(),
+            Some("temperature")
+        );
+        assert_eq!(
+            noun("Which city hosts the summit?").as_deref(),
+            Some("city")
+        );
+        // A type noun found late is the head of a compound attribute: no noun.
+        assert_eq!(
+            answer_type_and_noun("What is Maria Okafor's phone number?"),
+            Some((AnswerType::Quantity, None))
+        );
+        assert_eq!(noun("Who approved the budget?"), None);
+        assert_eq!(noun("How many plots are there?"), None);
+        assert_eq!(noun("What does the fee cover?"), None);
+        assert_eq!(answer_type_and_noun("Why did it fail?"), None);
+
+        // Only time and quantity nouns earn credit.
+        // (as stems, the form query terms are matched in)
+        assert_eq!(
+            credited_type_noun("What time does the job start?"),
+            (Some(AnswerType::Time), Some(stem("time")))
+        );
+        assert_eq!(
+            credited_type_noun("Which port does staging use?"),
+            (Some(AnswerType::Quantity), Some(stem("port")))
+        );
+        assert_eq!(
+            credited_type_noun("Which city hosts the summit?"),
+            (Some(AnswerType::Place), None)
+        );
+        assert_eq!(
+            credited_type_noun("What is the email address of the keeper?"),
+            (Some(AnswerType::Place), None)
+        );
+        assert_eq!(
+            credited_type_noun("Which engineer approved it?"),
+            (Some(AnswerType::Person), None)
+        );
+        assert_eq!(
+            credited_type_noun("What is Maria Okafor's phone number?"),
+            (Some(AnswerType::Quantity), None)
+        );
+    }
+
+    fn hit(text: &str, headings: &[&str]) -> Hit {
+        Hit {
+            chunk_id: 1,
+            source: "/docs/ops.md".into(),
+            title: "Ops Runbook".into(),
+            heading_path: headings.iter().map(|h| h.to_string()).collect(),
+            text: text.into(),
+            context: None,
+            dense_score: None,
+            lexical_score: None,
+            rerank_score: None,
+            score: 1.0,
+            relevance: Confidence::Medium,
+        }
+    }
+
+    #[test]
+    fn a_time_or_quantity_answer_satisfies_the_type_noun() {
+        let p = ExtractiveParams::default();
+        let h = hit(
+            "The settlement job runs every night. It starts at 02:15 UTC and finishes within forty minutes. \
+             Its logs are kept for a week.",
+            &["Jobs", "Settlement job"],
+        );
+        // "time" never occurs in the passage; the clock time answers it.
+        let pick = best_answer(
+            "What time does the nightly settlement job start?",
+            &[&h],
+            &p,
+        )
+        .expect("answers");
+        assert!(pick.text.contains("02:15"), "{}", pick.text);
+        let h = hit(
+            "The oven should be at 180 degrees for the bread. Let it cool on a rack.",
+            &["Bread"],
+        );
+        let pick = best_answer("At what oven temperature is the bread baked?", &[&h], &p)
+            .expect("answers");
+        assert!(pick.text.contains("180 degrees"), "{}", pick.text);
+        // A sentence without a time doesn't get the credit.
+        let h = hit(
+            "The settlement job starts after the import finishes.",
+            &["Jobs"],
+        );
+        let with_time = hit(
+            "The settlement job starts at 02:15 after the import finishes.",
+            &["Jobs"],
+        );
+        let a = best_answer("What time does the settlement job start?", &[&h], &p)
+            .map(|p| p.score)
+            .unwrap_or(0.0);
+        let b = best_answer(
+            "What time does the settlement job start?",
+            &[&with_time],
+            &p,
+        )
+        .unwrap()
+        .score;
+        assert!(b > a * 1.3, "{b} vs {a}");
+    }
+
+    #[test]
+    fn compound_attributes_get_no_type_credit() {
+        // "number" in "phone number" is part of what is asked about: a sentence that merely
+        // has a number must not count as covering it, so the sentence about the person wins.
+        let p = ExtractiveParams {
+            floor: 0.0,
+            ..ExtractiveParams::default()
+        };
+        let h = hit(
+            "Maria Okafor leads the project and chairs the weekly review. The team has nine engineers.",
+            &["Team"],
+        );
+        let pick = best_answer("What is Maria Okafor's phone number?", &[&h], &p).unwrap();
+        assert!(pick.text.starts_with("Maria Okafor"), "{}", pick.text);
+        assert!(best_answer(
+            "What is Maria Okafor's phone number?",
+            &[&h],
+            &ExtractiveParams::default()
+        )
+        .is_none());
     }
 
     #[test]

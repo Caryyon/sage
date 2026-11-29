@@ -58,7 +58,7 @@ use serde_json::{json, Value};
 
 use crate::answer::{self, Answer, AnswerError, AnswerOptions};
 use crate::config::{self, LlmProvider, SageConfig};
-use crate::embed::{self, EmbedError, Embedder};
+use crate::embed::{self, EmbedError, Embedder, Reranker};
 use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
 use crate::knowledge::lexical;
@@ -375,6 +375,21 @@ pub struct LlmStatus {
     pub remote_notice: Option<String>,
 }
 
+/// The cross-encoder search reranks its best candidates with ([`embed::DEFAULT_RERANKER`]).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RerankerStatus {
+    pub id: String,
+    /// Compiled into this binary.
+    pub bundled: bool,
+    /// Bundled or already downloaded (checked without downloading anything).
+    pub available_offline: bool,
+    /// Whether hybrid search uses it: available offline and not turned off
+    /// ([`Sage::with_reranking`]). Lexical-only search never does.
+    pub active: bool,
+    /// One line for people: what search does without it, or what it does.
+    pub note: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Status {
     pub version: &'static str,
@@ -383,6 +398,7 @@ pub struct Status {
     pub store: StoreState,
     /// The store's embedder (or, with no store, the one `learn` would use).
     pub embedder: EmbedderStatus,
+    pub reranker: RerankerStatus,
     pub llm: LlmStatus,
     /// `hdc_store.bin` next to an upgraded `knowledge.bin` (kept as a backup).
     pub legacy_backup: Option<PathBuf>,
@@ -408,6 +424,10 @@ pub struct Sage {
     /// Loaded on first use. `Ok(None)`: nothing learned yet.
     store: OnceLock<Result<Option<Loaded>, StoreError>>,
     embedder: Mutex<Option<Arc<dyn Embedder>>>,
+    /// The reranker, loaded on first hybrid search; `None` inside: not available offline.
+    reranker: OnceLock<Option<Arc<dyn Reranker>>>,
+    /// Rerank hybrid searches when the reranker is available (default true).
+    rerank: bool,
     notice: NoticeSink,
     /// The old-layout warning goes out once, on first use (after the notice sink is set).
     warned_layout: std::sync::atomic::AtomicBool,
@@ -437,6 +457,8 @@ impl Sage {
             config,
             store: OnceLock::new(),
             embedder: Mutex::new(None),
+            reranker: OnceLock::new(),
+            rerank: true,
             notice: Arc::new(|m: &str| eprintln!("{m}")),
             warned_layout: std::sync::atomic::AtomicBool::new(false),
         };
@@ -863,7 +885,11 @@ impl Sage {
         };
         let store = &loaded.store;
         let embedder = if opts.lexical_only || store.is_empty() { None } else { Some(self.embedder(store.embedder_id())?) };
-        let retriever = Retriever::new(store, embedder.as_deref())?;
+        let reranker = if embedder.is_some() { self.reranker() } else { None };
+        let mut retriever = Retriever::new(store, embedder.as_deref())?;
+        if let Some(r) = reranker.as_deref() {
+            retriever = retriever.with_reranker(r);
+        }
         let ro = RetrieveOptions { top_k: opts.limit, ..RetrieveOptions::default() };
         retriever.retrieve(query, &ro).map_err(|e| match e {
             RetrieveError::Embed(error) => embedder_error(store.embedder_id(), error),
@@ -1052,6 +1078,7 @@ impl Sage {
             knowledge_path: self.knowledge_path(),
             store,
             embedder,
+            reranker: self.reranker_status(),
             llm: llm_status(&self.config.llm),
             legacy_backup,
             old_layout: old_layout_dir(&self.home),
@@ -1061,6 +1088,60 @@ impl Sage {
                 .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count())
                 .sum(),
         }
+    }
+
+    // ── reranker ─────────────────────────────────────────────────────────────────────────
+
+    /// Turn reranking of hybrid searches on (the default, when the reranker is available
+    /// offline) or off.
+    pub fn with_reranking(mut self, on: bool) -> Self {
+        self.rerank = on;
+        self
+    }
+
+    /// The reranker, if reranking is on and its model is bundled or downloaded. Never
+    /// downloads. Files that are there but can't be loaded are reported once.
+    fn reranker(&self) -> Option<Arc<dyn Reranker>> {
+        if !self.rerank {
+            return None;
+        }
+        self.reranker
+            .get_or_init(|| match embed::rerank::load_offline(embed::DEFAULT_RERANKER) {
+                None => None,
+                Some(Ok(r)) => Some(Arc::new(r) as Arc<dyn Reranker>),
+                Some(Err(e)) => {
+                    self.notice(&format!("warning: {e}; search ranks without the reranker"));
+                    None
+                }
+            })
+            .clone()
+    }
+
+    /// Download the reranker's model (~39 MB, once) so search uses it from then on. A no-op
+    /// when it is bundled or already downloaded.
+    pub fn fetch_reranker(&self) -> Result<(), AppError> {
+        embed::rerank::download(embed::DEFAULT_RERANKER).map_err(|error| AppError::Embedder {
+            id: embed::DEFAULT_RERANKER.to_string(),
+            error,
+            hint: None,
+        })
+    }
+
+    fn reranker_status(&self) -> RerankerStatus {
+        let id = embed::DEFAULT_RERANKER;
+        let bundled = embed::rerank::is_reranker_bundled(id);
+        let available_offline = embed::rerank::is_available_offline(id);
+        let active = self.rerank && available_offline;
+        let note = if active {
+            format!("reranks the best {} hybrid search candidates", RetrieveOptions::default().rerank_candidates)
+        } else if !self.rerank {
+            "turned off: search ranks by fused dense + lexical scores only".to_string()
+        } else {
+            "not bundled in this build and not downloaded: search ranks by fused dense + lexical scores only \
+             (less accurate)"
+                .to_string()
+        };
+        RerankerStatus { id: id.to_string(), bundled, available_offline, active, note }
     }
 }
 
@@ -1381,3 +1462,35 @@ pub fn snippet(text: &str, query: &str, max_chars: usize) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod reranker_tests {
+    use super::*;
+
+    #[test]
+    fn without_its_model_the_reranker_is_skipped_and_status_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let _home = paths::HomeGuard::new(dir.path().join("data"));
+        let doc = dir.path().join("heron.md");
+        fs::write(&doc, "# Heron Guide\n\n## Staging\n\nStaging listens on port 7311.\n").unwrap();
+        let no_llm = || SageConfig { llm: config::LlmConfig::none(), ..SageConfig::default() };
+        let mut sage = Sage::open().unwrap().with_config(no_llm());
+        let learn = LearnOptions { embedder: Some(embed::HASH_V1.into()), ..LearnOptions::default() };
+        sage.learn(&[doc], &learn).unwrap();
+        let st = sage.status();
+        assert_eq!(st.reranker.id, embed::DEFAULT_RERANKER);
+        assert_eq!(serde_json::to_value(&st).unwrap()["reranker"]["active"], st.reranker.active);
+        if !embed::rerank::is_reranker_bundled(embed::DEFAULT_RERANKER) {
+            // A fresh data dir has no downloaded reranker: search ranks without it, and says so.
+            assert!(!st.reranker.available_offline && !st.reranker.active, "{:?}", st.reranker);
+            assert!(st.reranker.note.contains("not bundled"), "{}", st.reranker.note);
+            let r = sage.search("staging port", &SearchOptions::default()).unwrap();
+            assert!(r.hits[0].text.contains("7311"));
+            assert!(r.hits.iter().all(|h| h.rerank_score.is_none()));
+            assert!(!paths::fastembed_cache_dir().exists(), "nothing was downloaded");
+        }
+        let off = Sage::open().unwrap().with_config(no_llm()).with_reranking(false);
+        let st = off.status();
+        assert!(!st.reranker.active && st.reranker.note.starts_with("turned off"), "{:?}", st.reranker);
+    }
+}

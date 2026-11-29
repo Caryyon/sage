@@ -69,6 +69,9 @@ research = []
 # Compile the default embedder's model files into the binary (no download on first run).
 # On for releases. Needs the files in models/ first: scripts/fetch-models.sh (see models/README.md).
 bundled-models = []
+# Compile the reranker's model files (models/jina-reranker-v1-turbo-en/, see src/embed/rerank.rs)
+# into the binary, so search reranks offline on first run.
+bundled-reranker = []
 embedded-llm = []
 ollama = []
 local-llm = ["llama_cpp"]

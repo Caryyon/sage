@@ -501,6 +501,8 @@ def main():
     ap.add_argument("--learn-arg", action="append", default=[], help="extra arg for 'sage learn' (repeatable)")
     ap.add_argument("--search-arg", action="append", default=[], help="extra arg for 'sage search' (repeatable)")
     ap.add_argument("--ask-arg", action="append", default=[], help="extra arg for 'sage ask', e.g. --ask-arg=--no-llm")
+    ap.add_argument("--config", help="TOML file copied into the sandbox as config.toml (e.g. an [llm] section "
+                                     "choosing the answer engine)")
     ap.add_argument("--only", help="comma-separated categories to run (debugging)")
     ap.add_argument("--limit", type=int, help="run only the first N questions (debugging)")
     ap.add_argument("-v", "--verbose", action="store_true", help="print each question's outcome (suppressed when quiet)")
@@ -516,6 +518,11 @@ def main():
         os.umask(0o077)  # results of sealed runs stay private, like the split itself
     if args.scaled and not args.distractors:
         raise SystemExit("--scaled needs --distractors <dir of .txt>")
+    if args.config:
+        if not os.path.isfile(args.config):
+            raise SystemExit(f"--config: no such file: {args.config}")
+        if under(args.config, os.path.expanduser("~/.sage")):
+            raise SystemExit("--config must not be read from ~/.sage; copy it elsewhere first")
     if args.answers and args.cli == "v06":
         print("note: v0.6 has no 'ask --json'; --answers ignored", file=sys.stderr)
         args.answers = False
@@ -536,6 +543,8 @@ def main():
     corpus = os.path.join(sb, "corpus")
     docs_dst = os.path.join(corpus, "docs")
     shutil.copytree(os.path.join(split_dir, "docs"), docs_dst)
+    if args.config:
+        shutil.copyfile(args.config, os.path.join(sb, "config.toml"))
     print(f"sandbox: {sb}  (HOME=SAGE_HOME, .sage -> .)", file=sys.stderr)
     if dropped:
         print(f"dropped env vars: {', '.join(dropped)}", file=sys.stderr)
@@ -555,6 +564,9 @@ def main():
     meta["started"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     meta["sandbox"] = sb
     meta["model_cache"] = None if args.no_model_cache else os.path.realpath(args.model_cache)
+    if args.config:
+        with open(args.config, encoding="utf-8") as f:
+            meta["config_toml"] = f.read()
     meta["n_questions"] = len(questions)
 
     learn = OrderedDict()
