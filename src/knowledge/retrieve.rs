@@ -1,0 +1,750 @@
+//! Hybrid retrieval: dense + lexical candidates → reciprocal-rank fusion → near-duplicate
+//! suppression → top-k (+ optional neighbour context) → calibrated confidence.
+//!
+//! - **Dense**: brute-force cosine of the query embedding against every stored row (the store's
+//!   contiguous matrix, parallel over rows), top `dense_candidates`.
+//! - **Lexical**: BM25 ([`super::lexical`]), top `lexical_candidates` with a positive score.
+//! - **Fusion**: `score = Σ 1 / (rrf_k + rank)` over the lists a chunk appears in (ranks
+//!   1-based, `rrf_k` = 60). Ties: higher cosine, then higher BM25, then storage order.
+//! - **Near duplicates**: walking the fused list, a candidate is dropped if its stored embedding
+//!   has cosine > 0.97 with an already kept hit, or its token-set Jaccard with one is > 0.85.
+//! - **Confidence**: per hit from [`Calibration`]; overall = the best hit's relevance.
+//!   `Confidence::None` means the caller should abstain.
+//!
+//! Without an embedder (`Retriever::new(&store, None)`) retrieval is lexical-only: no model is
+//! loaded, and confidence rests on query-term coverage.
+//!
+//! Retrieval never modifies the store (it only borrows it): access statistics are recorded only
+//! when a caller explicitly calls [`KnowledgeStore::record_access`].
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::time::Instant;
+
+use rayon::prelude::*;
+use serde::Serialize;
+
+use crate::embed::{EmbedError, Embedder};
+
+use super::calibration::{Calibration, Evidence, Thresholds};
+use super::lexical::{for_each_term, LexicalIndex};
+use super::store::KnowledgeStore;
+use super::types::{Confidence, Hit, RetrievalResult};
+use super::vecmath::{dot, l2_normalize};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RetrieveOptions {
+    /// Hits to return.
+    pub top_k: usize,
+    /// Dense candidates entering fusion.
+    pub dense_candidates: usize,
+    /// Lexical candidates entering fusion.
+    pub lexical_candidates: usize,
+    /// Reciprocal-rank-fusion constant.
+    pub rrf_k: f32,
+    /// Stored-embedding cosine above which a candidate duplicates a kept hit.
+    pub dup_cosine: f32,
+    /// Token-set Jaccard above which a candidate duplicates a kept hit.
+    pub dup_jaccard: f32,
+    /// Neighbouring chunks (each side, same section) joined into `Hit::context`; 0 = none.
+    pub context_window: usize,
+}
+
+impl Default for RetrieveOptions {
+    fn default() -> Self {
+        RetrieveOptions {
+            top_k: 5,
+            dense_candidates: 50,
+            lexical_candidates: 50,
+            rrf_k: 60.0,
+            dup_cosine: 0.97,
+            dup_jaccard: 0.85,
+            context_window: 0,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum RetrieveError {
+    /// The query couldn't be embedded.
+    Embed(EmbedError),
+    /// The embedder isn't the one the store was built with.
+    EmbedderMismatch { store: String, embedder: String },
+    /// The query embedding has the wrong dimensionality.
+    DimMismatch { store: usize, query: usize },
+}
+
+impl fmt::Display for RetrieveError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RetrieveError::Embed(e) => write!(f, "could not embed the query: {e}"),
+            RetrieveError::EmbedderMismatch { store, embedder } => write!(
+                f,
+                "this knowledge store was built with embedder '{store}', but the query embedder is '{embedder}'; \
+                 vectors from different embedders can't be compared. Query with '{store}', use lexical-only \
+                 search, or rebuild the store with `sage reindex --embedder {embedder}`"
+            ),
+            RetrieveError::DimMismatch { store, query } => {
+                write!(f, "query embedding has {query} dimensions but the knowledge store uses {store}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RetrieveError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            RetrieveError::Embed(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<EmbedError> for RetrieveError {
+    fn from(e: EmbedError) -> Self {
+        RetrieveError::Embed(e)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RetrievalMode {
+    Hybrid,
+    LexicalOnly,
+}
+
+/// Everything known about one fused candidate, for tuning [`Calibration`] on the dev eval.
+#[derive(Clone, Debug, Serialize)]
+pub struct CandidateFeatures {
+    pub chunk_id: u64,
+    pub source: String,
+    /// Cosine of the query with the chunk (any chunk, when dense retrieval ran).
+    pub dense_cosine: Option<f32>,
+    /// 1-based rank in the dense candidate list (`None` if outside it).
+    pub dense_rank: Option<usize>,
+    pub bm25: Option<f32>,
+    /// 1-based rank in the lexical candidate list (`None` if outside it).
+    pub bm25_rank: Option<usize>,
+    /// IDF-weighted query-term coverage (`None` if the query has no index terms).
+    pub coverage: Option<f32>,
+    pub fused_score: f32,
+    /// 1-based position in the fused list.
+    pub fused_rank: usize,
+    pub relevance: Confidence,
+    /// The kept hit this candidate was suppressed as a near duplicate of. Candidates after the
+    /// k-th kept hit are not checked (`None`).
+    pub duplicate_of: Option<u64>,
+    /// Whether the candidate is one of the returned hits.
+    pub returned: bool,
+}
+
+/// A retrieval with per-candidate features.
+#[derive(Clone, Debug, Serialize)]
+pub struct RetrievalTrace {
+    pub result: RetrievalResult,
+    pub mode: RetrievalMode,
+    /// The query's unique index terms.
+    pub query_terms: Vec<String>,
+    /// Query terms that occur nowhere in the store.
+    pub unknown_query_terms: Vec<String>,
+    /// All fused candidates, in fused order.
+    pub candidates: Vec<CandidateFeatures>,
+}
+
+/// Retrieval over one borrowed store. Building it indexes the store lexically (in memory).
+pub struct Retriever<'a> {
+    store: &'a KnowledgeStore,
+    embedder: Option<&'a dyn Embedder>,
+    lexical: LexicalIndex,
+    calibration: Calibration,
+}
+
+struct Cand {
+    row: usize,
+    dense_rank: Option<usize>,
+    bm25_rank: Option<usize>,
+    fused: f32,
+}
+
+impl<'a> Retriever<'a> {
+    /// `embedder = None` → lexical-only. With an embedder, it must be the store's embedder.
+    pub fn new(store: &'a KnowledgeStore, embedder: Option<&'a dyn Embedder>) -> Result<Self, RetrieveError> {
+        if let Some(e) = embedder {
+            if e.id() != store.embedder_id() {
+                return Err(RetrieveError::EmbedderMismatch {
+                    store: store.embedder_id().to_string(),
+                    embedder: e.id().to_string(),
+                });
+            }
+            if e.dim() != store.dim() {
+                return Err(RetrieveError::DimMismatch { store: store.dim(), query: e.dim() });
+            }
+        }
+        Ok(Retriever { store, embedder, lexical: LexicalIndex::build(store), calibration: Calibration::default() })
+    }
+
+    pub fn with_calibration(mut self, calibration: Calibration) -> Self {
+        self.calibration = calibration;
+        self
+    }
+
+    pub fn calibration(&self) -> &Calibration {
+        &self.calibration
+    }
+
+    pub fn store(&self) -> &KnowledgeStore {
+        self.store
+    }
+
+    pub fn lexical_index(&self) -> &LexicalIndex {
+        &self.lexical
+    }
+
+    pub fn mode(&self) -> RetrievalMode {
+        if self.embedder.is_some() {
+            RetrievalMode::Hybrid
+        } else {
+            RetrievalMode::LexicalOnly
+        }
+    }
+
+    /// Retrieve the best chunks for `query`.
+    pub fn retrieve(&self, query: &str, opts: &RetrieveOptions) -> Result<RetrievalResult, RetrieveError> {
+        self.retrieve_with_features(query, opts).map(|t| t.result)
+    }
+
+    /// [`Self::retrieve`], also returning every fused candidate's raw features.
+    pub fn retrieve_with_features(&self, query: &str, opts: &RetrieveOptions) -> Result<RetrievalTrace, RetrieveError> {
+        let start = Instant::now();
+        let qemb = match self.embedder {
+            Some(e) if !query.trim().is_empty() => Some(e.embed_query(query)?),
+            _ => None,
+        };
+        self.run(query, qemb.as_deref(), opts, start)
+    }
+
+    /// Retrieve with a query embedding computed by the caller (from the store's embedder's
+    /// `embed_query`), e.g. to batch query embedding. `None` = lexical only.
+    pub fn retrieve_embedded(
+        &self,
+        query: &str,
+        query_embedding: Option<&[f32]>,
+        opts: &RetrieveOptions,
+    ) -> Result<RetrievalTrace, RetrieveError> {
+        self.run(query, query_embedding, opts, Instant::now())
+    }
+
+    fn run(
+        &self,
+        query: &str,
+        qemb: Option<&[f32]>,
+        opts: &RetrieveOptions,
+        start: Instant,
+    ) -> Result<RetrievalTrace, RetrieveError> {
+        let store = self.store;
+        let dim = store.dim();
+        let mode = if qemb.is_some() { RetrievalMode::Hybrid } else { RetrievalMode::LexicalOnly };
+        let qt = self.lexical.query_terms(query);
+        let query_terms: Vec<String> = qt.terms.iter().map(|t| t.term.clone()).collect();
+        let unknown_query_terms: Vec<String> = qt.terms.iter().filter(|t| t.df == 0).map(|t| t.term.clone()).collect();
+        let empty = |start: Instant| RetrievalTrace {
+            result: RetrievalResult {
+                query: query.to_string(),
+                hits: Vec::new(),
+                confidence: Confidence::None,
+                elapsed_ms: start.elapsed().as_millis() as u64,
+            },
+            mode,
+            query_terms: query_terms.clone(),
+            unknown_query_terms: unknown_query_terms.clone(),
+            candidates: Vec::new(),
+        };
+        if query.trim().is_empty() || store.is_empty() || opts.top_k == 0 {
+            return Ok(empty(start));
+        }
+
+        // Dense: cosine with every row.
+        let dense: Option<Vec<f32>> = match qemb {
+            Some(q) => {
+                if q.len() != dim {
+                    return Err(RetrieveError::DimMismatch { store: dim, query: q.len() });
+                }
+                let mut q = q.to_vec();
+                l2_normalize(&mut q);
+                Some(store.embedding_matrix().par_chunks(dim).with_min_len(256).map(|row| dot(row, &q)).collect())
+            }
+            None => None,
+        };
+        let dense_top: Vec<usize> = dense.as_ref().map(|s| top_n(s, opts.dense_candidates)).unwrap_or_default();
+
+        // Lexical.
+        let lex = self.lexical.score(&qt);
+        let lex_top: Vec<usize> = lex.ranked.iter().take(opts.lexical_candidates).map(|&(row, _)| row).collect();
+
+        // Reciprocal-rank fusion.
+        let mut cands: Vec<Cand> = Vec::with_capacity(dense_top.len() + lex_top.len());
+        let mut pos: HashMap<usize, usize> = HashMap::with_capacity(cands.capacity());
+        for (list, is_dense) in [(&dense_top, true), (&lex_top, false)] {
+            for (i, &row) in list.iter().enumerate() {
+                let rank = i + 1;
+                let ci = *pos.entry(row).or_insert_with(|| {
+                    cands.push(Cand { row, dense_rank: None, bm25_rank: None, fused: 0.0 });
+                    cands.len() - 1
+                });
+                let c = &mut cands[ci];
+                if is_dense {
+                    c.dense_rank = Some(rank);
+                } else {
+                    c.bm25_rank = Some(rank);
+                }
+                c.fused += 1.0 / (opts.rrf_k + rank as f32);
+            }
+        }
+        let cos = |row: usize| dense.as_ref().map(|d| d[row]);
+        cands.sort_by(|a, b| {
+            b.fused
+                .total_cmp(&a.fused)
+                .then_with(|| cos(b.row).unwrap_or(0.0).total_cmp(&cos(a.row).unwrap_or(0.0)))
+                .then_with(|| lex.bm25[b.row].total_cmp(&lex.bm25[a.row]))
+                .then_with(|| a.row.cmp(&b.row))
+        });
+
+        // Features and relevance for every candidate.
+        let thresholds: Option<&Thresholds> = self.calibration.dense_for(store.embedder_id());
+        let chunks = store.chunks();
+        let mut features: Vec<CandidateFeatures> = cands
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let ev = Evidence {
+                    dense_cosine: cos(c.row),
+                    dense_rank: c.dense_rank,
+                    bm25: Some(lex.bm25[c.row]),
+                    bm25_rank: c.bm25_rank,
+                    coverage: lex.coverage(c.row),
+                };
+                CandidateFeatures {
+                    chunk_id: chunks[c.row].id,
+                    source: chunks[c.row].source.clone(),
+                    dense_cosine: ev.dense_cosine,
+                    dense_rank: ev.dense_rank,
+                    bm25: ev.bm25,
+                    bm25_rank: ev.bm25_rank,
+                    coverage: ev.coverage,
+                    fused_score: c.fused,
+                    fused_rank: i + 1,
+                    relevance: self.calibration.relevance(thresholds, &ev),
+                    duplicate_of: None,
+                    returned: false,
+                }
+            })
+            .collect();
+
+        // Near-duplicate suppression down to top_k.
+        let mut kept: Vec<(usize, HashSet<String>)> = Vec::new();
+        for (ci, c) in cands.iter().enumerate() {
+            if kept.len() >= opts.top_k {
+                break;
+            }
+            let tokens = token_set(&chunks[c.row].text);
+            let dup_of: Option<u64> = kept
+                .iter()
+                .find(|(k, kt)| {
+                    let kr = cands[*k].row;
+                    dot(store.embedding_row(c.row), store.embedding_row(kr)) > opts.dup_cosine
+                        || jaccard(&tokens, kt) > opts.dup_jaccard
+                })
+                .map(|(k, _)| chunks[cands[*k].row].id);
+            if dup_of.is_some() {
+                features[ci].duplicate_of = dup_of;
+            } else {
+                features[ci].returned = true;
+                kept.push((ci, tokens));
+            }
+        }
+
+        let hits: Vec<Hit> = kept
+            .iter()
+            .map(|(ci, _)| {
+                let c = &cands[*ci];
+                let sc = &chunks[c.row];
+                Hit {
+                    chunk_id: sc.id,
+                    source: sc.source.clone(),
+                    title: store.source_title(&sc.source).unwrap_or_default().to_string(),
+                    heading_path: sc.heading_path.clone(),
+                    text: sc.text.clone(),
+                    context: (opts.context_window > 0).then(|| self.context_for(sc.id, opts.context_window)),
+                    dense_score: cos(c.row),
+                    lexical_score: Some(lex.bm25[c.row]),
+                    rerank_score: None,
+                    score: c.fused,
+                    relevance: features[*ci].relevance,
+                }
+            })
+            .collect();
+        let confidence = hits.iter().map(|h| h.relevance).max().unwrap_or(Confidence::None);
+        Ok(RetrievalTrace {
+            result: RetrievalResult {
+                query: query.to_string(),
+                hits,
+                confidence,
+                elapsed_ms: start.elapsed().as_millis() as u64,
+            },
+            mode,
+            query_terms,
+            unknown_query_terms,
+            candidates: features,
+        })
+    }
+
+    /// The chunk joined with up to `window` neighbours on each side (same section), with the
+    /// chunker's one-sentence overlaps removed.
+    fn context_for(&self, id: u64, window: usize) -> String {
+        let Some(me) = self.store.chunk(id) else { return String::new() };
+        let mut before = Vec::new();
+        let mut cur = id;
+        for _ in 0..window {
+            match self.store.neighbors(cur).prev {
+                Some(p) => {
+                    before.push(p.text.as_str());
+                    cur = p.id;
+                }
+                None => break,
+            }
+        }
+        let mut after = Vec::new();
+        cur = id;
+        for _ in 0..window {
+            match self.store.neighbors(cur).next {
+                Some(n) => {
+                    after.push(n.text.as_str());
+                    cur = n.id;
+                }
+                None => break,
+            }
+        }
+        let mut out = String::new();
+        for t in before.iter().rev().copied().chain(std::iter::once(me.text.as_str())).chain(after) {
+            out = if out.is_empty() { t.to_string() } else { join_overlapping(&out, t) };
+        }
+        out
+    }
+}
+
+/// Indices of the `n` largest scores, best first (ties by index).
+fn top_n(scores: &[f32], n: usize) -> Vec<usize> {
+    let cmp = |a: &usize, b: &usize| scores[*b].total_cmp(&scores[*a]).then(a.cmp(b));
+    let mut idx: Vec<usize> = (0..scores.len()).collect();
+    if n == 0 {
+        return Vec::new();
+    }
+    if idx.len() > n {
+        idx.select_nth_unstable_by(n - 1, cmp);
+        idx.truncate(n);
+    }
+    idx.sort_unstable_by(cmp);
+    idx
+}
+
+fn token_set(text: &str) -> HashSet<String> {
+    let mut s = HashSet::new();
+    for_each_term(text, |t| {
+        if !s.contains(t) {
+            s.insert(t.to_string());
+        }
+    });
+    s
+}
+
+fn jaccard(a: &HashSet<String>, b: &HashSet<String>) -> f32 {
+    if a.is_empty() && b.is_empty() {
+        return 0.0;
+    }
+    let inter = a.iter().filter(|t| b.contains(*t)).count();
+    inter as f32 / (a.len() + b.len() - inter) as f32
+}
+
+/// `a` followed by `b`, dropping the longest prefix of `b` (ending at a word boundary) that `a`
+/// already ends with — the chunker's overlap sentence.
+fn join_overlapping(a: &str, b: &str) -> String {
+    let ends: Vec<usize> = b
+        .char_indices()
+        .filter(|&(_, c)| c.is_whitespace())
+        .map(|(i, _)| i)
+        .chain(std::iter::once(b.len()))
+        .collect();
+    for &k in ends.iter().rev() {
+        if k == 0 || k > a.len() {
+            continue;
+        }
+        let head = &b[..k];
+        if a.ends_with(head) && a[..a.len() - k].chars().next_back().is_none_or(char::is_whitespace) {
+            return format!("{a}{}", &b[k..]);
+        }
+    }
+    format!("{a}\n\n{b}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::knowledge::chunk::chunk_document;
+    use crate::knowledge::testing::{build_store, doc, test_calibration, BowEmbedder, ScriptedEmbedder};
+    use crate::knowledge::types::Chunk;
+
+    fn corpus() -> Vec<crate::knowledge::Document> {
+        vec![
+            doc(
+                "/notes/kestrel.md",
+                "Project Kestrel",
+                &[
+                    (&["Project Kestrel", "Deployment"][..], "Kestrel deploys every Friday at 16:00 UTC. The gateway listens on port 8443/tcp. Rollbacks use the blue-green switch."),
+                    (&["Project Kestrel", "Incidents"][..], "Ticket KST-409 tracked the TLS certificate expiry outage. The fix renewed certificates automatically every sixty days."),
+                ],
+            ),
+            doc("/notes/garden.md", "Elm Hollow Garden Policies", &[(&[][..], "Plots are assigned each March. Watering is allowed before nine in the morning. Compost bins are shared by all members.")]),
+            doc("/notes/recipes.md", "Varga Family Recipes", &[(&[][..], "The goulash simmers for three hours with sweet paprika. Serve the dumplings with sour cream.")]),
+        ]
+    }
+
+    #[test]
+    fn hybrid_retrieval_finds_identifiers_and_reports_confidence() {
+        let emb = BowEmbedder::new(1024);
+        let store = build_store(&emb, &corpus());
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_calibration(test_calibration());
+        assert_eq!(r.mode(), RetrievalMode::Hybrid);
+        let res = r.retrieve("What was ticket KST-409 about?", &RetrieveOptions::default()).unwrap();
+        let top = &res.hits[0];
+        assert!(top.text.contains("KST-409"), "{:?}", top.text);
+        assert_eq!(top.source, "/notes/kestrel.md");
+        assert_eq!(top.title, "Project Kestrel");
+        assert_eq!(top.heading_path, vec!["Project Kestrel", "Incidents"]);
+        assert!(top.dense_score.unwrap() > 0.2 && top.lexical_score.unwrap() > 0.0);
+        assert!(top.relevance >= Confidence::Medium, "{:?}", top.relevance);
+        assert!(res.confidence >= Confidence::Medium);
+        assert!(res.hits.windows(2).all(|w| w[0].score >= w[1].score));
+
+        let res = r.retrieve("which port does the gateway listen on", &RetrieveOptions::default()).unwrap();
+        assert!(res.hits[0].text.contains("8443/tcp"));
+    }
+
+    #[test]
+    fn lexical_only_mode_needs_no_embedder() {
+        let emb = BowEmbedder::new(1024);
+        let store = build_store(&emb, &corpus());
+        let r = Retriever::new(&store, None).unwrap();
+        assert_eq!(r.mode(), RetrievalMode::LexicalOnly);
+        let t = r.retrieve_with_features("port 8443", &RetrieveOptions::default()).unwrap();
+        assert_eq!(t.mode, RetrievalMode::LexicalOnly);
+        let res = &t.result;
+        assert_eq!(res.hits.len(), 1, "only chunks with a matching term");
+        assert!(res.hits[0].text.contains("8443/tcp"));
+        assert_eq!(res.hits[0].dense_score, None);
+        assert!(res.hits[0].lexical_score.unwrap() > 0.0);
+        assert!(res.confidence >= Confidence::Medium, "{:?}", res.confidence);
+        assert_eq!(t.query_terms, vec!["port", "8443"]);
+        assert!(t.unknown_query_terms.is_empty());
+        assert!(t.candidates.iter().all(|c| c.dense_cosine.is_none() && c.dense_rank.is_none()));
+    }
+
+    #[test]
+    fn abstains_on_unrelated_queries() {
+        let emb = BowEmbedder::new(1024);
+        let store = build_store(&emb, &corpus());
+        let hybrid = Retriever::new(&store, Some(&emb)).unwrap().with_calibration(test_calibration());
+        let lexical = Retriever::new(&store, None).unwrap();
+        let t = lexical.retrieve_with_features("What is the capital of Mongolia?", &RetrieveOptions::default()).unwrap();
+        assert_eq!(t.unknown_query_terms, vec!["capital", "mongolia"]);
+        for q in ["How do I replace a bicycle tire tube?", "What is the capital of Mongolia?", "Explain quantum entanglement simply"] {
+            let res = hybrid.retrieve(q, &RetrieveOptions::default()).unwrap();
+            assert_eq!(res.confidence, Confidence::None, "{q}: {:?}", res.hits.first().map(|h| (&h.text, h.dense_score)));
+            assert!(!res.hits.is_empty(), "dense retrieval still returns (low-relevance) hits");
+            assert!(res.hits.iter().all(|h| h.relevance == Confidence::None));
+            let res = lexical.retrieve(q, &RetrieveOptions::default()).unwrap();
+            assert_eq!(res.confidence, Confidence::None, "{q} (lexical)");
+        }
+        // Empty and stopword-only queries.
+        assert!(hybrid.retrieve("   ", &RetrieveOptions::default()).unwrap().hits.is_empty());
+        assert_eq!(lexical.retrieve("what is the", &RetrieveOptions::default()).unwrap().confidence, Confidence::None);
+    }
+
+    #[test]
+    fn embedder_must_match_the_store() {
+        let emb = BowEmbedder::new(64);
+        let store = build_store(&emb, &corpus());
+        let other = BowEmbedder::with_id("test:other", 64);
+        let e = Retriever::new(&store, Some(&other)).err().expect("mismatch must be rejected");
+        let msg = e.to_string();
+        assert!(msg.contains("'test:bow'") && msg.contains("'test:other'"), "{msg}");
+        let wrong_dim = BowEmbedder::new(32);
+        assert!(matches!(Retriever::new(&store, Some(&wrong_dim)), Err(RetrieveError::DimMismatch { store: 64, query: 32 })));
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        assert!(matches!(
+            r.retrieve_embedded("x", Some(&[1.0; 3]), &RetrieveOptions::default()),
+            Err(RetrieveError::DimMismatch { .. })
+        ));
+    }
+
+    /// A 4-dim store with hand-picked vectors: A is the dense #1 but has no query term, B is the
+    /// lexical #1 but dense #3, C is #2 in both, D is dense-only #4.
+    fn fusion_fixture() -> (KnowledgeStore, ScriptedEmbedder) {
+        let mut store = KnowledgeStore::new("test:scripted", 4);
+        let rows: [(&str, &str, [f32; 4]); 4] = [
+            ("/a", "alpha content about something else", [1.0, 0.0, 0.0, 0.0]),
+            ("/b", "zebra quokka sighting zebra quokka", [0.0, 1.0, 0.0, 0.0]),
+            ("/c", "a lone zebra grazing", [0.0, 0.0, 1.0, 0.0]),
+            ("/d", "delta unrelated words", [0.0, 0.0, 0.0, 1.0]),
+        ];
+        for (src, text, v) in rows {
+            let d = doc(src, src, &[(&[][..], text)]);
+            let chunks = vec![Chunk { heading_path: vec![], text: text.into(), embed_text: text.into(), ordinal: 0 }];
+            store.upsert_document(&d, chunks, vec![v.to_vec()]).unwrap();
+        }
+        let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("zebra quokka", vec![0.8, 0.2, 0.5, 0.0]);
+        (store, emb)
+    }
+
+    #[test]
+    fn fusion_is_reciprocal_rank() {
+        let (store, emb) = fusion_fixture();
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        let t = r.retrieve_with_features("zebra quokka", &RetrieveOptions { top_k: 4, ..Default::default() }).unwrap();
+        let order: Vec<&str> = t.candidates.iter().map(|c| c.source.as_str()).collect();
+        assert_eq!(order, vec!["/b", "/c", "/a", "/d"]);
+        let rank = |s: &str| t.candidates.iter().find(|c| c.source == s).unwrap();
+        assert_eq!((rank("/a").dense_rank, rank("/a").bm25_rank), (Some(1), None));
+        assert_eq!((rank("/b").dense_rank, rank("/b").bm25_rank), (Some(3), Some(1)));
+        assert_eq!((rank("/c").dense_rank, rank("/c").bm25_rank), (Some(2), Some(2)));
+        for c in &t.candidates {
+            let expect: f32 = [c.dense_rank, c.bm25_rank].iter().flatten().map(|&r| 1.0 / (60.0 + r as f32)).sum();
+            assert!((c.fused_score - expect).abs() < 1e-7);
+        }
+        // Agreement (#2 in both) beats a single list's #1.
+        assert!(rank("/c").fused_score > rank("/a").fused_score);
+        assert_eq!(t.result.hits.iter().map(|h| h.source.as_str()).collect::<Vec<_>>(), order);
+        assert_eq!(t.candidates.iter().map(|c| c.fused_rank).collect::<Vec<_>>(), vec![1, 2, 3, 4]);
+        // Smaller candidate lists cut what enters fusion.
+        let t = r
+            .retrieve_with_features("zebra quokka", &RetrieveOptions { dense_candidates: 1, lexical_candidates: 1, ..Default::default() })
+            .unwrap();
+        assert_eq!(t.candidates.iter().map(|c| c.source.as_str()).collect::<Vec<_>>(), vec!["/a", "/b"]);
+    }
+
+    #[test]
+    fn near_duplicates_are_suppressed() {
+        let mut store = KnowledgeStore::new("test:scripted", 4);
+        // 15 index terms each, 14 shared: Jaccard 14/16 = 0.875.
+        let text = "The nightly backup job runs at 02:00 UTC and keeps fourteen compressed encrypted copies in the offsite vault.";
+        let near = "The nightly backup job runs at 02:00 UTC and keeps fourteen compressed encrypted copies in the onsite vault.";
+        let rows: [(&str, &str, [f32; 4]); 5] = [
+            ("/orig", text, [1.0, 0.0, 0.0, 0.0]),
+            ("/copy", text, [1.0, 0.0, 0.0, 0.0]),                 // same text, same vector
+            ("/reworded", near, [0.0, 1.0, 0.0, 0.0]),             // near-identical text, orthogonal vector
+            ("/samevec", "backup schedule notes", [0.99, 0.1, 0.0, 0.0]), // cosine 0.995
+            ("/other", "backup restore drills happen quarterly", [0.0, 0.0, 1.0, 0.0]),
+        ];
+        for (src, t, v) in rows {
+            let d = doc(src, src, &[(&[][..], t)]);
+            store
+                .upsert_document(&d, vec![Chunk { heading_path: vec![], text: t.into(), embed_text: t.into(), ordinal: 0 }], vec![v.to_vec()])
+                .unwrap();
+        }
+        let a = token_set(text);
+        let b = token_set(near);
+        let j = jaccard(&a, &b);
+        assert!(j > 0.85, "fixture: jaccard {j}");
+        assert!(jaccard(&a, &token_set("backup restore drills happen quarterly")) < 0.2);
+
+        let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("backup", vec![1.0, 0.0, 0.3, 0.0]);
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        let t = r.retrieve_with_features("backup", &RetrieveOptions { top_k: 5, ..Default::default() }).unwrap();
+        let returned: HashSet<&str> = t.result.hits.iter().map(|h| h.source.as_str()).collect();
+        let kept_dup = if returned.contains("/orig") { "/orig" } else { "/copy" };
+        assert_eq!(returned, [kept_dup, "/other"].into_iter().collect::<HashSet<_>>(), "{returned:?}");
+        let kept_id = store.source(kept_dup).unwrap().chunk_ids[0];
+        for s in ["/orig", "/copy", "/reworded", "/samevec"] {
+            if s == kept_dup {
+                continue;
+            }
+            let c = t.candidates.iter().find(|c| c.source == s).unwrap();
+            assert_eq!((c.returned, c.duplicate_of), (false, Some(kept_id)), "{s}");
+        }
+        // Thresholds are options: with suppression off, all five come back.
+        let all = r
+            .retrieve("backup", &RetrieveOptions { top_k: 5, dup_cosine: 2.0, dup_jaccard: 2.0, ..Default::default() })
+            .unwrap();
+        assert_eq!(all.hits.len(), 5);
+    }
+
+    #[test]
+    fn neighbour_context_joins_without_repeating_overlap() {
+        let emb = BowEmbedder::new(256);
+        let sentences: Vec<String> = (0..30).map(|i| format!("Fact number {i} concerns the lighthouse keeper named Ilona.")).collect();
+        let d = doc("/story.txt", "Story", &[(&[][..], &sentences.join(" "))]);
+        let store = build_store_with_max(&emb, &[d], 64);
+        assert!(store.len() >= 4);
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_calibration(test_calibration());
+        let opts = RetrieveOptions { top_k: 1, context_window: 1, ..Default::default() };
+        let res = r.retrieve("Fact number 14", &opts).unwrap();
+        let hit = &res.hits[0];
+        let ctx = hit.context.as_deref().unwrap();
+        assert!(ctx.contains(&hit.text));
+        let n = store.neighbors(hit.chunk_id);
+        for nb in [n.prev, n.next].into_iter().flatten() {
+            assert!(ctx.contains(&nb.text), "context lacks neighbour {:?}", nb.text);
+        }
+        // Each sentence appears once in the context.
+        for s in &sentences {
+            assert!(ctx.matches(s.as_str()).count() <= 1, "duplicated: {s}");
+        }
+        assert!(r.retrieve("Fact number 14", &RetrieveOptions { top_k: 1, ..Default::default() }).unwrap().hits[0].context.is_none());
+    }
+
+    fn build_store_with_max(emb: &BowEmbedder, docs: &[crate::knowledge::Document], max: usize) -> KnowledgeStore {
+        let mut store = KnowledgeStore::new(emb.id(), emb.dim());
+        for d in docs {
+            let chunks = chunk_document(d, max);
+            let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+            let embs = emb.embed_documents(&texts).unwrap();
+            store.upsert_document(d, chunks, embs).unwrap();
+        }
+        store
+    }
+
+    #[test]
+    fn retrieval_never_touches_access_metadata() {
+        let emb = BowEmbedder::new(256);
+        let store = build_store(&emb, &corpus());
+        let before: Vec<_> = store.chunks().iter().map(|c| c.meta.clone()).collect();
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        for _ in 0..3 {
+            r.retrieve("Kestrel gateway port", &RetrieveOptions::default()).unwrap();
+        }
+        let after: Vec<_> = store.chunks().iter().map(|c| c.meta.clone()).collect();
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn empty_store_and_zero_k() {
+        let emb = BowEmbedder::new(64);
+        let store = KnowledgeStore::new("test:bow", 64);
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        let res = r.retrieve("anything at all", &RetrieveOptions::default()).unwrap();
+        assert!(res.hits.is_empty() && res.confidence == Confidence::None);
+        let store = build_store(&emb, &corpus());
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        assert!(r.retrieve("kestrel", &RetrieveOptions { top_k: 0, ..Default::default() }).unwrap().hits.is_empty());
+    }
+
+    #[test]
+    fn helpers() {
+        assert_eq!(top_n(&[0.1, 0.9, 0.5, 0.9], 3), vec![1, 3, 2]);
+        assert_eq!(top_n(&[0.1, 0.2], 5), vec![1, 0]);
+        assert!(top_n(&[0.1], 0).is_empty());
+        assert_eq!(join_overlapping("One. Two three.", "Two three. Four."), "One. Two three. Four.");
+        assert_eq!(join_overlapping("One.", "Two."), "One.\n\nTwo.");
+        // Overlap must start at a word boundary in `a`.
+        assert_eq!(join_overlapping("Xtwo three.", "two three. Four."), "Xtwo three.\n\ntwo three. Four.");
+    }
+}
