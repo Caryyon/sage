@@ -32,21 +32,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Interactive chat with your local SAGE instance
-    Chat {
-        /// Force Ollama backend (error if not running)
-        #[arg(long, conflicts_with = "embedded")]
-        ollama: bool,
-        /// Force embedded SmolLM2 (skip Ollama auto-detection)
-        #[arg(long, conflicts_with = "ollama")]
-        embedded: bool,
-        /// Ollama model to use
-        #[arg(short, long, default_value = "qwen2.5:14b")]
-        model: String,
-        /// Ollama API URL
-        #[arg(long, default_value = "http://localhost:11434")]
-        ollama_url: String,
-    },
+    /// Chat with what SAGE has learned: cited answers, or an honest "I don't know"
+    Chat(ChatArgs),
     /// Manage local LLM models for bundled generation
     Model {
         #[command(subcommand)]
@@ -425,32 +412,8 @@ fn main() {
     sage::distributed_knowledge::set_record_daily_stats(true);
 
     match cli.command {
-        None | Some(Commands::Chat { .. }) => {
-            let (ollama, embedded, model, ollama_url) = match cli.command {
-                Some(Commands::Chat {
-                    ollama,
-                    embedded,
-                    model,
-                    ollama_url,
-                }) => (ollama, embedded, model, ollama_url),
-                _ => (
-                    false,
-                    false,
-                    "qwen2.5:14b".to_string(),
-                    "http://localhost:11434".to_string(),
-                ),
-            };
-
-            // Determine engine mode: force-ollama, force-embedded, or auto-detect
-            let engine_mode = if ollama {
-                sage::chat_tui::EngineMode::ForceOllama
-            } else if embedded {
-                sage::chat_tui::EngineMode::ForceEmbedded
-            } else {
-                sage::chat_tui::EngineMode::Auto
-            };
-            run_chat(engine_mode, &model, &ollama_url);
-        }
+        None => run_chat(ChatArgs::defaults()),
+        Some(Commands::Chat(args)) => run_chat(args),
         Some(Commands::Dream { show, steps }) => {
             if show {
                 run_dream_show();
@@ -685,11 +648,76 @@ fn main() {
     }
 }
 
-/// Launch the interactive TUI chat with brain visualization.
-fn run_chat(engine_mode: sage::chat_tui::EngineMode, model: &str, ollama_url: &str) {
-    if let Err(e) = sage::chat_tui::run(engine_mode, model, ollama_url) {
-        eprintln!("Chat error: {e}");
+/// `sage chat` options. The LLM flags override `[llm]` in config.toml for this session.
+#[derive(clap::Args)]
+struct ChatArgs {
+    /// Use a local Ollama server for answers ([llm] provider = "ollama")
+    #[arg(long, conflicts_with = "no_llm")]
+    ollama: bool,
+    /// The LLM's model name (overrides [llm] model)
+    #[arg(short, long, value_name = "MODEL")]
+    model: Option<String>,
+    /// The LLM server's base URL (overrides [llm] base_url)
+    #[arg(long, alias = "ollama-url", value_name = "URL")]
+    url: Option<String>,
+    /// No LLM: extractive answers, the best-matching sentence, cited (/nollm toggles)
+    #[arg(long)]
+    no_llm: bool,
+    /// Passages retrieved per question (as `sage ask -k`)
+    #[arg(short = 'k', value_name = "N", default_value_t = 5)]
+    k: usize,
+    /// Line-based chat even on a terminal (automatic when stdin or stdout isn't one)
+    #[arg(long)]
+    plain: bool,
+    /// Retired: the embedded SmolLM2 model is not part of this build (prints how to set up [llm])
+    #[arg(long, hide = true)]
+    embedded: bool,
+}
+
+impl ChatArgs {
+    /// `sage` with no subcommand.
+    fn defaults() -> Self {
+        ChatArgs { ollama: false, model: None, url: None, no_llm: false, k: 5, plain: false, embedded: false }
+    }
+}
+
+/// `sage chat`: retrieval and a grounded, cited answer every turn, through `sage::app::Sage`
+/// (see `sage::chat_tui`). Chat turns are never written into the knowledge store.
+fn run_chat(args: ChatArgs) {
+    use sage::config::LlmProvider;
+    let sage = open_sage();
+    let config_path = sage.home().join("config.toml");
+    if args.embedded {
+        eprintln!(
+            "The embedded SmolLM2 model isn't part of this build of SAGE.\n\
+             To have an LLM write chat answers, set [llm] in {} (provider = \"ollama\" or \"openai-compatible\", \
+             with base_url and model), or run `sage chat --ollama` with Ollama running.\n\
+             Without an LLM, `sage chat` answers extractively: the best-matching sentence, cited.",
+            config_path.display()
+        );
         std::process::exit(1);
+    }
+    let mut config = sage.config().clone();
+    if args.ollama {
+        config.llm.provider = LlmProvider::Ollama;
+    }
+    if args.model.is_some() || args.url.is_some() {
+        if config.llm.provider == LlmProvider::None && !args.no_llm {
+            eprintln!(
+                "note: --model/--url have no effect: [llm] provider = \"none\" in {}. Add --ollama, or set the provider there.",
+                config_path.display()
+            );
+        }
+        if let Some(m) = args.model {
+            config.llm.model = Some(m);
+        }
+        if let Some(u) = args.url {
+            config.llm.base_url = Some(u);
+        }
+    }
+    let opts = sage::chat_tui::ChatOptions { no_llm: args.no_llm, top_k: args.k.max(1), plain: args.plain };
+    if let Err(e) = sage::chat_tui::run(sage.with_config(config), &opts) {
+        fail(e);
     }
 }
 
