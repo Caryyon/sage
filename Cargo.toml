@@ -60,6 +60,9 @@ default = ["embedded-llm"]
 # NCA / reservoir / KAN research code and its binaries (off by default).
 # The default build is the product; see docs/v0.7-learning-design.md "Quarantine".
 research = []
+# Compile the default embedder's model files into the binary (no download on first run).
+# On for releases. Needs the files in models/ first: scripts/fetch-models.sh (see models/README.md).
+bundled-models = []
 embedded-llm = []
 ollama = []
 local-llm = ["llama_cpp"]

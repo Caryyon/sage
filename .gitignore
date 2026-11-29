@@ -59,3 +59,7 @@ sage_snapshots/
 
 # ML model caches (downloaded at runtime)
 .fastembed_cache/
+
+# Model files bundled by `--features bundled-models` (fetched by scripts/fetch-models.sh)
+/models/*
+!/models/README.md
