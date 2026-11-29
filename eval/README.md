@@ -189,14 +189,14 @@ python3 eval/validate_split.py --split-dir eval/dev --distractors ~/.sage/corpus
 
 # 1. Dev, retrieval only (v0.7 build)
 export CARGO_TARGET_DIR=/tmp/sage-build-main
-cargo build --release --bin sage
-python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage
+cargo build --release --bin sage-cli   # the product CLI target; installed as `sage`
+python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage-cli
 
 # 2. Dev with answers (uses whatever engine 'sage ask' picks; --ask-arg=--no-llm for extractive)
-python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage --answers
+python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage-cli --answers
 
 # 3. Scaled: add the ~20 Gutenberg books as distractors and score book-detail questions
-python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage \
+python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage-cli \
     --scaled --distractors ~/.sage/corpus --answers
 
 # 4. v0.6 baseline (installed binary)
@@ -204,7 +204,7 @@ python3 eval/run_eval.py --split-dir eval/dev --sage-bin ~/.sage/bin/sage --cli 
 
 # 5. Sealed test split, milestone runs only (question text is never printed or stored)
 python3 eval/run_eval.py --split-dir ~/sage-eval-sealed/test \
-    --sage-bin $CARGO_TARGET_DIR/release/sage --answers
+    --sage-bin $CARGO_TARGET_DIR/release/sage-cli --answers
 ```
 
 Useful flags: `--out results.json`, `--k 5`, `-v` (per-question lines, dev only),

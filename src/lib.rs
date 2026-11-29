@@ -8,6 +8,8 @@
 #[allow(unused_assignments, dead_code, unused_imports)]
 pub mod chat_tui;
 pub mod answer;
+/// The shared application layer (learn, search, ask, forget, ...) every front end uses.
+pub mod app;
 pub mod config;
 pub mod distributed_knowledge;
 pub mod embed;

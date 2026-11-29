@@ -676,6 +676,33 @@ impl KnowledgeStore {
         n
     }
 
+    /// Set `MemoryMeta::importance` on every chunk of `source` (an explicit user signal such as
+    /// `sage remember` or `learn --important`). Recorded only: v0.7 never ranks by it. Returns
+    /// how many chunks changed.
+    pub fn set_source_importance(&mut self, source: &str, importance: Option<f32>) -> usize {
+        let Some(&si) = self.source_index.get(source) else { return 0 };
+        let mut changed = 0;
+        for id in &self.sources[si].chunk_ids {
+            if let Some(&r) = self.id_index.get(id) {
+                let m = &mut self.chunks[r].meta;
+                if m.importance != importance {
+                    m.importance = importance;
+                    changed += 1;
+                }
+            }
+        }
+        changed
+    }
+
+    /// The highest importance recorded on any chunk of `source` (`None` if none is set).
+    pub fn source_importance(&self, source: &str) -> Option<f32> {
+        let src = self.source(source)?;
+        src.chunk_ids
+            .iter()
+            .filter_map(|id| self.chunk(*id)?.meta.importance)
+            .fold(None, |best: Option<f32>, x| Some(best.map_or(x, |b| b.max(x))))
+    }
+
     /// A copy of this store under a different embedder: same sources, chunk ids, ordinals and
     /// metadata, with `embeddings` (one per chunk, in row order) replacing the old ones. For
     /// `sage reindex`; use [`super::chunk::embed_text_for`] to rebuild each chunk's embed text.
@@ -1221,6 +1248,25 @@ mod tests {
         assert_eq!(s.record_access(&[3, 3, 99], 500), 2);
         let m = &s.chunk(3).unwrap().meta;
         assert_eq!((m.access_count, m.last_accessed), (2, Some(500)));
+    }
+
+    #[test]
+    fn source_importance_is_per_source_and_survives_save() {
+        let mut s = sample_store();
+        assert_eq!(s.source_importance("/a.txt"), None);
+        assert_eq!(s.set_source_importance("/a.txt", Some(0.75)), 3);
+        assert_eq!(s.set_source_importance("/a.txt", Some(0.75)), 0, "no change, nothing counted");
+        assert_eq!(s.set_source_importance("/nope", Some(1.0)), 0);
+        assert_eq!(s.source_importance("/a.txt"), Some(0.75));
+        assert_eq!(s.source_importance("/b.txt"), None, "other sources untouched");
+        assert!(s.chunks().iter().filter(|c| c.source == "/b.txt").all(|c| c.meta.importance.is_none()));
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        s.save(&path).unwrap();
+        let back = KnowledgeStore::open(&path).unwrap();
+        assert_eq!(back.source_importance("/a.txt"), Some(0.75));
+        assert_eq!(back.chunk(0).unwrap().meta.importance, Some(0.75));
     }
 
     #[test]

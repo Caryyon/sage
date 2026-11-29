@@ -1,10 +1,16 @@
 //! Unified SAGE CLI
 //!
 //! Single binary for all SAGE operations:
+//!   sage learn      — learn files and directories (knowledge store)
+//!   sage ask        — answer a question from what was learned, with citations
+//!   sage search     — ranked passages from what was learned
+//!   sage remember / sources / forget / reindex / status
 //!   sage chat       — interactive chat with your local SAGE
 //!   sage node       — manage the decentralized node
 //!   sage version    — print version info
 //!   sage config     — show/edit configuration
+//!
+//! The knowledge commands go through `sage::app::Sage`, shared with the other front ends.
 
 use clap::{Parser, Subcommand};
 use sage::distributed_knowledge::{default_brain_path, KnowledgeStore, NCAKnowledge};
@@ -17,7 +23,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
     name = "sage",
     about = "SAGE — Self-Adaptive General Explorer",
     version = VERSION,
-    long_about = "Decentralized AI that learns, grows, and connects.\n\nGet started:\n  sage chat          Talk to your local SAGE\n  sage node start    Join the network"
+    long_about = "A learning memory: feed it your documents, ask questions, get cited answers (or an honest \"I don't know\").\n\nGet started:\n  sage learn ~/notes -r      Learn your documents\n  sage ask \"question\"        Answer from them, with citations\n  sage search \"terms\"        See the matching passages\n  sage chat                  Talk to your local SAGE\n  sage node start            Join the network"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -76,8 +82,12 @@ enum Commands {
         #[arg(long)]
         quiet: bool,
     },
-    /// Show SAGE system status dashboard
-    Status,
+    /// Show the knowledge store, embedder and answer engine (never downloads anything)
+    Status {
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Export knowledge state to a .sage file
     Export {
         /// Output file path (e.g., my_knowledge.sage)
@@ -97,16 +107,73 @@ enum Commands {
         #[arg(long)]
         merge: bool,
     },
-    /// Search knowledge base (non-interactive)
+    /// Search what SAGE has learned: ranked passages with their source
     Search {
-        /// Query string
+        /// What to look for
         query: String,
-        /// Maximum results to return
-        #[arg(short = 'n', long, default_value_t = 5)]
-        max_results: usize,
+        /// Passages to return
+        #[arg(short = 'n', long = "limit", alias = "max-results", value_name = "N", default_value_t = 5)]
+        limit: usize,
         /// Output as JSON
         #[arg(long)]
         json: bool,
+        /// Keyword (BM25) search only: no embedding model is loaded
+        #[arg(long)]
+        lexical_only: bool,
+    },
+    /// Ask a question: an answer from what SAGE has learned, with citations, or "I don't know"
+    Ask {
+        /// Your question
+        question: String,
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+        /// Never use an LLM: quote the best sentence (extractive answer) or abstain
+        #[arg(long)]
+        no_llm: bool,
+        /// Passages to retrieve and answer from
+        #[arg(short = 'k', value_name = "N", default_value_t = 5)]
+        k: usize,
+        /// Keyword (BM25) retrieval only: no embedding model is loaded
+        #[arg(long)]
+        lexical_only: bool,
+        /// Don't record which passages the answer used
+        #[arg(long)]
+        no_record: bool,
+    },
+    /// Remember a note (stored as its own source, "note:...")
+    Remember {
+        /// The text to remember
+        text: String,
+        /// Mark the note as important
+        #[arg(long)]
+        important: bool,
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// List what SAGE has learned
+    Sources {
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Forget a learned source: a file path, a directory, a title, or a note id ("note:...")
+    Forget {
+        /// What to forget (see `sage sources`)
+        source: String,
+        /// Don't ask for confirmation
+        #[arg(short = 'y', long)]
+        yes: bool,
+    },
+    /// Re-embed everything with another embedder (e.g. to move a v0.6 store to the default)
+    Reindex {
+        /// Embedder to move to (see `sage learn --help` for the ids)
+        #[arg(long, value_name = "ID", default_value = sage::embed::DEFAULT_EMBEDDER)]
+        embedder: String,
+        /// Don't ask for confirmation
+        #[arg(short = 'y', long)]
+        yes: bool,
     },
     /// Manage user feedback and learning statistics
     Feedback {
@@ -129,16 +196,31 @@ enum Commands {
         #[command(subcommand)]
         command: ConsolidationCommands,
     },
-    /// Learn from a text file — feed knowledge into your local SAGE
+    /// Learn files and directories (.md, .txt, .html, .pdf): re-learning an unchanged file is a no-op
     Learn {
-        /// Path to text file to learn from
-        file: String,
-        /// Chunk size in characters (default 500)
-        #[arg(short, long, default_value_t = 500)]
-        chunk_size: usize,
-        /// Use fastembed instead of Ollama for embeddings (384-dim, no Ollama needed)
+        /// Files or directories to learn
+        #[arg(required = true, value_name = "PATHS")]
+        paths: Vec<std::path::PathBuf>,
+        /// Also learn the files in subdirectories
+        #[arg(short = 'r', long)]
+        recursive: bool,
+        /// Embedder for a new knowledge store: fastembed:bge-small-en-v1.5 (default),
+        /// fastembed:all-minilm-l6-v2, ollama:nomic-embed-text, or hash:v1 (no model). An
+        /// existing store keeps its own; `sage reindex` changes it
+        #[arg(long, value_name = "ID")]
+        embedder: Option<String>,
+        /// Mark what is learned as important
         #[arg(long)]
+        important: bool,
+        /// Output a JSON report
+        #[arg(long)]
+        json: bool,
+        /// No longer used (v0.6): the embedder is chosen per knowledge store
+        #[arg(long, hide = true)]
         fastembed: bool,
+        /// No longer used (v0.6): documents are chunked by their headings and the embedder's window
+        #[arg(short = 'c', long, hide = true, value_name = "N")]
+        chunk_size: Option<usize>,
     },
     /// Train the NCA-native language head on a corpus (research build only)
     // Hidden in default builds; running it there prints that the research feature is missing.
@@ -440,8 +522,8 @@ fn main() {
         Some(Commands::Update { quiet }) => {
             run_update(quiet);
         }
-        Some(Commands::Status) => {
-            run_status();
+        Some(Commands::Status { json }) => {
+            run_status(json);
         }
         Some(Commands::Export { file, share }) => {
             if share {
@@ -461,12 +543,23 @@ fn main() {
                 run_import(&file, weight);
             }
         }
-        Some(Commands::Search {
-            query,
-            max_results,
-            json,
-        }) => {
-            run_search(&query, max_results, json);
+        Some(Commands::Search { query, limit, json, lexical_only }) => {
+            run_search(&query, limit, json, lexical_only);
+        }
+        Some(Commands::Ask { question, json, no_llm, k, lexical_only, no_record }) => {
+            run_ask(&question, json, no_llm, k, lexical_only, !no_record);
+        }
+        Some(Commands::Remember { text, important, json }) => {
+            run_remember(&text, important, json);
+        }
+        Some(Commands::Sources { json }) => {
+            run_sources(json);
+        }
+        Some(Commands::Forget { source, yes }) => {
+            run_forget(&source, yes);
+        }
+        Some(Commands::Reindex { embedder, yes }) => {
+            run_reindex(&embedder, yes);
         }
         Some(Commands::Feedback { command }) => match command {
             FeedbackCommands::Stats => {
@@ -482,8 +575,14 @@ fn main() {
         Some(Commands::Prune { threshold, dry_run }) => {
             run_prune(threshold, dry_run);
         }
-        Some(Commands::Learn { file, chunk_size, fastembed }) => {
-            run_learn(&file, chunk_size, fastembed);
+        Some(Commands::Learn { paths, recursive, embedder, important, json, fastembed, chunk_size }) => {
+            if fastembed {
+                eprintln!("note: --fastembed no longer applies: each knowledge store records its embedder (see `sage status`)");
+            }
+            if chunk_size.is_some() {
+                eprintln!("note: --chunk-size no longer applies: documents are chunked by their headings to fit the embedder");
+            }
+            run_learn(&paths, recursive, embedder, important, json);
         }
         Some(Commands::Consolidation { command }) => match command {
             ConsolidationCommands::Train {
@@ -2678,169 +2777,357 @@ fn is_stop_word(word: &str) -> bool {
 // v0.3.0 commands: status, export, import, search
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Show SAGE system status dashboard
-fn run_status() {
-    use sage::distributed_knowledge::encoder::{
-        detect_embedding_status, EmbeddingStatus, EncoderConfig,
-    };
-    use sage::inference::{detect_generation_backend, GenerationBackend};
-    use std::sync::atomic::Ordering;
+// ─── v0.7 knowledge commands (learn, search, ask, remember, sources, forget, reindex, status) ──
+// All of them go through `sage::app::Sage`, the layer chat, MCP and specialists share.
 
-    let home = sage_home();
-    let brain_path = default_brain_path();
-    let text_store_path = brain_path.replace("brain.bin", "text_store.bin");
-    let pid_file = home.join("node.pid");
-    let old_pid_file = home.join("sage.pid");
+/// Print an error and exit with status 1.
+fn fail(e: impl std::fmt::Display) -> ! {
+    eprintln!("error: {e}");
+    std::process::exit(1);
+}
 
-    println!();
-    println!("╔══════════════════════════════════════════════════════════════════╗");
-    println!("║                      SAGE Status Dashboard                        ║");
-    println!("╚══════════════════════════════════════════════════════════════════╝");
-    println!();
+fn open_sage() -> sage::app::Sage {
+    sage::app::Sage::open().unwrap_or_else(|e| fail(e))
+}
 
-    // Version
-    println!("  Version:          v{}", VERSION);
-    println!();
+fn print_json(v: &impl serde::Serialize) {
+    match serde_json::to_string_pretty(v) {
+        Ok(s) => println!("{s}"),
+        Err(e) => fail(format!("could not write JSON: {e}")),
+    }
+}
 
-    // Embedding backend
-    let embed_status = detect_embedding_status(&EncoderConfig::default());
-    let embed_str = match &embed_status {
-        EmbeddingStatus::Fastembed { model, dim } => {
-            format!("FastEmbed bundled ({}, {}-dim) ✓", model, dim)
-        }
-        EmbeddingStatus::Ollama { model } => format!("Ollama ({}) ✓", model),
-        EmbeddingStatus::HashFallback => "Hash fallback (reduced quality) ⚠".to_string(),
-    };
-    println!("  Embedding:        {}", embed_str);
+/// Progress bars only when a person is watching.
+fn stderr_is_terminal() -> bool {
+    use std::io::IsTerminal;
+    std::io::stderr().is_terminal()
+}
 
-    // Generation backend
-    let gen_backend = detect_generation_backend();
-    let gen_str = match &gen_backend {
-        GenerationBackend::Local {
-            model_name,
-            model_size,
-        } => format!("local llama.cpp ({}, {}) ⚡", model_name, model_size),
-        GenerationBackend::Ollama { model } => format!("Ollama ({}) 🔗", model),
-        GenerationBackend::Embedded { model_name } => format!("embedded ({}) 🧠", model_name),
-        GenerationBackend::Offline => "offline (retrieval only) 📚".to_string(),
-    };
-    println!("  Generation:       {}", gen_str);
-    println!();
+/// Ask on the terminal; `false` when stdin isn't interactive (then `--yes` is needed).
+fn confirm(question: &str) -> bool {
+    use std::io::{BufRead, IsTerminal, Write};
+    if !std::io::stdin().is_terminal() {
+        eprintln!("Not confirmed: stdin is not a terminal. Re-run with --yes to go ahead.");
+        return false;
+    }
+    eprint!("{question} [y/N] ");
+    let _ = std::io::stderr().flush();
+    let mut line = String::new();
+    if std::io::stdin().lock().read_line(&mut line).is_err() {
+        return false;
+    }
+    matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes")
+}
 
-    // Load brain for stats
-    let mut knowledge = NCAKnowledge::new();
-    let brain_loaded = if std::path::Path::new(&brain_path).exists() {
-        knowledge.load(&brain_path).is_ok()
+fn format_unix_date(secs: u64) -> String {
+    chrono::DateTime::from_timestamp(secs as i64, 0)
+        .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_else(|| "-".into())
+}
+
+/// `sage learn <paths...>`
+fn run_learn(paths: &[std::path::PathBuf], recursive: bool, embedder: Option<String>, important: bool, json: bool) {
+    use sage::app::{FileOutcome, LearnOptions};
+    let mut sage = open_sage();
+    let opts = LearnOptions { recursive, embedder, important, progress: !json && stderr_is_terminal() };
+    let report = sage.learn(paths, &opts).unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&report);
     } else {
-        false
-    };
-
-    if brain_loaded {
-        // Grid utilization
-        let total_cells = knowledge.grid.width * knowledge.grid.height;
-        let active = knowledge.active_knowledge(0.01);
-        let active_count = active.len();
-        let utilization = (active_count as f64 / total_cells as f64) * 100.0;
-        println!(
-            "  Grid size:        {}×{} ({} channels)",
-            knowledge.grid.width,
-            knowledge.grid.height,
-            knowledge.grid.cells[0][0].len()
-        );
-        println!(
-            "  Grid utilization: {:.2}% ({} / {} cells active)",
-            utilization, active_count, total_cells
-        );
-
-        // Knowledge stats
-        let text_count = knowledge.text_store.len();
-        let unique_positions: std::collections::HashSet<_> =
-            active.iter().map(|a| a.position).collect();
-        println!("  Facts encoded:    {}", text_count);
-        println!("  Unique positions: {}", unique_positions.len());
-
-        // Retrieval stats
-        let stats = knowledge.stats_handle();
-        let total_queries = stats.total_queries.load(Ordering::Relaxed);
-        if total_queries > 0 {
-            let hit_rate = stats.hit_rate() * 100.0;
-            let mean_rel = stats.mean_top_relevance();
+        for f in &report.files {
+            let name = f.title.as_deref().map(|t| format!("{} ({t})", f.path)).unwrap_or_else(|| f.path.clone());
+            match &f.outcome {
+                FileOutcome::Added { chunks } => println!("  added      {name}: {chunks} chunk{}", plural(*chunks)),
+                FileOutcome::Replaced { removed, chunks } => {
+                    println!("  replaced   {name}: {removed} → {chunks} chunk{}", plural(*chunks))
+                }
+                FileOutcome::Unchanged => println!("  unchanged  {name}"),
+                FileOutcome::Skipped { reason } => println!("  skipped    {}: {reason}", f.path),
+                FileOutcome::Failed { reason } => println!("  FAILED     {}: {reason}", f.path),
+            }
+        }
+        if report.ignored > 0 {
             println!(
-                "  Queries (session): {} (hit rate: {:.1}%, mean relevance: {:.3})",
-                total_queries, hit_rate, mean_rel
+                "  ({} other entr{} skipped while walking directories: hidden, unsupported, or subdirectories{})",
+                report.ignored,
+                if report.ignored == 1 { "y" } else { "ies" },
+                if recursive { "" } else { " without -r" }
             );
         }
-        println!();
-
-        // Brain file info
-        let brain_size = std::fs::metadata(&brain_path)
-            .map(|m| format_size(m.len()))
-            .unwrap_or_else(|_| "unknown".to_string());
-        let brain_modified = std::fs::metadata(&brain_path)
-            .ok()
-            .and_then(|m| m.modified().ok())
-            .map(format_time)
-            .unwrap_or_else(|| "unknown".to_string());
-        println!("  Brain file:       {}", brain_path);
-        println!("  Brain size:       {}", brain_size);
-        println!("  Last saved:       {}", brain_modified);
-
-        // Text store info
-        if std::path::Path::new(&text_store_path).exists() {
-            let ts_size = std::fs::metadata(&text_store_path)
-                .map(|m| format_size(m.len()))
-                .unwrap_or_else(|_| "unknown".to_string());
-            println!("  Text store:       {} ({})", text_store_path, ts_size);
-        }
-    } else {
-        println!("  Brain:            Not loaded (no brain.bin found)");
-        println!("  Brain path:       {}", brain_path);
-    }
-    println!();
-
-    // Network status - check both pid files
-    let actual_pid_file = if pid_file.exists() {
-        Some(&pid_file)
-    } else if old_pid_file.exists() {
-        Some(&old_pid_file)
-    } else {
-        None
-    };
-
-    let node_running = if let Some(pf) = actual_pid_file {
-        if let Ok(pid_str) = std::fs::read_to_string(pf) {
-            if let Ok(pid) = pid_str.trim().parse::<u32>() {
-                #[cfg(unix)]
-                {
-                    std::process::Command::new("kill")
-                        .args(["-0", &pid.to_string()])
-                        .stderr(std::process::Stdio::null())
-                        .status()
-                        .map(|s| s.success())
-                        .unwrap_or(false)
-                }
-                #[cfg(not(unix))]
-                {
-                    true
-                }
-            } else {
-                false
+        let mut parts = Vec::new();
+        for (n, what) in [
+            (report.added, "added"),
+            (report.replaced, "replaced"),
+            (report.unchanged, "unchanged"),
+            (report.skipped, "skipped"),
+            (report.failed, "failed"),
+        ] {
+            if n > 0 {
+                parts.push(format!("{n} {what}"));
             }
-        } else {
-            false
         }
-    } else {
-        false
-    };
-
-    if node_running {
-        println!("  Network node:     Running ✓");
-        println!("  Peers:            (check `sage node status` for details)");
-    } else {
-        println!("  Network node:     Not running");
-        println!("                    Run `sage node start` to join the mesh");
+        if parts.is_empty() {
+            parts.push("no files found".into());
+        }
+        println!(
+            "Learned with {}: {}. Knowledge: {} source{}, {} chunk{}.",
+            report.embedder,
+            parts.join(", "),
+            report.store.sources,
+            plural(report.store.sources),
+            report.store.chunks,
+            plural(report.store.chunks)
+        );
     }
-    println!();
+    if report.failed > 0 {
+        std::process::exit(1);
+    }
+}
+
+fn plural(n: usize) -> &'static str {
+    if n == 1 {
+        ""
+    } else {
+        "s"
+    }
+}
+
+/// `sage search "<query>"`
+fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool) {
+    use sage::app::{display_title, search_json, snippet, SearchOptions};
+    use sage::knowledge::Confidence;
+    let sage = open_sage();
+    let result = sage.search(query, &SearchOptions { limit, lexical_only }).unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&search_json(&result));
+        return;
+    }
+    if result.hits.is_empty() {
+        if sage.sources().map(|s| s.is_empty()).unwrap_or(false) {
+            println!("Nothing learned yet. Feed SAGE documents with: sage learn <files>");
+        } else {
+            println!("No passages match \"{query}\".");
+        }
+        return;
+    }
+    if result.confidence == Confidence::None {
+        println!("Nothing I've learned clearly matches \"{query}\". Closest passages:\n");
+    }
+    for (i, h) in result.hits.iter().enumerate() {
+        println!(
+            "{:>2}. {}    [relevance: {}, score {:.4}]",
+            i + 1,
+            display_title(&h.title, &h.heading_path),
+            serde_json::to_value(h.relevance).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
+            h.score
+        );
+        println!("    {}", h.source);
+        println!("    {}", snippet(&h.text, query, 240));
+        println!();
+    }
+}
+
+/// `sage ask "<question>"`
+fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: bool, record_access: bool) {
+    use sage::app::{ask_json, display_title, AskOptions};
+    let sage = open_sage();
+    let opts = AskOptions { no_llm, top_k: k, lexical_only, record_access };
+    let (answer, retrieval) = sage.ask(question, &opts).unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&ask_json(question, &answer, &retrieval));
+        return;
+    }
+    println!("{}", answer.text);
+    if answer.is_abstained() {
+        return;
+    }
+    if answer.uncited {
+        println!("\n(This answer cites none of the passages it was given; treat it with caution.)");
+    }
+    if !answer.citations.is_empty() {
+        println!("\nSources:");
+        for c in &answer.citations {
+            println!("  [{}] {} — {}", c.n, display_title(&c.title, &c.heading_path), c.source);
+        }
+    }
+}
+
+/// `sage remember "<text>"`
+fn run_remember(text: &str, important: bool, json: bool) {
+    let mut sage = open_sage();
+    let r = sage.remember(text, important).unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&r);
+    } else if r.outcome == "unchanged" {
+        println!("Already remembered as {} ({}).", r.source, r.title);
+    } else {
+        println!("Remembered as {} ({}){}.", r.source, r.title, if important { ", marked important" } else { "" });
+    }
+}
+
+/// `sage sources`
+fn run_sources(json: bool) {
+    let sage = open_sage();
+    let sources = sage.sources().unwrap_or_else(|e| fail(e));
+    if json {
+        let embedder = sage.embedder_id().ok().flatten().map(str::to_string);
+        print_json(&serde_json::json!({ "embedder": embedder, "sources": sources }));
+        return;
+    }
+    if sources.is_empty() {
+        println!("Nothing learned yet. Feed SAGE documents with: sage learn <files>");
+        return;
+    }
+    for s in &sources {
+        println!("{}", s.title);
+        println!(
+            "    {}  ({}, {} chunk{}, learned {})",
+            s.source,
+            s.format,
+            s.chunks,
+            plural(s.chunks),
+            format_unix_date(s.learned_at)
+        );
+    }
+    let chunks: usize = sources.iter().map(|s| s.chunks).sum();
+    println!("\n{} source{}, {} chunk{}.", sources.len(), plural(sources.len()), chunks, plural(chunks));
+}
+
+/// `sage forget <source>`
+fn run_forget(arg: &str, yes: bool) {
+    let mut sage = open_sage();
+    let targets = sage.resolve_sources(arg).unwrap_or_else(|e| fail(e));
+    if !yes {
+        let chunks: usize = targets.iter().map(|t| t.chunks).sum();
+        eprintln!("This forgets {} chunk{} from:", chunks, plural(chunks));
+        for t in &targets {
+            eprintln!("  {} ({})", t.source, t.title);
+        }
+        if !confirm("Forget?") {
+            eprintln!("Nothing was forgotten.");
+            std::process::exit(1);
+        }
+    }
+    let r = sage.forget(arg).unwrap_or_else(|e| fail(e));
+    for (source, n) in &r.sources {
+        println!("Forgot {source} ({n} chunk{}).", plural(*n));
+    }
+}
+
+/// `sage reindex [--embedder ID]`
+fn run_reindex(target: &str, yes: bool) {
+    use sage::app::ReindexOptions;
+    let mut sage = open_sage();
+    let store = sage.store().unwrap_or_else(|e| fail(e));
+    let Some(store) = store else { fail(sage::app::AppError::NothingLearned) };
+    if store.embedder_id() == target {
+        println!("The knowledge store already uses {target}; nothing to do.");
+        return;
+    }
+    if !yes {
+        let info = sage::embed::available_embedders().into_iter().find(|i| i.id == target);
+        let download = info
+            .filter(|i| i.approx_download_mb > 0 && !sage::embed::is_model_available_offline(target))
+            .map(|i| format!(" (first downloads ~{} MB)", i.approx_download_mb))
+            .unwrap_or_default();
+        eprintln!(
+            "Re-embed {} chunk{} from {} with {target}{download}?",
+            store.len(),
+            plural(store.len()),
+            store.embedder_id()
+        );
+        if !confirm("Continue?") {
+            eprintln!("Nothing was changed.");
+            std::process::exit(1);
+        }
+    }
+    let r = sage
+        .reindex(target, &ReindexOptions { progress: stderr_is_terminal() })
+        .unwrap_or_else(|e| fail(e));
+    println!("Re-embedded {} chunk{} with {} (was {}).", r.chunks, plural(r.chunks), r.to, r.from);
+    if r.over_window > 0 {
+        println!(
+            "note: {} chunk{} longer than {}'s window and only partly embedded; re-learn their files to re-chunk them.",
+            r.over_window,
+            if r.over_window == 1 { " is" } else { "s are" },
+            r.to
+        );
+    }
+}
+
+/// `sage status`
+fn run_status(json: bool) {
+    use sage::app::StoreState;
+    let sage = open_sage();
+    let st = sage.status();
+    if json {
+        print_json(&st);
+        return;
+    }
+    println!("SAGE v{}", st.version);
+    println!("  Data directory:   {}", st.home.display());
+    match &st.store {
+        StoreState::Empty => {
+            println!("  Knowledge:        nothing learned yet (sage learn <files>)");
+        }
+        StoreState::Ready { stats, file_bytes } => {
+            println!("  Knowledge:        {} ({})", st.knowledge_path.display(), format_size(*file_bytes));
+            println!(
+                "                    {} source{}, {} chunk{}; updated {}",
+                stats.sources,
+                plural(stats.sources),
+                stats.chunks,
+                plural(stats.chunks),
+                format_unix_date(stats.updated_at)
+            );
+        }
+        StoreState::Legacy { stats, legacy_path, entries } => {
+            println!("  Knowledge:        v0.6 store {} ({} memories, read in place)", legacy_path.display(), entries);
+            println!(
+                "                    {} source{}; upgraded to {} on the next learn, remember or forget",
+                stats.sources,
+                plural(stats.sources),
+                st.knowledge_path.display()
+            );
+        }
+        StoreState::Error { message } => {
+            println!("  Knowledge:        ERROR: {message}");
+        }
+    }
+    let e = &st.embedder;
+    if !e.id.is_empty() {
+        let label = if matches!(st.store, StoreState::Empty) { "  Embedder (new):   " } else { "  Embedder:         " };
+        println!(
+            "{label}{}{} — {}",
+            e.id,
+            e.dim.map(|d| format!(" ({d}-dim)")).unwrap_or_default(),
+            if e.available_offline {
+                "available offline"
+            } else if e.id.starts_with("ollama:") {
+                "NOT available: Ollama isn't serving it"
+            } else {
+                "not downloaded yet (downloads on first use; `sage search --lexical-only` works without it)"
+            }
+        );
+    }
+    println!("  Answers:          {}", st.llm.description);
+    if let Some(n) = &st.llm.remote_notice {
+        println!("                    {n}");
+    }
+    if let Some(p) = &st.legacy_backup {
+        println!("  v0.6 backup:      {} (kept after the upgrade; safe to delete)", p.display());
+    }
+    if st.pending_access_records > 0 {
+        println!(
+            "  Usage records:    {} answer{} waiting to be folded into the store on the next write",
+            st.pending_access_records,
+            plural(st.pending_access_records)
+        );
+    }
+    if let Some(dir) = &st.old_layout {
+        println!("  WARNING:          v0.6 data in {} is not being used:", dir.display());
+        println!("{}", sage::app::old_layout_warning(dir, &st.home));
+    }
 }
 
 /// Export knowledge state to a .sage file
@@ -3075,155 +3362,6 @@ fn run_import(file: &str, weight: f64) {
     println!("   Saved to: {}", brain_path);
 }
 
-/// Search knowledge base non-interactively
-fn run_search(query: &str, max_results: usize, json_output: bool) {
-    use sage::hdc::{HdcStore, default_hdc_path};
-    use sage::distributed_knowledge::embedder;
-
-    let brain_path = default_brain_path();
-
-    // Collect results from both stores: NCA brain + HDC store
-    // NCA brain: pattern-based retrieval (from chat history, dreams)
-    // HDC store: document-based retrieval (from `sage learn`)
-    let mut nca_results: Vec<_> = Vec::new();
-    let mut hdc_results: Vec<(f32, String)> = Vec::new();
-
-    // --- NCA Brain ---
-    if std::path::Path::new(&brain_path).exists() {
-        let mut knowledge = NCAKnowledge::new();
-        if let Ok(()) = knowledge.load(&brain_path) {
-            nca_results = knowledge.query(query, max_results);
-        }
-    }
-
-    // --- HDC Store ---
-    let hdc_path = default_hdc_path();
-    if std::path::Path::new(&hdc_path).exists() {
-        if let Ok(hdc) = HdcStore::load(std::path::Path::new(&hdc_path)) {
-            // Try to get an embedding for the query
-            
-            if let Some(query_emb) = embedder::embed_text(query) {
-                if hdc.dim == query_emb.len() {
-                    let results = hdc.query(&query_emb, max_results);
-                    for (rel, text) in results {
-                        if rel > 0.15 {
-                            hdc_results.push((rel, text.to_string()));
-                        }
-                    }
-                } else if hdc.dim == 768 {
-                    // HDC store uses Ollama embeddings (768-dim)
-                    if let Some(ollama_emb) = sage::distributed_knowledge::encoder::get_ollama_embedding_f32(query, &sage::distributed_knowledge::encoder::EncoderConfig::default()) {
-                        let results = hdc.query(&ollama_emb, max_results);
-                        for (rel, text) in results {
-                            if rel > 0.15 {
-                                hdc_results.push((rel, text.to_string()));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Check if we have any results
-    if nca_results.iter().all(|r| r.text.is_none()) && hdc_results.is_empty() {
-        if !std::path::Path::new(&brain_path).exists() && !std::path::Path::new(&hdc_path).exists() {
-            if json_output {
-                println!("{{\"error\": \"No brain found\", \"results\": []}}");
-            } else {
-                eprintln!("No brain found. Run `sage learn <file>` to feed it documents, or `sage chat` to talk.");
-            }
-        } else if json_output {
-            println!("{{\"query\": \"{}\", \"results\": [], \"total\": 0}}", query);
-        } else {
-            println!("No results found for: {}", query);
-        }
-        std::process::exit(1);
-    }
-
-    // Merge results: combine NCA + HDC, sort by relevance
-    struct SearchResult {
-        text: String,
-        relevance: f32,
-        source: String,
-    }
-
-    let mut merged: Vec<SearchResult> = Vec::new();
-
-    // NCA results
-    for r in &nca_results {
-        if let Some(ref text) = r.text {
-            merged.push(SearchResult {
-                text: text.clone(),
-                relevance: r.relevance as f32,
-                source: "brain".to_string(),
-            });
-        }
-    }
-
-    // HDC results
-    for (rel, text) in &hdc_results {
-        // Avoid duplicates: skip if text already in merged
-        if !merged.iter().any(|m| m.text == *text) {
-            merged.push(SearchResult {
-                text: text.clone(),
-                relevance: *rel,
-                source: "learned".to_string(),
-            });
-        }
-    }
-
-    // Sort by relevance descending
-    merged.sort_by(|a, b| b.relevance.partial_cmp(&a.relevance).unwrap_or(std::cmp::Ordering::Equal));
-    // Show results from both sources. Guarantee HDC (learned) results visibility
-    // even when NCA (brain) results have higher relevance, since the user
-    // explicitly fed documents via `sage learn`.
-    if !hdc_results.is_empty() {
-        // Keep at least as many HDC results as NCA results, up to max_results each
-        merged.truncate(max_results * 2);
-    } else {
-        merged.truncate(max_results);
-    }
-
-    if merged.is_empty() {
-        if json_output {
-            println!("{{\"query\": \"{}\", \"results\": [], \"total\": 0}}", query);
-        } else {
-            println!("No results found for: {}", query);
-        }
-        std::process::exit(1);
-    }
-
-    if json_output {
-        let json_results: Vec<serde_json::Value> = merged.iter().map(|r| {
-            serde_json::json!({
-                "text": r.text,
-                "relevance": r.relevance,
-                "source": r.source,
-            })
-        }).collect();
-
-        let output = serde_json::json!({
-            "query": query,
-            "results": json_results,
-            "total": json_results.len()
-        });
-
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&output).unwrap_or_else(|_| "{}".to_string())
-        );
-    } else {
-        println!("Query: {}", query);
-        println!("Found {} result(s):\n", merged.len());
-
-        for (i, r) in merged.iter().enumerate() {
-            let preview: String = r.text.chars().take(200).collect();
-            println!("{}. [relevance: {:.3}] ({}) {}", i + 1, r.relevance, r.source, preview);
-        }
-    }
-}
-
 // ─── Helper functions ────────────────────────────────────────────────────────
 
 /// Format file size in human-readable form
@@ -3236,30 +3374,6 @@ fn format_size(bytes: u64) -> String {
         format!("{:.2} KB", bytes as f64 / 1024.0)
     } else {
         format!("{} bytes", bytes)
-    }
-}
-
-/// Format system time as human-readable string
-fn format_time(time: std::time::SystemTime) -> String {
-    match time.duration_since(std::time::UNIX_EPOCH) {
-        Ok(duration) => {
-            let secs = duration.as_secs();
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            let age_secs = now.saturating_sub(secs);
-            if age_secs < 60 {
-                "just now".to_string()
-            } else if age_secs < 3600 {
-                format!("{} min ago", age_secs / 60)
-            } else if age_secs < 86400 {
-                format!("{} hours ago", age_secs / 3600)
-            } else {
-                format!("{} days ago", age_secs / 86400)
-            }
-        }
-        Err(_) => "unknown".to_string(),
     }
 }
 
@@ -3849,204 +3963,6 @@ fn run_train_language_head(
             std::process::exit(1);
         }
     }
-}
-
-/// `sage learn <file>` — feed a text file into the HDC knowledge store.
-fn run_learn(file: &str, chunk_size: usize, use_fastembed: bool) {
-    use sage::hdc::{HdcStore, default_hdc_path};
-
-    // Read the file
-    let content = match std::fs::read_to_string(file) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("❌ Could not read {}: {}", file, e);
-            std::process::exit(1);
-        }
-    };
-
-    if content.is_empty() {
-        eprintln!("❌ File is empty: {}", file);
-        std::process::exit(1);
-    }
-
-    // Chunk the text
-    let chunks: Vec<String> = content
-        .split(". ")
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .chunks(chunk_size / 10) // roughly chunk_size chars per chunk
-        .map(|chunk| chunk.join(". "))
-        .filter(|c| c.len() >= 20) // skip tiny chunks
-        .collect();
-
-    if chunks.is_empty() {
-        eprintln!("❌ No chunks could be extracted from the file (minimum 20 chars per chunk).");
-        std::process::exit(1);
-    }
-
-    println!("📖 Learning from {} ({} chars, {} chunks)", file, content.len(), chunks.len());
-
-    // Load the existing HDC store, or start a new one if there is none. A store that
-    // exists but can't be read aborts: saving would replace it with only this file.
-    let hdc_path_str = default_hdc_path();
-    let hdc_path = std::path::Path::new(&hdc_path_str);
-    let had_store = matches!(hdc_path.try_exists(), Ok(true));
-    let mut hdc = match HdcStore::load_or_new(hdc_path, 768) {
-        Ok(h) if had_store => {
-            println!("   Loaded existing brain: {} entries", h.len());
-            h
-        }
-        Ok(h) => {
-            println!("   No existing brain, starting fresh");
-            h
-        }
-        Err(e) => {
-            eprintln!("❌ {}", e);
-            eprintln!("   Nothing was learned and the store was not modified.");
-            eprintln!(
-                "   If the file is damaged, move it aside (or restore a backup) and run `sage learn` again: {}",
-                hdc_path.display()
-            );
-            std::process::exit(1);
-        }
-    };
-
-    // Get embeddings for each chunk
-    // Try Ollama first (768-dim nomic-embed-text), unless --fastembed flag
-    let mut inserted = 0;
-    let mut skipped = 0;
-
-    if use_fastembed {
-        // Use fastembed (384-dim) — no Ollama needed
-        // If the existing store is 768-dim, we can't mix dimensions
-        if hdc.dim == 768 && !hdc.entries.is_empty() {
-            eprintln!("❌ Existing HDC store uses 768-dim embeddings (Ollama).");
-            eprintln!("   Cannot mix with 384-dim fastembed embeddings.");
-            eprintln!("   Options:");
-            eprintln!("     1. Use Ollama (default): sage learn {}", file);
-            eprintln!("     2. Move the store aside and start fresh: {}", hdc_path.display());
-            std::process::exit(1);
-        }
-        // Use the embedded fastembed encoder
-        let embedder = sage::inference::embeddings::EmbeddingEngine::new();
-        if hdc.entries.is_empty() {
-            hdc = HdcStore::new(384);
-        }
-        for (i, chunk) in chunks.iter().enumerate() {
-            match embedder.embed(chunk) {
-                Ok(emb_vec) => {
-                    let emb: Vec<f32> = emb_vec.iter().map(|v: &f64| *v as f32).collect();
-                    if hdc.insert_dedup(&emb, chunk, 0.8, 0.95) {
-                        inserted += 1;
-                    } else {
-                        if let Some((cos, existing)) = hdc.find_most_similar(&emb) {
-                            eprintln!("   ⚠️  Skipped (similarity {:.3} to existing entry): {:.60}...", cos, existing);
-                        }
-                        skipped += 1;
-                    }
-                }
-                Err(e) => {
-                    eprintln!("⚠️  Embedding failed for chunk {}: {}", i, e);
-                    skipped += 1;
-                }
-            }
-            if (i + 1) % 50 == 0 {
-                println!("   Processed {}/{} chunks ({} inserted, {} skipped)", i + 1, chunks.len(), inserted, skipped);
-            }
-        }
-    } else {
-        // Use Ollama nomic-embed-text (768-dim)
-        let ollama_url = std::env::var("OLLAMA_URL").unwrap_or_else(|_| "http://localhost:11434".to_string());
-        let client = reqwest::blocking::Client::builder()
-            .timeout(std::time::Duration::from_secs(30))
-            .build()
-            .unwrap_or_else(|_| reqwest::blocking::Client::new());
-
-        // Check if Ollama is running
-        let health_check = client.get(format!("{}/api/tags", ollama_url)).send();
-        match health_check {
-            Ok(resp) if resp.status().is_success() => {}
-            _ => {
-                eprintln!("❌ Ollama is not running at {}", ollama_url);
-                eprintln!("   Start it with: ollama serve");
-                eprintln!("   Or use fastembed: sage learn {} --fastembed", file);
-                std::process::exit(1);
-            }
-        }
-
-        if hdc.entries.is_empty() {
-            hdc = HdcStore::new(768);
-        }
-
-        // Check dimension compatibility
-        if !hdc.entries.is_empty() && hdc.dim != 768 {
-            eprintln!("❌ Existing HDC store uses {}-dim embeddings, but Ollama produces 768-dim.", hdc.dim);
-            eprintln!("   The store was created with --fastembed (384-dim).");
-            eprintln!("   Options:");
-            eprintln!("     1. Use --fastembed: sage learn {} --fastembed", file);
-            eprintln!("     2. Move the store aside and start fresh: {}", hdc_path.display());
-            std::process::exit(1);
-        }
-
-        for (i, chunk) in chunks.iter().enumerate() {
-            // Call Ollama embeddings API
-            let payload = serde_json::json!({
-                "model": "nomic-embed-text",
-                "prompt": chunk
-            });
-            let url = format!("{}/api/embeddings", ollama_url);
-            match client.post(&url).json(&payload).send() {
-                Ok(resp) => {
-                    if let Ok(json) = resp.json::<serde_json::Value>() {
-                        if let Some(emb) = json["embedding"].as_array() {
-                            let embedding: Vec<f32> = emb.iter()
-                                .map(|v| v.as_f64().unwrap_or(0.0) as f32)
-                                .collect();
-                            if hdc.insert_dedup(&embedding, chunk, 0.8, 0.95) {
-                                inserted += 1;
-                            } else {
-                                if let Some((cos, existing)) = hdc.find_most_similar(&embedding) {
-                                    eprintln!("   ⚠️  Skipped (similarity {:.3}): {:.60}...", cos, existing);
-                                } else {
-                                    eprintln!("   ⚠️  Skipped (dimension mismatch or unknown reason)");
-                                }
-                                skipped += 1;
-                            }
-                        } else {
-                            eprintln!("   ⚠️  No embedding in Ollama response");
-                            skipped += 1;
-                        }
-                    } else {
-                        eprintln!("   ⚠️  Could not parse Ollama response");
-                        skipped += 1;
-                    }
-                }
-                Err(e) => {
-                    eprintln!("   ⚠️  Ollama request failed: {}", e);
-                    skipped += 1;
-                }
-            }
-            if (i + 1) % 50 == 0 {
-                println!("   Processed {}/{} chunks ({} inserted, {} skipped)", i + 1, chunks.len(), inserted, skipped);
-            }
-        }
-    }
-
-    // Save the HDC store
-    if let Some(parent) = hdc_path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Err(e) = hdc.save(hdc_path) {
-        eprintln!("❌ Failed to save brain: {}", e);
-        std::process::exit(1);
-    }
-
-    println!();
-    println!("✅ Learned {} chunks from {} ({} skipped as duplicates)", inserted, file, skipped);
-    println!("   Brain now has {} entries at {}", hdc.len(), hdc_path.display());
-    println!();
-    println!("Try it: sage search \"{}\"", chunks.first().map(|c| c.split_whitespace().take(5).collect::<Vec<_>>().join(" ")).unwrap_or_else(|| "your query".to_string()));
 }
 
 // ─── Specialist Commands ─────────────────────────────────────────────────────

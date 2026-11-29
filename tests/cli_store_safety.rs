@@ -36,9 +36,10 @@ fn learn_refuses_to_replace_an_unreadable_store() {
     let stderr = String::from_utf8_lossy(&out.stderr);
 
     assert!(!out.status.success(), "learn must fail; stderr:\n{stderr}");
+    // v0.7 reads a v0.6 hdc_store.bin through the read-only migration (src/knowledge/migrate.rs).
     assert!(
-        stderr.contains("could not read existing store"),
-        "error should say the store is unreadable; stderr:\n{stderr}"
+        stderr.contains("could not import legacy store") && stderr.contains("was not modified"),
+        "error should say the store is unreadable and untouched; stderr:\n{stderr}"
     );
     assert_eq!(
         std::fs::read(&store).unwrap(),

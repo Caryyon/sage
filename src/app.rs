@@ -1,0 +1,1380 @@
+//! The application layer every SAGE front end goes through (the CLI today; chat, MCP and
+//! specialists next), so they all learn, search, answer and forget the same way.
+//! See docs/v0.7-learning-design.md.
+//!
+//! ```no_run
+//! use sage::app::{AskOptions, LearnOptions, Sage, SearchOptions};
+//! # fn main() -> Result<(), sage::app::AppError> {
+//! let mut sage = Sage::open()?;
+//! let report = sage.learn(&["notes/".into()], &LearnOptions { recursive: true, ..Default::default() })?;
+//! println!("{} files added", report.added);
+//! let hits = sage.search("staging port", &SearchOptions::default())?;
+//! let (answer, _retrieval) = sage.ask("Which port does staging use?", &AskOptions::default())?;
+//! println!("{} ({} hits)", answer.text, hits.hits.len());
+//! # Ok(()) }
+//! ```
+//!
+//! # Data
+//!
+//! Everything lives in one data directory (`paths::sage_home()` for [`Sage::open`]):
+//! - `knowledge.bin`: the [`KnowledgeStore`]. Opened lazily on first use.
+//! - `hdc_store.bin`: a v0.6 store. When `knowledge.bin` doesn't exist yet it is imported in
+//!   memory, **read-only**, and keeps its embedder (`fastembed:all-minilm-l6-v2` or
+//!   `ollama:nomic-embed-text`). The first write (learn, remember, forget, reindex) saves
+//!   `knowledge.bin` and prints "Upgraded N memories from the v0.6 store; hdc_store.bin kept
+//!   as a backup" once. `sage reindex` moves such a store to the default embedder.
+//! - `knowledge.access.jsonl`: append-only record of which chunks answers cited (one JSON
+//!   line per non-abstained `ask`). It is folded into the store's `MemoryMeta`
+//!   (`access_count`, `last_accessed`) the next time the store is written anyway, so an ask
+//!   never rewrites a large store. Lines carry the store's `created_at`, so records for a
+//!   store that was deleted and rebuilt are ignored. v0.7 never ranks by these fields.
+//! - `config.toml`: `[llm]` decides the answer engine ([`crate::answer::select_engine`]).
+//!
+//! # Writes
+//!
+//! Every write takes the store's [`WriteLock`] without waiting (a second writer gets "another
+//! sage process is writing ..."), re-reads the store under the lock so no concurrent update is
+//! lost, and saves atomically once at the end. A store that can't be read is an error and is
+//! never replaced. A failure on one file during `learn` is reported for that file and never
+//! loses the others' work.
+//!
+//! # Importance
+//!
+//! Explicit user signals are recorded in `MemoryMeta::importance` (design doc, "where the
+//! affect signals come from"): a `remember`ed note gets [`IMPORTANCE_REMEMBERED`], anything
+//! marked `--important` gets [`IMPORTANCE_MARKED`], and re-learning a changed file keeps the
+//! importance its old version had. Recorded only; v0.7 ranking ignores it.
+
+use std::collections::HashSet;
+use std::fmt;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
+
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::answer::{self, Answer, AnswerError, AnswerOptions};
+use crate::config::{self, LlmProvider, SageConfig};
+use crate::embed::{self, EmbedError, Embedder};
+use crate::ingest::{self, SkipReason};
+use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
+use crate::knowledge::lexical;
+use crate::knowledge::store::{SourceInfo, StoreStats};
+use crate::knowledge::{
+    chunk_document, Confidence, Document, KnowledgeStore, Origin, RetrievalResult, RetrieveError, RetrieveOptions,
+    Retriever, Section, StoreError, UpsertOutcome, WriteLock,
+};
+use crate::paths;
+
+/// `MemoryMeta::importance` of a note stored with `sage remember` (an explicit user signal).
+pub const IMPORTANCE_REMEMBERED: f32 = 0.75;
+/// `MemoryMeta::importance` of anything marked `--important`.
+pub const IMPORTANCE_MARKED: f32 = 1.0;
+
+/// File name of the knowledge store inside the data directory.
+pub const KNOWLEDGE_FILE: &str = "knowledge.bin";
+/// File name of the v0.6 store inside the data directory.
+pub const LEGACY_FILE: &str = "hdc_store.bin";
+/// File name of the append-only access log inside the data directory.
+pub const ACCESS_LOG_FILE: &str = "knowledge.access.jsonl";
+/// Where an access log goes while it is being folded into the store.
+const ACCESS_FOLDING_FILE: &str = "knowledge.access.jsonl.folding";
+
+/// Chunks embedded per call (one progress-bar step).
+const EMBED_BATCH: usize = 64;
+
+/// Prefix of the sources `sage remember` creates.
+pub const NOTE_PREFIX: &str = "note:";
+
+// ── Errors ───────────────────────────────────────────────────────────────────────────────────
+
+#[derive(Debug)]
+pub enum AppError {
+    /// The knowledge store couldn't be read, written or locked.
+    Store(StoreError),
+    /// An embedder couldn't be loaded or failed.
+    Embedder { id: String, error: EmbedError, hint: Option<String> },
+    /// Retrieval failed.
+    Retrieve(RetrieveError),
+    /// The LLM couldn't be selected or failed while answering.
+    Answer(AnswerError),
+    /// `--embedder` doesn't match the store's embedder.
+    EmbedderConflict { store: String, requested: String },
+    /// `forget` / `resolve_sources`: nothing matches.
+    UnknownSource(String),
+    /// More than one source matches where one was required.
+    AmbiguousSource { query: String, matches: Vec<String> },
+    /// There is no knowledge store yet.
+    NothingLearned,
+    /// Bad arguments.
+    InvalidInput(String),
+}
+
+impl fmt::Display for AppError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AppError::Store(e) => write!(f, "{e}"),
+            AppError::Embedder { error, hint, .. } => {
+                write!(f, "{error}")?;
+                if let Some(h) = hint {
+                    write!(f, "\n  {h}")?;
+                }
+                Ok(())
+            }
+            AppError::Retrieve(e) => write!(f, "{e}"),
+            AppError::Answer(e) => write!(f, "{e}"),
+            AppError::EmbedderConflict { store, requested } => write!(
+                f,
+                "this knowledge store was built with embedder '{store}', so --embedder {requested} can't be used \
+                 for new documents (vectors from different embedders can't be compared). Learn without \
+                 --embedder to keep using '{store}', or move the whole store with `sage reindex --embedder {requested}`"
+            ),
+            AppError::UnknownSource(q) => {
+                write!(f, "nothing learned matches '{q}'. `sage sources` lists what SAGE has learned")
+            }
+            AppError::AmbiguousSource { query, matches } => {
+                write!(f, "'{query}' matches {} sources; be more specific: {}", matches.len(), matches.join(", "))
+            }
+            AppError::NothingLearned => write!(f, "nothing learned yet: feed SAGE documents with `sage learn <files>`"),
+            AppError::InvalidInput(m) => write!(f, "{m}"),
+        }
+    }
+}
+
+impl std::error::Error for AppError {}
+
+impl From<StoreError> for AppError {
+    fn from(e: StoreError) -> Self {
+        AppError::Store(e)
+    }
+}
+
+impl From<RetrieveError> for AppError {
+    fn from(e: RetrieveError) -> Self {
+        match e {
+            RetrieveError::Embed(error) => AppError::Embedder {
+                id: String::new(),
+                error,
+                hint: Some("Search without the embedder with --lexical-only.".into()),
+            },
+            other => AppError::Retrieve(other),
+        }
+    }
+}
+
+impl From<AnswerError> for AppError {
+    fn from(e: AnswerError) -> Self {
+        AppError::Answer(e)
+    }
+}
+
+impl AppError {
+    /// True when another process holds the store's write lock.
+    pub fn is_locked(&self) -> bool {
+        matches!(self, AppError::Store(StoreError::Locked { .. }))
+    }
+}
+
+/// `StoreError` holds an `io::Error`, which isn't `Clone`; the lazily loaded store keeps its
+/// error and hands out equivalent copies.
+fn copy_store_error(e: &StoreError) -> StoreError {
+    match e {
+        StoreError::NotFound { path } => StoreError::NotFound { path: path.clone() },
+        StoreError::Io { path, action, source } => StoreError::Io {
+            path: path.clone(),
+            action,
+            source: std::io::Error::new(source.kind(), source.to_string()),
+        },
+        StoreError::NotAStore { path, reason } => StoreError::NotAStore { path: path.clone(), reason: reason.clone() },
+        StoreError::UnsupportedVersion { path, found, supported } => {
+            StoreError::UnsupportedVersion { path: path.clone(), found: *found, supported: *supported }
+        }
+        StoreError::Corrupt { path, reason } => StoreError::Corrupt { path: path.clone(), reason: reason.clone() },
+        StoreError::Locked { lock_path } => StoreError::Locked { lock_path: lock_path.clone() },
+        StoreError::DimMismatch { expected, found } => StoreError::DimMismatch { expected: *expected, found: *found },
+        StoreError::InvalidInput(m) => StoreError::InvalidInput(m.clone()),
+        StoreError::Legacy { path, reason } => StoreError::Legacy { path: path.clone(), reason: reason.clone() },
+    }
+}
+
+// ── Options and reports ──────────────────────────────────────────────────────────────────────
+
+#[derive(Clone, Debug, Default)]
+pub struct LearnOptions {
+    /// Descend into subdirectories of directory arguments.
+    pub recursive: bool,
+    /// Embedder for a **new** store (default [`embed::DEFAULT_EMBEDDER`]). For an existing,
+    /// non-empty store it must match the store's embedder (else
+    /// [`AppError::EmbedderConflict`]); `sage reindex` changes a store's embedder.
+    pub embedder: Option<String>,
+    /// Mark everything learned in this call as important ([`IMPORTANCE_MARKED`]).
+    pub important: bool,
+    /// Show progress bars on stderr (hidden automatically when stderr isn't a terminal).
+    pub progress: bool,
+}
+
+/// What happened to one file.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "outcome", rename_all = "lowercase")]
+pub enum FileOutcome {
+    Added { chunks: usize },
+    Replaced { removed: usize, chunks: usize },
+    /// Same content hash as the stored version: nothing to do.
+    Unchanged,
+    /// Not learned by policy (unsupported type, too large, binary, ...).
+    Skipped { reason: String },
+    /// Not learned because something went wrong (not found, unreadable, parse or embed error).
+    Failed { reason: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FileReport {
+    /// The canonical path (the store's `source`) when known, else the path as given.
+    pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(flatten)]
+    pub outcome: FileOutcome,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct StoreSummary {
+    pub sources: usize,
+    pub chunks: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LearnReport {
+    pub embedder: String,
+    /// Every file that was considered, except entries skipped while walking a directory for
+    /// unremarkable reasons (hidden, ignored directories, unsupported types, ...), which are
+    /// only counted in `ignored`.
+    pub files: Vec<FileReport>,
+    pub added: usize,
+    pub replaced: usize,
+    pub unchanged: usize,
+    pub skipped: usize,
+    pub failed: usize,
+    pub ignored: usize,
+    pub chunks_added: usize,
+    pub chunks_removed: usize,
+    pub store: StoreSummary,
+    /// Set when this call upgraded a v0.6 store to `knowledge.bin`: how many memories.
+    pub upgraded_legacy: Option<usize>,
+    /// Whether `knowledge.bin` was written.
+    pub saved: bool,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RememberReport {
+    /// `note:<first 12 hex digits of the text's SHA-256>`.
+    pub source: String,
+    pub title: String,
+    /// "added", or "unchanged" when the same text was remembered before.
+    pub outcome: String,
+    pub chunks: usize,
+    pub importance: f32,
+    pub upgraded_legacy: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ForgetReport {
+    /// Each forgotten source and how many chunks it had.
+    pub sources: Vec<(String, usize)>,
+    pub removed: usize,
+    pub upgraded_legacy: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ReindexOptions {
+    pub progress: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ReindexReport {
+    pub from: String,
+    pub to: String,
+    pub chunks: usize,
+    /// The store already used `to`; nothing was done.
+    pub already: bool,
+    /// Chunks whose embed text is longer than the new embedder's window (they are truncated
+    /// by the model; re-learning their files re-chunks them).
+    pub over_window: usize,
+    pub upgraded_legacy: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SearchOptions {
+    /// Hits to return.
+    pub limit: usize,
+    /// BM25 only: no embedder is loaded.
+    pub lexical_only: bool,
+}
+
+impl Default for SearchOptions {
+    fn default() -> Self {
+        SearchOptions { limit: 5, lexical_only: false }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AskOptions {
+    /// Never use an LLM: extractive answers or abstentions.
+    pub no_llm: bool,
+    /// Passages retrieved (and at most this many become sources).
+    pub top_k: usize,
+    /// BM25 only: no embedder is loaded.
+    pub lexical_only: bool,
+    /// Append the cited chunks to the access log (CLI `ask`; off for tests and tools).
+    pub record_access: bool,
+}
+
+impl Default for AskOptions {
+    fn default() -> Self {
+        AskOptions { no_llm: false, top_k: 5, lexical_only: false, record_access: false }
+    }
+}
+
+// ── Status ───────────────────────────────────────────────────────────────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum StoreState {
+    /// Nothing learned yet.
+    Empty,
+    /// `knowledge.bin`.
+    Ready { stats: StoreStats, file_bytes: u64 },
+    /// A v0.6 `hdc_store.bin`, imported in memory; upgraded on the next write.
+    Legacy { stats: StoreStats, legacy_path: PathBuf, entries: usize },
+    /// The store exists but can't be read.
+    Error { message: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct EmbedderStatus {
+    pub id: String,
+    pub dim: Option<usize>,
+    pub max_tokens: Option<usize>,
+    /// Bundled, cached, or (Ollama) served right now. Checked without downloading anything.
+    pub available_offline: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LlmStatus {
+    /// `[llm] provider`.
+    pub provider: String,
+    /// What `ask` would use: an engine name, "none", or why the configured one is unavailable.
+    pub description: String,
+    /// Whether `ask` would use an LLM at all.
+    pub engine: Option<String>,
+    /// Set when passages would leave this machine.
+    pub remote_notice: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Status {
+    pub version: &'static str,
+    pub home: PathBuf,
+    pub knowledge_path: PathBuf,
+    pub store: StoreState,
+    /// The store's embedder (or, with no store, the one `learn` would use).
+    pub embedder: EmbedderStatus,
+    pub llm: LlmStatus,
+    /// `hdc_store.bin` next to an upgraded `knowledge.bin` (kept as a backup).
+    pub legacy_backup: Option<PathBuf>,
+    /// v0.6 data under `$SAGE_HOME/.sage` that v0.7 doesn't read (see [`old_layout_dir`]).
+    pub old_layout: Option<PathBuf>,
+    /// Access records waiting to be folded into the store.
+    pub pending_access_records: usize,
+}
+
+// ── Sage ─────────────────────────────────────────────────────────────────────────────────────
+
+struct Loaded {
+    store: KnowledgeStore,
+    origin: Origin,
+}
+
+type NoticeSink = Arc<dyn Fn(&str) + Send + Sync>;
+
+/// One SAGE data directory: its knowledge store, config and (lazily) embedder.
+pub struct Sage {
+    home: PathBuf,
+    config: SageConfig,
+    /// Loaded on first use. `Ok(None)`: nothing learned yet.
+    store: OnceLock<Result<Option<Loaded>, StoreError>>,
+    embedder: Mutex<Option<Arc<dyn Embedder>>>,
+    notice: NoticeSink,
+    /// The old-layout warning goes out once, on first use (after the notice sink is set).
+    warned_layout: std::sync::atomic::AtomicBool,
+}
+
+impl fmt::Debug for Sage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sage").field("home", &self.home).finish_non_exhaustive()
+    }
+}
+
+impl Sage {
+    /// The data directory [`paths::sage_home`] with its `config.toml`.
+    pub fn open() -> Result<Self, AppError> {
+        Self::open_at(paths::sage_home())
+    }
+
+    /// The data directory `home` (e.g. a specialist's knowledge pack), configured from
+    /// `home/config.toml` if present (override with [`Sage::with_config`]). Models are still
+    /// cached under [`paths::models_dir`]. Doesn't read the store yet. On first use, warns
+    /// (see [`Sage::with_notice_sink`]) about v0.6 data left in `home/.sage`.
+    pub fn open_at(home: impl Into<PathBuf>) -> Result<Self, AppError> {
+        let home = home.into();
+        let config = config::load_config_from(&home.join("config.toml").to_string_lossy());
+        let sage = Sage {
+            home,
+            config,
+            store: OnceLock::new(),
+            embedder: Mutex::new(None),
+            notice: Arc::new(|m: &str| eprintln!("{m}")),
+            warned_layout: std::sync::atomic::AtomicBool::new(false),
+        };
+        Ok(sage)
+    }
+
+    /// Use this configuration instead of the data directory's `config.toml`.
+    pub fn with_config(mut self, config: SageConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Where one-line notices go (default: stderr). Front ends that own stdout or stderr (MCP)
+    /// route them to their log instead.
+    pub fn with_notice_sink(mut self, sink: impl Fn(&str) + Send + Sync + 'static) -> Self {
+        self.notice = Arc::new(sink);
+        self
+    }
+
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
+    pub fn config(&self) -> &SageConfig {
+        &self.config
+    }
+
+    pub fn knowledge_path(&self) -> PathBuf {
+        self.home.join(KNOWLEDGE_FILE)
+    }
+
+    pub fn legacy_path(&self) -> PathBuf {
+        self.home.join(LEGACY_FILE)
+    }
+
+    pub fn access_log_path(&self) -> PathBuf {
+        self.home.join(ACCESS_LOG_FILE)
+    }
+
+    fn notice(&self, msg: &str) {
+        (self.notice)(msg)
+    }
+
+    fn warn_old_layout_once(&self) {
+        if self.warned_layout.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        if let Some(dir) = old_layout_dir(&self.home) {
+            self.notice(&old_layout_warning(&dir, &self.home));
+        }
+    }
+
+    // ── Store access ─────────────────────────────────────────────────────────────────────
+
+    fn load_from_disk(&self) -> Result<Option<Loaded>, StoreError> {
+        self.warn_old_layout_once();
+        Ok(KnowledgeStore::open_or_migrate(&self.knowledge_path(), &self.legacy_path())?
+            .map(|(store, origin)| Loaded { store, origin }))
+    }
+
+    fn loaded(&self) -> Result<Option<&Loaded>, AppError> {
+        match self.store.get_or_init(|| self.load_from_disk()) {
+            Ok(l) => Ok(l.as_ref()),
+            Err(e) => Err(AppError::Store(copy_store_error(e))),
+        }
+    }
+
+    /// The knowledge store, read on first use (`None`: nothing learned yet). An unreadable
+    /// store is an error, every time it is asked for.
+    pub fn store(&self) -> Result<Option<&KnowledgeStore>, AppError> {
+        Ok(self.loaded()?.map(|l| &l.store))
+    }
+
+    /// Where the store came from (`None`: nothing learned yet).
+    pub fn origin(&self) -> Result<Option<&Origin>, AppError> {
+        Ok(self.loaded()?.map(|l| &l.origin))
+    }
+
+    /// The store's embedder id (`None`: nothing learned yet).
+    pub fn embedder_id(&self) -> Result<Option<&str>, AppError> {
+        Ok(self.store()?.map(|s| s.embedder_id()))
+    }
+
+    /// The embedder `id`, loaded once per `Sage` (fastembed models are also shared per process).
+    fn embedder(&self, id: &str) -> Result<Arc<dyn Embedder>, AppError> {
+        let mut slot = self.embedder.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(e) = slot.as_ref().filter(|e| e.id() == id) {
+            return Ok(Arc::clone(e));
+        }
+        let e: Arc<dyn Embedder> = Arc::from(embed::embedder_for_id(id).map_err(|error| embedder_error(id, error))?);
+        *slot = Some(Arc::clone(&e));
+        Ok(e)
+    }
+
+    // ── Writing ──────────────────────────────────────────────────────────────────────────
+
+    /// Take the write lock (failing fast if it is held) and read the store under it.
+    fn begin_write(&mut self) -> Result<(WriteLock, Option<Loaded>), AppError> {
+        let lock = WriteLock::try_acquire(&self.knowledge_path())?;
+        // Whatever happens next, the cached view may be stale.
+        self.store = OnceLock::new();
+        let loaded = self.load_from_disk()?;
+        Ok((lock, loaded))
+    }
+
+    /// Fold pending access records in, save, and make `loaded` the current view. Returns the
+    /// number of legacy memories upgraded by this save, if it was the upgrade.
+    fn commit(&mut self, lock: WriteLock, mut loaded: Loaded) -> Result<Option<usize>, AppError> {
+        let folding = self.take_access_log();
+        if let Some(text) = &folding {
+            fold_access_log(&mut loaded.store, text);
+        }
+        loaded.store.save(&self.knowledge_path())?;
+        if folding.is_some() {
+            // Saved: the folded records are in the store now.
+            let _ = fs::remove_file(self.home.join(ACCESS_FOLDING_FILE));
+        }
+        let upgraded = match &loaded.origin {
+            Origin::Migrated { entries, .. } => {
+                self.notice(&format!(
+                    "Upgraded {entries} memories from the v0.6 store; {LEGACY_FILE} kept as a backup"
+                ));
+                Some(*entries)
+            }
+            Origin::Opened => None,
+        };
+        loaded.origin = Origin::Opened;
+        self.store = OnceLock::from(Ok(Some(loaded)));
+        drop(lock);
+        Ok(upgraded)
+    }
+
+    /// Move the access log aside for folding and return everything pending (including a
+    /// leftover from an interrupted fold). `None` when there is nothing.
+    fn take_access_log(&self) -> Option<String> {
+        let pending = self.access_log_path();
+        let folding = self.home.join(ACCESS_FOLDING_FILE);
+        if pending.exists() {
+            if folding.exists() {
+                if let Ok(extra) = fs::read_to_string(&pending) {
+                    let ok = OpenOptions::new().append(true).open(&folding).and_then(|mut f| f.write_all(extra.as_bytes()));
+                    if ok.is_ok() {
+                        let _ = fs::remove_file(&pending);
+                    }
+                }
+            } else if let Err(e) = fs::rename(&pending, &folding) {
+                self.notice(&format!("warning: could not fold {}: {e}", pending.display()));
+                return None;
+            }
+        }
+        fs::read_to_string(&folding).ok().filter(|t| !t.trim().is_empty())
+    }
+
+    // ── learn ────────────────────────────────────────────────────────────────────────────
+
+    /// Learn files and directories: discover → read → skip unchanged → chunk → embed → upsert,
+    /// then save once. See [`LearnOptions`] and [`LearnReport`].
+    pub fn learn(&mut self, paths: &[PathBuf], opts: &LearnOptions) -> Result<LearnReport, AppError> {
+        let start = Instant::now();
+        if paths.is_empty() {
+            return Err(AppError::InvalidInput("nothing to learn: give one or more files or directories".into()));
+        }
+        if let Some(id) = &opts.embedder {
+            check_embedder_id(id)?;
+        }
+        let found = ingest::discover_with_skips(paths, opts.recursive);
+        let mut files: Vec<FileReport> = Vec::new();
+        let mut ignored = 0usize;
+        for s in &found.skipped {
+            let explicit = paths.iter().any(|p| p == &s.path);
+            let (failed, quiet) = match &s.reason {
+                SkipReason::NotFound | SkipReason::Unreadable(_) => (true, false),
+                SkipReason::TooLarge { .. } | SkipReason::Binary | SkipReason::NotAFile => (false, false),
+                SkipReason::Unsupported => (false, !explicit),
+                SkipReason::Hidden
+                | SkipReason::IgnoredDirectory
+                | SkipReason::SymlinkedDirectory
+                | SkipReason::NotRecursive => (false, !explicit),
+            };
+            let path = s.path.display().to_string();
+            let reason = s.reason.to_string();
+            if failed {
+                files.push(FileReport { path, title: None, outcome: FileOutcome::Failed { reason } });
+            } else if quiet {
+                ignored += 1;
+            } else {
+                files.push(FileReport { path, title: None, outcome: FileOutcome::Skipped { reason } });
+            }
+        }
+
+        let (lock, loaded) = self.begin_write()?;
+        let from_disk = loaded.is_some();
+        let mut loaded = match loaded {
+            Some(mut l) => {
+                if let Some(req) = &opts.embedder {
+                    if req != l.store.embedder_id() {
+                        if !l.store.is_empty() {
+                            return Err(AppError::EmbedderConflict {
+                                store: l.store.embedder_id().to_string(),
+                                requested: req.clone(),
+                            });
+                        }
+                        // Nothing stored: start over with the requested embedder.
+                        let e = self.embedder(req)?;
+                        l.store = KnowledgeStore::new(e.id(), e.dim());
+                    }
+                }
+                l
+            }
+            None => {
+                let id = opts.embedder.as_deref().unwrap_or(embed::DEFAULT_EMBEDDER);
+                let e = self.embedder(id)?;
+                Loaded { store: KnowledgeStore::new(e.id(), e.dim()), origin: Origin::Opened }
+            }
+        };
+        let embedder_id = loaded.store.embedder_id().to_string();
+        let mut dirty = false;
+
+        // Read what changed. Unchanged files are recognised by their bytes' hash, unparsed.
+        struct Pending {
+            doc: Document,
+            chunks: Vec<crate::knowledge::Chunk>,
+            report: usize,
+        }
+        let mut pending: Vec<Pending> = Vec::new();
+        let mut embedder: Option<Arc<dyn Embedder>> = None;
+        let read_bar = progress_bar(found.files.len() as u64, "Reading", "files", opts.progress && found.files.len() > 1);
+        for path in &found.files {
+            read_bar.inc(1);
+            let source = path.to_string_lossy().into_owned();
+            let unchanged = fs::read(path)
+                .map(|bytes| loaded.store.is_unchanged(&source, &ingest::content_hash(&bytes)))
+                .unwrap_or(false);
+            if unchanged {
+                if opts.important
+                    && loaded.store.set_source_importance(&source, Some(IMPORTANCE_MARKED)) > 0
+                {
+                    dirty = true;
+                }
+                let title = loaded.store.source_title(&source).map(str::to_string);
+                files.push(FileReport { path: source, title, outcome: FileOutcome::Unchanged });
+                continue;
+            }
+            let doc = match ingest::load_document(path) {
+                Ok(d) => d,
+                Err(e) => {
+                    files.push(FileReport { path: source, title: None, outcome: FileOutcome::Failed { reason: e.reason() } });
+                    continue;
+                }
+            };
+            if loaded.store.is_unchanged(&doc.source, &doc.content_hash) {
+                files.push(FileReport { path: doc.source.clone(), title: Some(doc.title.clone()), outcome: FileOutcome::Unchanged });
+                continue;
+            }
+            if embedder.is_none() {
+                embedder = Some(self.embedder(&embedder_id)?);
+            }
+            let max_tokens = embedder.as_ref().expect("loaded above").max_tokens();
+            let chunks = chunk_document(&doc, max_tokens);
+            files.push(FileReport { path: doc.source.clone(), title: Some(doc.title.clone()), outcome: FileOutcome::Unchanged });
+            pending.push(Pending { report: files.len() - 1, doc, chunks });
+        }
+        read_bar.finish_and_clear();
+
+        // Embed and store, file by file, so one failure only costs that file.
+        let total: usize = pending.iter().map(|p| p.chunks.len()).sum();
+        let bar = progress_bar(total as u64, "Embedding", "chunks", opts.progress);
+        for p in pending {
+            let e = embedder.as_ref().expect("an embedder is loaded whenever a file is pending");
+            let texts: Vec<&str> = p.chunks.iter().map(|c| c.embed_text.as_str()).collect();
+            let mut vectors = Vec::with_capacity(texts.len());
+            let mut failure = None;
+            for batch in texts.chunks(EMBED_BATCH) {
+                match e.embed_documents(batch) {
+                    Ok(v) => vectors.extend(v),
+                    Err(err) => {
+                        failure = Some(err.to_string());
+                        break;
+                    }
+                }
+                bar.inc(batch.len() as u64);
+            }
+            let outcome = match failure {
+                Some(reason) => FileOutcome::Failed { reason },
+                None => {
+                    let previous = loaded.store.source_importance(&p.doc.source);
+                    match loaded.store.upsert_document(&p.doc, p.chunks, vectors) {
+                        Ok(out) => {
+                            dirty = true;
+                            let importance = match (previous, opts.important) {
+                                (_, true) => Some(IMPORTANCE_MARKED),
+                                (prev, false) => prev,
+                            };
+                            if importance.is_some() {
+                                loaded.store.set_source_importance(&p.doc.source, importance);
+                            }
+                            match out {
+                                UpsertOutcome::Added { added } => FileOutcome::Added { chunks: added },
+                                UpsertOutcome::Replaced { removed, added } => FileOutcome::Replaced { removed, chunks: added },
+                                UpsertOutcome::Unchanged => FileOutcome::Unchanged,
+                            }
+                        }
+                        Err(err) => FileOutcome::Failed { reason: err.to_string() },
+                    }
+                }
+            };
+            files[p.report].outcome = outcome;
+        }
+        bar.finish_and_clear();
+
+        let store = StoreSummary { sources: loaded.store.sources().len(), chunks: loaded.store.len() };
+        let (saved, upgraded_legacy) = if dirty {
+            (true, self.commit(lock, loaded)?)
+        } else {
+            drop(lock);
+            // Keep what was read; a store that exists only in memory (nothing could be
+            // learned into a new one) is not kept: there is still nothing on disk.
+            if from_disk {
+                self.store = OnceLock::from(Ok(Some(loaded)));
+            }
+            (false, None)
+        };
+        if let Some(e) = embedder {
+            // Keep the loaded model for searches through this Sage.
+            *self.embedder.lock().unwrap_or_else(|p| p.into_inner()) = Some(e);
+        }
+
+        let count = |f: fn(&FileOutcome) -> bool| files.iter().filter(|r| f(&r.outcome)).count();
+        Ok(LearnReport {
+            embedder: embedder_id,
+            added: count(|o| matches!(o, FileOutcome::Added { .. })),
+            replaced: count(|o| matches!(o, FileOutcome::Replaced { .. })),
+            unchanged: count(|o| matches!(o, FileOutcome::Unchanged)),
+            skipped: count(|o| matches!(o, FileOutcome::Skipped { .. })),
+            failed: count(|o| matches!(o, FileOutcome::Failed { .. })),
+            chunks_added: files
+                .iter()
+                .map(|r| match r.outcome {
+                    FileOutcome::Added { chunks } | FileOutcome::Replaced { chunks, .. } => chunks,
+                    _ => 0,
+                })
+                .sum(),
+            chunks_removed: files
+                .iter()
+                .map(|r| match r.outcome {
+                    FileOutcome::Replaced { removed, .. } => removed,
+                    _ => 0,
+                })
+                .sum(),
+            files,
+            ignored,
+            store,
+            upgraded_legacy,
+            saved,
+            elapsed_ms: start.elapsed().as_millis() as u64,
+        })
+    }
+
+    // ── remember ─────────────────────────────────────────────────────────────────────────
+
+    /// Store `text` as a note of its own (`note:<sha256 prefix>`, title "Note from <date>").
+    /// Remembering the same text again is a no-op (except that `important` still marks it).
+    pub fn remember(&mut self, text: &str, important: bool) -> Result<RememberReport, AppError> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(AppError::InvalidInput("nothing to remember: the text is empty".into()));
+        }
+        let hash = ingest::content_hash(text.as_bytes());
+        let source = format!("{NOTE_PREFIX}{}", &hash[..12]);
+        let importance = if important { IMPORTANCE_MARKED } else { IMPORTANCE_REMEMBERED };
+
+        let (lock, loaded) = self.begin_write()?;
+        let mut loaded = match loaded {
+            Some(l) => l,
+            None => {
+                let e = self.embedder(embed::DEFAULT_EMBEDDER)?;
+                Loaded { store: KnowledgeStore::new(e.id(), e.dim()), origin: Origin::Opened }
+            }
+        };
+        if loaded.store.is_unchanged(&source, &hash) {
+            let title = loaded.store.source_title(&source).unwrap_or_default().to_string();
+            let chunks = loaded.store.source(&source).map(|s| s.chunk_ids.len()).unwrap_or(0);
+            let current = loaded.store.source_importance(&source).unwrap_or(0.0);
+            let importance = current.max(importance);
+            let changed = loaded.store.set_source_importance(&source, Some(importance)) > 0;
+            let upgraded_legacy = if changed {
+                self.commit(lock, loaded)?
+            } else {
+                drop(lock);
+                self.store = OnceLock::from(Ok(Some(loaded)));
+                None
+            };
+            return Ok(RememberReport { source, title, outcome: "unchanged".into(), chunks, importance, upgraded_legacy });
+        }
+        let e = self.embedder(loaded.store.embedder_id())?;
+        let title = format!("Note from {}", chrono::Local::now().format("%Y-%m-%d"));
+        let doc = Document {
+            source: source.clone(),
+            title: title.clone(),
+            format: "note".into(),
+            sections: vec![Section { heading_path: Vec::new(), text: text.to_string() }],
+            content_hash: hash,
+        };
+        let chunks = chunk_document(&doc, e.max_tokens());
+        let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+        let vectors = e.embed_documents(&texts).map_err(|error| embedder_error(e.id(), error))?;
+        let n = chunks.len();
+        loaded.store.upsert_document(&doc, chunks, vectors)?;
+        loaded.store.set_source_importance(&source, Some(importance));
+        let upgraded_legacy = self.commit(lock, loaded)?;
+        Ok(RememberReport { source, title, outcome: "added".into(), chunks: n, importance, upgraded_legacy })
+    }
+
+    // ── search / ask ─────────────────────────────────────────────────────────────────────
+
+    /// Hybrid retrieval over the knowledge store (BM25 only with `lexical_only`). With nothing
+    /// learned, an empty result with `Confidence::None`. Never consults the NCA grid.
+    pub fn search(&self, query: &str, opts: &SearchOptions) -> Result<RetrievalResult, AppError> {
+        let Some(loaded) = self.loaded()? else {
+            return Ok(RetrievalResult { query: query.to_string(), hits: Vec::new(), confidence: Confidence::None, elapsed_ms: 0 });
+        };
+        let store = &loaded.store;
+        let embedder = if opts.lexical_only || store.is_empty() { None } else { Some(self.embedder(store.embedder_id())?) };
+        let retriever = Retriever::new(store, embedder.as_deref())?;
+        let ro = RetrieveOptions { top_k: opts.limit, ..RetrieveOptions::default() };
+        retriever.retrieve(query, &ro).map_err(|e| match e {
+            RetrieveError::Embed(error) => embedder_error(store.embedder_id(), error),
+            other => AppError::Retrieve(other),
+        })
+    }
+
+    /// Retrieve, then answer: with the LLM `[llm]` selects (unless `no_llm`), else
+    /// extractively; abstains when retrieval finds nothing relevant (no LLM call then). An
+    /// LLM failure is an error, never a silent switch to extractive answers.
+    pub fn ask(&self, question: &str, opts: &AskOptions) -> Result<(Answer, RetrievalResult), AppError> {
+        let retrieval = self.search(question, &SearchOptions { limit: opts.top_k, lexical_only: opts.lexical_only })?;
+        let answerable = retrieval.confidence != Confidence::None && !retrieval.hits.is_empty();
+        let engine = if opts.no_llm || !answerable { None } else { answer::select_engine(&self.config.llm)? };
+        if engine.is_some() {
+            if let Some(n) = answer::remote_notice(&self.config.llm) {
+                self.notice(&n);
+            }
+        }
+        let mut aopts = AnswerOptions::from_llm_config(&self.config.llm);
+        aopts.max_sources = opts.top_k.max(1);
+        let a = answer::answer(question, &retrieval, engine.as_deref(), &aopts)?;
+        if opts.record_access && !a.is_abstained() && !a.citations.is_empty() {
+            if let Err(e) = self.record_access(&a) {
+                self.notice(&format!("warning: could not record which passages were used: {e}"));
+            }
+        }
+        Ok((a, retrieval))
+    }
+
+    /// Append the chunks `a` cites to the access log.
+    fn record_access(&self, a: &Answer) -> Result<(), AppError> {
+        let Some(store) = self.store()? else { return Ok(()) };
+        let mut ids: Vec<u64> = a.citations.iter().map(|c| c.chunk_id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let line = json!({ "store_created": store.header().created_at, "at": now_secs(), "ids": ids });
+        let path = self.access_log_path();
+        fs::create_dir_all(&self.home)
+            .and_then(|_| OpenOptions::new().create(true).append(true).open(&path))
+            .and_then(|mut f| f.write_all(format!("{line}\n").as_bytes()))
+            .map_err(|e| AppError::InvalidInput(format!("{}: {e}", path.display())))
+    }
+
+    // ── sources / forget / reindex ───────────────────────────────────────────────────────
+
+    /// Everything learned, in learning order.
+    pub fn sources(&self) -> Result<Vec<SourceInfo>, AppError> {
+        Ok(self.store()?.map(|s| s.sources()).unwrap_or_default())
+    }
+
+    /// The sources `arg` names: an exact source (`/abs/path`, `note:…`, `legacy:…`), a file
+    /// path (relative or `~`; resolved even if the file is gone), every source under a
+    /// directory path, a unique `note:` prefix, or a unique title (case-insensitive).
+    pub fn resolve_sources(&self, arg: &str) -> Result<Vec<SourceInfo>, AppError> {
+        let all = self.sources()?;
+        let arg = arg.trim();
+        if arg.is_empty() {
+            return Err(AppError::InvalidInput("which source? (see `sage sources`)".into()));
+        }
+        if let Some(s) = all.iter().find(|s| s.source == arg) {
+            return Ok(vec![s.clone()]);
+        }
+        if arg.starts_with(NOTE_PREFIX) {
+            let m: Vec<SourceInfo> = all.iter().filter(|s| s.source.starts_with(arg)).cloned().collect();
+            return match m.len() {
+                0 => Err(AppError::UnknownSource(arg.to_string())),
+                1 => Ok(m),
+                _ => Err(AppError::AmbiguousSource { query: arg.into(), matches: m.into_iter().map(|s| s.source).collect() }),
+            };
+        }
+        let path = absolute_lexical(&paths::expand_tilde(arg));
+        let canonical = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+        for p in [&canonical, &path] {
+            let key = p.to_string_lossy();
+            if let Some(s) = all.iter().find(|s| s.source == key) {
+                return Ok(vec![s.clone()]);
+            }
+        }
+        for p in [&canonical, &path] {
+            let mut prefix = p.to_string_lossy().into_owned();
+            if !prefix.ends_with(std::path::MAIN_SEPARATOR) {
+                prefix.push(std::path::MAIN_SEPARATOR);
+            }
+            let under: Vec<SourceInfo> = all.iter().filter(|s| s.source.starts_with(&prefix)).cloned().collect();
+            if !under.is_empty() {
+                return Ok(under);
+            }
+        }
+        let by_title: Vec<SourceInfo> = all.iter().filter(|s| s.title.eq_ignore_ascii_case(arg)).cloned().collect();
+        match by_title.len() {
+            0 => Err(AppError::UnknownSource(arg.to_string())),
+            1 => Ok(by_title),
+            _ => Err(AppError::AmbiguousSource { query: arg.into(), matches: by_title.into_iter().map(|s| s.source).collect() }),
+        }
+    }
+
+    /// Forget what [`Sage::resolve_sources`] finds for `arg`. Returns the chunks removed.
+    pub fn forget(&mut self, arg: &str) -> Result<ForgetReport, AppError> {
+        let targets: Vec<String> = self.resolve_sources(arg)?.into_iter().map(|s| s.source).collect();
+        let (lock, loaded) = self.begin_write()?;
+        let Some(mut loaded) = loaded else { return Err(AppError::UnknownSource(arg.to_string())) };
+        let mut sources = Vec::new();
+        for t in targets {
+            if loaded.store.source(&t).is_some() {
+                let n = loaded.store.remove_source(&t);
+                sources.push((t, n));
+            }
+        }
+        if sources.is_empty() {
+            return Err(AppError::UnknownSource(arg.to_string()));
+        }
+        let removed = sources.iter().map(|(_, n)| n).sum();
+        let upgraded_legacy = self.commit(lock, loaded)?;
+        Ok(ForgetReport { sources, removed, upgraded_legacy })
+    }
+
+    /// Re-embed every chunk with `embedder_id` (title and headings in front, as when learned)
+    /// and save the store atomically under the new embedder. Ids, text and metadata are kept.
+    pub fn reindex(&mut self, embedder_id: &str, opts: &ReindexOptions) -> Result<ReindexReport, AppError> {
+        check_embedder_id(embedder_id)?;
+        let (lock, loaded) = self.begin_write()?;
+        let Some(loaded) = loaded else { return Err(AppError::NothingLearned) };
+        let from = loaded.store.embedder_id().to_string();
+        let chunks = loaded.store.len();
+        if from == embedder_id {
+            drop(lock);
+            self.store = OnceLock::from(Ok(Some(loaded)));
+            return Ok(ReindexReport { from, to: embedder_id.into(), chunks, already: true, over_window: 0, upgraded_legacy: None });
+        }
+        let e = self.embedder(embedder_id)?;
+        let store = &loaded.store;
+        let texts: Vec<String> = store
+            .chunks()
+            .iter()
+            .map(|c| embed_text_for(store.source_title(&c.source).unwrap_or_default(), &c.heading_path, &c.text))
+            .collect();
+        let over_window = texts.iter().filter(|t| estimate_tokens(t) > e.max_tokens()).count();
+        let bar = progress_bar(texts.len() as u64, "Re-embedding", "chunks", opts.progress);
+        let mut vectors = Vec::with_capacity(texts.len());
+        for batch in texts.chunks(EMBED_BATCH) {
+            let refs: Vec<&str> = batch.iter().map(String::as_str).collect();
+            vectors.extend(e.embed_documents(&refs).map_err(|error| embedder_error(e.id(), error))?);
+            bar.inc(batch.len() as u64);
+        }
+        bar.finish_and_clear();
+        let store = store.reembedded(e.id(), e.dim(), vectors)?;
+        let upgraded_legacy = self.commit(lock, Loaded { store, origin: loaded.origin })?;
+        Ok(ReindexReport { from, to: embedder_id.into(), chunks, already: false, over_window, upgraded_legacy })
+    }
+
+    // ── status ───────────────────────────────────────────────────────────────────────────
+
+    /// Store, embedder, LLM and housekeeping state. Never downloads anything (an Ollama
+    /// configuration is probed over HTTP to name the model `ask` would use).
+    pub fn status(&self) -> Status {
+        let (store, embedder_id) = match self.loaded() {
+            Ok(None) => (StoreState::Empty, embed::DEFAULT_EMBEDDER.to_string()),
+            Ok(Some(l)) => {
+                let stats = l.store.stats();
+                let id = stats.embedder_id.clone();
+                let state = match &l.origin {
+                    Origin::Opened => StoreState::Ready {
+                        stats,
+                        file_bytes: fs::metadata(self.knowledge_path()).map(|m| m.len()).unwrap_or(0),
+                    },
+                    Origin::Migrated { legacy_path, entries } => {
+                        StoreState::Legacy { stats, legacy_path: legacy_path.clone(), entries: *entries }
+                    }
+                };
+                (state, id)
+            }
+            Err(e) => (StoreState::Error { message: e.to_string() }, String::new()),
+        };
+        let info = embed::available_embedders().into_iter().find(|i| i.id == embedder_id);
+        let embedder = EmbedderStatus {
+            available_offline: !embedder_id.is_empty() && embed::is_model_available_offline(&embedder_id),
+            dim: info.as_ref().map(|i| i.dim),
+            max_tokens: info.as_ref().map(|i| i.max_tokens),
+            id: embedder_id,
+        };
+        let legacy_backup = (matches!(store, StoreState::Ready { .. }) && self.legacy_path().exists()).then(|| self.legacy_path());
+        Status {
+            version: env!("CARGO_PKG_VERSION"),
+            home: self.home.clone(),
+            knowledge_path: self.knowledge_path(),
+            store,
+            embedder,
+            llm: llm_status(&self.config.llm),
+            legacy_backup,
+            old_layout: old_layout_dir(&self.home),
+            pending_access_records: [self.access_log_path(), self.home.join(ACCESS_FOLDING_FILE)]
+                .iter()
+                .filter_map(|p| fs::read_to_string(p).ok())
+                .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count())
+                .sum(),
+        }
+    }
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────────────────────
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn check_embedder_id(id: &str) -> Result<(), AppError> {
+    if embed::available_embedders().iter().any(|i| i.id == id) {
+        Ok(())
+    } else {
+        Err(embedder_error(id, EmbedError::UnknownEmbedder(id.to_string())))
+    }
+}
+
+fn embedder_error(id: &str, error: EmbedError) -> AppError {
+    let hint = match &error {
+        EmbedError::UnknownEmbedder(_) => None,
+        _ => Some(format!(
+            "Search and ask can run without it with --lexical-only; `sage reindex --embedder {}` moves the store \
+             to another embedder (learning without any model: --embedder {}).",
+            embed::DEFAULT_EMBEDDER,
+            embed::HASH_V1
+        )),
+    };
+    AppError::Embedder { id: id.to_string(), error, hint }
+}
+
+/// Apply access-log lines to `store` (only those recorded for this store). Returns how many
+/// lines were applied.
+fn fold_access_log(store: &mut KnowledgeStore, text: &str) -> usize {
+    let created = store.header().created_at;
+    let mut applied = 0;
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+        if v["store_created"].as_u64() != Some(created) {
+            continue;
+        }
+        let (Some(at), Some(ids)) = (v["at"].as_u64(), v["ids"].as_array()) else { continue };
+        let ids: Vec<u64> = ids.iter().filter_map(Value::as_u64).collect();
+        store.record_access(&ids, at);
+        applied += 1;
+    }
+    applied
+}
+
+fn llm_status(cfg: &config::LlmConfig) -> LlmStatus {
+    let provider = cfg.provider.as_str().to_string();
+    let (description, engine) = match answer::select_engine(cfg) {
+        Ok(Some(e)) => (
+            format!("{} writes cited answers ([llm] provider = \"{provider}\")", e.name()),
+            Some(e.name().to_string()),
+        ),
+        Ok(None) if cfg.provider == LlmProvider::None => {
+            ("extractive, no LLM ([llm] provider = \"none\")".to_string(), None)
+        }
+        Ok(None) => (
+            "extractive, no LLM (no local Ollama chat model found; set [llm] in config.toml to use one)".to_string(),
+            None,
+        ),
+        Err(e) => (format!("UNAVAILABLE: {e} ([llm] provider = \"{provider}\"); `sage ask` will fail until this is fixed, or use --no-llm"), None),
+    };
+    let remote_notice = engine.as_ref().and_then(|_| answer::remote_notice(cfg));
+    LlmStatus { provider, description, engine, remote_notice }
+}
+
+/// `path` made absolute against the current directory, with `.` and `..` resolved lexically
+/// (the file may no longer exist).
+fn absolute_lexical(path: &Path) -> PathBuf {
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().map(|d| d.join(path)).unwrap_or_else(|_| path.to_path_buf())
+    };
+    let mut out = PathBuf::new();
+    for c in abs.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
+
+/// Files that mark a directory as holding SAGE data.
+const DATA_MARKERS: [&str; 3] = [LEGACY_FILE, "brain.bin", KNOWLEDGE_FILE];
+
+/// v0.6 kept its data in `$SAGE_HOME/.sage` when `SAGE_HOME` was set; v0.7 uses `SAGE_HOME`
+/// itself. Returns `home/.sage` when it holds SAGE data and isn't just a link back to `home`.
+pub fn old_layout_dir(home: &Path) -> Option<PathBuf> {
+    let dir = home.join(".sage");
+    if !dir.is_dir() {
+        return None;
+    }
+    if let (Ok(a), Ok(b)) = (fs::canonicalize(&dir), fs::canonicalize(home)) {
+        if a == b {
+            return None;
+        }
+    }
+    DATA_MARKERS.iter().any(|m| dir.join(m).exists()).then_some(dir)
+}
+
+fn shell_quote(p: &Path) -> String {
+    format!("'{}'", p.to_string_lossy().replace('\'', r"'\''"))
+}
+
+/// The warning for [`old_layout_dir`], with the command that moves the data.
+pub fn old_layout_warning(old: &Path, home: &Path) -> String {
+    let found: Vec<&str> = DATA_MARKERS.iter().copied().filter(|m| old.join(m).exists()).collect();
+    format!(
+        "warning: SAGE data found in {} ({}), which this version does not read. SAGE v0.6 kept its data there \
+         when SAGE_HOME was set; v0.7 uses SAGE_HOME ({}) directly. Nothing was moved. To move it (mv -n never \
+         overwrites a file that already exists in {}):\n    mv -n {}/* {}/ && rmdir {}",
+        old.display(),
+        found.join(", "),
+        home.display(),
+        home.display(),
+        shell_quote(old),
+        shell_quote(home),
+        shell_quote(old),
+    )
+}
+
+fn progress_bar(len: u64, label: &str, unit: &str, enabled: bool) -> indicatif::ProgressBar {
+    if !enabled || len == 0 {
+        return indicatif::ProgressBar::hidden();
+    }
+    let bar = indicatif::ProgressBar::with_draw_target(Some(len), indicatif::ProgressDrawTarget::stderr());
+    let template = format!("{label:>12} [{{bar:30}}] {{pos}}/{{len}} {unit} ({{eta}})");
+    if let Ok(style) = indicatif::ProgressStyle::with_template(&template) {
+        bar.set_style(style.progress_chars("=> "));
+    }
+    bar
+}
+
+// ── Presentation shared by front ends ────────────────────────────────────────────────────────
+
+/// `"Title › Heading › Subheading"` (just the title when there are no headings).
+pub fn display_title(title: &str, heading_path: &[String]) -> String {
+    let mut parts: Vec<&str> = Vec::with_capacity(heading_path.len() + 1);
+    if !title.is_empty() {
+        parts.push(title);
+    }
+    parts.extend(heading_path.iter().map(String::as_str).filter(|h| !h.is_empty() && *h != title));
+    parts.join(" › ")
+}
+
+/// The `sage search --json` object (eval/README.md, "CLI contracts", v0.7):
+/// `{query, confidence, hits: [{rank, source, title, heading_path, text, score, relevance}],
+/// elapsed_ms}`. `rank` is 1-based; `text` is the whole chunk.
+pub fn search_json(r: &RetrievalResult) -> Value {
+    let hits: Vec<Value> = r
+        .hits
+        .iter()
+        .enumerate()
+        .map(|(i, h)| {
+            json!({
+                "rank": i + 1,
+                "source": h.source,
+                "title": h.title,
+                "heading_path": h.heading_path,
+                "text": h.text,
+                "score": h.score,
+                "relevance": h.relevance,
+            })
+        })
+        .collect();
+    json!({ "query": r.query, "confidence": r.confidence, "hits": hits, "elapsed_ms": r.elapsed_ms })
+}
+
+/// The `sage ask --json` object (eval/README.md, "CLI contracts", v0.7):
+/// `{question, answer, mode, citations: [{n, source, title}], retrieval: <search json>, engine}`.
+pub fn ask_json(question: &str, a: &Answer, r: &RetrievalResult) -> Value {
+    let citations: Vec<Value> =
+        a.citations.iter().map(|c| json!({ "n": c.n, "source": c.source, "title": c.title })).collect();
+    json!({
+        "question": question,
+        "answer": a.text,
+        "mode": a.mode,
+        "citations": citations,
+        "retrieval": search_json(r),
+        "engine": a.engine,
+    })
+}
+
+/// Words of `text` with their byte ranges.
+fn word_spans(text: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (i, c) in text.char_indices() {
+        if c.is_whitespace() {
+            if let Some(s) = start.take() {
+                out.push((s, i));
+            }
+        } else if start.is_none() {
+            start = Some(i);
+        }
+    }
+    if let Some(s) = start {
+        out.push((s, text.len()));
+    }
+    out
+}
+
+/// Plural-insensitive form of an index term ("freezers" ≈ "freezer").
+fn stem(t: &str) -> &str {
+    if t.len() > 3 && t.ends_with('s') && !t.ends_with("ss") {
+        &t[..t.len() - 1]
+    } else {
+        t
+    }
+}
+
+/// Up to `max_chars` of `text` around the query's terms: the stretch with the most distinct
+/// query terms, centred on them, with "…" where text was cut. Whitespace is collapsed. With no
+/// query term in the text, its beginning.
+pub fn snippet(text: &str, query: &str, max_chars: usize) -> String {
+    let max_chars = max_chars.max(20);
+    let qterms: Vec<String> = {
+        let mut seen = HashSet::new();
+        lexical::tokenize(query).into_iter().map(|t| stem(&t).to_string()).filter(|t| seen.insert(t.clone())).collect()
+    };
+    let words = word_spans(text);
+    if words.is_empty() {
+        return String::new();
+    }
+    let lens: Vec<usize> = words.iter().map(|&(s, e)| text[s..e].chars().count()).collect();
+    // For each word, the query terms it contains (as indexes into `qterms`).
+    let hits: Vec<Vec<usize>> = words
+        .iter()
+        .map(|&(s, e)| {
+            let mut v: Vec<usize> = lexical::tokenize(&text[s..e])
+                .iter()
+                .filter_map(|t| qterms.iter().position(|q| q == stem(t)))
+                .collect();
+            v.sort_unstable();
+            v.dedup();
+            v
+        })
+        .collect();
+    let n = words.len();
+
+    // Best window (most distinct terms, then most matching words), earliest on ties.
+    let mut best: Option<(usize, usize, usize, usize)> = None; // (distinct, matches, start, end)
+    if hits.iter().any(|h| !h.is_empty()) {
+        for i in 0..n {
+            if hits[i].is_empty() {
+                continue;
+            }
+            let mut seen = vec![false; qterms.len()];
+            let (mut distinct, mut matches, mut chars, mut j) = (0, 0, 0, i);
+            while j < n {
+                let add = lens[j] + usize::from(j > i);
+                if chars + add > max_chars && j > i {
+                    break;
+                }
+                chars += add;
+                if !hits[j].is_empty() {
+                    matches += 1;
+                    for &t in &hits[j] {
+                        if !seen[t] {
+                            seen[t] = true;
+                            distinct += 1;
+                        }
+                    }
+                }
+                j += 1;
+            }
+            if best.is_none_or(|(d, m, _, _)| (distinct, matches) > (d, m)) {
+                best = Some((distinct, matches, i, j));
+            }
+        }
+    }
+    // Centre on the matched words of the best window, then grow both ways.
+    let (mut s, mut e) = match best {
+        Some((_, _, i, j)) => {
+            let last = (i..j).rev().find(|&k| !hits[k].is_empty()).unwrap_or(i);
+            (i, last + 1)
+        }
+        None => (0, 1),
+    };
+    let mut chars: usize = (s..e).map(|k| lens[k]).sum::<usize>() + (e - s - 1);
+    loop {
+        let mut grew = false;
+        if s > 0 && chars + lens[s - 1] < max_chars {
+            s -= 1;
+            chars += lens[s] + 1;
+            grew = true;
+        }
+        if e < n && chars + lens[e] < max_chars {
+            chars += lens[e] + 1;
+            e += 1;
+            grew = true;
+        }
+        if !grew {
+            break;
+        }
+    }
+    let mut body = words[s..e].iter().map(|&(a, b)| &text[a..b]).collect::<Vec<_>>().join(" ");
+    if body.chars().count() > max_chars {
+        body = body.chars().take(max_chars).collect();
+    }
+    let mut out = String::new();
+    if s > 0 {
+        out.push_str("… ");
+    }
+    out.push_str(&body);
+    if e < n {
+        out.push_str(" …");
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;
