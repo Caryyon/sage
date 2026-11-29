@@ -61,17 +61,8 @@ impl WatchState {
     }
 }
 
-fn expand_tilde(path: &str) -> String {
-    if path.starts_with("~") {
-        if let Some(home) = dirs::home_dir() {
-            return path.replace("~", &home.to_string_lossy());
-        }
-    }
-    path.to_string()
-}
-
 fn inbox_dir() -> PathBuf {
-    PathBuf::from(expand_tilde(DEFAULT_INBOX))
+    sage::paths::expand_tilde(DEFAULT_INBOX)
 }
 
 /// Get Ollama embedding (768-dim) for a single text.
@@ -215,8 +206,10 @@ fn cmd_status() {
     println!();
 
     if Path::new(&hdc_path).exists() {
-        let hdc = HdcStore::load(Path::new(&hdc_path)).unwrap_or_else(|_| HdcStore::new(HDC_DIM));
-        println!("HDC Store:     {} entries, {}-dim", hdc.entries.len(), hdc.dim);
+        match HdcStore::load(Path::new(&hdc_path)) {
+            Ok(hdc) => println!("HDC Store:     {} entries, {}-dim", hdc.entries.len(), hdc.dim),
+            Err(e) => println!("HDC Store:     UNREADABLE ({e})"),
+        }
     } else {
         println!("HDC Store:     not created yet");
     }
@@ -401,16 +394,23 @@ fn main() {
     );
     eprintln!();
 
-    let mut hdc = if Path::new(&hdc_path).exists() {
-        HdcStore::load(Path::new(&hdc_path)).unwrap_or_else(|_| HdcStore::new(hdc_dim))
-    } else {
-        HdcStore::new(hdc_dim)
+    // The daemon saves both stores; an existing store that can't be read must stop
+    // it rather than be replaced with an empty one.
+    let mut hdc = match HdcStore::load_or_new(Path::new(&hdc_path), hdc_dim) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("❌ {e}");
+            eprintln!("   Refusing to start: saving would replace it with an empty store.");
+            std::process::exit(1);
+        }
     };
     eprintln!("   HDC entries: {}", hdc.entries.len());
 
     let mut nca = NCAKnowledge::new();
-    if Path::new(&brain_path).exists() {
-        nca.load(&brain_path).ok();
+    if let Err(e) = nca.load_if_exists(&brain_path) {
+        eprintln!("❌ {e}");
+        eprintln!("   Refusing to start: saving would replace it with an empty brain.");
+        std::process::exit(1);
     }
     eprintln!(
         "   NCA cells:   {} active, {} text entries",

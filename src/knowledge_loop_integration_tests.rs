@@ -63,8 +63,11 @@ mod tests {
 
     #[test]
     fn test_simple_query_routes_correctly() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(TrackingMockEngine::new());
-        let mut kl = KnowledgeLoop::new(engine.clone());
+        let mut kl = KnowledgeLoop::new(engine.clone()).offline();
 
         // Simple factual query should process through knowledge loop
         let result = kl.chat("What is SAGE?").unwrap();
@@ -93,8 +96,11 @@ mod tests {
 
     #[test]
     fn test_complex_query_uses_llm() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(TrackingMockEngine::new());
-        let mut kl = KnowledgeLoop::new(engine.clone());
+        let mut kl = KnowledgeLoop::new(engine.clone()).offline();
 
         // Complex query should use LLM
         let result = kl
@@ -116,8 +122,11 @@ mod tests {
 
     #[test]
     fn test_multi_turn_conversation_builds_knowledge() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(TrackingMockEngine::new());
-        let mut kl = KnowledgeLoop::new(engine.clone());
+        let mut kl = KnowledgeLoop::new(engine.clone()).offline();
 
         // Multiple exchanges should accumulate knowledge
         let _ = kl.chat("My name is Alice").unwrap();
@@ -144,8 +153,11 @@ mod tests {
 
     #[test]
     fn test_empty_predictor_falls_back_to_llm() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(TrackingMockEngine::new());
-        let mut kl = KnowledgeLoop::new(engine.clone());
+        let mut kl = KnowledgeLoop::new(engine.clone()).offline();
 
         // Query should work via LLM fallback or local synthesis
         let result = kl.chat("Hello").unwrap();
@@ -165,8 +177,11 @@ mod tests {
 
     #[test]
     fn test_knowledge_retrieval_returns_context() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(TrackingMockEngine::new());
-        let mut kl = KnowledgeLoop::new(engine.clone());
+        let mut kl = KnowledgeLoop::new(engine.clone()).offline();
         kl.relevance_threshold = 0.01;
 
         // Encode a fact
@@ -190,8 +205,11 @@ mod tests {
 
     #[test]
     fn test_clear_history_preserves_brain() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(TrackingMockEngine::new());
-        let mut kl = KnowledgeLoop::new(engine.clone());
+        let mut kl = KnowledgeLoop::new(engine.clone()).offline();
 
         // Add some knowledge
         let _ = kl.chat("test fact").unwrap();

@@ -31,9 +31,7 @@ impl BanList {
 
     /// Load from ~/.sage/banned.toml.
     pub fn load() -> Self {
-        let path = dirs::home_dir()
-            .map(|h| h.join(".sage").join("banned.toml"))
-            .unwrap_or_default();
+        let path = crate::paths::in_home("banned.toml");
         if let Ok(contents) = std::fs::read_to_string(&path) {
             toml::from_str(&contents).unwrap_or_default()
         } else {
@@ -43,8 +41,7 @@ impl BanList {
 
     /// Save to ~/.sage/banned.toml.
     pub fn save(&self) {
-        let Some(home) = dirs::home_dir() else { return };
-        let dir = home.join(".sage");
+        let dir = crate::paths::sage_home();
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("banned.toml");
         if let Ok(contents) = toml::to_string_pretty(self) {
@@ -262,15 +259,21 @@ mod tests {
 
     #[test]
     fn test_ban_list() {
+        // `ban` persists to <data dir>/banned.toml.
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
         let mut bans = BanList::new();
         assert!(!bans.is_banned("peer-1"));
         bans.ban("peer-1", "test", 0.05);
         assert!(bans.is_banned("peer-1"));
         assert!(!bans.is_banned("peer-2"));
+        assert!(BanList::load().is_banned("peer-1"), "ban should persist in the data dir");
     }
 
     #[test]
     fn test_check_and_ban() {
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
         let mut bans = BanList::new();
         assert!(!bans.check_and_ban("peer-1", 0.5));
         assert!(!bans.is_banned("peer-1"));

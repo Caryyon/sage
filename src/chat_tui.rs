@@ -670,7 +670,7 @@ fn simple_hash(s: &str) -> usize {
 
 /// Check if the SAGE node is currently running (via PID file).
 fn is_node_running() -> bool {
-    let home = dirs::home_dir().unwrap_or_default().join(".sage");
+    let home = crate::paths::sage_home();
     let pid_file = home.join("node.pid");
 
     if !pid_file.exists() {
@@ -700,7 +700,7 @@ fn is_node_running() -> bool {
 
 /// Check if the user has already been prompted about running a node.
 fn was_node_prompted() -> bool {
-    let home = dirs::home_dir().unwrap_or_default().join(".sage");
+    let home = crate::paths::sage_home();
     let config_path = home.join("config.json");
 
     if config_path.exists() {
@@ -718,7 +718,7 @@ fn was_node_prompted() -> bool {
 
 /// Mark that the user has been prompted about running a node.
 fn mark_node_prompted() {
-    let home = dirs::home_dir().unwrap_or_default().join(".sage");
+    let home = crate::paths::sage_home();
     let config_path = home.join("config.json");
     let _ = std::fs::create_dir_all(&home);
 
@@ -741,6 +741,36 @@ fn mark_node_prompted() {
     if let Ok(content) = serde_json::to_string_pretty(&config) {
         let _ = std::fs::write(&config_path, content);
     }
+}
+
+/// Rename an unreadable brain file and its `text_store.bin` to
+/// `<name>.unreadable-<unix secs>` so a fresh brain can be saved without losing them.
+/// Returns the renames done. Errors (with nothing renamed past the failure) if a
+/// rename fails.
+fn move_aside_unreadable_brain(
+    brain_path: &str,
+) -> Result<Vec<(std::path::PathBuf, std::path::PathBuf)>, String> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let brain = std::path::PathBuf::from(brain_path);
+    let text_store = brain.with_file_name("text_store.bin");
+    let mut moved = Vec::new();
+    for from in [brain, text_store] {
+        if !from.exists() {
+            continue;
+        }
+        let mut to = from.clone().into_os_string();
+        to.push(format!(".unreadable-{}", stamp));
+        let to = std::path::PathBuf::from(to);
+        if to.exists() {
+            return Err(format!("{} already exists", to.display()));
+        }
+        std::fs::rename(&from, &to).map_err(|e| format!("{}: {}", from.display(), e))?;
+        moved.push((from, to));
+    }
+    Ok(moved)
 }
 
 /// Run the ratatui TUI chat interface with local inference.
@@ -787,16 +817,20 @@ pub fn run(
                 is_first_run = false;
             }
             Err(e) => {
-                let backup_path = format!("{}.bak", brain_path);
-                if let Err(copy_err) = std::fs::copy(&brain_path, &backup_path) {
-                    eprintln!("⚠️  Could not backup old brain: {}", copy_err);
+                // Chat saves the brain, so an unreadable one must not stay in place.
+                // Move it (and its text store) aside under unique names; if that
+                // fails, stop rather than risk overwriting it.
+                let moved = move_aside_unreadable_brain(&brain_path).map_err(|move_err| {
+                    format!(
+                        "Could not load the brain at {} ({}) and could not move it aside ({}). \
+                         Nothing was changed; move it yourself and restart.",
+                        brain_path, e, move_err
+                    )
+                })?;
+                eprintln!("⚠️  Could not load the brain ({}) — starting fresh.", e);
+                for (from, to) in &moved {
+                    eprintln!("    Moved {} → {}", from.display(), to.display());
                 }
-                let _ = std::fs::remove_file(&brain_path);
-                eprintln!(
-                    "⚠️  Brain file version mismatch — starting fresh. (Old brain backed up to {})",
-                    backup_path
-                );
-                eprintln!("    Reason: {}", e);
                 kloop = KnowledgeLoop::new(Arc::clone(&engine)).with_brain_path(&brain_path);
             }
         }
@@ -1572,5 +1606,25 @@ fn handle_command(
             });
             CommandResult::Handled
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::move_aside_unreadable_brain;
+
+    #[test]
+    fn unreadable_brain_is_moved_aside_not_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let brain = dir.path().join("brain.bin");
+        let text = dir.path().join("text_store.bin");
+        std::fs::write(&brain, b"old brain").unwrap();
+        std::fs::write(&text, b"old texts").unwrap();
+
+        let moved = move_aside_unreadable_brain(brain.to_str().unwrap()).unwrap();
+        assert_eq!(moved.len(), 2);
+        assert!(!brain.exists() && !text.exists());
+        let contents: Vec<Vec<u8>> = moved.iter().map(|(_, to)| std::fs::read(to).unwrap()).collect();
+        assert_eq!(contents, vec![b"old brain".to_vec(), b"old texts".to_vec()]);
     }
 }

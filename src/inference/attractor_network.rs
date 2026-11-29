@@ -410,10 +410,7 @@ pub fn write_attractor_state(
     memory_count: usize,
     grid_size: usize,
 ) {
-    let state_path = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("training_state.json");
+    let state_path = crate::paths::in_home("training_state.json");
 
     let state = serde_json::json!({
         "running": phase != "idle",

@@ -13,8 +13,9 @@ use crate::feedback::FeedbackCollector;
 use crate::grid::{ConsolidationParams, GRID_SIZE, MEMORY_RECENCY};
 // NcaPredictor removed from KnowledgeLoop (see 2026-06-03 diagnosis)
 // The token-prediction grid is disconnected from knowledge retrieval.
-// Use crate::inference::nca_predictor directly in research binaries if needed.
-use crate::inference::reservoir::{BinaryRelevanceReadout, RetrievalFeedback};
+// Use crate::inference::nca_predictor directly in research binaries if needed
+// (research feature only).
+use crate::inference::relevance_feedback::{BinaryRelevanceReadout, RetrievalFeedback};
 use crate::inference::{ChatMessage, ChatRole, InferenceEngine, LocalSynthesizer};
 use crate::query_router_intelligent::IntelligentRouter;
 use std::error::Error;
@@ -75,7 +76,8 @@ pub struct KnowledgeLoop {
     /// Intelligent self-improving query router — replaces static word-count heuristic.
     intelligent_router: IntelligentRouter,
     /// Whether NCA predictor is available for routing decisions.
-    nca_available: bool, // Reserved: currently always true, used for routing decisions
+    /// Whether simple queries may be answered by local synthesis (see `with_local_synthesis`).
+    nca_available: bool,
     /// Feedback collector for learning from user interactions.
     feedback_collector: FeedbackCollector,
     /// Consolidation parameters — loaded from ~/.sage/consolidation_params.json or defaults.
@@ -83,6 +85,10 @@ pub struct KnowledgeLoop {
     /// HDC store — episodic memory for high-precision retrieval fallback.
     /// Loaded lazily when HDC store file exists.
     hdc_store: Option<HdcStore>,
+    /// The router stats file existed but could not be read; don't overwrite it.
+    router_load_failed: bool,
+    /// `load_brain` found a brain file it could not load; `save_brain` refuses.
+    brain_load_failed: bool,
 }
 
 impl KnowledgeLoop {
@@ -112,7 +118,31 @@ impl KnowledgeLoop {
             feedback_collector: FeedbackCollector::new(),
             consolidation_params,
             hdc_store: HdcStore::load(std::path::Path::new(&default_hdc_path())).ok(),
+            router_load_failed: false,
+            brain_load_failed: false,
         }
+    }
+
+    /// Use the deterministic hash encoder for both encoding and retrieval
+    /// (`ollama_url = None`): no Ollama embedding calls and no model downloads.
+    /// Tests use this; see [`NCAKnowledge::offline`].
+    pub fn offline(mut self) -> Self {
+        self.use_hash_encoder();
+        self
+    }
+
+    /// Enable or disable local synthesis. When disabled, the router never sends a
+    /// query to `LocalSynthesizer`: every reply comes from the inference engine's
+    /// `chat()` with the knowledge-augmented system prompt.
+    pub fn with_local_synthesis(mut self, enabled: bool) -> Self {
+        self.nca_available = enabled;
+        self
+    }
+
+    /// In-place form of [`KnowledgeLoop::offline`].
+    pub fn use_hash_encoder(&mut self) {
+        self.encoder_config.ollama_url = None;
+        self.knowledge.config.ollama_url = None;
     }
 
     /// Set a custom system prompt.
@@ -135,22 +165,35 @@ impl KnowledgeLoop {
         self
     }
 
+    /// Router statistics live next to the brain file (`intelligent_router.json`
+    /// in the data dir for the default brain), so a loop on a custom brain path
+    /// never touches the default data dir.
+    fn router_path(&self) -> std::path::PathBuf {
+        std::path::Path::new(&self.brain_path).with_file_name("intelligent_router.json")
+    }
+
     /// Load brain state from disk (if it exists).
     /// Also loads intelligent router statistics if available.
     pub fn load_brain(&mut self) -> Result<(), String> {
-        if std::path::Path::new(&self.brain_path).exists() {
-            self.knowledge.load(&self.brain_path)?;
+        if let Err(e) = self.knowledge.load_if_exists(&self.brain_path) {
+            // Remember it: save_brain must not replace a brain we couldn't read.
+            self.brain_load_failed = true;
+            return Err(e);
         }
+        self.brain_load_failed = false;
         // Load router statistics from persistence
-        let router_path = crate::query_router_intelligent::IntelligentRouter::default_path();
+        let router_path = self.router_path();
         if router_path.exists() {
             match crate::query_router_intelligent::IntelligentRouter::load(&router_path) {
                 Ok(loaded_router) => {
                     self.intelligent_router = loaded_router;
+                    self.router_load_failed = false;
                     tracing::debug!("Loaded intelligent router stats from {:?}", router_path);
                 }
                 Err(e) => {
-                    tracing::debug!("Failed to load router stats: {}", e);
+                    // Keep the file: save_brain won't overwrite stats it couldn't read.
+                    self.router_load_failed = true;
+                    tracing::warn!("Failed to load router stats from {:?}: {}", router_path, e);
                 }
             }
         }
@@ -158,11 +201,20 @@ impl KnowledgeLoop {
     }
 
     /// Save brain state to disk.
-    /// Also persists intelligent router statistics.
+    /// Also persists intelligent router statistics (unless the existing stats file
+    /// could not be read, in which case it is left untouched).
     pub fn save_brain(&self) -> Result<(), String> {
+        if self.brain_load_failed {
+            return Err(format!(
+                "refusing to save: the existing brain at {} could not be loaded, and saving would replace it",
+                self.brain_path
+            ));
+        }
         self.knowledge.save(&self.brain_path)?;
-        // Save router statistics
-        let router_path = crate::query_router_intelligent::IntelligentRouter::default_path();
+        if self.router_load_failed {
+            return Ok(());
+        }
+        let router_path = self.router_path();
         if let Err(e) = self.intelligent_router.save(&router_path) {
             tracing::warn!("Failed to save router statistics: {}", e);
         }
@@ -1029,8 +1081,11 @@ mod tests {
 
     #[test]
     fn test_basic_chat() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
 
         let response = kl.chat("Hello world").unwrap();
         assert!(response.contains("Hello world"));
@@ -1039,8 +1094,11 @@ mod tests {
 
     #[test]
     fn test_knowledge_encoding() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
 
         assert_eq!(kl.active_cells(), 0);
         let _ = kl.chat("My favorite color is blue").unwrap();
@@ -1051,8 +1109,11 @@ mod tests {
     /// Verifies: encode → grid has active cells → retrieval mechanism works.
     #[test]
     fn test_knowledge_retrieval() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
         kl.relevance_threshold = 0.01; // lower threshold for test
         kl.max_results = 10;
 
@@ -1092,8 +1153,11 @@ mod tests {
 
     #[test]
     fn test_brain_persistence() {
-        let path = "/tmp/sage_test_knowledge_loop.bin";
-        let _ = std::fs::remove_file(path);
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
+        let path_buf = _home_dir.path().join("brain.bin");
+        let path = path_buf.to_str().unwrap();
 
         let cell_count: usize;
         let encoded_fact = "persistent memory test";
@@ -1101,7 +1165,7 @@ mod tests {
         // Create and populate
         {
             let engine = Arc::new(MockEngine::echo());
-            let mut kl = KnowledgeLoop::new(engine).with_brain_path(path);
+            let mut kl = KnowledgeLoop::new(engine).offline().with_brain_path(path);
             kl.encode(encoded_fact, 0.9);
             cell_count = kl.active_cells();
             assert!(cell_count > 0, "Should have encoded knowledge");
@@ -1111,7 +1175,7 @@ mod tests {
         // Load new instance
         {
             let engine = Arc::new(MockEngine::echo());
-            let mut kl = KnowledgeLoop::new(engine).with_brain_path(path);
+            let mut kl = KnowledgeLoop::new(engine).offline().with_brain_path(path);
             kl.load_brain().unwrap();
 
             // Verify cell count matches
@@ -1121,28 +1185,47 @@ mod tests {
                 "Saved brain should restore same number of active cells"
             );
 
-            // Verify we can retrieve the encoded fact
-            let context = kl.retrieve_knowledge(encoded_fact);
-            if let Some(ctx) = context {
-                assert!(
-                    ctx.contains(encoded_fact) || ctx.contains("persistent"),
-                    "Should retrieve the encoded fact from restored brain"
-                );
-            }
+            // Verify we can retrieve the encoded fact (exact query, hash encoder)
+            let ctx = kl
+                .retrieve_knowledge(encoded_fact)
+                .expect("restored brain should answer an exact-match query");
+            assert!(
+                ctx.contains(encoded_fact),
+                "Should retrieve the encoded fact from restored brain, got: {ctx}"
+            );
         }
+        // Router stats are kept next to the brain, not in the default data dir.
+        assert!(_home_dir.path().join("intelligent_router.json").exists());
+    }
 
-        let _ = std::fs::remove_file(path);
+    #[test]
+    fn test_save_refused_after_failed_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
+        let path_buf = dir.path().join("brain.bin");
+        let path = path_buf.to_str().unwrap();
+        std::fs::write(path, b"corrupt brain bytes").unwrap();
+
+        let engine = Arc::new(MockEngine::echo());
+        let mut kl = KnowledgeLoop::new(engine).offline().with_brain_path(path);
+        assert!(kl.load_brain().is_err());
+        kl.encode("new fact after failed load", 0.9);
+        assert!(kl.save_brain().is_err(), "must not save over an unreadable brain");
+        assert_eq!(std::fs::read(path).unwrap(), b"corrupt brain bytes");
     }
 
     #[test]
     fn test_memory_recall_across_conversations() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::new(vec![
             "Nice! Blue is a great color.".to_string(),
             "Sure, let me help.".to_string(),
             "Let me think about that.".to_string(),
             "I recall your favorite color is blue.".to_string(),
         ]));
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
         kl.relevance_threshold = 0.01;
         kl.max_results = 10;
 
@@ -1177,8 +1260,11 @@ mod tests {
 
     #[test]
     fn test_clear_history() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
 
         let _ = kl.chat("test").unwrap();
         assert!(!kl.history().is_empty());
@@ -1197,8 +1283,11 @@ mod tests {
     /// This is the integration test for the core encode→retrieve path.
     #[test]
     fn test_knowledge_loop_encodes_and_retrieves() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
         kl.relevance_threshold = 0.01; // Lower threshold for hash-based retrieval
 
         // Encode a fact directly via the internal API
@@ -1231,7 +1320,7 @@ mod tests {
     /// Test that RetrievalFeedback accumulates events correctly.
     #[test]
     fn test_retrieval_feedback_accumulates() {
-        use crate::inference::reservoir::RetrievalFeedback;
+        use crate::inference::relevance_feedback::RetrievalFeedback;
 
         let mut feedback = RetrievalFeedback::new(64);
 
@@ -1260,7 +1349,7 @@ mod tests {
     /// Test that maybe_train returns false until minimum events reached.
     #[test]
     fn test_retrieval_feedback_training_threshold() {
-        use crate::inference::reservoir::{BinaryRelevanceReadout, RetrievalFeedback};
+        use crate::inference::relevance_feedback::{BinaryRelevanceReadout, RetrievalFeedback};
 
         let mut feedback = RetrievalFeedback::new(64);
         feedback.min_events = 100; // Explicit threshold for test
@@ -1287,10 +1376,13 @@ mod tests {
     /// Test that the recency channel gets updated.
     #[test]
     fn test_recency_channel_update() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         use crate::grid::MEMORY_RECENCY;
 
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
 
         // Encode something
         let pos = kl.encode("test recency signal", 0.9);
@@ -1323,8 +1415,11 @@ mod tests {
     /// Test that delta retrieval finds unique results not in semantic retrieval.
     #[test]
     fn test_delta_retrieval_finds_unique_results() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
         kl.relevance_threshold = 0.01;
         kl.max_results = 10;
 
@@ -1358,8 +1453,11 @@ mod tests {
     /// Test that repeated retrieval strengthens knowledge (spaced repetition).
     #[test]
     fn test_spaced_repetition_strengthens_memory() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
         kl.relevance_threshold = 0.01;
         kl.max_results = 10;
 
@@ -1396,8 +1494,11 @@ mod tests {
     /// Test that recency-weighted retrieval boosts recently encoded knowledge.
     #[test]
     fn test_recency_weighted_retrieval() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = Arc::new(MockEngine::echo());
-        let mut kl = KnowledgeLoop::new(engine);
+        let mut kl = KnowledgeLoop::new(engine).offline();
         kl.relevance_threshold = 0.01;
         kl.max_results = 10;
 

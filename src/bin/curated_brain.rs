@@ -6,9 +6,7 @@ use std::time::Instant;
 fn main() {
     println!("=== SAGE Curated Brain Build ===\n");
 
-    let corpus_dir = std::env::home_dir()
-        .map(|h| h.join(".sage/corpus"))
-        .unwrap_or_else(|| std::path::PathBuf::from("~/.sage/corpus"));
+    let corpus_dir = sage::paths::in_home("corpus");
 
     // Collect ONE representative paragraph from each book
     let mut texts: Vec<String> = Vec::new();

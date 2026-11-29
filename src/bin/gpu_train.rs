@@ -159,18 +159,9 @@ fn main() {
             eprintln!("\n{}", stats.summary());
 
             // Save the trained model
-            let weights_path = dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("nca_lm_gpu_weights.safetensors");
-            let vocab_path = dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("nca_lm_gpu_vocab.txt");
-            let config_path = dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("nca_lm_gpu_config.json");
+            let weights_path = sage::paths::in_home("nca_lm_gpu_weights.safetensors");
+            let vocab_path = sage::paths::in_home("nca_lm_gpu_vocab.txt");
+            let config_path = sage::paths::in_home("nca_lm_gpu_config.json");
 
             match save_gpu_model(&varmap, &tokenizer, &config, &weights_path, &vocab_path, &config_path) {
                 Ok(()) => {

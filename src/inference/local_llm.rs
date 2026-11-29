@@ -15,10 +15,7 @@ mod implementation {
 
     /// Default model path
     fn default_model_path() -> PathBuf {
-        dirs::home_dir()
-            .unwrap_or_default()
-            .join(".sage")
-            .join("model.gguf")
+        crate::paths::in_home("model.gguf")
     }
 
     /// Local LLM engine using llama.cpp for GGUF inference
@@ -247,10 +244,7 @@ mod stub {
         }
 
         pub fn default_path() -> PathBuf {
-            dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("model.gguf")
+            crate::paths::in_home("model.gguf")
         }
 
         pub fn model_name(&self) -> &str {
@@ -375,8 +369,8 @@ mod tests {
 
     #[test]
     fn test_default_path() {
-        let path = LocalLLM::default_path();
-        assert!(path.to_string_lossy().contains(".sage"));
-        assert!(path.to_string_lossy().contains("model.gguf"));
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
+        assert_eq!(LocalLLM::default_path(), dir.path().join("model.gguf"));
     }
 }

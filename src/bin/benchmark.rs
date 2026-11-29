@@ -304,9 +304,11 @@ fn print_table(results: &[MethodResult]) {
 
 fn save_results(results: &[MethodResult], store_stats: &str, embed_method: &str) {
     let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    // Report destination is the user's clawd workspace (~/clawd/...), not SAGE data,
+    // so it is resolved from the OS home dir, not the SAGE data dir.
     let dir = std::path::PathBuf::from(format!(
         "{}/clawd/sage-team/sage-daily-dev",
-        dirs::home_dir()
+        sage::paths::user_home_dir()
             .unwrap_or_else(|| std::path::PathBuf::from("."))
             .display()
     ));

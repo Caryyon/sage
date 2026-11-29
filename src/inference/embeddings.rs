@@ -33,6 +33,34 @@ enum EmbeddingMode {
     HashBased,
 }
 
+/// A file from a HuggingFace model repo, if it is already on disk (SAGE's cache in the
+/// data dir, then the pre-v0.7 standard HF cache). Never downloads.
+pub(crate) fn hf_cached_file(repo: &str, file: &str) -> Option<std::path::PathBuf> {
+    hf_hub::Cache::new(crate::paths::hf_cache_dir())
+        .model(repo.to_string())
+        .get(file)
+        .or_else(|| {
+            crate::paths::legacy_hf_hub_cache()
+                .and_then(|dir| hf_hub::Cache::new(dir).model(repo.to_string()).get(file))
+        })
+}
+
+/// Resolve a file from a HuggingFace model repo, downloading it if needed.
+///
+/// Downloads go to [`crate::paths::hf_cache_dir`] (inside the SAGE data dir). A file
+/// already present in the user's standard HuggingFace cache (`$HF_HOME` or
+/// `~/.cache/huggingface`, from SAGE versions before v0.7) is used in place, read-only,
+/// so upgrading does not trigger a second large download.
+pub(crate) fn hf_model_file(repo: &str, file: &str) -> Result<std::path::PathBuf, Box<dyn Error>> {
+    if let Some(p) = hf_cached_file(repo, file) {
+        return Ok(p);
+    }
+    let api = hf_hub::api::sync::ApiBuilder::new()
+        .with_cache_dir(crate::paths::hf_cache_dir())
+        .build()?;
+    Ok(api.model(repo.to_string()).get(file)?)
+}
+
 impl EmbeddingEngine {
     /// Create a new embedding engine.
     /// Tries to load the semantic model; falls back to hash-based on failure.
@@ -55,12 +83,9 @@ impl EmbeddingEngine {
     }
 
     fn try_load_semantic() -> Result<EmbeddingMode, Box<dyn Error>> {
-        let api = hf_hub::api::sync::Api::new()?;
-        let repo = api.model(EMBED_REPO.to_string());
-
-        let config_path = repo.get("config.json")?;
-        let tokenizer_path = repo.get("tokenizer.json")?;
-        let weights_path = repo.get("model.safetensors")?;
+        let config_path = hf_model_file(EMBED_REPO, "config.json")?;
+        let tokenizer_path = hf_model_file(EMBED_REPO, "tokenizer.json")?;
+        let weights_path = hf_model_file(EMBED_REPO, "model.safetensors")?;
 
         let config: BertConfig = serde_json::from_str(&std::fs::read_to_string(&config_path)?)?;
         let tokenizer = Tokenizer::from_file(&tokenizer_path)
@@ -258,16 +283,22 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HuggingFace model download (all-MiniLM-L6-v2); run with --include-ignored when online"]
+    #[ignore = "needs network: downloads all-MiniLM-L6-v2 from HuggingFace; run with --include-ignored when online"]
     fn test_embedding_dimension() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = EmbeddingEngine::new();
         let emb = engine.embed("test").unwrap();
         assert_eq!(emb.len(), EMBED_DIM);
     }
 
     #[test]
-    #[ignore = "requires HuggingFace model download (all-MiniLM-L6-v2); run with --include-ignored when online"]
+    #[ignore = "needs network: downloads all-MiniLM-L6-v2 from HuggingFace; run with --include-ignored when online"]
     fn test_semantic_beats_hash_for_synonyms() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = EmbeddingEngine::new();
 
         let e_dog = engine.embed("dog").unwrap();

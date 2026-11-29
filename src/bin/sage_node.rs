@@ -77,14 +77,8 @@ Your personality:
 
 Keep responses concise unless asked to elaborate. You can use markdown formatting."#;
 
-/// Resolve SAGE_HOME directory. Default: ~/.sage
-fn sage_home() -> PathBuf {
-    if let Ok(h) = std::env::var("SAGE_HOME") {
-        PathBuf::from(h)
-    } else {
-        dirs::home_dir().unwrap_or_default().join(".sage")
-    }
-}
+// Data directory: `sage::paths::sage_home()` ($SAGE_HOME, default ~/.sage).
+use sage::paths::sage_home;
 
 fn brain_path() -> String {
     sage_home().join("brain.bin").to_string_lossy().to_string()
@@ -544,6 +538,8 @@ async fn handle_client(
 #[tokio::main]
 async fn main() {
     let cli = Cli::parse();
+    // `sage insights` reads the per-day fact counter this keeps in <data dir>/stats.json.
+    sage::distributed_knowledge::set_record_daily_stats(true);
 
     // Ensure SAGE_HOME exists
     let home = sage_home();
@@ -590,10 +586,13 @@ async fn main() {
                 std::process::exit(1);
             }
         }
-    } else if Path::new(&bp).exists() {
-        if let Err(e) = knowledge.load(&bp) {
-            eprintln!("Warning: could not load brain: {e}");
-        }
+    } else if let Err(e) = knowledge.load_if_exists(&bp) {
+        // The node saves the brain periodically; starting with an empty one would
+        // overwrite the file we couldn't read.
+        eprintln!("❌ {e}");
+        eprintln!("   Refusing to start: saving would replace it with an empty brain.");
+        eprintln!("   Move the file aside (or restore a backup) and start again.");
+        std::process::exit(1);
     }
     let active_count = knowledge.active_knowledge(0.01).len();
 
@@ -670,8 +669,12 @@ async fn main() {
                 Some(store)
             }
             Err(e) => {
-                eprintln!("Warning: could not load HDC store: {e}");
-                None
+                // A missing store would be created on the next sync and saved over
+                // the file we couldn't read.
+                eprintln!("❌ Could not load HDC store {hdc_path}: {e}");
+                eprintln!("   Refusing to start: saving would replace it with an empty store.");
+                eprintln!("   Move the file aside (or restore a backup) and start again.");
+                std::process::exit(1);
             }
         }
     } else {

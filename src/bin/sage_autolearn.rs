@@ -66,7 +66,7 @@ fn main() {
     let _ = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(std::path::Path::new("/home/cwolff/.sage/brain_history.csv"))
+        .open(sage::paths::in_home("brain_history.csv"))
         .and_then(|mut f| std::io::Write::write_all(&mut f, history_line.as_bytes()));
 }
 
@@ -99,8 +99,9 @@ fn discover_all() -> Vec<Discovery> {
     let sage_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     discoveries.extend(scan_codebase(&sage_dir, "sage"));
 
-    // 2. User's projects
-    if let Some(home) = dirs::home_dir() {
+    // 2. User's projects. ~/Code is the user's own source tree, not SAGE data,
+    // so it is resolved from the OS home dir, not the SAGE data dir.
+    if let Some(home) = sage::paths::user_home_dir() {
         let code_dir = home.join("Code");
         if code_dir.exists() {
             discoveries.extend(scan_project_overviews(&code_dir));
@@ -342,8 +343,10 @@ fn load_or_create_brain(path: &str) -> NCAKnowledge {
                 eprintln!("  Loaded brain: {} alive cells, {} entries", alive, entries);
             }
             Err(e) => {
-                eprintln!("⚠️  Could not load brain (creating new): {}", e);
-                // Don't abort — start fresh with empty brain
+                // Saving later would replace the existing brain with a fresh one.
+                eprintln!("❌ Could not load brain: {}", e);
+                eprintln!("   Nothing was changed. Move it aside (or restore a backup) and retry.");
+                std::process::exit(1);
             }
         }
     }

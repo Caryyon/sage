@@ -5,29 +5,51 @@
 //! - `EmbeddedLLM`: Runs a quantized GGUF model in-process via candle (default)
 //! - `OllamaEngine`: HTTP client to external Ollama process (optional fallback)
 //! - `OfflineEngine`: Graceful degradation when no LLM is available (Phase 3 groundwork)
+//!
+//! The NCA / reservoir / KAN generators and their trainers are research code and
+//! only build with `--features research`. They are never selected by default; see
+//! [`default_engine`].
 
-pub mod attractor_network;
-pub mod backprop_trainer;
-pub mod binary_nca;
-pub mod bpe_tokenizer;
-pub mod consolidation_trainer;
-pub mod criticality;
+// ── Product backends (always built) ─────────────────────────────────────────
 pub mod distributed;
 pub mod embedded;
 pub mod embeddings;
-pub mod kan;
 pub mod local_llm;
-pub mod nca_language_head;
-pub mod nca_lm;
-pub mod nca_lm_gpu;
-pub mod nca_lm_trainer;
-pub mod nca_predictor;
 pub mod local_synthesis;
 pub mod offline;
 pub mod ollama;
+pub mod relevance_feedback;
+
+// ── Research (`--features research`) ────────────────────────────────────────
+#[cfg(feature = "research")]
+pub mod attractor_network;
+#[cfg(feature = "research")]
+pub mod backprop_trainer;
+#[cfg(feature = "research")]
+pub mod binary_nca;
+#[cfg(feature = "research")]
+pub mod bpe_tokenizer;
+#[cfg(feature = "research")]
+pub mod consolidation_trainer;
+#[cfg(feature = "research")]
+pub mod criticality;
+#[cfg(feature = "research")]
+pub mod kan;
+#[cfg(feature = "research")]
+pub mod nca_language_head;
+#[cfg(feature = "research")]
+pub mod nca_lm;
+#[cfg(feature = "research")]
+pub mod nca_lm_gpu;
+#[cfg(feature = "research")]
+pub mod nca_lm_trainer;
+#[cfg(feature = "research")]
+pub mod nca_predictor;
+#[cfg(feature = "research")]
 pub mod reservoir;
 
 // Re-export key types for public API
+#[cfg(feature = "research")]
 pub use nca_language_head::NcaLanguageHead;
 pub use offline::OfflineEngine;
 pub use ollama::OllamaEngine;
@@ -119,7 +141,15 @@ impl std::fmt::Display for GenerationBackend {
 }
 
 /// Detect current generation backend status
+///
+/// Never downloads: the embedded model counts only if it is already on disk.
 pub fn detect_generation_backend() -> GenerationBackend {
+    detect_generation_backend_with(&ollama::OllamaEngine::new(None, None))
+}
+
+/// [`detect_generation_backend`] with an explicit Ollama endpoint to probe (tests
+/// point this at a closed local port so detection is deterministic).
+pub fn detect_generation_backend_with(ollama: &ollama::OllamaEngine) -> GenerationBackend {
     // Check local llama.cpp model first
     if local_llm::LocalLLM::model_exists() {
         #[cfg(feature = "local-llm")]
@@ -150,15 +180,16 @@ pub fn detect_generation_backend() -> GenerationBackend {
         }
     }
 
-    // Check embedded first — fully self-contained
-    if let Ok(engine) = embedded::EmbeddedLLM::new(None) {
-        return GenerationBackend::Embedded {
-            model_name: engine.name().to_string(),
-        };
+    // Check embedded first — fully self-contained (only if already downloaded)
+    if embedded::EmbeddedLLM::is_downloaded() {
+        if let Ok(engine) = embedded::EmbeddedLLM::new(None) {
+            return GenerationBackend::Embedded {
+                model_name: engine.name().to_string(),
+            };
+        }
     }
 
     // Check Ollama
-    let ollama = ollama::OllamaEngine::new(None, None);
     if ollama.is_available() {
         return GenerationBackend::Ollama {
             model: "qwen2.5:14b".to_string(),
@@ -168,28 +199,121 @@ pub fn detect_generation_backend() -> GenerationBackend {
     GenerationBackend::Offline
 }
 
-/// Create the default inference engine.
-/// Priority: Embedded (candle/SmolLM2) > Ollama > NCA-native (if properly trained) > Offline
-/// The NCA-native head is experimental — only used if it has a real vocabulary.
-pub fn default_engine() -> Box<dyn InferenceEngine> {
-    // 1. Try NCA Language Model first — fully self-contained, no external dependencies
+/// Environment variable that opts a `--features research` build into the
+/// experimental NCA generators (the NCA-LM and the NCA-native language head).
+/// Must be exactly `1`. A default build ignores it and says so.
+pub const EXPERIMENTAL_NCA_LM_ENV: &str = "SAGE_EXPERIMENTAL_NCA_LM";
+
+fn experimental_nca_lm_requested() -> bool {
+    std::env::var(EXPERIMENTAL_NCA_LM_ENV).as_deref() == Ok("1")
+}
+
+/// Research build + `SAGE_EXPERIMENTAL_NCA_LM=1` only: the trained NCA-LM, if present.
+#[cfg(feature = "research")]
+fn experimental_nca_lm_engine() -> Option<Box<dyn InferenceEngine>> {
     let lm_weights = nca_lm::default_lm_weights_path();
     let lm_vocab = nca_lm::default_lm_vocab_path();
     let lm_config = nca_lm::default_lm_config_path();
-    if lm_weights.exists() && lm_vocab.exists() && lm_config.exists() {
-        match nca_lm::NcaLanguageModel::load(Some(&lm_weights), Some(&lm_vocab), Some(&lm_config)) {
-            Ok(model) => {
-                if model.is_trained() && model.vocab_size() >= 100 {
-                    eprintln!("🧬 Using NCA Language Model — {}×{} grid, {} tokens, {}K params",
-                        model.config().grid_size, model.config().grid_size,
-                        model.vocab_size(), model.weights().param_count() / 1000);
-                    return Box::new(nca_lm::NcaLmEngine::new(model));
-                }
+    if !(lm_weights.exists() && lm_vocab.exists() && lm_config.exists()) {
+        eprintln!(
+            "⚠️  {}=1 but no trained NCA-LM found at {}",
+            EXPERIMENTAL_NCA_LM_ENV,
+            lm_weights.display()
+        );
+        return None;
+    }
+    match nca_lm::NcaLanguageModel::load(Some(&lm_weights), Some(&lm_vocab), Some(&lm_config)) {
+        Ok(model) => {
+            if model.is_trained() && model.vocab_size() >= 100 {
+                eprintln!(
+                    "🧬 Using experimental NCA Language Model — {}×{} grid, {} tokens, {}K params",
+                    model.config().grid_size,
+                    model.config().grid_size,
+                    model.vocab_size(),
+                    model.weights().param_count() / 1000
+                );
+                return Some(Box::new(nca_lm::NcaLmEngine::new(model)));
             }
-            Err(e) => {
-                eprintln!("⚠️  NCA LM found but failed to load: {}", e);
-            }
+            eprintln!(
+                "⚠️  NCA LM is untrained or has only {} tokens — skipping (need ≥100)",
+                model.vocab_size()
+            );
         }
+        Err(e) => {
+            eprintln!("⚠️  NCA LM found but failed to load: {}", e);
+        }
+    }
+    None
+}
+
+/// Research build + `SAGE_EXPERIMENTAL_NCA_LM=1` only: the NCA-native language
+/// head, if trained with a real vocabulary (≥100 tokens).
+#[cfg(feature = "research")]
+fn experimental_nca_head_engine() -> Option<Box<dyn InferenceEngine>> {
+    let head_path = nca_language_head::default_language_head_path();
+    let vocab_path = nca_language_head::default_vocab_path();
+    if !(head_path.exists() && vocab_path.exists()) {
+        return None;
+    }
+    match nca_language_head::NcaLanguageHead::load_trained(Some(&head_path), Some(&vocab_path)) {
+        Ok(head) => {
+            if head.vocab_size() >= 100 {
+                eprintln!(
+                    "🧠 Using experimental NCA-native language head ({} tokens)",
+                    head.vocab_size()
+                );
+                return Some(Box::new(head));
+            }
+            eprintln!(
+                "⚠️  NCA language head has only {} tokens — skipping (need ≥100)",
+                head.vocab_size()
+            );
+        }
+        Err(e) => {
+            eprintln!("⚠️  Trained NCA head found but failed to load: {}", e);
+        }
+    }
+    None
+}
+
+/// Create the default inference engine.
+///
+/// Priority: Embedded (candle/SmolLM2) > Ollama > Offline.
+///
+/// The experimental NCA generators are never chosen by default. They exist only
+/// in a `--features research` build, and even there only when
+/// `SAGE_EXPERIMENTAL_NCA_LM=1`: then the NCA-LM is tried first and the NCA-native
+/// language head after Ollama (the order they had before the quarantine).
+/// A default build that sees the variable prints that it was built without the
+/// `research` feature and carries on with the product engines.
+pub fn default_engine() -> Box<dyn InferenceEngine> {
+    let nca_requested = experimental_nca_lm_requested();
+
+    #[cfg(not(feature = "research"))]
+    if nca_requested {
+        eprintln!(
+            "⚠️  {}\n   Ignoring {}=1 and using the default engines.",
+            crate::research_feature_disabled(&format!(
+                "The experimental NCA language model ({}=1)",
+                EXPERIMENTAL_NCA_LM_ENV
+            )),
+            EXPERIMENTAL_NCA_LM_ENV
+        );
+    }
+
+    // 1. Experimental NCA Language Model — research build + explicit opt-in only.
+    #[cfg(feature = "research")]
+    if nca_requested {
+        if let Some(engine) = experimental_nca_lm_engine() {
+            return engine;
+        }
+    } else if nca_lm::default_lm_weights_path().exists()
+        || nca_language_head::default_language_head_path().exists()
+    {
+        eprintln!(
+            "ℹ️  Trained NCA generator found but not used (set {}=1 to try it).",
+            EXPERIMENTAL_NCA_LM_ENV
+        );
     }
 
     // 2. Try embedded SmolLM2 — fully self-contained, real language model
@@ -211,22 +335,11 @@ pub fn default_engine() -> Box<dyn InferenceEngine> {
     }
     eprintln!("⚠️  Ollama not available at http://localhost:11434");
 
-    // 4. NCA-native language head — ONLY if it has a real vocabulary (≥100 tokens)
-    let head_path = nca_language_head::default_language_head_path();
-    let vocab_path = nca_language_head::default_vocab_path();
-    if head_path.exists() && vocab_path.exists() {
-        match nca_language_head::NcaLanguageHead::load_trained(Some(&head_path), Some(&vocab_path)) {
-            Ok(head) => {
-                if head.vocab_size() >= 100 {
-                    eprintln!("🧠 Using NCA-native language head ({} tokens)", head.vocab_size());
-                    return Box::new(head);
-                } else {
-                    eprintln!("⚠️  NCA language head has only {} tokens — skipping (need ≥100)", head.vocab_size());
-                }
-            }
-            Err(e) => {
-                eprintln!("⚠️  Trained NCA head found but failed to load: {}", e);
-            }
+    // 4. Experimental NCA-native language head — research build + explicit opt-in only.
+    #[cfg(feature = "research")]
+    if nca_requested {
+        if let Some(engine) = experimental_nca_head_engine() {
+            return engine;
         }
     }
 

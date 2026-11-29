@@ -23,9 +23,11 @@ ollama --version
 ## Runtime Issues
 
 ### "No trained weights found"
+The NCA generators are research code: they need a `--features research` build and
+are only used with `SAGE_EXPERIMENTAL_NCA_LM=1`.
 ```bash
-# Train the predictor
-sage train --corpus data/training/qa-corpus.txt
+# Train the NCA language head (research build only)
+sage train language-head --corpus data/training/qa-corpus.txt
 ```
 
 ### Node won't start

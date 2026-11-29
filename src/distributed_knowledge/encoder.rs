@@ -133,10 +133,19 @@ impl std::fmt::Display for EmbeddingStatus {
     }
 }
 
-/// Detect the active embedding backend and return its status.
-/// Checks in priority order: fastembed > Ollama > hash.
+/// Detect the embedding backend [`encode_text`] will use with `config`, in the same
+/// priority order: hash only when `ollama_url` is `None`; otherwise Ollama > fastembed > hash.
 pub fn detect_embedding_status(config: &EncoderConfig) -> EmbeddingStatus {
-    // Check fastembed first
+    if config.ollama_url.is_none() {
+        return EmbeddingStatus::HashFallback;
+    }
+
+    if ollama_embeddings_available(config) {
+        return EmbeddingStatus::Ollama {
+            model: config.embedding_model.clone(),
+        };
+    }
+
     if embedder::is_available() {
         return EmbeddingStatus::Fastembed {
             model: embedder::model_name(),
@@ -144,29 +153,32 @@ pub fn detect_embedding_status(config: &EncoderConfig) -> EmbeddingStatus {
         };
     }
 
-    // Check Ollama
-    if let Some(url) = &config.ollama_url {
-        let endpoint = format!("{}/api/embeddings", url);
-        let body = serde_json::json!({
-            "model": &config.embedding_model,
-            "prompt": "test",
-        });
-        if let Ok(client) = reqwest::blocking::Client::builder()
-            .timeout(std::time::Duration::from_secs(3))
-            .build()
-        {
-            if let Ok(resp) = client.post(&endpoint).json(&body).send() {
-                if resp.status().is_success() {
-                    return EmbeddingStatus::Ollama {
-                        model: config.embedding_model.clone(),
-                    };
-                }
-            }
-        }
-    }
-
-    // Fallback
     EmbeddingStatus::HashFallback
+}
+
+/// Whether the configured Ollama answers an embeddings request (3 s timeout).
+/// `false` when `ollama_url` is `None`.
+pub fn ollama_embeddings_available(config: &EncoderConfig) -> bool {
+    let Some(url) = &config.ollama_url else {
+        return false;
+    };
+    let endpoint = format!("{}/api/embeddings", url);
+    let body = serde_json::json!({
+        "model": &config.embedding_model,
+        "prompt": "test",
+    });
+    let Ok(client) = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(3))
+        .build()
+    else {
+        return false;
+    };
+    client
+        .post(&endpoint)
+        .json(&body)
+        .send()
+        .map(|resp| resp.status().is_success())
+        .unwrap_or(false)
 }
 
 /// Get semantic embedding from Ollama's /api/embeddings endpoint.
@@ -269,8 +281,10 @@ pub fn reduce_embedding(full: &[f64], target_size: usize) -> Vec<f64> {
 // LinearProjection — learned hash → semantic mapping (Phase 3.1)
 // ══════════════════════════════════════════════════════════════════════════════
 
-/// Default path for saved projection weights.
-pub const PROJECTION_WEIGHTS_PATH: &str = "~/.sage/embedding_projection.bin";
+/// Default path for saved projection weights: `<data dir>/embedding_projection.bin`.
+pub fn projection_weights_path() -> std::path::PathBuf {
+    crate::paths::in_home("embedding_projection.bin")
+}
 
 /// A learned linear projection W ∈ ℝ^{dim×dim}.
 ///
@@ -386,7 +400,7 @@ impl LinearProjection {
 
     /// Load from default path or return identity.
     pub fn load_or_identity(dim: usize) -> Self {
-        Self::load(PROJECTION_WEIGHTS_PATH).unwrap_or_else(|| Self::identity(dim))
+        Self::load(&projection_weights_path().to_string_lossy()).unwrap_or_else(|| Self::identity(dim))
     }
 
     /// Update a single weight using a contrastive gradient step.
@@ -404,14 +418,9 @@ impl LinearProjection {
     }
 }
 
-/// Expand a leading `~` to the home directory.
-fn expand_tilde(path: &str) -> String {
-    if let Some(stripped) = path.strip_prefix("~/") {
-        let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
-        format!("{}/{}", home, stripped)
-    } else {
-        path.to_string()
-    }
+/// Expand a leading `~` (see [`crate::paths::expand_tilde`]).
+fn expand_tilde(path: &str) -> std::path::PathBuf {
+    crate::paths::expand_tilde(path)
 }
 
 /// Load the learned linear projection from disk.
@@ -420,7 +429,7 @@ fn expand_tilde(path: &str) -> String {
 /// `None` if the file doesn't exist or contains an identity matrix.
 /// This avoids duplicating the path expansion and identity check logic.
 pub fn load_projection() -> Option<LinearProjection> {
-    let projection = LinearProjection::load(PROJECTION_WEIGHTS_PATH)?;
+    let projection = LinearProjection::load(&projection_weights_path().to_string_lossy())?;
     if is_identity_projection(&projection) {
         None
     } else {
@@ -467,8 +476,18 @@ pub(crate) fn is_identity_projection(p: &LinearProjection) -> bool {
 }
 
 /// Encode text into a feature vector.
-/// Priority order: fastembed > Ollama > learned projection > hash fallback.
+///
+/// With `config.ollama_url == None` this is the deterministic hash encoder
+/// ([`encode_text_hash`]): no Ollama, no fastembed model (so no download), and no
+/// learned projection read from the data dir. Tests and offline tools rely on that.
+///
+/// With an Ollama URL set, the priority order is:
+/// Ollama > fastembed > learned projection > hash fallback.
 pub fn encode_text(text: &str, config: &EncoderConfig) -> FeatureVector {
+    if config.ollama_url.is_none() {
+        return encode_text_hash(text, config);
+    }
+
     // Priority 1: Try Ollama (if configured and running) — preferred for consistency
     if let Some(embedding) = get_ollama_embedding(text, config) {
         let reduced = reduce_embedding(&embedding, config.num_features);
@@ -493,7 +512,7 @@ pub fn encode_text(text: &str, config: &EncoderConfig) -> FeatureVector {
 
     // Priority 3: Learned linear projection (hash × W from training)
     // Load lazily — only if file exists, falls through to hash if missing.
-    if let Some(projection) = LinearProjection::load(PROJECTION_WEIGHTS_PATH) {
+    if let Some(projection) = LinearProjection::load(&projection_weights_path().to_string_lossy()) {
         if !is_identity_projection(&projection) {
             return encode_text_with_projection(text, config, &projection);
         }
@@ -886,13 +905,20 @@ mod tests {
 
     #[test]
     fn test_encode_text_produces_nonzero() {
-        let config = EncoderConfig::default();
+        // Hash mode: deterministic, no Ollama / fastembed / projection file.
+        let config = EncoderConfig {
+            ollama_url: None,
+            ..Default::default()
+        };
         let features = encode_text("hello world", &config);
         let nonzero = features.values.iter().filter(|v| v.abs() > 1e-10).count();
         assert!(nonzero > 0, "Encoding should produce non-zero features");
-        // With fastembed available, encoding will be semantic
-        // With hash fallback, it will be non-semantic
-        // Either way, we get valid features
+        assert!(!features.is_semantic, "ollama_url=None must use the hash encoder");
+        assert_eq!(
+            features.values,
+            encode_text_hash("hello world", &config).values,
+            "hash mode must be exactly the hash encoder"
+        );
     }
 
     #[test]

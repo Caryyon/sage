@@ -122,7 +122,9 @@ enum Commands {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Train consolidation parameters via evolution strategy
+    /// Train consolidation parameters via evolution strategy (research build only)
+    // Hidden in default builds; running it there prints that the research feature is missing.
+    #[cfg_attr(not(feature = "research"), command(hide = true))]
     Consolidation {
         #[command(subcommand)]
         command: ConsolidationCommands,
@@ -138,7 +140,9 @@ enum Commands {
         #[arg(long)]
         fastembed: bool,
     },
-    /// Train the NCA-native language head on a corpus
+    /// Train the NCA-native language head on a corpus (research build only)
+    // Hidden in default builds; running it there prints that the research feature is missing.
+    #[cfg_attr(not(feature = "research"), command(hide = true))]
     Train {
         #[command(subcommand)]
         command: TrainCommands,
@@ -238,7 +242,9 @@ enum ConsolidationCommands {
         #[arg(short, long, default_value_t = 2)]
         steps: usize,
         /// Save trained parameters to file
-        #[arg(short, long)]
+        // Long only: `-s` is `--steps`. Two `short`s here made clap panic on every
+        // `sage consolidation train` in debug builds.
+        #[arg(long)]
         save: Option<String>,
     },
 }
@@ -328,14 +334,13 @@ enum NodeCommands {
     },
 }
 
-fn sage_home() -> std::path::PathBuf {
-    std::env::var("SAGE_HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| dirs::home_dir().unwrap_or_default().join(".sage"))
-}
+// Data directory: `sage::paths::sage_home()` ($SAGE_HOME, default ~/.sage).
+use sage::paths::sage_home;
 
 fn main() {
     let cli = Cli::parse();
+    // `sage insights` reads the per-day fact counter this keeps in <data dir>/stats.json.
+    sage::distributed_knowledge::set_record_daily_stats(true);
 
     match cli.command {
         None | Some(Commands::Chat { .. }) => {
@@ -768,7 +773,14 @@ fn run_node_start(
 
         let brain_path = default_brain_path();
         let mut knowledge = NCAKnowledge::new();
-        let _ = knowledge.load(&brain_path); // load existing if available
+        // The node saves the brain periodically, so an existing brain that can't be
+        // read must stop it rather than be replaced with an empty one.
+        if let Err(e) = knowledge.load_if_exists(&brain_path) {
+            eprintln!("❌ {e}");
+            eprintln!("   Refusing to start: saving would replace it with an empty brain.");
+            eprintln!("   Move the file aside (or restore a backup) and start again.");
+            std::process::exit(1);
+        }
         let initial_cells = knowledge.active_knowledge(0.01).len();
         let knowledge: Arc<Mutex<NCAKnowledge>> = Arc::new(Mutex::new(knowledge));
 
@@ -1003,7 +1015,8 @@ fn run_node_start(
                                 line.clone()
                             };
 
-                            // Try trained NCA-native language head first
+                            // Try the default generator first (embedded/Ollama; the NCA
+                            // generators only in a research build with SAGE_EXPERIMENTAL_NCA_LM=1)
                             let mut response = tokio::task::spawn_blocking({
                                 let query = query.clone();
                                 move || {
@@ -3015,7 +3028,7 @@ fn run_import(file: &str, weight: f64) {
         std::process::exit(1);
     }
 
-    let _import_text: sage::distributed_knowledge::TextStore =
+    let import_text: sage::distributed_knowledge::TextStore =
         match bincode::deserialize(&data[text_data_offset..text_data_offset + text_len]) {
             Ok(t) => t,
             Err(e) => {
@@ -3024,19 +3037,27 @@ fn run_import(file: &str, weight: f64) {
             }
         };
 
-    // Load existing brain (or create new)
+    // Load existing brain (or create new). An existing brain that can't be read
+    // aborts the import: saving would otherwise replace it with only the import.
     let mut knowledge = NCAKnowledge::new();
-    let had_existing = if std::path::Path::new(&brain_path).exists() {
-        knowledge.load(&brain_path).is_ok()
-    } else {
-        false
+    let had_existing = match knowledge.load_if_exists(&brain_path) {
+        Ok(loaded) => loaded,
+        Err(e) => {
+            eprintln!("❌ {e}");
+            eprintln!("   Nothing was changed. Move the file aside (or restore a backup) and retry.");
+            std::process::exit(1);
+        }
     };
 
     let before_active = knowledge.active_knowledge(0.01).len();
 
-    // Merge grid with weighted average
+    // Merge grid and texts with weighted average. (The text store used to be parsed
+    // and then dropped, so imported knowledge had no text and could never be
+    // retrieved by the text-aware decoder.)
     println!("   Merging with weight {:.2}...", weight);
-    knowledge.merge(&import_grid, weight);
+    let mut import_knowledge = NCAKnowledge::new().with_grid(import_grid);
+    import_knowledge.text_store = import_text;
+    knowledge.merge_with_text(&import_knowledge, weight);
 
     let after_active = knowledge.active_knowledge(0.01).len();
 
@@ -3488,12 +3509,16 @@ fn run_import_merge(file: &str, weight: f64) {
             }
         };
 
-    // Load existing brain (or create new)
+    // Load existing brain (or create new). An existing brain that can't be read
+    // aborts the import: saving would otherwise replace it with only the import.
     let mut knowledge = NCAKnowledge::new();
-    let had_existing = if std::path::Path::new(&brain_path).exists() {
-        knowledge.load(&brain_path).is_ok()
-    } else {
-        false
+    let had_existing = match knowledge.load_if_exists(&brain_path) {
+        Ok(loaded) => loaded,
+        Err(e) => {
+            eprintln!("❌ {e}");
+            eprintln!("   Nothing was changed. Move the file aside (or restore a backup) and retry.");
+            std::process::exit(1);
+        }
     };
 
     let before_active = knowledge.active_knowledge(0.01).len();
@@ -3664,10 +3689,30 @@ fn run_prune(threshold: f64, dry_run: bool) {
     println!("   Brain saved to {}", brain_path);
 }
 
+/// Exit with a clear message when a research-only subcommand runs in a default build.
+#[cfg(not(feature = "research"))]
+fn research_only(what: &str) -> ! {
+    eprintln!("❌ {}", sage::research_feature_disabled(what));
+    std::process::exit(2);
+}
+
+#[cfg(not(feature = "research"))]
+fn run_consolidation_train(
+    _epochs: usize,
+    _population: usize,
+    _num_facts: usize,
+    _num_queries: usize,
+    _consolidation_steps: usize,
+    _save_path: Option<&str>,
+) {
+    research_only("`sage consolidation train`");
+}
+
 /// Train consolidation parameters via evolution strategy.
 ///
 /// This benchmarks whether learned NCA dynamics improve retrieval quality
 /// compared to the default hand-tuned heuristics.
+#[cfg(feature = "research")]
 fn run_consolidation_train(
     epochs: usize,
     population: usize,
@@ -3732,6 +3777,18 @@ fn run_consolidation_train(
     }
 }
 
+#[cfg(not(feature = "research"))]
+fn run_train_language_head(
+    _corpus_path: Option<String>,
+    _text: Option<String>,
+    _max_vocab: usize,
+    _epochs: usize,
+    _population: usize,
+) {
+    research_only("`sage train language-head`");
+}
+
+#[cfg(feature = "research")]
 fn run_train_language_head(
     corpus_path: Option<String>,
     text: Option<String>,
@@ -3771,11 +3828,20 @@ fn run_train_language_head(
             println!();
             println!("✅ Language head trained successfully!");
             println!("   Vocab size: {} tokens", head.vocab_size());
-            println!("   Saved to: ~/.sage/language_head.bin");
-            println!("   Vocab saved to: ~/.sage/language_head.vocab");
+            println!(
+                "   Saved to: {}",
+                sage::inference::nca_language_head::default_language_head_path().display()
+            );
+            println!(
+                "   Vocab saved to: {}",
+                sage::inference::nca_language_head::default_vocab_path().display()
+            );
             println!();
-            println!("The NCA-native language head is now the default inference engine.");
-            println!("Run `sage chat` to use it, or `sage-specialist hire <name> --foreground`.");
+            println!("The NCA-native language head is experimental and never chosen by default.");
+            println!(
+                "To try it: {}=1 sage chat",
+                sage::inference::EXPERIMENTAL_NCA_LM_ENV
+            );
         }
         Err(e) => {
             eprintln!("❌ Training failed: {}", e);
@@ -3821,23 +3887,29 @@ fn run_learn(file: &str, chunk_size: usize, use_fastembed: bool) {
 
     println!("📖 Learning from {} ({} chars, {} chunks)", file, content.len(), chunks.len());
 
-    // Load existing HDC store or create new
+    // Load the existing HDC store, or start a new one if there is none. A store that
+    // exists but can't be read aborts: saving would replace it with only this file.
     let hdc_path_str = default_hdc_path();
     let hdc_path = std::path::Path::new(&hdc_path_str);
-    let mut hdc = if hdc_path.exists() {
-        match HdcStore::load(hdc_path) {
-            Ok(h) => {
-                println!("   Loaded existing brain: {} entries", h.len());
-                h
-            }
-            Err(e) => {
-                eprintln!("⚠️  Could not load existing brain ({}), starting fresh", e);
-                HdcStore::new(768)
-            }
+    let had_store = matches!(hdc_path.try_exists(), Ok(true));
+    let mut hdc = match HdcStore::load_or_new(hdc_path, 768) {
+        Ok(h) if had_store => {
+            println!("   Loaded existing brain: {} entries", h.len());
+            h
         }
-    } else {
-        println!("   No existing brain, starting fresh");
-        HdcStore::new(768)
+        Ok(h) => {
+            println!("   No existing brain, starting fresh");
+            h
+        }
+        Err(e) => {
+            eprintln!("❌ {}", e);
+            eprintln!("   Nothing was learned and the store was not modified.");
+            eprintln!(
+                "   If the file is damaged, move it aside (or restore a backup) and run `sage learn` again: {}",
+                hdc_path.display()
+            );
+            std::process::exit(1);
+        }
     };
 
     // Get embeddings for each chunk
@@ -3853,7 +3925,7 @@ fn run_learn(file: &str, chunk_size: usize, use_fastembed: bool) {
             eprintln!("   Cannot mix with 384-dim fastembed embeddings.");
             eprintln!("   Options:");
             eprintln!("     1. Use Ollama (default): sage learn {}", file);
-            eprintln!("     2. Delete the store and start fresh: rm ~/.sage/hdc_store.bin");
+            eprintln!("     2. Move the store aside and start fresh: {}", hdc_path.display());
             std::process::exit(1);
         }
         // Use the embedded fastembed encoder
@@ -3913,7 +3985,7 @@ fn run_learn(file: &str, chunk_size: usize, use_fastembed: bool) {
             eprintln!("   The store was created with --fastembed (384-dim).");
             eprintln!("   Options:");
             eprintln!("     1. Use --fastembed: sage learn {} --fastembed", file);
-            eprintln!("     2. Delete the store and start fresh: rm ~/.sage/hdc_store.bin");
+            eprintln!("     2. Move the store aside and start fresh: {}", hdc_path.display());
             std::process::exit(1);
         }
 

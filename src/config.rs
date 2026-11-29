@@ -106,9 +106,7 @@ impl GridConfig {
 
 /// Load config from ~/.sage/config.toml, falling back to defaults.
 pub fn load_config() -> SageConfig {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-    let path = format!("{home}/.sage/config.toml");
-    load_config_from(&path)
+    load_config_from(&crate::paths::config_path().to_string_lossy())
 }
 
 /// Load config from a specific path.

@@ -4,6 +4,7 @@ version = "0.6.3"
 edition = "2021"
 description = "SAGE - Distributed Intelligence System with NCA-based knowledge propagation"
 default-run = "sage-cli"
+autobins = false
 
 [dependencies]
 rand = "0.8"
@@ -56,11 +57,21 @@ indicatif = "0.17"
 
 [features]
 default = ["embedded-llm"]
+# NCA / reservoir / KAN research code and its binaries (off by default).
+# The default build is the product; see docs/v0.7-learning-design.md "Quarantine".
+research = []
 embedded-llm = []
 ollama = []
 local-llm = ["llama_cpp"]
 cuda = ["llama_cpp/cuda", "candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]
 metal = ["llama_cpp/metal"]
+
+# ── Binaries ────────────────────────────────────────────────────────────────
+# `autobins = false` (see [package]): every binary is listed here explicitly, so a
+# new file in src/bin/ is not silently shipped in the product build. Add it below,
+# with `required-features = ["research"]` unless it is part of the product.
+#
+# Product binaries (default build; what release.yml packages):
 
 [[bin]]
 name = "sage-cli"
@@ -75,28 +86,12 @@ name = "sage-bootstrap"
 path = "src/bin/sage_bootstrap.rs"
 
 [[bin]]
-name = "sage_chat"
-path = "src/bin/sage_chat.rs"
-
-[[bin]]
 name = "sage-api"
 path = "src/bin/sage_api.rs"
 
 [[bin]]
-name = "sage-bench"
-path = "src/bin/sage_bench.rs"
-
-[[bin]]
-name = "sage-train"
-path = "src/bin/sage_train.rs"
-
-[[bin]]
-name = "sage-reservoir"
-path = "src/bin/sage_reservoir.rs"
-
-[[bin]]
-name = "sage-criticality"
-path = "src/bin/sage_criticality.rs"
+name = "sage_chat"
+path = "src/bin/sage_chat.rs"
 
 [[bin]]
 name = "sage-template"
@@ -110,101 +105,292 @@ path = "src/bin/sage_curriculum.rs"
 name = "sage-network-server"
 path = "src/bin/sage_network_server.rs"
 
-[[bin]]
-name = "sage-specialist"
-path = "src/bin/sage_specialist.rs"
+# Research / diagnostic binaries: `cargo build --features research`.
 
 [[bin]]
-name = "sage-discover"
-path = "src/bin/sage_discover.rs"
+name = "attractor_train"
+path = "src/bin/attractor_train.rs"
+required-features = ["research"]
 
 [[bin]]
-name = "sage-autolearn"
-path = "src/bin/sage_autolearn.rs"
-
-[[bin]]
-name = "sage-offline-qa"
-path = "src/bin/sage_offline_qa.rs"
-
-[[bin]]
-name = "sage-specialist-qa"
-path = "src/bin/sage_specialist_qa.rs"
-
-[[bin]]
-name = "test-encoder"
-path = "src/bin/test_encoder.rs"
-
-[[bin]]
-name = "test-brain-cells"
-path = "src/bin/test_brain_cells.rs"
-
-[[bin]]
-name = "test-reencode"
-path = "src/bin/test_reencode.rs"
+name = "benchmark"
+path = "src/bin/benchmark.rs"
+required-features = ["research"]
 
 [[bin]]
 name = "clear-brain"
 path = "src/bin/clear_brain.rs"
+required-features = ["research"]
 
 [[bin]]
 name = "curated-brain"
 path = "src/bin/curated_brain.rs"
+required-features = ["research"]
 
 [[bin]]
-name = "sage-hdc-brain"
-path = "src/bin/sage_hdc_brain.rs"
-
-[[bin]]
-name = "hybrid-bench"
-path = "src/bin/hybrid_bench.rs"
-
-[[bin]]
-name = "hdc-check"
-path = "src/bin/hdc_check.rs"
-
-[[bin]]
-name = "sage-rebuild-brain"
-path = "src/bin/sage_rebuild_brain.rs"
-
-[[bin]]
-name = "sage-dashboard"
-path = "src/bin/sage_dashboard.rs"
-
-[[bin]]
-name = "sage-diag"
-path = "src/bin/sage_diag.rs"
-
-[[bin]]
-name = "sage-learn"
-path = "src/bin/sage_learn.rs"
-
-[[bin]]
-name = "sage-predict"
-path = "src/bin/sage_predict.rs"
-
-[[bin]]
-name = "sage-brain-train"
-path = "src/bin/sage_brain_train.rs"
-
-[[bin]]
-name = "nca-binary-demo"
-path = "src/bin/nca_binary_demo.rs"
-
-[[bin]]
-name = "nca-lm-train"
-path = "src/bin/nca_lm_train.rs"
+name = "fill_diag"
+path = "src/bin/fill_diag.rs"
+required-features = ["research"]
 
 [[bin]]
 name = "gpu-train"
 path = "src/bin/gpu_train.rs"
+required-features = ["research"]
 
 [[bin]]
-name = "sage-tui"
-path = "src/bin/sage_tui.rs"
+name = "hdc-check"
+path = "src/bin/hdc_check.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "hybrid-bench"
+path = "src/bin/hybrid_bench.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "merge_test"
+path = "src/bin/merge_test.rs"
+required-features = ["research"]
 
 [[bin]]
 name = "miniworld_server"
 path = "src/bin/miniworld_server.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-bigram"
+path = "src/bin/nca_bigram.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-binary-demo"
+path = "src/bin/nca_binary_demo.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-char-demo"
+path = "src/bin/nca_char_demo.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-fast-train"
+path = "src/bin/nca_fast_train.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-full-demo"
+path = "src/bin/nca_full_demo.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-generate-demo"
+path = "src/bin/nca_generate_demo.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-lm-train"
+path = "src/bin/nca_lm_train.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-prod"
+path = "src/bin/nca_prod.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-reservoir-demo"
+path = "src/bin/nca_reservoir_demo.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-self-train"
+path = "src/bin/nca_self_train.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-timing"
+path = "src/bin/nca_timing.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-train-demo"
+path = "src/bin/nca_train_demo.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-trigram"
+path = "src/bin/nca_trigram.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca-word-train"
+path = "src/bin/nca_word_train.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "nca_real_train"
+path = "src/bin/nca_real_train.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-autolearn"
+path = "src/bin/sage_autolearn.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-bench"
+path = "src/bin/sage_bench.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-brain-train"
+path = "src/bin/sage_brain_train.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-criticality"
+path = "src/bin/sage_criticality.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-dashboard"
+path = "src/bin/sage_dashboard.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-debug-save"
+path = "src/bin/sage_debug_save.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-diag"
+path = "src/bin/sage_diag.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-discover"
+path = "src/bin/sage_discover.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-dump-brain"
+path = "src/bin/sage-dump-brain.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-hdc-brain"
+path = "src/bin/sage_hdc_brain.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-learn"
+path = "src/bin/sage_learn.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-offline-qa"
+path = "src/bin/sage_offline_qa.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-predict"
+path = "src/bin/sage_predict.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-rebuild-brain"
+path = "src/bin/sage_rebuild_brain.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-reservoir"
+path = "src/bin/sage_reservoir.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-specialist"
+path = "src/bin/sage_specialist.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-specialist-qa"
+path = "src/bin/sage_specialist_qa.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-testnet"
+path = "src/bin/sage-testnet.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-train"
+path = "src/bin/sage_train.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage-tui"
+path = "src/bin/sage_tui.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage_consolidate"
+path = "src/bin/sage_consolidate.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage_nca_generate"
+path = "src/bin/sage_nca_generate.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage_nca_train_text"
+path = "src/bin/sage_nca_train_text.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "sage_watch"
+path = "src/bin/sage_watch.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "test-brain-cells"
+path = "src/bin/test_brain_cells.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "test-cosine"
+path = "src/bin/test_cosine.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "test-embed"
+path = "src/bin/test_embed.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "test-encoder"
+path = "src/bin/test_encoder.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "test-positions"
+path = "src/bin/test_positions.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "test-reencode"
+path = "src/bin/test_reencode.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "test-retrieve"
+path = "src/bin/test_retrieve.rs"
+required-features = ["research"]
+
+[[bin]]
+name = "train-nca"
+path = "src/bin/train_nca.rs"
+required-features = ["research"]
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
@@ -265,79 +451,5 @@ path = "tests/e2e_local_llm.rs"
 [[test]]
 name = "e2e_specialist_proof"
 path = "tests/e2e_specialist_proof.rs"
+required-features = ["research"]
 
-[[bin]]
-name = "nca-timing"
-path = "src/bin/nca_timing.rs"
-
-[[bin]]
-name = "train-nca"
-path = "src/bin/train_nca.rs"
-
-[[bin]]
-name = "nca-generate-demo"
-path = "src/bin/nca_generate_demo.rs"
-
-[[bin]]
-name = "nca-train-demo"
-path = "src/bin/nca_train_demo.rs"
-
-[[bin]]
-name = "nca-reservoir-demo"
-path = "src/bin/nca_reservoir_demo.rs"
-
-[[bin]]
-name = "nca-full-demo"
-path = "src/bin/nca_full_demo.rs"
-
-[[bin]]
-name = "nca-char-demo"
-path = "src/bin/nca_char_demo.rs"
-
-[[bin]]
-name = "nca-self-train"
-path = "src/bin/nca_self_train.rs"
-
-[[bin]]
-name = "nca-fast-train"
-path = "src/bin/nca_fast_train.rs"
-
-[[bin]]
-name = "nca-word-train"
-path = "src/bin/nca_word_train.rs"
-
-[[bin]]
-name = "nca-trigram"
-path = "src/bin/nca_trigram.rs"
-
-[[bin]]
-name = "nca-bigram"
-path = "src/bin/nca_bigram.rs"
-
-[[bin]]
-name = "nca-prod"
-path = "src/bin/nca_prod.rs"
-
-[[bin]]
-name = "benchmark"
-path = "src/bin/benchmark.rs"
-
-[[bin]]
-name = "sage-debug-save"
-path = "src/bin/sage_debug_save.rs"
-
-[[bin]]
-name = "test-embed"
-path = "src/bin/test_embed.rs"
-
-[[bin]]
-name = "test-retrieve"
-path = "src/bin/test_retrieve.rs"
-
-[[bin]]
-name = "test-cosine"
-path = "src/bin/test_cosine.rs"
-
-[[bin]]
-name = "test-positions"
-path = "src/bin/test_positions.rs"

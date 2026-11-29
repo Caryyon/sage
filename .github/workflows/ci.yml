@@ -40,3 +40,12 @@ jobs:
 
       - name: cargo clippy
         run: cargo clippy --all-targets -- -W warnings
+
+      # Research code (NCA / reservoir / KAN, research binaries) is behind the
+      # `research` feature and is not in the default build. Keep it compiling and
+      # its tests passing; the default-feature steps above no longer cover it.
+      - name: cargo clippy (research)
+        run: cargo clippy --all-targets --features research -- -W warnings
+
+      - name: cargo test (research-only tests)
+        run: cargo test --features research --lib --test e2e_specialist_proof

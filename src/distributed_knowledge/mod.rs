@@ -13,6 +13,8 @@
 //! - Channels 36-37: Metadata (legacy timestamp + confidence)
 
 pub mod attention_decoder;
+/// Research only (sage-brain-train / sage-learn / sage-predict).
+#[cfg(feature = "research")]
 pub mod brain_processor;
 pub mod decoder;
 pub mod embedder;
@@ -28,7 +30,7 @@ use crate::grid::{
 };
 use decoder::{scan_active_knowledge, KnowledgeActivation};
 use encoder::{encode_text, write_knowledge, EncoderConfig};
-pub use encoder::{encode_text_with_projection, LinearProjection, PROJECTION_WEIGHTS_PATH};
+pub use encoder::{encode_text_with_projection, projection_weights_path, LinearProjection};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -320,6 +322,14 @@ impl NCAKnowledge {
 
     pub fn with_grid(mut self, grid: Grid) -> Self {
         self.grid = grid;
+        self
+    }
+
+    /// Use the deterministic hash encoder (`ollama_url = None`): no Ollama calls, no
+    /// fastembed model download, no learned projection read from the data dir.
+    /// Same input → same grid, on any machine. Tests and offline tools use this.
+    pub fn offline(mut self) -> Self {
+        self.config.ollama_url = None;
         self
     }
 
@@ -674,14 +684,12 @@ impl KnowledgeStore for NCAKnowledge {
         // This prevents the "load fails → creates empty brain → overwrites
         // good file with garbage" cycle that has been corrupting the brain.
         let tmp_path = format!("{}.tmp", path);
-        std::fs::write(&tmp_path, &data).map_err(|e| format!("Write error: {}", e))?;
+        write_synced(&tmp_path, &data).map_err(|e| format!("Write error: {}", e))?;
 
-        // Verify: can we load what we just wrote?
-        let mut verify = NCAKnowledge::new();
-        match verify.load(&tmp_path) {
-            Ok(()) => {
-                let alive = verify.grid.alive_count();
-                let entries = verify.text_store.len();
+        // Verify: can we read back the grid we just wrote?
+        match read_grid_file(&tmp_path, self.grid.width) {
+            Ok(grid) => {
+                let alive = grid.alive_count();
                 let self_alive = self.grid.alive_count();
                 if alive == 0 && self_alive > 0 {
                     // Temp file loaded but grid is empty — serialization is broken!
@@ -700,9 +708,6 @@ impl KnowledgeStore for NCAKnowledge {
                         alive, self_alive
                     ));
                 }
-                // Verification passed — atomically rename temp to real path
-                std::fs::rename(&tmp_path, path)
-                    .map_err(|e| format!("Atomic rename error: {}", e))?;
             }
             Err(e) => {
                 // Temp file can't be loaded — don't overwrite existing
@@ -711,110 +716,146 @@ impl KnowledgeStore for NCAKnowledge {
             }
         }
 
-        // Save text store alongside brain (also atomic)
+        // Write the text store's temp file before replacing anything, so a failure
+        // here leaves both existing files untouched.
         let text_store_path = text_store_path_for(path);
         let ts_tmp = format!("{}.tmp", text_store_path);
-        self.text_store
-            .save(&ts_tmp)
-            .unwrap_or_else(|e| eprintln!("Warning: failed to save text store: {}", e));
-        let _ = std::fs::rename(&ts_tmp, &text_store_path);
+        if let Err(e) = self.text_store.save(&ts_tmp) {
+            let _ = std::fs::remove_file(&tmp_path);
+            let _ = std::fs::remove_file(&ts_tmp);
+            return Err(format!("Text store save error: {}", e));
+        }
+
+        std::fs::rename(&tmp_path, path).map_err(|e| format!("Atomic rename error: {}", e))?;
+        std::fs::rename(&ts_tmp, &text_store_path)
+            .map_err(|e| format!("Text store rename error: {}", e))?;
 
         Ok(())
     }
 
+    /// Load a brain (and its text store, if one exists next to it).
+    ///
+    /// Any problem with an existing file is an error: an unreadable grid, a grid
+    /// with a different channel layout, or a `text_store.bin` that exists but can't
+    /// be read. On error `self` is left unchanged, so a caller that goes on to save
+    /// can never replace a real brain with an empty one.
     fn load(&mut self, path: &str) -> Result<(), String> {
-        let data = std::fs::read(path).map_err(|e| format!("Read error: {}", e))?;
+        let grid = read_grid_file(path, self.grid.width)?;
 
-        // Try to read header
-        let header_size = BrainHeader::serialized_size();
-        if data.len() > header_size {
-            if let Ok(header) = bincode::deserialize::<BrainHeader>(&data[..header_size]) {
-                if header.magic == BRAIN_MAGIC {
-                    // Versioned file — deserialize grid from after header
-                    let grid: Grid = bincode::deserialize(&data[header_size..])
-                        .map_err(|e| format!("Grid deserialization error: {}", e))?;
+        let text_store_path = text_store_path_for(path);
+        let text_store = match std::fs::metadata(&text_store_path) {
+            Ok(_) => Some(TextStore::load(&text_store_path).map_err(|e| {
+                format!("text store {} exists but could not be read: {}", text_store_path, e)
+            })?),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(format!("text store {}: {}", text_store_path, e)),
+        };
 
-                    // Check channel count mismatch (most common migration issue)
-                    let grid_channels = if !grid.cells.is_empty() && !grid.cells[0].is_empty() {
-                        grid.cells[0][0].len()
-                    } else {
-                        0
-                    };
-
-                    if grid_channels != NUM_CHANNELS {
-                        eprintln!(
-                            "⚠️ Channel count changed ({} → {}). Brain needs re-encoding. Old brain will be replaced.",
-                            grid_channels, NUM_CHANNELS
-                        );
-                        // Don't error — just return Ok with the fresh (empty) brain
-                        // The caller will re-encode knowledge into it
-                        return Ok(());
-                    }
-
-                    if header.version < BRAIN_VERSION
-                        || (header.grid_size as usize) < self.grid.width
-                    {
-                        // Need migration
-                        eprintln!(
-                            "Migrating brain v{} ({}×{}) → v{} ({}×{})",
-                            header.version,
-                            header.grid_size,
-                            header.grid_size,
-                            BRAIN_VERSION,
-                            self.grid.width,
-                            self.grid.width
-                        );
-                        self.grid = migrate_v1_to_v2(&grid, self.grid.width);
-                    } else {
-                        self.grid = grid;
-                    }
-
-                    // Load text store if it exists
-                    let text_store_path = text_store_path_for(path);
-                    if let Ok(ts) = TextStore::load(&text_store_path) {
-                        self.text_store = ts;
-                    }
-                    return Ok(());
-                }
-            }
+        self.grid = grid;
+        if let Some(ts) = text_store {
+            self.text_store = ts;
         }
+        Ok(())
+    }
+}
 
-        // Fallback: legacy v1 file (no header)
-        let grid: Grid =
-            bincode::deserialize(&data).map_err(|e| format!("Deserialization error: {}", e))?;
+/// Write `data` to `path` and fsync it.
+fn write_synced(path: &str, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::File::create(path)?;
+    f.write_all(data)?;
+    f.sync_all()
+}
 
-        // Check channel count mismatch
-        let grid_channels = if !grid.cells.is_empty() && !grid.cells[0].is_empty() {
+/// Read a brain grid file, migrating older sizes/versions to `target_width`.
+///
+/// Errors (never an empty grid) when the file can't be read or parsed, or when its
+/// channel count differs from this build's `NUM_CHANNELS` — the old behaviour of
+/// returning a fresh grid there let `load → save` silently wipe a brain.
+fn read_grid_file(path: &str, target_width: usize) -> Result<Grid, String> {
+    let data = std::fs::read(path).map_err(|e| format!("Read error: {}", e))?;
+
+    let channels_of = |grid: &Grid| -> usize {
+        if !grid.cells.is_empty() && !grid.cells[0].is_empty() {
             grid.cells[0][0].len()
         } else {
             0
-        };
-
-        if grid_channels != NUM_CHANNELS {
-            eprintln!(
-                "⚠️ Legacy brain channel count changed ({} → {}). Brain needs re-encoding.",
-                grid_channels, NUM_CHANNELS
-            );
-            return Ok(());
         }
+    };
+    let channel_error = |found: usize| {
+        format!(
+            "brain {} has {} channels per cell but this SAGE uses {}; it needs re-encoding \
+             (refusing to load it as an empty brain)",
+            path, found, NUM_CHANNELS
+        )
+    };
 
-        if grid.width != self.grid.width || grid.height != self.grid.height {
-            eprintln!(
-                "Migrating legacy brain ({}×{}) → ({}×{})",
-                grid.width, grid.height, self.grid.width, self.grid.height
-            );
-            self.grid = migrate_v1_to_v2(&grid, self.grid.width);
-        } else {
-            self.grid = grid;
+    // Try to read header
+    let header_size = BrainHeader::serialized_size();
+    if data.len() > header_size {
+        if let Ok(header) = bincode::deserialize::<BrainHeader>(&data[..header_size]) {
+            if header.magic == BRAIN_MAGIC {
+                // Versioned file — deserialize grid from after header
+                let grid: Grid = bincode::deserialize(&data[header_size..])
+                    .map_err(|e| format!("Grid deserialization error: {}", e))?;
+
+                let grid_channels = channels_of(&grid);
+                if grid_channels != NUM_CHANNELS {
+                    return Err(channel_error(grid_channels));
+                }
+
+                if header.version < BRAIN_VERSION || (header.grid_size as usize) < target_width {
+                    // Need migration
+                    eprintln!(
+                        "Migrating brain v{} ({}×{}) → v{} ({}×{})",
+                        header.version,
+                        header.grid_size,
+                        header.grid_size,
+                        BRAIN_VERSION,
+                        target_width,
+                        target_width
+                    );
+                    return Ok(migrate_v1_to_v2(&grid, target_width));
+                }
+                return Ok(grid);
+            }
         }
+    }
 
-        // Load text store if it exists
-        let text_store_path = text_store_path_for(path);
-        if let Ok(ts) = TextStore::load(&text_store_path) {
-            self.text_store = ts;
+    // Fallback: legacy v1 file (no header)
+    let grid: Grid =
+        bincode::deserialize(&data).map_err(|e| format!("Deserialization error: {}", e))?;
+
+    let grid_channels = channels_of(&grid);
+    if grid_channels != NUM_CHANNELS {
+        return Err(channel_error(grid_channels));
+    }
+
+    if grid.width != target_width || grid.height != target_width {
+        eprintln!(
+            "Migrating legacy brain ({}×{}) → ({}×{})",
+            grid.width, grid.height, target_width, target_width
+        );
+        return Ok(migrate_v1_to_v2(&grid, target_width));
+    }
+    Ok(grid)
+}
+
+impl NCAKnowledge {
+    /// Load the brain at `path` if the file exists, for a read-modify-write.
+    ///
+    /// Returns `Ok(false)` (leaving `self` untouched) when there is no file, `Ok(true)`
+    /// when it loaded, and `Err` when a file exists but can't be loaded. Callers that
+    /// save afterwards must stop on `Err`: never replace an unreadable brain.
+    pub fn load_if_exists(&mut self, path: &str) -> Result<bool, String> {
+        match std::path::Path::new(path).try_exists() {
+            Ok(false) => Ok(false),
+            Ok(true) => self
+                .load(path)
+                .map(|()| true)
+                .map_err(|e| format!("could not load existing brain {}: {}", path, e)),
+            Err(e) => Err(format!("could not check brain {}: {}", path, e)),
         }
-
-        Ok(())
     }
 }
 
@@ -847,26 +888,39 @@ pub fn brain_info(path: &str) -> Result<BrainHeader, String> {
 
 /// Get the default brain persistence path
 pub fn default_brain_path() -> String {
-    let base = std::env::var("SAGE_HOME")
-        .or_else(|_| std::env::var("HOME"))
-        .unwrap_or_else(|_| ".".to_string());
-    format!("{}/.sage/brain.bin", base)
+    crate::paths::in_home("brain.bin").to_string_lossy().into_owned()
 }
 
-/// Update daily stats counter in ~/.sage/stats.json.
-/// Called every time a fact is encoded.
+/// Whether `encode` records a per-day fact count in `<data dir>/stats.json`.
+static RECORD_DAILY_STATS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Turn on the per-day "facts encoded" counter in `<data dir>/stats.json`
+/// (read by `sage insights`). Off by default so that library users and tests can
+/// encode without writing to the data directory on every call; the `sage` CLI and
+/// `sage-node` turn it on at startup.
+pub fn set_record_daily_stats(on: bool) {
+    RECORD_DAILY_STATS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Update daily stats counter in `<data dir>/stats.json` (only when enabled with
+/// [`set_record_daily_stats`]). Called every time a fact is encoded.
 fn update_daily_stats() {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let stats_path = format!("{}/.sage/stats.json", home);
+    if !RECORD_DAILY_STATS.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let stats_path = crate::paths::in_home("stats.json");
 
     // Get today's date as key
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
 
-    // Load existing stats or create new
-    let mut stats: serde_json::Value = if let Ok(content) = std::fs::read_to_string(&stats_path) {
-        serde_json::from_str(&content).unwrap_or_else(|_| serde_json::json!({"daily_facts": {}}))
-    } else {
-        serde_json::json!({"daily_facts": {}})
+    // Load existing stats or create new. An existing file we can't parse is left
+    // alone rather than replaced with a fresh counter.
+    let mut stats: serde_json::Value = match std::fs::read_to_string(&stats_path) {
+        Ok(content) => match serde_json::from_str(&content) {
+            Ok(v) => v,
+            Err(_) => return,
+        },
+        Err(_) => serde_json::json!({"daily_facts": {}}),
     };
 
     // Increment today's counter
@@ -878,7 +932,7 @@ fn update_daily_stats() {
     }
 
     // Save stats (best effort — don't fail encoding if stats can't be saved)
-    if let Some(parent) = std::path::Path::new(&stats_path).parent() {
+    if let Some(parent) = stats_path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
     let _ = std::fs::write(
@@ -893,7 +947,7 @@ mod tests {
 
     #[test]
     fn test_nca_knowledge_encode_and_query() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
 
         store.encode("rust programming systems", 0.9);
         store.encode("machine learning neural networks", 0.8);
@@ -904,8 +958,8 @@ mod tests {
 
     #[test]
     fn test_nca_knowledge_merge() {
-        let mut store_a = NCAKnowledge::new().with_node_id(1.0);
-        let mut store_b = NCAKnowledge::new().with_node_id(2.0);
+        let mut store_a = NCAKnowledge::new().offline().with_node_id(1.0);
+        let mut store_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
         store_a.encode("knowledge from node A", 0.9);
         store_b.encode("knowledge from node B", 0.8);
@@ -924,8 +978,8 @@ mod tests {
 
     #[test]
     fn test_nca_knowledge_diff_and_apply() {
-        let mut store_a = NCAKnowledge::new().with_node_id(1.0);
-        let store_b = NCAKnowledge::new().with_node_id(2.0);
+        let mut store_a = NCAKnowledge::new().offline().with_node_id(1.0);
+        let store_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
         store_a.encode("some new knowledge", 0.9);
 
@@ -935,7 +989,7 @@ mod tests {
             "Should have changes after encoding"
         );
 
-        let mut store_c = NCAKnowledge::new().with_node_id(3.0);
+        let mut store_c = NCAKnowledge::new().offline().with_node_id(3.0);
         store_c.apply_delta(&delta);
 
         let active = store_c.active_knowledge(0.01);
@@ -947,7 +1001,7 @@ mod tests {
 
     #[test]
     fn test_knowledge_decay() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
         store.encode("decaying knowledge", 0.9);
 
         let before: f64 = store
@@ -969,29 +1023,104 @@ mod tests {
 
     #[test]
     fn test_save_and_load() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
         store.encode("persistent knowledge", 0.9);
 
-        let path = "/tmp/sage_test_brain.bin";
+        let dir = tempfile::tempdir().unwrap();
+        let path_buf = dir.path().join("brain.bin");
+        let path = path_buf.to_str().unwrap();
         store.save(path).expect("Save should succeed");
 
-        let mut loaded = NCAKnowledge::new();
+        let mut loaded = NCAKnowledge::new().offline();
         loaded.load(path).expect("Load should succeed");
 
-        let results = loaded.active_knowledge(0.01);
-        assert!(
-            !results.is_empty(),
-            "Loaded grid should have active knowledge"
+        assert_eq!(
+            loaded.active_knowledge(0.01).len(),
+            store.active_knowledge(0.01).len(),
+            "Loaded grid should have exactly the saved active cells"
         );
-
-        // Cleanup
-        let _ = std::fs::remove_file(path);
+        assert_eq!(loaded.text_store.len(), 1);
     }
 
     #[test]
     fn test_default_brain_path() {
-        let path = default_brain_path();
-        assert!(path.ends_with(".sage/brain.bin"));
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
+        assert_eq!(
+            std::path::PathBuf::from(default_brain_path()),
+            dir.path().join("brain.bin")
+        );
+    }
+
+    #[test]
+    fn test_encode_does_not_write_stats_by_default() {
+        // Daily stats are opt-in (set_record_daily_stats); library encodes don't write.
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
+        let mut store = NCAKnowledge::new().offline();
+        store.encode("a fact that should not touch the data dir", 0.9);
+        assert!(!dir.path().join("stats.json").exists());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn test_load_if_exists_missing_file_is_ok_false() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("brain.bin");
+        let mut store = NCAKnowledge::new().offline();
+        assert_eq!(store.load_if_exists(path.to_str().unwrap()), Ok(false));
+        assert!(store.active_knowledge(0.01).is_empty());
+    }
+
+    #[test]
+    fn test_unreadable_brain_is_an_error_and_leaves_store_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("brain.bin");
+        std::fs::write(&path, b"definitely not a brain").unwrap();
+
+        let mut store = NCAKnowledge::new().offline();
+        store.encode("in-memory fact", 0.9);
+        let before = store.active_knowledge(0.01).len();
+
+        assert!(store.load_if_exists(path.to_str().unwrap()).is_err());
+        assert!(store.load(path.to_str().unwrap()).is_err());
+        assert_eq!(store.active_knowledge(0.01).len(), before);
+        assert_eq!(std::fs::read(&path).unwrap(), b"definitely not a brain");
+    }
+
+    #[test]
+    fn test_channel_mismatch_is_an_error_not_an_empty_brain() {
+        // A grid written with a different channel layout used to load as Ok(()) with
+        // an empty grid, so load → save wiped the brain.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("brain.bin");
+        let mut grid = Grid::new(32, 32);
+        for row in grid.cells.iter_mut() {
+            for cell in row.iter_mut() {
+                cell.truncate(NUM_CHANNELS - 1);
+            }
+        }
+        std::fs::write(&path, bincode::serialize(&grid).unwrap()).unwrap();
+
+        let mut store = NCAKnowledge::new().offline();
+        let err = store.load(path.to_str().unwrap()).unwrap_err();
+        assert!(err.contains("channels"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn test_unreadable_text_store_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("brain.bin");
+        let p = path.to_str().unwrap();
+        let mut store = NCAKnowledge::new().offline();
+        store.encode("fact with text", 0.9);
+        store.save(p).unwrap();
+        std::fs::write(dir.path().join("text_store.bin"), b"garbage").unwrap();
+
+        let mut loaded = NCAKnowledge::new().offline();
+        let err = loaded.load(p).unwrap_err();
+        assert!(err.contains("text store"), "unexpected error: {err}");
+        assert!(loaded.active_knowledge(0.01).is_empty(), "nothing half-loaded");
     }
 
     #[test]
@@ -1047,11 +1176,12 @@ mod tests {
 
     #[test]
     fn test_save_load_with_header() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
         store.encode("versioned knowledge", 0.9);
 
-        let path = "/tmp/sage_test_brain_v2.bin";
-        let _ = std::fs::remove_file(path); // clean up from previous runs
+        let dir = tempfile::tempdir().unwrap();
+        let path_buf = dir.path().join("brain.bin");
+        let path = path_buf.to_str().unwrap();
         store.save(path).expect("Save with header should succeed");
 
         // Verify file starts with header
@@ -1062,12 +1192,10 @@ mod tests {
         assert_eq!(header.version, BRAIN_VERSION);
 
         // Load it back
-        let mut loaded = NCAKnowledge::new();
+        let mut loaded = NCAKnowledge::new().offline();
         loaded.load(path).expect("Load with header should succeed");
         let results = loaded.active_knowledge(0.01);
         assert!(!results.is_empty());
-
-        let _ = std::fs::remove_file(path);
     }
 
     #[test]
@@ -1076,24 +1204,24 @@ mod tests {
         let mut old_grid = Grid::new(32, 32);
         old_grid.cells[16][16][KNOWLEDGE_ACTIVATION] = 0.7;
 
-        let path = "/tmp/sage_test_legacy_v1.bin";
+        let dir = tempfile::tempdir().unwrap();
+        let path_buf = dir.path().join("legacy_v1.bin");
+        let path = path_buf.to_str().unwrap();
         let data = bincode::serialize(&old_grid).unwrap();
         std::fs::write(path, &data).unwrap();
 
         // Load into a 256×256 store — should auto-migrate
-        let mut store = NCAKnowledge::new(); // default 256×256
+        let mut store = NCAKnowledge::new().offline(); // default 256×256
         store.load(path).expect("Legacy load should succeed");
         assert_eq!(store.grid.width, 256);
         assert_eq!(store.grid.height, 256);
-
-        let _ = std::fs::remove_file(path);
     }
 
     // ── RetrievalStats tests ───────────────────────────────────────────────
 
     #[test]
     fn test_retrieval_stats_zero_on_fresh_store() {
-        let store = NCAKnowledge::new();
+        let store = NCAKnowledge::new().offline();
         let stats = store.stats_handle();
         assert_eq!(stats.total_queries.load(Ordering::Relaxed), 0);
         assert_eq!(stats.hit_rate(), 0.0);
@@ -1103,7 +1231,7 @@ mod tests {
 
     #[test]
     fn test_retrieval_stats_recorded_on_query() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
         store.encode("the quick brown fox", 0.9);
         store.encode("jumped over the lazy dog", 0.8);
 
@@ -1121,7 +1249,7 @@ mod tests {
 
     #[test]
     fn test_retrieval_stats_hit_vs_miss() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
         // Encode something so there IS something to retrieve
         store.encode("mars is the fourth planet", 0.9);
 
@@ -1140,7 +1268,7 @@ mod tests {
 
     #[test]
     fn test_retrieval_stats_arc_shared_across_handles() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
         store.encode("shared arc test", 0.7);
 
         // Grab a handle before any queries
@@ -1212,7 +1340,7 @@ mod tests {
     /// This is a regression test — if hit rate drops below 50%, something is broken.
     #[test]
     fn test_end_to_end_retrieval_hit_rate() {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
 
         // Disable Ollama for deterministic hash-based testing
         store.config.ollama_url = None;
@@ -1291,16 +1419,15 @@ mod tests {
     /// Test that NCAKnowledge works correctly with text store persistence.
     #[test]
     fn test_text_store_roundtrip() {
-        let path = "/tmp/sage_test_text_store_roundtrip_brain.bin";
-        let text_path = "/tmp/text_store.bin";
-        let _ = std::fs::remove_file(path);
-        let _ = std::fs::remove_file(text_path);
+        let dir = tempfile::tempdir().unwrap();
+        let path_buf = dir.path().join("brain.bin");
+        let path = path_buf.to_str().unwrap();
 
         let fact = "Rust memory safety without garbage collection";
 
         // Create, encode, and save
         let encoded_pos = {
-            let mut store = NCAKnowledge::new();
+            let mut store = NCAKnowledge::new().offline();
             let pos = store.encode(fact, 0.9);
 
             // Verify text is in store at the encoded position
@@ -1320,7 +1447,7 @@ mod tests {
 
         // Load and verify text survived at the same position
         {
-            let mut store = NCAKnowledge::new();
+            let mut store = NCAKnowledge::new().offline();
             store.load(path).expect("Load should succeed");
 
             // Check text store directly at the encoded position
@@ -1335,9 +1462,5 @@ mod tests {
                 "Persisted text should contain 'Rust'"
             );
         }
-
-        // Cleanup
-        let _ = std::fs::remove_file(path);
-        let _ = std::fs::remove_file(text_path);
     }
 }

@@ -277,10 +277,7 @@ impl SpecialistProfile {
 
 /// Default specialists directory
 pub fn default_specialists_dir() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("specialists")
+    crate::paths::specialists_dir()
 }
 
 /// List all specialist profiles in the directory
