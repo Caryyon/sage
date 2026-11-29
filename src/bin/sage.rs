@@ -216,7 +216,15 @@ enum Commands {
         #[command(subcommand)]
         command: TrainCommands,
     },
-    /// Hire and query trained AI specialists
+    /// Specialists: ready-made knowledge packs of curated facts (accounting, software-engineer, ...)
+    #[command(
+        long_about = "Specialists: ready-made knowledge packs of curated facts about one field (accounting, \
+                      software-engineer, paralegal, ...).\n\nEach specialist is a few dozen short facts shipped \
+                      inside SAGE. `hire` builds its knowledge pack locally; `ask` answers from those facts \
+                      only, through the same retrieval and answer path as `sage ask`: a cited answer (written \
+                      by the LLM in config.toml [llm], or quoted with --no-llm), or \"I don't know\" when the \
+                      question is outside the pack. A specialist knows what its facts say and nothing more."
+    )]
     Specialist {
         #[command(subcommand)]
         command: SpecialistCommands,
@@ -243,30 +251,57 @@ enum Commands {
 
 #[derive(Subcommand)]
 enum SpecialistCommands {
-    /// List available trained specialists
-    List,
-    /// Download (hire) a trained specialist brain from the SAGE hub
-    Hire {
-        /// Specialist name (e.g. accounting-specialist)
-        name: String,
+    /// List the specialists: what each pack covers, how many facts, whether it is hired
+    List {
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
     },
-    /// Show details about a hired specialist
+    /// Hire a specialist: build its knowledge pack locally from the curated facts shipped with SAGE
+    Hire {
+        /// Specialist name, e.g. accounting (see `sage specialist list`)
+        name: String,
+        /// Embedder for the pack: fastembed:bge-small-en-v1.5 (default) or hash:v1 (no model)
+        #[arg(long, value_name = "ID")]
+        embedder: Option<String>,
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show a specialist's topics, fact counts and pack
     Info {
         /// Specialist name
         name: String,
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
     },
-    /// Ask a trained specialist a question
+    /// Ask a hired specialist: an answer from its facts, with citations, or "I don't know"
     Ask {
-        /// Specialist name (e.g. accounting-specialist)
+        /// Specialist name, e.g. accounting
         name: String,
         /// Your question
-        query: String,
-        /// Force local synthesis only (no LLM)
+        question: String,
+        /// Output as JSON (the `sage ask --json` object)
+        #[arg(long)]
+        json: bool,
+        /// Never use an LLM: quote the best fact (extractive answer) or abstain
         #[arg(long)]
         no_llm: bool,
-        /// Ollama model to use for synthesis
-        #[arg(short, long, default_value = "qwen2.5:14b")]
-        model: String,
+        /// Facts to retrieve and answer from
+        #[arg(short = 'k', value_name = "N", default_value_t = 5)]
+        k: usize,
+        /// No longer used (v0.6): the answer engine comes from config.toml [llm]
+        #[arg(short, long, hide = true)]
+        model: Option<String>,
+    },
+    /// Fire a specialist: remove its knowledge pack (hire it again any time)
+    Fire {
+        /// Specialist name
+        name: String,
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -585,18 +620,13 @@ fn main() {
             }
         },
         Some(Commands::Specialist { command }) => match command {
-            SpecialistCommands::List => {
-                run_specialist_list();
+            SpecialistCommands::List { json } => run_specialist_list(json),
+            SpecialistCommands::Hire { name, embedder, json } => run_specialist_hire(&name, embedder, json),
+            SpecialistCommands::Info { name, json } => run_specialist_info(&name, json),
+            SpecialistCommands::Ask { name, question, json, no_llm, k, model } => {
+                run_specialist_ask(&name, &question, json, no_llm, k, model)
             }
-            SpecialistCommands::Hire { name } => {
-                run_specialist_hire(&name);
-            }
-            SpecialistCommands::Info { name } => {
-                run_specialist_info(&name);
-            }
-            SpecialistCommands::Ask { name, query, no_llm, model } => {
-                run_specialist_ask(&name, &query, no_llm, &model);
-            }
+            SpecialistCommands::Fire { name, json } => run_specialist_fire(&name, json),
         },
         Some(Commands::Node { command }) => match command {
             NodeCommands::Start {
@@ -4007,408 +4037,181 @@ fn run_train_language_head(
     }
 }
 
-// ─── Specialist Commands ─────────────────────────────────────────────────────
+// ─── Specialist commands (v0.7 knowledge packs) ──────────────────────────────
+// A specialist is a knowledge pack of curated facts built locally from a curriculum shipped in
+// the binary (`sage::specialist`), asked through `sage::app::Sage` exactly like `sage ask`.
 
-/// Resolve a specialist name to its actual template filename, trying both
-/// `{name}.template` and `{name}-specialist.template`.
-fn resolve_specialist_path(templates_dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
-    for filename in &[format!("{}.template", name), format!("{}-specialist.template", name)] {
-        let path = templates_dir.join(filename);
-        if path.exists() {
-            return Some(path);
-        }
-    }
-    None
+fn find_specialist(name: &str) -> sage::specialist::Specialist {
+    sage::specialist::find(name).unwrap_or_else(|e| fail(e))
 }
 
-/// `sage specialist list` — show available trained specialists
-fn run_specialist_list() {
-    use sage::brain_templates::{default_templates_dir, BrainTemplateBundle};
-
-    let templates_dir = default_templates_dir();
-    let specialists_dir = sage::specialist::default_specialists_dir();
-
-    // List local templates
-    let mut local: Vec<String> = Vec::new();
-    if templates_dir.exists() {
-        if let Ok(entries) = std::fs::read_dir(&templates_dir) {
-            for entry in entries.flatten() {
-                if let Some(name) = entry.file_name().to_str() {
-                    if name.ends_with(".template") {
-                        local.push(name.trim_end_matches(".template").to_string());
-                    }
-                }
-            }
-        }
+/// "yes", "no", "outdated" or "ERROR" for the HIRED column.
+fn pack_label(state: &sage::specialist::PackState) -> &'static str {
+    use sage::specialist::PackState;
+    match state {
+        PackState::NotHired => "no",
+        PackState::Hired { outdated: true, .. } => "outdated",
+        PackState::Hired { .. } => "yes",
+        PackState::Unreadable { .. } => "ERROR",
     }
-    local.sort();
+}
 
-    // List specialist profiles
-    let mut profiles: Vec<String> = Vec::new();
-    if specialists_dir.exists() {
-        if let Ok(entries) = std::fs::read_dir(&specialists_dir) {
-            for entry in entries.flatten() {
-                if let Some(name) = entry.file_name().to_str() {
-                    if name.ends_with(".specialist") {
-                        profiles.push(name.trim_end_matches(".specialist").to_string());
-                    }
-                }
-            }
-        }
-    }
-    profiles.sort();
-
-    if local.is_empty() && profiles.is_empty() {
-        println!("No specialists hired yet.");
-        println!();
-        println!("Available to hire from the SAGE hub:");
-        println!("  accounting-specialist");
-        println!("  customer-support-specialist");
-        println!("  data-analyst-specialist");
-        println!("  high-school-graduate");
-        println!("  marketing-specialist");
-        println!("  paralegal-specialist");
-        println!("  software-engineer-specialist");
-        println!("  cs-fundamentals");
-        println!();
-        println!("Hire one with: sage specialist hire <name>");
+fn print_legacy_files(header: &str, files: &[std::path::PathBuf]) {
+    if files.is_empty() {
         return;
     }
+    println!("{header}");
+    for p in files {
+        let size = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+        println!("  {} ({})", p.display(), format_size(size));
+    }
+}
 
-    println!("🧠 Hired Specialists:");
+/// `sage specialist list`
+fn run_specialist_list(json: bool) {
+    let infos: Vec<sage::specialist::SpecialistInfo> = sage::specialist::catalog().iter().map(|s| s.info()).collect();
+    let legacy = sage::specialist::legacy_files_all();
+    if json {
+        print_json(&serde_json::json!({ "specialists": infos, "legacy": legacy }));
+        return;
+    }
+    println!("Specialists are knowledge packs: curated facts about one field, answered like `sage ask`");
+    println!("(cited answers from those facts, or \"I don't know\" for anything outside them).");
     println!();
-    for name in &local {
-        // Try to load template metadata
-        let path = templates_dir.join(format!("{}.template", name));
-        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        let size_mb = size / (1024 * 1024);
+    let width = infos.iter().map(|i| i.name.len()).max().unwrap_or(4).max(4);
+    println!("  {:<width$}  {:>5}  {:<8}  ABOUT", "NAME", "FACTS", "HIRED");
+    for i in &infos {
+        println!("  {:<width$}  {:>5}  {:<8}  {}", i.name, i.facts, pack_label(&i.pack), i.about);
+    }
+    if !legacy.is_empty() {
+        println!();
+        print_legacy_files("v0.6 specialist files, not used by this version (safe to delete):", &legacy);
+    }
+    println!();
+    println!("Hire one (built locally): sage specialist hire <name>");
+    println!("Ask it:                   sage specialist ask <name> \"your question\"");
+}
 
-        // Try to load the template header for active cells count
-        let cells = std::fs::read(&path).ok()
-            .and_then(|data| {
-                bincode::deserialize::<BrainTemplateBundle>(&data).ok()
-            })
-            .map(|b| b.meta.active_cells)
-            .unwrap_or(0);
+/// `sage specialist hire <name>`
+fn run_specialist_hire(name: &str, embedder: Option<String>, json: bool) {
+    use sage::specialist::HireOutcome;
+    let spec = find_specialist(name);
+    let report = spec.hire(embedder.as_deref()).unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&report);
+        return;
+    }
+    let secs = report.elapsed_ms as f64 / 1000.0;
+    match report.outcome {
+        HireOutcome::Hired => {
+            println!("Hired {}: {} (embedder {}, built in {secs:.1} s).", spec.name, report.description, report.embedder)
+        }
+        HireOutcome::Rebuilt => println!(
+            "Rebuilt {}'s knowledge pack: {} facts (embedder {}, built in {secs:.1} s).",
+            spec.name, report.facts, report.embedder
+        ),
+        HireOutcome::Unchanged => println!(
+            "{} is already hired ({} facts, embedder {}); nothing to do.",
+            spec.name, report.facts, report.embedder
+        ),
+    }
+    println!("Ask it: sage specialist ask {} \"{}\"", spec.name, spec.example);
+    if !report.legacy.is_empty() {
+        println!();
+        print_legacy_files("v0.6 files for this specialist are still on disk; this version doesn't use them:", &report.legacy);
+    }
+}
 
-        let has_profile = profiles.contains(name);
+/// `sage specialist info <name>`
+fn run_specialist_info(name: &str, json: bool) {
+    use sage::specialist::PackState;
+    let info = find_specialist(name).info();
+    if json {
+        print_json(&info);
+        return;
+    }
+    println!("{}: {}", info.name, info.description);
+    if !info.aliases.is_empty() {
+        println!("  Also called: {}", info.aliases.join(", "));
+    }
+    println!("  Topics:");
+    let width = info.topics.iter().map(|t| t.title.chars().count()).max().unwrap_or(0);
+    for t in &info.topics {
+        let pad = width - t.title.chars().count();
+        println!("    {}{}  {:>3} fact{}", t.title, " ".repeat(pad), t.facts, plural(t.facts));
+    }
+    match &info.pack {
+        PackState::NotHired => println!("  Pack: not hired. Hire it with: sage specialist hire {}", info.name),
+        PackState::Hired { path, embedder, facts, file_bytes, built_at, outdated } => {
+            println!(
+                "  Pack: {} ({facts} facts, embedder {embedder}, {}, built {})",
+                path.display(),
+                format_size(*file_bytes),
+                format_unix_date(*built_at)
+            );
+            if *outdated {
+                println!(
+                    "  It was built from another version of this curriculum; `sage specialist hire {}` rebuilds it.",
+                    info.name
+                );
+            }
+        }
+        PackState::Unreadable { path, message } => println!(
+            "  Pack: {} can't be read ({message}). Remove it with `sage specialist fire {}`, then hire it again.",
+            path.display(),
+            info.name
+        ),
+    }
+    if !info.legacy.is_empty() {
+        print_legacy_files("  v0.6 files (not used by this version; safe to delete):", &info.legacy);
+    }
+    println!("  Answers come only from these facts, through the same retrieval and answer path as `sage ask`.");
+    println!("  Example: sage specialist ask {} \"{}\"", info.name, info.example);
+}
 
-        println!("  {} {} ({}MB, {} cells){}",
-            if has_profile { "✅" } else { "📦" },
-            name,
-            size_mb,
-            cells,
-            if has_profile { " [profile]" } else { "" },
+/// `sage specialist ask <name> "<question>"`
+fn run_specialist_ask(name: &str, question: &str, json: bool, no_llm: bool, k: usize, model: Option<String>) {
+    use sage::app::{ask_json, display_title, AskOptions};
+    if model.is_some() {
+        eprintln!(
+            "note: --model no longer applies: specialists answer with the LLM set in config.toml [llm] \
+             (see `sage status`), or extractively with --no-llm"
         );
     }
-    println!();
-    println!("Ask a specialist: sage specialist ask <name> \"your question\"");
-}
-
-/// `sage specialist hire <name>` — download a trained brain from GitHub releases
-fn run_specialist_hire(name: &str) {
-    use sage::brain_templates::default_templates_dir;
-
-    let templates_dir = default_templates_dir();
-    let repo = "Caryyon/sage";
-    let version = std::process::Command::new("curl")
-        .args(["-s", "https://api.github.com/repos/Caryyon/sage/releases/latest"])
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .and_then(|s| {
-            s.lines()
-                .find(|l| l.contains("\"tag_name\""))
-                .and_then(|l| l.split("\"").nth(3).map(|s| s.to_string()))
-        })
-        .unwrap_or_else(|| "v0.6.0".to_string());
-    // Try both {name}.template and {name}-specialist.template
-    let filenames = [format!("{}-specialist.template", name), format!("{}.template", name)];
-
-    // Check if already hired under either name
-    for filename in &filenames {
-        let path = templates_dir.join(filename);
-        if path.exists() {
-            let display_name = filename.trim_end_matches(".template");
-            println!("✅ {} is already hired (template exists at {})", display_name, path.display());
-            println!();
-            println!("Ask a question: sage specialist ask {} \"your question\"", display_name);
-            return;
-        }
-    }
-
-    // Create templates dir if needed
-    if let Err(e) = std::fs::create_dir_all(&templates_dir) {
-        eprintln!("❌ Could not create templates directory: {}", e);
-        std::process::exit(1);
-    }
-
-    println!(" Hiring {} from SAGE hub...", name);
-
-    let mut downloaded = false;
-    let mut last_url = String::new();
-
-    for filename in &filenames {
-        let template_path = templates_dir.join(filename);
-        let url = format!("https://github.com/{}/releases/download/{}/{}", repo, version, filename);
-        last_url = url.clone();
-
-        println!("   Downloading from: {}", url);
-
-        let result = std::process::Command::new("curl")
-            .args(&["-fSL", "-o", template_path.to_str().unwrap(), &url])
-            .status();
-
-        if let Ok(status) = result {
-            if status.success() {
-                let size = std::fs::metadata(&template_path).map(|m| m.len()).unwrap_or(0);
-                let display_name = filename.trim_end_matches(".template");
-                println!("✅ {} hired! ({}MB)", display_name, size / (1024 * 1024));
-                println!();
-                println!("Ask a question: sage specialist ask {} \"your question\"", display_name);
-                downloaded = true;
-                break;
-            }
-        }
-        // Clean up partial download
-        let _ = std::fs::remove_file(&template_path);
-    }
-
-    if !downloaded {
-        eprintln!("❌ Could not download {} from {}", name, last_url);
-        eprintln!();
-        eprintln!("Available specialists:");
-        eprintln!("  accounting-specialist");
-        eprintln!("  customer-support-specialist");
-        eprintln!("  data-analyst-specialist");
-        eprintln!("  high-school-graduate");
-        eprintln!("  marketing-specialist");
-        eprintln!("  paralegal-specialist");
-        eprintln!("  software-engineer-specialist");
-        println!("  cs-fundamentals");
-        std::process::exit(1);
-    }
-}
-
-/// `sage specialist info <name>` — show details about a hired specialist
-fn run_specialist_info(name: &str) {
-    use sage::brain_templates::{default_templates_dir, BrainTemplateBundle};
-    use sage::specialist::{default_specialists_dir, find_specialist};
-
-    let templates_dir = default_templates_dir();
-    let template_path = resolve_specialist_path(&templates_dir, name)
-        .unwrap_or_else(|| {
-            eprintln!("❌ {} is not hired. Run: sage specialist hire {}", name, name);
-            std::process::exit(1);
-        });
-
-    let display_name = template_path.file_stem().unwrap().to_str().unwrap();
-
-    // Load template
-    let data = match std::fs::read(&template_path) {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("❌ Could not read template: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    let bundle: BrainTemplateBundle = match bincode::deserialize(&data) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("❌ Could not parse template: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    println!("🧠 Specialist: {}", bundle.meta.name);
-    println!("   Description: {}", bundle.meta.description);
-    println!("   Domain: {}", bundle.meta.domain.as_deref().unwrap_or("general"));
-    println!("   Tags: {}", bundle.meta.tags.join(", "));
-    println!("   Grid: {}×{} ({} channels)", bundle.meta.grid_size, bundle.meta.grid_size, bundle.meta.channels);
-    println!("   Active cells: {}", bundle.meta.active_cells);
-    println!("   Version: {}", bundle.meta.version);
-    println!("   Created: {}", bundle.meta.created_at);
-
-    // Check for specialist profile
-    let specialists_dir = default_specialists_dir();
-    if let Ok(profile) = find_specialist(display_name, &specialists_dir) {
-        println!();
-        println!("   Role: {} {}", profile.role.level.label(), profile.role.title);
-        println!("   Capabilities: {}", profile.capabilities.len());
-        for cap in profile.capabilities.iter().take(5) {
-            println!("     • {} — {}", cap.name, cap.description);
-        }
-        if profile.capabilities.len() > 5 {
-            println!("     ...and {} more", profile.capabilities.len() - 5);
-        }
-        println!("   Rate: ${}/hr", profile.hiring.suggested_rate_usd);
-    }
-}
-
-
-/// Extract meaningful keywords from a query (excluding stop words).
-fn extract_query_keywords(query: &str) -> Vec<String> {
-    let stop_words: &[&str] = &[
-        "the", "a", "an", "is", "are", "was", "were", "be", "been", "being",
-        "have", "has", "had", "do", "does", "did", "will", "would", "shall",
-        "should", "can", "could", "may", "might", "must",
-        "who", "what", "when", "where", "why", "how",
-        "many", "much", "long", "old", "about", "into", "from", "that", "this",
-        "tell", "me", "know", "explain", "describe", "difference", "between",
-        "in", "on", "at", "by", "for", "with", "of", "and", "or", "but", "not",
-        "to", "if", "then", "than", "s", "t",
-    ];
-    query
-        .to_lowercase()
-        .trim_end_matches('?')
-        .split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '-')
-        .filter(|w| !w.is_empty() && w.len() > 2 && !stop_words.contains(w))
-        .map(|w| w.to_string())
-        .collect()
-}
-
-/// Score a text entry by keyword overlap with the query terms.
-fn keyword_score(text: &str, query_terms: &[String]) -> usize {
-    let text_lower = text.to_lowercase();
-    let mut score = 0;
-    for term in query_terms {
-        // Count occurrences of the term in the text
-        let count = text_lower.split_whitespace()
-            .filter(|w| w.trim_matches(|c: char| !c.is_alphanumeric()) == *term)
-            .count();
-        score += count;
-    }
-    score
-}
-
-/// `sage specialist ask <name> "query"` — ask a trained specialist a question
-fn run_specialist_ask(name: &str, query: &str, no_llm: bool, model: &str) {
-    use sage::brain_templates::{default_templates_dir, BrainTemplateBundle};
-    use sage::distributed_knowledge::KnowledgeStore;
-    use sage::inference::{InferenceEngine, OllamaEngine, LocalSynthesizer};
-    use sage::knowledge_loop::KnowledgeLoop;
-    use std::sync::Arc;
-
-    let templates_dir = default_templates_dir();
-    let template_path = resolve_specialist_path(&templates_dir, name)
-        .unwrap_or_else(|| {
-            eprintln!("❌ {} is not hired. Run: sage specialist hire {}", name, name);
-            std::process::exit(1);
-        });
-
-    let display_name = template_path.file_stem().unwrap().to_str().unwrap();
-
-    println!("🧠 Loading specialist: {}...", display_name);
-    let data = match std::fs::read(&template_path) {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("❌ Could not read template: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    let bundle: BrainTemplateBundle = match bincode::deserialize(&data) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("❌ Could not parse template: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    let mut knowledge = bundle.to_knowledge();
-    let active = knowledge.active_knowledge(0.01).len();
-    println!("   {} active cells, {} text entries", active, knowledge.text_store.len());
-    println!();
-
-    // Query the specialist's brain via NCA grid
-    let results = knowledge.query(query, 5);
-    let mut passages: Vec<String> = results.iter()
-        .filter_map(|r| r.text.clone())
-        .collect();
-
-    // Also do keyword-based retrieval over ALL text entries in the brain.
-    // The NCA grid's 96-dim feature space can miss relevant entries that
-    // keyword matching catches easily. For 221 entries, a linear scan is instant.
-    let key_terms = extract_query_keywords(query);
-    if !key_terms.is_empty() {
-        let mut keyword_hits: Vec<(usize, String)> = Vec::new();
-        for y in 0..bundle.grid.height {
-            for x in 0..bundle.grid.width {
-                if let Some(text) = knowledge.text_store.peek(x, y) {
-                    // Skip if already in passages from NCA
-                    if passages.iter().any(|p| p == text) {
-                        continue;
-                    }
-                    let score = keyword_score(text, &key_terms);
-                    if score > 0 {
-                        keyword_hits.push((score, text.to_string()));
-                    }
-                }
-            }
-        }
-        // Sort by score, take top results
-        keyword_hits.sort_by(|a, b| b.0.cmp(&a.0));
-        for (_, text) in keyword_hits.iter().take(5) {
-            passages.push(text.clone());
-        }
-    }
-
-    if passages.is_empty() {
-        // No results — fall back to LLM if available
-        if no_llm {
-            println!("❓ No relevant knowledge found in {}'s brain.", display_name);
-            println!("   This specialist may not have been trained on this topic.");
-            return;
-        }
-        println!("❓ No local knowledge found. Trying LLM...");
-    } else {
-        // Show retrieved passages
-        println!("📚 Retrieved {} passages:", passages.len());
-        for (i, p) in passages.iter().enumerate().take(3) {
-            let preview: String = p.chars().take(120).collect();
-            println!("   {}. {}...", i + 1, preview);
-        }
-        println!();
-
-        // Try local synthesis
-        if let Some(answer) = LocalSynthesizer::synthesize(query, &passages.iter().map(|p| p.clone()).collect::<Vec<_>>()) {
-            println!("💬 {} says:", bundle.meta.name);
-            println!("   {}", answer);
-            println!();
-            println!("   (Answer from local synthesis — no LLM needed)");
-            return;
-        }
-    }
-
-    // Fall back to LLM
-    if no_llm {
-        println!("❓ Could not synthesize an answer from local knowledge.");
-        println!("   Try without --no-llm to use an LLM for synthesis.");
+    let spec = find_specialist(name);
+    // Packs are rebuilt from shipped data, so which facts answers cite isn't recorded.
+    let opts = AskOptions { no_llm, top_k: k, lexical_only: false, record_access: false };
+    let (answer, retrieval) = spec.ask(question, &opts).unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&ask_json(question, &answer, &retrieval));
         return;
     }
-
-    let ollama_url = std::env::var("OLLAMA_URL").unwrap_or_else(|_| "http://localhost:11434".to_string());
-    let engine = OllamaEngine::new(Some(model.to_string()), Some(ollama_url.to_string()));
-    let engine = Arc::new(engine);
-
-    // Build a knowledge loop with the specialist's brain
-    let mut kl = KnowledgeLoop::new(engine.clone());
-
-    // Encode the query into the specialist's brain
-    // and use the full chat pipeline for synthesis
-    let result = match kl.chat(query) {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("❌ Query failed: {}", e);
-            std::process::exit(1);
+    println!("{}", answer.text);
+    if answer.is_abstained() {
+        println!("\n({} is {}; none of them answers this.)", spec.name, spec.description());
+        return;
+    }
+    if answer.uncited {
+        println!("\n(This answer cites none of the passages it was given; treat it with caution.)");
+    }
+    if !answer.citations.is_empty() {
+        println!("\nSources:");
+        for c in &answer.citations {
+            println!("  [{}] {} — {}", c.n, display_title(&c.title, &c.heading_path), c.source);
         }
-    };
+    }
+}
 
-    println!("💬 {} says:", bundle.meta.name);
-    println!("   {}", result);
-    println!();
-
-    println!();
-    println!("   (Answer synthesized with {})", model);
+/// `sage specialist fire <name>`
+fn run_specialist_fire(name: &str, json: bool) {
+    let spec = find_specialist(name);
+    let report = spec.fire().unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&report);
+        return;
+    }
+    println!("Fired {}: removed its knowledge pack ({}).", spec.name, report.path.display());
+    if !report.legacy.is_empty() {
+        print_legacy_files("v0.6 files for it were left in place:", &report.legacy);
+    }
 }
