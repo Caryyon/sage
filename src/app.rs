@@ -549,6 +549,9 @@ impl Sage {
         if let Some(text) = &folding {
             fold_access_log(&mut loaded.store, text);
         }
+        // A save that was killed (kill -9, Ctrl-C) left its store-sized temp file behind;
+        // free that space before writing a new one.
+        KnowledgeStore::remove_stale_temp_files(&self.knowledge_path(), &lock);
         loaded.store.save(&self.knowledge_path())?;
         if folding.is_some() {
             // Saved: the folded records are in the store now.

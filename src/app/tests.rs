@@ -332,6 +332,25 @@ fn a_held_lock_stops_writers_without_touching_the_store() {
 }
 
 #[test]
+fn the_next_write_removes_temp_files_a_killed_save_left_behind() {
+    let e = env();
+    let (mut s, _) = sage();
+    s.learn(&[e.write("memo.txt", MEMO)], &hash_learn()).unwrap();
+    // A `sage learn` killed after writing its temp file but before the rename leaves this.
+    let stale = e.data().join(".knowledge.bin.tmp-4242-17-0");
+    fs::write(&stale, b"a whole store's worth of bytes").unwrap();
+    // Reading never touches it (no lock is held then).
+    s.search("4471", &SearchOptions::default()).unwrap();
+    assert!(stale.exists());
+    s.learn(&[e.write("heron.md", HERON)], &hash_learn()).unwrap();
+    assert!(!stale.exists(), "removed under the write lock by the next save");
+    let names: Vec<String> =
+        fs::read_dir(e.data()).unwrap().map(|d| d.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert!(!names.iter().any(|n| n.contains(".tmp-")), "{names:?}");
+    assert_eq!(s.sources().unwrap().len(), 2);
+}
+
+#[test]
 fn an_unreadable_store_is_an_error_and_never_replaced() {
     let e = env();
     fs::create_dir_all(e.data()).unwrap();

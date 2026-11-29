@@ -809,6 +809,27 @@ impl KnowledgeStore {
         Ok(store)
     }
 
+    /// Delete the temp files that interrupted [`Self::save`]s of `path` left next to it: a
+    /// process killed (or Ctrl-C'd) mid-save can't remove its own, and each is as large as the
+    /// store. `lock` must be the [`WriteLock`] for `path` (otherwise nothing is touched): every
+    /// writer saves under that lock, so while it is held such a file belongs to a writer that is
+    /// gone. Returns how many files were removed.
+    pub fn remove_stale_temp_files(path: &Path, lock: &WriteLock) -> usize {
+        if lock.lock_path() != WriteLock::lock_path_for(path) {
+            return 0;
+        }
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return 0 };
+        let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+        let prefix = temp_prefix(&name.to_string_lossy());
+        let Ok(entries) = fs::read_dir(dir) else { return 0 };
+        entries
+            .flatten()
+            .filter(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix)))
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+            .filter(|e| fs::remove_file(e.path()).is_ok())
+            .count()
+    }
+
     /// Write the store atomically: unique temp file in the same directory → fsync → rename over
     /// `path` → fsync the directory. Creates the directory if needed. On failure the previous
     /// file at `path` is untouched and the temp file is removed. Hold a [`WriteLock`] while
@@ -902,12 +923,18 @@ fn read_u64<R: Read>(r: &mut R, remaining: &mut u64) -> io::Result<u64> {
 
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
+/// Name prefix of [`KnowledgeStore::save`]'s temp files for a store file named `file_name`.
+fn temp_prefix(file_name: &str) -> String {
+    format!(".{file_name}.tmp-")
+}
+
 fn create_unique_temp(dir: &Path, file_name: &str) -> Result<(PathBuf, File), StoreError> {
     let pid = std::process::id();
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
+    let prefix = temp_prefix(file_name);
     for _ in 0..100 {
         let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let p = dir.join(format!(".{file_name}.tmp-{pid}-{nanos}-{n}"));
+        let p = dir.join(format!("{prefix}{pid}-{nanos}-{n}"));
         match OpenOptions::new().write(true).create_new(true).open(&p) {
             Ok(f) => return Ok((p, f)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -1429,6 +1456,43 @@ mod tests {
         waiter.join().unwrap();
         // Free again.
         WriteLock::try_acquire(&path).unwrap();
+    }
+
+    #[test]
+    fn stale_temp_files_are_removed_only_under_the_stores_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        sample_store().save(&path).unwrap();
+        let before = fs::read(&path).unwrap();
+        // What `save` leaves behind when its process is killed between creating and renaming
+        // its temp file, plus files that only look similar.
+        let stale = [".knowledge.bin.tmp-4242-17-0", ".knowledge.bin.tmp-4243-99-3"];
+        for s in stale {
+            fs::write(dir.path().join(s), b"half a store").unwrap();
+        }
+        let keep = [".other.bin.tmp-1-1-0", "knowledge.bin.tmp-1-1-0", "notes.txt"];
+        for k in keep {
+            fs::write(dir.path().join(k), b"keep me").unwrap();
+        }
+        fs::create_dir(dir.path().join(".knowledge.bin.tmp-dir")).unwrap();
+
+        // The lock of another store proves nothing about this one.
+        let other = WriteLock::try_acquire(&dir.path().join("other.bin")).unwrap();
+        assert_eq!(KnowledgeStore::remove_stale_temp_files(&path, &other), 0);
+        assert!(dir.path().join(stale[0]).exists());
+        drop(other);
+
+        let lock = WriteLock::try_acquire(&path).unwrap();
+        assert_eq!(KnowledgeStore::remove_stale_temp_files(&path, &lock), 2);
+        for s in stale {
+            assert!(!dir.path().join(s).exists(), "{s} removed");
+        }
+        for k in keep {
+            assert!(dir.path().join(k).exists(), "{k} kept");
+        }
+        assert!(dir.path().join(".knowledge.bin.tmp-dir").is_dir(), "directories are never removed");
+        assert_eq!(fs::read(&path).unwrap(), before, "the store itself is untouched");
+        assert_eq!(KnowledgeStore::remove_stale_temp_files(&path, &lock), 0);
     }
 
     #[test]
