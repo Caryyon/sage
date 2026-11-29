@@ -12,6 +12,8 @@ pub struct SageConfig {
     pub grid: GridConfig,
     /// `[llm]`: which LLM, if any, `ask`/`chat` use to phrase answers. Missing section = auto.
     pub llm: LlmConfig,
+    /// `[mcp]`: what `sage mcp` lets AI clients do beyond reading memory.
+    pub mcp: McpConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -52,6 +54,7 @@ impl Default for SageConfig {
             network: NetworkSettings::default(),
             grid: GridConfig::default(),
             llm: LlmConfig::default(),
+            mcp: McpConfig::default(),
         }
     }
 }
@@ -303,6 +306,60 @@ impl LlmConfig {
             );
         }
         warnings
+    }
+}
+
+/// `[mcp]` section of `config.toml`: the safety switches of `sage mcp` (docs/mcp.md).
+///
+/// Reading memory (`search`, `recall`, `sources`, `status`) and `remember` are always
+/// available to MCP clients. Reading files from disk and deleting memories are not, because a
+/// client's model can be steered by text it reads (prompt injection): it must not be able to
+/// pull `~/.ssh` into memory and read it back, or wipe what the user taught SAGE.
+///
+/// ```toml
+/// [mcp]
+/// learn_roots = ["~/notes", "/srv/team-docs"]  # directories the `learn` tool may read
+/// allow_forget = false                         # let the `forget` tool delete sources
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct McpConfig {
+    /// Directories (absolute or `~/...`) whose files the `learn` tool may read, subdirectories
+    /// included. Paths are compared after resolving symlinks; hidden entries below a root are
+    /// refused. Empty (the default): the `learn` tool is disabled.
+    pub learn_roots: Vec<String>,
+    /// Whether the `forget` tool may delete learned sources. Default `false`.
+    pub allow_forget: bool,
+}
+
+#[cfg(test)]
+mod mcp_config_tests {
+    use super::*;
+
+    #[test]
+    fn mcp_section_defaults_to_locked_down() {
+        let cfg: SageConfig = toml::from_str("[llm]\nprovider = \"none\"\n").unwrap();
+        assert_eq!(
+            cfg.mcp,
+            McpConfig {
+                learn_roots: Vec::new(),
+                allow_forget: false
+            }
+        );
+        let cfg: SageConfig = toml::from_str("[mcp]\n").unwrap();
+        assert!(cfg.mcp.learn_roots.is_empty() && !cfg.mcp.allow_forget);
+    }
+
+    #[test]
+    fn parses_mcp_section() {
+        let cfg: SageConfig = toml::from_str(
+            "[mcp]\nlearn_roots = [\"~/notes\", \"/srv/docs\"]\nallow_forget = true\n",
+        )
+        .unwrap();
+        assert_eq!(cfg.mcp.learn_roots, ["~/notes", "/srv/docs"]);
+        assert!(cfg.mcp.allow_forget);
+        // A wrong type is a parse error, which load_config_from reports.
+        assert!(toml::from_str::<SageConfig>("[mcp]\nlearn_roots = \"~/notes\"\n").is_err());
     }
 }
 

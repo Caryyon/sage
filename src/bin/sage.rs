@@ -221,6 +221,15 @@ enum Commands {
         #[command(subcommand)]
         command: SpecialistCommands,
     },
+    /// Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as an MCP server on stdio
+    #[command(
+        long_about = "Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as a Model Context \
+                      Protocol server on stdin/stdout. Your MCP client starts it; SAGE runs no LLM here.\n\n\
+                      Tools: search, recall, remember, sources, status; learn only inside [mcp] learn_roots and forget \
+                      only with [mcp] allow_forget = true (config.toml). Setup: docs/mcp.md, e.g.\n  \
+                      claude mcp add sage -- sage mcp"
+    )]
+    Mcp,
     /// Start the OpenAI-compatible API server
     Api {
         /// HTTP API port (default 19176)
@@ -523,6 +532,11 @@ fn main() {
         }
         Some(Commands::Reindex { embedder, yes }) => {
             run_reindex(&embedder, yes);
+        }
+        Some(Commands::Mcp) => {
+            if let Err(e) = sage::mcp::serve_stdio(sage_home()) {
+                fail(format!("sage mcp: {e}"));
+            }
         }
         Some(Commands::Feedback { command }) => match command {
             FeedbackCommands::Stats => {
