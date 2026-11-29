@@ -1062,6 +1062,17 @@ impl Sage {
                 .sum(),
         }
     }
+
+    /// Record the chunks `a` cites in the access log, as [`Sage::ask`] does with
+    /// `record_access`, for front ends that answer with [`answer::answer_streaming`] themselves
+    /// (chat). Abstentions and answers without citations record nothing; a failure is a notice.
+    pub fn record_answer_access(&self, a: &Answer) {
+        if !a.is_abstained() && !a.citations.is_empty() {
+            if let Err(e) = self.record_access(a) {
+                self.notice(&format!("warning: could not record which passages were used: {e}"));
+            }
+        }
+    }
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
