@@ -1,6 +1,12 @@
 //! Turning retrieval features into [`Confidence`] levels.
 //!
-//! Three signals, each mapped to a level by thresholds:
+//! **With a reranker** ([`crate::knowledge::Retriever::with_reranker`]), a hit it judged gets
+//! its relevance from the cross-encoder's score alone, through thresholds per reranker
+//! (`rerank` table, keyed by reranker-id prefix). The cross-encoder reads query and passage
+//! together, which the signals below only approximate.
+//!
+//! **Without one** (or for a hit outside the reranked head), three signals, each mapped to a
+//! level by thresholds:
 //! 1. **Dense cosine** of the hit, with thresholds per embedder (cosine ranges differ a lot
 //!    between models: BGE-small rates unrelated text around 0.5–0.65, MiniLM around 0.0–0.3).
 //!    Keyed by embedder-id prefix; the longest matching prefix wins. An embedder without an
@@ -10,15 +16,32 @@
 //! 3. **Agreement**: the hit is in the top `agreement_max_rank` of both the dense and the
 //!    lexical ranking. Agreement raises an already non-None level by one step.
 //!
-//! A hit's relevance is `max(dense level, lexical level)`, plus one step on agreement (capped at
-//! High). The overall confidence of a result is the best relevance among its hits, so `None`
-//! (abstain) needs every returned hit to be weak on both signals.
+//! A hit's relevance is then `max(dense level, lexical level)`, plus one step on agreement
+//! (capped at High). The overall confidence of a result is the best relevance among its hits,
+//! so `None` (abstain) needs every returned hit to be weak.
 //!
-//! **The defaults are provisional**: chosen from the models' published/typical similarity
-//! ranges, not yet tuned. They are to be tuned on the dev eval split only (use
-//! `Retriever::retrieve_with_features` to dump per-candidate features) and the justifying
-//! numbers recorded here. Load overrides from JSON or TOML with [`Calibration::load`]; fields
-//! left out keep their defaults (the `dense` table, if given, replaces the default table).
+//! # Where the numbers come from
+//!
+//! Tuned on the **dev** eval split only (eval/results/tuning-v0.7.md has every experiment).
+//! - jina-reranker-v1-turbo-en: its score is a relevance logit, so `medium` = 0 (p = 0.5) and
+//!   `high` = 2 (p ≈ 0.88) are fixed by its meaning. `low` = −1.6 is the one fitted number:
+//!   the threshold that abstains on the most unanswerable dev questions at three times the
+//!   cost per false abstention, over the plain and the scaled (20 distractor books) dev runs.
+//!   On dev the best reranked hit scored −3.0…−2.3 for out-of-domain questions (−1.9…−1.3 with
+//!   the books loaded) and ≥ −1.45 for every answerable one. 5-fold CV over dev questions
+//!   (stratified): false abstention 0.016 plain / 0.015 scaled, out-of-domain abstention 1.00 /
+//!   0.72; in sample 0.000 / 0.000 and 1.00 / 0.60 (before: 0.032 / 0.015 and 1.00 / 0.40).
+//!   Near-miss questions (a real entity, an attribute the documents never state) score
+//!   −1.4…+1.9, inside the answerable range, so search can't abstain on them: they come out
+//!   `low` (7 of 10) or `medium`, never `high`, and are left to the answerer.
+//! - Dense and lexical thresholds: unchanged. Chosen from the models' typical similarity
+//!   ranges; with linear fusion and no reranker they abstain on all out-of-domain dev questions
+//!   with one false abstention in 62, and no setting separated near-miss questions from
+//!   paraphrased answerable ones (CV over dense cosine, cosine relative to the store's
+//!   background distribution, coverage, unknown-term mass, agreement and margins).
+//!
+//! Load overrides from JSON or TOML with [`Calibration::load`]; fields left out keep their
+//! defaults (the `dense` and `rerank` tables, if given, replace the default tables).
 //!
 //! ```toml
 //! agreement_max_rank = 3
@@ -30,6 +53,10 @@
 //! high = 0.80
 //! medium = 0.72
 //! low = 0.65
+//! [rerank."fastembed:jina-reranker-v1-turbo-en"]
+//! high = 2.0
+//! medium = 0.0
+//! low = -1.6
 //! ```
 
 use std::collections::BTreeMap;
@@ -66,6 +93,9 @@ impl Thresholds {
 pub struct Calibration {
     /// Dense cosine thresholds keyed by embedder-id prefix (longest prefix wins).
     pub dense: BTreeMap<String, Thresholds>,
+    /// Thresholds on a cross-encoder's score, keyed by reranker-id prefix (longest prefix
+    /// wins). A hit the reranker judged gets its relevance from these alone.
+    pub rerank: BTreeMap<String, Thresholds>,
     /// Thresholds on IDF-weighted query-term coverage.
     pub lexical: Thresholds,
     /// A hit ranked within this many places by both retrievers counts as agreement.
@@ -84,13 +114,24 @@ impl Default for Calibration {
         dense.insert("ollama:nomic-embed-text".to_string(), Thresholds { high: 0.70, medium: 0.60, low: 0.50 });
         // hash:v1 is a bag of words: cosine ≈ shared-term overlap.
         dense.insert("hash:".to_string(), Thresholds { high: 0.50, medium: 0.30, low: 0.15 });
+        let mut rerank = BTreeMap::new();
+        // jina-reranker-v1-turbo-en scores are relevance logits: medium from p = 0.5, high from
+        // p ≈ 0.88. `low` (below it: abstain) was fitted on the dev split; see the module docs.
+        rerank.insert(
+            "fastembed:jina-reranker-v1-turbo-en".to_string(),
+            Thresholds { high: 2.0, medium: 0.0, low: JINA_TURBO_LOW },
+        );
         Calibration {
             dense,
+            rerank,
             lexical: Thresholds { high: 0.80, medium: 0.60, low: 0.40 },
             agreement_max_rank: 3,
         }
     }
 }
+
+/// Abstention threshold on jina-reranker-v1-turbo-en's logit (see the module docs).
+const JINA_TURBO_LOW: f32 = -1.6;
 
 /// The features [`Calibration::relevance`] judges one hit by.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -102,6 +143,8 @@ pub struct Evidence {
     /// 1-based rank among lexical candidates.
     pub bm25_rank: Option<usize>,
     pub coverage: Option<f32>,
+    /// The reranker's score, if it judged this hit.
+    pub rerank: Option<f32>,
 }
 
 #[derive(Debug)]
@@ -114,6 +157,10 @@ impl std::fmt::Display for CalibrationError {
 }
 
 impl std::error::Error for CalibrationError {}
+
+fn longest_prefix<'a>(table: &'a BTreeMap<String, Thresholds>, id: &str) -> Option<&'a Thresholds> {
+    table.iter().filter(|(prefix, _)| id.starts_with(prefix.as_str())).max_by_key(|(prefix, _)| prefix.len()).map(|(_, t)| t)
+}
 
 fn step_up(c: Confidence) -> Confidence {
     match c {
@@ -153,20 +200,30 @@ impl Calibration {
         for (k, t) in &self.dense {
             check(&format!("dense.{k}"), t)?;
         }
+        for (k, t) in &self.rerank {
+            check(&format!("rerank.{k}"), t)?;
+        }
         Ok(self)
     }
 
     /// Dense thresholds for `embedder_id` (longest matching prefix).
     pub fn dense_for(&self, embedder_id: &str) -> Option<&Thresholds> {
-        self.dense
-            .iter()
-            .filter(|(prefix, _)| embedder_id.starts_with(prefix.as_str()))
-            .max_by_key(|(prefix, _)| prefix.len())
-            .map(|(_, t)| t)
+        longest_prefix(&self.dense, embedder_id)
     }
 
-    /// Relevance of one hit. `dense` = the store embedder's thresholds (if any).
-    pub fn relevance(&self, dense: Option<&Thresholds>, e: &Evidence) -> Confidence {
+    /// Reranker thresholds for `reranker_id` (longest matching prefix).
+    pub fn rerank_for(&self, reranker_id: &str) -> Option<&Thresholds> {
+        longest_prefix(&self.rerank, reranker_id)
+    }
+
+    /// Relevance of one hit. `dense` = the store embedder's thresholds, `rerank` = the
+    /// reranker's (if any). A hit with a rerank score and reranker thresholds is judged by the
+    /// reranker alone: it reads query and passage together, which the other signals only
+    /// approximate.
+    pub fn relevance(&self, dense: Option<&Thresholds>, rerank: Option<&Thresholds>, e: &Evidence) -> Confidence {
+        if let (Some(t), Some(s)) = (rerank, e.rerank) {
+            return t.level(s);
+        }
         let dense_level = match (dense, e.dense_cosine) {
             (Some(t), Some(c)) => t.level(c),
             _ => Confidence::None,
@@ -209,20 +266,36 @@ mod tests {
             bm25: Some(if cov > 0.0 { 5.0 } else { 0.0 }),
             bm25_rank: (cov > 0.0).then_some(lr),
             coverage: Some(cov),
+            rerank: None,
         };
         // Unrelated on both counts → None, even when ranked first by both.
-        assert_eq!(c.relevance(t.as_ref(), &ev(0.55, 0.0, 1, 1)), Confidence::None);
-        assert_eq!(c.relevance(t.as_ref(), &ev(0.55, 0.2, 1, 1)), Confidence::None);
+        assert_eq!(c.relevance(t.as_ref(), None, &ev(0.55, 0.0, 1, 1)), Confidence::None);
+        assert_eq!(c.relevance(t.as_ref(), None, &ev(0.55, 0.2, 1, 1)), Confidence::None);
         // Either signal alone.
-        assert_eq!(c.relevance(t.as_ref(), &ev(0.82, 0.0, 9, 9)), Confidence::High);
-        assert_eq!(c.relevance(t.as_ref(), &ev(0.50, 0.65, 9, 9)), Confidence::Medium);
+        assert_eq!(c.relevance(t.as_ref(), None, &ev(0.82, 0.0, 9, 9)), Confidence::High);
+        assert_eq!(c.relevance(t.as_ref(), None, &ev(0.50, 0.65, 9, 9)), Confidence::Medium);
         // Agreement raises a level.
-        assert_eq!(c.relevance(t.as_ref(), &ev(0.66, 0.1, 2, 3)), Confidence::Medium);
-        assert_eq!(c.relevance(t.as_ref(), &ev(0.66, 0.1, 2, 4)), Confidence::Low);
+        assert_eq!(c.relevance(t.as_ref(), None, &ev(0.66, 0.1, 2, 3)), Confidence::Medium);
+        assert_eq!(c.relevance(t.as_ref(), None, &ev(0.66, 0.1, 2, 4)), Confidence::Low);
         // Coverage without a positive BM25 doesn't count; no dense thresholds → lexical only.
         let no_bm25 = Evidence { coverage: Some(1.0), bm25: Some(0.0), ..Default::default() };
-        assert_eq!(c.relevance(None, &no_bm25), Confidence::None);
-        assert_eq!(c.relevance(None, &ev(0.99, 0.9, 1, 1)), Confidence::High);
+        assert_eq!(c.relevance(None, None, &no_bm25), Confidence::None);
+        assert_eq!(c.relevance(None, None, &ev(0.99, 0.9, 1, 1)), Confidence::High);
+
+        // A reranker's score, when there is one, decides alone: strong dense and lexical
+        // evidence doesn't rescue a passage the cross-encoder rejects, and the reverse.
+        let r = c.rerank_for("fastembed:jina-reranker-v1-turbo-en").copied();
+        assert!(r.is_some());
+        let with_rr = |e: Evidence, s: f32| Evidence { rerank: Some(s), ..e };
+        assert_eq!(c.relevance(t.as_ref(), r.as_ref(), &with_rr(ev(0.95, 1.0, 1, 1), -3.0)), Confidence::None);
+        assert_eq!(c.relevance(t.as_ref(), r.as_ref(), &with_rr(ev(0.40, 0.0, 9, 9), -1.0)), Confidence::Low);
+        assert_eq!(c.relevance(t.as_ref(), r.as_ref(), &with_rr(ev(0.40, 0.0, 9, 9), 0.5)), Confidence::Medium);
+        assert_eq!(c.relevance(t.as_ref(), r.as_ref(), &with_rr(ev(0.40, 0.0, 9, 9), 2.5)), Confidence::High);
+        // Without a score (a hit the reranker didn't judge), or without thresholds for it, the
+        // other signals decide.
+        assert_eq!(c.relevance(t.as_ref(), r.as_ref(), &ev(0.82, 0.0, 9, 9)), Confidence::High);
+        assert_eq!(c.relevance(t.as_ref(), None, &with_rr(ev(0.82, 0.0, 9, 9), -3.0)), Confidence::High);
+        assert!(c.rerank_for("fastembed:other-reranker").is_none());
     }
 
     #[test]

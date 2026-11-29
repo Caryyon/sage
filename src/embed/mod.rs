@@ -30,6 +30,7 @@ use std::fmt;
 mod fast;
 mod hash;
 mod ollama;
+pub mod rerank;
 
 #[cfg(feature = "bundled-models")]
 mod bundled;
@@ -39,6 +40,7 @@ mod testdata;
 pub use fast::{FastEmbedder, BGE_QUERY_PREFIX};
 pub use hash::{hash_embed, HashEmbedder, HASH_DIM};
 pub use ollama::{OllamaEmbedder, DEFAULT_OLLAMA_URL};
+pub use rerank::{FastReranker, Reranker, DEFAULT_RERANKER};
 
 /// BGE-small-en-v1.5, fp32 ONNX (fastembed `BGESmallENV15`).
 pub const BGE_SMALL: &str = "fastembed:bge-small-en-v1.5";

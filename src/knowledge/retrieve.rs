@@ -1,12 +1,26 @@
-//! Hybrid retrieval: dense + lexical candidates → reciprocal-rank fusion → near-duplicate
-//! suppression → top-k (+ optional neighbour context) → calibrated confidence.
+//! Hybrid retrieval: dense + lexical candidates → score fusion → (optional) cross-encoder
+//! reranking of the head → near-duplicate suppression → top-k (+ optional neighbour context)
+//! → calibrated confidence.
 //!
 //! - **Dense**: brute-force cosine of the query embedding against every stored row (the store's
 //!   contiguous matrix, parallel over rows), top `dense_candidates`.
 //! - **Lexical**: BM25 ([`super::lexical`]), top `lexical_candidates` with a positive score.
-//! - **Fusion**: `score = Σ 1 / (rrf_k + rank)` over the lists a chunk appears in (ranks
-//!   1-based, `rrf_k` = 60). Ties: higher cosine, then higher BM25, then storage order.
-//! - **Near duplicates**: walking the fused list, a candidate is dropped if its stored embedding
+//! - **Fusion** ([`Fusion::Linear`], the default): a convex combination of min-max-normalised
+//!   scores, `score = w · cos' + (1 − w) · bm25'`, where `x' = (x − min) / (max − min)` over the
+//!   fused candidates and `w` = [`RetrieveOptions::dense_weight`] (0.7). It uses the scores
+//!   themselves, so a passage that is far ahead in one list stays ahead, which rank fusion
+//!   forgets. [`Fusion::Rrf`] (reciprocal-rank fusion, `Σ 1 / (rrf_k + rank)`) is kept as an
+//!   option. Tuned on the dev eval split (eval/results/tuning-v0.7.md): linear fusion with
+//!   w = 0.7 raised answerable hit@1 from 0.710 to 0.790 and MRR from 0.790 to 0.864 (5-fold
+//!   CV over dev questions: MRR 0.844, hit@1 0.768). Ties: higher cosine, then higher BM25,
+//!   then storage order.
+//! - **Reranking** (with [`Retriever::with_reranker`]): the best `max(rerank_candidates, top_k)`
+//!   fused candidates (default 10) are scored by a cross-encoder ([`crate::embed::Reranker`])
+//!   from their context header and text, and reordered by that score; the rest keep fused
+//!   order after them. A hit's `score` is then the reranker's relevance probability (sigmoid
+//!   of its logit; 0 for a hit it didn't judge) and `rerank_score` the logit. On the dev split
+//!   this raised answerable hit@1 from 0.790 to 0.887. A reranker failure is an error.
+//! - **Near duplicates**: walking the final list, a candidate is dropped if its stored embedding
 //!   has cosine > 0.97 with an already kept hit, or its token-set Jaccard with one is > 0.85.
 //! - **Confidence**: per hit from [`Calibration`]; overall = the best hit's relevance.
 //!   `Confidence::None` means the caller should abstain.
@@ -24,13 +38,25 @@ use std::time::Instant;
 use rayon::prelude::*;
 use serde::Serialize;
 
-use crate::embed::{EmbedError, Embedder};
+use crate::embed::{EmbedError, Embedder, Reranker};
 
 use super::calibration::{Calibration, Evidence, Thresholds};
+use super::chunk::embed_text_for;
 use super::lexical::{for_each_term, LexicalIndex};
 use super::store::KnowledgeStore;
 use super::types::{Confidence, Hit, RetrievalResult};
 use super::vecmath::{dot, l2_normalize};
+
+/// How the dense and lexical candidate lists are combined into one ranking.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Fusion {
+    /// `dense_weight · cos' + (1 − dense_weight) · bm25'` with both scores min-max-normalised
+    /// over the candidates (the default).
+    Linear,
+    /// Reciprocal-rank fusion: `Σ 1 / (rrf_k + rank)` over the lists a candidate is in.
+    Rrf,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RetrieveOptions {
@@ -40,8 +66,16 @@ pub struct RetrieveOptions {
     pub dense_candidates: usize,
     /// Lexical candidates entering fusion.
     pub lexical_candidates: usize,
-    /// Reciprocal-rank-fusion constant.
+    /// How the two candidate lists are combined.
+    pub fusion: Fusion,
+    /// Weight of the normalised dense score in [`Fusion::Linear`] (the lexical score gets the
+    /// rest). Ignored without an embedder.
+    pub dense_weight: f32,
+    /// Reciprocal-rank-fusion constant ([`Fusion::Rrf`]).
     pub rrf_k: f32,
+    /// With a reranker ([`Retriever::with_reranker`]): how many of the best fused candidates it
+    /// reorders (at least `top_k`). 0 turns reranking off.
+    pub rerank_candidates: usize,
     /// Stored-embedding cosine above which a candidate duplicates a kept hit.
     pub dup_cosine: f32,
     /// Token-set Jaccard above which a candidate duplicates a kept hit.
@@ -56,7 +90,10 @@ impl Default for RetrieveOptions {
             top_k: 5,
             dense_candidates: 50,
             lexical_candidates: 50,
+            fusion: Fusion::Linear,
+            dense_weight: 0.7,
             rrf_k: 60.0,
+            rerank_candidates: 10,
             dup_cosine: 0.97,
             dup_jaccard: 0.85,
             context_window: 0,
@@ -127,9 +164,12 @@ pub struct CandidateFeatures {
     pub bm25_rank: Option<usize>,
     /// IDF-weighted query-term coverage (`None` if the query has no index terms).
     pub coverage: Option<f32>,
+    /// The fusion score ([`RetrieveOptions::fusion`]).
     pub fused_score: f32,
-    /// 1-based position in the fused list.
+    /// 1-based position in the fused list (before reranking).
     pub fused_rank: usize,
+    /// The reranker's score, for the candidates it judged.
+    pub rerank_score: Option<f32>,
     pub relevance: Confidence,
     /// The kept hit this candidate was suppressed as a near duplicate of. Candidates after the
     /// k-th kept hit are not checked (`None`).
@@ -147,7 +187,7 @@ pub struct RetrievalTrace {
     pub query_terms: Vec<String>,
     /// Query terms that occur nowhere in the store.
     pub unknown_query_terms: Vec<String>,
-    /// All fused candidates, in fused order.
+    /// All fused candidates, in final order (fused order, with the reranked head first).
     pub candidates: Vec<CandidateFeatures>,
 }
 
@@ -155,6 +195,7 @@ pub struct RetrievalTrace {
 pub struct Retriever<'a> {
     store: &'a KnowledgeStore,
     embedder: Option<&'a dyn Embedder>,
+    reranker: Option<&'a dyn Reranker>,
     lexical: LexicalIndex,
     calibration: Calibration,
 }
@@ -180,12 +221,31 @@ impl<'a> Retriever<'a> {
                 return Err(RetrieveError::DimMismatch { store: store.dim(), query: e.dim() });
             }
         }
-        Ok(Retriever { store, embedder, lexical: LexicalIndex::build(store), calibration: Calibration::default() })
+        Ok(Retriever {
+            store,
+            embedder,
+            reranker: None,
+            lexical: LexicalIndex::build(store),
+            calibration: Calibration::default(),
+        })
     }
 
     pub fn with_calibration(mut self, calibration: Calibration) -> Self {
         self.calibration = calibration;
         self
+    }
+
+    /// Reorder the best [`RetrieveOptions::rerank_candidates`] fused candidates with this
+    /// cross-encoder; its scores then also decide those hits' relevance (see
+    /// [`Calibration::rerank`]).
+    pub fn with_reranker(mut self, reranker: &'a dyn Reranker) -> Self {
+        self.reranker = Some(reranker);
+        self
+    }
+
+    /// The reranker's id, if one is attached.
+    pub fn reranker_id(&self) -> Option<&str> {
+        self.reranker.map(|r| r.id())
     }
 
     pub fn calibration(&self) -> &Calibration {
@@ -281,7 +341,7 @@ impl<'a> Retriever<'a> {
         let lex = self.lexical.score(&qt);
         let lex_top: Vec<usize> = lex.ranked.iter().take(opts.lexical_candidates).map(|&(row, _)| row).collect();
 
-        // Reciprocal-rank fusion.
+        // Candidates: the union of both lists.
         let mut cands: Vec<Cand> = Vec::with_capacity(dense_top.len() + lex_top.len());
         let mut pos: HashMap<usize, usize> = HashMap::with_capacity(cands.capacity());
         for (list, is_dense) in [(&dense_top, true), (&lex_top, false)] {
@@ -297,10 +357,28 @@ impl<'a> Retriever<'a> {
                 } else {
                     c.bm25_rank = Some(rank);
                 }
-                c.fused += 1.0 / (opts.rrf_k + rank as f32);
             }
         }
         let cos = |row: usize| dense.as_ref().map(|d| d[row]);
+        match opts.fusion {
+            Fusion::Rrf => {
+                for c in &mut cands {
+                    c.fused = [c.dense_rank, c.bm25_rank].iter().flatten().map(|&r| 1.0 / (opts.rrf_k + r as f32)).sum();
+                }
+            }
+            Fusion::Linear => {
+                let dense_norm = dense.as_ref().map(|d| MinMax::of(cands.iter().map(|c| d[c.row])));
+                let lex_norm = MinMax::of(cands.iter().map(|c| lex.bm25[c.row]));
+                let w = if dense_norm.is_some() { opts.dense_weight.clamp(0.0, 1.0) } else { 0.0 };
+                for c in &mut cands {
+                    let d = match (&dense_norm, &dense) {
+                        (Some(n), Some(scores)) => n.dense(scores[c.row]),
+                        _ => 0.0,
+                    };
+                    c.fused = w * d + (1.0 - w) * lex_norm.lexical(lex.bm25[c.row]);
+                }
+            }
+        }
         cands.sort_by(|a, b| {
             b.fused
                 .total_cmp(&a.fused)
@@ -309,19 +387,55 @@ impl<'a> Retriever<'a> {
                 .then_with(|| a.row.cmp(&b.row))
         });
 
-        // Features and relevance for every candidate.
-        let thresholds: Option<&Thresholds> = self.calibration.dense_for(store.embedder_id());
         let chunks = store.chunks();
-        let mut features: Vec<CandidateFeatures> = cands
+
+        // Rerank the head of the fused list: the best `max(rerank_candidates, top_k)` candidates
+        // are reordered by the cross-encoder's score (ties keep fused order); the rest follow in
+        // fused order.
+        let mut rerank: Vec<Option<f32>> = vec![None; cands.len()];
+        let mut order: Vec<usize> = (0..cands.len()).collect();
+        let reranker = self.reranker.filter(|_| opts.rerank_candidates > 0);
+        if let Some(rr) = reranker {
+            let n = cands.len().min(opts.rerank_candidates.max(opts.top_k));
+            let texts: Vec<String> = cands[..n]
+                .iter()
+                .map(|c| {
+                    let sc = &chunks[c.row];
+                    embed_text_for(store.source_title(&sc.source).unwrap_or_default(), &sc.heading_path, &sc.text)
+                })
+                .collect();
+            let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+            let scores = rr.score(query, &refs).map_err(|e| match e {
+                EmbedError::Failed(m) => RetrieveError::Embed(EmbedError::Failed(format!("reranking: {m}"))),
+                other => RetrieveError::Embed(other),
+            })?;
+            if scores.len() != n {
+                return Err(RetrieveError::Embed(EmbedError::Failed(format!(
+                    "reranker {} returned {} scores for {n} passages",
+                    rr.id(),
+                    scores.len()
+                ))));
+            }
+            for (i, s) in scores.into_iter().enumerate() {
+                rerank[i] = Some(s);
+            }
+            order[..n].sort_by(|&a, &b| rerank[b].unwrap_or(0.0).total_cmp(&rerank[a].unwrap_or(0.0)).then(a.cmp(&b)));
+        }
+
+        // Features and relevance for every candidate, in final order.
+        let thresholds: Option<&Thresholds> = self.calibration.dense_for(store.embedder_id());
+        let rerank_thresholds: Option<&Thresholds> = reranker.and_then(|r| self.calibration.rerank_for(r.id()));
+        let mut features: Vec<CandidateFeatures> = order
             .iter()
-            .enumerate()
-            .map(|(i, c)| {
+            .map(|&i| {
+                let c = &cands[i];
                 let ev = Evidence {
                     dense_cosine: cos(c.row),
                     dense_rank: c.dense_rank,
                     bm25: Some(lex.bm25[c.row]),
                     bm25_rank: c.bm25_rank,
                     coverage: lex.coverage(c.row),
+                    rerank: rerank[i],
                 };
                 CandidateFeatures {
                     chunk_id: chunks[c.row].id,
@@ -333,7 +447,8 @@ impl<'a> Retriever<'a> {
                     coverage: ev.coverage,
                     fused_score: c.fused,
                     fused_rank: i + 1,
-                    relevance: self.calibration.relevance(thresholds, &ev),
+                    rerank_score: ev.rerank,
+                    relevance: self.calibration.relevance(thresholds, rerank_thresholds, &ev),
                     duplicate_of: None,
                     returned: false,
                 }
@@ -341,32 +456,34 @@ impl<'a> Retriever<'a> {
             .collect();
 
         // Near-duplicate suppression down to top_k.
-        let mut kept: Vec<(usize, HashSet<String>)> = Vec::new();
-        for (ci, c) in cands.iter().enumerate() {
+        let mut kept: Vec<(usize, HashSet<String>)> = Vec::new(); // (position in `order`, tokens)
+        for (pos, &ci) in order.iter().enumerate() {
             if kept.len() >= opts.top_k {
                 break;
             }
-            let tokens = token_set(&chunks[c.row].text);
+            let row = cands[ci].row;
+            let tokens = token_set(&chunks[row].text);
             let dup_of: Option<u64> = kept
                 .iter()
                 .find(|(k, kt)| {
-                    let kr = cands[*k].row;
-                    dot(store.embedding_row(c.row), store.embedding_row(kr)) > opts.dup_cosine
+                    let kr = cands[order[*k]].row;
+                    dot(store.embedding_row(row), store.embedding_row(kr)) > opts.dup_cosine
                         || jaccard(&tokens, kt) > opts.dup_jaccard
                 })
-                .map(|(k, _)| chunks[cands[*k].row].id);
+                .map(|(k, _)| chunks[cands[order[*k]].row].id);
             if dup_of.is_some() {
-                features[ci].duplicate_of = dup_of;
+                features[pos].duplicate_of = dup_of;
             } else {
-                features[ci].returned = true;
-                kept.push((ci, tokens));
+                features[pos].returned = true;
+                kept.push((pos, tokens));
             }
         }
 
         let hits: Vec<Hit> = kept
             .iter()
-            .map(|(ci, _)| {
-                let c = &cands[*ci];
+            .map(|(pos, _)| {
+                let ci = order[*pos];
+                let c = &cands[ci];
                 let sc = &chunks[c.row];
                 Hit {
                     chunk_id: sc.id,
@@ -377,9 +494,14 @@ impl<'a> Retriever<'a> {
                     context: (opts.context_window > 0).then(|| self.context_for(sc.id, opts.context_window)),
                     dense_score: cos(c.row),
                     lexical_score: Some(lex.bm25[c.row]),
-                    rerank_score: None,
-                    score: c.fused,
-                    relevance: features[*ci].relevance,
+                    rerank_score: rerank[ci],
+                    // Reranked: the reranker's relevance probability, and 0 for a hit it didn't
+                    // judge (it ranks after every judged one). Else the fusion score.
+                    score: match reranker {
+                        Some(_) => rerank[ci].map(sigmoid).unwrap_or(0.0),
+                        None => c.fused,
+                    },
+                    relevance: features[*pos].relevance,
                 }
             })
             .collect();
@@ -429,6 +551,44 @@ impl<'a> Retriever<'a> {
             out = if out.is_empty() { t.to_string() } else { join_overlapping(&out, t) };
         }
         out
+    }
+}
+
+fn sigmoid(x: f32) -> f32 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+/// Min-max normalisation over one result's candidates.
+struct MinMax {
+    lo: f32,
+    hi: f32,
+}
+
+impl MinMax {
+    fn of(xs: impl Iterator<Item = f32>) -> Self {
+        let (lo, hi) = xs.fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)));
+        MinMax { lo, hi }
+    }
+
+    /// `(x − min) / (max − min)`; when every candidate scores the same, 1 (nothing to tell them
+    /// apart by, and dense similarity is always evidence of some kind).
+    fn dense(&self, x: f32) -> f32 {
+        if self.hi > self.lo {
+            (x - self.lo) / (self.hi - self.lo)
+        } else {
+            1.0
+        }
+    }
+
+    /// As [`MinMax::dense`], except that a BM25 of 0 (no query term at all) is never evidence.
+    fn lexical(&self, x: f32) -> f32 {
+        if self.hi > self.lo {
+            (x - self.lo) / (self.hi - self.lo)
+        } else if x > 0.0 {
+            1.0
+        } else {
+            0.0
+        }
     }
 }
 
@@ -606,10 +766,11 @@ mod tests {
     }
 
     #[test]
-    fn fusion_is_reciprocal_rank() {
+    fn rrf_fusion_is_reciprocal_rank() {
         let (store, emb) = fusion_fixture();
         let r = Retriever::new(&store, Some(&emb)).unwrap();
-        let t = r.retrieve_with_features("zebra quokka", &RetrieveOptions { top_k: 4, ..Default::default() }).unwrap();
+        let rrf = RetrieveOptions { top_k: 4, fusion: Fusion::Rrf, ..Default::default() };
+        let t = r.retrieve_with_features("zebra quokka", &rrf).unwrap();
         let order: Vec<&str> = t.candidates.iter().map(|c| c.source.as_str()).collect();
         assert_eq!(order, vec!["/b", "/c", "/a", "/d"]);
         let rank = |s: &str| t.candidates.iter().find(|c| c.source == s).unwrap();
@@ -626,9 +787,150 @@ mod tests {
         assert_eq!(t.candidates.iter().map(|c| c.fused_rank).collect::<Vec<_>>(), vec![1, 2, 3, 4]);
         // Smaller candidate lists cut what enters fusion.
         let t = r
-            .retrieve_with_features("zebra quokka", &RetrieveOptions { dense_candidates: 1, lexical_candidates: 1, ..Default::default() })
+            .retrieve_with_features("zebra quokka", &RetrieveOptions { dense_candidates: 1, lexical_candidates: 1, ..rrf })
             .unwrap();
         assert_eq!(t.candidates.iter().map(|c| c.source.as_str()).collect::<Vec<_>>(), vec!["/a", "/b"]);
+    }
+
+    #[test]
+    fn linear_fusion_combines_normalised_scores() {
+        let (store, emb) = fusion_fixture();
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        assert_eq!(RetrieveOptions::default().fusion, Fusion::Linear);
+        let order = |w: f32| {
+            let t = r
+                .retrieve_with_features("zebra quokka", &RetrieveOptions { top_k: 4, dense_weight: w, ..Default::default() })
+                .unwrap();
+            // fused = w·cos' + (1 − w)·bm25', min-max over the four candidates.
+            let (clo, chi) = t.candidates.iter().map(|c| c.dense_cosine.unwrap()).fold((9f32, -9f32), |(a, b), x| (a.min(x), b.max(x)));
+            let bhi = t.candidates.iter().map(|c| c.bm25.unwrap()).fold(0f32, f32::max);
+            for c in &t.candidates {
+                let expect = w * (c.dense_cosine.unwrap() - clo) / (chi - clo) + (1.0 - w) * c.bm25.unwrap() / bhi;
+                assert!((c.fused_score - expect).abs() < 1e-6, "{}: {} vs {expect}", c.source, c.fused_score);
+            }
+            assert!(t.candidates.windows(2).all(|p| p[0].fused_score >= p[1].fused_score));
+            t.candidates.iter().map(|c| c.source.clone()).collect::<Vec<_>>()
+        };
+        // Mostly dense: /a, far ahead in cosine but without a query term, wins; agreement (/c,
+        // #2 in both) still beats the lexical #1 that is dense #3.
+        assert_eq!(order(0.7), vec!["/a", "/c", "/b", "/d"]);
+        // Mostly lexical: /b leads.
+        assert_eq!(order(0.3), vec!["/b", "/c", "/a", "/d"]);
+        // Lexical only: ties without any query term are broken by cosine.
+        assert_eq!(order(0.0), vec!["/b", "/c", "/a", "/d"]);
+
+        // Without an embedder the dense weight is ignored: plain normalised BM25.
+        let lexical = Retriever::new(&store, None).unwrap();
+        let t = lexical.retrieve_with_features("zebra quokka", &RetrieveOptions::default()).unwrap();
+        assert_eq!(t.candidates.iter().map(|c| c.source.as_str()).collect::<Vec<_>>(), vec!["/b", "/c"]);
+        assert_eq!((t.candidates[0].fused_score, t.candidates[1].fused_score), (1.0, 0.0));
+    }
+
+    /// Scores a passage by the first listed word it contains (else -5); records what it saw.
+    struct KeywordReranker {
+        scores: Vec<(&'static str, f32)>,
+        seen: std::sync::Mutex<Vec<String>>,
+        fail: bool,
+    }
+
+    impl KeywordReranker {
+        fn new(scores: &[(&'static str, f32)]) -> Self {
+            KeywordReranker { scores: scores.to_vec(), seen: Default::default(), fail: false }
+        }
+    }
+
+    impl Reranker for KeywordReranker {
+        fn id(&self) -> &str {
+            "test:keyword-reranker"
+        }
+        fn score(&self, _query: &str, passages: &[&str]) -> Result<Vec<f32>, EmbedError> {
+            if self.fail {
+                return Err(EmbedError::Failed("model exploded".into()));
+            }
+            self.seen.lock().unwrap().extend(passages.iter().map(|p| p.to_string()));
+            Ok(passages
+                .iter()
+                .map(|p| self.scores.iter().find(|(w, _)| p.contains(w)).map(|&(_, s)| s).unwrap_or(-5.0))
+                .collect())
+        }
+    }
+
+    #[test]
+    fn reranker_reorders_the_head_and_judges_relevance() {
+        let (store, emb) = fusion_fixture();
+        // Fused (linear) order: /a, /c, /b, /d. The reranker prefers /d, then /b.
+        let rr = KeywordReranker::new(&[("delta", 3.0), ("sighting", 1.0), ("grazing", -1.0)]);
+        let mut cal = Calibration::default();
+        cal.rerank.insert("test:".into(), Thresholds { high: 2.0, medium: 0.0, low: -2.0 });
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_calibration(cal.clone()).with_reranker(&rr);
+        assert_eq!(r.reranker_id(), Some("test:keyword-reranker"));
+        let t = r.retrieve_with_features("zebra quokka", &RetrieveOptions { top_k: 4, ..Default::default() }).unwrap();
+        let order: Vec<&str> = t.result.hits.iter().map(|h| h.source.as_str()).collect();
+        assert_eq!(order, vec!["/d", "/b", "/c", "/a"]);
+        let h = &t.result.hits;
+        assert_eq!(h.iter().map(|h| h.rerank_score).collect::<Vec<_>>(), vec![Some(3.0), Some(1.0), Some(-1.0), Some(-5.0)]);
+        // score = the reranker's probability, so it still orders the hits.
+        assert!((h[0].score - 1.0 / (1.0 + (-3.0f32).exp())).abs() < 1e-6);
+        assert!(h.windows(2).all(|w| w[0].score > w[1].score));
+        // Relevance comes from the reranker's thresholds alone: /a, the dense #1, is rejected.
+        let rel: Vec<Confidence> = h.iter().map(|h| h.relevance).collect();
+        assert_eq!(rel, vec![Confidence::High, Confidence::Medium, Confidence::Low, Confidence::None]);
+        assert_eq!(t.result.confidence, Confidence::High);
+        // Features keep the fused rank and add the rerank score.
+        let a = t.candidates.iter().find(|c| c.source == "/a").unwrap();
+        assert_eq!((a.fused_rank, a.rerank_score), (1, Some(-5.0)));
+        // The reranker reads each passage with its context header (the title here).
+        let seen = rr.seen.lock().unwrap().clone();
+        assert_eq!(seen.len(), 4);
+        assert!(seen.iter().any(|p| p.starts_with("/b\n\nzebra quokka sighting")), "{seen:?}");
+
+        // Only the head is reranked: with 2 candidates (and top_k 1) the reranker sees /a and
+        // /c, the tail keeps fused order with no rerank score.
+        let rr2 = KeywordReranker::new(&[("grazing", 1.0)]);
+        let r2 = Retriever::new(&store, Some(&emb)).unwrap().with_calibration(cal.clone()).with_reranker(&rr2);
+        let t = r2
+            .retrieve_with_features("zebra quokka", &RetrieveOptions { top_k: 1, rerank_candidates: 2, ..Default::default() })
+            .unwrap();
+        assert_eq!(rr2.seen.lock().unwrap().len(), 2);
+        assert_eq!(t.result.hits.iter().map(|h| h.source.as_str()).collect::<Vec<_>>(), vec!["/c"]);
+        let final_order: Vec<(&str, Option<f32>)> = t.candidates.iter().map(|c| (c.source.as_str(), c.rerank_score)).collect();
+        assert_eq!(final_order, vec![("/c", Some(1.0)), ("/a", Some(-5.0)), ("/b", None), ("/d", None)]);
+
+        // rerank_candidates = 0 turns it off: fusion order and fusion scores.
+        let t = r.retrieve_with_features("zebra quokka", &RetrieveOptions { top_k: 4, rerank_candidates: 0, ..Default::default() }).unwrap();
+        assert_eq!(t.result.hits.iter().map(|h| h.source.as_str()).collect::<Vec<_>>(), vec!["/a", "/c", "/b", "/d"]);
+        assert!(t.result.hits.iter().all(|h| h.rerank_score.is_none()));
+
+        // Without thresholds for this reranker, relevance falls back to dense/lexical evidence.
+        let r3 = Retriever::new(&store, Some(&emb)).unwrap().with_reranker(&rr);
+        let t = r3.retrieve("zebra quokka", &RetrieveOptions { top_k: 4, ..Default::default() }).unwrap();
+        let no_rr = Retriever::new(&store, Some(&emb)).unwrap().retrieve("zebra quokka", &RetrieveOptions { top_k: 4, ..Default::default() }).unwrap();
+        let rel_of = |res: &RetrievalResult, s: &str| res.hits.iter().find(|h| h.source == s).unwrap().relevance;
+        for s in ["/a", "/b", "/c", "/d"] {
+            assert_eq!(rel_of(&t, s), rel_of(&no_rr, s), "{s}");
+        }
+    }
+
+    #[test]
+    fn reranker_failure_is_an_error() {
+        let (store, emb) = fusion_fixture();
+        let mut rr = KeywordReranker::new(&[]);
+        rr.fail = true;
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_reranker(&rr);
+        match r.retrieve("zebra quokka", &RetrieveOptions::default()) {
+            Err(RetrieveError::Embed(EmbedError::Failed(m))) => assert!(m.contains("reranking") && m.contains("exploded"), "{m}"),
+            other => panic!("expected a reranking error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn min_max_degenerate_cases() {
+        let one = MinMax::of([0.4f32].into_iter());
+        assert_eq!((one.dense(0.4), one.lexical(0.4)), (1.0, 1.0));
+        let zero = MinMax::of([0.0f32, 0.0].into_iter());
+        assert_eq!((zero.dense(0.0), zero.lexical(0.0)), (1.0, 0.0));
+        let span = MinMax::of([0.2f32, 0.6, 1.0].into_iter());
+        assert!((span.dense(0.6) - 0.5).abs() < 1e-6 && (span.lexical(1.0) - 1.0).abs() < 1e-6);
     }
 
     #[test]
@@ -658,7 +960,12 @@ mod tests {
 
         let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("backup", vec![1.0, 0.0, 0.3, 0.0]);
         let r = Retriever::new(&store, Some(&emb)).unwrap();
-        let t = r.retrieve_with_features("backup", &RetrieveOptions { top_k: 5, ..Default::default() }).unwrap();
+        // Rank fusion puts /orig and /copy first (dense #1/#2 and lexical hits), so the
+        // duplicates are judged against them. (Linear fusion would rank the short /samevec
+        // first, whose vector duplicates both of them.)
+        let t = r
+            .retrieve_with_features("backup", &RetrieveOptions { top_k: 5, fusion: Fusion::Rrf, ..Default::default() })
+            .unwrap();
         let returned: HashSet<&str> = t.result.hits.iter().map(|h| h.source.as_str()).collect();
         let kept_dup = if returned.contains("/orig") { "/orig" } else { "/copy" };
         assert_eq!(returned, [kept_dup, "/other"].into_iter().collect::<HashSet<_>>(), "{returned:?}");
