@@ -21,9 +21,11 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Parser)]
 #[command(
     name = "sage",
-    about = "SAGE — Self-Adaptive General Explorer",
+    about = "SAGE — a private learning memory: learn your files, ask with citations",
     version = VERSION,
-    long_about = "A learning memory: feed it your documents, ask questions, get cited answers (or an honest \"I don't know\").\n\nGet started:\n  sage learn ~/notes -r      Learn your documents\n  sage ask \"question\"        Answer from them, with citations\n  sage search \"terms\"        See the matching passages\n  sage chat                  Talk to your local SAGE\n  sage node start            Join the network"
+    long_about = "A learning memory: feed it your documents, ask questions, get cited answers (or an honest \"I don't know\").\nWorks with no LLM at all, or with your own via [llm] in config.toml (see `sage status`).\n\nGet started:\n  sage learn ~/notes -r      Learn your documents\n  sage ask \"question\"        Answer from them, with citations\n  sage search \"terms\"        See the matching passages\n  sage sources               List what SAGE has learned\n  sage status                Data directory, knowledge store, answer engine",
+    // The version heads `sage --help` and `sage -h`, not just `sage --version`.
+    help_template = "{name} {version}\n{about-with-newline}\n{usage-heading} {usage}\n\n{all-args}{after-help}"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -34,7 +36,9 @@ struct Cli {
 enum Commands {
     /// Chat with what SAGE has learned: cited answers, or an honest "I don't know"
     Chat(ChatArgs),
-    /// Manage local LLM models for bundled generation
+    /// Download and inspect local GGUF models (builds with --features embedded-llm)
+    // Hidden in default builds; running it there prints how to get a build with it.
+    #[cfg_attr(not(feature = "embedded-llm"), command(hide = true))]
     Model {
         #[command(subcommand)]
         command: ModelCommands,
@@ -99,7 +103,7 @@ enum Commands {
         /// What to look for
         query: String,
         /// Passages to return
-        #[arg(short = 'n', long = "limit", alias = "max-results", value_name = "N", default_value_t = 5)]
+        #[arg(short = 'n', long = "limit", alias = "max-results", value_name = "N", default_value_t = 5, value_parser = parse_count)]
         limit: usize,
         /// Output as JSON
         #[arg(long)]
@@ -119,7 +123,7 @@ enum Commands {
         #[arg(long)]
         no_llm: bool,
         /// Passages to retrieve and answer from
-        #[arg(short = 'k', value_name = "N", default_value_t = 5)]
+        #[arg(short = 'k', value_name = "N", default_value_t = 5, value_parser = parse_count)]
         k: usize,
         /// Keyword (BM25) retrieval only: no embedding model is loaded
         #[arg(long)]
@@ -413,8 +417,12 @@ enum NodeCommands {
         /// Internal flag: running as daemon (hidden)
         #[arg(long, hide = true)]
         daemon_internal: bool,
-        /// Disable stats beacon (don't post to whatssage.ai)
+        /// Post node stats to whatssage.ai every 60 s (off unless given): node name and id,
+        /// version, uptime, peer and pattern counts, grid usage. Nothing you learned
         #[arg(long)]
+        beacon: bool,
+        /// No longer needed: the stats beacon is off unless --beacon is given
+        #[arg(long, hide = true, conflicts_with = "beacon")]
         no_beacon: bool,
     },
     /// Stop the running SAGE node
@@ -468,6 +476,7 @@ fn main() {
         Some(Commands::Insights) => {
             run_insights();
         }
+        #[cfg(feature = "embedded-llm")]
         Some(Commands::Model { command }) => match command {
             ModelCommands::Download { name } => {
                 run_model_download(&name);
@@ -479,8 +488,19 @@ fn main() {
                 run_model_status();
             }
         },
+        #[cfg(not(feature = "embedded-llm"))]
+        Some(Commands::Model { .. }) => {
+            eprintln!("❌ {}", sage::inference::embedded_llm_disabled("`sage model`"));
+            std::process::exit(2);
+        }
         Some(Commands::Version) => {
             println!("sage {VERSION}");
+            let features = build_features();
+            if features.is_empty() {
+                println!("build features: none (default build)");
+            } else {
+                println!("build features: {}", features.join(", "));
+            }
         }
         Some(Commands::Api { port, node_port }) => {
             let api_port = port.unwrap_or(19176);
@@ -637,7 +657,8 @@ fn main() {
                 foreground,
                 daemon,
                 daemon_internal,
-                no_beacon,
+                beacon,
+                no_beacon: _,
             } => {
                 if foreground || daemon_internal {
                     // Run directly (foreground mode or we ARE the daemon)
@@ -653,7 +674,7 @@ fn main() {
                         sync_interval,
                         no_mdns,
                         foreground,
-                        no_beacon,
+                        beacon,
                     );
                     if daemon_internal {
                         // Clean up PID file on exit
@@ -661,10 +682,10 @@ fn main() {
                     }
                 } else if daemon {
                     // Explicit --daemon flag: daemonize
-                    daemonize_node(port, chat_port, sync_interval, no_mdns, no_beacon);
+                    daemonize_node(port, chat_port, sync_interval, no_mdns, beacon);
                 } else {
                     // Default: daemonize (original behavior)
-                    daemonize_node(port, chat_port, sync_interval, no_mdns, no_beacon);
+                    daemonize_node(port, chat_port, sync_interval, no_mdns, beacon);
                 }
             }
             NodeCommands::Stop => {
@@ -766,7 +787,7 @@ fn run_chat(args: ChatArgs) {
 }
 
 /// Daemonize: re-exec self with --daemon-internal, redirect output to log file.
-fn daemonize_node(port: u16, chat_port: u16, sync_interval: u64, no_mdns: bool, no_beacon: bool) {
+fn daemonize_node(port: u16, chat_port: u16, sync_interval: u64, no_mdns: bool, beacon: bool) {
     use sage::network::identity::NodeIdentity;
 
     let home = sage_home();
@@ -842,8 +863,8 @@ fn daemonize_node(port: u16, chat_port: u16, sync_interval: u64, no_mdns: bool, 
     if no_mdns {
         cmd.arg("--no-mdns");
     }
-    if no_beacon {
-        cmd.arg("--no-beacon");
+    if beacon {
+        cmd.arg("--beacon");
     }
     cmd.stdout(log)
         .stderr(log_err)
@@ -924,7 +945,7 @@ fn run_node_start(
     sync_interval: u64,
     no_mdns: bool,
     foreground: bool,
-    no_beacon: bool,
+    beacon: bool,
 ) {
     use sage::network::contribution::ContributionStats;
     use sage::network::gossip::GossipTransport;
@@ -1011,6 +1032,11 @@ fn run_node_start(
         println!("✅ Listening on /ip4/0.0.0.0/tcp/{}", port);
         println!("💾 Brain: {} active cells", initial_cells);
         println!("{} Contribution tier: {}", tier.emoji(), tier.name());
+        if beacon {
+            println!("📊 Stats beacon: on (node stats go to whatssage.ai every 60 s)");
+        } else {
+            println!("📊 Stats beacon: off (--beacon shares node stats with whatssage.ai)");
+        }
         println!("🔍 Searching for peers on local network...");
         println!();
 
@@ -1260,8 +1286,8 @@ fn run_node_start(
             }
         });
 
-        // Stats beacon task - posts to whatssage.ai every 60 seconds
-        let beacon_task = if !no_beacon {
+        // Stats beacon task (opt-in with --beacon) - posts to whatssage.ai every 60 seconds
+        let beacon_task = if beacon {
             let identity_beacon = identity.clone();
             let contrib_beacon = contrib.clone();
             let knowledge_beacon = knowledge.clone();
@@ -1990,10 +2016,16 @@ fn run_update(quiet: bool) {
 
     println!("📦 Latest version: {version}");
 
-    // Check if already up to date
+    // Check if already up to date (release tags are "vX.Y.Z")
     let current_version = env!("CARGO_PKG_VERSION");
-    if version == current_version {
+    if version.trim_start_matches('v') == current_version {
         println!("✅ Already at the latest version ({version})");
+        return;
+    }
+    // A development build (e.g. 0.7.0-dev) is ahead of the latest release: "updating" would
+    // replace it with an older version.
+    if current_version.contains('-') {
+        println!("This is a development build ({current_version}); `sage update` installs releases only, so nothing was changed.");
         return;
     }
 
@@ -2266,6 +2298,7 @@ fn run_node_status() {
 }
 
 /// Download a model preset from HuggingFace
+#[cfg(feature = "embedded-llm")]
 fn run_model_download(name: &str) {
     use indicatif::{ProgressBar, ProgressStyle};
     use sage::inference::local_llm::{get_preset, LocalLLM, MODEL_PRESETS};
@@ -2385,6 +2418,7 @@ fn run_model_download(name: &str) {
 }
 
 /// List available model presets
+#[cfg(feature = "embedded-llm")]
 fn run_model_list() {
     use sage::inference::local_llm::MODEL_PRESETS;
 
@@ -2401,6 +2435,7 @@ fn run_model_list() {
 }
 
 /// Show current model status
+#[cfg(feature = "embedded-llm")]
 fn run_model_status() {
     use sage::inference::local_llm::LocalLLM;
     use sage::inference::{detect_generation_backend, GenerationBackend};
@@ -2956,6 +2991,30 @@ fn run_learn(paths: &[std::path::PathBuf], recursive: bool, embedder: Option<Str
     }
 }
 
+/// clap value parser for `ask -k` and `search --limit`: a whole number, at least 1.
+fn parse_count(s: &str) -> Result<usize, String> {
+    match s.parse::<usize>() {
+        Ok(0) => Err("must be at least 1".to_string()),
+        Ok(n) => Ok(n),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Cargo features this binary was built with that change what it does (`sage version`).
+fn build_features() -> Vec<&'static str> {
+    [
+        ("bundled-models", cfg!(feature = "bundled-models")),
+        ("embedded-llm", cfg!(feature = "embedded-llm")),
+        ("research", cfg!(feature = "research")),
+        ("local-llm", cfg!(feature = "local-llm")),
+        ("cuda", cfg!(feature = "cuda")),
+        ("metal", cfg!(feature = "metal")),
+    ]
+    .into_iter()
+    .filter_map(|(name, on)| on.then_some(name))
+    .collect()
+}
+
 fn plural(n: usize) -> &'static str {
     if n == 1 {
         ""
@@ -3004,7 +3063,14 @@ fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: boo
     use sage::app::{ask_json, display_title, AskOptions};
     let sage = open_sage();
     let opts = AskOptions { no_llm, top_k: k, lexical_only, record_access };
-    let (answer, retrieval) = sage.ask(question, &opts).unwrap_or_else(|e| fail(e));
+    let (answer, retrieval) = sage.ask(question, &opts).unwrap_or_else(|e| match e {
+        sage::app::AppError::Answer(_) => fail(format!(
+            "{e}\n  To answer without the LLM, run with --no-llm. Or, in {}, set [llm] model to a smaller \
+             model you have installed, or provider = \"none\" to stop using an LLM.",
+            sage.home().join("config.toml").display()
+        )),
+        e => fail(e),
+    });
     if json {
         print_json(&ask_json(question, &answer, &retrieval));
         return;
@@ -3160,6 +3226,10 @@ fn run_status(json: bool) {
                 stats.sources,
                 plural(stats.sources),
                 st.knowledge_path.display()
+            );
+            println!(
+                "                    `sage reindex` upgrades it now and moves it to {} (better search)",
+                sage::embed::DEFAULT_EMBEDDER
             );
         }
         StoreState::Error { message } => {

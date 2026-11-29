@@ -224,7 +224,9 @@ pub enum FileOutcome {
     Replaced { removed: usize, chunks: usize },
     /// Same content hash as the stored version: nothing to do.
     Unchanged,
-    /// Not learned by policy (unsupported type, too large, binary, ...).
+    /// Not learned by policy (unsupported type, too large, binary, ...) or because there is
+    /// nothing to learn in it (an empty file, an HTML page that is all script, a scanned PDF
+    /// with no text layer).
     Skipped { reason: String },
     /// Not learned because something went wrong (not found, unreadable, parse or embed error).
     Failed { reason: String },
@@ -708,7 +710,19 @@ impl Sage {
             let doc = match ingest::load_document(path) {
                 Ok(d) => d,
                 Err(e) => {
-                    files.push(FileReport { path: source, title: None, outcome: FileOutcome::Failed { reason: e.reason() } });
+                    // No text to learn is a skip, like the policy skips `discover` makes, so one
+                    // empty file doesn't fail every `learn` of its directory. Errors fail.
+                    let reason = e.reason();
+                    let outcome = match e {
+                        ingest::IngestError::NoText { .. }
+                        | ingest::IngestError::Unsupported { .. }
+                        | ingest::IngestError::TooLarge { .. }
+                        | ingest::IngestError::Binary { .. } => FileOutcome::Skipped { reason },
+                        ingest::IngestError::Encoding { .. }
+                        | ingest::IngestError::Parse { .. }
+                        | ingest::IngestError::Io { .. } => FileOutcome::Failed { reason },
+                    };
+                    files.push(FileReport { path: source, title: None, outcome });
                     continue;
                 }
             };
@@ -880,6 +894,9 @@ impl Sage {
     /// Hybrid retrieval over the knowledge store (BM25 only with `lexical_only`). With nothing
     /// learned, an empty result with `Confidence::None`. Never consults the NCA grid.
     pub fn search(&self, query: &str, opts: &SearchOptions) -> Result<RetrievalResult, AppError> {
+        if opts.limit == 0 {
+            return Err(AppError::InvalidInput("the number of passages to return must be at least 1".into()));
+        }
         let Some(loaded) = self.loaded()? else {
             return Ok(RetrievalResult { query: query.to_string(), hits: Vec::new(), confidence: Confidence::None, elapsed_ms: 0 });
         };
@@ -901,6 +918,9 @@ impl Sage {
     /// extractively; abstains when retrieval finds nothing relevant (no LLM call then). An
     /// LLM failure is an error, never a silent switch to extractive answers.
     pub fn ask(&self, question: &str, opts: &AskOptions) -> Result<(Answer, RetrievalResult), AppError> {
+        if opts.top_k == 0 {
+            return Err(AppError::InvalidInput("the number of passages to answer from must be at least 1".into()));
+        }
         let retrieval = self.search(question, &SearchOptions { limit: opts.top_k, lexical_only: opts.lexical_only })?;
         let answerable = retrieval.confidence != Confidence::None && !retrieval.hits.is_empty();
         let engine = if opts.no_llm || !answerable { None } else { answer::select_engine(&self.config.llm)? };

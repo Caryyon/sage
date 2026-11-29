@@ -3,7 +3,9 @@
 //! Runs GGUF models directly in-process using llama.cpp bindings.
 //! No external dependencies — fully self-contained.
 //!
-//! This module is only compiled when the `local-llm` feature is enabled.
+//! The engine needs the `local-llm` feature; without it `LocalLLM` is a stub that only
+//! reports where a model file would go. `sage model download` (an `embedded-llm` build)
+//! fetches the presets below.
 
 #[cfg(feature = "local-llm")]
 mod implementation {
@@ -36,11 +38,9 @@ mod implementation {
             if !path.exists() {
                 return Err(format!(
                     "Model file not found: {}\n\n\
-                     To enable local generation without Ollama:\n\
-                       Download a model: sage model download phi3-mini\n\
-                       Or place any GGUF file at: {}",
+                     To enable local generation without Ollama:\n{}",
                     path.display(),
-                    default_model_path().display()
+                    super::model_download_hint()
                 )
                 .into());
             }
@@ -304,13 +304,28 @@ mod stub {
 #[cfg(not(feature = "local-llm"))]
 pub use stub::LocalLLM;
 
+/// How to get a GGUF model to [`LocalLLM::default_path`]: `sage model download` exists only
+/// in an `embedded-llm` build.
+fn model_download_hint() -> String {
+    let path = LocalLLM::default_path();
+    if super::EMBEDDED_LLM_ENABLED {
+        format!(
+            "   Download a model: sage model download phi3-mini\n   Or place any GGUF file at: {}",
+            path.display()
+        )
+    } else {
+        format!(
+            "   Place any GGUF file at: {}\n   (`sage model download` needs a build with --features embedded-llm)",
+            path.display()
+        )
+    }
+}
+
 /// Print helpful message when local model is not found
 pub fn print_model_help() {
-    let path = LocalLLM::default_path();
     eprintln!();
     eprintln!("To enable local generation without Ollama:");
-    eprintln!("   Download a model: sage model download phi3-mini");
-    eprintln!("   Or place any GGUF file at: {}", path.display());
+    eprintln!("{}", model_download_hint());
     eprintln!();
 }
 

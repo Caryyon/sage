@@ -1,10 +1,14 @@
 //! Inference engine abstraction
 //!
 //! Provides a unified trait for LLM inference, with multiple backends:
-//! - `LocalLLM`: Runs GGUF models via llama.cpp (optional, requires local-llm feature)
-//! - `EmbeddedLLM`: Runs a quantized GGUF model in-process via candle (default)
-//! - `OllamaEngine`: HTTP client to external Ollama process (optional fallback)
-//! - `OfflineEngine`: Graceful degradation when no LLM is available (Phase 3 groundwork)
+//! - `OllamaEngine` and `openai_compat::OpenAiCompatEngine`: the LLM the user configures in
+//!   `config.toml` `[llm]` (`crate::answer::select_engine` picks one for `sage ask`).
+//! - `OfflineEngine`: no LLM; answers come from retrieval alone.
+//! - `EmbeddedLLM` (`--features embedded-llm`, off by default): SmolLM2-1.7B run in-process
+//!   via candle, downloaded (~1 GB) from HuggingFace on first use. Not in the default build:
+//!   SAGE never requires its own model (docs/v0.7-learning-design.md, "LLM-agnostic by
+//!   design"). [`default_engine`] tries it only in a build that has it.
+//! - `LocalLLM`: GGUF models via llama.cpp (`--features local-llm`).
 //!
 //! The NCA / reservoir / KAN generators and their trainers are research code and
 //! only build with `--features research`. They are never selected by default; see
@@ -12,7 +16,6 @@
 
 // ── Product backends (always built) ─────────────────────────────────────────
 pub mod distributed;
-pub mod embedded;
 pub mod embeddings;
 pub mod local_llm;
 pub mod local_synthesis;
@@ -20,6 +23,10 @@ pub mod offline;
 pub mod ollama;
 pub mod openai_compat;
 pub mod relevance_feedback;
+
+// ── Embedded answer model (`--features embedded-llm`; `research` implies it) ────
+#[cfg(feature = "embedded-llm")]
+pub mod embedded;
 
 // ── Research (`--features research`) ────────────────────────────────────────
 #[cfg(feature = "research")]
@@ -57,6 +64,24 @@ pub use ollama::OllamaEngine;
 pub use local_synthesis::LocalSynthesizer;
 
 use std::error::Error;
+
+/// Whether this build includes the embedded SmolLM2 answer model (`--features embedded-llm`).
+pub const EMBEDDED_LLM_ENABLED: bool = cfg!(feature = "embedded-llm");
+
+/// How to get a build with the embedded answer model in it.
+pub const EMBEDDED_LLM_REBUILD_HINT: &str = "Rebuild with: cargo build --release --features embedded-llm";
+
+/// Message for something that needs the embedded answer model in a build without it, e.g.
+/// `embedded_llm_disabled("`sage model`")`. It also says that no LLM is needed for answers.
+pub fn embedded_llm_disabled(what: &str) -> String {
+    format!(
+        "{what} is not available: this SAGE was built without the `embedded-llm` feature (the \
+         SmolLM2 answer model that runs inside SAGE).\n   {EMBEDDED_LLM_REBUILD_HINT}\n   \
+         You don't need it for answers: `sage ask` answers from your documents without any LLM \
+         (cited sentences, or \"I don't know\"), and `[llm]` in config.toml connects your own \
+         LLM (Ollama or any OpenAI-compatible server). `sage status` shows what `ask` uses."
+    )
+}
 
 /// Unified inference engine trait
 pub trait InferenceEngine: Send + Sync {
@@ -113,7 +138,7 @@ pub enum GenerationBackend {
     },
     /// Ollama with model name
     Ollama { model: String },
-    /// Embedded SmolLM2 via candle
+    /// Embedded SmolLM2 via candle. Only an `embedded-llm` build detects it.
     Embedded { model_name: String },
     /// Offline mode (retrieval only)
     Offline,
@@ -143,7 +168,8 @@ impl std::fmt::Display for GenerationBackend {
 
 /// Detect current generation backend status
 ///
-/// Never downloads: the embedded model counts only if it is already on disk.
+/// Never downloads. An `embedded-llm` build reports the embedded model only if it is
+/// already on disk; other builds never look for it.
 pub fn detect_generation_backend() -> GenerationBackend {
     detect_generation_backend_with(&ollama::OllamaEngine::new(None, None))
 }
@@ -181,7 +207,8 @@ pub fn detect_generation_backend_with(ollama: &ollama::OllamaEngine) -> Generati
         }
     }
 
-    // Check embedded first — fully self-contained (only if already downloaded)
+    // The embedded model (embedded-llm builds), only if already downloaded
+    #[cfg(feature = "embedded-llm")]
     if embedded::EmbeddedLLM::is_downloaded() {
         if let Ok(engine) = embedded::EmbeddedLLM::new(None) {
             return GenerationBackend::Embedded {
@@ -277,9 +304,11 @@ fn experimental_nca_head_engine() -> Option<Box<dyn InferenceEngine>> {
     None
 }
 
-/// Create the default inference engine.
+/// Create the default inference engine (the v0.6 front ends: TUI chat, `sage node`).
 ///
-/// Priority: Embedded (candle/SmolLM2) > Ollama > Offline.
+/// Priority: Embedded SmolLM2 (`embedded-llm` builds only) > Ollama > Offline. A default
+/// build never tries, downloads or mentions the embedded model. (`sage ask` doesn't use
+/// this: it follows `[llm]`, see `crate::answer::select_engine`.)
 ///
 /// The experimental NCA generators are never chosen by default. They exist only
 /// in a `--features research` build, and even there only when
@@ -317,7 +346,8 @@ pub fn default_engine() -> Box<dyn InferenceEngine> {
         );
     }
 
-    // 2. Try embedded SmolLM2 — fully self-contained, real language model
+    // 2. Embedded SmolLM2 (embedded-llm builds only; downloads ~1 GB on first use)
+    #[cfg(feature = "embedded-llm")]
     match embedded::EmbeddedLLM::new(None) {
         Ok(engine) => {
             eprintln!("🧠 Using embedded {} (candle) — fully self-contained", engine.name());
@@ -354,7 +384,8 @@ pub fn is_ollama_available(url: &str) -> bool {
     offline::is_ollama_available(url)
 }
 
-/// Create an engine with a specific preference
+/// Create an engine with a specific preference: Ollama first when `prefer_ollama`, then
+/// the embedded model (`embedded-llm` builds only), then offline.
 pub fn engine_with_preference(
     prefer_ollama: bool,
     model: Option<&str>,
@@ -369,19 +400,25 @@ pub fn engine_with_preference(
             eprintln!("🔗 Using {}", ollama.name());
             return Box::new(ollama);
         }
-        eprintln!("⚠️  Ollama not available, trying embedded...");
+        if EMBEDDED_LLM_ENABLED {
+            eprintln!("⚠️  Ollama not available, trying embedded...");
+        } else {
+            eprintln!("⚠️  Ollama not available");
+        }
     }
 
+    #[cfg(feature = "embedded-llm")]
     match embedded::EmbeddedLLM::new(None) {
         Ok(engine) => {
             eprintln!("🧠 Using embedded {} (candle)", engine.name());
-            Box::new(engine)
+            return Box::new(engine);
         }
         Err(e) => {
             eprintln!("⚠️  Embedded LLM unavailable: {}", e);
-            // Final fallback: offline mode
-            eprintln!("⚠️  No LLM available — using offline mode (knowledge retrieval only)");
-            Box::new(offline::OfflineEngine::new())
         }
     }
+
+    // Final fallback: offline mode
+    eprintln!("⚠️  No LLM available — using offline mode (knowledge retrieval only)");
+    Box::new(offline::OfflineEngine::new())
 }

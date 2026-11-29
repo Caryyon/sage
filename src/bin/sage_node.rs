@@ -23,26 +23,52 @@
 //! Environment:
 //!   SAGE_PORT — TCP port (default 19175)
 //!   SAGE_HOME — data directory (default ~/.sage)
+//!
+//! HDC sync (research builds only):
+//!   The v0.6 node gossiped `hdc_store.bin` entries, raw text included, to every peer and
+//!   merged what peers sent into its own `hdc_store.bin`. Shipping raw text to peers needs a
+//!   privacy redesign (what is shared, with whom, encrypted how), and v0.7 treats
+//!   `hdc_store.bin` as a read-only backup once `knowledge.bin` exists (the knowledge store
+//!   imports it read-only). So a default build neither sends, accepts nor writes HDC entries:
+//!   it never reads or writes `hdc_store.bin`. `--features research` keeps the v0.6 behaviour.
+//!   NCA grid diffs are still gossiped (with the aggregation threshold and noise below).
 
 use clap::Parser;
 use sage::distributed_knowledge::{KnowledgeStore, NCAKnowledge};
 use sage::grid::GRID_SIZE;
+#[cfg(feature = "research")]
 use sage::hdc::{default_hdc_path, HdcStore};
 use sage::inference::distributed::{handle_knowledge_query, DistributedInference, InferenceStats};
 use sage::inference::{self, ChatMessage as InfChatMessage, ChatRole, InferenceEngine};
-use sage::network::gossip::{GossipMessage, GossipTransport, HdcSyncBatch};
+use sage::network::gossip::{GossipMessage, GossipTransport};
 use sage::network::identity::NodeIdentity;
 use sage::network::libp2p_transport::{Libp2pConfig, Libp2pTransport};
 use sage::network::{NetworkConfig, NetworkManager};
-use std::path::{Path, PathBuf};
+#[cfg(feature = "research")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
 
+/// Whether this node syncs HDC entries with peers (see the module docs).
+const HDC_SYNC_ENABLED: bool = cfg!(feature = "research");
+
+#[cfg(not(feature = "research"))]
+const HDC_SYNC_HELP: &str = "HDC knowledge sync is off in this build: the node never sends, accepts or writes \
+hdc_store.bin entries. The v0.6 sync sent their raw text to every peer, which needs a privacy redesign \
+before it ships again, and v0.7 keeps hdc_store.bin as a read-only backup once knowledge.bin exists. \
+A research build (--features research) still has it. NCA grid diffs are gossiped as before.";
+
+#[cfg(feature = "research")]
+const HDC_SYNC_HELP: &str = "HDC knowledge sync is ON (research build): the node sends the raw text of its \
+hdc_store.bin entries to every peer and merges what peers send into hdc_store.bin. That needs a privacy \
+redesign before it can ship in the default build.";
+
 #[derive(Parser)]
-#[command(name = "sage-node", about = "SAGE decentralized AI node daemon")]
+#[command(name = "sage-node", about = "SAGE decentralized AI node daemon", after_help = HDC_SYNC_HELP)]
 struct Cli {
     /// TCP port for client connections (env: SAGE_PORT)
     #[arg(short, long, default_value_t = 19175, env = "SAGE_PORT")]
@@ -101,8 +127,12 @@ struct ClientSession {
 struct NodeState {
     knowledge: NCAKnowledge,
     brain_path: String,
+    /// v0.6 HDC sync state (research builds only; see the module docs).
+    #[cfg(feature = "research")]
     hdc_store: Option<HdcStore>,
+    #[cfg(feature = "research")]
     hdc_path: String,
+    #[cfg(feature = "research")]
     hdc_sync_seq: u64,
     engine: Arc<dyn InferenceEngine>,
     node_id: String,
@@ -181,8 +211,14 @@ async fn handle_client(
                 "distributed_peers": dist_peers,
                 "distributed": dist_peers > 0,
                 "retrieval": retrieval,
-                "hdc_entries": s.hdc_store.as_ref().map(|h| h.len()).unwrap_or(0),
+                "hdc_sync": HDC_SYNC_ENABLED,
             });
+            #[cfg(feature = "research")]
+            let status = {
+                let mut status = status;
+                status["hdc_entries"] = serde_json::json!(s.hdc_store.as_ref().map(|h| h.len()).unwrap_or(0));
+                status
+            };
             let _ = writer.write_all(format!("{}\n", status).as_bytes()).await;
             let _ = writer.write_all(b"DONE\n").await;
         } else if line == "PEERS" {
@@ -596,12 +632,19 @@ async fn main() {
     }
     let active_count = knowledge.active_knowledge(0.01).len();
 
-    // Initialize inference engine
-    let engine: Arc<dyn InferenceEngine> = Arc::from(inference::engine_with_preference(
-        true, // prefer ollama
-        None, // use config model
-        None, // use default url
-    ));
+    // Initialize inference engine. Probing Ollama is blocking HTTP, so it runs off the async
+    // runtime (in a debug build, reqwest's blocking client panics inside one).
+    let engine: Arc<dyn InferenceEngine> = Arc::from(
+        tokio::task::spawn_blocking(|| {
+            inference::engine_with_preference(
+                true, // prefer ollama
+                None, // use config model
+                None, // use default url
+            )
+        })
+        .await
+        .expect("choosing the inference engine panicked"),
+    );
 
     println!("🌐 SAGE Node: {}", node_id);
     println!("   P2P ID:    {}", identity.peer_id());
@@ -660,8 +703,12 @@ async fn main() {
 
     let distributed = Arc::new(DistributedInference::new());
 
-    // Load HDC store (episodic memory with full-dimensional embeddings)
+    // Load HDC store (episodic memory with full-dimensional embeddings) — research builds only
+    #[cfg(not(feature = "research"))]
+    println!("   HDC sync:  off in this build (hdc_store.bin is never read or written; see --help)");
+    #[cfg(feature = "research")]
     let hdc_path = default_hdc_path();
+    #[cfg(feature = "research")]
     let hdc_store = if Path::new(&hdc_path).exists() {
         match HdcStore::load(Path::new(&hdc_path)) {
             Ok(store) => {
@@ -685,8 +732,11 @@ async fn main() {
     let state = Arc::new(Mutex::new(NodeState {
         knowledge,
         brain_path: bp.clone(),
+        #[cfg(feature = "research")]
         hdc_store,
+        #[cfg(feature = "research")]
         hdc_path: hdc_path.clone(),
+        #[cfg(feature = "research")]
         hdc_sync_seq: 0,
         engine,
         node_id: node_id.clone(),
@@ -716,6 +766,22 @@ async fn main() {
                 GossipMessage::PeerAnnounce(announce) => {
                     println!("[gossip] Peer announce: {} ({})", announce.node_id, announce.human_name);
                 }
+                #[cfg(not(feature = "research"))]
+                GossipMessage::HdcSync(batch) => {
+                    println!(
+                        "[gossip] Ignored HDC sync from {} ({} entries): HDC sync is off in this build",
+                        batch.source_node,
+                        batch.entries.len()
+                    );
+                }
+                #[cfg(not(feature = "research"))]
+                GossipMessage::HdcSyncRequest(req) => {
+                    println!(
+                        "[gossip] Ignored HDC sync request from {}: HDC sync is off in this build",
+                        req.requesting_node
+                    );
+                }
+                #[cfg(feature = "research")]
                 GossipMessage::HdcSync(batch) => {
                     let mut s = state_for_gossip.lock().await;
                     let entry_count = batch.entries.len();
@@ -737,6 +803,7 @@ async fn main() {
                         let _ = hdc.save(Path::new(&hdc_path));
                     }
                 }
+                #[cfg(feature = "research")]
                 GossipMessage::HdcSyncRequest(req) => {
                     // Peer wants our HDC entries — respond with a batch
                     let s = state_for_gossip.lock().await;
@@ -800,8 +867,9 @@ async fn main() {
                     .await;
             }
 
-            // HDC sync: broadcast new HDC entries to peers
+            // HDC sync: broadcast new HDC entries to peers (research builds only)
             // Share up to 100 new entries per sync round (bandwidth-friendly)
+            #[cfg(feature = "research")]
             {
                 let mut s = state_for_sync.lock().await;
                 if let Some(ref hdc) = s.hdc_store {
@@ -871,7 +939,8 @@ async fn main() {
             let count = s.knowledge.active_knowledge(0.01).len();
             println!("Brain saved ({} active cells)", count);
         }
-        // Save HDC store
+        // Save HDC store (research builds only)
+        #[cfg(feature = "research")]
         if let Some(ref hdc) = s.hdc_store {
             if let Err(e) = hdc.save(Path::new(&s.hdc_path)) {
                 eprintln!("Warning: could not save HDC store: {e}");
