@@ -18,6 +18,7 @@ pub mod local_llm;
 pub mod local_synthesis;
 pub mod offline;
 pub mod ollama;
+pub mod openai_compat;
 pub mod relevance_feedback;
 
 // ── Research (`--features research`) ────────────────────────────────────────
