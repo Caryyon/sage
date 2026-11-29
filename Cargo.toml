@@ -55,6 +55,12 @@ llama_cpp = { version = "0.3", optional = true }
 # Progress bars for model downloads
 indicatif = "0.17"
 
+# Document ingestion (src/ingest): markdown, HTML, PDF parsing and content hashing
+pulldown-cmark = { version = "0.13", default-features = false }
+scraper = "0.29"
+pdf-extract = "0.12"  # pure Rust; re-exports lopdf (PDF metadata, page access)
+sha2 = "0.10"
+
 [features]
 default = ["embedded-llm"]
 # NCA / reservoir / KAN research code and its binaries (off by default).
