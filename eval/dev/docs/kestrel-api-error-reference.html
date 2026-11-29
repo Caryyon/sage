@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kestrel API error reference - Corvane Engineering Wiki</title>
+<style>
+  .nav { background: #20232a; color: #fff; padding: 8px; }
+  .nav a { color: #61dafb; margin-right: 12px; }
+  .meta { color: #888; font-size: 12px; }
+  footer { border-top: 1px solid #ccc; margin-top: 40px; font-size: 11px; }
+</style>
+<script src="/static/analytics.js"></script>
+<script>window.dataLayer = window.dataLayer || []; dataLayer.push({page: "kestrel-errors"});</script>
+</head>
+<body>
+<nav class="nav">
+  <a href="/">Engineering Wiki</a>
+  <a href="/spaces/payments">Payments</a>
+  <a href="/spaces/data">Data Platform</a>
+  <a href="/spaces/sre">SRE</a>
+  <a href="/people">People directory</a>
+  <a href="/logout">Sign out</a>
+</nav>
+<div class="breadcrumb">Engineering Wiki / Payments / Kestrel / API error reference</div>
+<main>
+<h1>Kestrel API error reference</h1>
+<p class="meta">Space: Payments Platform. Page owner: Jun Takeda. Last updated 2 October 2026.</p>
+<p>This page lists the error codes returned by the Kestrel authorisation API to internal callers such as the checkout service and the subscriptions service. Every error response has the shape of a JSON object with the fields code, message and retryable. Callers should branch on the code, never on the message text, because messages may change between releases.</p>
+
+<h2>Client errors</h2>
+<p>These errors mean the request itself is wrong. Retrying the same request will produce the same error.</p>
+
+<h3>KST-400 Malformed request</h3>
+<p>The body could not be parsed or a required field is missing. The message names the first missing field only. Not retryable.</p>
+
+<h3>KST-401 Invalid merchant signature</h3>
+<p>The HMAC signature in the request header does not match the body. The most common cause is a caller re-serialising the JSON body after signing it, which changes the whitespace. Signing keys are rotated every 180 days; during the 48-hour overlap window both the old and the new key are accepted. Not retryable.</p>
+
+<h3>KST-409 Duplicate idempotency key</h3>
+<p>A request with the same idempotency key but a different body was received while the first request's key was still stored. The original response is not returned in this case, to avoid leaking another payment's details. Not retryable.</p>
+
+<h3>KST-422 Amount mismatch</h3>
+<p>Raised when the sum of the line items differs from the total by more than one minor unit, for example one cent. Callers should recompute the total from the line items rather than trusting a cached value. Retrying without changing the body will fail the same way.</p>
+
+<h2>Processor and server errors</h2>
+<p>These errors are usually temporary. Callers should retry with exponential backoff, starting at 2 seconds, for at most 3 attempts in total.</p>
+
+<h3>KST-502 Processor rejected request</h3>
+<p>The upstream processor returned an error that Kestrel could not map to a decline reason. The processor's raw code is included in the detail field. Retryable once, after which the payment should be treated as failed.</p>
+
+<h3>KST-503 Processor unavailable</h3>
+<p>No processor allowed by the merchant's contract is currently healthy. This is the error customers saw for Northline-only merchants during the September 2026 certificate incident. Retryable.</p>
+
+<h3>KST-504 Fraud check timeout</h3>
+<p>Reserved but no longer returned. Since release 3.8, a slow fraud check falls back to a neutral score instead of failing the request. Callers may still see it from services pinned to old client libraries.</p>
+
+<h3>KST-529 Rate limited</h3>
+<p>The caller has exceeded its quota of 300 requests per second. The response includes a Retry-After header in seconds; respect it instead of using the standard backoff.</p>
+
+<h2>Declines are not errors</h2>
+<p>A card decline is a successful API call with the status DECLINED and a decline reason such as insufficient_funds or do_not_honour. Declines never use KST codes.</p>
+</main>
+<footer>
+  <p>Corvane Systems internal. Do not share outside the company.</p>
+  <p><a href="/help">Help</a> &middot; <a href="/report-issue">Report a problem with this page</a> &middot; Powered by WikiWorks 8.2</p>
+</footer>
+</body>
+</html>

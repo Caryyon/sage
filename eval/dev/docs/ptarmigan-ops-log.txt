@@ -1,0 +1,94 @@
+PTARMIGAN OPERATIONS LOG
+Shared log for the Ptarmigan pipeline. One entry per event, newest at the bottom. Times are UTC. Initials in brackets: TB = Tomas Brennan, AR = Aisha Rahimi, CO = Colm O'Driscoll, ML = Maria Lindqvist.
+
+2026-08-31 09:00 [ML] Log started for the Ptarmigan staging and pre-production environments. Please log anything that changes the state of a shared environment, any page, and any manual data fix.
+
+2026-09-01 10:20 [TB] Created the staging namespace ptarmigan-stg and the service account sa-ptarmigan-ingest. Quotas: 64 vCPU and 256 GB memory.
+
+2026-09-02 15:45 [AR] First end-to-end test in staging: 1,000 synthetic sign-up events through ingestion, Flink and into Parquet. All arrived. End-to-end latency 2 minutes 40 seconds, mostly waiting for the hourly file roll.
+
+2026-09-03 11:10 [CO] Changed the Parquet writer to roll files every 2 minutes in staging instead of hourly. End-to-end latency dropped to 3 minutes 5 seconds at the 95th percentile, inside the five-minute goal.
+
+2026-09-04 08:55 [AR] Ingestion workers crash-looping after the node pool upgrade. Cause: the new nodes run a newer kernel and the workers' memory limit of 1 GiB is too tight for the JVM defaults. Raised the limit to 1.5 GiB. Stable since 09:40.
+
+2026-09-07 13:00 [TB] Backfill job BF-0187 started for partitions 0 to 5, covering web events from 1 January to 31 March. Expected runtime four hours.
+
+2026-09-07 17:22 [TB] BF-0187 finished at 17:05. Row counts 0.4 percent lower than the legacy export. Investigating.
+
+2026-09-08 10:30 [TB] The BF-0187 gap is explained: the legacy export counted bot traffic that our ingestion filters out by design. Agreed with Benedikt Saar that our numbers are the correct ones. No rerun needed.
+
+2026-09-09 14:15 [CO] Legacy export exp-ops-hourly ran twice in the same hour because of the daylight saving bug in its cron wrapper. Duplicate rows removed by hand from the reporting warehouse. Not a Ptarmigan problem but noting it here because finance asked.
+
+2026-09-10 09:05 [AR] Registered schema version 5 for the plan-change event. Adds the fields previous_plan and change_reason.
+
+2026-09-11 16:50 [TB] Backfill job BF-0188 started for partitions 6 to 11, covering web events from 1 April to 30 June. Expected runtime five hours.
+
+2026-09-11 22:14 [TB] BF-0188 finished at 21:58. Row counts match the legacy export within 0.05 percent after excluding bot traffic.
+
+2026-09-14 07:30 [AR] Paged at 07:12: error PTG-E207 (producer authentication failed) for the billing producer. Their client certificate had been rotated without updating the truststore on our side. Fixed by 07:28. No data lost; the producer buffered locally.
+
+2026-09-15 12:00 [ML] Steering meeting: M2 confirmed complete. Agreed to start M3 preparation. Hollis Grant asked for a weekly one-paragraph status by email on Fridays.
+
+2026-09-16 09:40 [CO] Started documenting legacy export exp-finance-daily. It turns out to call a stored procedure in the old reporting database that also sends an email to two people who left in 2022.
+
+2026-09-17 18:25 [AR] Flink job restarted from savepoint sp-0917-b after a config change to the deduplication window, which went from 5 minutes to 10 minutes. Took 4 minutes to restore state.
+
+2026-09-18 10:00 [TB] Load test in staging at 4,000 events per second for one hour. No backpressure. Checkpoints around 2 seconds.
+
+2026-09-21 08:15 [CO] Disk usage on the legacy reporting host at 91 percent. Cleared 12 GB of temporary files.
+
+2026-09-22 15:30 [AR] Dead-letter topic cust-events-dlq has 312 events from a test producer the mobile team forgot to switch off. Deleted them after confirming with the mobile team that they were test data.
+
+2026-09-23 11:45 [TB] Ingestion workers scaled from 6 to 12 replicas in staging to match the partition count better. CPU per worker dropped from 70 to 38 percent.
+
+2026-09-24 14:05 [ML] Security review of the query API passed with two minor findings: missing rate limiting on the health endpoint and an overly verbose error message. Both assigned to Aisha.
+
+2026-09-25 09:20 [AR] Both security findings fixed and deployed to staging.
+
+2026-09-28 08:05 [AR] Staging Flink job upgraded to build 1.4.0. Savepoint sp-0928-a taken at 07:58. No issues.
+
+2026-09-29 13:40 [CO] Legacy export job exp-finance-daily failed again with a disk full error on the old reporting host. Cleared 30 GB of old logs. This is the third time this month; adding it to the risk register.
+
+2026-10-01 09:12 [AR] Ingestion workers rejecting events from the mobile-checkout producer with error PTG-E409 (schema drift). The producer added a field named promo_code without registering schema version 7. Contacted the mobile team, they will register it today.
+
+2026-10-01 16:30 [AR] Mobile team registered schema version 7. Rejections stopped at 16:22. 41,200 events in cust-events-dlq to replay.
+
+2026-10-02 10:05 [TB] Replayed the dead-letter backlog from yesterday. All 41,200 events accepted. Replay took 14 minutes.
+
+2026-10-04 07:42 [TB] Backfill job BF-0193 started for partitions 12 to 23, covering web events from 1 July to 30 September. Expected runtime six hours.
+
+2026-10-04 14:10 [TB] BF-0193 finished at 13:51. Row counts match the legacy export within 0.02 percent. Good enough for M3 sign-off on this data set.
+
+2026-10-07 22:18 [CO] Production-like load test in staging: 9,500 events per second sustained for 30 minutes. Flink checkpoint duration rose from 3 seconds to 11 seconds but stayed well under the 45 second interval.
+
+2026-10-09 03:30 [AR] Paged: error PTG-E512 (checkpoint storage unavailable) on the staging Flink job. Object storage in the staging account had hit its request rate limit because of the load test leftovers. Deleted the test data, job recovered by 03:55 from the last good checkpoint.
+
+2026-10-12 11:00 [ML] Steering meeting: agreed to move M3 to 19 January 2027. Finance asked for a parallel run of at least eight weeks before M4.
+
+2026-10-15 15:25 [TB] Rotated the service credentials for the query API in staging. New secret stored in the vault under path ptarmigan/stg/query-api. Old credentials revoked at 15:40.
+
+2026-10-19 09:50 [CO] Discovered that the legacy export exp-marketing-weekly has been silently dropping rows with non-ASCII customer names since at least 2023. Raised with marketing analytics. Ptarmigan does not have this bug.
+
+2026-10-21 18:02 [AR] Error PTG-E301 (late event beyond watermark) spiking on the web producer, about 0.8 percent of events. Caused by a client clock problem in one browser version. Raised the allowed lateness from 10 to 20 minutes in staging only.
+
+2026-10-26 08:30 [TB] Staging query API moved from the shared node pool to the dedicated pool np-ptarmigan-2. Port unchanged.
+
+2026-11-02 10:15 [AR] Dublin production cluster provisioned. Query API smoke test passed. Nothing is reading from it yet.
+
+2026-11-09 14:47 [CO] Finished documenting 3 of the 4 legacy export jobs. Remaining: exp-ops-hourly, which calls two other scripts nobody can find the source for.
+
+2026-11-16 07:05 [TB] Error PTG-E409 again, this time from the billing producer, schema version 12. Billing team fixed it within the hour. Proposed adding a pre-deploy schema check to every producer's CI pipeline.
+
+2026-11-23 16:40 [ML] Budget review: cloud spend for October was EUR 4,870, under the forecast of EUR 5,500.
+
+2026-11-24 09:10 [AR] Error PTG-E512 (checkpoint storage unavailable) again on staging, 4 minutes this time, during the object storage provider's maintenance window. Job recovered on its own. Asked the platform team to tell us about maintenance windows in advance.
+
+2026-11-25 13:35 [TB] Backfill job BF-0199 started for partitions 36 to 47, covering mobile app events from 1 July to 30 September. Expected runtime eight hours because mobile events are bigger.
+
+2026-11-25 22:02 [TB] BF-0199 finished at 21:41. Row counts match within 0.03 percent. Mobile app history is now complete in staging.
+
+2026-11-26 10:50 [CO] Last legacy export documented. exp-ops-hourly calls two scripts that were copied from a contractor's laptop in 2020; both now checked into the legacy-exports repository with comments.
+
+2026-11-27 08:40 [ML] Weekly status sent to Hollis Grant. On track for M3 on 19 January 2027. Main risk is still the mobile SDK rollout percentage.
+
+2026-11-27 16:15 [AR] Registered schema version 13 for the cancellation event. Adds cancel_reason_code with an enumerated list of 9 reasons agreed with the retention team.
