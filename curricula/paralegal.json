@@ -30,7 +30,7 @@
         { "fact": "Damages are the monetary compensation awarded to the injured party for a breach of contract", "query": "damages monetary compensation breach" },
         { "fact": "An offer can be revoked by the offeror any time before it is accepted, unless it is supported by consideration or an option contract", "query": "offer revoked before acceptance consideration" },
         { "fact": "A void contract has no legal effect from the beginning, while a voidable contract is valid but can be canceled by one party", "query": "void voidable contract legal effect cancel" },
-        { "fact": "The statute of frauds requires certain contracts (like real estate sales over one year) to be in writing to be enforceable", "query": "statute of frauds writing real estate" },
+        { "fact": "The statute of frauds requires certain contracts (like real estate sales and agreements that cannot be performed within one year) to be in writing to be enforceable", "query": "statute of frauds writing real estate" },
         { "fact": "An indemnity clause shifts risk from one party to another, requiring one party to compensate the other for certain losses", "query": "indemnity clause risk shift compensate" },
         { "fact": "A force majeure clause excuses performance when unforeseeable events beyond a party's control prevent fulfillment of the contract", "query": "force majeure clause unforeseeable events excuse" }
       ]
@@ -42,10 +42,10 @@
         { "fact": "Case law is the body of legal decisions from prior court cases that serve as precedent for future cases", "query": "case law precedent legal decisions" },
         { "fact": "A legal citation identifies a case or statute, typically including the case name, volume, reporter, page number, and year", "query": "legal citation case volume reporter page" },
         { "fact": "Westlaw and LexisNexis are major commercial legal research databases for searching cases, statutes, and secondary sources", "query": "Westlaw LexisNexis legal research database" },
-        { "fact": "A brief is a written summary of a court case, including the facts, issues, holding, and reasoning", "query": "brief case summary facts issues holding" },
+        { "fact": "A case brief is a written summary of a court case, including the facts, issues, holding, and reasoning", "query": "brief case summary facts issues holding" },
         { "fact": "IRAC stands for Issue, Rule, Analysis, Conclusion, which is a method for organizing legal analysis", "query": "IRAC issue rule analysis conclusion" },
         { "fact": "Secondary sources like legal encyclopedias, treatises, and law review articles explain and interpret primary law but are not binding", "query": "secondary sources encyclopedia treatise law review" },
-        { "fact": "Shepardizing (or Shepardizing) is the process of checking whether a case has been overruled, affirmed, or criticized by later decisions", "query": "Shepardizing case overruled affirmed checking" },
+        { "fact": "Shepardizing (called KeyCiting on Westlaw) is the process of checking whether a case has been overruled, affirmed, or criticized by later decisions", "query": "Shepardizing case overruled affirmed checking" },
         { "fact": "A statute is organized into titles, chapters, and sections, and must be read in the context of the entire code", "query": "statute title chapter section code" }
       ]
     },

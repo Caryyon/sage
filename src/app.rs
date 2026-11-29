@@ -1062,6 +1062,51 @@ impl Sage {
                 .sum(),
         }
     }
+
+    // ── derived stores ───────────────────────────────────────────────────────────────────
+
+    /// Make this store hold exactly `doc`, as the chunks the caller made of it (`embed_text`
+    /// set; e.g. one curated fact per chunk), embedded with `embedder_id`. A no-op
+    /// ([`UpsertOutcome::Unchanged`]) when it already does (same source, content hash and
+    /// embedder); otherwise the store is rebuilt and saved atomically under the write lock.
+    /// For stores SAGE derives from data it ships (specialist knowledge packs,
+    /// [`crate::specialist`]); a user's own documents go through [`Sage::learn`].
+    pub fn rebuild_with_document(
+        &mut self,
+        doc: &Document,
+        chunks: Vec<crate::knowledge::Chunk>,
+        embedder_id: &str,
+    ) -> Result<UpsertOutcome, AppError> {
+        check_embedder_id(embedder_id)?;
+        let (lock, loaded) = self.begin_write()?;
+        let previous = loaded.as_ref().map(|l| l.store.len());
+        if let Some(l) = loaded {
+            let same = l.store.embedder_id() == embedder_id
+                && l.store.sources().len() == 1
+                && l.store.is_unchanged(&doc.source, &doc.content_hash);
+            if same {
+                drop(lock);
+                self.store = OnceLock::from(Ok(Some(l)));
+                return Ok(UpsertOutcome::Unchanged);
+            }
+        }
+        let e = self.embedder(embedder_id)?;
+        let mut vectors = Vec::with_capacity(chunks.len());
+        for batch in chunks.chunks(EMBED_BATCH) {
+            let texts: Vec<&str> = batch.iter().map(|c| c.embed_text.as_str()).collect();
+            vectors.extend(e.embed_documents(&texts).map_err(|error| embedder_error(e.id(), error))?);
+        }
+        let mut store = KnowledgeStore::new(e.id(), e.dim());
+        let added = match store.upsert_document(doc, chunks, vectors)? {
+            UpsertOutcome::Added { added } | UpsertOutcome::Replaced { added, .. } => added,
+            UpsertOutcome::Unchanged => 0,
+        };
+        self.commit(lock, Loaded { store, origin: Origin::Opened })?;
+        Ok(match previous {
+            Some(removed) => UpsertOutcome::Replaced { removed, added },
+            None => UpsertOutcome::Added { added },
+        })
+    }
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────

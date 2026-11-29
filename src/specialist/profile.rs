@@ -1,10 +1,13 @@
-//! Specialist Profile System
+//! v0.6 specialist profiles: an NCA brain template plus a role, prompt, capability list and
+//! grid "quality metrics". Superseded in v0.7 by knowledge packs (see [`super`]).
 //!
-//! Turns brain templates into hireable autonomous employees.
-//! Each specialist bundles a trained NCA brain with a role definition,
-//! system prompt, capability list, and quality metrics.
+//! The data types stay in the default build only because `sage-network-server`'s hub API
+//! still accepts and lists profiles as JSON. Everything that builds, stores or runs a profile
+//! (`SpecialistProfile::from_template`, the `.specialist` files, the role presets and their
+//! NCA-brain prompts) is research code: it builds only with `--features research`, for
+//! `sage-specialist`, the worker loop and their tests.
 //!
-//! Flow:
+//! v0.6 flow (research build):
 //!   1. Train a brain via curriculum ingestion (sage-curriculum ingest)
 //!   2. Export as brain template (sage-template export)
 //!   3. Define specialist profile (sage-specialist define)
@@ -12,8 +15,10 @@
 //!   5. Users browse and hire (sage-specialist hire <name>)
 //!   6. Specialist works autonomously via worker loop
 
+#[cfg(feature = "research")]
 use crate::brain_templates::BrainTemplate;
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "research")]
 use std::path::PathBuf;
 
 /// Experience level for a specialist
@@ -119,6 +124,7 @@ pub struct SpecialistPrompt {
     pub constraints: String,
 }
 
+#[cfg(feature = "research")]
 impl SpecialistPrompt {
     /// Assemble the full system prompt from components
     pub fn assemble(&self) -> String {
@@ -183,6 +189,7 @@ pub struct SpecialistProfile {
     pub tags: Vec<String>,
 }
 
+#[cfg(feature = "research")]
 impl SpecialistProfile {
     /// Create a new specialist profile from a brain template
     #[allow(clippy::too_many_arguments)]
@@ -275,12 +282,14 @@ impl SpecialistProfile {
     }
 }
 
-/// Default specialists directory
+/// Default specialists directory (where `.specialist` profile files live, next to v0.7 packs)
+#[cfg(feature = "research")]
 pub fn default_specialists_dir() -> PathBuf {
     crate::paths::specialists_dir()
 }
 
 /// List all specialist profiles in the directory
+#[cfg(feature = "research")]
 pub fn list_specialists(dir: &PathBuf) -> Vec<SpecialistProfile> {
     let mut profiles = Vec::new();
 
@@ -300,6 +309,7 @@ pub fn list_specialists(dir: &PathBuf) -> Vec<SpecialistProfile> {
 }
 
 /// Find a specialist by name in the directory
+#[cfg(feature = "research")]
 pub fn find_specialist(name: &str, dir: &PathBuf) -> Result<SpecialistProfile, String> {
     let path = dir.join(format!("{}.specialist", sanitize_name(name)));
     if path.exists() {
@@ -316,6 +326,7 @@ pub fn find_specialist(name: &str, dir: &PathBuf) -> Result<SpecialistProfile, S
 }
 
 /// Sanitize a name for use in filenames
+#[cfg(feature = "research")]
 fn sanitize_name(name: &str) -> String {
     name.to_lowercase()
         .replace(' ', "_")
@@ -323,6 +334,7 @@ fn sanitize_name(name: &str) -> String {
 }
 
 /// Pre-built specialist role definitions for common roles
+#[cfg(feature = "research")]
 pub mod presets {
     use super::*;
 
@@ -708,7 +720,7 @@ pub mod presets {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "research"))]
 mod tests {
     use super::*;
 
