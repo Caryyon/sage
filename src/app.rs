@@ -1062,6 +1062,23 @@ impl Sage {
                 .sum(),
         }
     }
+
+    // ── Long-lived front ends (MCP) ──────────────────────────────────────────────────────
+
+    /// Drop the cached view of the store so the next use reads it from disk again (call it
+    /// when another process changed `knowledge.bin`). The loaded embedder is kept.
+    pub fn reload(&mut self) {
+        self.store = OnceLock::new();
+    }
+
+    /// Read the store and load its embedder now rather than on first use. With nothing
+    /// learned, loads nothing.
+    pub fn preload(&self) -> Result<(), AppError> {
+        if let Some(store) = self.store()?.filter(|s| !s.is_empty()) {
+            self.embedder(store.embedder_id())?;
+        }
+        Ok(())
+    }
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────

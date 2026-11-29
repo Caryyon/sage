@@ -25,6 +25,7 @@ pub mod brain_activity;
 pub mod brain_templates;
 pub mod curriculum;
 pub mod knowledge_loop_integration_tests;
+pub mod mcp;
 pub mod network;
 pub mod paths;
 pub mod query_router_intelligent;
