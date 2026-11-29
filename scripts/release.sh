@@ -1,41 +1,68 @@
-#!/bin/bash
-# SAGE Release Builder
-# Builds release binaries for all platforms
+#!/usr/bin/env bash
+# release.sh — build a SAGE release for this machine, the way .github/workflows/release.yml
+# does for every platform:
+#   1. fetch the bundled model files (scripts/fetch-models.sh: pinned, SHA-256 checked),
+#   2. build the product binaries with the committed Cargo.lock: `sage` (sage-cli) with
+#      --features bundled-models, the others without it (only the CLI uses the bundled
+#      embedder; sage-api would otherwise carry an unused ~134 MB copy of the model),
+#   3. check the CLI bundles the model (works offline on first run),
+#   4. package them as releases/v<version>/sage-v<version>-<host>.tar.gz with SHA256SUMS.txt.
+#
+# Usage: scripts/release.sh          (honours CARGO_TARGET_DIR)
+set -euo pipefail
 
-set -e
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-VERSION=$(grep '^version' Cargo.toml | head -1 | cut -d'"' -f2)
-echo "Building SAGE v${VERSION} releases..."
+version="$(grep '^version' Cargo.toml | head -1 | cut -d'"' -f2)"
+host="$(rustc -vV | sed -n 's/^host: //p')"
+target_dir="${CARGO_TARGET_DIR:-target}"
+release_dir="releases/v${version}"
+name="sage-v${version}-${host}"
 
-RELEASE_DIR="releases/v${VERSION}"
-mkdir -p "${RELEASE_DIR}"
+echo "==> SAGE v${version} for ${host}"
 
-# Linux x86_64
-echo "📦 Building Linux x86_64..."
-cargo build --release --target x86_64-unknown-linux-gnu 2>/dev/null || echo "   (using host target)"
-cp ~/.cargo-targets/sage/release/sage-cli "${RELEASE_DIR}/sage-${VERSION}-linux-x86_64" 2>/dev/null || \
-  cp target/release/sage-cli "${RELEASE_DIR}/sage-${VERSION}-linux-x86_64" 2>/dev/null || \
-  echo "   Binary not found, may need cross-compilation setup"
+echo "==> fetching bundled model files"
+scripts/fetch-models.sh
 
-# Create tarball
-echo "📦 Creating release archives..."
-cd "${RELEASE_DIR}"
+others=(sage-node sage-api sage_chat sage-template sage-curriculum sage-network-server)
+bin_args=()
+for b in "${others[@]}"; do
+    bin_args+=(--bin "$b")
+done
 
-# Checksum generation (if binaries exist)
-if ls sage-* 1>/dev/null 2>&1; then
-    sha256sum sage-* > SHA256SUMS.txt 2>/dev/null || shasum -a 256 sage-* > SHA256SUMS.txt
-    echo "✅ SHA256 checksums generated"
+echo "==> building (release)"
+cargo build --release --locked "${bin_args[@]}"
+echo "==> building sage-cli (release, --features bundled-models)"
+cargo build --release --locked --features bundled-models --bin sage-cli
+
+bin_dir="${target_dir}/release"
+if ! "${bin_dir}/sage-cli" version | grep 'bundled-models' >/dev/null; then
+    echo "error: ${bin_dir}/sage-cli was not built with bundled-models" >&2
+    exit 1
 fi
 
-cd ../..
+echo "==> packaging"
+rm -rf "${release_dir:?}/${name}"
+mkdir -p "${release_dir}/${name}"
+cp "${bin_dir}/sage-cli" "${release_dir}/${name}/sage"
+for b in "${others[@]}"; do
+    cp "${bin_dir}/${b}" "${release_dir}/${name}/"
+done
+cp install.sh "${release_dir}/${name}/"
+tar -C "${release_dir}" -czf "${release_dir}/${name}.tar.gz" "${name}"
+rm -rf "${release_dir:?}/${name}"
 
-echo ""
-echo "═══════════════════════════════════════════════════════════════"
-echo "Release v${VERSION} artifacts in ${RELEASE_DIR}/"
-echo "═══════════════════════════════════════════════════════════════"
-ls -lh "${RELEASE_DIR}/" 2>/dev/null || echo "(No binaries built yet)"
-echo ""
-echo "Next steps:"
-echo "  1. Build for other platforms (see scripts/build-*.sh)"
-echo "  2. Upload to GitHub releases"
-echo "  3. Update install.sh with new version"
+(
+    cd "${release_dir}"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum ./*.tar.gz >SHA256SUMS.txt
+    else
+        shasum -a 256 ./*.tar.gz >SHA256SUMS.txt
+    fi
+)
+
+echo
+echo "Release v${version} artifacts in ${release_dir}/:"
+ls -lh "${release_dir}/"
+echo
+echo "Other platforms: push a v* tag; .github/workflows/release.yml builds and uploads them."

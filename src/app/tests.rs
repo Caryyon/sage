@@ -173,10 +173,15 @@ fn one_bad_file_does_not_lose_the_others() {
     let unsupported = e.write("notes.docx", "binary-ish");
     let (mut s, _) = sage();
     let r = s.learn(&[good.clone(), empty.clone(), missing.clone(), unsupported.clone()], &hash_learn()).unwrap();
-    assert_eq!((r.added, r.failed, r.skipped), (1, 2, 1), "{:#?}", r.files);
+    assert_eq!((r.added, r.failed, r.skipped), (1, 1, 2), "{:#?}", r.files);
     let failed: Vec<&FileReport> = r.files.iter().filter(|f| matches!(f.outcome, FileOutcome::Failed { .. })).collect();
-    assert!(failed.iter().any(|f| f.path.ends_with("missing.md")));
-    assert!(failed.iter().any(|f| f.path.ends_with("empty.txt")));
+    assert_eq!(failed.len(), 1);
+    assert!(failed[0].path.ends_with("missing.md"));
+    let empty_report = r.files.iter().find(|f| f.path.ends_with("empty.txt")).unwrap();
+    assert!(
+        matches!(&empty_report.outcome, FileOutcome::Skipped { reason } if reason.contains("no text")),
+        "an empty file is skipped with its reason: {empty_report:?}"
+    );
     assert!(r.saved);
     assert_eq!(s.sources().unwrap().len(), 1);
 }
@@ -548,8 +553,50 @@ fn a_learn_where_every_file_fails_creates_no_store() {
     let e = env();
     let (mut s, _) = sage();
     let r = s.learn(&[e.docs.join("missing.md"), e.write("empty.txt", "")], &hash_learn()).unwrap();
-    assert_eq!((r.failed, r.saved), (2, false), "{r:?}");
+    assert_eq!((r.failed, r.skipped, r.saved), (1, 1, false), "{r:?}");
     assert!(!e.data().join(KNOWLEDGE_FILE).exists());
     assert!(matches!(s.status().store, StoreState::Empty), "{:?}", s.status().store);
     assert!(s.sources().unwrap().is_empty());
+}
+
+// ── Files with nothing to learn; argument checks ────────────────────────────────────────────
+
+#[test]
+fn files_without_text_are_skipped_but_broken_files_still_fail() {
+    let e = env();
+    e.write("a.md", HERON);
+    e.write("empty.txt", "");
+    e.write("blank.md", "\n\n   \n");
+    e.write("app.html", "<html><head><script>var x = 1;</script><style>p {}</style></head><body></body></html>");
+    let (mut s, _) = sage();
+    let r = s.learn(std::slice::from_ref(&e.docs), &hash_learn()).unwrap();
+    assert_eq!((r.added, r.skipped, r.failed), (1, 3, 0), "{:#?}", r.files);
+    for name in ["empty.txt", "blank.md", "app.html"] {
+        let f = r.files.iter().find(|f| f.path.ends_with(name)).unwrap();
+        match &f.outcome {
+            FileOutcome::Skipped { reason } => assert!(reason.contains("no text"), "{name}: {reason}"),
+            other => panic!("{name}: expected Skipped, got {other:?}"),
+        }
+    }
+    assert!(r.saved);
+
+    // A file that can't be parsed is still a failure.
+    let broken = e.write("broken.pdf", "this is not a pdf");
+    let r = s.learn(&[broken], &hash_learn()).unwrap();
+    assert_eq!((r.failed, r.skipped), (1, 0), "{:#?}", r.files);
+    assert_eq!(s.sources().unwrap().len(), 1, "nothing else was touched");
+}
+
+#[test]
+fn zero_passages_is_invalid_input_for_search_and_ask() {
+    let e = env();
+    let (mut s, _) = sage();
+    s.learn(&[e.write("heron.md", HERON)], &hash_learn()).unwrap();
+    let err = s.search("staging port", &SearchOptions { limit: 0, lexical_only: false }).unwrap_err();
+    assert!(matches!(err, AppError::InvalidInput(_)), "{err:?}");
+    let err = s.ask("Which port does staging use?", &AskOptions { top_k: 0, no_llm: true, ..AskOptions::default() }).unwrap_err();
+    assert!(matches!(err, AppError::InvalidInput(_)), "{err:?}");
+    // Nothing learned yet doesn't change that.
+    let fresh = Sage::open_at(e.dir.path().join("other")).unwrap().with_config(no_llm());
+    assert!(matches!(fresh.search("x", &SearchOptions { limit: 0, lexical_only: true }), Err(AppError::InvalidInput(_))));
 }

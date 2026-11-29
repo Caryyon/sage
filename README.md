@@ -1,170 +1,238 @@
-# SAGE — The People's AI
+# SAGE
 
-<img src="https://raw.githubusercontent.com/Caryyon/sage/main/sage-logo.svg" alt="SAGE Logo" width="200" height="200">
+<img src="https://raw.githubusercontent.com/Caryyon/sage/main/sage-logo.svg" alt="SAGE Logo" width="160" height="160">
 
-**Free, local AI that reads your documents and answers questions. No API keys. No cloud. No subscription.**
+**A private learning memory.** Point SAGE at your files. Ask it questions. It answers from
+those files and cites them, and when they don't contain the answer it says so instead of
+guessing. It runs on your machine and needs no LLM, no account and no API key.
 
-SAGE runs entirely on your machine. Feed it PDFs, text files, or web pages, and it remembers what it read. Ask questions in plain English and get answers grounded in your documents. Your data never leaves your computer.
+> **Status:** v0.7 is in development (`0.7.0-dev`). The latest published release is v0.6,
+> which worked differently; see [Upgrading from v0.6](#upgrading-from-v06).
 
-## Quick Start
+## What SAGE is
 
-```bash
-# Install
-curl -fsSL https://whatssage.ai/install.sh | bash
+- **It learns your files.** Markdown, plain text, HTML and PDF. Documents are split along
+  their headings, embedded on your machine and kept in one file. Learning an unchanged file
+  again does nothing; a changed file replaces its old version.
+- **It answers with citations.** Search combines meaning (embeddings) with exact keywords, so
+  names, IDs, ports and version numbers match. An answer is either the sentence from your
+  files that best answers the question, or (if you connect an LLM) an answer written from the
+  retrieved passages only. Either way you see numbered sources.
+- **It says when it doesn't know.** If nothing it has learned is relevant, you get
+  "I haven't learned anything about that yet.", and no LLM is asked to make something up.
+- **It works with whatever AI you have, or none.** No LLM at all; your own LLM (Ollama, LM
+  Studio, llama.cpp, vLLM, a hosted API); or as the memory of another AI tool through
+  `sage mcp`.
 
-# Feed it a document
-sage learn ~/Documents/notes.txt
+What it is not: a general chatbot. SAGE doesn't write essays or code or answer from world
+knowledge. That is the job of the LLM you connect, if you connect one.
 
-# Ask a question
-sage search "What did I write about project timelines?"
+## Quick start
 
-# Interactive chat
-sage chat
-```
-
-That's it. No API keys to set up. No account to create. No monthly bill.
-
-## What SAGE Does
-
-**1. Learns from your documents**
-Feed SAGE text files, markdown, or any plain text. It chunks the content, embeds it, and stores it locally in a knowledge base that persists across sessions.
-
-```bash
-sage learn ~/Documents/report.txt
-sage learn ~/notes.md --fastembed   # No Ollama needed (384-dim mode)
-```
-
-**2. Answers questions about what it's read**
-Ask questions in plain English. SAGE retrieves relevant passages from its knowledge base and synthesizes answers using a local LLM.
-
-```bash
-sage search "What are the key findings in the Q3 report?"
-sage chat   # Interactive mode with brain visualization
-```
-
-**3. Works completely offline**
-No API keys. No cloud calls. No telemetry. The LLM (SmolLM2 1.7B) runs in-process, or you can use Ollama with any local model.
-
-**4. Shares knowledge peer-to-peer**
-Run SAGE on multiple machines. Knowledge syncs over libp2p — no central server, no cloud. Your data stays yours.
-
-```bash
-sage node start    # Join the P2P network
-```
-
-## How It Works
-
-SAGE has three layers:
-
-1. **HDC Knowledge Store** — Every chunk of text you feed it gets embedded (768-dim via Ollama, or 384-dim via fastembed) and stored in a Hyperdimensional Computing store. Retrieval is cosine similarity + keyword fusion. This is the memory.
-
-2. **LLM Synthesis** — When you ask a question, SAGE retrieves the top relevant passages and a local LLM (SmolLM2 1.7B bundled, or any Ollama model) reads them and generates an answer. This is the reasoning.
-
-3. **NCA Grid** — A Neural Cellular Automata grid learns patterns from the knowledge store during "sleep" cycles. This is experimental — it provides intuition and association, not generation. (Work in progress.)
-
-## Platforms
-
-- ✅ Linux (x86_64, ARM64)
-- ✅ macOS (Intel, Apple Silicon)
-- 🚧 Windows (build from source)
-
-## Requirements
-
-- **Minimal mode:** 500MB RAM, no GPU, no Ollama (fastembed + embedded SmolLM2)
-- **Full mode:** 2GB RAM, Ollama installed (for larger models and 768-dim embeddings)
-- **Disk:** ~250MB for SAGE + ~1GB for SmolLM2 model (auto-downloaded on first chat)
-
-## Trained AI Specialists (New in v0.6.0)
-
-SAGE comes with 8 pre-trained specialist brains. Each one is a ~40MB trained brain that downloads on demand and answers questions locally — no API keys, no cloud, no training required.
-
-```bash
-# See available specialists
-sage specialist list
-
-# Hire one (downloads the trained brain)
-sage specialist hire accounting
-
-# Ask it a question
-sage specialist ask accounting "What is a balance sheet?"
-
-# See brain details
-sage specialist info accounting
-```
-
-Available specialists:
-
-| Specialist | Trained On |
-|------------|------------|
-| accounting | Financial statements, bookkeeping, GAAP |
-| customer-support | Support best practices, escalation, CSAT |
-| data-analyst | SQL, statistics, data visualization |
-| high-school-graduate | General knowledge across subjects |
-| marketing | Marketing strategy, channels, branding |
-| paralegal | Legal research, contracts, civil procedure |
-| software-engineer | Data structures, algorithms, system design |
-| cs-fundamentals | CS theory, complexity, automata |
-
-Each specialist works with local synthesis (no Ollama needed) or falls back to Ollama for complex queries.
-
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `sage chat` | Interactive chat with brain visualization |
-| `sage learn <file>` | Feed a text file into the knowledge base |
-| `sage search "query"` | Search the knowledge base (non-interactive) |
-| `sage specialist list` | List available trained specialists |
-| `sage specialist hire <name>` | Download a trained specialist brain |
-| `sage specialist info <name>` | Show specialist brain details |
-| `sage specialist ask <name> "query"` | Ask a specialist a question |
-| `sage status` | Show brain stats (entries, memory usage, grid state) |
-| `sage node start` | Start P2P networking and sync with other nodes |
-| `sage export <file>` | Export knowledge to a .sage file (for sneakernet sharing) |
-| `sage import <file>` | Import knowledge from a .sage file |
-| `sage insights` | Show knowledge statistics and insights |
-| `sage feedback stats` | Show learning statistics |
-| `sage dream` | Run a consolidation cycle (NCA sleep) |
-| `sage update` | Update SAGE to the latest version |
-| `sage version` | Print version info |
-
-## OpenAI-Compatible API
-
-SAGE includes an API server that's compatible with the OpenAI chat completions endpoint:
-
-```bash
-sage-api --port 19175 --api-port 19176
-
-# Use with any OpenAI client
-OPENAI_API_BASE=http://localhost:19176/v1 python3 your_script.py
-```
-
-Endpoints:
-- `POST /v1/chat/completions` — Chat completions (streaming supported)
-- `POST /v1/embeddings` — Text embeddings
-- `GET /v1/sage/status` — Brain stats
-- `GET /v1/sage/brain` — NCA grid state
-- `GET /health` — Health check
-
-## Build from Source
+v0.7 has no release build yet, so build it from source (Rust stable):
 
 ```bash
 git clone https://github.com/Caryyon/sage.git
 cd sage
 cargo build --release
+cp target/release/sage-cli ~/.local/bin/sage     # or anywhere on your PATH
 
-# With CUDA support (for GPU inference)
-cargo build --release --features cuda
-
-# With local LLM (llama.cpp)
-cargo build --release --features local-llm
+sage learn ~/notes -r                    # learn a folder and its subfolders
+sage ask "Which port does staging use?"  # an answer with citations, or "I don't know"
+sage search "staging port"               # the matching passages, ranked
+sage status                              # what SAGE knows and how it answers
 ```
 
-## Project Status
+```text
+$ sage ask "Which port does Heron staging listen on?"
+Staging listens on port 7311 and deploys automatically from the main branch. [1]
 
-SAGE is in active development. The core RAG pipeline (HDC retrieval + LLM synthesis) is stable and working. The NCA grid is experimental research. See [docs/v0.6.0-the-actual-plan.md](docs/v0.6.0-the-actual-plan.md) for the roadmap.
+Sources:
+  [1] Heron Deployment Guide › Environments › Staging — /home/you/docs/heron-deploy-guide.md
 
-**Current version:** v0.6.2
+$ sage ask "What is the capital of Mongolia?"
+I haven't learned anything about that yet.
+```
+
+The first `learn` of a source build downloads the embedding model (BGE-small-en-v1.5,
+about 134 MB) once into the data directory. Release builds have it built in and work offline
+from the first run. `--lexical-only` on `search` and `ask` uses keyword search alone and
+needs no model at all.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `sage learn <paths…> [-r]` | Learn files and folders (`-r`: subfolders too). Reports each file: added, replaced, unchanged, skipped (unsupported, too large, or no text in it, like an empty file or a scanned PDF) or failed. `--important` marks what it learns. |
+| `sage ask "<question>"` | Answer from what SAGE learned, with citations, or say it doesn't know. `--no-llm` (quote the best sentence), `-k N` (passages to use), `--json`. |
+| `sage search "<query>"` | Ranked passages with source, heading and a snippet around your terms. `-n N`, `--json`, `--lexical-only`. |
+| `sage remember "<text>"` | Keep a note as a source of its own (`note:…`). |
+| `sage sources` | List everything SAGE has learned. |
+| `sage forget <source>` | Forget a file, a folder, a title or a note. |
+| `sage reindex [--embedder ID]` | Re-embed everything with another embedder, for example to move a v0.6 store to the default one. |
+| `sage status` | Data directory, knowledge store, embedder and answer engine. Never downloads anything. |
+| `sage mcp` | Serve SAGE's memory to MCP clients over stdio. Landing in this release: see [docs/mcp.md](docs/mcp.md). |
+| `sage chat` | Interactive chat in the terminal. |
+| `sage config [--path]` | Show the config file (or where it is). |
+| `sage version` | Version and the build features of this binary. |
+
+Commands kept from v0.6 (`node`, `export`, `import`, `dream`, `insights`, `feedback`,
+`prune`, `api`) work on the v0.6 NCA grid (`brain.bin`), not on the knowledge store above.
+They are experimental. `sage update` installs the latest release into `$SAGE_HOME/bin/sage`.
+
+## Answers: three ways to use an LLM (or not)
+
+SAGE is the memory; the reasoning comes from whatever LLM you already use. It never
+requires a model of its own.
+
+1. **No LLM.** `ask` quotes the sentence that answers the question, with its source, or
+   abstains. This is what you get when no LLM is configured or reachable, or with `--no-llm`.
+2. **Your own LLM** answers from the passages SAGE retrieves and cites them as `[n]`.
+   Configure it in `config.toml` in the data directory (`sage config --path` prints where):
+
+   ```toml
+   [llm]
+   # "none": never use an LLM. "ollama": an Ollama server. "openai-compatible": LM Studio,
+   # llama.cpp server, vLLM, Jan or a hosted API. Without an [llm] section ("auto"), SAGE uses
+   # a local Ollama if one is running with a chat model installed, and no LLM otherwise.
+   provider = "ollama"
+   model = "qwen2.5:7b"          # optional for Ollama: SAGE picks an installed chat model
+
+   # provider = "openai-compatible"
+   # base_url = "http://localhost:1234/v1"
+   # model = "qwen2.5-7b-instruct"
+   # api_key_env = "OPENAI_API_KEY"   # the NAME of the variable that holds the key
+
+   # temperature = 0.2    max_tokens = 400    timeout_secs = 120   (the defaults)
+   ```
+
+   If the LLM fails (not running, out of memory, too slow), `ask` stops with the error and
+   tells you how to answer without it: `--no-llm`, a smaller model, or `provider = "none"`.
+   It never quietly switches to something else. `sage status` shows which engine `ask` uses.
+3. **SAGE as the memory of another AI** (`sage mcp`, landing in this release). Claude,
+   Cursor or any MCP client calls SAGE's memory tools (search, learn, remember, sources,
+   forget) and does the reasoning itself. See [docs/mcp.md](docs/mcp.md).
+
+## Supported files
+
+| Format | Extensions | Notes |
+|---|---|---|
+| Markdown | `.md`, `.markdown` | Headings become the passage's heading path. |
+| Plain text | `.txt`, `.text` | Project Gutenberg books: title and author from the header, licence text removed, chapters as sections. |
+| HTML | `.html`, `.htm` | Visible text only; navigation, scripts and styles are dropped. |
+| PDF | `.pdf` | Needs a text layer: scanned PDFs are skipped (SAGE has no OCR). |
+
+Files over 50 MB, binary files, hidden folders, `target/` and `node_modules/` are skipped.
+Text that isn't UTF-8 is decoded when its encoding can be recognised.
+
+## Where your data lives
+
+Everything is in one directory: `$SAGE_HOME` if set, else `~/.sage`.
+
+| Path | What |
+|---|---|
+| `knowledge.bin` | The knowledge store: every passage, its source and heading, its vector. |
+| `knowledge.access.jsonl` | Which passages answers cited; folded into the store on the next write. |
+| `config.toml` | Settings, including `[llm]`. |
+| `models/` | Models downloaded by source builds (the embedder; nothing else unless you opt in). |
+| `hdc_store.bin` | A v0.6 store, if you had one: read in place, kept as a backup after the upgrade. |
+
+Writes are atomic (a temporary file, then a rename) and locked, so a crash or a second
+`sage` process can't leave a half-written store. A store SAGE can't read is reported as an
+error and never replaced. To start over, delete `knowledge.bin`; to remove everything,
+delete the directory.
+
+## Privacy
+
+- **Local by default.** Reading files, embedding, search and extractive answers all run on
+  your machine.
+- **Remote LLMs are your choice, and SAGE tells you.** When `[llm]` points at a server that
+  isn't on this machine (or at an Ollama cloud model), `ask` prints
+  `Note: passages from your knowledge are sent to <host> to generate answers.` Only the
+  question and the passages retrieved for it are sent, not the whole store.
+- **Keys stay out of files.** `api_key_env` names an environment variable; SAGE never
+  stores a key, and warns if it finds one in `config.toml`.
+- **No telemetry.** SAGE sends nothing about you or your files on its own. The network
+  requests it can make are: the one-time model download (source builds), the LLM you
+  configure (or a probe for a local Ollama on `localhost`), GitHub for update checks
+  (`sage update`, and the new-version notice in `sage chat`), the specialist downloads you
+  ask for, and `sage node`, below.
+- **`sage node` (v0.6, experimental)** joins a peer-to-peer network on your LAN (mDNS) or
+  through peers you configure, and listens on all interfaces: gossip on port 4001, and a
+  chat port (19175) that anyone who can reach it can talk to. Nodes exchange at most changes
+  to the v0.6 NCA grid, never your knowledge store or your files. The node's stats beacon
+  (node name and id, version, uptime, peer counts) is posted to whatssage.ai only if you
+  start it with `--beacon`.
+
+## Upgrading from v0.6
+
+- **Your knowledge carries over.** A v0.6 `hdc_store.bin` is read in place and never
+  modified. The first `learn`, `remember` or `forget` writes `knowledge.bin` and keeps
+  `hdc_store.bin` as a backup. `sage reindex` upgrades it straight away and moves it to the
+  default embedder, which searches better.
+- **`SAGE_HOME` is the data directory itself.** v0.6 kept data in `$SAGE_HOME/.sage`. SAGE
+  warns if it finds data there and prints the `mv` command; it never moves anything itself.
+- **No built-in LLM.** v0.6 downloaded SmolLM2-1.7B (about 1 GB, roughly 50 seconds per
+  answer on a CPU) on first use. v0.7 answers without an LLM or with yours. The old model is
+  still available in a build with `--features embedded-llm`.
+- **Claims withdrawn.** v0.6 advertised knowledge syncing between machines and "trained
+  specialists". Neither held up: the node never synced your documents, and the specialist
+  brains didn't answer reliably. v0.7 makes only claims the evaluation backs. Specialists are
+  being rebuilt as knowledge packs: ready-made knowledge stores answered like `ask`, with
+  citations and "I don't know".
+- `--fastembed` and `--chunk-size` are no longer needed: each store records its embedder, and
+  documents are split along their headings.
+
+## Evaluation
+
+SAGE's claims are measured. [`eval/`](eval/README.md) holds a development split (16
+fictional documents in Markdown, text, HTML and PDF; 82 questions: lookups, answers that only
+a heading identifies, paraphrases, exact IDs, disambiguation between similar documents,
+re-learning a changed document, and 15 questions the documents can't answer) and a harness
+that drives the real CLI in a sandbox. A second, sealed test split with different documents
+lives outside the repository; nothing is tuned on it. The harness reports retrieval hit@1 and
+hit@5, abstention accuracy, answer accuracy with citations, re-learning, latency, and a
+scaled run with 20 Project Gutenberg books loaded as distractors.
+
+> **v0.7 results: not published yet.** <!-- PLACEHOLDER: fill in from the sealed test run -->
+> The final numbers come from one run on the sealed test split at the v0.7 milestone. They
+> will be published here with the exact command used. Until then, no v0.7 accuracy figures
+> are claimed.
+
+For reference, the v0.6.3 baseline on the development split (from
+[eval/README.md](eval/README.md)): hit@1 0.468 and hit@5 0.726, but each hit was a whole
+document; it abstained on 33% of the unanswerable questions, and on none once the 20 books
+were loaded.
+
+## Builds
+
+| Build | Command | What's in it |
+|---|---|---|
+| Default | `cargo build --release` | The product. The embedder downloads on first use. |
+| Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder built into the binary: works offline on first run. This is what release archives contain. |
+| Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 answer model (candle; about 1 GB download on first use) and `sage model`. |
+| Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`). |
+
+`sage version` lists the features a binary was built with. Release archives are built for
+Linux x86_64 and macOS (Intel and Apple Silicon); other platforms build from source.
+
+## Research
+
+SAGE v0.6 was built around a neural cellular automaton (NCA) grid as its memory and language
+model. That code is still in the repository, but only in the research build: it stays out of
+the product until it beats the plain retriever on the evaluation.
+
+The next research track is the **Memory Cube**: a sparse 3D map of memories laid over the
+exact knowledge store, where position means meaning, so related memories sit next to each
+other. Its goals are connecting ideas across documents, summarising what SAGE knows about a
+topic, and staying accurate as the store grows. It joins the product only if it measurably
+beats plain retrieval on new evaluation categories without making the existing ones worse.
+The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Tests are hermetic: they never touch your real data
+directory, call Ollama or download models (`scripts/check-hermetic.sh` checks this).
 
 ## License
 

@@ -1,7 +1,11 @@
 //! Embedded LLM inference using candle + GGUF quantized models
 //!
-//! Runs SmolLM2-1.7B-Instruct (Q4_K_M) directly in-process.
-//! No external dependencies — fully self-contained.
+//! Runs SmolLM2-1.7B-Instruct (Q4_K_M) directly in-process. The model (~1 GB) and its
+//! tokenizer are downloaded from HuggingFace into `paths::hf_cache_dir()` on first use.
+//!
+//! Only in builds with `--features embedded-llm` (which `research` implies). The default
+//! build doesn't contain it: v0.7 retired SmolLM2 as the default answer engine (~1 GB
+//! download, ~50 s per answer on CPU); see docs/v0.7-learning-design.md.
 
 use candle_core::{Device, Tensor};
 use candle_transformers::generation::LogitsProcessor;

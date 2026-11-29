@@ -33,8 +33,47 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      # Releases bundle the default embedder (BGE-small, ONNX) into the binary, so `sage`
+      # works offline on first run. fetch-models.sh pins the files and checks their SHA-256,
+      # so a restored cache is verified before it is used.
+      - name: Cache bundled model files
+        uses: actions/cache@v4
+        with:
+          path: models/bge-small-en-v1.5
+          key: bundled-models-${{ hashFiles('scripts/fetch-models.sh') }}
+
+      - name: Fetch bundled model files
+        run: scripts/fetch-models.sh
+        shell: bash
+
+      # Only the `sage` CLI (sage-cli) uses the bundled embedder. The other binaries are built
+      # without the feature: sage-api links the embedder code too and would otherwise carry an
+      # unused copy of the model (~134 MB). sage-cli is built last, so its bundled build is
+      # the one in target/.
       - name: Build release
-        run: cargo build --release --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          cargo build --release --locked --target ${{ matrix.target }} \
+            --bin sage-node --bin sage-api --bin sage_chat --bin sage-template \
+            --bin sage-curriculum --bin sage-network-server
+          cargo build --release --locked --features bundled-models --target ${{ matrix.target }} --bin sage-cli
+
+      # The binary must say it bundles the model, and a fresh data dir must have the default
+      # embedder available offline (no download). Skipped where the runner can't execute
+      # the target (x86_64 macOS binaries on arm64 runners).
+      - name: Smoke test (bundled model, no download)
+        if: matrix.target != 'x86_64-apple-darwin'
+        shell: bash
+        run: |
+          bin=target/${{ matrix.target }}/release/sage-cli
+          version="$("$bin" version)"
+          echo "$version"
+          [[ "$version" == *bundled-models* ]]
+          home="$(mktemp -d)"
+          SAGE_HOME="$home" "$bin" status --json > "$RUNNER_TEMP/status.json"
+          cat "$RUNNER_TEMP/status.json"
+          python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["embedder"]; sys.exit(0 if e["available_offline"] else 1)' "$RUNNER_TEMP/status.json"
+          test ! -e "$home/models"
 
       - name: Upload updater binary
         run: |

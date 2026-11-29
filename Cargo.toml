@@ -1,8 +1,8 @@
 [package]
 name = "sage"
-version = "0.6.3"
+version = "0.7.0-dev"
 edition = "2021"
-description = "SAGE - Distributed Intelligence System with NCA-based knowledge propagation"
+description = "SAGE: a private learning memory. Learn your files, ask questions, get answers with citations, or hear that it doesn't know."
 default-run = "sage-cli"
 autobins = false
 
@@ -23,12 +23,15 @@ clap = { version = "4.5", features = ["derive", "env"] }
 dotenvy = "0.15"
 ctrlc = "3.4"
 
-# Candle ML framework for local inference (CUDA optional via `cuda` feature)
-candle-core = { version = "0.8" }
-candle-nn = { version = "0.8" }
-candle-transformers = { version = "0.8" }
+# Candle ML framework: the embedded SmolLM2 answer model and the research code
+# (feature `embedded-llm`, which `research` implies). Not in the default build.
+candle-core = { version = "0.8", optional = true }
+candle-nn = { version = "0.8", optional = true }
+candle-transformers = { version = "0.8", optional = true }
+tokenizers = { version = "0.20", optional = true }
+# HuggingFace Hub: the default embedder's model download (src/embed/fast.rs); with
+# `embedded-llm` also the SmolLM2 download.
 hf-hub = "0.4"
-tokenizers = "0.20"
 regex = "1.12.2"
 image = "0.25"
 
@@ -62,17 +65,24 @@ pdf-extract = "0.12"  # pure Rust; re-exports lopdf (PDF metadata, page access)
 sha2 = "0.10"
 
 [features]
-default = ["embedded-llm"]
-# NCA / reservoir / KAN research code and its binaries (off by default).
-# The default build is the product; see docs/v0.7-learning-design.md "Quarantine".
-research = []
+# The product: learn, search, ask (extractive, or with the LLM configured in [llm]), MCP.
+# No candle, no bundled LLM. See docs/v0.7-learning-design.md ("LLM-agnostic by design").
+default = []
+# NCA / reservoir / KAN research code and its binaries (off by default). The research code
+# uses candle (nca_lm_gpu, attractor_network) and tokenizers (bpe_tokenizer), so it pulls in
+# `embedded-llm`. See docs/v0.7-learning-design.md "Quarantine".
+research = ["embedded-llm"]
 # Compile the default embedder's model files into the binary (no download on first run).
 # On for releases. Needs the files in models/ first: scripts/fetch-models.sh (see models/README.md).
 bundled-models = []
-embedded-llm = []
+# The v0.6 in-process answer model: SmolLM2-1.7B (GGUF, ~1 GB download on first use) via
+# candle, tried by `inference::default_engine()` before Ollama; the candle BERT embedder for
+# `inference::embeddings`; and the `sage model` command. Off by default.
+embedded-llm = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:tokenizers"]
 ollama = []
 local-llm = ["llama_cpp"]
-cuda = ["llama_cpp/cuda", "candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]
+# GPU builds: CUDA for llama.cpp and (when `embedded-llm` or `research` is on) for candle.
+cuda = ["llama_cpp/cuda", "candle-core?/cuda", "candle-nn?/cuda", "candle-transformers?/cuda"]
 metal = ["llama_cpp/metal"]
 
 # ── Binaries ────────────────────────────────────────────────────────────────
