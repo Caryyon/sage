@@ -1834,7 +1834,7 @@ plainly. That prediction is P10.
 §12.3 asks for every amendment to be appended here, dated, and committed before the evaluation
 it affects. The S0 note (`eval/research/results/cube-S0.md`) lists them. A3, which registers new
 mechanisms after K0, has its own section (§18); A4, the readings its code needed, is §19. A5,
-registered after R3's dev results, is §20.
+registered after R3's dev results, is §20; the readings its code needed are §20.9.
 
 ### A1 (2026-11-30, before any S0 number): how the S0 oracle reads the open points
 
@@ -3038,3 +3038,114 @@ Everything else in §18–§19 is unchanged.
    the first A5 number; a reading can't change a registered parameter or rule.
 3. The dev runs, in §20.5's order, and the note `cube-A5.md`.
 4. Only after a pass: latency, scale, the freeze, and the sealed test once.
+
+### 20.9 Readings note (2026-11-30, with the A5 code, before any A5 number)
+
+§20.8 asks for every reading the A5 code needs that §20 doesn't give to be appended here before the
+first A5 number. These are those readings. None changes a parameter or rule registered in §18–§20,
+and none was chosen after seeing an A5 number: none exists. No dev pair was read or scored to make
+them. The code is `src/cube/` (`correct.rs`, `recall.rs`, `dream.rs`, `index.rs`, `format.rs`),
+`src/app/cube.rs` and `src/bin/sage_cube_cli.rs` (`--features cube`).
+
+**A3's flags stay A3.** Without `--cube-corr a5` and with the gates `registered` and `tight`, the
+code paths are A3's: detector v1 is A3's scanner, frame rule and slot rule unchanged; the gate
+judges the same keys, takes b* and checks GB4, GB5 and the slot as before; `cube.index.bin` and
+`cube.bin` are written in A3's format (below), byte for byte; `params_hash` is A3's
+(`2899586ac98f19ad`, pinned by a test). Bridge construction never uses detector v2: §18.5's sentence
+score (A4.19) keeps A3's value tokens, so `BRDG`, `BKEM`, `BKLX` and `BGRP` don't depend on
+`--cube-corr` (rule 1(b)).
+
+**Corrections, detector v2 (§20.3).**
+
+1. *Thousands separators* are read under detector v2 only. A digit group of 1 to 3 digits followed,
+   with only a comma between, by groups of exactly 3 digits is one number; the last group may carry
+   a decimal part ("£1,320.50" is £1320.50). A comma followed by a space, a later group of another
+   length, or a first group of 4 or more digits ends the number.
+2. *Date ranges* (detector v2): "d1 SEP d2 month [year]" and "d1 month1 SEP d2 month2 [year]", where
+   SEP is the word "to", or "-" or "–" (with or without spaces), and a "d1-d2" token (the tokenizer
+   keeps "16-18" as one token); days take A4.9's syntax (1–31, optional st/nd/rd/th); the separator
+   between a day and its month is A4.9's (spaces or a comma). Ranges are tried before single dates.
+   Month-first ranges ("February 9 to 11") and a token such as "Feb-18" are not ranges.
+3. *Weekday*: the seven full names and their plurals ("Thursdays"), any case; abbreviations ("Thu")
+   are not weekdays. *Number*: digits with at most one decimal point after the thousands commas are
+   removed; a dotted number with two or more dots stays a version (x.y.z, A4.9). An all-digit token in
+   an identifier-number position (A4.10, computed on the same tokens) is never a number value.
+4. *Value sentences* follow the detector: under v2 a value sentence is one with 1 to 3 of V1's value
+   tokens (or a name), and the online check's concept route (A4.14, unchanged) takes the concepts of
+   those sentences.
+5. *V2(c), subject terms.* A sentence's subject terms are: the index terms of its chunk's title (the
+   source's title, as `embed_text_for` uses it) and of every heading of its heading path, with cue
+   spans blanked; and the sentence's index terms with its (non-name) value tokens and cue spans
+   blanked, minus the index terms of the pair's name values (as A4.12 removes them from F; title and
+   heading terms are not reduced). Every term is light-stemmed after that removal. A shared concept
+   (A4.11: any occurrence in both sentences) satisfies (c) by itself. A *cue span* is every
+   occurrence of every cue of A2's list, case-insensitive, with no letter or digit on either side,
+   and any whitespace between a cue's words.
+6. *V2(d), the cosine.* The sentence is its `split_sentences` byte span. Passages are embedded with
+   the store's embedder on the document side and L2-normalised; τ is inclusive (cos ≥ 0.75). "One
+   check" is one online check (one `learn`, `remember` or `forget --cube`, or one reconciliation) or
+   one D9 pass. Within it, every chunk pair's sentence pairs that pass (a)–(c) are collected first
+   (online: new chunks by id, then candidates by id; D9: row pairs in order); the passages they need
+   are embedded once each, in first-use order, in batches of 32; then each chunk pair's record is its
+   first sentence pair in sentence order with cos ≥ τ. Passages of later sentence pairs are embedded
+   even when an earlier pair of the same chunk pair passes.
+7. *V3, the cue.* It is looked for in the conflicting sentence, then the newer chunk's title, then
+   each heading of its heading path; the record keeps the first cue found (A2's list order, as A3's
+   `find_cue`) and `cue_pos` `sentence`, `title` or `heading`. A cue only elsewhere in the newer chunk
+   is recorded with `cue_pos` `chunk` and gives `Suspect` (reported for diagnosis: A3 would have
+   confirmed it). Equal `learned_at` (D9 only) gives `Suspect` whatever the cue.
+8. *Which detector runs.* `learn --cube` and `remember --cube` run the one `--cube-corr` names (`a3`,
+   the default, or `a5`); `forget --cube` and a query-time reconciliation run the one recorded in
+   `cube.index.bin` (v1 without a file). Records already in `SUPP` are kept when a later check uses
+   the other detector; each record carries its detector.
+9. *Files.* Format version 2 differs from A3's version 1 only in the supersession records: `SUPP` and
+   `CONT` add `detector`, `cosine` and `cue_pos`, and a `CDET` section records the writer's detector.
+   A file is written as version 2 when its writer runs detector v2 or holds a detector-v2 record, and
+   as A3's version 1 otherwise. Version-1 files are read as A3's records (detector 1). The A3 build
+   rejects a version-2 file ("upgrade SAGE"). The value types weekday and number are numbered after
+   A3's in the record encoding, so A3's records encode as before.
+10. *The dream* takes `--cube-corr a3|a5` for D9 (with or without `--no-bridges`). Its digest adds
+    `corrections.detector` and `corrections.sentences_embedded`; D9's sentence embedding is timed
+    under `timings_ms.corrections`, and `--budget-secs` still bounds only the bridge keys' embedding
+    (A4.28): D9's passages are always embedded in full.
+11. *Reporting.* `sage cube review [--json] [--text]` (§10.2's `cube review`, read-only, without
+    `--accept`/`--reject`) lists every record of `SUPP` and `CONT`: status, origin, detector, type,
+    both chunk ids and sources, the sentence spans (and, with `--text`, the sentences), the concept,
+    the cue, `cue_pos`, the cosine and whether both chunks are live. It takes no lock and writes
+    nothing. This is how §20.3's "every record" is reported. A `--cube` search's `cube` object adds
+    `detector` (the one recorded in `cube.index.bin`).
+
+**The bridge gate GB5′ (§20.2).**
+
+12. The judged keys are ordered by a stable sort on decreasing r, so equal r keeps the fused order
+    and the first key is A3's b*. `cube.bridge.key` and `r_star` stay b*'s, `l_max` stays A3's.
+13. Each key's placement starts from a copy of the current list (after corrections in
+    `bridge-corr`); a key that fails leaves the list unchanged for the next. The seeds S are computed
+    once per query from the current list, when a slot is first needed (the fast layer is loaded at
+    most once). A key that needs two slots and finds only one fails with `no_slot`, and its partial
+    removal is reported but not applied.
+14. ℓ_ref is the highest logit among the hits the key's placement removes; −∞ when it removes none;
+    a removed hit without a logit counts as +∞. The test is r_b ≥ ℓ_ref + δ_B, so a key that only
+    fills free places passes on GB4 alone.
+15. `cube.bridge.tried` lists every key considered, in r order, including the first one below the
+    floor (`below_floor`, which ends the trial): its key id, r, the removed hits (rank at removal, which
+    is the rank in the current list, chunk id, logit), ℓ_ref (a number, or "-inf" / "+inf"), and the
+    reason (`inserted`, `below_margin`, `no_slot`, `below_floor`). `key_rank` is the inserted key's
+    1-based place in the r order (null when nothing is inserted); `inserted_key` and `l_ref` are added
+    when a key is inserted. When nothing is inserted, `cube.associations` lists the keys that passed
+    GB4 but had no slot (A3 listed b* on `no_slot`).
+16. `params_hash`: A3's string for an A3 gate with detector v1; otherwise A3's string followed by the
+    A5 parameters (the gate's name, GB5′'s reference, fallback and order, the detector, V1's types,
+    the thousands and range readings, τ, the 48-token cut, the batch of 32, the stemmer and the cue
+    positions). The dream and `cube.index.bin` record the hash of the registered gate with their
+    detector (the dream doesn't depend on the gate); a search records the hash of its gate with the
+    detector recorded in `cube.index.bin`.
+
+**Runs.** On v0.7 dev (`eval/run_eval.py`): CORR5 is `--learn-arg=--cube --learn-arg=--cube-corr
+--learn-arg=a5` with `--search-arg=--cube --search-arg=--cube-arm --search-arg=corr`; BRIDGE5 is
+`--dream` with `--search-arg=--cube --search-arg=--cube-arm --search-arg=bridge --search-arg=--cube-gate
+--search-arg=a5`; BRIDGE5+CORR5 is CORR5's learn flags, `--dream --dream-arg=--cube-corr
+--dream-arg=a5` and the search flags of `bridge-corr` with `a5`; NULL5 is `--dream
+--dream-arg=--no-bridges` with BRIDGE5's search flags; the tightened arms replace `a5` by `a5-tight`
+in `--cube-gate`. On research dev the arms are `eval/research/cube-variants-a5.json`.
+
