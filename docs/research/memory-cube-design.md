@@ -1,0 +1,1828 @@
+# The Memory Cube: synthesised design
+
+Status: research design for branch `research/memory-cube` (on v0.7, PR #65). No cube code
+exists yet. This is the design the research track builds. It replaces the three candidate
+designs, which are kept unchanged as appendices:
+
+- Appendix A: [`cube-design-engineering.md`](cube-design-engineering.md), the base of this design;
+- Appendix B: [`cube-design-neuro.md`](cube-design-neuro.md);
+- Appendix C: [`cube-design-dynamics.md`](cube-design-dynamics.md);
+- Appendix D (§16): a summary of the two independent reviews that chose the synthesis.
+
+Where this document and an appendix disagree, this document wins. The brief is
+[`docs/v0.7-learning-design.md`](../v0.7-learning-design.md), "North star" and "Research track:
+the Memory Cube", including the decisions on affect signals and on the success bar. The
+yardstick is [`eval/research/README.md`](../../eval/research/README.md).
+
+Numbers marked *measured* come from a run that exists, with its file named. Everything else is
+an estimate and is marked as one.
+
+---
+
+## 0. Summary
+
+- **Base and grafts.** The spine is Appendix A (engineering): cheap, staged, kill criteria, the
+  product retriever untouched. Grafted onto it:
+  - from Appendix B (neuro): concept cells that include name components, the bridged
+    cross-encoder as the hop-2 judge, overlapping replay with tiered verification, ACT-R use
+    importance, the affect roles, the episode log, the rival baselines and the invariants;
+  - from Appendix C (dynamics): the discipline for the map (measured placement with random and
+    hash controls, document centring γ = 0.5, conductance gating, basins, Morton levels, the
+    halo), the residual query, and the proof that priors are bounded tiebreakers.
+- **Two layers, two files.**
+  - The *fast layer* (`cube.index.bin`) is a concept index: which chunks mention which names,
+    identifiers and phrases. It is updated when you learn, so a new memory can be associated
+    with old ones at once, with no dream ("learn instantly").
+  - The *slow layer* (`cube.bin`) holds what only dreaming makes: verified links and aliases,
+    topic sheets, contradiction flags, use and affect, and the 3D map.
+  - Both hold pointers (chunk ids, byte ranges), never copies of text. `knowledge.bin` stays
+    the only source of truth, and no cube code writes it.
+- **Recall** (`--cube`):
+  1. The v0.7 retriever runs unchanged.
+  2. If its confidence is `none`, the cube adds nothing, so abstention can't change.
+  3. Seeds are the top-3 hits with relevance `low` or better.
+  4. Candidates are the other chunks that share a bridge concept with a seed (plus verified
+     links after a dream). A cheap prefilter keeps 2.
+  5. The cross-encoder judges each as a second hop, with the question plus the seed's bridging
+     sentence as its query.
+  6. At most one association enters the top k. It replaces the lowest-ranked hit whose source
+     already appears higher, and only when that hit is not protected and the judge clears a
+     relative gate.
+  7. Confidence is copied from plain retrieval, never recomputed.
+- **Corrections win** through an online check at `learn`/`remember`: a newer note or file with
+  a correction cue that conflicts with an older fact in exactly one value slot supersedes it.
+  This component can graduate independently of the association bar.
+- **Topic questions** ("what do you know about X?") get a topic sheet: cited sentences about X
+  from several sources. Up to 3 of its sentences that aren't already shown are appended to the
+  lowest-ranked redundant hit. The step is purely additive (nothing shown is removed), and an
+  equal-budget control measures whether the sheet beats "just retrieve more".
+- **Dreaming** (`sage dream`) runs these steps:
+  1. replay, prioritised and interleaved;
+  2. link proposal and verification against the store, including alias discovery;
+  3. co-use learning;
+  4. entity and region sheets;
+  5. contradictions and staleness;
+  6. decay of derived state only;
+  7. map update;
+  8. a digest ("while you were away I connected X and Y").
+
+  Dreams are deterministic for a given count budget and seed.
+- **The 3D map** is a self-organising map, measured against random, hash and 2D placement. It
+  serves as:
+  - the IVF codebook for the kNN graph;
+  - the strata for interleaved replay;
+  - the units for region sheets;
+  - the affect halo that gives newcomers a replay prior;
+  - the visualisation.
+
+  It enters recall only as ablation arms.
+- **The bar** (exact text in §12.1): at least **3 more association questions net of 26**
+  (+10 points) on dev and again on the sealed test; no category of the research eval loses a
+  question net; the v0.7 eval within 1 point; `search_n5_reported` p50 delta < 100 ms.
+- **Honest expectations, registered now** (§12.8):
+  - the fast path alone can probably clear dev: about 55% chance, and about 40% to also clear
+    the sealed test;
+  - dreaming adds 0–2 association questions, so "dreaming makes it measurably smarter" will
+    probably *not* be shown on association with n = 26; topic sheets and corrections are its
+    likelier channels;
+  - the map most likely adds nothing to recall.
+- **Order of work:**
+  - S0: oracle, then kill if fewer than 6 actionable questions pass;
+  - S1: the fast path;
+  - S2: dream links;
+  - S3: topic sheets and corrections;
+  - S4: map and affect;
+  - S5: scale, then the sealed test once.
+
+---
+
+## 1. Evidence that shaped the synthesis
+
+### 1.1 The yardstick that exists
+
+`eval/research/` has a dev split in the repo and a sealed test split in
+`~/sage-eval-sealed/research-test/`, each with 91 questions:
+
+| category | n |
+|---|---|
+| association | 26 |
+| topic-summary | 12 |
+| correction | 10 |
+| salience | 10 |
+| one-shot | 8 |
+| direct (control) | 10 |
+| unanswerable | 15 |
+
+The dev store has 63 sources and 178 chunks (*measured*). All three appendices assumed 60–80
+association questions. With 26, one question is 3.8 points, so **+10 points means 3 more
+questions answered across both hops, net**. Every piece of power arithmetic in the appendices
+(n = 60/80) is void.
+
+### 1.2 Plain v0.7 on research dev (*measured*)
+
+Source: `eval/research/results/dev-20261130-065844.json`, bundled-reranker build
+(`sage 0.7.0-dev`), K = 5 unless noted.
+
+| metric | value |
+|---|---|
+| association `all_hops_hit@5` | **0.115 (3/26)**, CI [0.00, 0.23]; @10 0.192 |
+| association `anchor_hit@5` / `target_hit@10` | 0.885 / 0.231 |
+| direct (the target hop asked by name) `hit@1` | 1.000 |
+| topic-summary `fact_coverage@5` | 0.806 (@10 0.946) |
+| correction `win@5` | 0.5 (5/10) |
+| salience `important_first@5` | 0.3 (3/10) |
+| one-shot `hit@5` / `hit@1` | 1.000 / 0.875 |
+| unanswerable `abstain_acc` | 0.533 (near-miss 0.4, out-of-domain 0.8) |
+| answerable `false_abstention` | 0.118 (association: 0.308) |
+| `search_n5_reported` p50 / p95 (in process) | 356 / 567 ms, on a shared machine under heavy load (v0.7 tuning measured 111 ms p50) |
+
+The targets can be found when they are named (direct hit@1 = 1.0), and anchors are found
+(23/26). **Association is the only missing piece, and the headroom is large.**
+
+### 1.3 Confidence is structurally low on bridge questions
+
+Overall confidence is the maximum per-hit relevance (`src/knowledge/retrieve.rs`, the
+`confidence` line after the hits are built). On the 26 association questions it is
+**medium 3, low 15, none 8** (*measured*). The cross-encoder scores whether a passage *answers*
+the question, and the anchor of a bridge question doesn't. So it scores Low or None even at
+rank 1.
+
+Consequences:
+
+- Any design that seeds only from confident hits can act on at most 3 questions. That covers
+  Appendix A's `logit ≥ 0`, Appendix C's `≥ Medium`, and in practice Appendix B's
+  σ(seed)·σ(r_b) ≥ τ_b product.
+- Seeds must be chosen for being *anchors*, not answers.
+
+### 1.4 Reach: which dev questions any bar-eligible cube can act on
+
+Funnel:
+
+- 26 questions.
+- Minus 8 with confidence `none`, where the cube adds nothing. Seven of those have the anchor
+  at rank 1.
+- Minus 3 that already pass: a15, a17, a24.
+- Minus 3 whose anchor is not in the top 3: a04 at 6, a22 absent, a25 at 4.
+- That leaves **12 actionable**, of which a18's anchor is below `low` (logit −1.73 < −1.6),
+  so **11** have a seed.
+
+| id | bridge (dir.) | conf. | anchor rank | anchor σ (logit) | literal or name-component bridge? |
+|---|---|---|---|---|---|
+| a07 | same-name | medium | 1 | 0.785 (+1.30) | yes: "Pemberton Cells" (target already at rank 9) |
+| a11 | same-name (reverse) | medium | 1 | 0.649 (+0.61) | yes: "Oona" → "Oona Haverkamp" (component) |
+| a16 | partial | medium | 1 | 0.576 (+0.31) | no: "the eleven schools" (a description) |
+| a20 | same-name | low | 1 | 0.434 (−0.27) | yes: "Teodor Malik" |
+| a26 | same-name | low | 1 | 0.359 (−0.58) | yes: "Tallinn office" |
+| a12 | partial | low | 1 | 0.310 (−0.80) | yes: "Hallgarth" (component) |
+| a23 | same-name | low | 1 | 0.297 (−0.86) | yes: "Hugo Brannigan" → "Hugo" (component) |
+| a14 | same-name | low | 1 | 0.288 (−0.90) | yes: "Galena" |
+| a13 | role | low | 1 | 0.256 (−1.07) | no: "our QA lead" / "head of quality" |
+| a01 | alias | low | 2 | 0.222 (−1.26) | no, until a dream verifies "Teo" ↔ "Teodor Malik" |
+| a19 | same-name | low | 1 | 0.198 (−1.40) | yes: "Northmere Schools Trust" |
+
+Eight of the 11 can be bridged by a concept index that knows name components. The other three
+need alias discovery, a description match or an LLM. So the fast path must convert **3 of
+about 8**, with no collateral loss, on dev and then again on test.
+
+First-name bridges are common: Oona and Hugo here, and, out of reach today, Bettina, Priya,
+Mei-Lin and Bram (confidence `none`) and Ingrid (anchor at rank 4). They are why Appendix A's
+refusal to bridge through first names is dropped. Shared first
+names (Maria Okafor / Maria Lindqvist in the v0.7 dev world) stay blocked by the AMBIGUOUS flag
+(§5.1).
+
+The lexical residual is designed out. The split's validator ensures no question shares a
+distinctive term with its target source (0.50 shared content terms per question). So choosing
+*which* posting of the bridge concept is the target needs a semantic hop-2 judge. That is why
+the bridged cross-encoder is grafted in (§6.5).
+
+### 1.5 Slot exposure (*measured* on the same run)
+
+- **Association questions that already pass** have targets at rank 5 (a15) and rank 4 (a17,
+  a24), and an anchor at rank 4 (a15). All of these are *unique-source* hits.
+- **Topic-summary.** Rank 5 is a redundant-source hit (its source appears higher) in 9 of 12
+  questions. Key facts sit at rank 4 (6 facts, 1 of them on a redundant hit) and rank 5
+  (3 facts, 2 on redundant hits).
+- **One-shot and direct**: no gold at rank 4 or 5.
+- **Correction**: the stale span sits on a redundant hit in c02 and c06. Dropping it can only
+  help.
+- **v0.7 dev** (reported by review 2): the dev-031 paraphrase gold is at rank 4 on a redundant
+  hit, and rank 5 is also redundant.
+- **Every one of the 11 actionable questions** has a redundant-source hit available: the
+  lowest is at rank 5 for 9 of them, rank 4 for a26 and rank 2 for a07.
+
+So the safe single-slot policy is to **drop the lowest-ranked unprotected redundant-source hit
+and append the association at rank k** (Appendix A's P2, refined). Appendix A's default P1
+("replace rank 5 if its logit < 0") would cost a15, because every logit is negative in a
+low-confidence result. Any two-slot policy would endanger dev-031, a17 and a24. Topic
+questions never receive an association (§6.3).
+
+### 1.6 Latency under load
+
+The jina reranker scores 10 full-length pairs in parallel in 232 ms median / 359 ms p95, and in
+sequence in 372 ms (`eval/results/tuning-v0.7.md`, at load average 10–25). The baseline
+in-process search is already 356 ms p50 on this shared machine.
+
+The cube therefore:
+
+- calls the reranker for at most **2 short pairs**, and only after every cheap condition of the
+  gate holds;
+- keeps a no-reranker arm as the latency fallback (§6.5);
+- runs variant and baseline back to back with the load average recorded (§12.6).
+
+### 1.7 Corrections have headroom too
+
+Correction `win@5` is 5/10 (*measured*). Each of the five losses (c01, c03, c05, c07, c09) is a
+later file or note that should supersede an older fact.
+
+- Four carry a correction cue that the cue lists in Appendices A–C would catch: "is now",
+  "will now start", "has changed to", "now departs".
+- The fifth, the Obsidian change notice (`later/obsidian-console-port.txt`), carries only
+  "CHANGE NOTICE" and an unrelated "no longer". So it tests whether the frame match, not the
+  cue alone, carries the decision.
+
+---
+
+## 2. The chosen architecture
+
+```
+                         knowledge.bin (truth; never written by cube code)
+learn/remember ──▶  chunks, embeddings, MemoryMeta  ◀──ids───────────────────────────────┐
+     │ --cube                     │                                                        │
+     ▼                            │ read-only snapshot                                     │
+cube.index.bin (fast layer) ◀─────┤                          cube.bin (slow layer, dream-only writer)
+ concepts, postings, components,  │                          links + aliases, topic sheets, conflicts,
+ online supersessions             │                          use/affect, map (SOM, cells, basins, halo), kNN
+     │                            ▼                                                        ▲
+     │      question ─▶ Retriever (v0.7, unchanged) ─▶ hits + logits + confidence          │
+     │                            │                                                        │
+     └──────────────▶  cube::recall: corrections → seeds → G2 → candidates → prefilter ────┘
+                                  → bridged judge → gate → one slot │ topic mode
+                                  ▼
+                       hits (+via), associations, superseded, topic   (confidence = plain)
+
+sage dream: reconcile → map → affect/use → replay → propose → verify → episodes
+            → sheets → contradictions/staleness → decay → save cube.bin → digest
+```
+
+### 2.1 What comes from where
+
+| component | taken from | changed here |
+|---|---|---|
+| Query-time concept index, reconciled at load; new chunks bridge at once | A §5.1–5.2 | concepts include name components with an AMBIGUOUS flag (B §7.1); persisted by `learn/remember --cube`; incremental update proven equal to a rebuild (I11) |
+| Seeds | reviews | top-3 hits with relevance ≥ `low`; no σ(seed) multiplier; off when confidence is `none` |
+| Unexplained-query guard G2 | A §6.2–6.3 | unchanged |
+| Hop-2 prefilter | C §6.3 (residual query f3), A (IDF) | one of three listed scorers, chosen in S0 and then frozen |
+| Hop-2 judge | B §8.1 (bridged cross-encoder) | at most 2 pairs; *relative* gate (review 2); cheap no-reranker arm |
+| Slot policy | A §6.4 (P2) | lowest *unprotected* redundant-source hit; bridge partners protected |
+| Confidence never recomputed; abstention unchanged | A, B, C | – |
+| Online supersession | B §9.6 (fast path at `remember`), A §7.5 (note check at reconcile) | covers cue-bearing files as well as notes; can be switched off; can graduate alone |
+| Prior as a provable tiebreaker | C §8.4 | its own arm only |
+| Topic sheets | A §7.4 (entity hubs), B §9.4 (pointer summaries), C §6.6 (sheets enter hits) | additive continuation of one redundant hit; online sheet before any dream; equal-budget control |
+| Replay | B §9.2 (prioritised and interleaved) | count budgets; SLIMM congruence dropped (unvalidated constants) |
+| Link verification | A §7.3 (V1–V5), B §7.3 (tiers, Lesk) | fixed rules, no fitted tier-0 model; a labelled audit instead of a training set |
+| Alias discovery | A §5.2, B §7.1 | dream-only, rule-proposed and verified; first names allowed if unambiguous |
+| Co-use links | B §9.5 (episode log) | – |
+| Contradictions | A §7.5 (one differing slot, heading context), B §9.6 (frame/value split) | combined |
+| Staleness | A §7.5 (stat + hash) | – |
+| Decay | B §5.3, §7.4 (ACT-R; w = max(v, s), so verified links never decay) | one use-importance; no separate strength field |
+| Map | C §4–5 (SOM, γ = 0.5, conductance, basins, Morton levels, halo), A §5.3 (IVF codebook) | off the recall path except as ablation arms |
+| Affect | B §5 roles, C §8 gate and prior | tone gate ρ ≥ 0.5 (valence) and ≥ 0.4 (arousal) |
+| File format | A §9 (sectioned, per-section checksums, lazy load) | two files with one writer each |
+| Rival baselines | B (A0+, online bridging), A (PRF), C (kNN graph, placement controls) | all run with the same judge, gate and slot |
+
+### 2.2 What was rejected, and why
+
+| rejected | from | reason |
+|---|---|---|
+| Absolute gate p2 = σ(logit_seed)·σ(r_b) ≥ τ_b over the grid {0.4…0.7} | B | blocks almost every low-confidence anchor; the factorisation doesn't hold for this reranker on bridge questions (§1.3) |
+| Seeds need logit ≥ 0 / relevance ≥ Medium | A, C | reach ≤ 3 of 26 (§1.3) |
+| Link evidence needs df ≤ max(3, 0.002·N) | C | rejects about half of the dev bridges (df 3–5 for "Teodor Malik", "Hallgarth", "Hugo", …) |
+| A 7-weight logistic recall scorer fitted on the dev multi-hop questions | C | about 20 positives; overfitting |
+| Up to 2 insertions into any non-Medium slot | C | every slot of a low-confidence result is exposed, including the anchor |
+| P1 (replace rank 5 if its logit < 0) | A | costs a15 (§1.5) |
+| Never bridge through first names | A | loses component bridges (Oona, Hugo, Hallgarth) |
+| Two displaceable slots (ranks 4–5) | B | dev-031, a17, a24 (§1.5) |
+| Links exist only after a dream | B | contradicts "learn instantly", and makes the dream delta an artefact of deferring work |
+| `--cube` without `cube.bin` is an error | A | breaks the harness's `--dream` "before" phase (§10.4); without a dream the cube now runs as the fast layer only |
+| Fitted tier-0 verifier needing 400 labelled pairs and 300 twice-rated affect sentences before anything runs | B | heavy prerequisites; links get a fixed rule plus a 200-pair audit; affect labels are needed only at S4 |
+| The activation wave as the default recall arm | C | its own pilot puts 7% of bridge partners among the 10 nearest; it stays an ablation |
+| `sage feedback` for answer ratings | B, C | the name is taken by the v0.6 router (`src/bin/sage.rs`, `Commands::Feedback`); use `sage rate` |
+
+---
+
+## 3. Invariants (each one a hermetic test)
+
+- **I1.** `sage dream` leaves `knowledge.bin` byte-identical and never takes the store's write
+  lock. No cube code writes `knowledge.bin`. Derived affect is never written to `MemoryMeta`.
+- **I2.** Without `--cube`, output is byte-identical to the same build's v0.7 path. With the
+  harness, `--dream` without `--cube` gives deltas of exactly 0.
+- **I3.** With `--cube`, `RetrievalResult.confidence` equals the plain confidence, in every arm
+  except the exploratory `--cube-bridged-confidence`.
+- **I4.** With `--cube` and plain confidence `none`, hits equal plain hits, in every
+  bar-eligible arm.
+- **I5.** With `--cube`, hits 1..k equal plain hits 1..k in plain order except for:
+  - (a) a confirmed supersession placing the new chunk directly above the old one;
+  - (b) one redundant-source hit removed, with the later hits moving up one rank and the
+    association appended at rank k;
+  - (c) adjacent swaps in the `--cube-priors` arm only.
+
+  There is at most one association per result.
+- **I6.** Every hit, span, link and sheet sentence resolves to a live chunk id at query time.
+  All text shown is read from the store at that moment, except an optional LLM-polished sheet
+  in `cube.topic`, which is labelled, verified and invalidated with its sources.
+- **I7.** A removed or superseded chunk is never surfaced as an association or sheet sentence,
+  and never seeds. As a plain hit it carries `superseded_by`.
+- **I8.** Dreams with count budgets are deterministic for a given (store, cube, seed), so
+  `--dream-null` deltas are 0, and two dreams from the same state write identical `cube.bin`
+  files.
+- **I9.** An unreadable or foreign cube file is an error with a hint, never silently empty. A
+  missing `cube.bin` is the defined "no dream yet" state (`dreams: 0`), not an error.
+- **I10.** Deleting `cube.bin` and `cube.index.bin` loses derived state only. Plain commands
+  never open either file.
+- **I11.** The fast layer after any sequence of `learn`, `remember`, `forget` and `reindex`
+  equals the fast layer rebuilt from scratch (`sage cube index --check`; the dream checks it
+  too).
+- **I12.** Caps bound query work: a synthetic hub concept with df 10,000 costs the same as one
+  with df 64.
+- **I13.** Salience pairs, staging/production values and templated version lines are not
+  supersessions; "the gateway port changed to 9443" is.
+
+---
+
+## 4. Data structures and file format
+
+The cube refers to memories by **chunk id** (`StoredChunk::id`, a `u64` that is never reused),
+never by store row: rows move when sources are removed. A chunk's text never changes under
+the same id (a changed file gets new ids), so a pointer `(chunk_id, byte range)` is valid
+exactly when the id exists. At load, each layer builds `node → row` with `store.row_of`
+(`u32::MAX` marks a tombstone).
+
+### 4.1 Common container
+
+Both files use one container, following `knowledge.bin`'s rules: lengths checked against the
+file size before allocating, checksums, atomic save (temp file, fsync, rename, directory
+fsync), and helpers shared through a new `knowledge::fileio` module (a refactor of `store.rs`
+that doesn't change behaviour).
+
+```text
+offset  size     field
+0       6        magic  b"SAGECI" (cube.index.bin) | b"SAGECB" (cube.bin)
+6       4        format_version u32 LE (= 1)
+10      8        header_len u64 LE
+18      …        bincode(Header)                      [bincode DefaultOptions, as the store]
+…       4        n_sections u32
+…       n·32     directory: { tag [u8;4], offset u64, len u64, checksum u64, pad u32 }
+…       …        sections: flat little-endian arrays; strings as arena + u32 offsets
+…       8        file checksum u64 over every preceding byte (the store's `Checksum`)
+```
+
+- **Section checksums.** Each section has its own checksum, so a query reads only the sections
+  it needs (seeking through the directory) and verifies everything it reads. The full-file
+  checksum is verified by `sage cube status` and by the dream.
+- **Compatibility.** Unknown tags are skipped (forward compatibility). A newer
+  `format_version` is an error ("upgrade SAGE").
+- **Binding.** Both headers bind the file to its store and fast layer:
+
+  ```rust
+  struct Binding {
+      store_created_at: u64,       // StoreHeader::created_at; differs → ForeignStore error
+      embedder_id: String, dim: u32,
+      store_next_id_seen: u64,     // ids ≥ this are new since the file was written
+      id_digest: u64,              // xor-fold of splitmix64(id) over the covered chunks
+      n_chunks: u64,
+  }
+  ```
+
+  After a `reindex` (new embedder, same ids, same text), the fast layer stays valid, while the
+  map, kNN graph and affect directions in `cube.bin` are rebuilt by the next dream. Until then,
+  `--cube` uses links, aliases and sheets and says so once.
+
+### 4.2 `cube.index.bin`, the fast layer
+
+There is one writer at a time: `learn --cube`, `remember --cube`, `forget --cube` and
+`sage cube index` write it while holding the **store's** write lock, which they hold anyway.
+So the index can never race the store it describes. The dream only reads and checks it.
+
+```rust
+struct IndexHeader { binding: Binding, extractor_version: u32, params_hash: u64, n_live: u64 }
+```
+
+| tag | layout | at 100k (est.) |
+|---|---|---|
+| `NODE` | `chunk_id u64, flags u16 (NOTE, HAS_CUE, TOMBSTONE), n_occ u16, pad u32`, sorted by id | 1.6 MB |
+| `CONC` | `{str_off u32, str_len u16, kind u8 (Phrase, Name, Identifier, Acronym, Number), flags u8 (STOP, HUB, AMBIGUOUS, GENERIC), df u32, sdf u32}` + UTF-8 arena sorted by normalised form (binary search) | ≈ 4.5 MB (150k concepts) |
+| `CPOS` | concept → node CSR: `offsets u32[M+1]`, `{node u32 (high bit: title/heading only), standalone u8}` | ≈ 3.8 MB (800k postings) |
+| `COMP` | phrase → components and component → phrases CSR (for first names and partial names) | ≈ 0.5 MB |
+| `CASE` | lower-cased word → `{cap_mid u32, lower u32}` (case statistics) | ≈ 3 MB |
+| `SINI` | word → nodes where it occurs capitalised only at sentence start (for exact incremental re-extraction) | ≈ 1 MB |
+| `SUPP` | online supersessions: `{old u64, new u64, concept u32, key u64, old_span (u32,u16), new_span (u32,u16), cue u8, status u8 (Confirmed \| Suspect)}` | < 0.1 MB |
+
+At query time every section except `CASE` and `SINI` is loaded (about 10 MB at 100k). The
+node → concepts inverse is rebuilt at load from `CPOS`, which is linear and cheap.
+
+### 4.3 `cube.bin`, the slow layer
+
+The writer is `sage dream` only, under `cube.bin.lock`.
+
+```rust
+struct CubeHeader {
+    binding: Binding, dreams: u32, params_hash: u64, seed: u64, created_at: u64, updated_at: u64,
+    lattice: u16, level: u8,                    // L per side; operating level ℓ* (§8.2)
+    affect: Option<AffectDirections>,           // valid only for binding.embedder_id
+    episodes_cursor: (u64 /*file identity*/, u64 /*offset*/),
+}
+```
+
+| tag | layout | at 100k (est.) | read at query time? |
+|---|---|---|---|
+| `MEMO` | per memory, sorted by chunk id, 40 B: `chunk_id u64, morton u64 (3×16-bit position; MAX = unplaced), cell u32, last_replay u32, replay_count u16, flags u16 (DORMANT, SUPERSEDED, CONFLICT, STALE_SUSPECT, LINKS_DIRTY, NOTE), importance_eff u8, use_strength u8, novelty u8, valence i8, arousal u8, consolidation u8, seen_access u32, pad u16` | 4.0 MB | flags only |
+| `PROT` | SOM prototypes `f32[L³·384]`, unit rows | 6.3 MB (16³) | no |
+| `CELL` | occupied cells at ℓ*: `prefix u32, start u32, len u32, conductance [u8;26], halo [u8;4], pad u16, basin [u32;3]` (56 B) | ≤ 2.8 MB | no |
+| `KNN_` | 16 neighbours per memory: `nbr u32[16], cos u16[16]` (cos·65535, clamped at 0) | 9.6 MB | no |
+| `LINK` | CSR by memory, both directions: `offsets u32[n+1]`, `{dst u32, concept u32, kind u8 (Concept, Alias, Knn, CoUse, Description), level u8 (0 rule, 1 reranker, 2 LLM, 3 user), verified u8, use_strength u8, created u16, confirmed u16}` (16 B); out-degree ≤ 12 | 3–7 MB | yes |
+| `ALIA` | verified alias pairs `{a u32, b u32 (concept ids), rule u8, level u8, verified u8, pad u8}` | < 0.1 MB | yes |
+| `SUMM` | sheets: `{key u32, kind u8 (Entity \| Region), label, spans [(chunk_id u64, start u32, len u32)] ≤ 12, built_dream u32, member_digest u64}`; region centroids `f32[384]`; optional LLM text with per-sentence citations | ≈ 2 MB | spans and labels |
+| `BASN` | `{id u32, scale u8, peak_cell u32, n_mem u32, label [u32;5], sheet u32, member_digest u64}` | < 0.2 MB | no |
+| `CONT` | dream-found conflicts and supersessions (same record as `SUPP`) | < 0.5 MB | yes |
+| `REJ_` | `u64` hashes of rejected pairs, with the dream number | ≤ 1.6 MB | no |
+| `AFFC` | tone directions `v_val, v_ar f32[384]`, calibration, held-out ρ | 3 KB | no |
+| `STAT` | placement quality history, link audit numbers, verification counts | small | no |
+
+That is about 30–35 MB on disk at 100k, of which about 10 MB is read at query time. At dev
+size (178 chunks) both files are under 200 KB.
+
+### 4.4 Side files
+
+All in the data dir (`Sage::home()`), research build only:
+
+| file | written by | content |
+|---|---|---|
+| `cube.bin.lock` | `sage dream` | write lock (the store's `WriteLock` pattern) |
+| `cube.episodes.jsonl` | `ask`/`chat` (unless `--no-record`), `sage rate` | `{"store_created","at","answer_id","ids"}` and `{"answer_id","rating"}`; ids only, never query text; consumed by cursor |
+| `last_answer.json` | `ask` (unless `--no-record`) | `answer_id` and cited ids, for `sage rate` |
+| `cube.dreams.jsonl` | `sage dream` | one digest per dream, capped at 100 lines |
+
+---
+
+## 5. The fast layer: concepts, index, online supersession
+
+### 5.1 Concept extraction (no model)
+
+The cube tokenises on its own over `StoredChunk::text`, the source title and `heading_path`,
+in **original case**. `lexical.rs` is untouched.
+
+- **Tokens** are maximal alphanumeric runs joined by inner `-` `_` `.` `:` `/` (`KES-1418`,
+  `v2.3`, `10.0.0.5`, `8443/tcp`), with a trailing `'s`/`’s` stripped.
+- **Kinds:**
+  - **Identifier:** letters and digits together, dotted quads, ports with a protocol, versions.
+  - **Number:** at least 3 digits and not a year between 1900 and 2100. A Number is used for
+    corrections; it bridges only if df ≤ 8.
+  - **Acronym:** all capitals, at least 2 letters. GENERIC if df > 32.
+  - **Name:** a capitalised word that is not sentence-initial. A sentence-initial word counts
+    when its store-wide case ratio, cap_mid / (cap_mid + lower), is ≥ 0.8. If the word never
+    occurs except sentence-initially, it counts when its lower-case form occurs nowhere in the
+    store. So "However" is out and "Teo" is in.
+  - **Phrase:** a maximal run of 2–5 Names, allowing `of`, `the`, `de`, `van`, `von`, `da`,
+    `del` and `&` inside, with a leading "The" stripped ("Vale of Tarrow Water Board",
+    "Hallgarth Farms Cooperative").
+  - **Components:** each Name word of a Phrase, recorded in `COMP`.
+- **Normalisation:** NFKC, lower case, whitespace collapsed. The display form is the most
+  frequent original surface.
+- **Flags:**
+  - STOP: weekdays, months, titles (Mr/Mrs/Dr/Ms), "I", Chapter/Part/Book/Section/Step/
+    Table/Figure/Note headings, Gutenberg boilerplate, single letters, Roman numerals, and any
+    concept with sdf > max(50, 2% of sources).
+  - HUB: df > 64.
+  - AMBIGUOUS: a component of 2 or more distinct phrases (the two Marias).
+  - A component is **name-like** if it is at least 3 letters long and its case ratio is ≥ 0.8.
+    So "Hallgarth", "Tarrow", "Oona" and "Hugo" are name-like, and "Water", "Schools",
+    "Office" and "Cells" are not.
+- **Matching** a seed concept c to candidates:
+  1. *same form:* `postings(c)`;
+  2. *phrase → component:* if c is a Phrase, the standalone occurrences of each name-like,
+     non-AMBIGUOUS component of c ("Hugo Brannigan" → "Hugo", "Hallgarth Farms Cooperative"
+     → "Hallgarth");
+  3. *component → phrase:* if c is a standalone Name that is a name-like component of exactly
+     one Phrase p, `postings(p)` ("Oona" → "Oona Haverkamp");
+  4. *after a dream:* the postings of c's verified aliases (`ALIA`, §7.4).
+
+  Title and heading occurrences count (high bit in `CPOS`). To stop a title concept linking
+  every chunk of a document, candidates are capped at 2 per (concept, candidate source).
+
+### 5.2 Maintenance and reconciliation
+
+- **`learn --cube` / `remember --cube`** (research build): after the store is saved, and still
+  under the store's write lock, the command:
+  1. extracts concepts for the new chunks;
+  2. updates `CASE`;
+  3. re-extracts the chunks listed in `SINI` for any word whose case ratio crossed 0.8;
+  4. updates df/sdf;
+  5. runs the online supersession check (§5.3);
+  6. writes `cube.index.bin` atomically.
+- **`forget --cube`** tombstones the forgotten ids and recomputes df for the affected concepts.
+- **At every `--cube` load,** chunks of the store that aren't in the index are reconciled in
+  memory: tombstones for vanished ids, extraction for new ids. Extraction costs about 0.1 ms
+  per chunk (estimate, Appendix A). The reconciled state isn't written: searching never
+  writes. If more than 2,000 chunks are behind, the CLI says so on stderr ("the cube index is
+  N chunks behind; run `sage cube index`"). The search still works, and `cube.index_lag` and
+  `cube.load_ms` show the cost in JSON.
+- With no `cube.index.bin` at all, the whole index is built in memory at load. This is fine at
+  dev size (about 20 ms). At the 17k scaled size it would take about 1.7 s per process, which
+  is why scaled runs use the `cube-online` variant (§10.4).
+- **Exactness:** I11 holds because every store-wide statistic the extractor reads (`CASE`,
+  df, sdf) is maintained incrementally, and the only rule with a store-wide threshold (the
+  case ratio) re-extracts exactly the chunks it affects.
+
+### 5.3 Online supersession ("corrections win" at once)
+
+The check runs for each new chunk from a `note:` source or a file, at `learn/remember --cube`
+and at reconciliation. Above 20 new chunks in one reconciliation, the rest wait for
+`sage cube index` or a dream.
+
+1. **Value sentences.** These are sentences with 1 to 3 value tokens: ports, versions, dates,
+   times, money, durations, numbers with units, number words, identifiers, or capitalised
+   names other than the shared concept.
+2. **Candidates.** Chunks from *older* sources (by `learned_at`) that share a non-hub concept
+   with the sentence or are among the new chunk's top 10 hits from plain retrieval run with
+   the chunk's text. Retrieval is already loaded by `learn`; this costs one query.
+3. **Slot conflict.** Split each sentence into values V and a frame F:
+   - F holds the content words, the shared concept, the heading-path tokens, and
+     *identifier numbers* (a number after version/batch/step/room/route/chapter/platform/
+     firmware, or after a capitalised noun).
+   - A conflict needs all of: J(F_s, F_t) ≥ 0.6, |F_s ∩ F_t| ≥ 3, values of the same type that
+     are disjoint, and every other identifier token equal (exactly one differing slot).
+   - This rejects "Version 2.2 was released on 17 June" against "Version 2.3 was released on
+     22 September", and staging against production ports under different headings.
+4. **Direction.**
+   - If the newer chunk carries a cue, the record is `Confirmed` (new supersedes old). The cue
+     list is frozen at the end of S0: changed to, has changed, is now, are now, now, no longer,
+     moved to, is moving to, will now, instead of, updated to, revised, rescheduled,
+     corrected, correction, change notice, replaces, supersedes.
+   - Without a cue, the record is `Suspect`: it is reported and never ranks. Equal
+     `learned_at` also gives `Suspect`.
+5. The record goes to `SUPP`. The dream re-runs the check over the whole store (§7.7), and
+   anything it adds goes to `cube.bin`'s `CONT`.
+
+---
+
+## 6. Recall: integration with the v0.7 retriever
+
+### 6.1 Integration (no change to `retrieve.rs`, `lexical.rs` or `calibration.rs`)
+
+```rust
+// src/app/cube.rs: child module of app, #[cfg(feature = "cube")], so it can reach the private
+// Sage::loaded() / embedder() / reranker().
+pub fn search_cube(&self, q: &str, s: &SearchOptions, c: &CubeOptions) -> Result<CubeRetrieval, AppError> {
+    let loaded = self.loaded()?.ok_or(..)?;                      // store + Retriever (v0.7)
+    let cube = self.cube(&loaded.store)?;                         // fast layer (reconciled) + Option<slow layer>
+    let qemb = self.embedder(..)?.embed_query(q)?;
+    let trace = loaded.retriever.retrieve_embedded(q, Some(&qemb), &s.retrieve_options())?;  // unchanged
+    let t0 = Instant::now();
+    let mut out = cube::recall(&cube, &loaded.store, loaded.retriever.lexical_index(),
+                               self.reranker().as_deref(), q, &qemb, trace, c)?;
+    out.result.elapsed_ms += t0.elapsed().as_millis() as u64;    // cube time counts in elapsed_ms
+    Ok(out)
+}
+```
+
+It uses only APIs that already exist:
+
+- `RetrievalTrace` (`result.hits` with `rerank_score` logits and `relevance`; `candidates`
+  for the control arms);
+- `KnowledgeStore::{chunk, embedding, row_of, source_title, header}`;
+- `LexicalIndex::{query_terms, doc_freq, score}` and `lexical::for_each_term`;
+- `Reranker::score`, which scores each pair in a run of its own;
+- `chunk::{split_sentences, embed_text_for, context_header}`;
+- `Calibration` thresholds for relevance levels.
+
+`cos(q, b)` for any candidate is one `dot` with the normalised query.
+
+Touch points outside `src/cube`, each behind the feature or behaviour-preserving:
+
+1. `knowledge/mod.rs`: `mod vecmath` becomes `pub(crate) mod vecmath`.
+2. `knowledge::fileio` (§4.1).
+3. `app.rs`: `#[cfg(feature = "cube")] mod cube;`. Under the feature, `record_access` also
+   appends to `cube.episodes.jsonl`, and `ask` writes `last_answer.json`.
+4. `src/bin/sage.rs`: gated flags and subcommands (§10).
+
+A fifth change is made only if S1 latency requires it: split `Retriever::run` into the stages
+before and after reranking, so the judge's pairs share the head's parallel reranker run
+(Appendix A's option B). That is a pure refactor with an equality test over every dev query.
+
+### 6.2 The algorithm
+
+```
+recall(trace, q, qemb, opts):
+  plain = trace.result;  out = plain.clone();  k = |plain.hits| requested
+  ℓ_i = hits[i].rerank_score (logit),  C = plain.confidence
+
+  # 1. corrections win (Confirmed records from SUPP ∪ CONT; off with --cube-no-correct)
+  for each (old → new) with old among out.hits:
+      annotate old.superseded_by = new
+      if new ranks below old or is absent: place new directly above old
+         (if absent: drop the hit chosen by slot(), §6.4, else the last hit)
+
+  if C == None and !opts.none_included: return out          # I4: abstention untouched
+  if topic_intent(q): return topic_mode(out, …)              # §6.6; no association in topic mode
+
+  # 2. seeds: anchors, not answers
+  S = [h ∈ out.hits[0..3] : ℓ_h ≥ L_seed (−1.6, the calibrated `low` boundary), !superseded(h)]
+  if S = ∅: return out
+
+  # 3. G2, the single-hop guard: how much of the question do the seeds leave unexplained?
+  Q = lexical.query_terms(q) with IDF;  covered = ∪ index terms of text, title and headings of S
+  U = Σ_{t∈Q∖covered} idf(t) / Σ_{t∈Q} idf(t);   if U < U_min: return out
+
+  # 4. candidates
+  for s in S:
+     for c in bridge_concepts(s):         # ≤ 12 by IDF; not STOP/HUB; no token of c is a query term
+        for b in match(c) (§5.1) ∪ links(s) (verified, cube.bin, after a dream):
+           skip b ∈ out.hits, source(b) = source(s), near-duplicate of a hit (the retriever's
+                Jaccard rule), superseded(b), tombstoned(b)
+           record (b, s, c, via)           # ≤ 2 per (c, source(b)); ≤ 2,400 touches in all
+  P2 = top 2 by the prefilter (§6.5) with the δ-bounded prior tiebreak (§9.4)
+
+  # 5. hop-2 judge: one parallel reranker call, ≤ 2 short pairs
+  for (b, s, c) in P2:
+     r_b = reranker(q + "\n" + bridge_sentence(s, c), embed_text_for(b) truncated to 160 tokens)
+  b* = argmax r_b
+
+  # 6. gate and slot
+  d = slot(out.hits, S)                   # §6.4; None if no unprotected redundant hit
+  if |out.hits| < k:  append b*  (if it clears the gate below with ℓ_d := −∞)
+  elif d is None:     b* → associations  (listed, never counted)
+  else:
+     τ_eff = τ − Δ_v if (s*, b*) is a dream-verified link else τ
+     if r_b* ≥ τ_eff and r_b* ≥ ℓ_d + δ:  remove d; append b* at rank k with `via`
+     else:                                b* → associations
+  # 7. (--cube-priors arm only) δ-bounded adjacent swaps among plain hits, §9.4
+  out.confidence = C                      # I3: copied, never recomputed
+```
+
+`bridge_sentence(s, c)` is the first sentence of s (from `chunk::split_sentences`) that
+contains c's surface form or one of the forms that matched, cut to 48 tokens. If c occurs only
+in the title or headings, it is `context_header(title, heading_path)` plus the first sentence.
+
+### 6.3 Gate summary
+
+| | condition | value |
+|---|---|---|
+| G0 | plain confidence ≠ `none` (bar arms) | – |
+| G1 | the seed is in the top 3 with logit ≥ `L_seed` | −1.6, fixed; the "any top-3 seed" arm is an ablation |
+| G2 | unexplained query mass U ≥ `U_min` | tuned, {0.1, 0.2} |
+| G3 | b is from another source than its seed, isn't a hit or a near duplicate of one, and isn't superseded | – |
+| G4 | literal evidence: c (or the matched component, phrase or verified alias) occurs word-bounded in both texts or headers, **or** (s, b) is a dream-verified link | – |
+| G5 | not a topic-intent query | – |
+| G6 | r_b ≥ τ_eff (absolute floor) | τ tuned, {−1.6, −0.8, 0}; Δ_v tuned in S2, {0, 0.8} |
+| G7 | r_b ≥ ℓ_d + δ (relative to the hit it displaces) | δ tuned, {0, 0.5, 1.0} |
+| G8 | a displaceable slot exists (§6.4) | – |
+
+The relative gate G7 follows review 2. The two logits come from different queries (q ⊕ bridge
+sentence vs q), so G7 is a heuristic margin, not a calibrated comparison. With low-confidence
+results the absolute floor G6 usually binds.
+
+### 6.4 Slot policy (P2, refined)
+
+```
+slot(hits, S):
+  for i in (k−1) down to 1:                       # 0-based; rank 1 is never redundant
+     h = hits[i]
+     if source(h) ∉ {source(hits[j]) : j < i}: continue     # unique-source hits are protected
+     if relevance(h) ≥ Medium: continue                     # confident hits are protected
+     if ∃ s ∈ S: source(h) ≠ source(s) and h shares a bridge concept with s: continue
+                                                            # h is already a seed's chain partner
+     return i
+  return None
+```
+
+The association always takes rank k. When a redundant hit above rank k is removed, the hits
+below it move up one, so a unique-source hit at rank 5 moves to rank 4 and stays in the top 5.
+
+Arms:
+
+- **P0** never inserts: the association goes to `associations` only. This is the
+  regression-free reference.
+- **2SLOT** applies the procedure twice. It is an ablation, never the bar configuration.
+- **P1** (Appendix A's default) is not run. §1.5 already shows its loss.
+
+The inserted `Hit` is built from the store chunk:
+
+- `dense_score = cos(q, e_b)` and `lexical_score` = b's BM25 row score;
+- `rerank_score = None`;
+- `score = min(σ(r_b*), score of the hit above)`, so the list stays monotone;
+- `relevance = min(relevance(seed), level(r_b*))`, using the calibrated thresholds;
+- `via = {kind: concept|component|alias|link, seed: chunk_id, concept: "<surface>",
+  bridged_logit: r_b*, prefilter, link_level?}`.
+
+### 6.5 Prefilter and judge
+
+The **prefilter** picks the 2 candidates that go to the judge. S0 chooses one of three scorers
+by "the target is among the top 2 of the bridge concept's postings", measured on the 11
+actionable dev questions, and the choice is then frozen:
+
+- **F-dense:** cos(q, e_b);
+- **F-residual:** cos(q_res, e_b), where q_res = normalise(q − Σ_{s∈S} ⟨q, e_s⟩ e_s) is the
+  part of the question the seeds haven't explained (Appendix C, f3);
+- **F-idf-residual:** IDF of the bridge concept first, then F-residual.
+
+The **judge** is the bridged cross-encoder r_b (Appendix B §8.1): one call to the existing
+reranker, at most 2 pairs of ≤ 48 + 16 tokens of query and ≤ 160 tokens of passage, run in
+parallel.
+
+- *Cost:* about 15–40 ms unloaded and 40–120 ms on the loaded shared machine (estimate from
+  23–37 ms per full-length pair; S0 measures it).
+- *Cheap arm* (`--cube-arm cheap`): no reranker call. The judge is F-residual standardised
+  over the candidates, with fixed thresholds set in S0 from the oracle data. This is the
+  latency fallback (Appendix B's A2-cheap).
+- *Without a reranker* (dev builds without the model, `--lexical-only`): associations are
+  listed and nothing is inserted. `cube.judge = "none"` says so. Nothing changes silently.
+
+### 6.6 Topic mode
+
+- **Intent:** a case-insensitive match of
+  - `^(what|everything) do (you|i) know about (.+?)\??$`
+  - `^tell me (everything )?about (.+)$`
+  - `^(summari[sz]e|overview of|give me an overview of|recap) (.+)$`
+
+  or `--topic`. All 12 dev topic questions are "What do you know about X?".
+- **Resolve X**, in this order:
+  1. the longest concept Phrase or Name inside the normalised X;
+  2. after a dream, a verified alias;
+  3. after a dream, a region sheet, by votes of the plain top 20 hits' basins (σ(logit) per
+     hit).
+
+  If none resolves, there is no topic sheet.
+- **Sheet:**
+  - the dream sheet for that key, if one exists and its `member_digest` still matches;
+  - otherwise, the **online sheet**: the §7.6 algorithm at query time over `match(X)`, without
+    aliases or use importance. It costs about 1–15 ms (estimate), so even an undreamt cube has
+    one (the dreamless state, §10.4).
+- **Into the hits (additive):**
+  1. `new` = the sheet's sentences whose normalised text isn't already contained in the top-k
+     text, in sheet order, up to 3 sentences and 80 words.
+  2. d = `slot(hits, ∅)`.
+  3. If d exists and `new` is non-empty, d keeps its whole text and gets
+     `"\n\nAlso about X: " + join(new)` appended. d gets
+     `appended = {offset, citations: [(chunk_id, start, len)]}`, and `via.kind = "topic"`.
+  4. Otherwise the sheet appears only in `cube.topic`.
+
+  Because d's own text is kept, the top k shows a strict superset of the plain text, so
+  topic-summary can't lose a fact.
+- **Equal-budget control** (`--cube-topic-control`): the same procedure, but `new` comes from
+  the next plain candidates after the returned hits (`trace.candidates` in final order) under
+  the same 3-sentence / 80-word budget. If the sheet doesn't beat this control, consolidation
+  isn't a capability on this eval, only "more text" (§13, K7).
+- `cube.topic` always carries the full rendered sheet (≤ 12 sentences, each cited, grouped by
+  source with `display_title`). `ask --cube` answers a topic question from the sheet's
+  sentences: extractively in order, or as the numbered sources of the grounded LLM prompt.
+
+### 6.7 Output contract (`search --cube --json`)
+
+The JSON is a superset of `sage::app::search_json`, so the harness keeps working:
+
+```json
+{"query": "...", "confidence": "low", "elapsed_ms": 371,
+ "hits": [{"rank": 1, "...v0.7 fields...": "..."},
+          {"rank": 5, "chunk_id": 88, "source": "...", "text": "...", "score": 0.11, "relevance": "low",
+           "via": {"kind": "component", "seed": 12, "concept": "Hugo Brannigan → Hugo",
+                   "bridged_logit": -0.42, "prefilter": "residual"}}],
+ "cube": {"arm": "full", "dreams": 1, "index_lag": 0, "load_ms": 4, "cube_ms": 31, "judge": "reranker",
+          "seeds": [12], "gate": {"U": 0.61, "displaced": {"rank": 5, "chunk_id": 40, "logit": -2.1},
+                                  "decision": "inserted"},
+          "associations": [], "superseded": [{"chunk_id": 311, "by": 9020}], "topic": null}}
+```
+
+- `elapsed_ms` includes `cube_ms`. Load time is reported separately as `cube.load_ms`, and the
+  harness's wall-clock numbers include it (§12.6).
+- `--cube-trace` adds every candidate with its prefilter score, r_b, the plain-query logit
+  ℓ(q, b) (one more pair in the same parallel call) and each gate value. It is used only by S0,
+  tuning and `sage cube explain`.
+- Text output marks an inserted hit "(related to [1] through Hugo Brannigan)" and a superseded
+  hit "(superseded by [n])".
+
+### 6.8 Exploratory arms that never count toward the bar
+
+- **`--cube-none` (None-included).** The cube also runs when plain confidence is `none`, and
+  confidence stays `none`. It can raise `all_hops_hit@5` on questions where `ask` still
+  abstains (7 dev questions have the anchor at rank 1 under `none`). A retrieval gain the user
+  never sees in an answer is hollow, so it is reported separately and never counted.
+- **`--cube-bridged-confidence`.** A dream-verified link with r_b ≥ τ_conf lifts overall
+  confidence from `none` to `low`. This changes abstention, so it must not lose a question in
+  `unanswerable`, which includes 4 broken-chain traps shaped exactly like association
+  questions. It is the largest lever (8 of 26) and the riskiest, and it stays off the default
+  path whatever it shows in this track.
+
+---
+
+## 7. Dreaming (`sage dream`)
+
+### 7.1 Phases
+
+```
+D0  lock cube.bin.lock (fail fast); read the store snapshot (atomic rename, no store lock);
+    check the binding; diff ids: new / vanished / re-learned sources
+    re-learned sources: map old → new chunks of the same source by token Jaccard ≥ 0.8 (greedy);
+    matched: use, affect and links re-pointed, LINKS_DIRTY set (re-verified on next replay)
+D1  rebuild the fast layer in memory from scratch; compare with cube.index.bin + reconcile (I11);
+    a mismatch is reported as a bug and the rebuilt one is used for this dream
+D2  map: first dream = full layout; later = place new memories + online refinement on the
+    replay sample; re-layout on triggers (§8.3); cells, conductance, quality metrics; kNN graph
+D3  use and affect: novelty, explicit importance, ACT-R use, feedback credit from episodes,
+    tone (if its gate passed), halo; replay priorities (§7.2)
+D4  replay selection (§7.2)
+D5  replay events: online SOM step; consolidation counter; overlapping replay → link proposals
+    (§7.3) → rule checks → verification queue ordered by priority
+D6  verification (§7.3) and alias discovery (§7.4), within the pair budget
+D7  episodes → co-use links and feedback (§7.5); cursor advanced
+D8  sheets: rebuild dirty entity sheets, then region sheets (§7.6)
+D9  contradictions, supersessions, staleness (§7.7)
+D10 decay, dormancy, link pruning, out-degree caps (§7.8)
+D11 save cube.bin atomically; digest to stdout (or JSON with --json) and cube.dreams.jsonl (§7.9)
+```
+
+**Budgets are counts by default,** so a dream is deterministic (I8):
+
+- `--replay N`: the default is min(N_store, 20,000);
+- `--verify-pairs M`: the default is 2,000;
+- `--llm-calls K`: the default is 20, and only with `--llm`.
+
+`--budget-secs S` is an optional wall-clock cap for users. If it binds, the report says
+`"stopped_early": true`. An eval run in which it binds is invalid, and the harness records it.
+
+All random choices (SOM sampling, k-means, the interleaved sample) are seeded from
+`--seed` (default: the store's `created_at`).
+
+### 7.2 Replay: prioritised and interleaved (Appendix B §9.2, simplified)
+
+```
+need_i = max(I_explicit_i, U_i, 0.5·halo_importance_i) + 0.05
+gain_i = 1                                   if new since the last dream, LINKS_DIRTY or re-learned
+       = (1 − c_i)·(0.5 + 0.5·novelty_i) + 0.5·[suspect_i]          otherwise
+amyg_i = 1 + max(arousal_i, 0.5·halo_arousal_i) + 0.25·|valence_i|   (tone terms are 0 if tone is off)
+tag_i  = 1 + 0.5·max{ I_explicit_j : |learned_at_j − learned_at_i| ≤ 1 h, j ≠ i }   (behavioural tagging)
+P_i    = need_i · gain_i · amyg_i · tag_i ;   P_i = 0 if DORMANT
+```
+
+Here `I_explicit` is `MemoryMeta::importance` (0.75 for `remember`, 1.0 for `--important`),
+`U_i` is the ACT-R use importance (§9.1), and `c_i` is the consolidation counter,
+`c ← c + 0.25·(1 − c)` per replay.
+
+- **The batch.** Half the batch is the highest P_i (all memories new since the last dream come
+  first: "sleep after learning"). The other half is a stratified uniform sample of older placed
+  memories, with cells drawn in proportion to size and members drawn uniformly; dormant
+  memories are included.
+- **The order alternates** prioritised and old: that alternation is the CLS interleaving.
+  Ties are broken by a seeded hash.
+- **Ablations:** uniform priority, no amygdala term, no tagging, no halo, and no interleaving
+  (an all-prioritised batch).
+
+### 7.3 Link proposal and verification
+
+**Proposals** come from overlapping replay. For a replayed focal memory i, partners must be
+from another source:
+
+- *concept:* `match(c)` for each bridge concept of i (non-STOP, non-HUB, sdf ≥ 2);
+- *alias candidates:* §7.4;
+- *kNN:* i's 16 neighbours whose cosine is at or above the store's 90th percentile of
+  neighbour cosines. This is the only route for description bridges;
+- *co-use:* episodes (§7.5);
+- *bridge field (map arm only):* Appendix C's §5.2 superposition. It is ablated and off by
+  default.
+
+Each focal memory keeps its best 8 proposals by `idf(c) + cos(i, j) + 0.5·cocites`. Pairs in
+`REJ_` from the last 3 dreams are skipped.
+
+**Verification** (the `level` and `verified` fields record the result):
+
+| check | what | cost |
+|---|---|---|
+| R1 literal | the concept (or matched component or phrase) occurs word-bounded in both texts or headers; kNN-only proposals need a shared term with IDF ≥ 6 | µs |
+| R2 specific | not STOP/HUB/AMBIGUOUS; the candidate cap holds | µs |
+| R3 corroborated | ≥ 2 independent proposers (concept + kNN, concept + co-use, …), or the two *sources* share ≥ 2 other non-hub concepts | µs |
+| V1 reranker | reranker(i's sentence containing c, ≤ 48 tokens → j's `embed_text_for`, ≤ 160 tokens) ≥ −1.6, the calibrated `low` boundary; rejects coincidental collisions such as "Wren" the fraud service vs "Wren" the child | ≈ 23 ms per pair in parallel (*measured* basis: 232 ms per 10 pairs) |
+| V2 LLM (`--llm`) | "Do both passages refer to the same ⟨c⟩? Answer YES or NO, then quote the words in each passage that show it." Accepted only if YES **and** both quotes are substrings of the respective texts | one LLM call |
+
+A pair is accepted if R1 ∧ R2 ∧ (V1 ∨ R3), plus V2 when `--llm` is on and the LLM is
+reachable. Accepted links are written to `LINK` with `verified`:
+
+- 0.7 for R3 without V1;
+- σ(r + 1.6) for a V1 pass;
+- 0.95 for V2;
+- 1.0 when the user confirms through review.
+
+Rejected pairs go to `REJ_`. A link to a superseded chunk is redirected to its superseder.
+
+**Audit, not training.** At S2, 200 proposed pairs from dev plus books are labelled "same
+referent and informative". The audit reports precision of verified and unverified links. The
+fixed thresholds above are changed only if verified precision is < 0.85 (K6), and then only
+made stricter.
+
+### 7.4 Alias discovery (dream-only)
+
+Rules propose aliases, and verification decides:
+
+- **(a) Prefix name.** A standalone name-like Name x of at least 3 letters that is a proper
+  prefix of exactly one name-like component y, of exactly one Phrase p: "Teo" → "Teodor" →
+  "Teodor Malik"; "Rafa" → "Rafael Quintero-Nash".
+- **(b) Initial and surname.** "R. Achterberg" ↔ "Roz Achterberg": the surname is equal, the
+  initial matches, and the pair is unique.
+- **(c) Description and role** ("the Tarrow water people", "our QA lead" / "head of
+  quality"): proposed only from kNN pairs, accepted only by V2 (LLM). Without an LLM they are
+  never accepted, and the report says how many were left unresolved.
+
+(a) and (b) need R3, meaning the two sources share another non-hub concept (for example
+"Garnet" near both mentions), plus V1 or V2. Accepted aliases go to `ALIA`. From then on they
+take part in `match()` (§5.1, route 4) and in topic resolution.
+
+### 7.5 Co-use and feedback (Hebbian)
+
+For each episode with cited set S and feedback f:
+
+- for each pair i ≠ j in S, `s_ij ← s_ij + 0.3·(1 − s_ij)·g(f)`, with g(+1) = 1,
+  g(none) = 0.3 and g(−1) = −1, floored at 0. A CoUse link is created if none exists. Such
+  links are grounded in the user's own use, so they need no verification;
+- feedback credit `fb_i` (§9.1).
+
+Eval runs use `ask --no-record`, so no episodes exist there. Co-use is measured only in the
+scripted-use experiment of S4.
+
+### 7.6 Consolidation: topic sheets (pointers only)
+
+**Entity sheets** are built for each concept with at least 4 member chunks from at least 2
+sources and df ≤ 400 (the HUB flag doesn't apply). Members are `match(c)`, plus verified alias
+postings after a dream.
+
+**Region sheets** are built for each fine basin (§8.5) with at least 8 non-dormant members from
+at least 2 sources. Each is labelled by its top 5 class-based TF-IDF terms.
+
+The same procedure builds both, and also the online sheet (§6.6):
+
+1. **Sentences.** Split member texts with `chunk::split_sentences` into byte ranges. Drop
+   sentences under 5 words, near duplicates (token Jaccard > 0.7, which also removes the
+   chunker's one-sentence overlaps), sentences of superseded chunks, and sentences of dormant
+   chunks unless they are needed for source coverage.
+2. **Score.**
+   `score(s) = (Σ_{w∈s} idf(w)) / √len(s) + 0.5·min(2, #value tokens)`, then
+   `× (1 + 0.5·importance_eff(chunk))`, then `× (1 if s or its heading contains c or an
+   alias, else 0.6)`. Online sheets use explicit importance only.
+3. **Select** by MMR with λ = 0.7 on token Jaccard. The first pass goes round-robin across
+   sources. Selection stops at 12 sentences or 250 words, with at most 3 sentences per chunk.
+4. **Store** the `SentPtr`s, the label, `built_dream` and `member_digest`. A region sheet also
+   stores the normalised, score-weighted mean of its members' *stored* embeddings as its
+   centroid, which costs no embedder call.
+5. **Optional `--llm` polish** writes at most 6 sentences, each citing `[n]`. Every number, ID
+   and capitalised token must occur in a cited span, or that sentence is dropped. If more than
+   30% are dropped, the polish is discarded. Polished text appears only in `cube.topic` and in
+   `ask`, never in the appended hit text, which stays verbatim.
+
+The dream's sheet can differ from the online sheet through:
+
+- aliases;
+- use importance;
+- supersessions and conflicts found by the dream;
+- region sheets for topics that no concept names.
+
+That is what the dream's topic-summary delta measures.
+
+### 7.7 Contradictions, supersessions, staleness
+
+- **Store-wide pass.** The §5.3 check runs over every value sentence. Candidate pairs:
+  - share a non-hub concept with cos ≥ 0.75, or
+  - lie in the same or adjacent cells with cos ≥ 0.85.
+- **Results.** A cued direction gives a `Confirmed` supersession. One missed online, for
+  example a file learned without `--cube` before a crash, is caught here. No cue gives a
+  `Conflict`: reported, never ranked. With `--llm`, V2 can confirm a `Conflict` into a
+  direction, but only with quotes that are substrings of both passages.
+- **Staleness, report only.**
+  - For every file source, `stat` the path. A missing file is reported "gone". If the mtime is
+    later than `learned_at`, hash the file; a hash different from `content_hash` is reported
+    "changed on disk; run `sage learn <path>`".
+  - Time-bound language whose absolute date has passed (will, planned, scheduled, deadline,
+    due, next, upcoming, by + a date) is flagged `STALE_SUSPECT`.
+  - `note:` and `legacy:` sources are skipped.
+
+### 7.8 Decay: derived state only, nothing is forgotten
+
+- **Link weight** is `w = max(verified, use_strength)`. `use_strength ← 0.95·use_strength`
+  per dream; dormant memories' CoUse links decay twice as fast. A link is pruned when w < 0.05
+  and level < 3, and out-degree is capped at 12, weakest first. Verified links therefore never
+  decay away (Appendix B, H11).
+- **Use importance** fades through the ACT-R `−d·ln L` term unless the memory is cited again
+  (§9.1). Explicit importance never decays.
+- **Dormant** means: no explicit importance, never cited, at least 60 days old, novelty < 0.2,
+  and replayed at least 3 times.
+  - Effect: replay priority 0 (still interleaved), out of sheets unless needed for source
+    coverage, and CoUse links decay faster.
+  - Never: deletion from the store, any change to plain recall, or deletion of a verified link.
+  - The digest calls dormant memories "resting".
+
+### 7.9 The digest (`sage dream`, `--json`)
+
+Human output (stderr when `--json` is given):
+
+```
+Dream 3: 41 s over 17,633 memories (212 new since the last dream; 4,000 replayed, half interleaved).
+Connected across documents (verified against your notes and files):
+  • Garnet charter > Team  ↔  Newsletter, March  via "Teodor Malik" = "Teo" (alias, verified)
+Topics updated: Teodor Malik (9 facts, 4 sources) · Hallgarth Farms Cooperative (7 facts, 3 sources)
+Corrections: Pemberton Cells lead time 8 weeks (supplier-contracts-2026.md) → 11 weeks (your note, 30 Nov)
+Possible conflicts to review (sage cube review): 1
+Changed on disk since learned: ~/notes/garnet-pilot.md (run sage learn to update)
+Resting: 1,204 memories haven't mattered in 60 days (still searchable)
+```
+
+`--json` prints one object on stdout. The harness stores it as `dream.report`, or withholds it
+in quiet mode.
+
+```json
+{"dream": 3, "seconds": 41.2, "seed": 1796043150,
+ "store": {"chunks": 17633, "new_since_last": 212},
+ "budget": {"replay": 4000, "verify_pairs": 2000, "llm_calls": 0, "stopped_early": false},
+ "index_check": {"equal": true},
+ "links": {"proposed": 9120, "verified": 611, "rejected": 1380, "by_kind": {"concept": 540, "alias": 4, "knn": 51, "co_use": 16}},
+ "aliases": {"proposed": 12, "verified": 4, "unresolved_descriptions": 7},
+ "sheets": {"entity": 41, "region": 9, "rebuilt": 3},
+ "corrections": {"confirmed": 1, "conflicts": 1},
+ "stale": {"changed_on_disk": 1, "gone": 0, "time_bound": 3},
+ "decay": {"links_pruned": 12, "resting": 1204},
+ "map": {"lattice": 14, "level": 1, "occupied_cells": 2301, "knn10_preserved": 0.41,
+         "random_control": 0.02, "topographic_error": 0.03, "same_source_share": 0.71, "drift": 0.02},
+ "affect": {"tone": false, "valence_rho": 0.38, "arousal_rho": 0.21},
+ "digest": ["..."], "cube_bytes": 412339, "params_hash": "9f3c…"}
+```
+
+---
+
+## 8. The map (the cube proper)
+
+The design doc says "position means meaning". The map is built so that claim is *measured*:
+Appendix C's pilot found that v0.6's hash placement kept 2% of neighbourhoods, the same as
+random placement.
+
+### 8.1 Placement input
+
+- Placement uses document-centred vectors: `x_i = normalise(e_i − γ·μ_src(i))` with
+  **γ = 0.5**. In the pilot, this cut the same-source share of map neighbours from 93% to 73%
+  and doubled the bridge partners among the 10 nearest. γ = 0 is the ablation.
+- Conductance, prototypes for kNN, and every recall feature use the *original* `e_i`. Centring
+  moves memories on the map, never their scores.
+- "Association bending" (Appendix C §4.1, η) is an S4 ablation only.
+
+### 8.2 Lattice, training, positions, levels
+
+- **Lattice:** `L = clamp(round(cbrt(N/6)), 4, 16)` units per side. That gives 4 at dev size
+  (178 chunks), 14 at 17k and 16 at 100k (about 24 chunks per unit). S4 also measures 24³ and
+  32³ at 17k/100k, because preservation fell from 0.50 to 0.34 between 4 and 26 chunks per
+  unit in the pilot.
+- **Training:**
+  - Initialise from the top 3 principal components of a source-stratified sample of
+    min(N, 30k), using randomised SVD; deterministic.
+  - Batch spherical SOM, 12 epochs, with a Gaussian neighbourhood whose σ falls geometrically
+    from L/2 to 0.7 units.
+  - Replay-salient memories weigh 2 in the sums (magnification), capped.
+- **Positions** are continuous: a soft-argmax (β = 30) over the BMU and its 26 neighbours,
+  clipped to ±0.5 unit. They are quantised to 16 bits per axis and stored as a Morton code.
+- **Levels:** level ℓ splits each axis into 2^(4+ℓ) cells (16 … 256), which gives "256³
+  addressable". The operating level ℓ\* is the smallest ℓ at which the median occupancy of
+  occupied cells is ≤ 4. "Cells subdivide when crowded" therefore means ℓ\* rises with N
+  (expected: 0 at dev size, 1 or 2 at 100k; measured in S4).
+- Members sorted by Morton code make every cell, at any level, a contiguous range.
+
+### 8.3 Incremental learning and re-layout
+
+- New memories get a BMU and a position.
+- **Online refinement** runs over the replay sample with η = 0.02 and σ = 1 unit (slow,
+  interleaved learning).
+- **Drift** is the share of memories whose ℓ\* cell changed.
+- **A full re-layout** runs when any of these holds:
+  - N ≥ 1.5× the N at the last layout;
+  - topographic error > 0.2;
+  - kNN@10 preservation dropped by more than 0.05;
+  - drift > 10%;
+  - `--relayout`.
+
+  Basins are then re-matched by member Jaccard ≥ 0.5, so their ids and sheets survive.
+
+### 8.4 Conductance
+
+`G(c, n) = clip((cos(μ_c, μ_n) − θ_g) / (1 − θ_g), 0, 1)` for occupied lattice neighbours.
+μ is the mean of the members' original embeddings. θ_g is the 30th percentile over adjacent
+occupied pairs; it is self-calibrating, because BGE cosines bunch between 0.37 and 0.83.
+Folds, where the SOM laid two unrelated topics side by side, become walls.
+
+### 8.5 Basins, the halo, and the kNN graph
+
+- **Basins** (Appendix C §5.3):
+  1. Density is `ρ0(c) = Σ_{non-dormant m∈c} (0.5 + 0.5·importance_eff_m)`.
+  2. Smooth it with k ∈ {1, 4, 12} gated steps, one per scale.
+  3. Watershed by steepest ascent over conducting neighbours.
+  4. Persistence merge: adjacent basins merge when the saddle is above 0.8 × the lower peak;
+     basins with fewer than 3 members join their best-conducting neighbour.
+  5. Stable ids by Jaccard. Labels by c-TF-IDF (`LexicalIndex::doc_freq`).
+- **Halo:** the per-cell mean of (importance_eff, arousal, |valence|, novelty), then 3 gated
+  Jacobi steps `H ← 0.7·H0 + 0.3·Σ G·H_n / Σ G`. It is used only for replay priority and the
+  newcomer prior (§9.3), never for ranking.
+- **kNN graph** (16 neighbours, original cosine):
+  - exact tiled all-pairs for N ≤ 30k: about 1.1·10¹¹ multiply-adds at 17k, a few seconds at
+    the *measured* 24 GMAC/s;
+  - above 30k, IVF through the SOM codebook: each memory's candidates are the members of its
+    32 nearest units in 384-d. Recall@16 against exact is measured on 1,000 memories, and
+    nprobe rises to 64 if it is below 0.9.
+
+### 8.6 Quality, controls and jobs
+
+**Quality metrics,** in every dream report and in `STAT`:
+
+- kNN@10 preservation: the share of a memory's 10 exact neighbours within its cell plus the 26
+  around it, and within its 50 nearest map positions;
+- topographic error;
+- the same-source share of map neighbours;
+- bridge-partner proximity versus random cross-document pairs;
+- drift.
+
+**Controls,** computed at each full layout: random placement, v0.6-style hash placement, and a
+2D SOM with the same unit count (plus a PCA-3 octree in S4).
+
+**Jobs:**
+
+1. the IVF codebook for the kNN graph;
+2. the strata for interleaved replay;
+3. the units for region sheets;
+4. the halo prior for newcomers' replay priority;
+5. candidate pairs for the contradiction pass;
+6. `sage cube export` for a 3D viewer.
+
+**On the recall path only as arms:**
+
+- `lattice`: members of the seed's cell and its 26 neighbours become extra candidates, through
+  the same prefilter, judge and gate;
+- `wave`: Appendix C's C1, a 4-step query-conditioned truncated personalised PageRank over the
+  gated lattice plus links, with k-winners-take-all M = 128 and α = 0.3.
+
+Each arm is run with random, hash and 2D placement as controls.
+
+**Gate G0** (Appendix C), checked at 17k chunks (dev + 20 books):
+
+- (a) the SOM keeps ≥ 10× random placement's kNN@10 and ≥ 0.25 absolute;
+- (b) entity-bridge partners are within the 50 nearest map positions ≥ 1.3× as often as
+  random cross-document pairs.
+
+If (b) fails for every γ, the `lattice` and `wave` arms are not run, and the map keeps only
+its substrate jobs (K8).
+
+---
+
+## 9. Affect: salience, never feeling
+
+User-facing words are "importance" and "tone". All values are derived, kept in `MEMO`, and
+never written to `MemoryMeta` (I1).
+
+### 9.1 Signals
+
+| signal | computation | range |
+|---|---|---|
+| novelty | `MemoryMeta::novelty` (at insert). If it is `None`, use 1 − max cos over other-source members of the memory's cell and its 26 neighbours, flagged approximate | 0..1 |
+| explicit importance | `MemoryMeta::importance`: `remember` 0.75, `--important` 1.0; kept across re-learns by `app.rs` | 0..1 |
+| use (ACT-R) | n = `access_count` + episode citations not yet folded; L = days since `learned_at` (≥ 1); `B = ln((n + 1)/(1 − d)) − d·ln L`, d = 0.5; `U = σ(B − 1)` if n > 0, else 0. Only *cited* use counts: being retrieved does not | 0..1 |
+| feedback | `sage rate good\|bad` credits or blames the last answer's cited chunks; 30-day half-life | fb⁺, fb⁻ |
+| importance_eff | `clamp(max(I_explicit, 0.8·U) + 0.2·fb⁺ − 0.3·fb⁻, 0, 1)` | 0..1 |
+| valence / arousal | projection of the stored embedding on directions fitted to a labelled set (§9.2) | −1..1 / 0..1 |
+
+### 9.2 Tone
+
+- **Labelled set:** `eval/research/affect/labels.jsonl`, about 300 sentences written for the
+  purpose (ops notes, incidents, letters, recipes, minutes), never taken from eval documents.
+  They are rated by two people, or by an LLM with a 50-item human audit, and the agreement is
+  reported. About 40 anchor phrases per pole are kept only as a fallback initialisation.
+- **Direction:** ridge regression of the labels on the embeddings, with λ by 5-fold CV, or the
+  difference of the anchor means, whichever has the higher held-out ρ. Calibration:
+  `valence = 2Φ(z) − 1`, `arousal = Φ(z)`, with z standardised over the corpus. Cost: two dot
+  products per chunk.
+- **Gate:** held-out Spearman ρ ≥ **0.5 for valence** and ≥ **0.4 for arousal**. A dimension
+  that fails is disabled and reported as a negative result. Expectation: BGE-small embeds topic
+  more than tone, so "outage" reads as negative and urgent. That is roughly right for salience,
+  which is why tone only reorders replay.
+- With `--llm`, a dream may re-score tone for the 200 highest-importance memories, recording
+  the source.
+
+### 9.3 Roles
+
+| signal | replay priority | recall |
+|---|---|---|
+| importance_eff | the need term | the prior (§9.4) |
+| novelty | the gain term | the prior, small weight |
+| arousal (+ halo arousal) | multiplier (the "amygdala" term) | none |
+| valence | \|valence\| as a small multiplier | none (shown in `cube show` and the digest) |
+| temporal tag (same session as an important item) | multiplier | none |
+| halo importance | need for newcomers before they have any use | the prior, small weight |
+
+### 9.4 The prior is a provable tiebreaker (Appendix C §8.4)
+
+`π(m) = 0.6·importance_eff + 0.25·halo_importance + 0.15·novelty`, which lies in [0, 1].
+
+- **Among cube candidates** (always on): `z'(m) = z(m) + δ_c·π(m)` on the prefilter score
+  standardised over the candidates, with δ_c = 0.02 fixed. Since π ∈ [0, 1],
+  `z'(a) − z'(b) ≥ z(a) − z(b) − δ_c`, so a gap larger than δ_c is never inverted.
+- **Among plain hits** (`--cube-priors` arm only): two adjacent hits with the same relevance
+  level and logits within δ_h may swap if the lower one has the higher π. δ_h is tuned in S4
+  over {0, 0.05, 0.1}. A swap never crosses a relevance level and never moves a hit by more
+  than one rank. The arm is off for the bar runs and reported separately with its own
+  displaced-gold count. Its target is the salience category (baseline 3/10).
+
+---
+
+## 10. CLI and API contract (research build)
+
+### 10.1 Build
+
+- A new lean cargo feature: `cube = []`, with no candle and no `embedded-llm`. `research`
+  doesn't imply it.
+- The eval binary is built with `--features cube,bundled-reranker` into its own
+  `CARGO_TARGET_DIR`. The **same binary** runs the plain baseline (no `--cube`), which must
+  reproduce the v0.7 baseline JSON (I2).
+- Builds without `cube` keep today's CLI exactly.
+
+### 10.2 Commands
+
+```
+sage search "<q>" [--json] [-n N] --cube [--cube-arm ARM] [--cube-slots 1|2] [--cube-seeds low|any]
+                  [--cube-none] [--cube-bridged-confidence] [--cube-priors] [--cube-no-correct]
+                  [--cube-no-topic] [--cube-topic-control] [--cube-param KEY=VALUE]... [--cube-trace]
+sage ask "<q>" [--json] [--no-llm] [-k N] [--no-record] --cube [same --cube-* flags] [--topic]
+sage learn <paths…> [-r] [--important] [--cube]       # --cube: also update cube.index.bin (§5.2)
+sage remember "<text>" [--important] [--cube]         # --cube: also the online correction check (§5.3)
+sage forget <source> [--cube]
+
+sage dream [--json] [--replay N] [--verify-pairs M] [--llm [--llm-calls K]] [--seed S]
+           [--budget-secs S] [--no-verify] [--uniform-replay] [--no-interleave] [--no-sheets]
+           [--relayout] [--rebuild] [--dry-run]
+sage dream --grid [--show] [--steps N]                # the v0.6 NCA-grid dream, kept as is
+
+sage cube status [--json]           # both layers: sizes, binding, lag, dreams, quality, counts, last digest
+sage cube index [--check]           # rebuild the fast layer (store write lock) / verify I11
+sage cube explain "<q>" [--json]    # seeds, U, candidates, prefilter, r_b, ℓ(q,b), every gate value
+sage cube show <chunk-id|source>    # concepts, links + evidence, cell, basin, affect, priority
+sage cube links <chunk-id|source>   # verified links with evidence and level
+sage cube topic "<name>"            # a sheet, cited
+sage cube review [--accept ID | --reject ID] [--json]   # conflicts and supersessions
+sage cube export [--format json|ply] --out FILE         # map + links for a viewer
+sage cube reset                     # delete cube.bin, cube.index.bin and cube.* logs (store untouched)
+sage rate good|bad                  # feedback on the last answer's cited chunks
+```
+
+- **`sage dream` in a `cube` build** runs the cube dream. The v0.6 grid dream
+  (`Commands::Dream { show, steps }` in `src/bin/sage.rs` today) moves behind `--grid`, so
+  `sage dream --json` is unambiguous.
+- **`sage dream --json` in a build without `cube`** is rejected by the argument parser (non-zero
+  exit), so the harness skips its "after" phase. That is the right outcome for a plain build.
+- **Exit codes:** 0 on success, including "nothing to do" for an empty store; non-zero on any
+  error, including a foreign or corrupt cube file.
+- **`sage status --json`** in a `cube` build adds
+  `"cube": {"index": {"bytes", "lag", "concepts"}, "dreams", "last_dream_at", "bytes"}`. The
+  harness records this as `status_after`.
+- **`--cube-arm`** values:
+
+  | arm | what it does |
+  |---|---|
+  | `full` (default) | fast layer + dream links and aliases + corrections + topic mode |
+  | `fast` | ignores `cube.bin`: the online-bridging rival, Appendix B's A1 |
+  | `prf` | candidates from one BM25 pass over the seeds' rare terms that the query lacks (Appendix C's f4, Appendix A's PRF baseline), same judge and gate |
+  | `p0` | never insert |
+  | `cheap` | no reranker judge |
+  | `a0plus` | plain with `rerank_candidates = 13`, no cube: "it just reranks more" |
+  | `links-only` | dream links, no concept postings |
+  | `knn-ppr` | personalised PageRank on the kNN graph, seeded like the cube |
+  | `lattice`, `wave` | §8.6 |
+
+- **`--cube-param`** overrides a tuned knob (`tau`, `delta`, `u_min`, `delta_v`, `delta_h`)
+  for grid runs without rebuilding. The values used are echoed in `cube.params`.
+
+### 10.3 Library API (`src/app/cube.rs`, `impl Sage`, `#[cfg(feature = "cube")]`)
+
+```rust
+pub fn search_cube(&self, q: &str, s: &SearchOptions, c: &CubeOptions) -> Result<CubeRetrieval, AppError>;
+pub fn ask_cube(&self, q: &str, a: &AskOptions, c: &CubeOptions) -> Result<(Answer, CubeRetrieval), AppError>;
+pub fn dream(&mut self, o: &DreamOptions) -> Result<DreamReport, AppError>;
+pub fn cube_index(&mut self, check_only: bool) -> Result<IndexReport, AppError>;
+pub fn cube_status(&self) -> Result<CubeStatus, AppError>;
+pub fn topic(&self, name: &str) -> Result<Option<TopicSheet>, AppError>;
+pub fn review(&mut self, d: ReviewDecision) -> Result<(), AppError>;
+pub fn rate(&mut self, good: bool) -> Result<usize, AppError>;
+
+pub struct CubeRetrieval {
+    pub result: RetrievalResult,            // plain-compatible; confidence = plain (I3)
+    pub associations: Vec<Association>,     // judged but not inserted
+    pub superseded: Vec<(u64, u64)>,
+    pub topic: Option<TopicSheet>,
+    pub info: CubeInfo,                     // arm, dreams, lag, load_ms, cube_ms, judge, gate trace
+}
+```
+
+The `Hit` and `RetrievalResult` contract types are unchanged. `via` and `appended` live in a
+parallel `Vec<Option<HitCubeInfo>>` and are merged into the JSON. MCP is unchanged in this
+research phase.
+
+### 10.4 Alignment with `eval/research/README.md`
+
+| harness mode | what it runs | behaviour in a `cube` build |
+|---|---|---|
+| plain (no `--variant`) | `search --json -n K`; `ask --json --no-record` | the v0.7 path, byte-identical (I2) |
+| `--variant cube` (built in: `--cube` on search and ask) | `search … --cube`; `ask … --cube` | the `full` arm. Without `cube.bin` this is the **dreamless state**: fast layer, online supersessions, online topic sheets, `dreams: 0` |
+| `--variant cube --dream` | before; `sage dream --json`; `sage status --json`; after | before = dreamless; after = dreamless + one dream. **The delta is what dreaming adds beyond online bridging** |
+| `--variant cube --dream-null` | before; after | every delta must be exactly 0 (I8) |
+| `--dream` without a variant | before; dream; after | every delta must be exactly 0 (I1, I2): a free invariant check |
+| `--scaled` | books are learned after the corpus | use `cube-online`, so the index is persisted at learn time; otherwise every search pays the in-memory build |
+| quiet (sealed) | the same, quiet | unchanged: the harness stores no text, and the cube's stderr notices never contain question or passage text |
+
+The proposed `eval/research/cube-variants.json` is created at S1 in its own commit and used
+with `--variant-map`:
+
+```json
+{"cube-online": {"learn": ["--cube"], "remember": ["--cube"], "search": ["--cube"], "ask": ["--cube"]},
+ "cube-fast":   {"search": ["--cube", "--cube-arm", "fast"], "ask": ["--cube", "--cube-arm", "fast"]},
+ "cube-prf":    {"search": ["--cube", "--cube-arm", "prf"],  "ask": ["--cube", "--cube-arm", "prf"]},
+ "cube-p0":     {"search": ["--cube", "--cube-arm", "p0"],   "ask": ["--cube", "--cube-arm", "p0"]},
+ "cube-cheap":  {"search": ["--cube", "--cube-arm", "cheap"], "ask": ["--cube", "--cube-arm", "cheap"]},
+ "a0plus":      {"search": ["--cube", "--cube-arm", "a0plus"], "ask": ["--cube", "--cube-arm", "a0plus"]},
+ "cube-2slot":  {"search": ["--cube", "--cube-slots", "2"], "ask": ["--cube", "--cube-slots", "2"]},
+ "cube-seedsany": {"search": ["--cube", "--cube-seeds", "any"], "ask": ["--cube", "--cube-seeds", "any"]},
+ "cube-none":   {"search": ["--cube", "--cube-none"], "ask": ["--cube", "--cube-none"]},
+ "cube-topic-control": {"search": ["--cube", "--cube-topic-control"], "ask": ["--cube", "--cube-topic-control"]},
+ "cube-priors": {"search": ["--cube", "--cube-priors"], "ask": ["--cube", "--cube-priors"]},
+ "cube-noverify": {"search": ["--cube"], "ask": ["--cube"], "dream": ["--no-verify"]},
+ "cube-uniform":  {"search": ["--cube"], "ask": ["--cube"], "dream": ["--uniform-replay"]}}
+```
+
+Harness changes this design asks of the eval workstream (separate commits, each with a test on
+`fake_sage.py`):
+
+1. record per-hit `relevance`, `rerank_score` and `via` in the result JSON (today it keeps
+   `rank`, `source`, `score` and the text);
+2. record the `cube` object of each search when not quiet;
+3. teach `fake_sage.py` `--cube` on `learn`/`remember` and the `--cube-*` flags it should
+   ignore.
+
+The `cube.load_ms` and wall-clock numbers already flow through the existing latency fields.
+
+---
+
+## 11. Cost model
+
+The measured bases are:
+
+- the scan and tiled-dot benchmarks of Appendix A §11: 14.5 ms to scan 100k × 384 on one
+  thread, and 24 GMAC/s tiled, both at load average about 42;
+- the reranker timings in `eval/results/tuning-v0.7.md`;
+- the pilot of Appendix C §2.3.
+
+Everything else is an estimate.
+
+**Per query** (in process, added to plain):
+
+| step | dev (178) | 100k |
+|---|---|---|
+| corrections, seeds, G2, candidate expansion (≤ 2,400 touches) | < 0.5 ms | < 1 ms |
+| prefilter (residual cosines over ≤ 2,400 candidates) | < 0.1 ms | ≤ 1 ms |
+| judge: ≤ 2 short reranker pairs in parallel, only when gates G0–G5 hold | 15–40 ms unloaded; 40–120 ms loaded | same (doesn't grow with N) |
+| online topic sheet (topic intent only) | < 1 ms | 1–15 ms |
+| **total** | **+1–2 ms without a judge call; +20–120 ms with one** | **+3–8 ms / +25–125 ms** |
+
+**Per process:**
+
+- loading the query-time sections takes under 5 ms at dev size and about 15–45 ms for about
+  20 MB at 100k;
+- reconciliation costs about 0.1 ms per chunk behind.
+
+**Sizes:** see §4.2–4.3. At 100k, `cube.index.bin` is about 14 MB and `cube.bin` about
+30–35 MB, of which about 20 MB in total is read per query.
+
+**Dream** (8 threads):
+
+| phase | dev | 17k | 100k |
+|---|---|---|---|
+| fast-layer rebuild and check | ms | 1–2 s | 2–4 s |
+| map: full layout / incremental | < 1 s | 10–30 s / 2–5 s | 30 s–2 min / 5–15 s |
+| kNN graph (exact ≤ 30k, IVF above) | ms | 3–8 s | 8–15 s |
+| replay and proposals | ms | 1–3 s | 3–10 s |
+| verification (≤ 2,000 reranker pairs; about 23 ms per pair in parallel) | ≈ 5–15 s (≤ 600 pairs) | ≈ 45 s | ≈ 45 s |
+| sheets, contradictions, staleness, decay, save | < 1 s | 5–15 s | 15–40 s |
+| **total** | **≈ 10–20 s** | **≈ 1.5–2 min first, ≈ 1 min after** | **≈ 2.5–4 min first, 1–1.5 min after** |
+
+Peak RAM stays under 1 GB at 100k (store about 0.26 GB, models about 0.3–0.4 GB, cube and
+buffers about 0.2 GB). `--llm` adds 5–30 s per CPU-LLM call, capped by `--llm-calls`.
+
+---
+
+## 12. Experiment plan
+
+### 12.1 The success criteria, verbatim from `docs/v0.7-learning-design.md`
+
+> Success bar to join the default path: ≥10 points absolute gain on multi-hop recall@5 on dev,
+> confirmed on a sealed test split, with no category regressing by more than 1 point and
+> <100 ms added latency. The new categories get their own dev/sealed-test split, written
+> independently, like the v0.7 eval.
+
+> It joins the default path only if it beats the plain retriever on new eval categories
+> (association, salience, consolidation) without hurting the existing ones.
+
+and the north-star claim:
+
+> **dreaming makes it measurably smarter**: cross-document and topic-summary accuracy rises
+> after a dream cycle, with no new input.
+
+### 12.2 Operational form (from `eval/research/README.md`, "Deciding")
+
+| criterion | measured as | pass |
+|---|---|---|
+| gain | `association/all_hops_hit@5`, variant minus baseline, same build, same split; paired per question | **≥ +3 questions net of 26** on dev **and** on `~/sage-eval-sealed/research-test` |
+| no regression (research eval) | every other category, paired per question | no category loses a question net. "Lost" means: topic-summary, any key fact fewer; correction, `win@5` true → false; salience, `important_first@5` true → false; one-shot and direct, `hit@5` true → false (hit@1 changes reported); unanswerable, `abstain` true → false; any answerable question, `false_abstention` false → true |
+| no regression (v0.7 eval) | `eval/run_eval.py --search-arg=--cube --ask-arg=--cube` on the v0.7 dev split (test split once, at S5) | no category down more than 1 point; in practice, no question lost |
+| latency | `search_n5_reported` p50, variant minus baseline, back to back in one session with the load average recorded | < 100 ms; the p95 delta and the per-process wall delta are also reported and expected < 100 ms at dev and 17k |
+| consolidation and salience | topic-summary `fact_coverage@5` and salience `important_first@5`, paired | reported against plain; must not lose (above); a gain is a secondary claim |
+| dreaming | `--variant cube --dream` deltas | association **and** topic-summary deltas positive with a 95% bootstrap CI excluding 0; `--dream-null` deltas exactly 0; no other category loses a question |
+
+Two arithmetic notes, stated before any data:
+
+- **3–0 is not significant.** With n = 26, a 3-win/0-loss result has an exact two-sided
+  McNemar p of 0.25. The bar is a pre-declared decision rule, not a significance claim, and
+  the write-up says so.
+- **The dreaming rule needs at least 4 improved and 0 worsened.** For the association delta's
+  percentile CI to exclude 0, the chance that a bootstrap resample contains none of the
+  improved questions must be below 2.5%. With 3 improved it is (23/26)²⁶ ≈ 4.1%; with 4 it is
+  (22/26)²⁶ ≈ 1.3%. So the dreaming rule needs at least 4 association questions improved and 0
+  worsened by the dream alone.
+
+**The bar's variant** is chosen on dev before the sealed run. It is the `full` arm after one
+dream if the dream adds anything there, else the dreamless `full` arm. In either case it runs
+with frozen parameters (`params_hash` recorded).
+
+### 12.3 Pre-registration
+
+This document is the pre-registration. Before any S1 number exists:
+
+- S0 may choose only among the options listed here: the prefilter scorer, the cheap-judge
+  thresholds, and the final cue list.
+- Those choices are appended to this file as a dated amendment, committed before S1.
+- Any later change to a frozen item needs a dated amendment with its reason. The results
+  report lists every amendment.
+
+**Tuned on dev only** (the only knobs):
+
+| knob | grid | stage |
+|---|---|---|
+| τ (absolute judge floor) | {−1.6, −0.8, 0} | S1 |
+| δ (margin over the displaced hit) | {0, 0.5, 1.0} | S1 |
+| U_min (G2) | {0.1, 0.2} | S1 |
+| Δ_v (lower floor for dream-verified links) | {0, 0.8} | S2 |
+| δ_h (priors arm) | {0, 0.05, 0.1} | S4 |
+
+- **Objective:** maximise the net association gain on research dev, subject to zero lost
+  questions on every other question of research dev and of v0.7 dev. Ties go to the more
+  conservative setting: higher τ, then δ, then U_min.
+- **Cross-validation:** leave-one-out over the 26 association questions is reported next to
+  the in-sample number.
+- **One tuning loop per stage.** No second grid after seeing the first grid's result (K1).
+
+**Fixed a priori:** every other constant in §5–§9 (seeds 3, L_seed −1.6, 12 concepts per
+seed, 2 per (concept, source), prefilter top 2, HUB 64, the case ratio 0.8, the replay
+formula, verification thresholds, sheet sizes, the map constants, δ_c 0.02, the tone gates).
+They are recorded in `params_hash`.
+
+### 12.4 Arms and baselines
+
+Every recall arm uses the same seeds, judge, gate and slot policy unless the arm *is* that
+component, so only the named factor differs.
+
+| id | arm | isolates |
+|---|---|---|
+| A0 | plain v0.7 | reference |
+| A0+ | `a0plus`, 13 reranked candidates | "the cube just reranks more" (a07's target is already at rank 9) |
+| A1 | `fast`, the concept index online, no dream | online bridging, the REMERGE rival; also the dreamless state |
+| PRF | `prf`, rare-term BM25 second pass | "is a concept index needed at all?" |
+| P0 | `p0` | regression-free reference; how often the judge is right but no slot was free |
+| CHEAP | `cheap` | latency vs precision |
+| SEEDS-ANY | `--cube-seeds any` | the a18-type anchor below `low` |
+| 2SLOT | `--cube-slots 2` | risk of a second slot (expected losses) |
+| FULL0 / FULL1 | `full` before / after one dream | the dream's contribution beyond A1 |
+| LINKS | `links-only` | links without postings |
+| KNN-PPR | `knn-ppr` | a graph rival for association |
+| LATTICE / WAVE | §8.6, each with random, hash and 2D placement controls | the map on the recall path |
+| NOVERIFY | dream with `--no-verify` | verification is load-bearing |
+| UNIFORM | dream with `--uniform-replay` | prioritised replay (budget experiment) |
+| CYCLES | FULL after 0, 1, 2, 4 and 10 dreams with no input | "smarter after dreaming", and stability |
+| TOPIC-CTL | `--cube-topic-control` | sheet vs equal-budget "more retrieval" |
+| NONE-INCL, BRIDGED-CONF | §6.8 | exploratory; never toward the bar |
+| PRIORS | `--cube-priors` | salience tiebreak |
+
+### 12.5 Stages, go/no-go and kill rules
+
+**S0: oracle and headroom (1–2 days; a research binary, no product code).**
+
+`src/bin/sage_cube_oracle.rs` (`required-features = ["cube"]`) holds the prototype extractor
+and judge, which later move to `src/cube/`. It runs on a sandboxed research-dev store
+(`HOME=SAGE_HOME=/tmp/sage-r1-oracle` with a `.sage -> .` symlink) and measures, per
+association question:
+
+1. the seed logits and the reach table (§1.4), recomputed from logits instead of σ(score);
+2. **O1** (extractability): do anchor and target share a concept under §5.1's frozen rules?
+3. the target's rank among the matched postings under F-dense, F-residual and F-idf-residual;
+4. r_b for the target versus the other top-2 candidates and versus the displaced hit's logit;
+5. which hit `slot()` would remove, on every question of both dev splits (exposure);
+6. the latency of 2 short pairs in parallel, p50/p95, on the shared machine with the load
+   average recorded, and under `taskset -c 0-7`;
+7. map G0 at 17k (dev + the 20 books, copied read-only from `~/.sage/corpus` into the
+   sandbox): kNN@10 for 3D vs 2D vs PCA vs random vs hash, γ ∈ {0, 0.5}, and entity-level
+   bridge proximity.
+
+Then freeze the prefilter (the best "target in top 2"), the cheap-judge thresholds and the cue
+list, and commit the amendment.
+
+- **Go** if at least 6 of the 11 actionable questions are *oracle-positive*: shared concept
+  (O1), target in the prefilter's top 2, and r_b(target) ≥ max(−1.6, ℓ_d) and above the other
+  candidate.
+- **Kill K0** if fewer than 6: the recall track stops, because +3 net would need almost every
+  positive to survive the gate on dev and again on test.
+
+**S1: the fast path (dreamless).**
+
+Build `cube::{format, concepts, recall}`, `learn/remember --cube`, the arms, and
+`cube-variants.json`. Run A0, A0+, A1 = FULL0, PRF, P0, CHEAP, SEEDS-ANY and 2SLOT on research
+dev and on v0.7 dev, and run the §12.3 grid once.
+
+- **Go** if the best pre-registered arm reaches ≥ +3 net with zero lost questions elsewhere and
+  in-process p50 < +100 ms.
+- **Kill K1** if not, after the one grid: write the negative result, don't open the sealed
+  test, stop the recall track.
+- **K2** if clearing +3 needs `--cube-none`, `--cube-bridged-confidence`, 2 slots, or a
+  displaced protected hit: that is not allowed and is reported as a failure of the approach.
+- **K3** if PRF ≥ A1 − 1 question on dev **and** PRF loses no more questions than A1 at 17k
+  (S5): the concept index isn't justified for recall. The recall mechanism that would graduate
+  is PRF, and the write-up says so. The concept index then serves only sheets, corrections and
+  the dream.
+- **K4** if the judge's p50 cost is ≥ 100 ms and CHEAP can't reach +3: stop.
+
+**S2: dream links.**
+
+Build `cube::{dream, replay, links}` (aliases, kNN, co-use, verification) and run FULL0 vs
+FULL1 (`--variant cube --dream`), `--dream-null`, `--dream` without a variant, NOVERIFY,
+LINKS, KNN-PPR, and Δ_v ∈ {0, 0.8}. Audit 200 links.
+
+- **K5:** a non-zero `--dream-null` delta, or any change to plain output after a dream, is a
+  bug. Fix it before any dream claim.
+- **K6:** verified link precision below 0.85 means tightening verification before anything
+  else.
+- **K6′:** if NOVERIFY is about equal to verified at equal losses, V1 is dropped as
+  unnecessary (a cheaper dream).
+- A dream component that makes any category lose a question is fixed or removed.
+- The association part of the dreaming claim is made only if ≥ 4 improved and 0 worsened
+  (§12.2). Otherwise the report says "dreaming adds no measurable association recall on this
+  split".
+
+**S3: topic sheets and corrections.**
+
+Run the online sheet (FULL0) vs the dream sheet (FULL1) vs TOPIC-CTL; corrections online vs
+off (`--cube-no-correct`); contradiction precision on the templated traps (staging and
+production, version lines) and on salience pairs (I13).
+
+- **K7:** if the sheet doesn't beat TOPIC-CTL on `fact_coverage@5`, consolidation is reported
+  as "not a capability on this eval: as good as retrieving more". Sheets stay a convenience
+  (`cube.topic`) and the topic-mode insertion is dropped.
+- Corrections graduate independently of the association bar if `win@5` rises with zero
+  losses in every category on both evals. That decision is made at S5 on the sealed splits.
+
+**S4: map and affect.**
+
+- **Map:** G0; LATTICE and WAVE with controls; 16³ vs 24³ vs 32³; γ = 0 vs 0.5; the
+  interleaving churn test (learn research dev, dream ×3, add 20 books, dream ×3 with and
+  without interleaving; measure the adjusted Rand index of the old memories' basins, sheet
+  churn and retained verified links).
+- **Replay prioritisation under budget** at 17k: a verification budget of 25% of proposals
+  per dream, 8 dreams, priority vs uniform. The metric is the share of important-tagged
+  bridges linked after each dream.
+- **Affect:** the tone gate, PRIORS on salience with its δ_h grid, the halo on and off,
+  arousal in replay on and off.
+- **Stability:** CYCLES up to 10 dreams. Metrics must not degrade, and drift, link count and
+  the Gini of use importance must level off.
+- **The scripted-use experiment for co-use:** about 200 usage questions by a different author.
+  Any with cosine > 0.85 to an eval question, or sharing a 5-gram with one, is dropped.
+- **K8:** if G0 fails, or LATTICE/WAVE add less than +1 question over LINKS, the map stays off
+  the recall path for good. The neighbourhood-preservation numbers are published whichever
+  way they go.
+- **K9:** a tone dimension below its gate is disabled; a prior that changes no metric is
+  dropped.
+- **K10:** drift or degradation over repeated dreams means fixing the dynamics before any
+  further eval.
+
+**S5: scale, then the sealed test once.**
+
+- Scaled research dev (17k chunks with the 20 books) with `cube-online`: false-fire rate,
+  losses and latency.
+- A synthetic 100k store (`knowledge::perf`-style) for cost only: latency, load, dream time,
+  RAM. 100k real-text quality stays unmeasured unless about 100 more public-domain books are
+  fetched once into a sandbox, and the report says which.
+- Then, once, with frozen parameters: the research sealed test (A0, A1, PRF, final) and the
+  v0.7 sealed test with `--cube` for the 1-point rule.
+- **K11:** a sealed result below +3 net, or any lost category, means not on the default path.
+  No retuning on what the test showed. A second sealed run is allowed only after a new,
+  committed pre-registration, and both results are reported.
+
+### 12.6 Run discipline
+
+- **Sandboxes.** Every run uses a sandbox, `HOME=SAGE_HOME=/tmp/sage-r1-<x>` with a
+  `.sage -> .` symlink (the harness makes its own). The live `~/.sage` is never opened. The
+  books in `~/.sage/corpus/*.txt` are only read and copied.
+- **Builds.** Each build uses its own `CARGO_TARGET_DIR` and the real `HOME` for cargo. Run one
+  cargo command at a time, because the machine is shared and memory is tight.
+- **Latency.** Variant and baseline run back to back in one session, alternating order across
+  repeats, with `uptime` recorded before each. The latency claim also needs one run under
+  `taskset -c 0-7` (the reference-laptop emulation).
+- **Results** go to `eval/research/results/` (git-ignored JSON) plus a committed
+  `eval/research/results/cube-S<n>.md` per stage. Each note has: the exact commands, the
+  per-question win/loss lists, exact McNemar, the bootstrap CIs, and a "held / didn't hold"
+  line for each prediction in §12.8. Test numbers appear only as aggregates.
+
+### 12.7 Statistics
+
+Every comparison is paired per question:
+
+- wins and losses;
+- exact two-sided McNemar;
+- the harness's percentile bootstrap (2,000 resamples, fixed seed);
+- for dreams, the paired deltas with improved and worsened counts.
+
+Categories of 8–12 questions are reported as counts. Tuned values are reported with
+leave-one-out CV. Negative results are reported in the same tables as positive ones.
+
+### 12.8 Predictions, registered before any code
+
+| # | prediction | basis |
+|---|---|---|
+| P1 | S0: 5–8 of the 11 actionable questions are oracle-positive | §1.4: 8 literal or component bridges; target choice is the uncertain step |
+| P2 | S1: the best arm gains **+3 to +5** association questions on dev. About 55% chance it clears dev and about 40% that it also clears the sealed test | both reviews |
+| P3 | S1: PRF comes within 1 question of A1 on dev, so K3's dev condition probably holds. Its weakness shows at 17k (S5): more false fires than A1, because BM25 treats the generic parts of names ("cells", "trust", "office") as ordinary words | word-level BM25 over the seed's rare terms also matches first names and partial names |
+| P4 | S1: zero lost questions with the P2 slot on research dev and v0.7 dev; 2SLOT loses at least 1 | §1.5 |
+| P5 | S1 latency, in process: +1–8 ms when the judge isn't called; +20–120 ms when it is; p50 delta < 100 ms | §11 |
+| P6 | S2: the dream adds **0 to +2** association questions on dev. **The association part of the dreaming rule fails** | 4–5 alias, role and description bridges per split, mostly LLM-only; actionable ones: a01, a13, a16 |
+| P7 | S2: verified link precision ≥ 0.85; unverified (NOVERIFY) < 0.6 | Appendix A |
+| P8 | S3: correction `win@5` rises from 5/10 to 8–10/10 with online supersession, with 0 salience losses | §1.7 |
+| P9 | S3: the online sheet adds +0.03 to +0.08 `fact_coverage@5` over plain. The dream sheet adds 0 to +0.03 over the online sheet. TOPIC-CTL lands within ±0.03 of the sheet | §1.5: rank-5 hits are redundant in 9/12 |
+| P10 | S4: 3D ≈ 2D (difference in kNN@10 ≤ 0.03); SOM much better than random or hash; LATTICE and WAVE add 0 ± 1 question over LINKS | Appendix C pilot |
+| P11 | S4: tone valence ρ 0.3–0.5 (the 0.5 gate likely fails), arousal lower; PRIORS changes salience by +0 to +2, other categories by 0 | Appendices A–C |
+| P12 | S4: 10 dreams with no input leave every metric flat; link count and drift level off | verified links don't decay |
+| P13 | S5: at 17k, books raise the false-fire rate of component bridges; the gate keeps losses at 0; latency stays in budget | – |
+
+---
+
+## 13. Risks and kill criteria
+
+| # | risk | how it shows | guard | stop rule |
+|---|---|---|---|---|
+| 1 | Too few actionable bridges: confidence is `none` on 8 of 26, and seeds are low | S0 reach and oracle | seeds at `low`; anchors, not answers | **K0**: < 6 oracle-positive → stop the recall track |
+| 2 | The hop-2 judge can't pick the target among the postings (the residual is designed out lexically) | S0 item 3–4 | semantic prefilter, bridged cross-encoder | covered by K0 and K1 |
+| 3 | A single-hop question loses a gold hit | per-question discordance on both evals | confidence `none` off; G2; one slot; unique-source, Medium and chain-partner protection; P0 reference | **K2**; any loss in the frozen config means not on the default path |
+| 4 | Small n: 3–0 is noise (p = 0.25); dev and test come from the same plan | the test fails after dev passes | one tuning loop; few knobs; LOO; frozen extractor; test run once | **K11** |
+| 5 | Online bridging (A1) or PRF does all the work, so dreaming isn't needed for recall | FULL1 ≈ FULL0; PRF ≈ A1 | the dream delta is measured against A1 by design | **K3**; the dreaming claim for association is withdrawn (P6) |
+| 6 | Latency under load | judge p50 under load | ≤ 2 short pairs; judge only after the cheap gates; CHEAP arm; option B batching | **K4** |
+| 7 | Hub and homonym false fires grow with distractors ("Hugo" in a novel; "Wren") | S5 false-fire rate | HUB/STOP/AMBIGUOUS; name-like components; 2 per (concept, source); judge; V1 in dreams | a loss at 17k blocks graduation |
+| 8 | Wrong supersession (salience pairs, templated values) | correction or salience loss; I13 tests | one differing slot; heading frame; cue needed for a direction; `Conflict` never ranks | a lost salience or one-shot question → corrections stay off the default path |
+| 9 | The topic channel looks good only because of extra text | TOPIC-CTL ≈ sheet | additive by construction; an equal-budget control | **K7** |
+| 10 | The dream improves by redoing work the fast layer missed (index drift) | `index_check.equal = false` | one writer per file; I11 | a mismatch is a bug, and the dream delta is void until fixed |
+| 11 | The map encodes documents, not meaning, or nothing at all | G0; same-source share; controls | γ-centring; conductance; random and hash controls | **K8** |
+| 12 | Runaway reinforcement (rich get richer) | Gini of use importance; replay share of the top 1% > 20% | priors are tiebreakers; floor ε in need; interleaving; decay | **K10** |
+| 13 | Tone measures topic | held-out ρ | tone only reorders replay | **K9** |
+| 14 | Overfitting dev through many knobs | in-sample ≫ LOO | 5 knobs on small grids; everything else fixed | LOO gain < +3 → report the bar as not credibly met even if in-sample passes |
+| 15 | A non-deterministic dream | `--dream-null` ≠ 0; differing `cube.bin` bytes | count budgets; seeded randomness; deterministic tie-breaks | **K5** |
+| 16 | LLM enrichment invents things or leaks data | audit; remote notice | quotes must be substrings; per-sentence citations; extractive fallback; `--llm` opt-in with the same remote notice as `ask` | an invented fact in an audit → `--llm` stays out of the eval |
+| 17 | Research code harms the product | default build changes | the `cube` feature; plain commands never open cube files; no writes to `knowledge.bin` | I1, I2 tests in CI |
+
+**When to stop the whole track.**
+
+- If K0 or K1 fires, the cube has no claim on the association bar. It may continue only as
+  corrections (its own claim), topic sheets (gated by K7), the digest and the map as a
+  visualisation. It must not be described as making SAGE better at connecting ideas.
+- If K1, K7 and K8 all fire, the research track ends with a written negative result.
+  Supersession is the only component that may still graduate, on its own evidence.
+
+---
+
+## 14. Implementation order and tests
+
+1. `knowledge::fileio` (refactor; every store test still passes). The `cube` feature, gated
+   CLI stubs, and `sage dream` routing (`--grid`).
+2. **S0:** `src/bin/sage_cube_oracle.rs` with the prototype extractor and judge. Write the S0
+   note and the amendment.
+3. `cube::{format, concepts}` (fast layer, reconcile, I11), `cube::recall` (seeds, G2,
+   candidates, prefilter, judge, gate, slot, corrections), `cube::correct` (online
+   supersession), topic mode with the online sheet, `src/app/cube.rs`, the `--cube*` flags,
+   `cube-variants.json`. **S1.**
+4. `cube::{dream, replay, links}` (aliases, kNN, co-use, verification, digest, `sage rate`,
+   episodes). **S2.**
+5. `cube::sheets` (entity and region), and the dream-wide contradiction and staleness pass.
+   **S3.**
+6. `cube::{som, map}` (layout, positions, levels, conductance, basins, halo, IVF, controls,
+   export), and `cube::affect`. **S4.**
+7. Scale runs and the sealed runs. **S5.**
+
+Modules in `src/cube/`, with rough sizes:
+
+| module | ~LOC |
+|---|---|
+| `mod.rs` | 300 |
+| `format.rs` | 350 |
+| `concepts.rs` | 500 |
+| `recall.rs` | 450 |
+| `correct.rs` | 300 |
+| `sheets.rs` | 250 |
+| `dream.rs` | 500 |
+| `replay.rs` | 200 |
+| `links.rs` | 400 |
+| `knn.rs` | 200 |
+| `som.rs` | 450 |
+| `affect.rs` | 200 |
+| CLI | 350 |
+
+The S1 slice (items 1–3) is about 2,300 lines.
+
+**Hermetic tests** (`HashEmbedder` or `testing::BowEmbedder`, a scripted reranker,
+`HomeGuard` sandboxes):
+
+- I1–I13, each one;
+- hits, spans and links resolve; caps bound the work;
+- the "Wren" collision is rejected by V1;
+- the two Marias never bridge alone; "Teo" ↔ "Teodor Malik" is proposed and verified only
+  with corroboration;
+- a sheet cites only spans that contain its sentences;
+- an appended topic hit keeps its full original text;
+- reconciliation after learn, forget, re-learn and reindex;
+- a corrupt, foreign or newer-version cube file is an error;
+- `sage dream --json` prints exactly one JSON object on stdout;
+- `fake_sage.py` and the harness accept the new flags.
+
+---
+
+## 15. Open questions
+
+- **Product shape.** Should an association take a slot in the top 5 for users, or appear only
+  in `associations` (P0), with the top-5 version used for the eval? The bar needs the top 5;
+  the product choice waits for the numbers.
+- **Corrections without `--cube`.** Should confirmed supersessions apply to plain search? It is
+  cheap, independent of the cube, and a north-star claim. It is decided at S5 on its own
+  evidence (§12.5, S3).
+- **Bridged confidence** (§6.8) is the biggest lever on this split (8/26). It needs its own
+  pre-registration, guarded by the broken-chain traps, and is out of scope for this track's
+  bar.
+- **Should derived affect go into `MemoryMeta`** (valence and arousal computed at learn time)
+  if the cube graduates? Not during research (I1).
+- **100k real-text quality** needs more distractor text than the 20 books (17,455 chunks).
+  Without it, 100k is a cost measurement only.
+- **A cube per specialist pack** is possible (each pack has its own store) and out of scope.
+- **Query text in episodes** would enable a learned query → memory layer. It is a privacy step:
+  off unless the user decides otherwise.
+
+---
+
+## 16. Appendix D: the reviews that chose this synthesis
+
+Two independent judges read all three designs, the brief, `eval/research/README.md` and the
+baseline run. They checked every cited API against `src/` (all exist) and spot-checked the
+measured claims: Appendix C's pilot output and Appendix A's benchmark and extraction scripts.
+No code was changed. One judge ran `sage status` in a deleted sandbox; neither touched
+`~/.sage`.
+
+Scores (weights: bar likelihood ×3, honesty/testability ×2, cost/risk ×2, fidelity to the
+vision ×2, clarity ×1):
+
+| design | judge 1 | judge 2 (contrarian) |
+|---|---|---|
+| A engineering | **7.3** | **6.7** |
+| C dynamics | 7.0 | 6.2 |
+| B neuro | 6.5 | 6.1 |
+
+**Shared findings:**
+
+- None of the three designs, as written, can clear the bar on the split that exists, because
+  each seed gate excludes most of the 26 association questions (§1.3).
+- All three assumed 60–80 questions.
+- Both proposed the same synthesis: Appendix A's spine, Appendix B's memory (concept cells
+  with components, bridged judge, replay and verification, affect roles), and Appendix C's map
+  discipline.
+
+**Judge 2's points adopted here:**
+
+- the relative gate;
+- the redundant-source slot (P2) instead of P1;
+- recording logits and relevance in the harness;
+- pre-registering the None-included and bridged-confidence arms as exploratory;
+- shipping supersession independently of the cube.
+
+**Judge 1's points adopted here:**
+
+- measure the dream's delta with the fast path on;
+- a lower floor for dream-verified links as the honest route by which dreaming adds recall;
+- protect a displaced hit that is already a seed's chain partner;
+- no association insertion on topic questions;
+- the tone gates;
+- the S0 kill at 6.
+
+Both expected the map to add nothing to recall, and both asked that this be reported
+plainly. That prediction is P10.
