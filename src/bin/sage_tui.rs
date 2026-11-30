@@ -78,10 +78,7 @@ fn read_training_state() -> Option<TrainingState> {
 }
 
 fn state_path() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("training_state.json")
+    sage::paths::in_home("training_state.json")
 }
 
 // ── Grid Heatmap ───────────────────────────────────────────────────────────

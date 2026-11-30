@@ -651,10 +651,7 @@ fn cmd_bench(args: &[String]) {
 
     // Write JSON results
     let output = output_path.unwrap_or_else(|| {
-        dirs::home_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join(".sage")
-            .join("reservoir_bench.json")
+        sage::paths::in_home("reservoir_bench.json")
     });
 
     if let Err(e) = std::fs::create_dir_all(output.parent().unwrap_or(&PathBuf::from("."))) {

@@ -1,29 +1,61 @@
-# SAGE Configuration Example
-# Copy to ~/.sage/config.toml and customize
+# SAGE configuration example.
+# Copy to config.toml in the data directory ($SAGE_HOME, default ~/.sage; `sage config --path`
+# prints where) and uncomment what you need. Every section is optional.
 
-[node]
-# Human-readable name for this node (empty = auto-generated)
-name = ""
+# ── Answers: which LLM, if any, `sage ask`, `sage chat` and specialists use ───────────────────
+# Without an [llm] section (or with provider = "auto"), SAGE uses a local Ollama if one is
+# running with a chat model installed, and answers extractively (the best sentence, cited)
+# otherwise. `sage status` shows which engine `ask` uses. Nothing is ever downloaded for this.
+#
+# [llm]
+# # "none": never use an LLM. "ollama": an Ollama server. "openai-compatible": LM Studio,
+# # llama.cpp server, vLLM, Jan or a hosted API (POST /v1/chat/completions).
+# provider = "ollama"
+# model = "qwen2.5:7b"              # optional for Ollama: SAGE picks an installed chat model
+# # base_url = "http://localhost:11434"   # Ollama default (or $OLLAMA_HOST; "auto" follows
+# #                                       # $OLLAMA_HOST only when it is this machine)
+#
+# # provider = "openai-compatible"
+# # base_url = "http://localhost:1234/v1"
+# # model = "qwen2.5-7b-instruct"   # required for openai-compatible
+# # api_key_env = "OPENAI_API_KEY"  # the NAME of the environment variable holding the key;
+# #                                 # never put the key itself in this file
+#
+# # A base_url without a scheme gets https:// for a hosted API, http:// for this machine or
+# # your LAN. An API key is never sent over plain http:// to a host on the internet unless:
+# # allow_insecure_http = true
+#
+# # temperature = 0.2               # the defaults
+# # max_tokens = 400
+# # timeout_secs = 120              # seconds the LLM may take: the whole answer for `sage ask`
+# #                                 # and specialists (they don't stream); for `sage chat`, the
+# #                                 # first token and each gap between streamed chunks
 
-# Port for gossip protocol (0 = random available port)
-port = 4001
+# ── `sage mcp`: what AI clients may do beyond reading memory (see docs/mcp.md) ────────────────
+# search, recall, remember, sources and status are always available. Read at server start.
+#
+# [mcp]
+# # Directories the `learn` tool may read, subdirectories included (absolute or ~/...).
+# # Default: none, so the tool is disabled.
+# learn_roots = ["~/notes", "~/work/team-docs"]
+# # Let the `forget` tool delete sources, one exactly named source per call. Default: false.
+# allow_forget = false
 
-# Sync interval in seconds
-sync_interval = 300
-
+# ── Ollama embedder ───────────────────────────────────────────────────────────────────────────
 [chat]
-# Ollama API URL
+# Ollama server for the `ollama:nomic-embed-text` embedder (v0.6 stores); $OLLAMA_URL wins.
+# Answers don't use this: they use [llm] above.
 ollama_url = "http://localhost:11434"
 
-# Default model for chat
-model = "qwen2.5:14b"
+# ── v0.6, experimental: `sage node` (not the knowledge store) ─────────────────────────────────
+# `sage node start` reads only `bootstrap_peers` from this file. Its port, chat port, sync
+# interval and mDNS discovery are set on the command line: `--port`, `--chat-port`,
+# `--sync-interval`, `--no-mdns` (see `sage node start --help`). `--no-mdns` stops the node
+# from connecting to peers it discovers; it still answers mDNS queries on the LAN. Older
+# config files may have [node], [grid], [privacy] or `enable_mdns` entries: they are ignored.
 
 [network]
-# Enable mDNS for local network discovery
-enable_mdns = true
-
-# Bootstrap peers for WAN discovery
-# These are the initial peers to connect to when joining the network
+# Bootstrap peers for WAN discovery: the initial peers to connect to when joining.
 # Format: /ip4/<address>/tcp/<port>/p2p/<peer-id>
 # Example:
 # bootstrap_peers = [
@@ -31,24 +63,3 @@ enable_mdns = true
 #     "/dns4/bootstrap.sage.network/tcp/4001/p2p/12D3KooW...",
 # ]
 bootstrap_peers = []
-
-[grid]
-# Grid size (must be power of 2, 64-1024)
-# Larger grids = more knowledge capacity, slower operations
-size = 256
-
-[privacy]
-# Differential privacy epsilon (lower = more private, default 1.0)
-# epsilon = 1.0
-
-# Sensitivity for differential privacy (default 1.0)
-# sensitivity = 1.0
-
-# Minimum conversations before syncing to network
-# min_conversations_before_sync = 5
-
-# Filter PII from knowledge before encoding
-# filter_pii = true
-
-# Channels reserved for local-only knowledge (excluded from sync)
-# local_only_channels = []

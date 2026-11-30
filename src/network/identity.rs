@@ -129,8 +129,7 @@ impl NodeIdentity {
 
     /// Default path for the identity key file.
     pub fn default_key_path() -> PathBuf {
-        let home = dirs::home_dir().expect("could not determine home directory");
-        home.join(".sage").join("identity.key")
+        crate::paths::in_home("identity.key")
     }
 
     /// Load identity from disk, or generate and save a new one.
@@ -162,7 +161,7 @@ impl NodeIdentity {
         seed.copy_from_slice(&data[..32]);
         public_key.copy_from_slice(&data[32..]);
         let node_id = Self::derive_node_id(&public_key);
-        let human_name = load_or_generate_human_name(&public_key);
+        let human_name = load_or_generate_human_name(&public_key, &name_path_for(path));
         Ok(Self {
             seed,
             public_key,
@@ -203,16 +202,15 @@ impl NodeIdentity {
     }
 }
 
-/// Default path for node name file.
-fn default_name_path() -> PathBuf {
-    let home = dirs::home_dir().expect("could not determine home directory");
-    home.join(".sage").join("node_name")
+/// The node name file lives next to the identity key (`<data dir>/node_name` for
+/// the default key), so loading a key from elsewhere never touches the data dir.
+fn name_path_for(key_path: &Path) -> PathBuf {
+    key_path.with_file_name("node_name")
 }
 
 /// Load human name from disk or generate one from public key.
-/// The name is persisted to ~/.sage/node_name for consistency across restarts.
-fn load_or_generate_human_name(public_key: &[u8; 32]) -> String {
-    let path = default_name_path();
+/// The name is persisted to `node_name` next to the key file for consistency across restarts.
+fn load_or_generate_human_name(public_key: &[u8; 32], path: &Path) -> String {
 
     // Try to load existing name
     if path.exists() {
@@ -258,9 +256,8 @@ mod tests {
 
     #[test]
     fn test_save_and_load() {
-        let dir = std::env::temp_dir().join("sage_test_identity");
-        let _ = fs::remove_dir_all(&dir);
-        let path = dir.join("test.key");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.key");
 
         let original = NodeIdentity::generate();
         original.save(&path).unwrap();
@@ -268,8 +265,11 @@ mod tests {
 
         assert_eq!(original.node_id, loaded.node_id);
         assert_eq!(original.public_key, loaded.public_key);
-
-        let _ = fs::remove_dir_all(&dir);
+        // The human name is persisted next to the key, not in the default data dir.
+        assert_eq!(
+            fs::read_to_string(dir.path().join("node_name")).unwrap(),
+            loaded.human_name
+        );
     }
 
     #[test]

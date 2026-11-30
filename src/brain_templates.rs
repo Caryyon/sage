@@ -296,11 +296,7 @@ fn crate_version() -> String {
 
 /// Default templates directory: ~/.sage/templates
 pub fn default_templates_dir() -> PathBuf {
-    if let Ok(sage_home) = std::env::var("SAGE_HOME") {
-        return std::path::PathBuf::from(sage_home).join(".sage").join("templates");
-    }
-    let home = dirs::home_dir().unwrap_or_default();
-    home.join(".sage").join("templates")
+    crate::paths::in_home("templates")
 }
 
 #[cfg(test)]
@@ -310,7 +306,7 @@ mod tests {
 
     #[test]
     fn test_template_roundtrip() {
-        let mut knowledge = NCAKnowledge::new();
+        let mut knowledge = NCAKnowledge::new().offline();
         knowledge.encode("Rust ownership and borrowing", 0.9);
         knowledge.encode("Python list comprehensions", 0.8);
 
@@ -326,10 +322,16 @@ mod tests {
         assert_eq!(bundle.meta.tags, vec!["rust", "python", "cs"]);
         assert!(bundle.meta.active_cells > 0);
 
-        // Convert back to knowledge
-        let restored = bundle.to_knowledge();
-        let results = restored.query("Rust ownership", 5);
+        // Convert back to knowledge (queried with the same hash encoder that wrote it)
+        let restored = bundle.to_knowledge().offline();
+        assert_eq!(restored.text_store.len(), 2);
+        let results = restored.query("Rust ownership and borrowing", 5);
         assert!(!results.is_empty(), "Restored knowledge should be queryable");
+        assert_eq!(
+            results[0].text.as_deref(),
+            Some("Rust ownership and borrowing"),
+            "exact-match query should rank its own fact first"
+        );
     }
 
     #[test]
@@ -337,7 +339,7 @@ mod tests {
         let tmp_dir = std::env::temp_dir().join("sage_template_test");
         let _ = std::fs::remove_dir_all(&tmp_dir);
 
-        let mut knowledge = NCAKnowledge::new();
+        let mut knowledge = NCAKnowledge::new().offline();
         knowledge.encode("template persistence test", 0.9);
 
         let bundle = BrainTemplateBundle::from_knowledge(
@@ -363,12 +365,12 @@ mod tests {
         let tmp_dir = std::env::temp_dir().join("sage_find_test");
         let _ = std::fs::remove_dir_all(&tmp_dir);
 
-        let mut k1 = NCAKnowledge::new();
+        let mut k1 = NCAKnowledge::new().offline();
         k1.encode("cs stuff", 0.9);
         let b1 = BrainTemplateBundle::from_knowledge(&k1, "junior-dev", "jd", vec![], None);
         b1.save(&tmp_dir).unwrap();
 
-        let mut k2 = NCAKnowledge::new();
+        let mut k2 = NCAKnowledge::new().offline();
         k2.encode("mech stuff", 0.9);
         let b2 = BrainTemplateBundle::from_knowledge(&k2, "mechatronics-expert", "mech", vec![], None);
         b2.save(&tmp_dir).unwrap();

@@ -968,10 +968,7 @@ pub fn train_nca_lm(
     // Checkpoint directory
     let checkpoint_dir = training_config.checkpoint_dir.clone()
         .unwrap_or_else(|| {
-            dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("checkpoints")
+            crate::paths::in_home("checkpoints")
         });
     fs::create_dir_all(&checkpoint_dir)?;
 
@@ -1178,10 +1175,7 @@ pub fn train_on_text(
     if use_bpe {
         eprintln!("\n🔤 Training BPE tokenizer (vocab={})...", model_config.vocab_size);
         let bpe_save_path: Option<PathBuf> = Some(
-            dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("nca_bpe_tokenizer.json"),
+            crate::paths::in_home("nca_bpe_tokenizer.json"),
         );
         let bpe = BpeTokenizer::train(corpus_text, model_config.vocab_size, bpe_save_path.as_deref())?;
         actual_vocab = bpe.vocab_size();
@@ -1252,10 +1246,7 @@ pub fn train_on_text(
     // Checkpoint directory
     let checkpoint_dir = training_config.checkpoint_dir.clone()
         .unwrap_or_else(|| {
-            dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("checkpoints")
+            crate::paths::in_home("checkpoints")
         });
     fs::create_dir_all(&checkpoint_dir)?;
 

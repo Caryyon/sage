@@ -18,7 +18,9 @@ pub struct OpenClawConfig {
 impl OpenClawConfig {
     /// Try to load config from ~/.openclaw/openclaw.json
     pub fn from_default_path() -> Option<Self> {
-        let home = dirs::home_dir()?;
+        // ~/.openclaw is another application's config, not SAGE data, so it is
+        // resolved from the OS home dir, not the SAGE data dir.
+        let home = crate::paths::user_home_dir()?;
         let config_path = home.join(".openclaw").join("openclaw.json");
         let content = std::fs::read_to_string(&config_path).ok()?;
         let json: serde_json::Value = serde_json::from_str(&content).ok()?;

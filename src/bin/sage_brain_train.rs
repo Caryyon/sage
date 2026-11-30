@@ -26,8 +26,7 @@ const LEARNING_RATE: f64 = 0.05;
 const EPOCHS: usize = 50;    // more epochs, but each is faster
 
 fn build_test_pairs() -> Vec<(String, String)> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let corpus_dir = format!("{}/.sage/corpus/", home);
+    let corpus_dir = sage::paths::in_home("corpus");
     let mut pairs = Vec::new();
 
     // Extract real sentence pairs from corpus files

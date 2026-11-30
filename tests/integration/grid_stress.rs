@@ -3,13 +3,52 @@
 //! Tests NCA knowledge grid under heavy load: 1000+ items,
 //! retrieval quality, collision detection, and encode/decode benchmarks.
 
-use sage::distributed_knowledge::encoder::{encode_text, EncoderConfig};
+use sage::distributed_knowledge::encoder::encode_text;
 use sage::distributed_knowledge::{KnowledgeStore, NCAKnowledge};
+use sage::grid::Grid;
 use std::time::Instant;
+
+/// An offline store on a `size`×`size` grid holding `items` facts.
+fn populated(size: usize, items: usize, prefix: &str) -> NCAKnowledge {
+    let mut store = NCAKnowledge::new().offline().with_grid(Grid::new(size, size));
+    for i in 0..items {
+        store.encode(&format!("{} item {}", prefix, i), 0.8);
+    }
+    store
+}
+
+/// Mean microseconds per call of `small` and of `large` over `n` calls each, after
+/// one warm-up call of each. Calls are interleaved so both see the same machine
+/// load, which keeps their ratio meaningful on a busy box.
+fn interleaved_us(
+    n: usize,
+    mut small: impl FnMut(usize),
+    mut large: impl FnMut(usize),
+) -> (f64, f64) {
+    small(0);
+    large(0);
+    let (mut small_total, mut large_total) = (0u128, 0u128);
+    for i in 0..n {
+        let t = Instant::now();
+        small(i);
+        small_total += t.elapsed().as_micros();
+        let t = Instant::now();
+        large(i);
+        large_total += t.elapsed().as_micros();
+    }
+    (small_total as f64 / n as f64, large_total as f64 / n as f64)
+}
+
+// Speed is asserted as *scaling*, not as an absolute time: both workloads are timed
+// in the same process, back to back, so the ratio does not depend on how fast or
+// loaded the machine is — unlike the old absolute limit (500 ms/op, relaxed to 5 s
+// for slow CI runners in bde47c4). Cost may grow at most linearly with the input;
+// 2× slack is allowed for timing noise before calling it super-linear.
+const SLACK: f64 = 2.0;
 
 #[test]
 fn encode_1000_items_without_panic() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     for i in 0..1000 {
         let text = format!("knowledge item number {} about topic area {}", i, i % 50);
@@ -25,7 +64,7 @@ fn encode_1000_items_without_panic() {
 
 #[test]
 fn retrieval_quality_with_many_items() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Encode items across 10 distinct topic areas
     let topics = [
@@ -69,8 +108,8 @@ fn retrieval_quality_with_many_items() {
 
 #[test]
 fn grid_capacity_and_collision_detection() {
-    let mut store = NCAKnowledge::new();
-    let config = EncoderConfig::default();
+    let mut store = NCAKnowledge::new().offline();
+    let config = store.config.clone();
 
     let mut position_counts = std::collections::HashMap::new();
 
@@ -113,7 +152,7 @@ fn grid_capacity_and_collision_detection() {
 
 #[test]
 fn benchmark_encode_speed() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     let n = 100;
 
     let start = Instant::now();
@@ -140,72 +179,82 @@ fn benchmark_encode_speed() {
     );
 }
 
+/// Query cost is dominated by scoring the active (text-bearing) cells, so it must
+/// grow at most linearly with the number of stored facts.
 #[test]
 fn benchmark_query_speed() {
-    let mut store = NCAKnowledge::new();
+    const SMALL: usize = 50;
+    const LARGE: usize = 200;
+    let small = populated(256, SMALL, "preloaded knowledge");
+    let large = populated(256, LARGE, "preloaded knowledge");
+    assert_eq!(large.active_knowledge(0.01).len(), LARGE);
 
-    // Pre-populate
-    for i in 0..200 {
-        store.encode(&format!("preloaded knowledge item {}", i), 0.8);
-    }
-
-    let n = 50;
-    let start = Instant::now();
-    for i in 0..n {
-        let query = format!("query number {}", i % 50);
-        let _ = store.query(&query, 5);
-    }
-    let elapsed = start.elapsed();
-
-    let per_query_us = elapsed.as_micros() as f64 / n as f64;
+    let n = 20;
+    let query = |store: &NCAKnowledge, i: usize| {
+        let results = store.query(&format!("preloaded knowledge item {}", i % SMALL), 5);
+        assert!(!results.is_empty());
+    };
+    let (small_us, large_us) = interleaved_us(n, |i| query(&small, i), |i| query(&large, i));
+    let ratio = (LARGE / SMALL) as f64;
+    let scaling = large_us / small_us;
     eprintln!(
-        "Query benchmark: {} queries in {:?} ({:.1} µs/query, {:.0} queries/sec)",
-        n,
-        elapsed,
-        per_query_us,
-        n as f64 / elapsed.as_secs_f64()
+        "Query benchmark: {:.1} µs/query with {} facts, {:.1} µs/query with {} facts ({:.1}× for {}× facts)",
+        small_us, SMALL, large_us, LARGE, scaling, ratio
     );
 
     assert!(
-        per_query_us < 5_000_000.0,
-        "Querying too slow: {:.1} µs/query",
-        per_query_us
+        scaling < ratio * SLACK,
+        "Query cost grows super-linearly with stored facts: {:.1}× for {}× the facts \
+         ({:.1} µs → {:.1} µs per query)",
+        scaling,
+        ratio,
+        small_us,
+        large_us
     );
 }
 
 #[test]
 fn benchmark_diff_speed() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let node_b = NCAKnowledge::new().with_node_id(2.0);
+    let small_a = populated(64, 200, "diff benchmark");
+    let small_b = NCAKnowledge::new().offline().with_grid(Grid::new(64, 64));
+    let large_a = populated(256, 200, "diff benchmark");
+    let large_b = NCAKnowledge::new().offline();
 
-    // Populate A
-    for i in 0..200 {
-        node_a.encode(&format!("diff benchmark item {}", i), 0.8);
-    }
+    // The diff against an empty grid carries every active cell.
+    assert_eq!(large_a.diff(&large_b.grid).changes.len(), large_a.active_knowledge(0.01).len());
 
-    let n = 100;
-    let start = Instant::now();
-    for _ in 0..n {
-        let _ = node_a.diff(&node_b.grid);
-    }
-    let elapsed = start.elapsed();
-
-    let per_diff_us = elapsed.as_micros() as f64 / n as f64;
+    let n = 20;
+    let (small_us, large_us) = interleaved_us(
+        n,
+        |_| {
+            let _ = small_a.diff(&small_b.grid);
+        },
+        |_| {
+            let _ = large_a.diff(&large_b.grid);
+        },
+    );
+    // A diff compares every cell, so it scales with the grid: 256×256 = 16× 64×64.
+    let ratio = 16.0;
+    let scaling = large_us / small_us;
     eprintln!(
-        "Diff benchmark: {} diffs in {:?} ({:.1} µs/diff)",
-        n, elapsed, per_diff_us
+        "Diff benchmark: {:.1} µs/diff on 64×64, {:.1} µs/diff on 256×256 ({:.1}× for 16× cells)",
+        small_us, large_us, scaling
     );
 
     assert!(
-        per_diff_us < 5_000_000.0,
-        "Diff too slow: {:.1} µs/diff",
-        per_diff_us
+        scaling < ratio * SLACK,
+        "Diff cost grows super-linearly with grid size: {:.1}× for {}× the cells \
+         ({:.1} µs → {:.1} µs per diff)",
+        scaling,
+        ratio,
+        small_us,
+        large_us
     );
 }
 
 #[test]
 fn activation_saturation_under_load() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Track max activation as we add more items
     let mut max_activations = Vec::new();
@@ -242,7 +291,7 @@ fn activation_saturation_under_load() {
 
 #[test]
 fn many_items_active_knowledge_count() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     let mut counts = Vec::new();
     for batch in 0..10 {
@@ -266,19 +315,21 @@ fn many_items_active_knowledge_count() {
 
 #[test]
 fn save_load_large_grid() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     for i in 0..500 {
         store.encode(&format!("persistence stress item {}", i), 0.8);
     }
 
-    let path = "/tmp/sage_stress_brain.bin";
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let path_buf = tmp_dir.path().join("brain.bin");
+    let path = path_buf.to_str().unwrap();
     let start = Instant::now();
     store.save(path).expect("Save should succeed");
     let save_time = start.elapsed();
 
     let start = Instant::now();
-    let mut loaded = NCAKnowledge::new();
+    let mut loaded = NCAKnowledge::new().offline();
     loaded.load(path).expect("Load should succeed");
     let load_time = start.elapsed();
 

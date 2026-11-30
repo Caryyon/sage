@@ -1,7 +1,11 @@
 //! Embedded LLM inference using candle + GGUF quantized models
 //!
-//! Runs SmolLM2-1.7B-Instruct (Q4_K_M) directly in-process.
-//! No external dependencies — fully self-contained.
+//! Runs SmolLM2-1.7B-Instruct (Q4_K_M) directly in-process. The model (~1 GB) and its
+//! tokenizer are downloaded from HuggingFace into `paths::hf_cache_dir()` on first use.
+//!
+//! Only in builds with `--features embedded-llm` (which `research` implies). The default
+//! build doesn't contain it: v0.7 retired SmolLM2 as the default answer engine (~1 GB
+//! download, ~50 s per answer on CPU); see docs/v0.7-learning-design.md.
 
 use candle_core::{Device, Tensor};
 use candle_transformers::generation::LogitsProcessor;
@@ -88,43 +92,41 @@ impl EmbeddedLLM {
         })
     }
 
+    /// Whether the model and tokenizer are already on disk, so [`EmbeddedLLM::new`]
+    /// would not download anything. Checks files only; loads nothing.
+    pub fn is_downloaded() -> bool {
+        let model = crate::paths::models_dir().join(DEFAULT_MODEL_FILE).exists()
+            || crate::inference::embeddings::hf_cached_file(DEFAULT_REPO, DEFAULT_MODEL_FILE).is_some();
+        model
+            && crate::inference::embeddings::hf_cached_file(DEFAULT_TOKENIZER_REPO, "tokenizer.json")
+                .is_some()
+    }
+
     /// Ensure the GGUF model file exists, downloading if needed
     fn ensure_model() -> Result<PathBuf, Box<dyn Error>> {
-        // Check ~/.sage/models/ first
-        let sage_models = dirs::home_dir()
-            .unwrap_or_default()
-            .join(".sage")
-            .join("models");
-
-        let local_path = sage_models.join(DEFAULT_MODEL_FILE);
+        // A GGUF dropped straight into <data dir>/models/ wins.
+        let local_path = crate::paths::models_dir().join(DEFAULT_MODEL_FILE);
         if local_path.exists() {
             return Ok(local_path);
         }
 
-        eprintln!("📥 Downloading {} from HuggingFace...", DEFAULT_MODEL_FILE);
-        eprintln!("   Repo: {}", DEFAULT_REPO);
-        eprintln!("   This is a one-time download (~1GB)");
-
-        let api = hf_hub::api::sync::Api::new()?;
-        let repo = api.model(DEFAULT_REPO.to_string());
-        let path = repo.get(DEFAULT_MODEL_FILE)?;
-
-        // Copy to ~/.sage/models/ for future use
-        std::fs::create_dir_all(&sage_models)?;
-        if !local_path.exists() {
-            // The hf-hub cache already has it, just use that path
-            eprintln!("✅ Model downloaded to HF cache: {}", path.display());
+        let cached = crate::inference::embeddings::hf_cached_file(DEFAULT_REPO, DEFAULT_MODEL_FILE);
+        if cached.is_none() {
+            eprintln!("📥 Downloading {} from HuggingFace...", DEFAULT_MODEL_FILE);
+            eprintln!("   Repo: {}", DEFAULT_REPO);
+            eprintln!("   This is a one-time download (~1GB)");
         }
 
+        let path = crate::inference::embeddings::hf_model_file(DEFAULT_REPO, DEFAULT_MODEL_FILE)?;
+        if cached.is_none() {
+            eprintln!("✅ Model downloaded to {}", path.display());
+        }
         Ok(path)
     }
 
     /// Ensure the tokenizer file exists, downloading if needed
     fn ensure_tokenizer() -> Result<PathBuf, Box<dyn Error>> {
-        let api = hf_hub::api::sync::Api::new()?;
-        let repo = api.model(DEFAULT_TOKENIZER_REPO.to_string());
-        let path = repo.get("tokenizer.json")?;
-        Ok(path)
+        crate::inference::embeddings::hf_model_file(DEFAULT_TOKENIZER_REPO, "tokenizer.json")
     }
 
     /// Format chat messages into a prompt string

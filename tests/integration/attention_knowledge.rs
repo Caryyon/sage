@@ -86,7 +86,7 @@ fn test_attention_decoder_spatial_gating() {
 
 #[test]
 fn test_nca_knowledge_freerun_repair() {
-    let mut knowledge = NCAKnowledge::new();
+    let mut knowledge = NCAKnowledge::new().offline();
 
     // Encode some knowledge
     let pos = knowledge.encode("important fact to remember", 0.9);
@@ -123,7 +123,7 @@ fn test_nca_knowledge_freerun_repair() {
 #[test]
 fn test_knowledge_loop_integration() {
     // This test verifies the full knowledge loop encode/retrieve cycle
-    let mut knowledge = NCAKnowledge::new();
+    let mut knowledge = NCAKnowledge::new().offline();
 
     // Encode multiple related facts
     knowledge.encode("The Eiffel Tower is in Paris", 0.9);
@@ -147,20 +147,19 @@ fn test_knowledge_loop_integration() {
     }
 }
 
-/// This test requires Ollama running with nomic-embed-text model.
-/// Mark as ignored since CI environments may not have Ollama.
+/// Needs a semantic embedder (Ollama with nomic-embed-text, or the fastembed model).
 #[test]
-#[ignore]
+#[ignore = "needs network: requires Ollama (nomic-embed-text) or a fastembed model download"]
 fn test_knowledge_loop_uses_attention_for_semantic_queries() {
-    // This test only runs when Ollama is available
+    let _home_dir = tempfile::tempdir().unwrap();
+    let _home = sage::paths::HomeGuard::new(_home_dir.path());
     let config = EncoderConfig::default();
 
-    // Test if Ollama embeddings are available
     let test_features = encode_text("test", &config);
-    if !test_features.is_semantic {
-        eprintln!("Ollama not available, skipping semantic attention test");
-        return;
-    }
+    assert!(
+        test_features.is_semantic,
+        "no semantic embedder available (start Ollama with nomic-embed-text)"
+    );
 
     let mut grid = Grid::new(GRID_SIZE, GRID_SIZE);
     let mut text_store = TextStore::new();

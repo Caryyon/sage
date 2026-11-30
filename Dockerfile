@@ -1,4 +1,5 @@
-FROM rust:1.75-slim as builder
+# Current stable Rust: v0.7 needs at least 1.89 (the knowledge store's lock uses std's File::try_lock).
+FROM rust:1-slim-bookworm as builder
 
 WORKDIR /app
 COPY . .

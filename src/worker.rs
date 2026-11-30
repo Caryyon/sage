@@ -227,8 +227,9 @@ impl SpecialistWorker {
         let cfg = config.unwrap_or_default();
 
         let mut kloop = KnowledgeLoop::new(Arc::clone(&engine)).with_brain_path(&bp);
-        if std::path::Path::new(&bp).exists() {
-            let _ = kloop.load_brain();
+        if let Err(e) = kloop.load_brain() {
+            // KnowledgeLoop now refuses to save over a brain it couldn't load.
+            eprintln!("⚠️  {e}. The worker will run without saving its brain.");
         }
 
         Self {
@@ -243,6 +244,13 @@ impl SpecialistWorker {
             brain_path: bp,
             start_time: Instant::now(),
         }
+    }
+
+    /// Use the deterministic hash encoder for the worker's knowledge loop
+    /// (no Ollama embedding calls, no model downloads). Tests use this.
+    pub fn offline(self) -> Self {
+        self.knowledge.lock().unwrap().use_hash_encoder();
+        self
     }
 
     /// Submit a task to the worker's queue
@@ -743,15 +751,19 @@ mod tests {
 
     #[test]
     fn test_worker_submit_and_process() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let profile = make_test_profile();
         let engine = Arc::new(MockEngine::new(vec![
             "Here is the login form component:\n\n```tsx\nconst LoginForm = () => {\n  return <form>...</form>;\n};\n```\n\n## Summary\nBuilt a React login form with email/password fields and validation.".to_string(),
         ]));
 
+        let brain = _home_dir.path().join("worker_brain.bin");
         let worker = SpecialistWorker::new(
             profile,
             engine,
-            Some("/tmp/sage_test_worker.bin".to_string()),
+            Some(brain.to_string_lossy().into_owned()),
             Some(WorkerConfig {
                 max_tokens: 500,
                 autosave_interval_secs: 3600,
@@ -759,10 +771,8 @@ mod tests {
                 encode_results: false,
                 encode_confidence: 0.7,
             }),
-        );
-
-        // Clean up any previous test brain
-        let _ = std::fs::remove_file("/tmp/sage_test_worker.bin");
+        )
+        .offline();
 
         let task_id = worker.submit_task("Build a login form component", Some("component-development"), TaskPriority::Normal);
         assert!(task_id.starts_with("task-"));
@@ -798,16 +808,16 @@ mod tests {
             }
             _ => panic!("Expected Completed, got something else"),
         }
-
-        // Clean up
-        let _ = std::fs::remove_file("/tmp/sage_test_worker.bin");
     }
 
     #[test]
     fn test_self_assessment() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let profile = make_test_profile();
         let engine = Arc::new(MockEngine::new(vec!["ok".to_string()]));
-        let worker = SpecialistWorker::new(profile, engine, None, None);
+        let worker = SpecialistWorker::new(profile, engine, None, None).offline();
 
         let task = WorkerTask::new(
             "task-1".to_string(),
@@ -833,9 +843,12 @@ mod tests {
 
     #[test]
     fn test_worker_stats() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let profile = make_test_profile();
         let engine = Arc::new(MockEngine::new(vec!["done".to_string()]));
-        let worker = SpecialistWorker::new(profile, engine, None, None);
+        let worker = SpecialistWorker::new(profile, engine, None, None).offline();
 
         let stats = worker.current_stats();
         assert_eq!(stats.tasks_completed, 0);

@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.7.0-dev] - unreleased
+
+SAGE becomes a private learning memory: learn your files, ask with citations, and get an
+honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-design.md.
+Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
+
+### Added
+- `sage learn <paths…> [-r]` for Markdown, text, HTML, PDF and Project Gutenberg books;
+  heading-aware chunking; re-learning a changed file replaces it, unchanged files are skipped.
+- `sage ask` (cited answers; extractive without an LLM), `search`, `remember`, `sources`,
+  `forget`, `reindex`, `status`.
+- Hybrid retrieval: BGE-small embeddings + BM25, score fusion, a jina cross-encoder reranker,
+  calibrated confidence and abstention.
+- LLM-agnostic answering via `[llm]`: none, Ollama, or any OpenAI-compatible server; remote
+  hosts are announced, API keys come from env vars only.
+- `sage mcp`: SAGE's memory as an MCP server (search, recall, remember, sources, status;
+  learn limited to `[mcp] learn_roots`, forget off unless `allow_forget`).
+- `sage chat` rebuilt on the same pipeline: streamed, cited, nothing written to memory unless asked.
+- Specialists as knowledge packs built locally from bundled curricula.
+- Release builds bundle the embedder and reranker (`--features bundled-models`): one download,
+  works offline.
+- Evaluation harness with a dev split and a sealed test split (`eval/`).
+
+### Changed
+- v0.6 stores (`hdc_store.bin`) are migrated on first write; the old file is kept untouched.
+- `SAGE_HOME` is the data directory itself everywhere.
+- NCA/reservoir research code builds only with `--features research`; the in-process
+  SmolLM2 only with `--features embedded-llm`. The default build no longer picks an NCA model.
+- The `sage node` stats beacon is opt-in (`--beacon`).
+
+### Fixed
+- An unreadable store, brain or text store is an error and is never replaced by an empty one.
+- Atomic saves with a write lock; `sage import` now keeps imported text.
+- Tests are hermetic (`scripts/check-hermetic.sh`) and assertions weakened in July were restored.
+
 ## [0.5.2] - 2026-05-21
 
 ### Added

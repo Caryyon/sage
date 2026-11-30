@@ -46,24 +46,15 @@ const CONFIDENCE_CH: usize = 2; // Channel 2 = confidence/order
 // ── Default Paths ──────────────────────────────────────────────────────────
 
 pub fn default_lm_weights_path() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("nca_lm_weights.bin")
+    crate::paths::in_home("nca_lm_weights.bin")
 }
 
 pub fn default_lm_vocab_path() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("nca_lm_vocab.json")
+    crate::paths::in_home("nca_lm_vocab.json")
 }
 
 pub fn default_lm_config_path() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("nca_lm_config.json")
+    crate::paths::in_home("nca_lm_config.json")
 }
 
 // ── Configuration ──────────────────────────────────────────────────────────

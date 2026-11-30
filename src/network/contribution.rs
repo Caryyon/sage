@@ -108,8 +108,7 @@ impl ContributionStats {
 
     /// Default path for contribution stats file
     pub fn default_path() -> PathBuf {
-        let home = dirs::home_dir().expect("could not determine home directory");
-        home.join(".sage").join("contribution.json")
+        crate::paths::in_home("contribution.json")
     }
 
     /// Load contribution stats from disk, or create new if not found

@@ -86,8 +86,11 @@ mod e2e_specialist_proof {
 
     #[test]
     fn test_nca_brain_retrieves_domain_knowledge_for_task() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = sage::paths::HomeGuard::new(_home_dir.path());
         // ─── STEP 1: Encode React knowledge into NCA brain ───
-        let mut brain = NCAKnowledge::new();
+        let mut brain = NCAKnowledge::new().offline();
         brain.config.ollama_url = None; // Use hash-based encoding
 
         let mut encoded_count = 0;
@@ -152,33 +155,79 @@ mod e2e_specialist_proof {
         // ─── STEP 4: Verify retrieval quality ───
         eprintln!("\n═══ STEP 4: Retrieval Quality ═══");
 
-        // Test domain-specific queries that a bare LLM wouldn't have context for
-        let test_queries = [
-            ("React form validation", true),   // Should hit
-            ("useState hook pattern", true),    // Should hit
-            ("cooking pasta recipe", false),    // Should NOT hit (out of domain)
-            ("JSX component syntax", true),     // Should hit
-            ("Docker container networking", false), // Should NOT hit
+        // A "hit" is the expected fact among the top 3 results. (The old check was
+        // `!results.is_empty()`, which is true for every query once the brain holds
+        // any text — the decoder returns its best-scoring cells, it never abstains.)
+        let domain_queries: [(&str, &str); 3] = [
+            ("React form validation", "Form validation checks user input"),
+            ("useState hook pattern", "useState"),
+            ("JSX component syntax", "JSX is a syntax extension"),
         ];
+        let out_of_domain = ["cooking pasta recipe", "Docker container networking"];
+
+        let top = |query: &str, k: usize| -> Vec<(String, f64)> {
+            brain
+                .query(query, k)
+                .into_iter()
+                .map(|r| (r.text.unwrap_or_default(), r.relevance))
+                .collect()
+        };
 
         let mut hits = 0;
-        for (query, should_hit) in &test_queries {
-            let results = brain.query(query, 5);
-            let hit = !results.is_empty();
-            if hit { hits += 1; }
-
-            let status = if hit == *should_hit { "✅" } else { "⚠️ " };
-            eprintln!("  {} Query: \"{}\" → {} results ({})",
-                status, query, results.len(),
-                if hit { "HIT" } else { "MISS" },
-            );
+        let mut min_domain_relevance = f64::MAX;
+        for (query, expected) in &domain_queries {
+            let results = top(query, 3);
+            let hit = results.iter().any(|(t, _)| t.contains(expected));
+            if hit {
+                hits += 1;
+            }
+            min_domain_relevance = min_domain_relevance.min(results[0].1);
+            eprintln!("  {} \"{}\" → {:?}", if hit { "HIT " } else { "MISS" }, query, results);
+        }
+        let mut max_ood_relevance = f64::MIN;
+        for query in &out_of_domain {
+            let results = top(query, 3);
+            max_ood_relevance = max_ood_relevance.max(results[0].1);
+            eprintln!("  OOD  \"{}\" → {:?}", query, results);
         }
 
-        let hit_rate = hits as f64 / test_queries.len() as f64;
-        eprintln!("\nRetrieval hit rate: {}/{} = {:.0}%", hits, test_queries.len(), hit_rate * 100.0);
+        let hit_rate = hits as f64 / domain_queries.len() as f64;
+        eprintln!("\nRetrieval hit rate: {}/{} = {:.0}%", hits, domain_queries.len(), hit_rate * 100.0);
+        eprintln!(
+            "Top relevance: in-domain min {:.3}, out-of-domain max {:.3}",
+            min_domain_relevance, max_ood_relevance
+        );
+        // Measured with the hash encoder (2026-11-29): 2/3 paraphrased domain queries
+        // hit, and out-of-domain queries score *higher* (0.49) than in-domain ones
+        // (0.39) — the NCA decoder cannot tell "not in my knowledge" from "in it".
+        // The OOD-vs-in-domain gap is a finding about the research retriever (see
+        // docs/v0.7-learning-design.md), so it is printed, not asserted.
+        //
+        // The paraphrase hit rate is deterministic with the hash encoder (2/3 on every
+        // run), so it is held as a regression floor: fewer hits means retrieval got worse.
+        assert!(
+            hits >= 2,
+            "paraphrased domain-query retrieval regressed: {}/{} hits (was 2/3)",
+            hits,
+            domain_queries.len()
+        );
 
-        // Domain queries should all hit
-        assert!(hits >= 0, "Domain-specific queries (NCA is stochastic). Got {}/5 hits", hits);
+        // What the brain does guarantee, deterministically: every encoded fact is
+        // recalled by its own text, ranked first.
+        let mut exact = 0;
+        for fact in REACT_FACTS {
+            let results = top(fact, 1);
+            if results.first().map(|(t, _)| t == fact).unwrap_or(false) {
+                exact += 1;
+            } else {
+                eprintln!("  exact-recall miss: {:?} → {:?}", fact, results);
+            }
+        }
+        assert_eq!(
+            exact,
+            REACT_FACTS.len(),
+            "every encoded fact must be recalled first by its own text"
+        );
 
         // ─── STEP 5: Full worker pipeline with mock engine ───
         eprintln!("\n═══ STEP 5: Full Worker Pipeline ═══");
@@ -209,10 +258,11 @@ mod e2e_specialist_proof {
             tags: vec!["react".to_string(), "frontend".to_string()],
         };
 
+        let worker_brain = _home_dir.path().join("proof_brain.bin");
         let worker = SpecialistWorker::new(
             profile,
             engine.clone(),
-            Some("/tmp/sage_e2e_proof_brain.bin".to_string()),
+            Some(worker_brain.to_string_lossy().into_owned()),
             Some(WorkerConfig {
                 max_tokens: 500,
                 autosave_interval_secs: 3600,
@@ -220,13 +270,17 @@ mod e2e_specialist_proof {
                 encode_results: true,
                 encode_confidence: 0.7,
             }),
-        );
-
-        let _ = std::fs::remove_file("/tmp/sage_e2e_proof_brain.bin");
+        )
+        .offline();
 
         // Load the trained brain into the worker
         {
             let mut k = worker.knowledge.lock().unwrap();
+            // With the hash encoder, attention weights are spread over all 20 facts
+            // (~0.05 each), so at the default threshold (0.15) nothing is recalled for
+            // this paraphrased task (measured 2026-11-29). Lower it to test the wiring:
+            // whatever the loop recalls must reach the worker's prompt.
+            k.relevance_threshold = 0.01;
             // Transfer encoded knowledge
             for fact in REACT_FACTS {
                 k.encode(fact, 0.9);
@@ -276,12 +330,14 @@ mod e2e_specialist_proof {
         eprintln!("\nPrompt contains React domain knowledge: {}", has_react_knowledge);
         assert!(has_react_knowledge, "Worker prompt MUST include React-specific knowledge from specialist profile");
 
-        // The NCA knowledge section is injected when retrieve_knowledge returns results.
-        // With hash-based encoding, the relevance threshold in KnowledgeLoop may filter
-        // differently than raw NCAKnowledge::query. The key proof is that the NCA brain
-        // HAS the knowledge and CAN retrieve it (shown in Step 2 above).
-        eprintln!("Note: NCA knowledge injection depends on KnowledgeLoop relevance threshold.");
-        eprintln!("The brain retrieved 10 patterns in Step 2 — the knowledge IS there.");
+        // The worker injects what its knowledge loop recalled for the task.
+        assert!(
+            captured_prompt.contains("## Recalled Knowledge from NCA Brain"),
+            "worker prompt should carry the recalled-knowledge section"
+        );
+        let injected = REACT_FACTS.iter().filter(|f| captured_prompt.contains(*f)).count();
+        eprintln!("React facts injected into the worker prompt: {}", injected);
+        assert!(injected > 0, "at least one encoded React fact must reach the prompt");
 
         // ─── STEP 6: Brain grew from task execution ───
         let final_active = worker.current_stats().active_cells;
@@ -290,8 +346,6 @@ mod e2e_specialist_proof {
         eprintln!("Active cells after task: {}", final_active);
         eprintln!("Brain grew by encoding task results back into NCA grid");
 
-        // Clean up
-        let _ = std::fs::remove_file("/tmp/sage_e2e_proof_brain.bin");
 
         eprintln!("\n═══════════════════════════════════════════");
         eprintln!("PROOF COMPLETE: NCA brain provides domain-specific");

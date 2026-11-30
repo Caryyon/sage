@@ -433,9 +433,7 @@ fn chunk_text(text: &str, title: &str, author: &str) -> Vec<String> {
 fn main() {
     println!("=== SAGE HDC Brain Build v3 (Hybrid) ===\n");
 
-    let corpus_dir = std::env::home_dir()
-        .map(|h| h.join(".sage/corpus"))
-        .unwrap_or_else(|| std::path::PathBuf::from("~/.sage/corpus"));
+    let corpus_dir = sage::paths::in_home("corpus");
 
     let mut all_texts: Vec<String> = Vec::new();
     let mut book_count = 0;
