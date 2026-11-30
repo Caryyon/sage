@@ -7,7 +7,9 @@
 //! stopword list; keep numeric tokens. Identifiers are findable both as parts and joined: a run
 //! of alphanumerics glued by `- . / : _` (e.g. `KST-409`, `v2.3`, `10.0.0.12`, `8443/tcp`) also
 //! yields the whole run (`kst-409`, `v2.3`, `10.0.0.12`, `8443/tcp`), and, when it is glued only
-//! by `-`/`_`, the concatenation too (`kst409`), so `KST409` finds `KST-409`.
+//! by `-`/`_`, the concatenation too (`kst409`), so `KST409` finds `KST-409`. Text in scripts
+//! written without spaces (Han, kana, Thai) is indexed by character and by character pair, so
+//! `保险柜` (保 险 柜 保险 险柜) matches inside a longer sentence.
 //!
 //! Scoring: Okapi BM25 with k1 = 1.2, b = 0.75 and the non-negative IDF
 //! `ln(1 + (N − df + 0.5) / (df + 0.5))`. Title and heading terms count as part of each chunk.
@@ -17,6 +19,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 
 use rayon::prelude::*;
 
+use super::chunk::is_cjk;
 use super::store::KnowledgeStore;
 
 pub const BM25_K1: f32 = 1.2;
@@ -95,7 +98,32 @@ pub fn for_each_term(text: &str, mut f: impl FnMut(&str)) {
         }
     };
 
+    // Scripts written without spaces (Han, kana, Thai): every character is a term, and so is
+    // every pair of adjacent characters, so a query word of two or three characters matches
+    // inside a longer run of text.
+    let mut prev_cjk: Option<char> = None;
+    let mut pair = String::new();
     for (i, c) in text.char_indices() {
+        if !c.is_ascii() && is_cjk(c) {
+            finish_part(&mut part, &mut parts, &mut f);
+            end_span(span_start, span_end, parts, span_dash_only, &mut f);
+            span_start = None;
+            parts = 0;
+            span_dash_only = true;
+            pending = false;
+            pending_non_dash = false;
+            let mut buf = [0u8; 4];
+            f(c.encode_utf8(&mut buf));
+            if let Some(p) = prev_cjk {
+                pair.clear();
+                pair.push(p);
+                pair.push(c);
+                f(&pair);
+            }
+            prev_cjk = Some(c);
+            continue;
+        }
+        prev_cjk = None;
         let alnum = if c.is_ascii() { c.is_ascii_alphanumeric() } else { c.is_alphanumeric() };
         if alnum {
             if span_start.is_none() {
@@ -475,6 +503,17 @@ impl LexicalIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unspaced_scripts_are_indexed_by_character_and_pair() {
+        assert_eq!(tokenize("保险柜"), vec!["保", "险", "保险", "柜", "险柜"]);
+        // A long clause is no longer one (dropped) term: its pieces are searchable.
+        let clause = "备用钥匙放在书房的保险柜里面密码是四位数并且每月更换一次以防万一";
+        let terms = tokenize(clause);
+        assert!(terms.contains(&"保险".to_string()) && terms.contains(&"险柜".to_string()), "{terms:?}");
+        // Mixed with Latin identifiers, both survive.
+        assert_eq!(tokenize("服务器KST-409重启"), vec!["服", "务", "服务", "器", "务器", "kst", "409", "kst-409", "kst409", "重", "启", "重启"]);
+    }
 
     #[test]
     fn stopwords_are_sorted_for_binary_search() {

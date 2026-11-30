@@ -15,13 +15,17 @@
 //!   CV over dev questions: MRR 0.844, hit@1 0.768). Ties: higher cosine, then higher BM25,
 //!   then storage order.
 //! - **Reranking** (with [`Retriever::with_reranker`]): the best `max(rerank_candidates, top_k)`
-//!   fused candidates (default 10) are scored by a cross-encoder ([`crate::embed::Reranker`])
+//!   distinct fused candidates (default 10) are scored by a cross-encoder ([`crate::embed::Reranker`])
 //!   from their context header and text, and reordered by that score; the rest keep fused
 //!   order after them. A hit's `score` is then the reranker's relevance probability (sigmoid
 //!   of its logit; 0 for a hit it didn't judge) and `rerank_score` the logit. On the dev split
 //!   this raised answerable hit@1 from 0.790 to 0.887. A reranker failure is an error.
-//! - **Near duplicates**: walking the final list, a candidate is dropped if its stored embedding
-//!   has cosine > 0.97 with an already kept hit, or its token-set Jaccard with one is > 0.85.
+//! - **Near duplicates**: walking the fused list, before reranking, a candidate is dropped if
+//!   its token-set Jaccard with an already kept candidate is > 0.85, or > 0.6 with a stored
+//!   embedding cosine > 0.97. (Cosine alone is not evidence: BGE-small embeds templated facts,
+//!   "Version 2.2 was released on 17 June", and the chunks of one table that close.) The walk
+//!   stops once the head (the reranker's candidates, or `top_k`) is full, so copies of one
+//!   passage can't fill the reranked head and leave returned hits unjudged.
 //! - **Confidence**: per hit from [`Calibration`]; overall = the best hit's relevance.
 //!   `Confidence::None` means the caller should abstain.
 //!
@@ -76,9 +80,14 @@ pub struct RetrieveOptions {
     /// With a reranker ([`Retriever::with_reranker`]): how many of the best fused candidates it
     /// reorders (at least `top_k`). 0 turns reranking off.
     pub rerank_candidates: usize,
-    /// Stored-embedding cosine above which a candidate duplicates a kept hit.
+    /// Stored-embedding cosine above which a candidate duplicates a kept hit, provided their
+    /// texts also overlap by more than [`RetrieveOptions::dup_cosine_jaccard`].
     pub dup_cosine: f32,
-    /// Token-set Jaccard above which a candidate duplicates a kept hit.
+    /// The token-set Jaccard a pair over `dup_cosine` must also exceed. Cosine alone is not
+    /// enough: templated facts ("Version 2.2 was released on 17 June", "Version 2.3 was
+    /// released on 22 September") and chunks of one table embed above 0.97 with BGE-small.
+    pub dup_cosine_jaccard: f32,
+    /// Token-set Jaccard above which a candidate duplicates a kept hit (whatever its cosine).
     pub dup_jaccard: f32,
     /// Neighbouring chunks (each side, same section) joined into `Hit::context`; 0 = none.
     pub context_window: usize,
@@ -95,6 +104,7 @@ impl Default for RetrieveOptions {
             rrf_k: 60.0,
             rerank_candidates: 10,
             dup_cosine: 0.97,
+            dup_cosine_jaccard: 0.6,
             dup_jaccard: 0.85,
             context_window: 0,
         }
@@ -171,8 +181,8 @@ pub struct CandidateFeatures {
     /// The reranker's score, for the candidates it judged.
     pub rerank_score: Option<f32>,
     pub relevance: Confidence,
-    /// The kept hit this candidate was suppressed as a near duplicate of. Candidates after the
-    /// k-th kept hit are not checked (`None`).
+    /// The kept candidate this one was suppressed as a near duplicate of. Candidates after the
+    /// head is full are not checked (`None`).
     pub duplicate_of: Option<u64>,
     /// Whether the candidate is one of the returned hits.
     pub returned: bool,
@@ -389,18 +399,44 @@ impl<'a> Retriever<'a> {
 
         let chunks = store.chunks();
 
-        // Rerank the head of the fused list: the best `max(rerank_candidates, top_k)` candidates
-        // are reordered by the cross-encoder's score (ties keep fused order); the rest follow in
-        // fused order.
-        let mut rerank: Vec<Option<f32>> = vec![None; cands.len()];
-        let mut order: Vec<usize> = (0..cands.len()).collect();
+        // Near-duplicate suppression, over the fused order, until there are enough distinct
+        // candidates for the head (the reranker's, or top_k): exact copies tie in fusion and
+        // would otherwise fill the head and leave the returned hits unjudged.
         let reranker = self.reranker.filter(|_| opts.rerank_candidates > 0);
-        if let Some(rr) = reranker {
-            let n = cands.len().min(opts.rerank_candidates.max(opts.top_k));
-            let texts: Vec<String> = cands[..n]
+        let head_len = match reranker {
+            Some(_) => opts.rerank_candidates.max(opts.top_k),
+            None => opts.top_k,
+        };
+        let mut dup_of: Vec<Option<u64>> = vec![None; cands.len()];
+        let mut unique: Vec<(usize, HashSet<String>)> = Vec::new(); // (index in `cands`, tokens)
+        for (ci, c) in cands.iter().enumerate() {
+            if unique.len() >= head_len {
+                break;
+            }
+            let tokens = token_set(&chunks[c.row].text);
+            let dup = unique.iter().find(|(k, kt)| {
+                let j = jaccard(&tokens, kt);
+                j > opts.dup_jaccard
+                    || (j > opts.dup_cosine_jaccard
+                        && dot(store.embedding_row(c.row), store.embedding_row(cands[*k].row)) > opts.dup_cosine)
+            });
+            match dup {
+                Some((k, _)) => dup_of[ci] = Some(chunks[cands[*k].row].id),
+                None => unique.push((ci, tokens)),
+            }
+        }
+        let head: Vec<usize> = unique.iter().map(|(ci, _)| *ci).collect();
+
+        // Rerank the head: the distinct candidates are reordered by the cross-encoder's score
+        // (ties keep fused order); every other candidate follows in fused order.
+        let mut rerank: Vec<Option<f32>> = vec![None; cands.len()];
+        let mut head_order = head.clone();
+        if let Some(rr) = reranker.filter(|_| !head.is_empty()) {
+            let n = head.len();
+            let texts: Vec<String> = head
                 .iter()
-                .map(|c| {
-                    let sc = &chunks[c.row];
+                .map(|&ci| {
+                    let sc = &chunks[cands[ci].row];
                     embed_text_for(store.source_title(&sc.source).unwrap_or_default(), &sc.heading_path, &sc.text)
                 })
                 .collect();
@@ -416,11 +452,13 @@ impl<'a> Retriever<'a> {
                     scores.len()
                 ))));
             }
-            for (i, s) in scores.into_iter().enumerate() {
-                rerank[i] = Some(s);
+            for (&ci, s) in head.iter().zip(scores) {
+                rerank[ci] = Some(s);
             }
-            order[..n].sort_by(|&a, &b| rerank[b].unwrap_or(0.0).total_cmp(&rerank[a].unwrap_or(0.0)).then(a.cmp(&b)));
+            head_order.sort_by(|&a, &b| rerank[b].unwrap_or(0.0).total_cmp(&rerank[a].unwrap_or(0.0)).then(a.cmp(&b)));
         }
+        let in_head: HashSet<usize> = head.iter().copied().collect();
+        let order: Vec<usize> = head_order.iter().copied().chain((0..cands.len()).filter(|ci| !in_head.contains(ci))).collect();
 
         // Features and relevance for every candidate, in final order.
         let thresholds: Option<&Thresholds> = self.calibration.dense_for(store.embedder_id());
@@ -449,40 +487,22 @@ impl<'a> Retriever<'a> {
                     fused_rank: i + 1,
                     rerank_score: ev.rerank,
                     relevance: self.calibration.relevance(thresholds, rerank_thresholds, &ev),
-                    duplicate_of: None,
+                    duplicate_of: dup_of[i],
                     returned: false,
                 }
             })
             .collect();
 
-        // Near-duplicate suppression down to top_k.
-        let mut kept: Vec<(usize, HashSet<String>)> = Vec::new(); // (position in `order`, tokens)
-        for (pos, &ci) in order.iter().enumerate() {
-            if kept.len() >= opts.top_k {
-                break;
-            }
-            let row = cands[ci].row;
-            let tokens = token_set(&chunks[row].text);
-            let dup_of: Option<u64> = kept
-                .iter()
-                .find(|(k, kt)| {
-                    let kr = cands[order[*k]].row;
-                    dot(store.embedding_row(row), store.embedding_row(kr)) > opts.dup_cosine
-                        || jaccard(&tokens, kt) > opts.dup_jaccard
-                })
-                .map(|(k, _)| chunks[cands[order[*k]].row].id);
-            if dup_of.is_some() {
-                features[pos].duplicate_of = dup_of;
-            } else {
-                features[pos].returned = true;
-                kept.push((pos, tokens));
-            }
+        // The best top_k of the (reranked) distinct head are returned.
+        let kept: Vec<usize> = (0..head_order.len().min(opts.top_k)).collect(); // positions in `order`
+        for &pos in &kept {
+            features[pos].returned = true;
         }
 
         let hits: Vec<Hit> = kept
             .iter()
-            .map(|(pos, _)| {
-                let ci = order[*pos];
+            .map(|&pos| {
+                let ci = order[pos];
                 let c = &cands[ci];
                 let sc = &chunks[c.row];
                 Hit {
@@ -501,7 +521,7 @@ impl<'a> Retriever<'a> {
                         Some(_) => rerank[ci].map(sigmoid).unwrap_or(0.0),
                         None => c.fused,
                     },
-                    relevance: features[*pos].relevance,
+                    relevance: features[pos].relevance,
                 }
             })
             .collect();
@@ -939,11 +959,14 @@ mod tests {
         // 15 index terms each, 14 shared: Jaccard 14/16 = 0.875.
         let text = "The nightly backup job runs at 02:00 UTC and keeps fourteen compressed encrypted copies in the offsite vault.";
         let near = "The nightly backup job runs at 02:00 UTC and keeps fourteen compressed encrypted copies in the onsite vault.";
-        let rows: [(&str, &str, [f32; 4]); 5] = [
+        // Same vector, overlapping text (Jaccard between 0.6 and 0.85): a duplicate.
+        let edited = "The nightly backup job runs at 02:00 UTC and keeps twelve compressed encrypted copies in the vault.";
+        let rows: [(&str, &str, [f32; 4]); 6] = [
             ("/orig", text, [1.0, 0.0, 0.0, 0.0]),
             ("/copy", text, [1.0, 0.0, 0.0, 0.0]),                 // same text, same vector
             ("/reworded", near, [0.0, 1.0, 0.0, 0.0]),             // near-identical text, orthogonal vector
-            ("/samevec", "backup schedule notes", [0.99, 0.1, 0.0, 0.0]), // cosine 0.995
+            ("/edited", edited, [0.999, 0.04, 0.0, 0.0]),          // cosine 0.999, overlapping text
+            ("/samevec", "backup schedule notes", [0.99, 0.1, 0.0, 0.0]), // cosine 0.995, different text: kept
             ("/other", "backup restore drills happen quarterly", [0.0, 0.0, 1.0, 0.0]),
         ];
         for (src, t, v) in rows {
@@ -956,32 +979,103 @@ mod tests {
         let b = token_set(near);
         let j = jaccard(&a, &b);
         assert!(j > 0.85, "fixture: jaccard {j}");
+        let je = jaccard(&a, &token_set(edited));
+        assert!(je > 0.6 && je < 0.85, "fixture: jaccard {je}");
         assert!(jaccard(&a, &token_set("backup restore drills happen quarterly")) < 0.2);
 
         let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("backup", vec![1.0, 0.0, 0.3, 0.0]);
         let r = Retriever::new(&store, Some(&emb)).unwrap();
         // Rank fusion puts /orig and /copy first (dense #1/#2 and lexical hits), so the
-        // duplicates are judged against them. (Linear fusion would rank the short /samevec
-        // first, whose vector duplicates both of them.)
+        // duplicates are judged against them.
         let t = r
             .retrieve_with_features("backup", &RetrieveOptions { top_k: 5, fusion: Fusion::Rrf, ..Default::default() })
             .unwrap();
         let returned: HashSet<&str> = t.result.hits.iter().map(|h| h.source.as_str()).collect();
         let kept_dup = if returned.contains("/orig") { "/orig" } else { "/copy" };
-        assert_eq!(returned, [kept_dup, "/other"].into_iter().collect::<HashSet<_>>(), "{returned:?}");
+        assert_eq!(returned, [kept_dup, "/samevec", "/other"].into_iter().collect::<HashSet<_>>(), "{returned:?}");
         let kept_id = store.source(kept_dup).unwrap().chunk_ids[0];
-        for s in ["/orig", "/copy", "/reworded", "/samevec"] {
+        for s in ["/orig", "/copy", "/reworded", "/edited"] {
             if s == kept_dup {
                 continue;
             }
             let c = t.candidates.iter().find(|c| c.source == s).unwrap();
             assert_eq!((c.returned, c.duplicate_of), (false, Some(kept_id)), "{s}");
         }
-        // Thresholds are options: with suppression off, all five come back.
+        // Thresholds are options: with suppression off, all six come back.
         let all = r
-            .retrieve("backup", &RetrieveOptions { top_k: 5, dup_cosine: 2.0, dup_jaccard: 2.0, ..Default::default() })
+            .retrieve("backup", &RetrieveOptions { top_k: 6, dup_cosine: 2.0, dup_jaccard: 2.0, ..Default::default() })
             .unwrap();
-        assert_eq!(all.hits.len(), 5);
+        assert_eq!(all.hits.len(), 6);
+    }
+
+    #[test]
+    fn a_short_cjk_query_finds_the_sentence_that_contains_it() {
+        let filler = "服务器每天晚上自动备份到外部硬盘";
+        let mut text: Vec<String> = (0..150).map(|i| format!("{filler}第{i}次")).collect();
+        text.push("备用钥匙放在书房的保险柜里面密码是四位数".into());
+        let d = doc("/zh.md", "家庭笔记", &[(&[][..], &(text.join("。") + "。"))]);
+        let emb = BowEmbedder::new(256);
+        let store = build_store(&emb, &[d]);
+        assert!(store.len() > 1, "the note is chunked");
+        let r = Retriever::new(&store, None).unwrap();
+        let res = r.retrieve("保险柜", &RetrieveOptions::default()).unwrap();
+        assert!(res.confidence > Confidence::None, "{res:?}");
+        assert!(res.hits[0].text.contains("保险柜"), "{:?}", res.hits[0].text);
+    }
+
+    #[test]
+    fn templated_facts_with_near_identical_embeddings_are_not_duplicates() {
+        // One section per version, as in a changelog: BGE embeds these above 0.97 cosine,
+        // but each is a different fact.
+        let mut store = KnowledgeStore::new("test:scripted", 4);
+        let facts = [
+            ("/v21", "Version 2.1 was released on 4 March 2025."),
+            ("/v22", "Version 2.2 was released on 17 June 2025."),
+            ("/v23", "Version 2.3 was released on 22 September 2025."),
+            ("/v24", "Version 2.4 was released on 1 December 2025."),
+        ];
+        for (i, (src, t)) in facts.iter().enumerate() {
+            let d = doc(src, "Kestrel changelog", &[(&[][..], t)]);
+            let v = vec![1.0, 0.01 * i as f32, 0.0, 0.0];
+            store.upsert_document(&d, vec![Chunk { heading_path: vec![], text: (*t).into(), embed_text: (*t).into(), ordinal: 0 }], vec![v]).unwrap();
+        }
+        let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("When was each version released?", vec![1.0, 0.0, 0.0, 0.0]);
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        let res = r.retrieve("When was each version released?", &RetrieveOptions { top_k: 7, ..Default::default() }).unwrap();
+        let mut got: Vec<&str> = res.hits.iter().map(|h| h.source.as_str()).collect();
+        got.sort();
+        assert_eq!(got, vec!["/v21", "/v22", "/v23", "/v24"]);
+    }
+
+    #[test]
+    fn copies_never_crowd_distinct_passages_out_of_the_reranked_head() {
+        // Ten copies of one passage (backups, "runbook (copy).md") tie in fusion. The reranker
+        // must still judge every returned hit.
+        let mut store = KnowledgeStore::new("test:scripted", 4);
+        let copy = "Kestrel nightly jobs run at 02:00 UTC for seven days.";
+        for i in 0..10 {
+            let src = format!("/backup{i}/runbook.md");
+            let d = doc(&src, "Runbook", &[(&[][..], copy)]);
+            store.upsert_document(&d, vec![Chunk { heading_path: vec![], text: copy.into(), embed_text: copy.into(), ordinal: 0 }], vec![vec![1.0, 0.0, 0.0, 0.0]]).unwrap();
+        }
+        for (src, t, v) in [
+            ("/deploys.md", "Kestrel deploys happen on Fridays.", [0.8, 0.6, 0.0, 0.0]),
+            ("/alerts.md", "Kestrel gateway alerts page the on-call after thirty minutes.", [0.7, 0.0, 0.7, 0.0]),
+            ("/garden.md", "Plots are assigned each March.", [0.0, 0.0, 0.0, 1.0]),
+        ] {
+            let d = doc(src, src, &[(&[][..], t)]);
+            store.upsert_document(&d, vec![Chunk { heading_path: vec![], text: t.into(), embed_text: t.into(), ordinal: 0 }], vec![v.to_vec()]).unwrap();
+        }
+        let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("kestrel nightly", vec![1.0, 0.1, 0.1, 0.0]);
+        let rr = KeywordReranker::new(&[("nightly", 2.0), ("deploys", 1.0), ("alerts", 0.5)]);
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_reranker(&rr);
+        let t = r.retrieve_with_features("kestrel nightly", &RetrieveOptions::default()).unwrap();
+        let hits = &t.result.hits;
+        assert_eq!(hits.len(), 4, "{hits:?}");
+        assert!(hits.iter().all(|h| h.rerank_score.is_some()), "every returned hit was judged: {hits:?}");
+        assert_eq!(hits.iter().filter(|h| h.text == copy).count(), 1);
+        assert!(hits.windows(2).all(|w| w[0].score >= w[1].score));
+        assert_eq!(t.candidates.iter().filter(|c| c.duplicate_of.is_some()).count(), 9);
     }
 
     #[test]

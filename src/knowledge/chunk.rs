@@ -5,16 +5,24 @@
 //! - `embed_text` is `"{title} > {heading} > …\n\n{text}"` (empty parts omitted, so a document
 //!   with no title and no headings embeds the bare text). A first heading equal to the title
 //!   (a markdown H1 that is also the title) is not repeated.
-//! - Tokens are estimated as `ceil(words × 1.35)` ([`estimate_tokens`]). Chunks are packed
-//!   paragraph-first, then sentence by sentence, to ~60 % of `max_tokens`; the estimate for the
-//!   whole `embed_text` (header included) never exceeds `max_tokens`. The 40 % headroom absorbs
-//!   the estimate's error on text with many numbers/IDs, which real tokenizers split finely.
+//! - Tokens are estimated per sentence as the larger of `words × 1.35` and the number of word
+//!   pieces a WordPiece tokenizer makes at least: each run of letters, each CJK character, each
+//!   punctuation or symbol character, and one per three digits ([`estimate_tokens`]). Prose
+//!   is governed by the per-word rate; tables, IPs, ports and IDs (`host-100 | 10.2.45.158 |
+//!   80100`, ~18 real tokens for 7 words) by the piece count, so they can't overflow the
+//!   window. Chunks are packed paragraph-first, then sentence by sentence, to ~60 % of
+//!   `max_tokens`; the estimate for the whole `embed_text` (header included) never exceeds
+//!   `max_tokens`. The 40 % headroom absorbs the estimate's remaining error (rare words that
+//!   split into several pieces).
+//! - Each line of a table (`a | b | c`, as the ingest emits rows) is a unit of its own, so a
+//!   table is cut between rows, never inside one.
 //! - Consecutive chunks of a section overlap by one sentence (the last sentence of a chunk
 //!   starts the next one). The overlap is skipped when it can't fit under the cap, when the
 //!   previous chunk is that single sentence (the next chunk would contain it entirely), and
 //!   between the pieces of a split giant sentence.
 //! - Text is never cut mid-sentence, except a single sentence longer than the cap, which is
-//!   split on whitespace (preferring line breaks).
+//!   split into pieces of about the target size on whitespace (preferring line breaks), or
+//!   between CJK characters in text without spaces. `。！？` end sentences like `.!?`.
 //! - `Chunk::text` is an exact slice of the section text, so paragraph breaks and list layout are
 //!   preserved for display. Ordinals are 0-based and run across the whole document.
 //!
@@ -26,12 +34,65 @@ use super::types::{Chunk, Document};
 /// Chunks are packed to this fraction of `max_tokens` (the cap stays `max_tokens`).
 pub const TARGET_FRACTION: f64 = 0.6;
 
-/// `ceil(words × 1.35)` for the words of `text`.
+/// Estimated embedder tokens of `text`: `max(ceil(words × 1.35), word pieces)` (see the
+/// module docs).
 pub fn estimate_tokens(text: &str) -> usize {
-    tokens_for_words(text.split_whitespace().count())
+    cost_of(text).div_ceil(100)
+}
+
+/// [`estimate_tokens`] in hundredths of a token, unrounded (so costs of parts add up).
+fn cost_of(text: &str) -> usize {
+    (text.split_whitespace().count() * 135).max(word_pieces(text) * 100)
+}
+
+/// A lower bound on the WordPiece tokens of `text`: runs of letters count one, CJK characters
+/// one each, digits one per three, every other non-space character one.
+fn word_pieces(text: &str) -> usize {
+    let mut pieces = 0;
+    let mut letters = false;
+    let mut digits = 0usize;
+    for c in text.chars() {
+        if c.is_numeric() {
+            digits += 1;
+            letters = false;
+            continue;
+        }
+        pieces += digits.div_ceil(3);
+        digits = 0;
+        if is_cjk(c) {
+            pieces += 1;
+            letters = false;
+        } else if c.is_alphabetic() {
+            if !letters {
+                pieces += 1;
+            }
+            letters = true;
+        } else {
+            letters = false;
+            if !c.is_whitespace() {
+                pieces += 1;
+            }
+        }
+    }
+    pieces + digits.div_ceil(3)
+}
+
+/// Characters of scripts written without spaces between words (Han, kana, Thai), which
+/// tokenizers and the lexical index treat one by one.
+pub(crate) fn is_cjk(c: char) -> bool {
+    matches!(c as u32,
+        0x3040..=0x30FF     // Hiragana, Katakana
+        | 0x3400..=0x4DBF   // CJK Extension A
+        | 0x4E00..=0x9FFF   // CJK Unified Ideographs
+        | 0xF900..=0xFAFF   // CJK Compatibility Ideographs
+        | 0x31F0..=0x31FF   // Katakana phonetic extensions
+        | 0x0E00..=0x0E7F   // Thai
+        | 0x20000..=0x2FA1F // CJK Extensions B-F, compatibility supplement
+    )
 }
 
 /// `ceil(words × 1.35)` in integer arithmetic (1.35 estimated embedder tokens per word).
+#[cfg(test)]
 fn tokens_for_words(words: usize) -> usize {
     (words * 135).div_ceil(100)
 }
@@ -95,19 +156,28 @@ fn fit_header(mut parts: Vec<&str>, max_words: usize) -> String {
 
 /// Split a document into chunks whose `embed_text` fits `max_tokens` (estimated).
 pub fn chunk_document(doc: &Document, max_tokens: usize) -> Vec<Chunk> {
-    let cap_total = words_for_tokens(max_tokens).max(1);
-    let target_tokens = (max_tokens as f64 * TARGET_FRACTION).round() as usize;
-    let target_total = words_for_tokens(target_tokens).max(1);
+    // Budgets in hundredths of a token (see `cost_of`).
+    let cap_total = max_tokens * 100;
+    let target_total = (max_tokens as f64 * TARGET_FRACTION).round() as usize * 100;
 
     let mut out = Vec::new();
     let mut ordinal: u32 = 0;
     for section in &doc.sections {
         // The header may use at most a quarter of the window.
-        let header = fit_header(header_parts(&doc.title, &section.heading_path), cap_total / 4);
-        let header_words = header.split_whitespace().count();
-        let body_cap = cap_total.saturating_sub(header_words).max(1);
+        let mut header = fit_header(header_parts(&doc.title, &section.heading_path), words_for_tokens(max_tokens) / 4);
+        if cost_of(&header) > cap_total / 4 {
+            // A header of IDs or numbers: keep what fits.
+            let words: Vec<&str> = header.split_whitespace().collect();
+            let mut n = words.len();
+            while n > 0 && cost_of(&words[..n].join(" ")) > cap_total / 4 {
+                n -= 1;
+            }
+            header = words[..n].join(" ");
+        }
+        let header_cost = cost_of(&header);
+        let body_cap = cap_total.saturating_sub(header_cost).max(1);
         let body_target = target_total
-            .saturating_sub(header_words)
+            .saturating_sub(header_cost)
             .max(body_cap / 2)
             .clamp(1, body_cap);
         for (s, e) in pack_section(&section.text, body_target, body_cap) {
@@ -135,6 +205,7 @@ pub fn chunk_document(doc: &Document, max_tokens: usize) -> Vec<Chunk> {
 struct Unit {
     start: usize,
     end: usize,
+    /// Estimated tokens, in hundredths (`cost_of`).
     words: usize,
     /// First unit of a paragraph.
     para_start: bool,
@@ -144,7 +215,7 @@ struct Unit {
 
 /// Pack a section's text into chunk byte spans. Every span is trimmed and non-empty.
 fn pack_section(text: &str, target: usize, cap: usize) -> Vec<(usize, usize)> {
-    let units = units_of(text, cap);
+    let units = units_of(text, target, cap);
     if units.is_empty() {
         return Vec::new();
     }
@@ -243,9 +314,9 @@ impl Packer<'_> {
     }
 }
 
-/// Split section text into units: paragraphs → blocks (list items) → sentences, with sentences
-/// longer than `cap` words split into pieces.
-fn units_of(text: &str, cap: usize) -> Vec<Unit> {
+/// Split section text into units: paragraphs → blocks (list items, table rows) → sentences,
+/// with sentences over the `cap` cost split into pieces of about the `target` cost.
+fn units_of(text: &str, target: usize, cap: usize) -> Vec<Unit> {
     let mut units = Vec::new();
     for (ps, pe) in paragraph_spans(text) {
         let mut first = true;
@@ -253,16 +324,17 @@ fn units_of(text: &str, cap: usize) -> Vec<Unit> {
             let mut sentences = Vec::new();
             sentence_spans_in(text, bs, be, content, &mut sentences);
             for (ss, se) in sentences {
-                let words = text[ss..se].split_whitespace().count();
-                if words == 0 {
+                if text[ss..se].trim().is_empty() {
                     continue;
                 }
-                if words <= cap {
-                    units.push(Unit { start: ss, end: se, words, para_start: first, piece: false });
+                let cost = cost_of(&text[ss..se]);
+                if cost <= cap {
+                    units.push(Unit { start: ss, end: se, words: cost, para_start: first, piece: false });
                     first = false;
                 } else {
-                    for (a, b, w) in split_giant(text, ss, se, cap) {
-                        units.push(Unit { start: a, end: b, words: w, para_start: first, piece: true });
+                    for (a, b) in split_giant(text, ss, se, target) {
+                        let cost = cost_of(&text[a..b]);
+                        units.push(Unit { start: a, end: b, words: cost, para_start: first, piece: true });
                         first = false;
                     }
                 }
@@ -314,7 +386,8 @@ fn block_spans(text: &str, ps: usize, pe: usize) -> Vec<(usize, usize, usize)> {
         }
         let cs = line_start + lead;
         let ce = line_start + line.trim_end().len();
-        let marker = list_marker_len(content);
+        // A table row as the ingest emits it ("cell | cell") stands alone, like a list item.
+        let marker = list_marker_len(content).or_else(|| content.contains(" | ").then_some(0));
         if marker.is_some() || blocks.is_empty() {
             blocks.push((cs, ce, cs + marker.unwrap_or(0)));
         } else if let Some(b) = blocks.last_mut() {
@@ -377,7 +450,12 @@ const ABBREV_BEFORE_NUMBER: &[&str] = &[
 ];
 
 fn is_terminator(c: char) -> bool {
-    matches!(c, '.' | '!' | '?' | '…')
+    matches!(c, '.' | '!' | '?' | '…') || is_cjk_terminator(c)
+}
+
+/// Full-width sentence ends of CJK text, which no space follows.
+fn is_cjk_terminator(c: char) -> bool {
+    matches!(c, '。' | '！' | '？' | '．')
 }
 
 fn is_closer(c: char) -> bool {
@@ -446,6 +524,14 @@ fn sentence_spans_in(text: &str, bs: usize, be: usize, content: usize, out: &mut
         if j >= chars.len() {
             break; // the block's end ends this sentence anyway
         }
+        if is_cjk_terminator(c) && !chars[j].1.is_whitespace() {
+            // "…保险柜里。密码是…": a boundary without a space.
+            let end = chars[j].0;
+            push_trimmed(s, bs, sent_start, end, out);
+            sent_start = end;
+            i = j;
+            continue;
+        }
         if !chars[j].1.is_whitespace() {
             i = j; // "3.5", "v2.3", "10.0.0.12", "example.com"
             continue;
@@ -489,38 +575,53 @@ fn push_trimmed(s: &str, base: usize, a: usize, b: usize, out: &mut Vec<(usize, 
     }
 }
 
-/// Split a sentence of more than `cap` words into pieces of at most `cap` words, cutting at a
-/// line break in the second half of a piece when there is one, else on whitespace.
-fn split_giant(text: &str, s: usize, e: usize, cap: usize) -> Vec<(usize, usize, usize)> {
-    let mut words: Vec<(usize, usize)> = Vec::new();
+/// Split a sentence over the cap into pieces of at most `target` cost (hundredths of a token)
+/// each, cutting at a line break in the second half of a piece when there is one, else on
+/// whitespace, or between CJK characters inside a run without spaces.
+fn split_giant(text: &str, s: usize, e: usize, target: usize) -> Vec<(usize, usize)> {
+    // Atoms: whitespace-separated words, except that CJK characters are atoms of their own.
+    let mut atoms: Vec<(usize, usize)> = Vec::new();
     let slice = &text[s..e];
     let mut in_word: Option<usize> = None;
     for (i, c) in slice.char_indices() {
         if c.is_whitespace() {
             if let Some(ws) = in_word.take() {
-                words.push((s + ws, s + i));
+                atoms.push((s + ws, s + i));
             }
+        } else if is_cjk(c) {
+            if let Some(ws) = in_word.take() {
+                atoms.push((s + ws, s + i));
+            }
+            atoms.push((s + i, s + i + c.len_utf8()));
         } else if in_word.is_none() {
             in_word = Some(i);
         }
     }
     if let Some(ws) = in_word {
-        words.push((s + ws, e));
+        atoms.push((s + ws, e));
     }
+    // An atom's cost bounds its share of any piece's estimate.
+    let cost: Vec<usize> = atoms.iter().map(|&(a, b)| cost_of(&text[a..b]).max(135)).collect();
     let mut pieces = Vec::new();
     let mut i = 0;
-    while i < words.len() {
-        let mut j = (i + cap).min(words.len());
-        if j < words.len() {
+    while i < atoms.len() {
+        let mut j = i;
+        let mut sum = 0;
+        while j < atoms.len() && (j == i || sum + cost[j] <= target) {
+            sum += cost[j];
+            j += 1;
+        }
+        if j < atoms.len() {
             // Prefer the last line break in the second half of this piece.
-            for k in (i + cap / 2..j).rev() {
-                if k > i && text[words[k - 1].1..words[k].0].contains('\n') {
+            let half = i + (j - i) / 2;
+            for k in (half.max(i + 1)..j).rev() {
+                if text[atoms[k - 1].1..atoms[k].0].contains('\n') {
                     j = k;
                     break;
                 }
             }
         }
-        pieces.push((words[i].0, words[j - 1].1, j - i));
+        pieces.push((atoms[i].0, atoms[j - 1].1));
         i = j;
     }
     pieces
@@ -558,11 +659,13 @@ mod tests {
         }
     }
 
-    /// `n` sentences of `words_each` words: "Marker{prefix}{i} w0 w1 … ."
+    /// `n` sentences of `words_each` words: "Marker{prefix}{i} wa wb … ." (filler words are
+    /// letters only, so they estimate like prose: one word piece each).
     fn sentences(prefix: &str, n: usize, words_each: usize) -> Vec<String> {
+        let word = |w: usize| format!("w{}{}", (b'a' + (w % 26) as u8) as char, "z".repeat(w / 26));
         (0..n)
             .map(|i| {
-                let filler: Vec<String> = (0..words_each - 1).map(|w| format!("w{w}")).collect();
+                let filler: Vec<String> = (0..words_each - 1).map(word).collect();
                 format!("Marker{prefix}{i} {}.", filler.join(" "))
             })
             .collect()
@@ -675,13 +778,74 @@ mod tests {
         let chunks = chunk_document(&d, max);
         assert!(chunks.len() >= 4, "got {}", chunks.len());
         check_budget(&chunks, max);
-        let header_words = context_header(&d.title, &d.sections[0].heading_path).split_whitespace().count();
-        let target_words = words_for_tokens((max as f64 * 0.6).round() as usize);
+        let target = (max as f64 * 0.6).round() as usize;
+        let sentence = estimate_tokens(&sentences("S", 40, 10)[39]);
         // All but the last chunk are filled to within one sentence (+ overlap) of the target.
         for c in &chunks[..chunks.len() - 1] {
-            let body = c.text.split_whitespace().count();
-            assert!(body + header_words + 10 >= target_words, "underfilled chunk: {body} words");
+            let t = estimate_tokens(&c.embed_text);
+            assert!(t + sentence >= target, "underfilled chunk: {t} tokens");
         }
+    }
+
+    #[test]
+    fn token_estimate_counts_word_pieces_of_ids_and_numbers() {
+        // Prose: 1.35 per word.
+        assert_eq!(estimate_tokens("Watering is allowed before nine in the morning."), 11);
+        // A table row: 7 words, but BGE's WordPiece makes ~18 tokens of it.
+        let row = "host-100 | 10.2.45.158 | 80100 | team-echo";
+        assert!(estimate_tokens(row) >= 17, "{}", estimate_tokens(row));
+        // Text without spaces: one per CJK character.
+        assert_eq!(estimate_tokens("备用钥匙放在书房"), 8);
+    }
+
+    /// A markdown table as the ingest emits it: one "cell | cell" line per row, no pipes at the
+    /// ends, all in one paragraph.
+    fn inventory(rows: usize) -> String {
+        let teams = ["alpha", "bravo", "charlie", "delta", "echo"];
+        let mut lines = vec!["Host | Address | Port | Team".to_string()];
+        for i in 1..=rows {
+            lines.push(format!("host-{i:03} | 10.{}.{}.{} | 80{i:03} | team-{}", i % 7, i % 50, 100 + i, teams[i % 5]));
+        }
+        lines.join("\n")
+    }
+
+    #[test]
+    fn id_heavy_tables_stay_inside_the_window_and_split_between_rows() {
+        let d = doc("Inventory", vec![(vec![], inventory(120))]);
+        let max = 512;
+        let chunks = chunk_document(&d, max);
+        // Every chunk's real size is within the window: with ~18 tokens a row, that is at most
+        // ~28 rows, where the old words × 1.35 estimate packed 52.
+        for c in &chunks {
+            let rows = c.text.lines().count();
+            assert!(rows * 18 + 10 <= max, "chunk {} holds {rows} rows", c.ordinal);
+            // Cut between rows, never inside one.
+            assert!(c.text.lines().all(|l| l.split(" | ").count() == 4), "{:?}", c.text);
+        }
+        check_budget(&chunks, max);
+        for i in [1, 27, 66, 78, 100, 104, 120] {
+            let id = format!("host-{i:03} ");
+            assert!(chunks.iter().any(|c| c.text.contains(&id)), "lost {id}");
+        }
+    }
+
+    #[test]
+    fn cjk_text_without_spaces_is_split_into_sentences_and_pieces() {
+        let sentence = "备用钥匙放在书房的保险柜里面密码是四位数";
+        let text = (0..150).map(|i| format!("{sentence}{i}号")).collect::<Vec<_>>().join("。") + "。";
+        let d = doc("家庭笔记", vec![(vec![], text.clone())]);
+        let chunks = chunk_document(&d, 512);
+        assert!(chunks.len() > 5, "{} chunks", chunks.len());
+        check_budget(&chunks, 512);
+        // Sentences end at 。 even without a following space.
+        assert!(chunks.iter().all(|c| c.text.ends_with('。')), "{:?}", chunks.iter().map(|c| c.text.chars().rev().take(3).collect::<String>()).collect::<Vec<_>>());
+        // One giant run without terminators is cut between characters.
+        let giant: String = std::iter::repeat_n(sentence, 100).collect();
+        let d = doc("", vec![(vec![], giant.clone())]);
+        let chunks = chunk_document(&d, 128);
+        assert!(chunks.len() > 10);
+        check_budget(&chunks, 128);
+        assert_eq!(chunks.iter().map(|c| c.text.as_str()).collect::<String>(), giant);
     }
 
     #[test]
