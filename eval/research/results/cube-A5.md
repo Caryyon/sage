@@ -2,7 +2,9 @@
 
 Amendment A5 (`docs/research/memory-cube-design.md` §20, readings §20.9), evaluated on the dev
 splits only, 2026-11-30, branch `research/memory-cube`. This is the note §20.5 calls `cube-A5.md`.
-The sealed splits were not opened and nothing read `~/sage-eval-sealed`. `~/.sage` was not opened.
+The sealed splits were not opened and nothing read `~/sage-eval-sealed`. No file in `~/.sage` was
+opened: only the hermetic script walked it, checking file times to confirm that nothing in it
+changed.
 
 **A5 is post hoc, and dev can't confirm it.** Both mechanisms were chosen after reading R3's dev
 results, so they were shaped by the failures of the same dev data they are run on here. The CORR5
@@ -26,9 +28,9 @@ pass below shows only that detector v2 does what it was built to do on the data 
 
 In one line: detector v2 found true supersessions for 7 of the 10 dev corrections and won 4 more
 correction questions with no loss anywhere, so CORR5 goes to the sealed test; GB5′ gained exactly the
-3 association questions predicted (a07, a20, a26), but it also inserted bridges on 2 research-dev
-unanswerables and 5 v0.7 questions, and at the registered tightening it keeps 1 gain, so the
-bridge track stops.
+3 association questions predicted (a07, a20, a26), but it also fired falsely (a bridge with no
+gold chunk) on 2 of the 15 research-dev unanswerables and on 5 of the 77 v0.7 questions (of its 11
+insertions there), and at the registered tightening it keeps 1 gain, so the bridge track stops.
 
 ## What was run
 
@@ -210,7 +212,8 @@ team." (cosine 0.7502, just over τ). The c01 record that the same new chunk als
 | c10 | win (1/2) | win (1/2) | true, money (£1,450 → £1,320) | |
 
 The code records accepted pairs only, so which of V2(a)–(d) or the candidate route rejected c04 and
-c09 was not established; neither has a `Suspect` record either.
+c09 was not established. Neither correction's new chunk has a `Suspect` record against its stale
+chunk either; c04's note appears only in the 154 → 156 record above, against a salience note.
 
 ### The test
 
