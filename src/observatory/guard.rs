@@ -3,7 +3,7 @@
 //!
 //! [`check_data_dir`] refuses (before anything is opened for writing or served):
 //! - SAGE's own data directory ([`crate::paths::sage_home`], and `~/.sage` whatever
-//!   `SAGE_HOME` says) or a directory that contains it;
+//!   `SAGE_HOME` says), a directory that contains it, or one inside it;
 //! - a directory with v0.6 SAGE data (`hdc_store.bin`, `brain.bin`, `text_store.bin`, or
 //!   such data in `.sage/` inside it), which SAGE would import;
 //! - a `knowledge.bin` holding anything that didn't come from the public feed: every source
@@ -147,6 +147,16 @@ pub fn check_data_dir(data_dir: &Path, private_homes: &[PathBuf]) -> Result<Path
                 home.display()
             ));
         }
+        // Inside it (e.g. ~/.sage/corpus, where your own documents may live): the Observatory
+        // would write its store and books among your private files.
+        if dir.starts_with(&home) {
+            return Err(format!(
+                "refusing --data-dir {}: it is inside SAGE's own data directory {} (your private memories). Give \
+                 the Observatory a new, empty directory of its own, outside it.",
+                data_dir.display(),
+                home.display()
+            ));
+        }
     }
     if !dir.exists() {
         return Ok(dir);
@@ -271,6 +281,12 @@ mod tests {
         assert!(check_data_dir(&home.join("."), &homes).is_err());
         let err = check_data_dir(t.path(), &homes).unwrap_err();
         assert!(err.contains("contains SAGE's own data directory"), "{err}");
+        // Inside it, existing (where private documents may live) or not.
+        fs::create_dir_all(home.join("corpus")).unwrap();
+        for inside in [home.join("corpus"), home.join("observatory")] {
+            let err = check_data_dir(&inside, &homes).unwrap_err();
+            assert!(err.contains("inside SAGE's own data directory"), "{err}");
+        }
         // A sibling is fine.
         assert!(check_data_dir(&t.path().join("observatory"), &homes).is_ok());
     }

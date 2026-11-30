@@ -20,7 +20,7 @@ open http://127.0.0.1:8090/live/
   175 well-known works, US public domain), one book every `--feed-interval`. Nothing else.
 - **Never your memories, not even by accident.** `--data-dir` is required, and `sage observe`
   refuses (before serving anything) a directory that is SAGE's own data directory
-  (`SAGE_HOME`, and `~/.sage` whatever `SAGE_HOME` says) or contains it, that holds v0.6 SAGE
+  (`SAGE_HOME`, and `~/.sage` whatever `SAGE_HOME` says), contains it or is inside it, that holds v0.6 SAGE
   data, or whose `knowledge.bin` holds a single source that didn't come from the public
   feed. "From the feed" means: the source is `<data dir>/public/gutenberg/pg<id>.txt` **and**
   `observatory.provenance.json` records that book with the same SHA-256 the store has for it.
