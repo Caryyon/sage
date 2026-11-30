@@ -8,7 +8,8 @@
 //! pinned to one commit. Its score is a relevance logit (sigmoid = probability of relevance).
 //!
 //! Loaded like the embedders ([`super::FastEmbedder`]): from bytes compiled into the binary
-//! (`--features bundled-reranker`, files in `models/jina-reranker-v1-turbo-en/`), else from
+//! (`--features bundled-models`, which implies `bundled-reranker`; files fetched into
+//! `models/jina-reranker-v1-turbo-en/` by `scripts/fetch-models.sh`), else from
 //! [`paths::fastembed_cache_dir`] (the hf-hub cache layout, pinned commit). Unlike the embedder,
 //! the reranker is **never downloaded implicitly**: [`load_offline`] only uses what is already
 //! there, and [`download`] fetches it on request. A missing reranker is not an error: search
@@ -286,9 +287,11 @@ impl Reranker for FastReranker {
     }
 }
 
-/// The reranker's files compiled into the binary (`--features bundled-reranker`). Fetch them
-/// first into `models/jina-reranker-v1-turbo-en/` (the repo's names, `onnx/` dropped) from
-/// `https://huggingface.co/jinaai/jina-reranker-v1-turbo-en/resolve/<revision>/<remote path>`:
+/// The reranker's files compiled into the binary (`--features bundled-reranker`, implied by
+/// `bundled-models`). `scripts/fetch-models.sh` fetches them into
+/// `models/jina-reranker-v1-turbo-en/` (the repo's names, `onnx/` dropped) from
+/// `https://huggingface.co/jinaai/jina-reranker-v1-turbo-en/resolve/<revision>/<remote path>`
+/// and checks these sums (keep the script, this table and the spec's `revision` in step):
 ///
 /// | file (remote path) | bytes | sha256 |
 /// |---|---|---|

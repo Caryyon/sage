@@ -8,7 +8,7 @@
 //! the `hash:v1` embedder, `[llm] provider = "none"` unless a test says otherwise, and Ollama
 //! pointed at a closed local port.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use serde_json::Value;

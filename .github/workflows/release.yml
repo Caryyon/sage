@@ -33,22 +33,25 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      # Releases bundle the default embedder (BGE-small, ONNX) into the binary, so `sage`
-      # works offline on first run. fetch-models.sh pins the files and checks their SHA-256,
+      # Releases bundle the default embedder (BGE-small, ONNX) and the search reranker
+      # (jina-reranker-v1-turbo-en, int8 ONNX) into the binary, so `sage` learns, searches and
+      # reranks offline on first run. fetch-models.sh pins the files and checks their SHA-256,
       # so a restored cache is verified before it is used.
       - name: Cache bundled model files
         uses: actions/cache@v4
         with:
-          path: models/bge-small-en-v1.5
+          path: |
+            models/bge-small-en-v1.5
+            models/jina-reranker-v1-turbo-en
           key: bundled-models-${{ hashFiles('scripts/fetch-models.sh') }}
 
       - name: Fetch bundled model files
         run: scripts/fetch-models.sh
         shell: bash
 
-      # Only the `sage` CLI (sage-cli) uses the bundled embedder. The other binaries are built
-      # without the feature: sage-api links the embedder code too and would otherwise carry an
-      # unused copy of the model (~134 MB). sage-cli is built last, so its bundled build is
+      # Only the `sage` CLI (sage-cli) uses the bundled models. The other binaries are built
+      # without the feature: sage-api links the model code too and would otherwise carry
+      # unused copies of the models (~174 MB). sage-cli is built last, so its bundled build is
       # the one in target/.
       - name: Build release
         shell: bash
@@ -58,10 +61,11 @@ jobs:
             --bin sage-curriculum --bin sage-network-server
           cargo build --release --locked --features bundled-models --target ${{ matrix.target }} --bin sage-cli
 
-      # The binary must say it bundles the model, and a fresh data dir must have the default
-      # embedder available offline (no download). Skipped where the runner can't execute
-      # the target (x86_64 macOS binaries on arm64 runners).
-      - name: Smoke test (bundled model, no download)
+      # The binary must say it bundles the models, and in a fresh data dir the default
+      # embedder must be available offline and the reranker bundled and active (no download).
+      # Skipped where the runner can't execute the target (x86_64 macOS binaries on arm64
+      # runners).
+      - name: Smoke test (bundled models, no download)
         if: matrix.target != 'x86_64-apple-darwin'
         shell: bash
         run: |
@@ -72,7 +76,14 @@ jobs:
           home="$(mktemp -d)"
           SAGE_HOME="$home" "$bin" status --json > "$RUNNER_TEMP/status.json"
           cat "$RUNNER_TEMP/status.json"
-          python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["embedder"]; sys.exit(0 if e["available_offline"] else 1)' "$RUNNER_TEMP/status.json"
+          python3 - "$RUNNER_TEMP/status.json" <<'PY'
+          import json, sys
+          st = json.load(open(sys.argv[1]))
+          e, r = st["embedder"], st["reranker"]
+          ok = e["available_offline"] and r["bundled"] and r["available_offline"] and r["active"]
+          print("embedder offline:", e["available_offline"], "| reranker bundled/active:", r["bundled"], r["active"])
+          sys.exit(0 if ok else 1)
+          PY
           test ! -e "$home/models"
 
       - name: Upload updater binary

@@ -43,12 +43,12 @@ enum Commands {
         #[command(subcommand)]
         command: ModelCommands,
     },
-    /// Manage the SAGE network node
+    /// v0.6, experimental: the peer-to-peer node (shares the NCA grid, never your knowledge store)
     Node {
         #[command(subcommand)]
         command: NodeCommands,
     },
-    /// Run a dream cycle — let SAGE consolidate and explore its knowledge
+    /// v0.6, experimental: run a dream cycle on the NCA grid (brain.bin), not the knowledge store
     Dream {
         /// Show last N dream summaries instead of running a new dream
         #[arg(long)]
@@ -57,7 +57,7 @@ enum Commands {
         #[arg(short, long, default_value_t = 5)]
         steps: usize,
     },
-    /// Show knowledge statistics and insights
+    /// v0.6, experimental: statistics about the NCA grid (brain.bin), not the knowledge store
     Insights,
     /// Print version information
     Version,
@@ -79,7 +79,7 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Export knowledge state to a .sage file
+    /// v0.6, experimental: export the NCA grid (brain.bin) to a .sage file
     Export {
         /// Output file path (e.g., my_knowledge.sage)
         file: String,
@@ -87,7 +87,7 @@ enum Commands {
         #[arg(long)]
         share: bool,
     },
-    /// Import knowledge from a .sage file
+    /// v0.6, experimental: merge a .sage file into the NCA grid (brain.bin)
     Import {
         /// Input file path (e.g., my_knowledge.sage)
         file: String,
@@ -166,12 +166,12 @@ enum Commands {
         #[arg(short = 'y', long)]
         yes: bool,
     },
-    /// Manage user feedback and learning statistics
+    /// v0.6, experimental: feedback statistics of the NCA query router
     Feedback {
         #[command(subcommand)]
         command: FeedbackCommands,
     },
-    /// Prune inactive knowledge from the brain
+    /// v0.6, experimental: prune inactive cells from the NCA grid (brain.bin)
     Prune {
         /// Activation threshold below which knowledge is removed (0.0-1.0)
         #[arg(short, long, default_value_t = 0.05)]
@@ -242,7 +242,7 @@ enum Commands {
                       claude mcp add sage -- sage mcp"
     )]
     Mcp,
-    /// Start the OpenAI-compatible API server
+    /// v0.6, experimental: OpenAI-compatible API server in front of a running `sage node`
     Api {
         /// HTTP API port (default 19176)
         #[arg(short, long)]
@@ -513,7 +513,7 @@ fn main() {
             if api_bin.exists() {
                 eprintln!("🌐 Starting SAGE API server on port {}...", api_port);
                 let result = std::process::Command::new(&api_bin)
-                    .args(&["--api-port", &api_port.to_string(), "--port", &node_p.to_string()])
+                    .args(["--api-port", &api_port.to_string(), "--port", &node_p.to_string()])
                     .status();
                 match result {
                     Ok(status) if !status.success() => {
@@ -3004,6 +3004,8 @@ fn parse_count(s: &str) -> Result<usize, String> {
 fn build_features() -> Vec<&'static str> {
     [
         ("bundled-models", cfg!(feature = "bundled-models")),
+        // Implied by bundled-models; listed for builds that bundle only the reranker.
+        ("bundled-reranker", cfg!(feature = "bundled-reranker") && !cfg!(feature = "bundled-models")),
         ("embedded-llm", cfg!(feature = "embedded-llm")),
         ("research", cfg!(feature = "research")),
         ("local-llm", cfg!(feature = "local-llm")),
@@ -3252,6 +3254,15 @@ fn run_status(json: bool) {
             }
         );
     }
+    let r = &st.reranker;
+    let origin = if r.bundled {
+        "built in; "
+    } else if r.available_offline {
+        "downloaded; "
+    } else {
+        ""
+    };
+    println!("  Reranker:         {} — {origin}{}", r.id, r.note);
     println!("  Answers:          {}", st.llm.description);
     if let Some(n) = &st.llm.remote_notice {
         println!("                    {n}");

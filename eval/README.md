@@ -195,6 +195,14 @@ python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/relea
 # 2. Dev with answers (uses whatever engine 'sage ask' picks; --ask-arg=--no-llm for extractive)
 python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage-cli --answers
 
+# 2b. Dev with answers from a chosen LLM: --config copies a TOML file into the sandbox as
+#     config.toml, e.g. /tmp/llm.toml containing
+#       [llm]
+#       provider = "ollama"
+#       model = "qwen3.5:4b"
+python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage-cli --answers \
+    --config /tmp/llm.toml
+
 # 3. Scaled: add the ~20 Gutenberg books as distractors and score book-detail questions
 python3 eval/run_eval.py --split-dir eval/dev --sage-bin $CARGO_TARGET_DIR/release/sage-cli \
     --scaled --distractors ~/.sage/corpus --answers
@@ -210,6 +218,18 @@ python3 eval/run_eval.py --split-dir ~/sage-eval-sealed/test \
 Useful flags: `--out results.json`, `--k 5`, `-v` (per-question lines, dev only),
 `--only heading,paraphrase`, `--limit N`, `--keep-sandbox`, `--learn-arg`, `--search-arg`
 and `--ask-arg` (pass extra CLI flags through), `--no-model-cache`.
+
+`--config FILE` copies `FILE` into the sandbox as `config.toml` before anything runs, so the
+binary under test reads it as its own config (for example an `[llm]` section choosing the
+answer engine; see `config.example.toml`). Without it the sandbox has no config file, and
+`sage ask` uses a local Ollama if one has a chat model, else extractive answers. The file
+must not be under `~/.sage` (the harness refuses), and its full text is recorded in the
+results JSON as `meta.config_toml`, so don't put secrets in it (API keys belong in the
+environment variable named by `api_key_env`).
+
+Whether search reranks depends on the binary and the model cache: a `bundled-models` build
+always does; a default build does only if the reranker's files are in the shared
+`--model-cache`. `sage status --json` in the sandbox (`reranker.active`) tells which.
 
 The results JSON has `meta`, `learn` (per-command timings and failures), `latency`,
 `summary` (overall, answerable, unanswerable, per category) and `questions` (per-question

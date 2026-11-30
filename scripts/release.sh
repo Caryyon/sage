@@ -3,9 +3,9 @@
 # does for every platform:
 #   1. fetch the bundled model files (scripts/fetch-models.sh: pinned, SHA-256 checked),
 #   2. build the product binaries with the committed Cargo.lock: `sage` (sage-cli) with
-#      --features bundled-models, the others without it (only the CLI uses the bundled
-#      embedder; sage-api would otherwise carry an unused ~134 MB copy of the model),
-#   3. check the CLI bundles the model (works offline on first run),
+#      --features bundled-models (the embedder and the reranker), the others without it (only
+#      the CLI uses the bundled models; sage-api would otherwise carry unused copies, ~174 MB),
+#   3. check the CLI bundles the models (embedder offline and reranker active on first run),
 #   4. package them as releases/v<version>/sage-v<version>-<host>.tar.gz with SHA256SUMS.txt.
 #
 # Usage: scripts/release.sh          (honours CARGO_TARGET_DIR)
@@ -40,6 +40,17 @@ if ! "${bin_dir}/sage-cli" version | grep 'bundled-models' >/dev/null; then
     echo "error: ${bin_dir}/sage-cli was not built with bundled-models" >&2
     exit 1
 fi
+smoke_home="$(mktemp -d)"
+if ! SAGE_HOME="$smoke_home" "${bin_dir}/sage-cli" status --json | python3 -c '
+import json, sys
+st = json.load(sys.stdin)
+e, r = st["embedder"], st["reranker"]
+sys.exit(0 if e["available_offline"] and r["bundled"] and r["active"] else 1)'; then
+    echo "error: in a fresh data dir, ${bin_dir}/sage-cli lacks the bundled embedder or reranker" >&2
+    rm -rf "${smoke_home:?}"
+    exit 1
+fi
+rm -rf "${smoke_home:?}"
 
 echo "==> packaging"
 rm -rf "${release_dir:?}/${name}"

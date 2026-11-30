@@ -72,11 +72,13 @@ default = []
 # uses candle (nca_lm_gpu, attractor_network) and tokenizers (bpe_tokenizer), so it pulls in
 # `embedded-llm`. See docs/v0.7-learning-design.md "Quarantine".
 research = ["embedded-llm"]
-# Compile the default embedder's model files into the binary (no download on first run).
-# On for releases. Needs the files in models/ first: scripts/fetch-models.sh (see models/README.md).
-bundled-models = []
-# Compile the reranker's model files (models/jina-reranker-v1-turbo-en/, see src/embed/rerank.rs)
-# into the binary, so search reranks offline on first run.
+# Compile the models into the binary: the default embedder (BGE-small, fp32, ~134 MB) and the
+# search reranker (jina-reranker-v1-turbo-en, int8, ~38 MB), so `sage` learns, searches and
+# reranks offline from the first run. The one release flag. Needs the files in models/ first:
+# scripts/fetch-models.sh (see models/README.md).
+bundled-models = ["bundled-reranker"]
+# Only the reranker's files (models/jina-reranker-v1-turbo-en/, see src/embed/rerank.rs).
+# Implied by `bundled-models`; use that one for releases.
 bundled-reranker = []
 # The v0.6 in-process answer model: SmolLM2-1.7B (GGUF, ~1 GB download on first use) via
 # candle, tried by `inference::default_engine()` before Ollama; the candle BERT embedder for

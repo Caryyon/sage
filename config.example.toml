@@ -1,5 +1,46 @@
-# SAGE Configuration Example
-# Copy to ~/.sage/config.toml and customize
+# SAGE configuration example.
+# Copy to config.toml in the data directory ($SAGE_HOME, default ~/.sage; `sage config --path`
+# prints where) and uncomment what you need. Every section is optional.
+
+# ── Answers: which LLM, if any, `sage ask`, `sage chat` and specialists use ───────────────────
+# Without an [llm] section (or with provider = "auto"), SAGE uses a local Ollama if one is
+# running with a chat model installed, and answers extractively (the best sentence, cited)
+# otherwise. `sage status` shows which engine `ask` uses. Nothing is ever downloaded for this.
+#
+# [llm]
+# # "none": never use an LLM. "ollama": an Ollama server. "openai-compatible": LM Studio,
+# # llama.cpp server, vLLM, Jan or a hosted API (POST /v1/chat/completions).
+# provider = "ollama"
+# model = "qwen2.5:7b"              # optional for Ollama: SAGE picks an installed chat model
+# # base_url = "http://localhost:11434"   # Ollama default (or $OLLAMA_HOST)
+#
+# # provider = "openai-compatible"
+# # base_url = "http://localhost:1234/v1"
+# # model = "qwen2.5-7b-instruct"   # required for openai-compatible
+# # api_key_env = "OPENAI_API_KEY"  # the NAME of the environment variable holding the key;
+# #                                 # never put the key itself in this file
+#
+# # temperature = 0.2               # the defaults
+# # max_tokens = 400
+# # timeout_secs = 120              # wait for the first token, and between streamed chunks
+
+# ── `sage mcp`: what AI clients may do beyond reading memory (see docs/mcp.md) ────────────────
+# search, recall, remember, sources and status are always available. Read at server start.
+#
+# [mcp]
+# # Directories the `learn` tool may read, subdirectories included (absolute or ~/...).
+# # Default: none, so the tool is disabled.
+# learn_roots = ["~/notes", "~/work/team-docs"]
+# # Let the `forget` tool delete sources, one exactly named source per call. Default: false.
+# allow_forget = false
+
+# ── Ollama embedder ───────────────────────────────────────────────────────────────────────────
+[chat]
+# Ollama server for the `ollama:nomic-embed-text` embedder (v0.6 stores); $OLLAMA_URL wins.
+# Answers don't use this: they use [llm] above.
+ollama_url = "http://localhost:11434"
+
+# ── v0.6, experimental: `sage node` and the NCA grid (not the knowledge store) ───────────────
 
 [node]
 # Human-readable name for this node (empty = auto-generated)
@@ -10,13 +51,6 @@ port = 4001
 
 # Sync interval in seconds
 sync_interval = 300
-
-[chat]
-# Ollama API URL
-ollama_url = "http://localhost:11434"
-
-# Default model for chat
-model = "qwen2.5:14b"
 
 [network]
 # Enable mDNS for local network discovery

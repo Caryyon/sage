@@ -75,8 +75,8 @@ pub const EMBEDDED_LLM_REBUILD_HINT: &str = "Rebuild with: cargo build --release
 /// `embedded_llm_disabled("`sage model`")`. It also says that no LLM is needed for answers.
 pub fn embedded_llm_disabled(what: &str) -> String {
     format!(
-        "{what} is not available: this SAGE was built without the `embedded-llm` feature (the \
-         SmolLM2 answer model that runs inside SAGE).\n   {EMBEDDED_LLM_REBUILD_HINT}\n   \
+        "{what} is not available: this SAGE was built without the `embedded-llm` feature (v0.6's \
+         in-process SmolLM2 model, used only by the v0.6 `sage node` chat).\n   {EMBEDDED_LLM_REBUILD_HINT}\n   \
          You don't need it for answers: `sage ask` answers from your documents without any LLM \
          (cited sentences, or \"I don't know\"), and `[llm]` in config.toml connects your own \
          LLM (Ollama or any OpenAI-compatible server). `sage status` shows what `ask` uses."

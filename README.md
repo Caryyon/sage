@@ -15,7 +15,8 @@ guessing. It runs on your machine and needs no LLM, no account and no API key.
   their headings, embedded on your machine and kept in one file. Learning an unchanged file
   again does nothing; a changed file replaces its old version.
 - **It answers with citations.** Search combines meaning (embeddings) with exact keywords, so
-  names, IDs, ports and version numbers match. An answer is either the sentence from your
+  names, IDs, ports and version numbers match; a reranker then reorders the best candidates
+  (when its model is in the build, see below). An answer is either the sentence from your
   files that best answers the question, or (if you connect an LLM) an answer written from the
   retrieved passages only. Either way you see numbered sources.
 - **It says when it doesn't know.** If nothing it has learned is relevant, you get
@@ -55,9 +56,14 @@ I haven't learned anything about that yet.
 ```
 
 The first `learn` of a source build downloads the embedding model (BGE-small-en-v1.5,
-about 134 MB) once into the data directory. Release builds have it built in and work offline
-from the first run. `--lexical-only` on `search` and `ask` uses keyword search alone and
-needs no model at all.
+about 134 MB) once into the data directory. `--lexical-only` on `search` and `ask` uses
+keyword search alone and needs no model at all.
+
+Search also uses a reranker, jina-reranker-v1-turbo-en (about 38 MB): a model that reads the
+question together with each of the 10 best candidates and reorders them. SAGE never downloads
+it on its own, so a plain `cargo build` ranks without it, by the combined meaning and keyword
+scores alone (`sage status` says which). Release builds have both models built in and work
+offline from the first run; to build that yourself, see [Builds](#builds).
 
 ## Commands
 
@@ -70,9 +76,10 @@ needs no model at all.
 | `sage sources` | List everything SAGE has learned. |
 | `sage forget <source>` | Forget a file, a folder, a title or a note. |
 | `sage reindex [--embedder ID]` | Re-embed everything with another embedder, for example to move a v0.6 store to the default one. |
-| `sage status` | Data directory, knowledge store, embedder and answer engine. Never downloads anything. |
-| `sage mcp` | Serve SAGE's memory to MCP clients over stdio. Landing in this release: see [docs/mcp.md](docs/mcp.md). |
-| `sage chat` | Interactive chat in the terminal. |
+| `sage status` | Data directory, knowledge store, embedder, reranker and answer engine. Never downloads anything. `--json`. |
+| `sage chat` | Chat in the terminal (also plain `sage`): every question is answered like `ask`, with citations or "I don't know". See [docs/chat.md](docs/chat.md). |
+| `sage mcp` | Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) over stdio. See [docs/mcp.md](docs/mcp.md). |
+| `sage specialist list\|hire\|ask\|info\|fire` | Ready-made knowledge packs of curated facts about one field (accounting, software-engineer, ...), built on your machine and answered like `ask`. See [docs/specialists.md](docs/specialists.md). |
 | `sage config [--path]` | Show the config file (or where it is). |
 | `sage version` | Version and the build features of this binary. |
 
@@ -109,9 +116,11 @@ requires a model of its own.
    If the LLM fails (not running, out of memory, too slow), `ask` stops with the error and
    tells you how to answer without it: `--no-llm`, a smaller model, or `provider = "none"`.
    It never quietly switches to something else. `sage status` shows which engine `ask` uses.
-3. **SAGE as the memory of another AI** (`sage mcp`, landing in this release). Claude,
-   Cursor or any MCP client calls SAGE's memory tools (search, learn, remember, sources,
-   forget) and does the reasoning itself. See [docs/mcp.md](docs/mcp.md).
+3. **SAGE as the memory of another AI** (`sage mcp`). Claude Code, Claude Desktop, Cursor or
+   any MCP client calls SAGE's memory tools (`search`, `recall`, `remember`, `sources`,
+   `status`; `learn` only inside the folders you list in `[mcp] learn_roots`, and `forget`
+   only with `[mcp] allow_forget = true`) and does the reasoning itself. SAGE runs no LLM
+   there. See [docs/mcp.md](docs/mcp.md).
 
 ## Supported files
 
@@ -135,6 +144,7 @@ Everything is in one directory: `$SAGE_HOME` if set, else `~/.sage`.
 | `knowledge.access.jsonl` | Which passages answers cited; folded into the store on the next write. |
 | `config.toml` | Settings, including `[llm]`. |
 | `models/` | Models downloaded by source builds (the embedder; nothing else unless you opt in). |
+| `specialists/` | Knowledge packs of the specialists you hired (`sage specialist hire`). |
 | `hdc_store.bin` | A v0.6 store, if you had one: read in place, kept as a backup after the upgrade. |
 
 Writes are atomic (a temporary file, then a rename) and locked, so a crash or a second
@@ -153,10 +163,11 @@ delete the directory.
 - **Keys stay out of files.** `api_key_env` names an environment variable; SAGE never
   stores a key, and warns if it finds one in `config.toml`.
 - **No telemetry.** SAGE sends nothing about you or your files on its own. The network
-  requests it can make are: the one-time model download (source builds), the LLM you
-  configure (or a probe for a local Ollama on `localhost`), GitHub for update checks
-  (`sage update`, and the new-version notice in `sage chat`), the specialist downloads you
-  ask for, and `sage node`, below.
+  requests it can make are: the one-time embedder download (source builds without bundled
+  models), the LLM you configure (or a probe for a local Ollama on `localhost`), GitHub when
+  you run `sage update`, and `sage node`, below. Specialists are built from facts shipped
+  inside SAGE; hiring one downloads nothing but the embedder, as `learn` does. With
+  `sage mcp`, what `search` and `recall` return goes to the model your MCP client uses.
 - **`sage node` (v0.6, experimental)** joins a peer-to-peer network on your LAN (mDNS) or
   through peers you configure, and listens on all interfaces: gossip on port 4001, and a
   chat port (19175) that anyone who can reach it can talk to. Nodes exchange at most changes
@@ -174,12 +185,15 @@ delete the directory.
   warns if it finds data there and prints the `mv` command; it never moves anything itself.
 - **No built-in LLM.** v0.6 downloaded SmolLM2-1.7B (about 1 GB, roughly 50 seconds per
   answer on a CPU) on first use. v0.7 answers without an LLM or with yours. The old model is
-  still available in a build with `--features embedded-llm`.
+  still available in a build with `--features embedded-llm` (`sage model`), where only the
+  v0.6 `sage node` chat uses it: `ask`, `chat`, specialists and `mcp` never do.
 - **Claims withdrawn.** v0.6 advertised knowledge syncing between machines and "trained
   specialists". Neither held up: the node never synced your documents, and the specialist
   brains didn't answer reliably. v0.7 makes only claims the evaluation backs. Specialists are
-  being rebuilt as knowledge packs: ready-made knowledge stores answered like `ask`, with
-  citations and "I don't know".
+  now knowledge packs: a few dozen curated facts per field, shipped inside SAGE, built into a
+  knowledge store on your machine by `sage specialist hire` and answered like `ask`, with
+  citations and "I don't know" ([docs/specialists.md](docs/specialists.md)). v0.6
+  specialist and template files are never read or removed.
 - `--fastembed` and `--chunk-size` are no longer needed: each store records its embedder, and
   documents are split along their headings.
 
@@ -208,9 +222,9 @@ were loaded.
 
 | Build | Command | What's in it |
 |---|---|---|
-| Default | `cargo build --release` | The product. The embedder downloads on first use. |
-| Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder built into the binary: works offline on first run. This is what release archives contain. |
-| Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 answer model (candle; about 1 GB download on first use) and `sage model`. |
+| Default | `cargo build --release` | The product. The embedder downloads on first use; search ranks without the reranker. |
+| Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder and the reranker built into the binary (about 174 MB more): learns, searches and reranks offline from the first run. This is what release archives contain. |
+| Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. Only the v0.6 `sage node` chat uses it. |
 | Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`). |
 
 `sage version` lists the features a binary was built with. Release archives are built for
