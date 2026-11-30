@@ -1833,7 +1833,8 @@ plainly. That prediction is P10.
 
 §12.3 asks for every amendment to be appended here, dated, and committed before the evaluation
 it affects. The S0 note (`eval/research/results/cube-S0.md`) lists them. A3, which registers new
-mechanisms after K0, has its own section (§18); A4, the readings its code needed, is §19.
+mechanisms after K0, has its own section (§18); A4, the readings its code needed, is §19. A5,
+registered after R3's dev results, is §20.
 
 ### A1 (2026-11-30, before any S0 number): how the S0 oracle reads the open points
 
@@ -2663,3 +2664,377 @@ parameter or rule of §18, and none was chosen after seeing an A3 number: none e
     `a3-bridge-corr`, `a3-null`, `a3-bridge-llm`, and the tightened `a3-bridge-tight`,
     `a3-bridge-corr-tight` for K13's step). On v0.7 dev the same flags go through
     `--learn-arg`, `--search-arg`, `--ask-arg`, `--dream` and `--dream-arg`.
+
+---
+
+## 20. Amendment A5 (2026-11-30, after R3, before any A5 code or number)
+
+**A fair bridge gate and broader corrections: the pre-registration after R3.**
+
+This amendment is committed alone, before any code for it exists and before any of its numbers.
+It registers two changes and the rules that decide them:
+
+1. **GB5′**, a bridge gate that compares a bridge with the hit or hits it would displace, and
+   tries the next judged key when the best one has no slot or fails (§20.2);
+2. **detector v2** for corrections (CORR5): broader value types and a dense same-statement test
+   in place of A3's frame rule (§20.3).
+
+**A5 is post hoc, and dev can't confirm it.** Both changes were chosen after reading R3's dev
+results (`eval/research/results/cube-R3.md`): the bridge funnel (the gold key was b* for 6 of the
+12 reachable questions and passed GB4 and GB5 for 1) and the reasons the 10 dev corrections made
+no `Confirmed` record. A5 is therefore shaped by the failures of the very dev data it will be run
+on. A dev pass would show only that the changes do what they were built to do on the data that
+motivated them; a dev failure stops them. **Only the research sealed test, run once with frozen
+parameters, can confirm A5**, and the write-up says so whatever dev shows.
+
+No A5 number exists: neither R3's result files nor any store has been re-scored under GB5′ or
+detector v2 before this commit. The predictions (§20.6) use only numbers already published in
+`cube-S0.md` and `cube-R3.md`.
+
+Where §20 and §18–§19 disagree for an A5 arm, §20 wins (§20.7 lists each change). Everything A5
+doesn't name stays as A3 and A4 registered it: bridge construction (§18.5) and the dream, GB0–GB4,
+`slot()` and its protections, N_B, δ_B, the tightening values, CORR's candidate routes and cue
+list, what a supersession does to ranking, §18.8's definitions, the statistics and the run
+discipline. A3's arms stay runnable: their flags keep A3's behaviour. The LLM arm, topic sheets,
+the map and affect are not part of A5.
+
+**This round ends with A5.** A mechanism that fails on dev stops, and the note says so. No further
+amendment that changes a mechanism, a parameter or a rule follows in this round; only the readings
+note the code needs (§20.8), committed before the first A5 number, may follow.
+
+### 20.1 What R3 showed
+
+**Bridges.** GB5 asked for r* ≥ ℓ_max + δ_B, with ℓ_max the highest logit among the returned
+hits, nearly always rank 1's. A bridge never displaces rank 1: `slot()` removes only an
+unprotected redundant-source hit below rank 1 and below `medium`. GB5 thus required a key to beat
+a passage it never competes with. §18.6 justified it as "so it beats … every hit it could
+displace", which holds but overshoots: the original gate (§6.2, §6.3 G7) was r_b ≥ ℓ_d + δ, against
+the logit of the hit displaced. Among the 6 reachable questions where the gold key was b* in R3:
+a24 passed GB4 and GB5 but had no slot; a20 missed GB5 by 0.22 and a26 by 0.30; a07's key (+0.91)
+was below a returned hit at +1.30; a22 (−1.37 against −0.86) failed GB5 and a18 (−1.83) the floor.
+And only b* was tried: when it had no slot (a24) or failed the margin, the other judged keys,
+already scored in the same reranker call, were never considered.
+
+**Corrections.** R3 recorded 0 `Confirmed` supersessions on research dev and on v0.7 dev. Read
+against the registered rules (cube-R3.md, "Rule 2"):
+
+- the frame rule (J ≥ 0.6 with ≥ 3 shared terms) rejects corrections that explain themselves:
+  c01 has J ≈ 0.19 (4 shared frame terms of 21), c08 at most 2 shared terms;
+- bare numbers (c04, "it is now 7720") and weekdays (c07, "Thursday") are not value types;
+- a value on one side only counts as a second differing slot (c02's "Glenrannoch Lodge", c10's
+  "Feldspar"), and the tokenizer splits "£1,320" at the thousands comma.
+
+### 20.2 The bridge gate GB5′
+
+`--cube-gate a5` (and `a5-tight`, §20.5 rule 3) in the arms `bridge` and `bridge-corr`. Steps 1–3
+of §18.6 (GB0–GB3, key retrieval, the first N_B = 4 keys kept) and step 7 (the inserted hits) are
+unchanged. Steps 4–6 become:
+
+4′. **Judge and order.** One parallel reranker call scores r(q, key text) for the kept keys, as
+    before. The keys are tried in decreasing r (ties: fused order). The first key that passes 5′
+    is inserted and no other is tried: still at most one bridge per query, and at most N_B keys
+    tried.
+
+5′. **For the key b under trial,** with logit r_b:
+    - **GB4 (unchanged):** r_b ≥ −1.6. Keys are tried in decreasing r, so the first key below the
+      floor ends the trial.
+    - **Slot (unchanged rules, now before the margin):** on a copy of the current list (after
+      corrections in `bridge-corr`), each of b's missing chunks, in key order, takes a free place
+      while fewer than k hits remain, else removes d = `slot(list, S)` with b's returned chunk, if
+      any, protected (§18.6 step 6, A1.15, A4.25). S, the seeds, is computed once per query from
+      the current list. If a needed slot doesn't exist, b fails with `no_slot`.
+    - **GB5′, the margin over the displaced:** r_b ≥ ℓ_ref + δ_B with **δ_B = 0.5**, where ℓ_ref is
+      the highest rerank logit among the hits that b's insertion would remove. A free place
+      removes nothing and counts as −∞ (§6.2: "ℓ_d := −∞"), so a key that only fills free places
+      needs only GB4. A hit that `slot()` would remove but that has no logit counts as +∞. If b
+      fails, it is reported `below_margin` and the next key is tried on the unchanged list.
+
+6′. **Insertion** of the first key that passes: as §18.6 step 6 (the removed hits leave, later
+    hits move up, the missing chunks are appended in key order) and step 7.
+
+The decision is `inserted`; else `below_floor` (no key passes GB4), `no_slot` (every key past GB4
+lacks a slot), or `below_margin` (at least one key past GB4 had a slot, and none passed GB5′);
+`none_eligible` and `gated` as before. `cube.bridge` adds `tried` (per key tried: key, r, the
+removed hits' ranks, chunk ids and logits, ℓ_ref, and the reason) and `key_rank` (the inserted
+key's place in the r order), and keeps `r_star` (the highest r) and `l_max` for comparison with
+R3. I5′ is unchanged: rank 1 never changes under (b′), and at most two hits are removed.
+
+| parameter | A3 | A5 | reason |
+|---|---|---|---|
+| margin reference | ℓ_max, the best returned hit | ℓ_ref, the best hit removed (−∞ for a free place) | an insertion costs only what it removes; this is §6.3's G7 |
+| keys tried | b* only | judged keys over the floor, in decreasing r, until one passes (≤ N_B) | b* failing on its slot or margin says nothing about the next key, which the same reranker call already scored |
+| order | GB4, GB5, then slot | GB4, slot, then GB5′ | ℓ_ref needs the slot |
+| δ_B | 0.5 | 0.5 | unchanged (A3's value, from §6.3's grid {0, 0.5, 1.0}) |
+| GB4 floor | −1.6 | −1.6 | unchanged |
+| N_B | 4 | 4 | unchanged |
+| K13's tightening | δ_B 1.5, floor 0.0 | the same values, on GB5′ and GB4 (`a5-tight`) | unchanged |
+
+The comparison is still between different passages under one query (a two-sentence key against a
+chunk), so GB5′ is a heuristic margin, as §6.3 said of G7. GB5′ is looser than GB5 by construction.
+What it lets through on unanswerable questions is what K13 measures (§20.5), and §20.6 predicts
+the cost. `slot()` may now run for up to 4 keys; the fast layer is still loaded at most once per
+query (A4.4), and the reranker is still called once.
+
+### 20.3 Corrections: detector v2 (CORR5)
+
+`--cube-corr a5` on `learn`, `remember` and `dream` selects detector v2. Without it the A3 detector
+runs, so A3's arms reproduce. Records carry their detector version. A5's arms learn with `--cube`,
+so they never reconcile (A4.3); a reconciliation, if one runs, uses the detector recorded in
+`cube.index.bin`.
+Unchanged: the candidate routes (§18.3, A4.14); the value-sentence size (1 to 3 value tokens,
+counted with V1's types and the pair's names as in A4.11); the pairing (A3 reading 3);
+identifier numbers (A4.10, equal on both sides); the cue list (A2); the `learned_at` order
+(A4.14); and everything a record does to ranking (§18.3, A4.16: only `Confirmed` records act,
+only when the plain confidence isn't `none`, only by moving the new chunk directly above the old
+one when both are returned; nothing is deleted or inserted; I3, I4, I5′(a′)). What changes:
+
+**V1. Value types**, in this order (a token takes the first type that matches): port, version,
+date, time, money, duration, number with unit, number word, **weekday**, identifier, **number**,
+name. A4.9's readings stand, with these additions:
+
+- *Thousands separators.* Digit groups joined by commas, the first of 1 to 3 digits and each later
+  one of exactly 3 ("1,320", "17,455"), are one number in every type that takes a number,
+  normalised without the commas ("£1,320" is the money value £1320).
+- *Date ranges.* A day, then "to", "-" or "–", then a day and a month name with an optional year
+  ("9 to 11 February", "16–18 February 2027") is one date, normalised "d1-d2 month [year]";
+  likewise "day month to day month [year]", normalised "d1 month1-d2 month2 [year]".
+- *Weekday.* Monday to Sunday and their plurals, in any case, normalised to the singular
+  lower-case name. Weekdays stay STOP as concepts (A1.10); they are values only.
+- *Number.* Any number (digits, with an optional decimal part or thousands separators) not taken by
+  an earlier type, normalised without separators. This covers codes ("7720") and years outside a
+  date. A number in an identifier-number position (A4.10) stays an identifier number, not a value.
+
+**V2. Conflict.** A sentence s of the newer chunk C and a sentence t of the older chunk O conflict
+when all of these hold:
+
+- (a) **identifier numbers** are equal (unchanged): they name the subject (platform 4, room 12);
+- (b) **one filled slot differs.** With A4.13's per-type value sets (V1's types plus the pair's
+  name values, A4.11): among the types that **both** sentences fill, exactly one has different
+  sets, and those two sets are disjoint. A type that only one sentence fills is ignored: a
+  correction adds detail ("from firmware 3.2") or leaves some out ("Glenrannoch Lodge"). Two
+  filled slots that both differ still mark two different statements: §5.3's "Version 2.2 was
+  released on 17 June" against "Version 2.3 was released on 22 September" is rejected, as before;
+- (c) **a shared subject term.** A sentence's subject terms are the index terms
+  (`lexical::for_each_term`) of its chunk's title and heading path and of the sentence itself,
+  outside its value tokens (name values included) and outside any span that matches a cue, each
+  light-stemmed with the split validator's rule (strip the first of "ing", "ed", "es", "s", in
+  that order, that ends the term and leaves at least 3 characters;
+  `eval/research/validate_research_split.py`), plus the pair's shared concepts (A4.11). The two
+  sets must intersect;
+- (d) **the same statement, by meaning:** cos(E(s), E(t)) ≥ **τ = 0.75**, where E(x) is the
+  store's embedder on the document side (as chunks and bridge keys are embedded), applied to
+  `chunk::embed_text_for(title, heading_path, x)` with x cut at a word end to at most 48 tokens
+  (A1.14's estimate), L2-normalised.
+
+The tests run in the order (a), (b), (c), (d). Sentence embeddings are computed only for pairs that
+pass (a)–(c), in a fixed order and in batches of 32, and cached per (chunk, sentence) within one
+check. V2 replaces A3's frame rule (J(F_s, F_t) ≥ 0.6 and |F_s ∩ F_t| ≥ 3) and A4.12–A4.13's
+"exactly one differing slot". A record's `vtype` is the differing type of (b); it also stores the
+cosine of (d).
+
+**V3. Direction.** `Confirmed` iff C's source has a strictly larger `learned_at` than O's (A4.14)
+and a cue (A2's list, matched as A3 reading 4) occurs **in s, or in C's title or heading path**;
+otherwise `Suspect` (reported, never ranks). The record says where the cue was (`sentence`,
+`title` or `heading`). A3 accepted a cue anywhere in the newer chunk; a cue qualifies the
+statement it is in, and a "now" elsewhere in a long chunk says nothing about this value.
+
+**V4. The dream (D9).** Its candidate route is unchanged (chunk pairs of different sources that
+share a non-HUB concept with stored cosine ≥ 0.75, A4.15); with `--cube-corr a5` it applies V1–V3.
+The dream therefore also calls the embedder on D9's sentence passages (§18.4 said "on bridge keys
+only"). It stays offline, deterministic and idempotent.
+
+**Why τ = 0.75.** It is the cosine that §7.7 and A3's D9 registered for "two chunks that share a
+concept and may supersede each other", reused rather than a new number. No cosine of any dev
+sentence pair was computed before choosing it (none has been computed at all). Here it applies to
+sentence passages, which are shorter than chunks; whether 0.75 is too strict for a short note
+against one sentence of a long document is something dev can expose and only the sealed test can
+settle.
+
+**Not included: a "newer version in the same source family" route.** Every research-dev correcting
+source carries a cue (A2), and no two research-dev sources form a version family, so dev could not
+measure such a route's precision; on v0.7 dev a new version of a file replaces its own source
+(relearn) and needs no supersession. A route dev can't check would enter the sealed run untested,
+so `Confirmed` still needs a cue.
+
+| parameter | A3 (detector v1) | A5 (detector v2) | reason |
+|---|---|---|---|
+| value types | port, version, date, time, money, duration, number with unit, number word, identifier, name | + weekday, + number; thousands separators; date ranges | corrections are written with codes, weekdays, prices over 1,000 and date ranges |
+| same statement | J(F) ≥ 0.6 and \|F ∩\| ≥ 3 | V2(c) a shared subject term, and V2(d) cos ≥ τ = 0.75 | the Jaccard rule punishes a correction for explaining itself (c01: J ≈ 0.19); meaning is the test, and a literal anchor keeps coincidences out |
+| differing slot | exactly one type differs, all others equal | exactly one of the types both fill differs, disjointly | detail on one side only is not a second conflict |
+| cue position | anywhere in the newer chunk | in the conflicting sentence, the title or the heading path | locality |
+| identifier numbers, candidates, 1–3 values, cue list, ranking effect, D9's candidate route | | unchanged | not a cause of R3's result |
+
+**What dev can show (stated from cube-R3.md only).** c06 can't be found: "Friday 12 December,
+18:00, in the canteen" and "moving to the back room of the Railway Arms" fill no common value type
+("canteen" is not a value). The five corrections A0 doesn't win are c01, c03, c05, c07 and c09; at
+K = 5 each has its stale chunk at rank 1 and its new chunk at rank 2 (R3), so a true `Confirmed`
+record for any of them makes it a win. c02, c04, c06, c08 and c10 are already wins, and a true
+record can't lose them. So correction `win@5` can rise by at most 5 on research dev.
+
+**False supersession: how it is measured.**
+
+- A *true* supersession is a `Confirmed` record whose new chunk is gold for a correction question's
+  new evidence and whose old chunk is gold for the same question's stale evidence (§18.8's gold
+  chunks). Every other `Confirmed` record is *false*.
+- Controls: (i) the 10 salience pairs of research dev (two true, similar memories with different
+  values, neither carrying a cue): a `Confirmed` record between a pair's two memories, in either
+  direction, is false; (ii) v0.7 dev, which has no cross-source corrections (relearn replaces the
+  source), so every `Confirmed` record there is false; (iii) every other record on research dev.
+- Reported: every record, `Confirmed` and `Suspect`, with its two chunks' sources, the sentence
+  spans, the type, the cue's position and the cosine, per split; and the questions whose returned
+  lists (every K the harness runs) a false record reorders or annotates (`superseded_by`).
+- Limits, part of CORR5's dev test: **FS1**, no salience pair carries a `Confirmed` record; **FS2**,
+  false records reorder or annotate the returned lists of at most 3 of the 77 v0.7 dev questions
+  and at most 4 of the 91 research-dev questions (K13's 5% rate: 4 or more of 77, or 5 or more of
+  91, fail). `Suspect` records on salience pairs are reported, as a measure of what the cue rule
+  holds back; they are not limited.
+
+### 20.4 Arms
+
+One binary for every arm: `CARGO_TARGET_DIR=/tmp/sage-build-a5 cargo build --release --locked
+--features cube,bundled-models --bin sage-cli`, with the real `HOME` for cargo and one cargo
+command at a time. The variants go into `eval/research/cube-variants-a5.json`, committed with the
+code.
+
+| arm | research harness | learn / remember | dream | search | role |
+|---|---|---|---|---|---|
+| **A0** | plain | plain | – | plain | reference |
+| **CORR5** | `--variant a5-corr` | `--cube --cube-corr a5` | – | `--cube --cube-arm corr` | the corrections test |
+| **BRIDGE5** | `--variant a5-bridge --dream` | plain | `sage dream --json` | `--cube --cube-arm bridge --cube-gate a5` | K13, K12; its "before" phase must equal A0 |
+| **BRIDGE5+CORR5** | `--variant a5-bridge-corr --dream` | `--cube --cube-corr a5` | `sage dream --json --cube-corr a5` | `--cube --cube-arm bridge-corr --cube-gate a5` | the combined configuration; its "before" phase is CORR5 |
+| **NULL5** | `--variant a5-null --dream` | plain | `sage dream --json --no-bridges` | as BRIDGE5 | K14: every delta exactly 0 |
+| NULL controls | `--variant a5-bridge --dream-null`; `--dream` with no variant | plain | none; `sage dream --json` | as named | K14 |
+| tightened | `a5-bridge-tight`, `a5-bridge-corr-tight` | as above | as above | `--cube-gate a5-tight` | only if K13 fires (§20.5 rule 3) |
+| **A3 reproduction** | R3's `a3-corr`, `a3-bridge`, `a3-bridge-corr` (`cube-variants-a3.json`) | as in R3 | as in R3 | as in R3 | K14: the A5 binary with A3's flags gives R3's hit lists |
+
+- v0.7 dev: `eval/run_eval.py --split-dir eval/dev` with A0, CORR5, BRIDGE5, BRIDGE5+CORR5 and
+  NULL5, through `--learn-arg`, `--search-arg`, `--dream` and `--dream-arg`.
+- `bridge` ignores supersession records (as in A3), so BRIDGE5+CORR5 against BRIDGE5 isolates
+  corrections. Answers (`--answers`) are not run: no rule uses them. The LLM arm is not run.
+
+### 20.5 Decision rules, in this order
+
+The definitions are §18.8's (lost question, gold chunk, false fire) and §20.3's (false
+supersession).
+
+1. **K14** (§18.8 rule 1, every item), plus:
+   - (a) the A5 binary with A3's flags reproduces R3's hit lists for CORR, BRIDGE and BRIDGE+CORR
+     (`eval/research/results/cube-R3-rd-{CORR,BRIDGE,BC}-r1.json`, 182 lists each;
+     `cube-R3-v7-{CORR,BRIDGE,BC}.json`, 77 each);
+   - (b) the A5 dream writes `BRDG`, `BKEM`, `BKLX` and `BGRP` byte-identical to A3's on the same
+     store (`set_hash` `94853f5b567f2159` on research dev, `c6c55eb33d59db79` on v0.7 dev):
+     bridge construction is unchanged;
+   - (c) for every question, BRIDGE5's judged keys and their r equal R3's BRIDGE (to the recorded
+     precision): GB0–GB3 and the judge are unchanged, and only the decision after them differs;
+   - (d) two dreams with `--cube-corr a5` from one state write byte-identical `CONT`.
+
+   A failure is a bug: it is fixed, and every A5 run is repeated. Fixing a bug doesn't change a
+   registered parameter.
+2. **CORR5's dev test** (independent of the bridge track). Against A0 on research dev: correction
+   `win@5` wins − losses **≥ +2**, no correction question lost, no question lost in any other
+   category of research dev or of v0.7 dev, and FS1 and FS2 hold. A pass sends CORR5 to the
+   freeze; a fail stops it.
+3. **K13 at the A5 gate** (BRIDGE5 against A0), A3's limit: it fires if 2 or more of the 15
+   research-dev unanswerables, or 4 or more of the 77 v0.7 dev questions, carry a false fire. Then
+   tighten once, to `a5-tight` (δ_B = 1.5 in GB5′, floor 0.0 in GB4), re-run every bridge arm on
+   both dev splits, and apply K13 and then K12 at the tightened gate. If K13 fires again, the
+   bridge track stops.
+4. **K12 at the gate in force** (BRIDGE5 against A0). The bridge track stops unless
+   `association/all_hops_hit@5` gains **at least 3 questions net** of 26 on research dev and **no
+   category** of research dev or of v0.7 dev loses a question.
+5. **Latency** (§18.8 rule 5, unchanged): `search_n5_reported` p50 of BRIDGE5 and of
+   BRIDGE5+CORR5 minus A0, measured as R3 did, under +100 ms.
+6. **Scale** (§18.8 rule 6, unchanged), before any sealed run of a bridge arm.
+7. **Freeze, then the sealed test, once.** A dated freeze note records `params_hash` and the
+   binary's sha256 before `~/sage-eval-sealed` is opened; nothing before this stage reads it. A0
+   and the sealed configuration run once each on the research test split and on the v0.7 test
+   split, quiet. The configuration is chosen as in §18.8 rule 7: BRIDGE5+CORR5 if both mechanisms
+   passed and the combination itself clears rules 2–4 on both dev splits, else each passing
+   mechanism on its own arm. **A claim is made only if**:
+   - bridges: `association/all_hops_hit@5` net **≥ +3** on the research test split, and no category
+     of the research test or the v0.7 test loses a question;
+   - corrections: correction `win@5` net **≥ +1** on the research test split, and no category of
+     either test split loses a question.
+
+   Otherwise K11 applies: no claim, not on the default path, no retuning. False fires and false
+   supersessions on the sealed splits are reported in aggregate and decide nothing.
+8. **If dev fails, stop.** A mechanism that fails rule 2, 3 or 4 stops. The note says so plainly,
+   with the per-question lists, and no further amendment follows in this round.
+
+**The dreaming claim** is §18.8's (at least 4 association questions improved and 0 worsened by the
+dream alone); BRIDGE5's "after" minus "before" is the dream's work.
+
+**Statistics** (§18.8, unchanged): every arm against A0, paired per question; per-category wins and
+losses with their ids; exact two-sided McNemar on the discordant pairs; the harness's percentile
+bootstrap (2,000 resamples, seed 20261130) for each metric and each paired delta. No parameter is
+tuned, so there is no leave-one-out. A 3–0 result has McNemar p = 0.25 and a 2–0 result p = 0.5:
+the bars are decision rules, not significance claims, and an A5 dev result is not independent of
+the data that motivated A5. Gains on single-filler questions (`eval/research/AUDIT.md`) are
+flagged; the four broken-chain traps' decisions are listed one by one; every insertion, and every
+unanswerable's decision, is listed with its `tried` keys.
+
+**Funnel** (diagnostic only), per association question: a gold key exists; it is among the keys
+judged; its place in the r order; the first key over the floor that has a slot, and whether it is
+gold; whether that key passes GB5′; whether the inserted key is gold; all hops in the top 5.
+
+**Run discipline.** Sandboxes are `HOME = SAGE_HOME = /tmp/sage-a5-<x>` with a `.sage -> .`
+symlink; the two harnesses' own sandboxes keep their own names. `CARGO_TARGET_DIR` is
+`/tmp/sage-build-a5`, cargo runs with the real `HOME`, one cargo command at a time. The machine is
+shared and memory is tight: harness runs go one at a time, and the latency block runs back to back
+with nothing else of ours running, `uptime` recorded before each run. `~/.sage` is never opened;
+only `~/.sage/corpus/*.txt` is copied into a sandbox, for the scaled run. `~/sage-eval-sealed` is
+read only by the sealed stage. Results go to git-ignored JSON plus a committed
+`eval/research/results/cube-A5.md` with the commands, the per-question lists, the tests, and a
+"held / didn't hold" line for each prediction below.
+
+### 20.6 Predictions, registered before any code
+
+From the numbers in cube-S0.md and cube-R3.md only; no A5 number exists.
+
+| # | prediction |
+|---|---|
+| P29 | BRIDGE5 at the A5 gate, research dev: association `all_hops_hit@5` net **+2 to +5** over A0 (point +3), every gain in R, no association question lost. The likeliest gains are a07, a20 and a26: their gold key was b* above the floor in R3 (r* +0.91, +0.01, −0.38), and their slot hits in S0 (−1.89, −1.33, −2.31, with the S0 extractor) lie more than δ_B below. |
+| P30 | K13 at the A5 gate: false fires on **2–5 of the 15** research-dev unanswerables (in R3, u03, u04, u05, u09 and u10 had b* above the floor and were stopped only by GB5) and on 2–8 of the 77 v0.7 dev questions (R3: 24 `below_margin` decisions there). **Chance K13 fires: about 65%.** |
+| P31 | If the tightening step is taken: 0–1 false fires of 15 and 0–3 of 77; association net 0 to +2 (of R3's gold b*, only a07 at +0.91 and a20 at +0.01 are over the 0.0 floor); K12 passes at the tightened gate with about 10%. |
+| P32 | **Chance the bridge track passes dev** (K13 and K12 at the gate in force, no lost question on either split): **about 25%**. |
+| P33 | BRIDGE5 loses 0–2 questions outside association over both dev splits (none with about 65%); hit@1 is unchanged on every question (I5′). |
+| P34 | Funnel over R: a gold key exists for 12 and is judged for 7, exactly as in R3 (rule 1(c)); the first key over the floor with a slot is gold for 3–6; a gold key is inserted for 3–6. At most 1 gain uses two slots. |
+| P35 | K14 is clean the first time, including the A3 reproduction and the identical bridge sections. |
+| P36 | Latency at load 15–60: BRIDGE5's p50 delta +20 to +90 ms (under +100 with about 75%); CORR5's −10 to +10 ms. |
+| P37 | CORR5, research dev: true `Confirmed` records for **5–9 of the 10** corrections, never c06; correction `win@5` 5/10 → **7–10/10** (net +2 to +5, point 9/10), gains only among c01, c03, c05, c07 and c09; no question lost. **Chance CORR5's dev test passes (with FS1 and FS2): about 55%.** The likeliest failure is τ: a short note against one sentence of a long document may fall below 0.75. |
+| P38 | False supersession: 0 `Confirmed` records on the salience pairs (no salience memory carries a cue, A2); `Suspect` records on 3–7 of the 10 pairs; false `Confirmed` records 0–2 on research dev and 0–3 on v0.7 dev, touching 0–2 questions per split. FS1 and FS2 hold with about 85%. |
+| P39 | CORR5's online check adds 1–60 s to research-dev learning (corpus and timeline) over CORR's A3 detector (reported; no rule). |
+| P40 | BRIDGE5+CORR5: association within ±1 question of BRIDGE5, correction within ±1 of CORR5. |
+| P41 | The association part of the dreaming rule (at least 4 improved, 0 worsened): about 15%. |
+| P42 | Sealed, given a dev pass: bridges clear +3 with no lost category with about 35%; corrections clear net ≥ +1 with no lost category with about 70%. |
+
+The likeliest single outcome: CORR5 passes dev and goes to the sealed test; BRIDGE5 stops at K13
+or at K12.
+
+### 20.7 What A5 changes in §18–§19 (A5 arms only)
+
+1. §18.6 steps 4–6: GB5 becomes GB5′ (§20.2), with the fallback to the next judged key, the slot
+   before the margin, and the `tried` and `key_rank` fields. A4.26's gate values gain `a5` and
+   `a5-tight`.
+2. §18.3 readings 1–2 and A4.9, A4.12–A4.13: detector v2 (V1–V3), including the cue position. New
+   flag `--cube-corr a5` on `learn`, `remember` and `dream`.
+3. §18.4: with `--cube-corr a5` the dream also embeds D9's sentence passages (V4).
+4. §18.3's dev graduation test: net ≥ +2 (was ≥ +1), plus FS1 and FS2. The sealed corrections test
+   keeps net ≥ +1.
+5. §18.9's predictions stand as R3 recorded them; A5's are §20.6.
+
+Everything else in §18–§19 is unchanged.
+
+### 20.8 Order of work
+
+1. This amendment, committed alone.
+2. The code, with hermetic tests: GB5′ (a key that beats its displaced hit but not ℓ_max is
+   inserted; a key with no slot falls through to the next; a free place needs only GB4; rank 1
+   never changes), detector v2 (each new value type, thousands separators, date ranges, the
+   one-sided-detail rule, §5.3's "Version 2.2 / 2.3" rejection, the cue position, τ's boundary),
+   I5′, K14 and the A3 reproduction, the dream's offline test with `--cube-corr a5`, and
+   `cube-variants-a5.json`. The tests use their own sentences, not the dev pairs. Any reading the
+   code needs that §20 doesn't give is appended here as a dated readings note, committed before
+   the first A5 number; a reading can't change a registered parameter or rule.
+3. The dev runs, in §20.5's order, and the note `cube-A5.md`.
+4. Only after a pass: latency, scale, the freeze, and the sealed test once.
