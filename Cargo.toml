@@ -62,6 +62,8 @@ indicatif = "0.17"
 pulldown-cmark = { version = "0.13", default-features = false }
 scraper = "0.29"
 pdf-extract = "0.12"  # pure Rust; re-exports lopdf (PDF metadata, page access)
+flate2 = "1"          # bounded inflate: PDF decompression-bomb check (already used by lopdf)
+encoding_rs = "0.8"   # legacy 8-bit encodings named by an HTML <meta charset> (already used by reqwest)
 sha2 = "0.10"
 
 [features]

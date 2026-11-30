@@ -26,7 +26,10 @@
 //! Scanned (image-only) PDFs have no text layer: that's [`PdfError::NoText`]; SAGE has no OCR.
 //! `pdf-extract` panics on some malformed files; panics are caught and reported as parse
 //! errors (this relies on the default `panic = "unwind"`), and the panic message is not
-//! printed for them.
+//! printed for them. What a panic can't catch is refused up front: form XObjects that draw
+//! themselves (endless recursion), nest absurdly deep or multiply into hundreds of thousands
+//! of draws, and Flate streams that inflate to more than 512 MB. Extraction runs on a thread
+//! with a 64 MiB stack, and a document drawing over 20 million characters is cut off.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -98,8 +101,33 @@ struct Extracted {
     pages: Vec<Page>,
 }
 
-/// Raw lines for every page, plus metadata.
+/// Stack for the extraction thread. `pdf-extract` recurses for every nested form XObject; the
+/// graph check below bounds the depth, and this is the backstop.
+const EXTRACT_STACK: usize = 64 * 1024 * 1024;
+/// Nesting depth of form XObjects allowed (real documents use a handful).
+const MAX_FORM_DEPTH: usize = 32;
+/// Form XObject invocations allowed per page, counting repeats (a form drawn twice by each of
+/// 20 nested forms is drawn 2^20 times).
+const MAX_FORM_INVOCATIONS: u64 = 200_000;
+/// Decompressed bytes allowed for all of a PDF's Flate streams together.
+const MAX_INFLATED_BYTES: u64 = 512 * 1024 * 1024;
+/// Glyphs allowed per document before extraction is called runaway.
+const MAX_GLYPHS: u64 = 20_000_000;
+
+/// Raw lines for every page, plus metadata. Runs on a thread of its own with a large stack.
 fn extract(bytes: &[u8]) -> Result<Extracted, PdfError> {
+    let owned = bytes.to_vec();
+    let handle = std::thread::Builder::new()
+        .name("sage-pdf".into())
+        .stack_size(EXTRACT_STACK)
+        .spawn(move || extract_caught(&owned))
+        .map_err(|e| PdfError::Parse(format!("couldn't start the PDF reader: {e}")))?;
+    handle.join().unwrap_or_else(|p| {
+        Err(PdfError::Parse(format!("the PDF reader crashed on this file ({})", panic_message(p.as_ref()))))
+    })
+}
+
+fn extract_caught(bytes: &[u8]) -> Result<Extracted, PdfError> {
     install_quiet_hook();
     QUIET_PANICS.with(|q| q.set(true));
     let result = panic::catch_unwind(AssertUnwindSafe(|| extract_inner(bytes)));
@@ -124,16 +152,23 @@ fn extract_inner(bytes: &[u8]) -> Result<Extracted, PdfError> {
             )
         })?;
     }
+    check_inflated_size(&doc, MAX_INFLATED_BYTES)?;
     let title = metadata_title(&doc);
     let outline = outline_entries(&doc);
     let mut dev = Collector::default();
-    let page_numbers: Vec<u32> = doc.get_pages().keys().copied().collect();
-    if page_numbers.is_empty() {
+    let pages = doc.get_pages();
+    if pages.is_empty() {
         return Err(PdfError::NoText("the PDF has no pages".into()));
     }
-    for n in page_numbers {
-        pdf_extract::output_doc_page(&doc, &mut dev, n)
-            .map_err(|e| PdfError::Parse(format!("couldn't extract text from page {n}: {e:?}")))?;
+    for (&n, &page_id) in &pages {
+        check_form_xobjects(&doc, page_id).map_err(|why| PdfError::Parse(format!("page {n}: {why}")))?;
+        pdf_extract::output_doc_page(&doc, &mut dev, n).map_err(|e| {
+            if dev.glyphs > MAX_GLYPHS {
+                PdfError::Parse(format!("page {n} draws more than {MAX_GLYPHS} characters; the file looks broken or hostile"))
+            } else {
+                PdfError::Parse(format!("couldn't extract text from page {n}: {e:?}"))
+            }
+        })?;
     }
     dev.finish_line();
     Ok(Extracted {
@@ -141,6 +176,117 @@ fn extract_inner(bytes: &[u8]) -> Result<Extracted, PdfError> {
         outline,
         pages: dev.pages,
     })
+}
+
+/// Refuse a PDF whose Flate streams inflate to more than [`MAX_INFLATED_BYTES`] together (a
+/// decompression bomb: kilobytes on disk, gigabytes in memory once `pdf-extract` inflates it).
+/// Measured with a streaming decoder, so the check itself uses no memory.
+fn check_inflated_size(doc: &pdf_extract::Document, limit: u64) -> Result<(), PdfError> {
+    use std::io::Read;
+    let mut total: u64 = 0;
+    for obj in doc.objects.values() {
+        let Ok(stream) = obj.as_stream() else { continue };
+        let flate = stream.filters().is_ok_and(|f| f.first().is_some_and(|f| *f == b"FlateDecode"));
+        if !flate {
+            continue;
+        }
+        let budget = limit - total;
+        let mut dec = flate2::read::ZlibDecoder::new(&stream.content[..]).take(budget + 1);
+        let n = std::io::copy(&mut dec, &mut std::io::sink()).unwrap_or(0);
+        total += n;
+        if total > limit {
+            return Err(PdfError::Parse(format!(
+                "its compressed streams inflate to more than {} MB (a decompression bomb?)",
+                limit / (1024 * 1024)
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Walk the form XObjects a page draws (`Do`), the way `pdf-extract` will, and refuse a page
+/// whose forms draw themselves (a cycle: endless recursion, a stack overflow that no
+/// `catch_unwind` can stop), nest deeper than [`MAX_FORM_DEPTH`], or add up to more than
+/// [`MAX_FORM_INVOCATIONS`] draws.
+fn check_form_xobjects(doc: &pdf_extract::Document, page_id: pdf_extract::ObjectId) -> Result<(), String> {
+    use pdf_extract::{content::Content, Dictionary};
+    fn dict<'a>(doc: &'a pdf_extract::Document, o: &'a Object) -> Option<&'a Dictionary> {
+        deref(doc, o).and_then(|o| o.as_dict().ok())
+    }
+    /// Names drawn with `Do` in a content stream, in order.
+    fn drawn(content: &[u8]) -> Vec<Vec<u8>> {
+        Content::decode(content)
+            .map(|c| {
+                c.operations
+                    .iter()
+                    .filter(|op| op.operator == "Do")
+                    .filter_map(|op| op.operands.first().and_then(|o| o.as_name().ok()).map(<[u8]>::to_vec))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+    struct Walk<'a> {
+        doc: &'a pdf_extract::Document,
+        on_path: HashSet<pdf_extract::ObjectId>,
+        names: HashMap<pdf_extract::ObjectId, Vec<Vec<u8>>>,
+        invocations: u64,
+    }
+    impl<'a> Walk<'a> {
+        fn visit(&mut self, resources: Option<&'a Dictionary>, names: &[Vec<u8>], depth: usize) -> Result<(), String> {
+            for name in names {
+                let Some(xobjects) = resources.and_then(|r| r.get(b"XObject").ok()).and_then(|x| dict(self.doc, x)) else {
+                    continue;
+                };
+                let Ok(entry) = xobjects.get(name) else { continue };
+                let Object::Reference(id) = entry else { continue };
+                let Ok(stream) = self.doc.get_object(*id).and_then(Object::as_stream) else { continue };
+                if stream.dict.get(b"Subtype").and_then(Object::as_name).ok() != Some(b"Form".as_slice()) {
+                    continue;
+                }
+                self.invocations += 1;
+                if self.invocations > MAX_FORM_INVOCATIONS {
+                    return Err(format!("its forms are drawn more than {MAX_FORM_INVOCATIONS} times; the file looks broken or hostile"));
+                }
+                if depth >= MAX_FORM_DEPTH {
+                    return Err(format!("its forms nest more than {MAX_FORM_DEPTH} deep; the file looks broken or hostile"));
+                }
+                if !self.on_path.insert(*id) {
+                    return Err("a form draws itself (a cycle); the file is broken or hostile".into());
+                }
+                let inner: Vec<Vec<u8>> = match self.names.get(id) {
+                    Some(n) => n.clone(),
+                    None => {
+                        let content = stream.decompressed_content().unwrap_or_else(|_| stream.content.clone());
+                        let n = drawn(&content);
+                        self.names.insert(*id, n.clone());
+                        n
+                    }
+                };
+                let own = stream.dict.get(b"Resources").ok().and_then(|r| dict(self.doc, r));
+                self.visit(own.or(resources), &inner, depth + 1)?;
+                self.on_path.remove(id);
+            }
+            Ok(())
+        }
+    }
+    // Page resources, inherited through the page tree like pdf-extract does.
+    let mut resources = None;
+    let mut node = doc.get_dictionary(page_id).ok();
+    let mut hops = 0;
+    while let Some(d) = node {
+        if let Some(r) = d.get(b"Resources").ok().and_then(|r| dict(doc, r)) {
+            resources = Some(r);
+            break;
+        }
+        hops += 1;
+        if hops > 64 {
+            break;
+        }
+        node = d.get(b"Parent").ok().and_then(|p| dict(doc, p));
+    }
+    let content = doc.get_page_content(page_id).unwrap_or_default();
+    let mut walk = Walk { doc, on_path: HashSet::new(), names: HashMap::new(), invocations: 0 };
+    walk.visit(resources, &drawn(&content), 0)
 }
 
 fn deref<'a>(doc: &'a pdf_extract::Document, o: &'a Object) -> Option<&'a Object> {
@@ -234,6 +380,8 @@ struct Page {
 /// `pdf_extract::PlainTextOutput`.
 #[derive(Default)]
 struct Collector {
+    /// Characters seen so far (a runaway page fails at [`MAX_GLYPHS`]).
+    glyphs: u64,
     pages: Vec<Page>,
     cur: Option<Line>,
     page: u32,
@@ -287,6 +435,10 @@ impl OutputDev for Collector {
         font_size: f64,
         ch: &str,
     ) -> Result<(), OutputError> {
+        self.glyphs += 1;
+        if self.glyphs > MAX_GLYPHS {
+            return Err(OutputError::IoError(std::io::Error::other("too many characters")));
+        }
         let x = trm.m31;
         let y = self.top - trm.m32;
         let vx = font_size * (trm.m11 + trm.m21);
@@ -923,6 +1075,107 @@ Rinse the group head after every use and wipe the steam wand.\n- Empty the drip 
             p.sections[0].text,
             "The pump pressure is checked at every service visit. It should read nine bar.\n\nNew paragraph here."
         );
+    }
+
+    /// A PDF from object bodies (object `i + 1` is `objects[i]`; 1 is the catalog).
+    fn pdf(objects: &[String]) -> Vec<u8> {
+        pdf_raw(&objects.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>())
+    }
+
+    fn pdf_raw(objects: &[Vec<u8>]) -> Vec<u8> {
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend(format!("{} 0 obj\n", i + 1).as_bytes());
+            out.extend(o);
+            out.extend(b"\nendobj\n");
+        }
+        let xref = out.len();
+        out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+        for off in offsets {
+            out.extend(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+        out
+    }
+
+    fn stream(dict: &str, data: &[u8]) -> String {
+        format!("<< {dict} /Length {} >>\nstream\n{}\nendstream", data.len(), String::from_utf8_lossy(data))
+    }
+
+    /// One page with text "Outside form" that draws `/X0`; objects 6.. are the forms.
+    fn page_with_forms(forms: Vec<String>) -> Vec<u8> {
+        let xobjects: String = (0..forms.len()).map(|i| format!("/X{i} {} 0 R ", i + 6)).collect();
+        let mut objects = vec![
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> /XObject << {xobjects}>> >> /Contents 4 0 R >>"),
+            stream("", b"BT /F1 12 Tf 72 720 Td (Outside form) Tj ET /X0 Do"),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+        ];
+        objects.extend(forms);
+        pdf(&objects)
+    }
+
+    fn form(content: &str) -> String {
+        stream("/Type /XObject /Subtype /Form /BBox [0 0 612 792]", content.as_bytes())
+    }
+
+    #[test]
+    fn a_form_xobject_is_read_but_one_that_draws_itself_is_refused() {
+        let ok = page_with_forms(vec![form("BT /F1 12 Tf 72 700 Td (Inside form) Tj ET")]);
+        let p = parse(&ok).unwrap();
+        let text: String = p.sections.iter().map(|s| s.text.clone()).collect();
+        assert!(text.contains("Outside form") && text.contains("Inside form"), "{text}");
+
+        // /X0 draws /X0: pdf-extract would recurse until the stack overflows (an abort).
+        let cyclic = page_with_forms(vec![form("BT /F1 12 Tf 72 700 Td (Loop) Tj ET /X0 Do")]);
+        match parse(&cyclic) {
+            Err(PdfError::Parse(m)) => assert!(m.contains("cycle"), "{m}"),
+            other => panic!("expected a parse error, got {other:?}"),
+        }
+        // A two-form cycle too.
+        let two = page_with_forms(vec![form("/X1 Do"), form("/X0 Do")]);
+        assert!(matches!(parse(&two), Err(PdfError::Parse(m)) if m.contains("cycle")));
+    }
+
+    #[test]
+    fn forms_that_multiply_into_millions_of_draws_are_refused() {
+        // Each of 24 forms draws the next twice: 2^24 draws from a few kilobytes.
+        let n = 24;
+        let forms: Vec<String> = (0..n)
+            .map(|i| if i + 1 < n { form(&format!("/X{} Do /X{} Do", i + 1, i + 1)) } else { form("BT /F1 12 Tf 72 700 Td (Leaf) Tj ET") })
+            .collect();
+        let start = std::time::Instant::now();
+        match parse(&page_with_forms(forms)) {
+            Err(PdfError::Parse(m)) => assert!(m.contains("drawn more than"), "{m}"),
+            other => panic!("expected a parse error, got {other:?}"),
+        }
+        assert!(start.elapsed() < std::time::Duration::from_secs(20), "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn a_decompression_bomb_is_refused() {
+        use std::io::Write;
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+        z.write_all(&vec![b' '; 3 * 1024 * 1024]).unwrap();
+        let bomb = z.finish().unwrap();
+        let mut stream = format!("<< /Filter /FlateDecode /Length {} >>\nstream\n", bomb.len()).into_bytes();
+        stream.extend(&bomb);
+        stream.extend(b"\nendstream");
+        let out = pdf_raw(&[
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>".to_vec(),
+            stream,
+        ]);
+        let doc = pdf_extract::Document::load_mem(&out).unwrap();
+        assert!(check_inflated_size(&doc, 4 * 1024 * 1024).is_ok());
+        match check_inflated_size(&doc, 1024 * 1024) {
+            Err(PdfError::Parse(m)) => assert!(m.contains("decompression bomb"), "{m}"),
+            other => panic!("expected a parse error, got {other:?}"),
+        }
     }
 
     #[test]
