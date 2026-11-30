@@ -33,7 +33,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use serde::Deserialize;
 use serde_json::json;
-use tokio::sync::{broadcast, Semaphore};
+use tokio::sync::{broadcast, watch, Semaphore};
 
 use super::events::{LastLearned, Learning, LayoutEvent, ObsEvent, RecallEvent, StatusEvent, SCHEMA};
 use super::feed::Feed;
@@ -60,6 +60,8 @@ pub const MAX_VIEWERS: usize = 2000;
 pub const MAX_STREAMS_PER_CLIENT: usize = 20;
 /// Status heartbeat on the event stream.
 pub const STATUS_EVERY: Duration = Duration::from_secs(15);
+/// After Ctrl-C / SIGTERM, open connections get this long to finish (under `docker stop`'s 10 s).
+pub const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
 pub const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
     connect-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -176,6 +178,9 @@ pub struct Shared {
     global_limiter: Mutex<RateLimiter>,
     search_slots: Semaphore,
     pub rerank: bool,
+    /// Set once on Ctrl-C / SIGTERM: open event streams end, so the graceful shutdown (which
+    /// waits for every response to finish) doesn't wait forever on viewers.
+    stopping: watch::Sender<bool>,
 }
 
 impl Shared {
@@ -199,6 +204,7 @@ impl Shared {
             global_limiter: Mutex::new(RateLimiter::per_minute(GLOBAL_SEARCHES_PER_MINUTE)),
             search_slots: Semaphore::new(SEARCH_SLOTS),
             rerank,
+            stopping: watch::Sender::new(false),
         })
     }
 
@@ -229,6 +235,11 @@ impl Shared {
             version: env!("CARGO_PKG_VERSION").to_string(),
             at: now_secs(),
         }
+    }
+
+    /// End every open event stream (and any opened from now on): the server is stopping.
+    pub fn stop_streams(&self) {
+        self.stopping.send_replace(true);
     }
 
     pub fn emit_status(&self) {
@@ -449,6 +460,12 @@ async fn events(State(s): State<Arc<Shared>>, ConnectInfo(peer): ConnectInfo<Soc
         };
         Some((Ok(ev), (rx, None, guard, s)))
     });
+    // Ends when the server is stopping; the browser's EventSource then reconnects by itself
+    // (to the restarted server).
+    let mut stopping = s.stopping.subscribe();
+    let stream = futures::StreamExt::take_until(stream, async move {
+        let _ = stopping.wait_for(|stop| *stop).await;
+    });
     let mut res = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(20)).text("keep-alive")).into_response();
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache, no-transform"));
     res.headers_mut().insert(HeaderName::from_static("x-accel-buffering"), HeaderValue::from_static("no"));
@@ -641,10 +658,28 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     let learner = tokio::spawn(learner::run(Arc::clone(&shared), cfg.clone(), feed));
 
     let app = router(Arc::clone(&shared), &cfg.base_path);
-    let result = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .map_err(|e| e.to_string());
+    let signalled = Arc::new(tokio::sync::Notify::new());
+    let server = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown({
+        let s = Arc::clone(&shared);
+        let signalled = Arc::clone(&signalled);
+        async move {
+            shutdown_signal().await;
+            s.stop_streams();
+            signalled.notify_one();
+        }
+    });
+    // The graceful shutdown waits for every open connection, including one that never finishes
+    // sending its request (there is no header read timeout): stop anyway after SHUTDOWN_GRACE.
+    let result = tokio::select! {
+        r = std::future::IntoFuture::into_future(server) => r.map_err(|e| e.to_string()),
+        _ = async {
+            signalled.notified().await;
+            tokio::time::sleep(SHUTDOWN_GRACE).await;
+        } => {
+            log("some connections were still open; stopping anyway");
+            Ok(())
+        }
+    };
     heartbeat.abort();
     learner.abort();
     log("stopped");

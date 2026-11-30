@@ -567,3 +567,37 @@ fn observe_refuses_private_data() {
     assert!(!data.join("knowledge.bin").exists(), "nothing was learned");
     assert!(!data.join("public/gutenberg/pg123456.txt").exists(), "nothing was copied");
 }
+
+/// SIGTERM (`docker stop`, systemd) must stop the server even while viewers are watching: the
+/// graceful shutdown waits for every response to finish, and an event stream never does on its
+/// own. The stream ends instead (browsers reconnect by themselves) and the process exits; a
+/// client stuck mid-request gets `SHUTDOWN_GRACE`, not forever.
+#[cfg(unix)]
+#[test]
+fn sigterm_ends_event_streams_and_exits() {
+    let sb = Sandbox::new();
+    let mut server = Server::start(&sb);
+    let sse = listen(&format!("{}/api/events", server.url));
+    wait_for("the first status event", Duration::from_secs(20), || sse.lock().unwrap().contains("event: status"), &server.log);
+    // And a client that never finishes its request (slowloris): it gets the grace period only.
+    let addr = server.origin().trim_start_matches("http://").to_string();
+    let mut half_open = std::net::TcpStream::connect(&addr).unwrap();
+    std::io::Write::write_all(&mut half_open, b"GET /live/ HTTP/1.1\r\nHost: x\r\n").unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let status = Command::new("kill").args(["-TERM", &server.child.id().to_string()]).status().unwrap();
+    assert!(status.success());
+    let start = Instant::now();
+    let exit = loop {
+        if let Some(s) = server.child.try_wait().unwrap() {
+            break s;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "still running 10 s after SIGTERM with a viewer and a half-open request; log:\n{}",
+            server.log.lock().unwrap()
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(exit.success(), "{exit:?}; log:\n{}", server.log.lock().unwrap());
+    drop(half_open);
+}
