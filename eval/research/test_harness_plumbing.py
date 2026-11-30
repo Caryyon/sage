@@ -4,7 +4,10 @@ binary). They cover what amendment A3 (docs/research/memory-cube-design.md §18.
 harnesses before any A3 number:
 
 - run_research_eval.py records each hit's relevance, rerank_score, chunk_id and via, and each
-  search's `cube` object when not quiet (and withholds text in quiet mode).
+  search's `cube` object when not quiet (and withholds text in quiet mode);
+- eval/run_eval.py has a --dream option (one 'sage dream --json' plus --dream-arg after
+  learning, before the questions, its report stored in meta) and records the same per-hit
+  fields and `cube` objects.
 
     python3 eval/research/test_harness_plumbing.py
 """
@@ -18,6 +21,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+EVAL = os.path.dirname(HERE)
 FAKE = os.path.join(HERE, "fake_sage.py")
 
 DOCS = {
@@ -107,6 +111,56 @@ class ResearchHarness(unittest.TestCase):
         r = res["phases"]["main"]["questions"][0]["retrieval"]["5"]
         self.assertNotIn("cube", r)
         self.assertTrue(all(h["rerank_score"] is None and "via" not in h for h in r["hits"]))
+
+
+class V07Harness(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="sage-plumbing-")
+        split = os.path.join(self.tmp, "dev")
+        for name, text in DOCS.items():
+            write(os.path.join(split, "docs", name), text)
+        q = {"id": "dev-001", "question": "Who leads Project Garnet?", "category": "lookup", "answerable": True,
+             "answers": ["Teodor Malik"], "evidence": ["Project Garnet is led by Teodor Malik"], "doc": "docs/a.txt"}
+        write(os.path.join(split, "questions.jsonl"), json.dumps(q) + "\n")
+        self.split = split
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def harness(self, *extra):
+        out = os.path.join(self.tmp, "out.json")
+        run([sys.executable, os.path.join(EVAL, "run_eval.py"), "--split-dir", self.split, "--sage-bin", FAKE,
+             "--no-model-cache", "--out", out] + list(extra))
+        with open(out, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_dream_runs_once_before_the_questions_and_hits_carry_cube_fields(self):
+        res = self.harness("--dream", "--dream-arg=--no-bridges", "--learn-arg=--cube", "--search-arg=--cube",
+                           "--search-arg=--cube-arm", "--search-arg=corr")
+        d = res["meta"]["dream"]
+        self.assertEqual(d["rc"], 0)
+        self.assertEqual(d["args"], ["--no-bridges"])
+        self.assertEqual(d["report"]["dream"], 1)
+        self.assertEqual(d["report"]["bridges"]["enabled"], False)
+        self.assertEqual(res["meta"]["extra_args"]["dream"], ["--no-bridges"])
+        q = res["questions"][0]
+        self.assertEqual(q["cube"]["arm"], "corr")
+        self.assertTrue(all("rerank_score" in h and "chunk_id" in h for h in q["hits"]))
+        self.assertEqual(q["retrieval"]["first_rank"], 1)
+
+    def test_without_dream_there_is_no_dream_record(self):
+        res = self.harness()
+        self.assertNotIn("dream", res["meta"])
+        q = res["questions"][0]
+        self.assertNotIn("cube", q)
+        self.assertTrue(all(h["rerank_score"] is None for h in q["hits"]))
+
+    def test_quiet_withholds_the_report(self):
+        res = self.harness("--dream", "--quiet-test", "--search-arg=--cube")
+        self.assertEqual(res["meta"]["dream"]["report"], "(withheld in quiet mode)")
+        q = res["questions"][0]
+        self.assertNotIn("cube", q)
+        self.assertTrue(all("text" not in h for h in q["hits"]))
 
 
 if __name__ == "__main__":

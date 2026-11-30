@@ -235,6 +235,15 @@ The results JSON has `meta`, `learn` (per-command timings and failures), `latenc
 `summary` (overall, answerable, unanswerable, per category) and `questions` (per-question
 ranks, flags and hits; with `--quiet-test` the question, hit and answer text are left out).
 
+### Research builds: `--dream`
+
+For the Memory Cube research track (`docs/research/memory-cube-design.md`, amendment A3),
+`--dream` runs `sage dream --json` once, after learning and before the questions, with any
+`--dream-arg` flags; its exit code, time, report (withheld in quiet mode) and `status --json`
+afterwards are stored in `meta.dream`. A failed dream stops the run. Hits also record the
+reranker's `rerank_score` (null in plain v0.7 output) and, with `--search-arg=--cube`, the
+`chunk_id`, `via` and `superseded_by` fields and the search's `cube` object (not in quiet mode).
+
 ## Sandbox and safety
 
 Each run creates a fresh `/tmp/sage-v07-eval-XXXX`, sets both `HOME` and `SAGE_HOME` to it,
