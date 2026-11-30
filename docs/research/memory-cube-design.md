@@ -1832,7 +1832,8 @@ plainly. That prediction is P10.
 ## 17. Amendments (dated)
 
 §12.3 asks for every amendment to be appended here, dated, and committed before the evaluation
-it affects. The S0 note (`eval/research/results/cube-S0.md`) lists them.
+it affects. The S0 note (`eval/research/results/cube-S0.md`) lists them. A3, which registers new
+mechanisms after K0, has its own section (§18).
 
 ### A1 (2026-11-30, before any S0 number): how the S0 oracle reads the open points
 
@@ -1954,3 +1955,564 @@ sealed test is not opened for association. What may continue is listed in §13 (
 the whole track"): online supersession (with this cue list) as its own claim, topic sheets
 gated by K7, the digest, and the map as a visualisation and substrate (G0, measured at S0,
 is in the S0 note). Reviving association recall needs a new, committed pre-registration.
+
+---
+
+## 18. Amendment A3 (2026-11-30, after K0, before any code or number for its mechanisms)
+
+**Corrections win, and bridge memories built by `sage dream`: the pre-registration.**
+
+This amendment is committed alone, before any code for the mechanisms it registers exists and
+before any of their numbers. It registers:
+
+1. **CORR**, online supersession (§5.3), as its own claim, which §13 allows to continue after
+   K0;
+2. **the A3 dream** (`sage dream`): offline, deterministic and idempotent, with its digest;
+3. **BRIDGE**, a new association mechanism motivated by the S0 failure analysis. A2 requires a
+   new, committed pre-registration to revive association recall; this is it.
+
+Every parameter below is fixed. There is no tuning grid; the only allowed change is the single
+tightening step of K13 (§18.8), whose values are registered here too. Where §18 and §1–§17
+disagree for an A3 arm, §18 wins (§18.10 lists each change); §1–§17 stay as the record of the
+original plan. A3 doesn't revive the original S1 association path (seeds, G2, prefilter, bridged
+judge): K0 still stops it. Topic sheets, the map and affect are not part of A3.
+
+### 18.1 Why bridges: what S0 showed
+
+K0 had two causes (`eval/research/results/cube-S0.md`):
+
+- **The hop-2 judge.** The bridged cross-encoder (the question plus the seed's bridge sentence,
+  against a candidate chunk) ranked the target first among the candidates in 1 of the 7
+  registered questions where the target was a candidate. The bridge sentence lifted every
+  candidate alike (+1.69 logits for targets, +1.88 for the others). It doesn't resolve a first
+  name in the passage against a full name in the query (rd-a23: "Hugo" against "Hugo Brannigan
+  (finance director)").
+- **Extractor noise.** All-capital title words became Acronyms of df 1, and words at line
+  starts that never occur in lower case became Names under A1.3 ("Background", "Decisions",
+  "Present", "Switching"). With the highest IDF they filled the seed's 12 bridge-concept places
+  (a07) and brought in a14's best wrong candidate (the Acronym "REVIEW"). A hard line break
+  joined "Achterberg Finnair" into a Phrase and made "Achterberg" AMBIGUOUS (a24).
+
+Bridges change the question put to the cross-encoder. Offline, a dream pairs a sentence from one
+source with a sentence from another source that the concept index says name the same thing
+("Hugo Brannigan" and "Hugo"), and stores the pair as one short passage, the **bridge key**. At
+query time the reranker judges the question against the key the way it judges any passage: does
+this passage answer the question? The key holds both hops, so the cross-encoder no longer has to
+link a name across query and passage; the concept index made that link at dream time. Keys are
+found by the retriever's own hybrid fusion, run over the keys: the anchor half carries the
+question's terms, and the target half carries the attribute asked for (by meaning, since the
+split's validator removed shared distinctive terms). There are no seeds, no 12-concept cap per
+seed and no prefilter. Extractor noise matters only through which keys exist, and §18.2 removes
+it at the source.
+
+Stated before any data: bridges reach only same-name and name-component bridges. Alias, role and
+description bridges (rd-a01, a03, a06, a10, a13, a16) are out of reach by construction, and the 8
+association questions whose plain confidence is `none` are out of reach by I4.
+
+### 18.2 Extractor v2 (used by every A3 mechanism)
+
+`extractor_version = 2`. §5.1 and A1's readings 1–10 stay, except as X1–X3 change them. The rules
+don't refer to the eval's questions; the S0 cases are their unit tests.
+
+- **X1, hard and soft line breaks.** Inside a paragraph, a line break is *soft* (a wrap) when
+  the line before it is at least 60 characters long after trimming and doesn't end in `:`. Every
+  other line break is *hard*. Titles and headings are lines of their own. A hard line break ends
+  a Phrase run (amending A1.4, which read every line break as whitespace), and the word after it
+  is *line-initial*. A soft break stays whitespace.
+  - Tests: "Passenger: R. Achterberg⏎Finnair AY 0073" makes no Phrase "Achterberg Finnair";
+    "Background⏎Femi Adeyemi-Clarke leads Galena" makes no Phrase "Background Femi
+    Adeyemi-Clarke"; a 90-column wrap inside "the Vale of⏎Tarrow Water Board" keeps the
+    Phrase.
+- **X2, shouted lines.** A line is *shouted* when it has at least 2 tokens made only of letters,
+  each with at least 2 letters, and more than half of those tokens are all upper case.
+  - In a shouted line, an all-capital token is an Acronym only if the same token occurs as an
+    Acronym in some line of the store that isn't shouted. Otherwise it is read in Title Case as
+    a header word, so it is a Name only under X3.
+  - Words in shouted lines count in no case statistic, as header words don't (A1.2).
+  - The fast layer keeps, for each all-capital word seen only in shouted lines, the chunks that
+    hold it. Its first occurrence as an Acronym outside a shouted line re-extracts them, as
+    `SINI` does for the case ratio, so I11 still holds.
+  - Tests: "GALENA: BATTERY REDESIGN, DESIGN REVIEW NOTES" makes no Acronym ("Galena" is a Name
+    only if "galena" is a name word); "CHANGE NOTICE" makes no concept; "QA" in "our QA lead"
+    stays an Acronym, and so does an all-capital "QA" in a shouted line, because of that other
+    occurrence.
+- **X3, name words (replaces A1.3).** A word is *initial* when it is the first letter-bearing
+  token of a sentence (A1.1), line-initial (X1), or in a title, heading or shouted line (A1.2,
+  X2). The case statistics are otherwise as before: cap_mid counts capitalised non-initial
+  occurrences in body text, and lower counts lower-case occurrences anywhere. A word w is a
+  **name word** when
+  - (a) cap_mid(w) + lower(w) > 0 and cap_mid / (cap_mid + lower) ≥ 0.8 (§5.1's case ratio), or
+  - (b) cap_mid(w) + lower(w) = 0, and w occurs at least once in an initial position directly
+    followed, on the same line with only spaces between, by a name word under (a): the first
+    word of a two-word name at the start of a sentence or line ("Bettina Lund leads …").
+
+  An initial capitalised word is a Name only if it is a name word; a non-initial capitalised
+  word is a Name as before. A1.3 (an undefined ratio makes a Name) is withdrawn. Name-like means
+  at least 3 letters and a name word.
+  - Tests: "Background", "Decisions", "Present: …", "Switching supplier would …" and "Teo, who
+    …" make no Name; "Yusuf Demirci" at a line start makes the Phrase; "- Bram: …" makes the
+    Name "Bram" when "Bram Oosterhuis" opens a sentence elsewhere in the store.
+  - Consequence: "Teo" is no longer a Name, so §7.4's alias rule (a) couldn't propose "Teo" for
+    "Teodor". Aliases are not part of A3.
+
+### 18.3 Corrections win (CORR)
+
+**What runs.** The online check of §5.3, at `learn --cube`, `remember --cube` and
+reconciliation, with §5.3's parameters, frozen:
+
+| parameter | value |
+|---|---|
+| value sentence | 1 to 3 value tokens |
+| candidates | chunks of strictly older sources (by `learned_at`) that share a non-STOP, non-HUB concept with the sentence, or are among the new chunk's top 10 plain hits for its own text |
+| frame overlap | J(F_s, F_t) ≥ 0.6 and \|F_s ∩ F_t\| ≥ 3 |
+| values | of one type and disjoint; every other identifier token equal (exactly one differing slot) |
+| direction | a cue in the newer chunk gives `Confirmed` (new supersedes old); no cue, or equal `learned_at`, gives `Suspect` (reported, never ranks) |
+| cues (A2; 18) | changed to, has changed, is now, are now, now, no longer, moved to, is moving to, will now, instead of, updated to, revised, rescheduled, corrected, correction, change notice, replaces, supersedes |
+| reconciliation limit | 20 new chunks per reconciliation; the rest wait for `sage cube index` or a dream |
+
+**Readings** of the points §5.3 leaves open. Any further reading the code needs is committed as a
+dated amendment before the first CORR number.
+
+1. **Value types**, in this order (a token takes the first type that matches):
+   - port: a number after "port" or "ports", or an `N/tcp` / `N/udp` Identifier;
+   - version: digits with at least one dot after "version", "v", "release" or "firmware", or an
+     x.y.z Identifier;
+   - date: a day and a month name in either order, with or without a year; ISO `yyyy-mm-dd`;
+     `d/m/yyyy`;
+   - time: `h:mm`, `h am`/`h pm`, "noon", "midnight";
+   - money: a currency symbol or code with a number, or a number with "pounds", "dollars",
+     "euros", "pence" or "cents";
+   - duration: a number or number word with minute(s), hour(s), day(s), week(s), month(s) or
+     year(s);
+   - number with unit: a number directly followed by `%`, a `°` unit, or a token of 1 to 3
+     letters that is not a stopword of the lexical index ("kg", "Wh", "GB");
+   - number word: one to twenty, the tens to ninety, hundred, thousand, dozen;
+   - identifier: an Identifier concept;
+   - name: a Name or Phrase concept other than the shared concept.
+2. **The frame F** of a sentence: its `lexical::for_each_term` terms that are neither stopwords
+   of the lexical index nor inside a value token, plus the normalised shared concept, plus the
+   terms of the chunk's heading path, plus *identifier numbers*. An identifier number is a
+   number directly after version, batch, step, room, route, chapter, platform or firmware, or
+   directly after a non-initial capitalised word; it counts in F, not in the values.
+3. **Pairing.** Every value sentence of the new chunk is checked against every value sentence of
+   each candidate chunk. A (new chunk, old chunk) pair gets at most one record, from its first
+   conflicting sentence pair in sentence order.
+4. **Cues** match case-insensitively and word-bounded in the newer chunk's text, with whitespace
+   collapsed.
+5. Concepts come from extractor v2.
+
+**What a supersession does to ranking.** Only `Confirmed` records act (`SUPP`, plus `CONT` after
+a dream), and only in arms with corrections on:
+
+- the plain confidence must not be `none`. I4 holds for every A3 arm, which settles §6.2's order
+  (it ran corrections before the I4 check);
+- if the old and the new chunk are both among the returned top k and the new one ranks below the
+  old one, the new chunk moves to directly above the old one, and the hits between them move
+  down one. Records apply in order of the new chunk's `learned_at`, then its chunk id;
+- the old hit is annotated `superseded_by` whenever it is returned, whether or not the new one
+  is (JSON field; text output "(superseded by [n])");
+- nothing is ever deleted or inserted. A new chunk that isn't in the top k stays out (§6.2's
+  insertion of an absent new chunk is dropped), the returned set is the plain set, and
+  confidence is copied (I3).
+
+So CORR can't change any set-based @k metric. It can change only the order inside the top k:
+correction `win@k`, salience `important_first@k`, hit@1 and MRR. This is a hermetic test
+(I5′(a), §18.6).
+
+**Graduation test.**
+
+- *Dev.* CORR against A0 on research dev: correction `win@5` rises, meaning wins − losses ≥ +1
+  with no correction question lost; and no question is lost in any other category of research
+  dev (§12.2's definitions) or of v0.7 dev run with `--cube` (§18.8's definitions). A pass sends
+  CORR to the sealed confirmation. A fail stops it, and the report says so.
+- *Sealed, once, after the freeze (§18.8, rule 7).* The same test on the research test split and
+  the v0.7 test split. A pass means corrections graduate, which makes them eligible for the
+  default-path decision of §15 ("Corrections without `--cube`"). A fail means they don't, with no
+  retuning (K11's discipline).
+- 5–0 has an exact McNemar p of 0.0625, and 3–0 of 0.25. The test is a registered decision rule,
+  not a significance claim.
+
+### 18.4 The A3 dream (`sage dream`)
+
+Under A3, only these phases of §7.1 are built:
+
+- **D0:** lock, snapshot, binding;
+- **D1:** rebuild the fast layer with extractor v2, and compare it with `cube.index.bin` if one
+  exists (I11);
+- **DB:** bridges (§18.5);
+- **D9:** the store-wide supersession pass of §7.7 through its concept route only (pairs that
+  share a non-HUB concept with cos ≥ 0.75; the map route isn't built);
+- **D11:** save `cube.bin` and print the digest.
+
+Replay, links, aliases, co-use, sheets, decay, the map and affect are not built.
+
+The dream is:
+
+- **Offline-only.** It makes no network access and calls no LLM; `--llm` exists only for the
+  exploratory arm. The store's own embedder (bundled) is called, on bridge keys only. The dream
+  never takes the store's write lock and leaves `knowledge.bin` byte-identical (I1). It writes
+  only `cube.bin`, `cube.bin.lock` and `cube.dreams.jsonl`. A hermetic test runs it with the proxy
+  variables pointing at an unroutable address and no LLM configured.
+- **Deterministic.** A3's phases use no randomness. Keys are embedded in batches of 32 in key
+  order, so batch composition is fixed. For a given store and parameters, two dreams write
+  byte-identical `BRDG`, `BKEM`, `BKLX`, `BGRP` and `CONT` sections and report the same
+  `bridges.set_hash`. Only the header's counters and timestamps, and the digest's timings and
+  load average, differ.
+- **Idempotent.** A second dream with no new input rebuilds the same bridge set
+  (`bridges.new` = `bridges.removed` = 0, the same `set_hash`), and every `--cube` query returns
+  the same output before and after it. The bridge set is a function of the store, not of
+  earlier dreams.
+
+**Digest.** `sage dream --json` prints one object on stdout with these fields:
+
+| field | meaning |
+|---|---|
+| `dream`, `seconds`, `load_avg` | dream number (header counter), wall time, 1/5/15-minute load average at the start |
+| `timings_ms.{load, index, groups, select, embed, lexical, corrections, save, total}` | wall time per phase |
+| `offline` | true unless `--llm` |
+| `seed` | recorded; A3's phases use no randomness |
+| `store.{chunks, sources, new_since_last, removed_since_last}` | the snapshot |
+| `extractor.{version, concepts, shouted_lines, index_check.equal}` | v2; the I11 check (null when there is no `cube.index.bin`) |
+| `bridges.{enabled, verify}` | `enabled` is false under `--no-bridges`; `verify` is `none` or `llm` |
+| `bridges.groups.{eligible, used}`, `bridges.groups.excluded.{single_source, idf, hub, stop, ambiguous, generic, number}` | §18.5, steps 1–2 |
+| `bridges.{mentions, sentences_selected, candidate_pairs, near_duplicate_pairs, capped_per_group, capped_total}` | §18.5, steps 3–6 |
+| `bridges.{made, new, removed}` | **bridges made** (keys written), and the change against the previous dream |
+| `bridges.by_kind.{phrase, name, identifier, acronym}` | keys by group kind |
+| `bridges.set_hash` | 64-bit hash of `BRDG`, so idempotence can be checked from the JSON alone |
+| `bridges.llm.{calls, accepted, rejected, unparsed, unreachable}` | exploratory arm only, otherwise null |
+| `corrections.{confirmed, suspect, online, found_by_dream, new_since_last}` | **supersessions found**: the records in `SUPP` ∪ `CONT`, by origin |
+| `budget.{max_bridges, per_group, llm_calls, stopped_early}` | 20,000; 32; the LLM call cap; whether `--budget-secs` bound (an eval run where it did is invalid) |
+| `cube_bytes`, `params_hash` | the size of `cube.bin`; the hash of every A3 parameter |
+| `digest` | the human lines, also printed on stderr |
+
+The human digest says, for example: "Dream 1: 14 s over 178 memories. Linked N sentence pairs
+across documents through G shared names, e.g. "Hugo Brannigan" (Board minutes) ↔ "Hugo"
+(Newsletter). Corrections: C confirmed, S to review." In quiet mode the harness withholds the
+report, as it does today.
+
+### 18.5 Bridge memories: construction (phase DB)
+
+1. **Concept groups,** from the v2 fast layer:
+   - each Phrase p forms a group G(p): p plus its name-like, eligible, non-AMBIGUOUS components
+     (§5.1, rules 2–3). Its occurrences are p's standalone occurrences and those components'
+     standalone occurrences;
+   - every other concept c with standalone occurrences forms G(c) = {c}, except a name-like
+     Name that is a component of exactly one Phrase, which belongs to that Phrase's group.
+2. **Eligible groups.** All of these must hold:
+   - no member is STOP, HUB, GENERIC or AMBIGUOUS;
+   - the kind is Phrase, Name (name-like), Identifier or Acronym. **Numbers never bridge**;
+   - sdf(G) ≥ 2: occurrences in at least two sources;
+   - df(G) ≤ 64 (HUB applied to the group);
+   - **the IDF threshold: idf(G) ≥ ln 10 ≈ 2.303**, with A1.11's BM25 IDF over chunks and
+     df(G) = the number of live chunks with an occurrence of the group. This admits groups in at
+     most (N − 4)/10 chunks: df ≤ 17 at 178 chunks; at 17,455 chunks the HUB limit (64) binds
+     first. The reason: a concept in more than about one chunk in ten is a topic of the store,
+     not a link between two parts of it.
+3. **Mentions.** A mention of G in source S is a body sentence (`chunk::split_sentences`, per
+   chunk) in which the extractor records a standalone occurrence of a member of G, and which
+   has at least 4 lexical terms. If G occurs in S only in titles or headings, its mention is the
+   first body sentence of the first chunk (by id) whose title or heading path holds the
+   occurrence.
+4. **Sentence selection: at most 2 per (G, S).**
+   - the first mention in source order (chunk id, then byte offset);
+   - the highest-scoring other mention by §7.6's score, Σ_{w∈s} idf(w) / √len(s) +
+     0.5·min(2, #value tokens), with A1.11's IDF and §18.3's value tokens. Ties go to source
+     order, and a near duplicate of the first mention (token Jaccard > 0.7) is skipped.
+
+   The first mention usually introduces the thing; the second is the most informative other
+   statement about it.
+5. **Pairs.** For every two sources S_a ≠ S_b of G, each selected sentence of S_a is paired with
+   each selected sentence of S_b (at most 4 pairs per source pair), except near duplicates
+   (token Jaccard > 0.7). The key score is score(x) + score(y).
+6. **Caps.**
+   - **Per group, at most 32 keys**: the best by key score (ties: lower chunk ids, then
+     offsets).
+   - A sentence pair reached through several groups is kept once, under the group with the
+     higher IDF (ties: normalised form).
+   - **At most 20,000 keys per dream**: groups are taken in decreasing IDF (ties: normalised
+     form), each with its kept keys, until the cap is reached.
+
+   The digest reports what each cap removed.
+7. **The key.** Its two halves are ordered by (chunk id, byte offset), so the older memory comes
+   first. Each half is formatted as the retriever formats a passage,
+   `chunk::embed_text_for(title, heading_path, sentence)`, with the sentence cut at a word end to
+   at most 48 tokens (A1.14's estimate). The key text is half(a) + "\n" + half(b).
+8. **Indexing.** The key text is embedded with the store's embedder on the document side (as
+   chunks are), and indexed with `lexical::for_each_term` and the product's BM25 parameters.
+9. **Storage (pointer-only, I6).** New `cube.bin` sections:
+   - `BRDG`, per key: `{key_id u32, group u32, a: (chunk_id u64, start u32, len u32), b:
+     (chunk_id u64, start u32, len u32), score f32}`;
+   - `BKEM`: `f32[384]` per key;
+   - `BKLX`: term → key postings (CSR), with key lengths;
+   - `BGRP`: the group table (normalised form, display form, df, sdf, idf).
+
+   No text is stored. A key's text is rebuilt from the store at query time, and a key with a
+   chunk id that is no longer live is skipped.
+10. `--no-bridges` skips steps 1–9 (the NULL arm). `--llm --bridge-verify llm` adds the
+    exploratory verification of §18.7.
+
+### 18.6 Bridge recall (`--cube-arm bridge` and `bridge-corr`)
+
+For a query q with k hits requested, after plain retrieval (unchanged) and, in `bridge-corr`,
+after the correction step (§18.3):
+
+1. **Preconditions.**
+   - **GB0:** the plain confidence is not `none` (I4).
+   - **GB1:** no topic intent (§6.6's patterns).
+   - A reranker is loaded. Without one, nothing is inserted and `cube.judge` is `"none"`.
+   - With no `cube.bin`, or no keys in it, nothing happens: the dreamless state equals A0.
+2. **Key retrieval.** Dense: cos(q, key) for every key, an exact scan. Lexical: BM25 of q over
+   the keys. The best 20 of each list are fused by the retriever's linear fusion (w = 0.7,
+   min–max over the union; ties: higher cosine, then higher BM25, then lower key id).
+3. **Filter and pre-gate,** walking the fused order:
+   - **GB2:** skip a key if both its chunks are among the returned hits; if one of its chunks is
+     no longer live; if a chunk it would add is a near duplicate of a returned hit (the
+     retriever's rule); and, in `bridge-corr`, if one of its chunks is superseded by a
+     `Confirmed` record;
+   - **GB3 (the fused side beats the weakest returned hit):** skip a key whose cos(q, key) is
+     below the lowest cos(q, e_h) among the returned hits (stored embeddings);
+   - keep the first **N_B = 4** keys.
+4. **Judge.** One parallel reranker call scores r(q, key text) for those keys. b* is the key
+   with the highest r (ties: fused order). Only b* is tried; there is no fallback to the next
+   key.
+5. **Gate on the reranked side.**
+   - **GB4, the floor:** r* ≥ −1.6, the calibrated `low` boundary.
+   - **GB5, the margin:** r* ≥ ℓ_max + **δ_B**, with **δ_B = 0.5**, where ℓ_max is the highest
+     rerank logit among the returned hits. The pair must be judged a better answer than any
+     returned passage alone. So it beats the weakest returned hit, and every hit it could
+     displace, by more than δ_B.
+6. **Slot policy.** Let m be the number of b*'s chunks that are not among the returned hits
+   (1 or 2).
+   - While fewer than k hits are returned, a missing chunk takes a free place.
+   - Otherwise, for each missing chunk in turn, d = `slot(hits, S)` (§6.4, read as A1.15), where
+     S are §6.2's seeds (top-3 hits with logit ≥ −1.6) and b*'s returned chunk, if any, is
+     protected as well. So the only hit ever removed is a redundant-source one: never rank 1, a
+     unique-source hit, a hit at `medium` or above, a seed's chain partner, or the bridge's own
+     chunk. Hits below a removed one move up one rank.
+   - If a needed slot doesn't exist, nothing is inserted (decision `no_slot`; b* is listed in
+     `cube.associations`).
+   - The missing chunk or chunks are appended at the end, in key order.
+   - At most one bridge per query.
+7. **Inserted hits**, built as in §6.4:
+   - `dense_score` = cos(q, e_b), and `lexical_score` = its BM25 row score;
+   - `rerank_score = None`;
+   - `score = min(σ(r*), score of the hit above)`;
+   - `relevance = min(level(r*), plain confidence)`, so overall confidence is unchanged (I3);
+   - `via = {kind: "bridge", key, concept: <display form>, partner: <other chunk id>,
+     key_logit: r*}`.
+
+   `cube.bridge` records the keys judged, r*, ℓ_max, the removed hits and the decision
+   (`inserted`, `below_floor`, `below_margin`, `no_slot`, `none_eligible` or `gated`).
+   `--cube-trace` adds every key's fused rank and cosine.
+
+**Cost per query** (estimate): the key scan and BM25 take under 1 ms at dev size and about 3 ms at
+20,000 keys; the reranker scores at most 4 short pairs in parallel, which S0 measured at
+33–56 ms p50 for 2 pairs at load 35–68. Loading `BKEM` is up to about 31 MB at 20,000 keys and is
+reported in `cube.load_ms`.
+
+**I5′ (replaces I5 for A3 arms; a hermetic test).** With `--cube`, hits 1..k equal plain hits 1..k
+in plain order except for:
+
+- (a′) a `Confirmed` supersession with both chunks returned: the new chunk moves to directly
+  above the old one;
+- (b′) one bridge: up to two unprotected redundant-source hits are removed (later hits move up),
+  and its missing chunk or chunks are appended at the end.
+
+Rank 1 never changes under (b′). Under (a′) it changes only when the plain rank-1 hit is
+superseded by a returned chunk.
+
+**Two slots.** §12.5's K2 counted "needs 2 slots" as a failure of the original approach, and §1.5
+warned against a fixed second slot at ranks 4–5. Here a bridge takes a second slot only when
+neither of its chunks was retrieved, and only a hit that `slot()` itself would remove. Every gain
+that used two slots is named in the report, and P20 predicts at most one.
+
+### 18.7 Arms
+
+All arms run one binary, built with the real `HOME` for cargo and one cargo command at a time:
+`CARGO_TARGET_DIR=/tmp/sage-build-r3 cargo build --release --locked --features
+cube,bundled-models --bin sage-cli`. Its plain path must reproduce the v0.7 baseline's hits
+exactly (I2, checked under K14).
+
+The variants go into `eval/research/cube-variants-a3.json`, committed with the code:
+
+| arm | research harness | learn / remember | dream | search | role |
+|---|---|---|---|---|---|
+| **A0** | plain | plain | – | plain | reference |
+| **CORR** | `--variant a3-corr` | `--cube` | – | `--cube --cube-arm corr` | the corrections graduation test |
+| **BRIDGE** | `--variant a3-bridge --dream` | plain | `sage dream --json` | `--cube --cube-arm bridge` | K12, K13 on the "after" phase; the "before" phase must equal A0 |
+| **BRIDGE+CORR** | `--variant a3-bridge-corr --dream` | `--cube` | `sage dream --json` | `--cube --cube-arm bridge-corr` | the combined configuration; its "before" phase is CORR |
+| **NULL** | `--variant a3-null --dream` | plain | `sage dream --json --no-bridges` | `--cube --cube-arm bridge` | K14: every delta exactly 0 |
+| NULL controls | `--variant a3-bridge --dream-null`; `--dream` with no variant | plain | none; `sage dream --json` | as named | K14 |
+| **LLM** (exploratory) | `--variant a3-bridge-llm --dream` | plain | `sage dream --json --llm --bridge-verify llm --llm-calls 400` | `--cube --cube-arm bridge` | never counts toward the bar |
+
+- `ask` gets the same flags as `search`. Answers are not part of any decision.
+- `bridge` ignores supersession records entirely, so BRIDGE+CORR against BRIDGE isolates
+  corrections.
+- **The LLM arm** verifies the same candidate keys before they are kept, in step 6's priority
+  order, with §7.3's V2 prompt adapted: "Passage A: … Passage B: … Do both passages refer to
+  the same ⟨display form⟩ (the same person, place, organisation or thing)? Answer YES or NO,
+  then quote the words in each passage that show it." A key is kept only on YES with both
+  quotes substrings of their halves. Keys beyond the call budget are not kept in this arm, and
+  the report says whether the budget bound. It uses the sandbox's `[llm]` configuration; if no
+  LLM is reachable, the arm isn't run and the report says so.
+- **v0.7 dev**: `eval/run_eval.py --split-dir eval/dev` with A0, CORR (`--learn-arg=--cube` and
+  the search flags), BRIDGE, BRIDGE+CORR and NULL. `run_eval.py` gets a `--dream` option (run
+  `sage dream --json` plus any `--dream-arg` once, after learning and before the questions, and
+  store the report in `meta`), in its own commit with a test, before any A3 number.
+- **Harness recording** (§10.4, items 1–2, if not done yet; own commits, before any A3 number):
+  per-hit `rerank_score` and `via`, and each search's `cube` object when not quiet.
+
+### 18.8 Decision and kill rules
+
+**Definitions.**
+
+- **Lost question.** Research eval: §12.2's list. v0.7 eval: hit@5 true → false (answerable),
+  `relearn_correct` true → false, `abstain` true → false (near-miss, out-of-domain),
+  `false_abstention` false → true. hit@1 and MRR changes are reported and named, and are not
+  counted as losses.
+- **Gold chunk** of a question: a chunk that contains, under the harness's normalisation, any of
+  its spans or their alternatives: the association anchor or target, topic key facts, the
+  correction's new or stale span, the salience pair's important or other span, one-shot and
+  direct evidence; on v0.7, the question's evidence spans. Unanswerable questions have none.
+- **False fire:** a bridge inserted (at least one chunk added) on a question where neither of
+  its two chunks is gold.
+
+**Rules, applied in this order.**
+
+1. **K14, determinism and plain output.** Each of these is a bug, fixed before any claim, after
+   which every A3 run is repeated:
+   - a non-zero delta (any metric, any question, or any hit list that differs) in NULL or in
+     either NULL control;
+   - BRIDGE's "before" phase differing from A0;
+   - any plain (no `--cube`) hit list differing after a dream;
+   - `knowledge.bin` not byte-identical after a dream;
+   - two dreams from one state writing different `BRDG`, `BKEM`, `BKLX`, `BGRP` or `CONT`
+     bytes, or a second dream changing them;
+   - the A3 binary's plain path not reproducing the v0.7 baseline's hits
+     (`dev-answers-20261130-091823.json`, 182 lists);
+   - `index_check.equal = false`, or the offline test failing.
+
+   Fixing a bug doesn't change a registered parameter.
+2. **CORR's dev test** (§18.3), independent of the bridge track.
+3. **K13, false fires** (BRIDGE against A0). It fires if more than 10% of the research-dev
+   unanswerable questions (2 or more of 15), or more than 5% of the v0.7 dev questions (4 or
+   more of 77), carry a false fire.
+   - Then **tighten once**, to the registered values δ_B = 1.5 and a GB4 floor of 0.0 (the
+     `medium` boundary). Re-run every bridge arm on both dev splits, and apply K13 and then K12
+     at the tightened gate.
+   - If K13 fires again, **the bridge track stops**.
+   - False fires in every other category are reported as well.
+4. **K12, association** (BRIDGE against A0, at the gate in force). **The bridge track stops** if
+   `association/all_hops_hit@5` gains fewer than 3 questions net (wins − losses) of 26 on
+   research dev, or if any category of research dev or of v0.7 dev loses a question.
+5. **Latency.** `search_n5_reported` p50 of BRIDGE and of BRIDGE+CORR minus A0: back to back in
+   one session, `uptime` recorded before each run, the order alternated over 2 repeats, plus one
+   run under `taskset -c 0-7`. It must be under +100 ms, or the bridge track doesn't go to the
+   sealed test; the report then says it passed on quality and failed on latency. The p95 and
+   per-process wall deltas are reported too.
+6. **Scale, before any sealed run of a bridge arm.** The configuration that passed rules 1–5,
+   and A0, run on scaled research dev (the 20 books, `--scaled`; learning with `--cube` so the
+   fast layer is persisted). It must lose no question, and its false-fire rate on unanswerables
+   must stay within K13's 10%. Otherwise it is not on the default path.
+7. **Freeze, then the sealed test, once.** A dated note records `params_hash` and the binary's
+   sha256 before `~/sage-eval-sealed` is opened.
+   - The sealed configuration is BRIDGE+CORR if both mechanisms passed and BRIDGE+CORR itself
+     gains at least 3 association questions net and loses no question on either dev split;
+     otherwise each passing mechanism runs on its own arm.
+   - A bridge arm passes with at least +3 association questions net on the research test split
+     and no lost question in any category of the research test or the v0.7 test. Otherwise K11
+     applies: not on the default path, and no retuning.
+
+**The dreaming claim.** BRIDGE's "after" minus "before" is entirely the dream's work, because no
+keys exist before a dream. The association part of §12.2's dreaming rule is claimed only with at
+least 4 association questions improved and 0 worsened by the dream (the bootstrap CI then
+excludes 0). Bridges don't act on topic questions (GB1), so A3 can't support the topic-summary
+half, and the write-up says the full north-star claim is not shown.
+
+**Statistics** (§12.7). Every arm is compared with A0, paired per question:
+
+- per-category wins and losses, with their question ids;
+- exact two-sided McNemar on the discordant pairs;
+- the harness's percentile bootstrap (2,000 resamples, seed 20261130) for each metric and each
+  paired delta.
+
+No parameter is tuned, so there is no leave-one-out. Gains on questions whose asked attribute has
+a single filler in the world (`eval/research/AUDIT.md`) are flagged, because a key can match them
+by meaning alone. The four broken-chain traps' bridge decisions are listed one by one.
+
+**Funnel** (diagnostic only; no rule uses it), per association question:
+
+1. an eligible group links an anchor chunk and a target chunk;
+2. a gold key exists (one half in an anchor chunk, the other in a target chunk);
+3. it is among the 4 keys judged;
+4. it is b*;
+5. it passes GB4 and GB5;
+6. a slot exists;
+7. all hops are in the top 5.
+
+**Run discipline** (§12.6):
+
+- Sandboxes are `HOME = SAGE_HOME = /tmp/sage-r3-<x>` with a `.sage -> .` symlink; the two
+  harnesses' own sandboxes keep their own names.
+- `~/.sage` is never opened. Only `~/.sage/corpus/*.txt` is copied, for the scaled run.
+- Results go to git-ignored JSON plus a committed `eval/research/results/cube-A3.md` with the
+  commands, the per-question lists, the tests, and a "held / didn't hold" line for each
+  prediction below.
+
+### 18.9 Predictions, registered before any code
+
+**The reachable set R:** the association questions bridges can act on. They have plain
+confidence other than `none`, don't pass already, have a same-name or name-component bridge, and
+weren't slot-blocked in S0. R = **a04, a07, a11, a12, a18, a19, a20, a22, a23, a24, a25, a26**
+(12). The other 14 are:
+
+- 8 with confidence `none`: a02, a03, a05, a06, a08, a09, a10, a21;
+- 2 that already pass: a15, a17;
+- a01 (alias), a13 (role) and a16 (description);
+- a14, which had no displaceable hit in S0.
+
+| # | prediction |
+|---|---|
+| P14 | CORR on research dev: correction `win@5` goes from 5/10 to 7–9/10 (net +2 to +4), with no correction or salience question lost. P8 (8–10/10) is checked as registered. Chance that the dev graduation test passes: about 65%. |
+| P15 | CORR: `Confirmed` supersessions number 4–9 on research dev and 0–2 on v0.7 dev. At most 2 v0.7 dev questions are reordered at all, and none is lost. |
+| P16 | BRIDGE on research dev: association `all_hops_hit@5` net **+2 to +5** over A0 (point estimate +3), every gain in R, no association question lost. Chance that K12 passes (+3 or more, and no lost question on either dev split): about 40%. |
+| P17 | BRIDGE: topic-summary, one-shot and direct are unchanged at @5, and hit@1 is unchanged on every question of both splits. |
+| P18 | False fires at the registered gate: 0–1 of the 15 research-dev unanswerables and 0–3 of the 77 v0.7 dev questions. Chance that K13 fires: about 25%. |
+| P19 | Funnel over R: a gold key exists for 8–12 of the 12; it is among the 4 judged for 6–10; it is b* and passes the gate for 3–7. |
+| P20 | At most 1 gain needs two slots. |
+| P21 | K14: NULL and both controls give exactly 0, the plain path reproduces the baseline, and two dreams write identical bridge sections. If this fails the first time, the likeliest cause is non-deterministic embedding. |
+| P22 | The dream on research dev makes 200–1,500 keys in 5–60 s at load 30–60, and `cube.bin` stays under 5 MB. v0.7 dev falls in the same ranges. |
+| P23 | Latency at load 30–60: the BRIDGE p50 delta is +25 to +90 ms (chance it is under +100 ms: about 70%); CORR's is +0 to +10 ms. |
+| P24 | BRIDGE+CORR: association within ±1 question of BRIDGE, correction within ±1 of CORR. |
+| P25 | The association part of the dreaming rule (at least 4 improved, 0 worsened): about 30%. |
+| P26 | Scaled (17k chunks): at most 2 more false fires than unscaled and no lost question (about 60%); the 20,000-key cap binds or nearly binds; the dream takes 2–15 min at load 30–60. |
+| P27 | LLM arm, if run: it keeps 40–80% of the keys; association within ±1 of BRIDGE; false fires no more than BRIDGE's. |
+| P28 | Sealed, given a dev pass: BRIDGE clears +3 with no loss again with about 50% chance; CORR passes with about 70%. |
+
+### 18.10 What A3 changes in §1–§17 (A3 arms only)
+
+1. §5.1 and A1.3–A1.4: extractor v2 (X1–X3), `extractor_version = 2`.
+2. §6.2, step 1: corrections reorder only when both chunks are returned; the insertion of an
+   absent new chunk is dropped; corrections obey I4.
+3. I5 is replaced by I5′. For the bridge track only, §18.6's slot rule replaces K2's ban on two
+   slots.
+4. I7 holds in the arms with corrections on; `bridge` doesn't read supersession records.
+5. §7.1: the A3 dream builds only D0, D1, DB, D9 (concept route) and D11. New sections: `BRDG`,
+   `BKEM`, `BKLX` and `BGRP` in `cube.bin`, and a fast-layer section for X2's shouted-line
+   words.
+6. New flags: `--cube-arm corr|bridge|bridge-corr`; `sage dream --no-bridges`,
+   `--bridge-verify llm`.
+7. §12.5 S3's corrections rule is made exact (§18.3); the decision still waits for the sealed
+   splits.
+8. The association bar of §12.1–§12.2 is unchanged.
+
+### 18.11 Order of work
+
+1. This amendment, committed alone.
+2. The code, with hermetic tests: I1–I4, I5′, I6, I7 as scoped, I8 and K14, I11, I13, X1–X3's
+   tests, the dream's offline test, and `sage dream --json` printing exactly one object. It
+   covers extractor v2, CORR, the A3 dream with DB, bridge recall, the CLI flags,
+   `cube-variants-a3.json` and the harness changes of §18.7. Any reading the code needs that §18
+   doesn't give goes into a dated amendment before the first A3 number.
+3. The dev runs, in §18.8's order, and the note `cube-A3.md`.
+4. Only after a pass: scale, the freeze, and the sealed test once.
