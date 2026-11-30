@@ -231,15 +231,42 @@ lives outside the repository; nothing is tuned on it. The harness reports retrie
 hit@5, abstention accuracy, answer accuracy with citations, re-learning, latency, and a
 scaled run with 20 Project Gutenberg books loaded as distractors.
 
-> **v0.7 results: not published yet.** <!-- PLACEHOLDER: fill in from the sealed test run -->
-> The final numbers come from one run on the sealed test split at the v0.7 milestone. They
-> will be published here with the exact command used. Until then, no v0.7 accuracy figures
-> are claimed.
+### v0.7 on the sealed test split
 
-For reference, the v0.6.3 baseline on the development split (from
-[eval/README.md](eval/README.md)): hit@1 0.468 and hit@5 0.726, but each hit was a whole
-document; it abstained on 33% of the unanswerable questions, and on none once the 20 books
-were loaded.
+Each configuration ran once on the sealed test split (commit `8d8fea5`, release build with the
+bundled embedder and reranker, top 5 results), next to v0.6.3 on the same questions. Full
+tables, the dev numbers and the exact commands are in
+[eval/results/v0.7-final.md](eval/results/v0.7-final.md).
+
+| | v0.6.3 | v0.7 |
+|---|---:|---:|
+| Search: evidence in the top hit / top 5 (62 answerable questions) | 0.516 / 0.677 | 0.839 / 0.984 |
+| Search: evidence in the top 5, counting only hits of at most 600 words | 0.258 | 0.984 |
+| Search with 20 books loaded as distractors: top hit / top 5 (67 questions) | 0.433 / 0.522 | 0.836 / 0.925 |
+| Re-learning a changed document (4 questions) | 0 of 4 | 4 of 4 |
+| Search abstains: near-miss (10) / out-of-domain (5) questions | 0 / 2 | 0 / 4 |
+| Search abstains on an answerable question | 3 of 62 | 4 of 62 |
+| `sage ask` correct and cited, extractive (no LLM) | - | 0.565 |
+| `sage ask` correct and cited, qwen3.5:4b through Ollama | - | 0.919 |
+| `sage ask` abstains: near-miss / out-of-domain, extractive | - | 4 of 10 / 5 of 5 |
+| `sage ask` abstains: near-miss / out-of-domain, qwen3.5:4b | - | 6 of 10 / 5 of 5 |
+
+Search now finds the passage rather than the whole document, reads PDFs (v0.6.3 failed on
+both), and returns the new version of a re-learned document. The weak spots: search
+never abstains on near-miss questions (an unstated attribute of a real entity, like a phone
+number), so only `ask` catches some of them; without an LLM, `ask` answers 35 of 62 correctly
+and abstains on 24 answerable questions; paraphrased questions are the hardest category (top
+hit 5 of 10; 6 of 10 answered correctly with the LLM, none extractively); and with the books
+loaded, search abstains on only 1 of 5 out-of-domain questions. Extractive answers and
+near-miss abstention came out lower on test than on dev (dev: 0.629 correct, 7 of 10
+near-misses abstained), and with 62 answerable questions one question is 1.6 points.
+
+Conditions: Intel Core i7-13700KF (24 threads), 46 GB RAM, shared with other heavy jobs (load
+average 8 to 27 during the test runs); the GPU was busy, so qwen3.5:4b (Ollama 0.21.0) ran on
+the CPU. One `sage search` command takes 0.61 s at the median, process start-up included
+(0.71 s with the books loaded; v0.6.3: 0.25 s); `sage ask` takes 0.61 s extractive and 15 s at the median (35 s at p95)
+with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning them unchanged
+6 ms, and learning the 20 books 525 s (v0.6.3: 156 s).
 
 ## Builds
 
