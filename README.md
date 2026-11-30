@@ -55,6 +55,11 @@ $ sage ask "What is the capital of Mongolia?"
 I haven't learned anything about that yet.
 ```
 
+SAGE says it doesn't know in two ways. "I haven't learned anything about that yet." means
+nothing it learned is relevant. "I don't know based on what I've learned." means it found
+related passages but none of them answers the question; without an LLM, `ask` then names the
+closest passage, and `sage search` shows them all.
+
 The first `learn` of a source build downloads the embedding model (BGE-small-en-v1.5,
 about 134 MB) once into the data directory. `--lexical-only` on `search` and `ask` uses
 keyword search alone and needs no model at all.
@@ -63,7 +68,9 @@ Search also uses a reranker, jina-reranker-v1-turbo-en (about 38 MB): a model th
 question together with each of the 10 best candidates and reorders them. SAGE never downloads
 it on its own, so a plain `cargo build` ranks without it, by the combined meaning and keyword
 scores alone (`sage status` says which). Release builds have both models built in and work
-offline from the first run; to build that yourself, see [Builds](#builds).
+offline from the first run (for new stores; a v0.6 store built with `--fastembed` uses
+all-MiniLM-L6-v2, which isn't built in: run `sage reindex`, which works offline, or let it
+download once); to build that yourself, see [Builds](#builds).
 
 ## Commands
 
@@ -111,7 +118,13 @@ requires a model of its own.
    # api_key_env = "OPENAI_API_KEY"   # the NAME of the variable that holds the key
 
    # temperature = 0.2    max_tokens = 400    timeout_secs = 120   (the defaults)
+   # timeout_secs: for `ask` and specialists, the whole answer (they don't stream); for
+   # `chat`, the wait for the first token and between streamed chunks.
    ```
+
+   A `base_url` without a scheme gets `https://` for a hosted API and `http://` for this
+   machine or your LAN. SAGE refuses to send an API key over plain `http://` to a host on the
+   internet unless you set `allow_insecure_http = true`.
 
    If the LLM fails (not running, out of memory, too slow), `ask` stops with the error and
    tells you how to answer without it: `--no-llm`, a smaller model, or `provider = "none"`.
@@ -155,17 +168,24 @@ delete the directory.
 ## Privacy
 
 - **Local by default.** Reading files, embedding, search and extractive answers all run on
-  your machine.
+  your machine. The exception is a store that uses the Ollama embedder
+  (`ollama:nomic-embed-text`, what a v0.6 store built through Ollama keeps): its documents
+  and questions go to the Ollama at `OLLAMA_URL` / `[chat] ollama_url`, and when that isn't
+  this machine SAGE says so (`Note: your documents and questions are sent to <host> ...`, also
+  in `sage status`).
 - **Remote LLMs are your choice, and SAGE tells you.** When `[llm]` points at a server that
-  isn't on this machine (or at an Ollama cloud model), `ask` prints
+  isn't on this machine (or at an Ollama cloud model, under any name), `ask` prints
   `Note: passages from your knowledge are sent to <host> to generate answers.` Only the
-  question and the passages retrieved for it are sent, not the whole store.
+  question and the passages retrieved for it are sent, not the whole store. Without an
+  `[llm]` section SAGE only looks for an Ollama on this machine; it ignores an
+  `$OLLAMA_HOST` that points elsewhere unless you set `provider = "ollama"`.
 - **Keys stay out of files.** `api_key_env` names an environment variable; SAGE never
   stores a key, and warns if it finds one in `config.toml`.
 - **No telemetry.** SAGE sends nothing about you or your files on its own. The network
   requests it can make are: the one-time embedder download (source builds without bundled
-  models), the LLM you configure (or a probe for a local Ollama on `localhost`), GitHub when
-  you run `sage update`, and `sage node`, below. Specialists are built from facts shipped
+  models), the LLM you configure (or a probe for a local Ollama on `localhost`), the Ollama
+  embedder for stores that use one (above), GitHub when you run `sage update`, and
+  `sage node`, below. Specialists are built from facts shipped
   inside SAGE; hiring one downloads nothing but the embedder, as `learn` does. With
   `sage mcp`, what `search` and `recall` return goes to the model your MCP client uses.
 - **`sage node` (v0.6, experimental)** joins a peer-to-peer network on your LAN (mDNS) or
@@ -180,7 +200,9 @@ delete the directory.
 - **Your knowledge carries over.** A v0.6 `hdc_store.bin` is read in place and never
   modified. The first `learn`, `remember` or `forget` writes `knowledge.bin` and keeps
   `hdc_store.bin` as a backup. `sage reindex` upgrades it straight away and moves it to the
-  default embedder, which searches better.
+  default embedder, which searches better. With a release build it is also what keeps a v0.6
+  `--fastembed` store offline: that store's model (all-MiniLM-L6-v2) isn't built in and would
+  otherwise download (about 91 MB) on first use.
 - **`SAGE_HOME` is the data directory itself.** v0.6 kept data in `$SAGE_HOME/.sage`. SAGE
   warns if it finds data there and prints the `mv` command; it never moves anything itself.
 - **No built-in LLM.** v0.6 downloaded SmolLM2-1.7B (about 1 GB, roughly 50 seconds per
@@ -223,7 +245,7 @@ were loaded.
 | Build | Command | What's in it |
 |---|---|---|
 | Default | `cargo build --release` | The product. The embedder downloads on first use; search ranks without the reranker. |
-| Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder and the reranker built into the binary (about 174 MB more): learns, searches and reranks offline from the first run. This is what release archives contain. |
+| Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder and the reranker built into the binary (about 174 MB more): learns, searches and reranks offline from the first run (a v0.6 `--fastembed` store needs `sage reindex` first, which also works offline). This is what release archives contain. |
 | Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. Only the v0.6 `sage node` chat uses it. |
 | Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`). |
 

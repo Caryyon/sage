@@ -97,6 +97,27 @@ pub trait Embedder: Send + Sync {
     fn embed_documents(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError>;
     /// Embed a search query (applies any query-side prefix the model expects).
     fn embed_query(&self, text: &str) -> Result<Vec<f32>, EmbedError>;
+    /// The host texts are sent to for embedding, when it isn't this machine (an Ollama
+    /// embedder at a remote `OLLAMA_URL`). `None` for in-process embedders.
+    fn remote_host(&self) -> Option<String> {
+        None
+    }
+}
+
+/// Where `ollama:nomic-embed-text` would embed (the `OLLAMA_URL` / `[chat] ollama_url`
+/// SAGE uses), and its host when that isn't this machine.
+pub fn ollama_embedder_target() -> (String, Option<String>) {
+    let url = ollama::default_base_url();
+    let remote = remote_host_of(&url);
+    (url, remote)
+}
+
+/// The host of `url` unless it is this machine.
+pub(crate) fn remote_host_of(url: &str) -> Option<String> {
+    reqwest::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_string))
+        .filter(|h| !crate::config::is_local_host(h))
 }
 
 /// Every id [`embedder_for_id`] accepts, default first.

@@ -320,13 +320,13 @@ impl ChatSession {
             "Answers are written by {} from your sources, citing them as [n]. /nollm switches to extractive answers.",
             e.name()
         )));
-        self.engine = Engine::Ready(e);
         if !self.remote_noticed {
-            if let Some(n) = answer::remote_notice(&self.sage.config().llm) {
+            if let Some(n) = answer::remote_notice_for(&self.sage.config().llm, e.as_ref()) {
                 emit(ChatEvent::Info(n));
                 self.remote_noticed = true;
             }
         }
+        self.engine = Engine::Ready(e);
     }
 
     /// Choose the engine `[llm]` describes and say what was chosen (or why none can be used).

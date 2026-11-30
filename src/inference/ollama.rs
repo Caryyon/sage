@@ -141,6 +141,8 @@ pub struct OllamaModel {
     pub size: u64,
     /// A cloud model: Ollama forwards its prompts to a remote host (e.g. ollama.com).
     pub remote: bool,
+    /// That host, when Ollama reports it (`remote_host` in /api/tags).
+    pub remote_host: Option<String>,
 }
 
 impl OllamaModel {
@@ -189,6 +191,8 @@ pub struct OllamaEngine {
     num_gpu: Option<u32>,
     think: Option<bool>,
     timeout: Duration,
+    /// Where Ollama forwards this model's prompts (a cloud model), if anywhere.
+    remote_host: Option<String>,
 }
 
 impl Default for OllamaEngine {
@@ -216,7 +220,15 @@ impl OllamaEngine {
             num_gpu: None,
             think: None,
             timeout: Duration::from_secs(DEFAULT_TIMEOUT_SECS),
+            remote_host: None,
         }
+    }
+
+    /// Record that Ollama forwards this model's prompts to `host` (a cloud model), so the
+    /// front ends can say so ([`InferenceEngine::remote_host`]).
+    pub fn with_remote_host(mut self, host: Option<String>) -> Self {
+        self.remote_host = host;
+        self
     }
 
     /// Sampling temperature sent as `options.temperature`.
@@ -420,6 +432,9 @@ impl OllamaEngine {
                 remote: m.remote_host.is_some()
                     || m.remote_model.is_some()
                     || is_cloud_model_name(&m.name),
+                remote_host: m.remote_host.as_deref().and_then(|h| {
+                    reqwest::Url::parse(h).ok().and_then(|u| u.host_str().map(str::to_string)).or_else(|| Some(h.to_string()))
+                }),
                 name: m.name,
                 size: m.size,
             })
@@ -515,6 +530,10 @@ impl InferenceEngine for OllamaEngine {
             .and_then(|c| c.get(format!("{}/api/tags", self.url)).send().ok())
             .map(|r| r.status().is_success())
             .unwrap_or(false)
+    }
+
+    fn remote_host(&self) -> Option<String> {
+        self.remote_host.clone()
     }
 }
 

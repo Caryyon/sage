@@ -33,7 +33,8 @@ use crate::knowledge::{Confidence, Hit, RetrievalResult};
 pub use crate::config::{LlmConfig, LlmProvider};
 pub use citations::{is_dont_know, parse_citation_numbers};
 pub use engine::{
-    remote_notice, select_engine, OLLAMA_PREFERRED_FAMILIES, OLLAMA_PREFERRED_MODELS,
+    ignored_ollama_host, remote_notice, remote_notice_for, select_engine, OLLAMA_PREFERRED_FAMILIES,
+    OLLAMA_PREFERRED_MODELS,
 };
 pub use extractive::ExtractiveParams;
 pub use prompt::{grounded_messages, grounded_messages_with, system_rules, MAX_HISTORY_MESSAGES};

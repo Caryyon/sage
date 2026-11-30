@@ -999,4 +999,65 @@ fn remote_notice_only_when_passages_leave_the_machine() {
         ..LlmConfig::none()
     };
     assert_eq!(remote_notice(&none), None);
+    // Plain http to a public host says it is unencrypted.
+    assert_eq!(
+        remote_notice(&llm(LlmProvider::OpenAiCompatible, Some("http://api.example.com/v1"), Some("m"))),
+        Some("Note: passages from your knowledge are sent to api.example.com to generate answers, unencrypted (plain http).".to_string())
+    );
+}
+
+#[test]
+fn a_cloud_model_under_a_local_name_is_announced() {
+    // `ollama cp gpt-oss:120b-cloud my-assistant`: no cloud tag, but /api/tags says remote.
+    let server = ollama_mock(
+        r#"{"models":[{"name":"my-assistant:latest","size":400,"remote_host":"https://ollama.com:443","remote_model":"gpt-oss:120b"}]}"#,
+        &[],
+    );
+    let cfg = llm(LlmProvider::Ollama, Some(&server.url), Some("my-assistant"));
+    assert_eq!(remote_notice(&cfg), None, "the name alone doesn't tell");
+    let engine = select_engine(&cfg).unwrap().expect("an engine");
+    assert_eq!(
+        crate::answer::remote_notice_for(&cfg, engine.as_ref()),
+        Some("Note: passages from your knowledge are sent to ollama.com to generate answers.".to_string())
+    );
+    // A local model through the same server: no notice.
+    let server = ollama_mock(TAGS, &[]);
+    let cfg = llm(LlmProvider::Ollama, Some(&server.url), Some("qwen2.5:7b"));
+    let engine = select_engine(&cfg).unwrap().unwrap();
+    assert_eq!(crate::answer::remote_notice_for(&cfg, engine.as_ref()), None);
+}
+
+#[test]
+fn an_api_key_never_goes_over_plain_http_to_a_public_host() {
+    let var = "SAGE_TEST_HTTP_KEY_PLAIN";
+    // SAFETY: a variable only this test reads.
+    unsafe { std::env::set_var(var, "sk-SECRET-XYZ") };
+    let mut cfg = llm(LlmProvider::OpenAiCompatible, Some("http://api.example.com/v1"), Some("m"));
+    cfg.api_key_env = Some(var.into());
+    match select_engine(&cfg) {
+        Err(AnswerError::Config(m)) => assert!(m.contains("plain http") && !m.contains("SECRET"), "{m}"),
+        other => panic!("expected a config error, got {:?}", other.map(|e| e.map(|e| e.name().to_string()))),
+    }
+    cfg.allow_insecure_http = true;
+    assert!(select_engine(&cfg).unwrap().is_some(), "explicitly allowed");
+    // A LAN server over http is fine, and a scheme-less hosted URL becomes https.
+    cfg.allow_insecure_http = false;
+    cfg.base_url = Some("http://192.168.0.94:18933/v1".into());
+    assert!(select_engine(&cfg).unwrap().is_some());
+    cfg.base_url = Some("api.together.xyz/v1".into());
+    assert_eq!(cfg.base_url().as_deref(), Some("https://api.together.xyz/v1"));
+    assert!(select_engine(&cfg).unwrap().is_some());
+}
+
+#[test]
+fn credentials_are_not_echoed_in_errors() {
+    // A key typed into api_key_env.
+    let mut cfg = llm(LlmProvider::OpenAiCompatible, Some("http://localhost:1/v1"), Some("m"));
+    cfg.api_key_env = Some("sk-proj-REALKEY123456".into());
+    let e = select_engine(&cfg).err().unwrap().to_string();
+    assert!(e.contains("NAME of an environment variable") && !e.contains("REALKEY"), "{e}");
+    // A password in the URL (basic-auth proxy in front of Ollama).
+    let url = closed_port_url().replace("http://", "http://admin:hunter2pw@");
+    let e = select_engine(&llm(LlmProvider::Ollama, Some(&url), None)).err().unwrap().to_string();
+    assert!(!e.contains("hunter2pw") && !e.contains("admin:"), "{e}");
 }

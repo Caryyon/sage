@@ -216,6 +216,10 @@ impl Embedder for OllamaEmbedder {
         OLLAMA_NOMIC
     }
 
+    fn remote_host(&self) -> Option<String> {
+        super::remote_host_of(&self.base_url)
+    }
+
     fn dim(&self) -> usize {
         NOMIC_DIM
     }
@@ -335,6 +339,16 @@ mod tests {
             }
             _ => (404, r#"{"error":"no such endpoint"}"#.to_string()),
         }
+    }
+
+    #[test]
+    fn a_remote_ollama_embedder_says_where_texts_go() {
+        let (url, _seen) = fake_ollama(ok_handler(768));
+        let e = OllamaEmbedder::connect(&url).unwrap();
+        assert_eq!(e.remote_host(), None, "127.0.0.1 is this machine");
+        assert_eq!(super::super::remote_host_of("http://gmork:11434"), Some("gmork".into()));
+        assert_eq!(super::super::remote_host_of("http://192.168.1.5:11434"), Some("192.168.1.5".into()));
+        assert_eq!(super::super::remote_host_of("http://localhost:11434"), None);
     }
 
     #[test]

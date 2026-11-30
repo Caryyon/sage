@@ -112,6 +112,12 @@ pub trait InferenceEngine: Send + Sync {
 
     /// Test if the engine is available
     fn is_available(&self) -> bool;
+
+    /// The host prompts go to when it isn't the server SAGE talks to (an Ollama cloud model:
+    /// Ollama forwards to ollama.com). `None` by default.
+    fn remote_host(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Chat message for conversation APIs

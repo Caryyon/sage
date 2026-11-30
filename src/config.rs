@@ -191,8 +191,10 @@ impl From<LlmProvider> for String {
 #[serde(default)]
 pub struct LlmConfig {
     pub provider: LlmProvider,
-    /// Server URL. Ollama default: `http://localhost:11434` (or `$OLLAMA_HOST`).
-    /// Required for `openai-compatible`. A URL without a scheme gets `http://`.
+    /// Server URL. Ollama default: `http://localhost:11434` (`$OLLAMA_HOST` is followed
+    /// only with `provider = "ollama"`; `auto` stays on this machine). Required for
+    /// `openai-compatible`. A URL without a scheme gets `http://` for Ollama and for local or
+    /// private-network hosts, and `https://` for an `openai-compatible` server elsewhere.
     pub base_url: Option<String>,
     /// Model name. Optional for Ollama (SAGE picks an installed chat model); required for
     /// `openai-compatible`.
@@ -204,8 +206,13 @@ pub struct LlmConfig {
     pub temperature: f32,
     /// Maximum tokens to generate per answer.
     pub max_tokens: usize,
-    /// Seconds to wait for the server to start answering, and between streamed chunks.
+    /// Seconds the LLM may take: for `sage ask` and specialists the whole answer (they don't
+    /// stream); for `sage chat`, the first token and each gap between streamed chunks.
     pub timeout_secs: u64,
+    /// Allow sending the API key over plain `http://` to a host that is neither this machine
+    /// nor on a private network. Off by default: the key and the passages would cross the
+    /// network unencrypted.
+    pub allow_insecure_http: bool,
     /// Set when the file contains an `api_key` entry. Its value is never read or kept;
     /// [`load_config_from`] warns instead (keys belong in the env var named by `api_key_env`).
     #[serde(rename = "api_key", deserialize_with = "present", skip_serializing)]
@@ -228,6 +235,7 @@ impl Default for LlmConfig {
             temperature: 0.2,
             max_tokens: 400,
             timeout_secs: 120,
+            allow_insecure_http: false,
             api_key_in_file: false,
         }
     }
@@ -242,8 +250,10 @@ impl LlmConfig {
         }
     }
 
-    /// `base_url`, trimmed, with `http://` added when no scheme is given and trailing `/`
-    /// removed. `None` when unset or blank.
+    /// `base_url`, trimmed, with a scheme added when none is given and trailing `/` removed:
+    /// `https://` for an `openai-compatible` server that isn't local or on a private network
+    /// (`api.together.xyz/v1` is a hosted API, and its key must not go out in cleartext),
+    /// `http://` otherwise (local and LAN servers, Ollama). `None` when unset or blank.
     pub fn base_url(&self) -> Option<String> {
         let raw = self.base_url.as_deref()?.trim();
         if raw.is_empty() {
@@ -252,7 +262,12 @@ impl LlmConfig {
         let with_scheme = if raw.contains("://") {
             raw.to_string()
         } else {
-            format!("http://{raw}")
+            let host = reqwest::Url::parse(&format!("http://{raw}"))
+                .ok()
+                .and_then(|u| u.host_str().map(str::to_string))
+                .unwrap_or_default();
+            let tls = self.provider == LlmProvider::OpenAiCompatible && !is_private_host(&host);
+            format!("{}://{raw}", if tls { "https" } else { "http" })
         };
         Some(with_scheme.trim_end_matches('/').to_string())
     }
@@ -368,27 +383,106 @@ pub fn load_config() -> SageConfig {
     load_config_from(&crate::paths::config_path().to_string_lossy())
 }
 
-/// Load config from a specific path.
+/// Load config from a specific path. Problems are warnings on stderr: a file that doesn't
+/// parse is ignored as a whole (said plainly, without echoing the offending line, which may
+/// hold a key), and keys SAGE doesn't know in `[llm]` and `[mcp]` are named.
 pub fn load_config_from(path: &str) -> SageConfig {
-    match std::fs::read_to_string(path) {
-        Ok(contents) => match toml::from_str::<SageConfig>(&contents) {
-            Ok(mut cfg) => {
-                if let Err(e) = cfg.grid.validate() {
-                    eprintln!("Warning: {e}, using default grid size 256");
-                    cfg.grid.size = 256;
-                }
-                for w in cfg.llm.sanitize() {
-                    eprintln!("Warning: {w}");
-                }
-                cfg
-            }
-            Err(e) => {
-                eprintln!("Warning: failed to parse config: {e}");
-                SageConfig::default()
-            }
-        },
-        Err(_) => SageConfig::default(),
+    let (cfg, warnings) = parse_config_text(path, std::fs::read_to_string(path).ok().as_deref());
+    for w in warnings {
+        eprintln!("Warning: {w}");
     }
+    cfg
+}
+
+/// [`load_config_from`] without the printing: the config and its warnings.
+pub fn parse_config_text(path: &str, contents: Option<&str>) -> (SageConfig, Vec<String>) {
+    let Some(contents) = contents else { return (SageConfig::default(), Vec::new()) };
+    let mut warnings = Vec::new();
+    match toml::from_str::<SageConfig>(contents) {
+        Ok(mut cfg) => {
+            if let Err(e) = cfg.grid.validate() {
+                warnings.push(format!("{e}, using default grid size 256"));
+                cfg.grid.size = 256;
+            }
+            warnings.extend(cfg.llm.sanitize());
+            warnings.extend(unknown_keys(contents));
+            (cfg, warnings)
+        }
+        Err(e) => {
+            let at = e
+                .span()
+                .map(|sp| {
+                    let before = &contents[..sp.start.min(contents.len())];
+                    let line = before.matches('\n').count() + 1;
+                    let col = before.len() - before.rfind('\n').map_or(0, |i| i + 1) + 1;
+                    format!(" at line {line}, column {col}")
+                })
+                .unwrap_or_default();
+            warnings.push(format!(
+                "{path} has an error{at}: {}. SAGE is ignoring the whole file and using defaults until it is fixed.",
+                e.message().trim_end_matches('.')
+            ));
+            (SageConfig::default(), warnings)
+        }
+    }
+}
+
+/// Keys of `[llm]` and `[mcp]` that SAGE doesn't know (typos like `modle`), as warnings.
+fn unknown_keys(contents: &str) -> Vec<String> {
+    const LLM: &[&str] = &[
+        "provider", "base_url", "model", "api_key_env", "temperature", "max_tokens", "timeout_secs",
+        "allow_insecure_http", "api_key",
+    ];
+    const MCP: &[&str] = &["learn_roots", "allow_forget"];
+    let Ok(table) = contents.parse::<toml::Table>() else { return Vec::new() };
+    let mut out = Vec::new();
+    for (section, known) in [("llm", LLM), ("mcp", MCP)] {
+        if let Some(t) = table.get(section).and_then(|v| v.as_table()) {
+            for k in t.keys().filter(|k| !known.contains(&k.as_str())) {
+                out.push(format!("unknown key '{k}' in [{section}] is ignored (known: {})", known.join(", ")));
+            }
+        }
+    }
+    out
+}
+
+/// True for `localhost` (and `*.localhost`), 127.0.0.0/8, `::1`, and the unspecified
+/// addresses (`0.0.0.0`, `::`), which connect to this machine.
+pub fn is_local_host(host: &str) -> bool {
+    use std::net::{Ipv4Addr, Ipv6Addr};
+    let h = host.trim_end_matches('.').to_ascii_lowercase();
+    if h == "localhost" || h.ends_with(".localhost") {
+        return true;
+    }
+    let bare = h.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(v4) = bare.parse::<Ipv4Addr>() {
+        return v4.is_loopback() || v4.is_unspecified();
+    }
+    if let Ok(v6) = bare.parse::<Ipv6Addr>() {
+        return v6.is_loopback() || v6.is_unspecified() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback());
+    }
+    false
+}
+
+/// [`is_local_host`], or a private-network address or name: RFC 1918, link-local, CGNAT
+/// (100.64.0.0/10), IPv6 unique-local and link-local, `*.local`/`*.lan`/`*.internal`, and
+/// single-label names (`gpu-box`), which only resolve on a LAN.
+pub fn is_private_host(host: &str) -> bool {
+    use std::net::{Ipv4Addr, Ipv6Addr};
+    if is_local_host(host) {
+        return true;
+    }
+    let h = host.trim_end_matches('.').to_ascii_lowercase();
+    let bare = h.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(v4) = bare.parse::<Ipv4Addr>() {
+        let o = v4.octets();
+        return v4.is_private() || v4.is_link_local() || (o[0] == 100 && (64..128).contains(&o[1]));
+    }
+    if let Ok(v6) = bare.parse::<Ipv6Addr>() {
+        let seg = v6.segments()[0];
+        return (seg & 0xfe00) == 0xfc00 || (seg & 0xffc0) == 0xfe80;
+    }
+    !h.is_empty() && (!h.contains('.') || [".local", ".lan", ".internal", ".home.arpa"].iter().any(|s| h.ends_with(s)))
 }
 
 #[cfg(test)]
@@ -510,6 +604,63 @@ timeout_secs = 30
         };
         assert_eq!(llm.sanitize().len(), 3);
         assert_eq!(llm, LlmConfig::default());
+    }
+
+    #[test]
+    fn a_base_url_without_scheme_gets_https_for_hosted_apis_and_http_for_local_ones() {
+        let url = |provider: LlmProvider, base: &str| LlmConfig { provider, base_url: Some(base.into()), ..LlmConfig::default() }.base_url().unwrap();
+        assert_eq!(url(LlmProvider::OpenAiCompatible, "api.together.xyz/v1"), "https://api.together.xyz/v1");
+        assert_eq!(url(LlmProvider::OpenAiCompatible, "localhost:1234/v1"), "http://localhost:1234/v1");
+        assert_eq!(url(LlmProvider::OpenAiCompatible, "192.168.0.94:18933/v1"), "http://192.168.0.94:18933/v1");
+        assert_eq!(url(LlmProvider::OpenAiCompatible, "gpu-box:8000"), "http://gpu-box:8000");
+        assert_eq!(url(LlmProvider::OpenAiCompatible, "http://api.example.com/v1"), "http://api.example.com/v1", "an explicit scheme is kept");
+        assert_eq!(url(LlmProvider::Ollama, "ollama.example.com:11434"), "http://ollama.example.com:11434", "Ollama speaks http");
+        for h in ["10.1.2.3", "172.16.0.9", "100.64.1.1", "169.254.3.4", "[fd00::1]", "nas.local", "gmork"] {
+            assert!(is_private_host(h), "{h}");
+        }
+        for h in ["8.8.8.8", "api.openai.com", "[2001:db8::1]", "100.128.0.1"] {
+            assert!(!is_private_host(h), "{h}");
+        }
+    }
+
+    #[test]
+    fn a_broken_config_is_reported_without_echoing_its_lines_and_unknown_keys_are_named() {
+        let (cfg, w) = parse_config_text("config.toml", Some("[llm]\nprovider = \"none\"\napi_key = sk-proj-REALKEY123456\n"));
+        assert_eq!(cfg.llm.provider, LlmProvider::Auto, "ignored as a whole");
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("line 3") && w[0].contains("ignoring the whole file"), "{w:?}");
+        assert!(!w[0].contains("REALKEY"), "{w:?}");
+        let (cfg, w) = parse_config_text("config.toml", Some("[llm]\nprovider = \"ollama\"\nmodle = \"qwen3.5:4b\"\n"));
+        assert_eq!(cfg.llm.provider, LlmProvider::Ollama);
+        assert!(w.iter().any(|x| x.contains("unknown key 'modle' in [llm]")), "{w:?}");
+        let (_, w) = parse_config_text("config.toml", Some("[llm]\nprovider = \"olama\"\n"));
+        assert!(w[0].contains("olama") && w[0].contains("ignoring the whole file"), "{w:?}");
+    }
+
+    #[test]
+    fn the_example_config_parses_without_warnings() {
+        let (_, w) = parse_config_text("config.example.toml", Some(include_str!("../config.example.toml")));
+        assert!(w.is_empty(), "{w:?}");
+        // Every key the commented-out [llm] and [mcp] examples mention is one SAGE reads.
+        let text = include_str!("../config.example.toml");
+        let mut section = "";
+        for line in text.lines() {
+            let l = line.trim_start_matches(['#', ' ']);
+            if l.starts_with("[llm]") || l.starts_with("[mcp]") || l.starts_with("[chat]") || l.starts_with("[network]") {
+                section = &l[1..l.find(']').unwrap()];
+                continue;
+            }
+            let Some((key, _)) = l.split_once(" = ") else { continue };
+            if !key.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
+                continue;
+            }
+            let known: &[&str] = match section {
+                "llm" => &["provider", "base_url", "model", "api_key_env", "temperature", "max_tokens", "timeout_secs", "allow_insecure_http"],
+                "mcp" => &["learn_roots", "allow_forget"],
+                _ => continue,
+            };
+            assert!(known.contains(&key), "[{section}] {key} in config.example.toml isn't a setting");
+        }
     }
 
     #[test]

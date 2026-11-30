@@ -313,6 +313,19 @@ fn forget_by_path_title_directory_and_note_prefix() {
 }
 
 // ── safety ──────────────────────────────────────────────────────────────────────────────────
+#[test]
+fn the_hint_for_a_failed_default_embedder_does_not_point_back_at_it() {
+    let e = embedder_error(embed::DEFAULT_EMBEDDER, EmbedError::Failed("download failed: Dns Failed".into()));
+    let AppError::Embedder { hint: Some(h), .. } = &e else { panic!("{e:?}") };
+    assert!(!h.contains(&format!("reindex --embedder {}", embed::DEFAULT_EMBEDDER)), "{h}");
+    assert!(h.contains(embed::HASH_V1), "{h}");
+    let e = embedder_error(embed::LEGACY_MINILM, EmbedError::Failed("x".into()));
+    let AppError::Embedder { hint: Some(h), .. } = &e else { panic!("{e:?}") };
+    assert!(h.contains(&format!("reindex --embedder {}", embed::DEFAULT_EMBEDDER)), "{h}");
+    let e = e.with_embedder_hint("hire it with --embedder hash:v1");
+    assert!(e.to_string().contains("hire it with"), "{e}");
+}
+
 #[cfg(unix)]
 #[test]
 fn forget_finds_a_deleted_file_by_the_symlinked_path_it_was_learned_through() {

@@ -7,14 +7,13 @@
 //! - `auto` uses a local Ollama only if it is reachable and has a chat model; otherwise no
 //!   LLM (extractive answers).
 
-use std::net::{Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
 
-use crate::config::{LlmConfig, LlmProvider};
+use crate::config::{is_local_host, is_private_host, LlmConfig, LlmProvider};
 use crate::inference::ollama::{
     default_ollama_url, is_cloud_model_name, normalize_ollama_url, OllamaEngine, OllamaModel,
 };
-use crate::inference::openai_compat::OpenAiCompatEngine;
+use crate::inference::openai_compat::{display_url, OpenAiCompatEngine};
 use crate::inference::InferenceEngine;
 
 use super::AnswerError;
@@ -142,26 +141,58 @@ fn model_list(models: &[OllamaModel]) -> String {
     }
 }
 
+/// The Ollama URL for `cfg`: `base_url`, else `$OLLAMA_HOST` (provider `ollama`) or, for
+/// `auto`, `$OLLAMA_HOST` only when it is this machine (auto never sends passages elsewhere
+/// unless configured to), else localhost.
+fn ollama_url(cfg: &LlmConfig) -> String {
+    if let Some(u) = cfg.base_url() {
+        return normalize_ollama_url(&u);
+    }
+    let env = default_ollama_url();
+    if cfg.provider == LlmProvider::Auto && !url_host(&env).is_some_and(|h| is_local_host(&h)) {
+        return crate::inference::ollama::DEFAULT_OLLAMA_URL.to_string();
+    }
+    env
+}
+
+/// `$OLLAMA_HOST` when it points at another machine (which `auto` doesn't follow).
+pub fn ignored_ollama_host(cfg: &LlmConfig) -> Option<String> {
+    if cfg.provider != LlmProvider::Auto || cfg.base_url().is_some() {
+        return None;
+    }
+    let env = default_ollama_url();
+    let host = url_host(&env)?;
+    (!is_local_host(&host)).then(|| display_url(&env))
+}
+
+fn url_host(url: &str) -> Option<String> {
+    reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_string))
+}
+
 fn ollama_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerError> {
-    let url = cfg
-        .base_url()
-        .map(|u| normalize_ollama_url(&u))
-        .unwrap_or_else(default_ollama_url);
+    let url = ollama_url(cfg);
+    let shown = display_url(&url);
     let probe = OllamaEngine::new(None, Some(url.clone())).with_timeout(PROBE_TIMEOUT);
     let models = probe
         .list_models()
-        .map_err(|e| AnswerError::Unavailable(format!("Ollama is not reachable at {url}: {e}")))?;
+        .map_err(|e| AnswerError::Unavailable(format!("Ollama is not reachable at {shown}: {e}")))?;
     let caps = |name: &str| probe.capabilities(name).ok().flatten();
 
+    let mut remote_host = None;
     let (model, think) = match cfg.model() {
         Some(wanted) => {
             let found = models.iter().find(|m| same_model(wanted, &m.name)).ok_or_else(|| {
                 AnswerError::Unavailable(format!(
-                    "Ollama model '{wanted}' is not installed at {url} (installed: {}). \
+                    "Ollama model '{wanted}' is not installed at {shown} (installed: {}). \
                      Install it with `ollama pull {wanted}`, or change [llm] model.",
                     model_list(&models)
                 ))
             })?;
+            // A cloud model under any name (an `ollama cp` alias, a Modelfile FROM x:cloud):
+            // Ollama says so in /api/tags.
+            if found.remote {
+                remote_host = Some(found.remote_host.clone().unwrap_or_else(|| "ollama.com".into()));
+            }
             let c = caps(&found.name);
             if !can_complete(c.as_deref()) {
                 return Err(AnswerError::Unavailable(format!(
@@ -174,7 +205,7 @@ fn ollama_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerErro
         }
         None => choose_ollama_model(&models, caps).ok_or_else(|| {
             AnswerError::Unavailable(format!(
-                "no local chat model found in Ollama at {url} (installed: {}). \
+                "no local chat model found in Ollama at {shown} (installed: {}). \
                  Set [llm] model = \"<name>\" in config.toml, or install one, e.g. `ollama pull qwen2.5:7b`.",
                 model_list(&models)
             ))
@@ -185,7 +216,8 @@ fn ollama_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerErro
         OllamaEngine::new(Some(model), Some(url))
             .with_temperature(cfg.temperature)
             .with_timeout(Duration::from_secs(cfg.timeout_secs))
-            .with_think(think),
+            .with_think(think)
+            .with_remote_host(remote_host),
     ))
 }
 
@@ -195,11 +227,12 @@ fn openai_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerErro
             "[llm] provider = \"openai-compatible\" needs base_url (e.g. \"http://localhost:1234/v1\")".into(),
         )
     })?;
-    if reqwest::Url::parse(&base).is_err() {
+    let Ok(parsed) = reqwest::Url::parse(&base) else {
         return Err(AnswerError::Config(format!(
-            "[llm] base_url '{base}' is not a valid URL"
+            "[llm] base_url '{}' is not a valid URL",
+            display_url(&base)
         )));
-    }
+    };
     let model = cfg.model().ok_or_else(|| {
         AnswerError::Config(
             "[llm] provider = \"openai-compatible\" needs model (the server's model name)".into(),
@@ -207,6 +240,15 @@ fn openai_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerErro
     })?;
     let key = match cfg.api_key_env() {
         None => None,
+        Some(var) if !is_env_var_name(var) => {
+            // Don't repeat it: it is probably the key itself.
+            return Err(AnswerError::Config(
+                "[llm] api_key_env must be the NAME of an environment variable (letters, digits and _), \
+                 and this one isn't (it looks like a key itself). Put the key in an environment \
+                 variable and write that variable's name here."
+                    .into(),
+            ));
+        }
         Some(var) => match std::env::var(var) {
             Ok(k) if !k.trim().is_empty() => Some(k),
             _ => {
@@ -216,6 +258,13 @@ fn openai_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerErro
             }
         },
     };
+    let host = parsed.host_str().unwrap_or_default().to_string();
+    if parsed.scheme() == "http" && key.is_some() && !is_private_host(&host) && !cfg.allow_insecure_http {
+        return Err(AnswerError::Config(format!(
+            "[llm] base_url uses plain http to {host}: the API key and your passages would cross the network \
+             unencrypted. Use https://, or set allow_insecure_http = true in [llm] if you really mean it."
+        )));
+    }
     Ok(Box::new(
         OpenAiCompatEngine::new(&base, model)
             .with_api_key(key)
@@ -244,27 +293,19 @@ pub fn select_engine(cfg: &LlmConfig) -> Result<Option<Box<dyn InferenceEngine>>
     }
 }
 
-/// True for `localhost` (and `*.localhost`), 127.0.0.0/8, `::1`, and the unspecified
-/// addresses (`0.0.0.0`, `::`), which connect to this machine.
-fn is_local_host(host: &str) -> bool {
-    let h = host.trim_end_matches('.').to_ascii_lowercase();
-    if h == "localhost" || h.ends_with(".localhost") {
-        return true;
-    }
-    let bare = h.trim_start_matches('[').trim_end_matches(']');
-    if let Ok(v4) = bare.parse::<Ipv4Addr>() {
-        return v4.is_loopback() || v4.is_unspecified();
-    }
-    if let Ok(v6) = bare.parse::<Ipv6Addr>() {
-        return v6.is_loopback()
-            || v6.is_unspecified()
-            || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback());
-    }
-    false
+fn is_env_var_name(s: &str) -> bool {
+    let mut chars = s.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 fn notice(host: &str) -> String {
     format!("Note: passages from your knowledge are sent to {host} to generate answers.")
+}
+
+/// [`remote_notice`] for the engine [`select_engine`] actually chose: also when Ollama serves
+/// the named model from elsewhere (a cloud model whose name has no `cloud` tag).
+pub fn remote_notice_for(cfg: &LlmConfig, engine: &dyn InferenceEngine) -> Option<String> {
+    engine.remote_host().map(|h| notice(&h)).or_else(|| remote_notice(cfg))
 }
 
 /// The one-line notice `ask`/`chat` print when retrieved passages leave this machine:
@@ -275,20 +316,19 @@ pub fn remote_notice(cfg: &LlmConfig) -> Option<String> {
     let url = match cfg.provider {
         LlmProvider::None => return None,
         LlmProvider::OpenAiCompatible => cfg.base_url()?,
-        LlmProvider::Ollama | LlmProvider::Auto => cfg
-            .base_url()
-            .map(|u| normalize_ollama_url(&u))
-            .unwrap_or_else(default_ollama_url),
+        LlmProvider::Ollama | LlmProvider::Auto => ollama_url(cfg),
     };
-    let host = match reqwest::Url::parse(&url) {
-        Ok(u) => u.host_str().map(str::to_string),
-        Err(_) => None,
-    };
-    let Some(host) = host else {
+    let parsed = reqwest::Url::parse(&url).ok();
+    let Some(host) = parsed.as_ref().and_then(|u| u.host_str().map(str::to_string)) else {
         // Unparseable URL: can't prove it's local.
-        return Some(notice(&url));
+        return Some(notice(&display_url(&url)));
     };
     if !is_local_host(&host) {
+        if parsed.is_some_and(|u| u.scheme() == "http") && !is_private_host(&host) {
+            return Some(format!(
+                "Note: passages from your knowledge are sent to {host} to generate answers, unencrypted (plain http)."
+            ));
+        }
         return Some(notice(&host));
     }
     let ollama = matches!(cfg.provider, LlmProvider::Ollama | LlmProvider::Auto);
@@ -307,6 +347,7 @@ mod tests {
             name: name.into(),
             size,
             remote: is_cloud_model_name(name),
+            remote_host: None,
         }
     }
 

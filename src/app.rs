@@ -365,6 +365,10 @@ pub struct EmbedderStatus {
     pub max_tokens: Option<usize>,
     /// Bundled, cached, or (Ollama) served right now. Checked without downloading anything.
     pub available_offline: bool,
+    /// For `ollama:*`: the server that embeds (texts go there, and it must be reachable).
+    pub served_by: Option<String>,
+    /// Set when the embedder sends texts to another machine.
+    pub remote_notice: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -437,6 +441,8 @@ pub struct Sage {
     warned_layout: std::sync::atomic::AtomicBool,
     /// How long a write waits for another writer's lock (default: not at all).
     lock_wait: std::time::Duration,
+    /// The remote-embedder notice goes out once.
+    warned_embedder: std::sync::atomic::AtomicBool,
 }
 
 impl fmt::Debug for Sage {
@@ -468,6 +474,7 @@ impl Sage {
             notice: Arc::new(|m: &str| eprintln!("{m}")),
             warned_layout: std::sync::atomic::AtomicBool::new(false),
             lock_wait: std::time::Duration::ZERO,
+            warned_embedder: std::sync::atomic::AtomicBool::new(false),
         };
         Ok(sage)
     }
@@ -564,6 +571,11 @@ impl Sage {
             return Ok(Arc::clone(e));
         }
         let e: Arc<dyn Embedder> = Arc::from(embed::embedder_for_id(id).map_err(|error| embedder_error(id, error))?);
+        if let Some(host) = e.remote_host() {
+            if !self.warned_embedder.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                self.notice(&embedder_remote_notice(&host));
+            }
+        }
         *slot = Some(Arc::clone(&e));
         Ok(e)
     }
@@ -966,8 +978,8 @@ impl Sage {
         let retrieval = self.search(question, &SearchOptions { limit: opts.top_k, lexical_only: opts.lexical_only })?;
         let answerable = retrieval.confidence != Confidence::None && !retrieval.hits.is_empty();
         let engine = if opts.no_llm || !answerable { None } else { answer::select_engine(&self.config.llm)? };
-        if engine.is_some() {
-            if let Some(n) = answer::remote_notice(&self.config.llm) {
+        if let Some(e) = engine.as_deref() {
+            if let Some(n) = answer::remote_notice_for(&self.config.llm, e) {
                 self.notice(&n);
             }
         }
@@ -1150,11 +1162,19 @@ impl Sage {
             Err(e) => (StoreState::Error { message: e.to_string() }, String::new()),
         };
         let info = embed::available_embedders().into_iter().find(|i| i.id == embedder_id);
+        let (served_by, remote_notice) = if embedder_id.starts_with("ollama:") {
+            let (url, remote) = embed::ollama_embedder_target();
+            (Some(crate::inference::openai_compat::display_url(&url)), remote.map(|h| embedder_remote_notice(&h)))
+        } else {
+            (None, None)
+        };
         let embedder = EmbedderStatus {
             available_offline: !embedder_id.is_empty() && embed::is_model_available_offline(&embedder_id),
             dim: info.as_ref().map(|i| i.dim),
             max_tokens: info.as_ref().map(|i| i.max_tokens),
             id: embedder_id,
+            served_by,
+            remote_notice,
         };
         let legacy_backup = (matches!(store, StoreState::Ready { .. }) && self.legacy_path().exists()).then(|| self.legacy_path());
         Status {
@@ -1320,6 +1340,13 @@ fn check_embedder_id(id: &str) -> Result<(), AppError> {
 fn embedder_error(id: &str, error: EmbedError) -> AppError {
     let hint = match &error {
         EmbedError::UnknownEmbedder(_) => None,
+        // The default model itself is what failed: moving to it can't help.
+        _ if id == embed::DEFAULT_EMBEDDER => Some(format!(
+            "Check the network connection and try again (or build with --features bundled-models, which has the \
+             model built in). Learning without any model: --embedder {}. On an existing store, search and ask \
+             also work with --lexical-only.",
+            embed::HASH_V1
+        )),
         _ => Some(format!(
             "Search and ask can run without it with --lexical-only; `sage reindex --embedder {}` moves the store \
              to another embedder (learning without any model: --embedder {}).",
@@ -1328,6 +1355,17 @@ fn embedder_error(id: &str, error: EmbedError) -> AppError {
         )),
     };
     AppError::Embedder { id: id.to_string(), error, hint }
+}
+
+impl AppError {
+    /// Replace the hint of an [`AppError::Embedder`] (front ends whose options differ, like
+    /// `sage specialist hire`).
+    pub fn with_embedder_hint(self, hint: impl Into<String>) -> AppError {
+        match self {
+            AppError::Embedder { id, error, hint: _ } => AppError::Embedder { id, error, hint: Some(hint.into()) },
+            other => other,
+        }
+    }
 }
 
 /// Apply access-log lines to `store` (only those recorded for this store). Returns how many
@@ -1348,23 +1386,36 @@ fn fold_access_log(store: &mut KnowledgeStore, text: &str) -> usize {
     applied
 }
 
+fn embedder_remote_notice(host: &str) -> String {
+    format!("Note: your documents and questions are sent to {host} to embed them (this store uses an Ollama embedder).")
+}
+
 fn llm_status(cfg: &config::LlmConfig) -> LlmStatus {
     let provider = cfg.provider.as_str().to_string();
+    let mut remote_notice = None;
     let (description, engine) = match answer::select_engine(cfg) {
-        Ok(Some(e)) => (
-            format!("{} writes cited answers ([llm] provider = \"{provider}\")", e.name()),
-            Some(e.name().to_string()),
-        ),
+        Ok(Some(e)) => {
+            remote_notice = answer::remote_notice_for(cfg, e.as_ref());
+            (format!("{} writes cited answers ([llm] provider = \"{provider}\")", e.name()), Some(e.name().to_string()))
+        }
         Ok(None) if cfg.provider == LlmProvider::None => {
             ("extractive, no LLM ([llm] provider = \"none\")".to_string(), None)
         }
-        Ok(None) => (
-            "extractive, no LLM (no local Ollama chat model found; set [llm] in config.toml to use one)".to_string(),
-            None,
-        ),
+        Ok(None) => match answer::ignored_ollama_host(cfg) {
+            Some(host) => (
+                format!(
+                    "extractive, no LLM (no local Ollama chat model found; $OLLAMA_HOST points at {host}, which \
+                     \"auto\" doesn't use: set [llm] provider = \"ollama\" to send passages there)"
+                ),
+                None,
+            ),
+            None => (
+                "extractive, no LLM (no local Ollama chat model found; set [llm] in config.toml to use one)".to_string(),
+                None,
+            ),
+        },
         Err(e) => (format!("UNAVAILABLE: {e} ([llm] provider = \"{provider}\"); `sage ask` will fail until this is fixed, or use --no-llm"), None),
     };
-    let remote_notice = engine.as_ref().and_then(|_| answer::remote_notice(cfg));
     LlmStatus { provider, description, engine, remote_notice }
 }
 

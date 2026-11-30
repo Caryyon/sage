@@ -48,9 +48,27 @@ pub(crate) fn body_snippet(body: &str) -> String {
     }
 }
 
-/// The URL without its query string, for error messages.
-fn display_url(url: &str) -> &str {
-    url.split('?').next().unwrap_or(url)
+/// The URL for error messages: without its query string and without any user name or
+/// password in it (`http://admin:pw@host` is how basic-auth proxies are configured).
+pub(crate) fn display_url(url: &str) -> String {
+    match reqwest::Url::parse(url) {
+        Ok(mut u) => {
+            let _ = u.set_username("");
+            let _ = u.set_password(None);
+            u.set_query(None);
+            u.set_fragment(None);
+            u.to_string().trim_end_matches('/').to_string()
+        }
+        // Unparseable: drop anything up to an '@' and the query.
+        Err(_) => {
+            let no_query = url.split('?').next().unwrap_or(url);
+            match (no_query.find("://"), no_query.rfind('@')) {
+                (Some(s), Some(a)) if a > s => format!("{}{}", &no_query[..s + 3], &no_query[a + 1..]),
+                (None, Some(a)) => no_query[a + 1..].to_string(),
+                _ => no_query.to_string(),
+            }
+        }
+    }
 }
 
 /// A blocking client whose `timeout` bounds the wait for the response to start and each
@@ -117,7 +135,7 @@ pub(crate) fn ensure_success(
     let body = resp.text().unwrap_or_default();
     Err(format!(
         "{service} at {} returned HTTP {status}: {}",
-        display_url(url),
+        &display_url(url),
         body_snippet(&body)
     )
     .into())

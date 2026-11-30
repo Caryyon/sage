@@ -3263,14 +3263,16 @@ fn run_status(json: bool) {
             "{label}{}{} — {}",
             e.id,
             e.dim.map(|d| format!(" ({d}-dim)")).unwrap_or_default(),
-            if e.available_offline {
-                "available offline"
-            } else if e.id.starts_with("ollama:") {
-                "NOT available: Ollama isn't serving it"
-            } else {
-                "not downloaded yet (downloads on first use; `sage search --lexical-only` works without it)"
+            match (&e.served_by, e.available_offline) {
+                (Some(url), true) => format!("served by Ollama at {url}"),
+                (Some(url), false) => format!("NOT available: Ollama at {url} isn't serving it"),
+                (None, true) => "available offline".to_string(),
+                (None, false) => "not downloaded yet (downloads on first use; `sage search --lexical-only` works without it)".to_string(),
             }
         );
+        if let Some(n) = &e.remote_notice {
+            println!("                    {n}");
+        }
     }
     let r = &st.reranker;
     let origin = if r.bundled {
