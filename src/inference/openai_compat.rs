@@ -150,7 +150,7 @@ pub(crate) fn ensure_success(
     let body = resp.text().unwrap_or_default();
     Err(format!(
         "{service} at {} returned HTTP {status}: {}",
-        &display_url(url),
+        display_url(url),
         body_snippet(&body)
     )
     .into())

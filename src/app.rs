@@ -977,7 +977,7 @@ impl Sage {
         }
         let e = self.embedder(loaded.store.embedder_id())?;
         let date = chrono::Local::now().format("%Y-%m-%d");
-        let title = match origin.map(|o| crate::ingest::clean_chars(o)).filter(|o| !o.trim().is_empty()) {
+        let title = match origin.map(crate::ingest::clean_chars).filter(|o| !o.trim().is_empty()) {
             Some(o) => format!("Note from {date} ({})", o.trim()),
             None => format!("Note from {date}"),
         };

@@ -676,6 +676,7 @@ pub(crate) struct UnitKind {
 /// paragraph, wrapped lines are joined, but list items, table rows, `Key: value` lines and
 /// headings stand alone. Sentences end at `.`, `!` or `?` before whitespace and a capital,
 /// digit or quote, except after common abbreviations and initials.
+#[cfg(test)]
 pub(crate) fn split_sentences(text: &str) -> Vec<String> {
     split_units(text).into_iter().map(|(s, _)| s).collect()
 }

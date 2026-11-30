@@ -145,10 +145,14 @@ fn model_list(models: &[OllamaModel]) -> String {
 /// `auto`, `$OLLAMA_HOST` only when it is this machine (auto never sends passages elsewhere
 /// unless configured to), else localhost.
 fn ollama_url(cfg: &LlmConfig) -> String {
+    ollama_url_given(cfg, default_ollama_url())
+}
+
+/// [`ollama_url`] with `env` as what `$OLLAMA_HOST` (or the default) gives.
+fn ollama_url_given(cfg: &LlmConfig, env: String) -> String {
     if let Some(u) = cfg.base_url() {
         return normalize_ollama_url(&u);
     }
-    let env = default_ollama_url();
     if cfg.provider == LlmProvider::Auto && !url_host(&env).is_some_and(|h| is_local_host(&h)) {
         return crate::inference::ollama::DEFAULT_OLLAMA_URL.to_string();
     }
@@ -409,6 +413,20 @@ mod tests {
         assert!(same_model("qwen2.5:7b", "qwen2.5:7b"));
         assert!(!same_model("qwen2.5", "qwen2.5:7b"));
         assert_eq!(family("library/qwen2.5:7b"), "qwen2.5");
+    }
+
+    #[test]
+    fn auto_never_follows_ollama_host_to_another_machine() {
+        let auto = LlmConfig::default();
+        let ollama = LlmConfig { provider: LlmProvider::Ollama, ..LlmConfig::default() };
+        let remote = normalize_ollama_url("gpu-box:11434");
+        let local = normalize_ollama_url("127.0.0.1:11500");
+        let default = crate::inference::ollama::DEFAULT_OLLAMA_URL.to_string();
+        assert_eq!(ollama_url_given(&auto, remote.clone()), default, "auto stays on this machine");
+        assert_eq!(ollama_url_given(&ollama, remote.clone()), remote, "provider = ollama follows it");
+        assert_eq!(ollama_url_given(&auto, local.clone()), local, "a local $OLLAMA_HOST is fine for auto");
+        let explicit = LlmConfig { base_url: Some("http://gpu-box:11434".into()), ..LlmConfig::default() };
+        assert_eq!(ollama_url_given(&explicit, local), "http://gpu-box:11434", "a configured base_url wins");
     }
 
     #[test]

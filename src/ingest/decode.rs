@@ -38,6 +38,7 @@ const MAX_HIGH_BYTE_FRACTION: f64 = 0.30;
 /// three or more (French "été" or German "Größe" have none; Russian "Новости" is one run of 7).
 const MAX_HIGH_RUN_FRACTION: f64 = 0.15;
 
+#[cfg(test)]
 pub(crate) fn decode_text(bytes: &[u8]) -> Result<String, DecodeError> {
     decode_text_declared(bytes, None)
 }

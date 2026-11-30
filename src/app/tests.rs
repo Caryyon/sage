@@ -96,6 +96,12 @@ fn snippet_without_matches_is_the_beginning_and_short_text_is_whole() {
 }
 
 #[test]
+fn terminal_safe_drops_escape_sequences_but_keeps_text_and_layout() {
+    assert_eq!(terminal_safe("Attacker \u{1b}]52;c;ZWNobw==\u{7} note\u{9b}[2J\n\tindented"), "Attacker ]52;c;ZWNobw== note[2J\n\tindented");
+    assert!(matches!(terminal_safe("plain text"), std::borrow::Cow::Borrowed(_)));
+}
+
+#[test]
 fn display_title_joins_headings() {
     assert_eq!(display_title("Guide", &["Deploy".into(), "Rollback".into()]), "Guide › Deploy › Rollback");
     assert_eq!(display_title("Guide", &[]), "Guide");
