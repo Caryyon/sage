@@ -1232,16 +1232,8 @@ pub fn train_on_text(
         }
     }
     let n_params = model.weights().param_count();
-    let mut adam = AdamState::new(n_params, training_config.learning_rate);
-
     let grid_size = model_config.grid_size;
     let nca_steps = model_config.nca_steps;
-    let batch_size = training_config.batch_size;
-
-    let mut best_accuracy = 0.0;
-    let mut best_weights = model.weights().clone();
-    let mut epoch_losses: Vec<f64> = Vec::new();
-    let mut epoch_accuracies: Vec<f64> = Vec::new();
 
     // Checkpoint directory
     let checkpoint_dir = training_config.checkpoint_dir.clone()
@@ -1250,114 +1242,20 @@ pub fn train_on_text(
         });
     fs::create_dir_all(&checkpoint_dir)?;
 
-    // Step 5: Training loop (same as train_nca_lm)
-    eprintln!("\n🚀 Starting training...");
-    for epoch in 0..training_config.epochs {
-        let epoch_start = Instant::now();
+    // Step 5: Training loop (same as train_nca_lm), see `train_weights_on_examples`
+    let outcome = train_weights_on_examples(
+        model.weights().clone(),
+        train_examples,
+        eval_examples,
+        actual_vocab,
+        training_config,
+        &checkpoint_dir,
+    )?;
+    let best_accuracy = outcome.best_accuracy;
+    let epoch_losses = outcome.epoch_losses;
+    let epoch_accuracies = outcome.epoch_accuracies;
 
-        // Cosine LR decay
-        if training_config.lr_decay {
-            let progress = epoch as f64 / training_config.epochs as f64;
-            let lr = training_config.learning_rate * 0.5 * (1.0 + (std::f64::consts::PI * progress).cos());
-            adam.set_lr(lr);
-        }
-
-        let mut epoch_loss = 0.0;
-        let mut epoch_grads = NcaGradients::zeros();
-        let mut examples_processed = 0;
-
-        for batch_start in (0..train_examples.len()).step_by(batch_size) {
-            let batch_end = (batch_start + batch_size).min(train_examples.len());
-            let mut batch_grads = NcaGradients::zeros();
-            let mut batch_loss = 0.0;
-
-            for (ctx, target) in &train_examples[batch_start..batch_end] {
-                let mut grid = vec![vec![[0.0f64; NCA_CHANNELS]; grid_size]; grid_size];
-
-                for (pos, &tid) in ctx.iter().enumerate() {
-                    let (r, c) = token_to_coord(tid, grid_size);
-                    let recency = if ctx.len() > 1 {
-                        1.0 - (ctx.len() - 1 - pos) as f64 / ctx.len() as f64 * 0.5
-                    } else {
-                        1.0
-                    };
-                    grid[r][c][ACTIVATION_CH] = (grid[r][c][ACTIVATION_CH] + recency).min(5.0);
-                    grid[r][c][1] = if ctx.len() > 1 { pos as f64 / (ctx.len() - 1) as f64 } else { 0.5 };
-                    grid[r][c][2] = recency;
-                }
-
-                let traces = forward_with_trace(model.weights(), &mut grid, grid_size, nca_steps);
-
-                let mut activations = vec![0.0; actual_vocab];
-                for tid in 0..actual_vocab {
-                    let (r, c) = token_to_coord(tid, grid_size);
-                    activations[tid] = grid[r][c][ACTIVATION_CH];
-                }
-
-                let (loss, d_activations) = cross_entropy_loss(&activations, *target);
-                batch_loss += loss;
-
-                let mut d_grid = vec![vec![[0.0; NCA_CHANNELS]; grid_size]; grid_size];
-                for (tid, &d_act) in d_activations.iter().enumerate() {
-                    let (r, c) = token_to_coord(tid, grid_size);
-                    d_grid[r][c][ACTIVATION_CH] += d_act;
-                }
-
-                let grads = backward_through_steps(model.weights(), &traces, d_grid, grid_size);
-                batch_grads.accumulate(&grads);
-            }
-
-            let batch_count = (batch_end - batch_start) as f64;
-            batch_loss /= batch_count;
-            batch_grads.scale(1.0 / batch_count);
-            batch_grads.clip_norm(training_config.grad_clip);
-
-            epoch_grads.accumulate(&batch_grads);
-            epoch_loss += batch_loss * batch_count;
-            examples_processed += batch_end - batch_start;
-        }
-
-        epoch_loss /= examples_processed as f64;
-        epoch_grads.scale(1.0 / (train_examples.len() as f64 / batch_size as f64));
-        epoch_grads.clip_norm(training_config.grad_clip);
-
-        let mut params = model.weights().to_vec();
-        let grad_vec = epoch_grads.to_vec();
-        adam.step(&mut params, &grad_vec);
-        *model.weights_mut() = NcaWeights::from_vec(&params);
-
-        let accuracy = if epoch % training_config.eval_interval == 0 || epoch == training_config.epochs - 1 {
-            evaluate_top5(model.weights(), eval_examples, grid_size, nca_steps, actual_vocab)
-        } else {
-            epoch_accuracies.last().copied().unwrap_or(0.0)
-        };
-
-        epoch_losses.push(epoch_loss);
-        epoch_accuracies.push(accuracy);
-
-        if accuracy > best_accuracy {
-            best_accuracy = accuracy;
-            best_weights = model.weights().clone();
-        }
-
-        let elapsed = epoch_start.elapsed();
-        eprintln!(
-            "  Epoch {}/{}: loss={:.4}, top-5={:.2}% (best={:.2}%, random={:.4}%) [{:.1}s]",
-            epoch + 1, training_config.epochs, epoch_loss,
-            accuracy * 100.0, best_accuracy * 100.0,
-            random_baseline * 100.0, elapsed.as_secs_f64()
-        );
-
-        if training_config.checkpoint_interval > 0
-            && (epoch + 1) % training_config.checkpoint_interval == 0
-        {
-            let cp_path = checkpoint_dir.join(format!("text_epoch_{:04}.bin", epoch + 1));
-            model.weights().save(&cp_path)?;
-            eprintln!("   💾 Checkpoint saved: {}", cp_path.display());
-        }
-    }
-
-    *model.weights_mut() = best_weights;
+    *model.weights_mut() = outcome.best_weights;
     model.mark_trained();
 
     let total_time = start_time.elapsed();
@@ -1380,6 +1278,224 @@ pub fn train_on_text(
     eprintln!("   Improvement over random: {:.1}x", best_accuracy / random_baseline.max(1e-10));
 
     Ok((model, stats))
+}
+
+// ── Weight Training on Prepared Examples (research evaluation hooks) ───────
+
+/// What [`train_weights_on_examples`] returns.
+pub struct WeightTrainingOutcome {
+    /// The weights with the best eval top-5 seen after any epoch. Selection is strict
+    /// (`>`) and starts from 0.0, so if no epoch scores above zero on the eval examples
+    /// these are the initial weights.
+    pub best_weights: NcaWeights,
+    /// The weights after the last epoch.
+    pub final_weights: NcaWeights,
+    /// Eval top-5 of `best_weights` (as measured by the selection itself).
+    pub best_accuracy: f64,
+    /// 0-based epoch whose weights were kept; `None` when the initial weights were kept.
+    pub best_epoch: Option<usize>,
+    pub epoch_losses: Vec<f64>,
+    pub epoch_accuracies: Vec<f64>,
+}
+
+/// The NCA-LM training loop of [`train_on_text`], run on prepared examples from given
+/// initial weights, so a seeded caller gets a reproducible run. `train_on_text` calls it;
+/// the procedure is unchanged: per batch, the mean gradient is clipped; the batch
+/// gradients are averaged over the epoch, clipped again and applied as ONE Adam step per
+/// epoch (cosine LR decay); top-5 is measured on `eval_examples` every `eval_interval`
+/// epochs and the best epoch on that same set is kept.
+///
+/// Per-example gradients within a batch are computed in parallel and then summed in
+/// example order, so results are bit-identical to the former sequential loop.
+pub fn train_weights_on_examples(
+    init: NcaWeights,
+    train_examples: &[(Vec<usize>, usize)],
+    eval_examples: &[(Vec<usize>, usize)],
+    vocab_size: usize,
+    training_config: &NcaLmTrainingConfig,
+    checkpoint_dir: &Path,
+) -> Result<WeightTrainingOutcome, Box<dyn Error>> {
+    use rayon::prelude::*;
+
+    let model_config = &training_config.model;
+    let grid_size = model_config.grid_size;
+    let nca_steps = model_config.nca_steps;
+    let batch_size = training_config.batch_size;
+    let random_baseline = 1.0 / vocab_size as f64;
+
+    let mut weights = init;
+    let n_params = weights.param_count();
+    let mut adam = AdamState::new(n_params, training_config.learning_rate);
+
+    let mut best_accuracy = 0.0;
+    let mut best_weights = weights.clone();
+    let mut best_epoch = None;
+    let mut epoch_losses: Vec<f64> = Vec::new();
+    let mut epoch_accuracies: Vec<f64> = Vec::new();
+
+    eprintln!("\n🚀 Starting training...");
+    for epoch in 0..training_config.epochs {
+        let epoch_start = Instant::now();
+
+        // Cosine LR decay
+        if training_config.lr_decay {
+            let progress = epoch as f64 / training_config.epochs as f64;
+            let lr = training_config.learning_rate * 0.5 * (1.0 + (std::f64::consts::PI * progress).cos());
+            adam.set_lr(lr);
+        }
+
+        let mut epoch_loss = 0.0;
+        let mut epoch_grads = NcaGradients::zeros();
+        let mut examples_processed = 0;
+
+        for batch_start in (0..train_examples.len()).step_by(batch_size) {
+            let batch_end = (batch_start + batch_size).min(train_examples.len());
+            let per_example: Vec<(f64, NcaGradients)> = train_examples[batch_start..batch_end]
+                .par_iter()
+                .map(|(ctx, target)| {
+                    example_gradients(&weights, ctx, *target, grid_size, nca_steps, vocab_size)
+                })
+                .collect();
+
+            let mut batch_grads = NcaGradients::zeros();
+            let mut batch_loss = 0.0;
+            for (loss, grads) in &per_example {
+                batch_loss += loss;
+                batch_grads.accumulate(grads);
+            }
+
+            let batch_count = (batch_end - batch_start) as f64;
+            batch_loss /= batch_count;
+            batch_grads.scale(1.0 / batch_count);
+            batch_grads.clip_norm(training_config.grad_clip);
+
+            epoch_grads.accumulate(&batch_grads);
+            epoch_loss += batch_loss * batch_count;
+            examples_processed += batch_end - batch_start;
+        }
+
+        epoch_loss /= examples_processed as f64;
+        epoch_grads.scale(1.0 / (train_examples.len() as f64 / batch_size as f64));
+        epoch_grads.clip_norm(training_config.grad_clip);
+
+        let mut params = weights.to_vec();
+        let grad_vec = epoch_grads.to_vec();
+        adam.step(&mut params, &grad_vec);
+        weights = NcaWeights::from_vec(&params);
+
+        let accuracy = if epoch % training_config.eval_interval == 0 || epoch == training_config.epochs - 1 {
+            evaluate_top5(&weights, eval_examples, grid_size, nca_steps, vocab_size)
+        } else {
+            epoch_accuracies.last().copied().unwrap_or(0.0)
+        };
+
+        epoch_losses.push(epoch_loss);
+        epoch_accuracies.push(accuracy);
+
+        if accuracy > best_accuracy {
+            best_accuracy = accuracy;
+            best_weights = weights.clone();
+            best_epoch = Some(epoch);
+        }
+
+        let elapsed = epoch_start.elapsed();
+        eprintln!(
+            "  Epoch {}/{}: loss={:.4}, top-5={:.2}% (best={:.2}%, random={:.4}%) [{:.1}s]",
+            epoch + 1, training_config.epochs, epoch_loss,
+            accuracy * 100.0, best_accuracy * 100.0,
+            random_baseline * 100.0, elapsed.as_secs_f64()
+        );
+
+        if training_config.checkpoint_interval > 0
+            && (epoch + 1) % training_config.checkpoint_interval == 0
+        {
+            let cp_path = checkpoint_dir.join(format!("text_epoch_{:04}.bin", epoch + 1));
+            weights.save(&cp_path)?;
+            eprintln!("   💾 Checkpoint saved: {}", cp_path.display());
+        }
+    }
+
+    Ok(WeightTrainingOutcome {
+        best_weights,
+        final_weights: weights,
+        best_accuracy,
+        best_epoch,
+        epoch_losses,
+        epoch_accuracies,
+    })
+}
+
+/// Loss and gradients for one (context, target) example, exactly as the training loops
+/// compute them: context encoded into channels 0–2, `nca_steps` NCA steps, the activation
+/// channel at each token's cell taken as its logit, softmax cross-entropy over the vocab.
+fn example_gradients(
+    weights: &NcaWeights,
+    ctx: &[usize],
+    target: usize,
+    grid_size: usize,
+    nca_steps: usize,
+    vocab_size: usize,
+) -> (f64, NcaGradients) {
+    let mut grid = vec![vec![[0.0f64; NCA_CHANNELS]; grid_size]; grid_size];
+
+    for (pos, &tid) in ctx.iter().enumerate() {
+        let (r, c) = token_to_coord(tid, grid_size);
+        let recency = if ctx.len() > 1 {
+            1.0 - (ctx.len() - 1 - pos) as f64 / ctx.len() as f64 * 0.5
+        } else {
+            1.0
+        };
+        grid[r][c][ACTIVATION_CH] = (grid[r][c][ACTIVATION_CH] + recency).min(5.0);
+        grid[r][c][1] = if ctx.len() > 1 { pos as f64 / (ctx.len() - 1) as f64 } else { 0.5 };
+        grid[r][c][2] = recency;
+    }
+
+    let traces = forward_with_trace(weights, &mut grid, grid_size, nca_steps);
+
+    let mut activations = vec![0.0; vocab_size];
+    for (tid, act) in activations.iter_mut().enumerate() {
+        let (r, c) = token_to_coord(tid, grid_size);
+        *act = grid[r][c][ACTIVATION_CH];
+    }
+
+    let (loss, d_activations) = cross_entropy_loss(&activations, target);
+
+    let mut d_grid = vec![vec![[0.0; NCA_CHANNELS]; grid_size]; grid_size];
+    for (tid, &d_act) in d_activations.iter().enumerate() {
+        let (r, c) = token_to_coord(tid, grid_size);
+        d_grid[r][c][ACTIVATION_CH] += d_act;
+    }
+
+    let grads = backward_through_steps(weights, &traces, d_grid, grid_size);
+    (loss, grads)
+}
+
+/// Research evaluation hook: training loss and gradient for one example, the gradient
+/// flattened in [`NcaWeights::to_vec`] order. Same computation as the training loops.
+pub fn example_loss_and_grad(
+    weights: &NcaWeights,
+    ctx: &[usize],
+    target: usize,
+    grid_size: usize,
+    nca_steps: usize,
+    vocab_size: usize,
+) -> (f64, Vec<f64>) {
+    let (loss, grads) = example_gradients(weights, ctx, target, grid_size, nca_steps, vocab_size);
+    (loss, grads.to_vec())
+}
+
+/// Research evaluation hook: the top-5 metric the training loops report and select on
+/// (`evaluate_top5`). Note what it measures: only token ids below `grid_size²` are ranked,
+/// and the context is encoded into the activation channel only (training also sets the
+/// position and recency channels).
+pub fn eval_top5_published(
+    weights: &NcaWeights,
+    examples: &[(Vec<usize>, usize)],
+    grid_size: usize,
+    nca_steps: usize,
+    vocab_size: usize,
+) -> f64 {
+    evaluate_top5(weights, examples, grid_size, nca_steps, vocab_size)
 }
 
 // ── Training Statistics ────────────────────────────────────────────────────

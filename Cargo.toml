@@ -329,6 +329,11 @@ path = "src/bin/sage_rebuild_brain.rs"
 required-features = ["research"]
 
 [[bin]]
+name = "sage-research-nca-eval"
+path = "src/bin/sage_research_nca_eval.rs"
+required-features = ["research"]
+
+[[bin]]
 name = "sage-reservoir"
 path = "src/bin/sage_reservoir.rs"
 required-features = ["research"]
