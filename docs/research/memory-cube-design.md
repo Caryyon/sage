@@ -1826,3 +1826,103 @@ vision ×2, clarity ×1):
 
 Both expected the map to add nothing to recall, and both asked that this be reported
 plainly. That prediction is P10.
+
+---
+
+## 17. Amendments (dated)
+
+§12.3 asks for every amendment to be appended here, dated, and committed before the evaluation
+it affects. The S0 note (`eval/research/results/cube-S0.md`) lists them.
+
+### A1 (2026-11-30, before any S0 number): how the S0 oracle reads the open points
+
+Committed with `src/bin/sage_cube_oracle.rs` and `eval/research/cube_s0.py`, before their first
+run. These are readings of points the text above leaves open, not changes to a registered item.
+None was chosen after seeing an S0 number.
+
+**Extractor (§5.1).**
+
+1. Sentences come from `chunk::split_sentences`. A word is sentence-initial when it is the
+   first token of its sentence that contains a letter, so a list marker is skipped
+   ("- Bettina: lamb…" makes "Bettina" sentence-initial).
+2. Titles and headings are Title Case, so every word in them is treated like a
+   sentence-initial word: it is a Name only by the case-ratio rule. The case statistics count
+   capitalised words in body text only, and lower-case words anywhere (body, title, headings).
+3. A word whose case ratio is undefined (it never occurs capitalised mid-sentence or in lower
+   case) counts as a Name and as name-like (the "Teo" rule).
+4. A Phrase is a run of Names separated only by whitespace inside one sentence or header, with
+   `of the de van von da del` and `&` allowed between Names. Punctuation, a possessive `'s`, a
+   list-STOP word or any other word ends a run. A leading "The" is stripped before counting.
+   Runs of more than 5 Names make no Phrase; their Names stay standalone.
+5. A Name inside a Phrase is a component occurrence. Rule 1 (`postings(c)`) for a Name holds
+   only its standalone occurrences, so the two Marias can't bridge through rule 1 either.
+   df counts every occurrence.
+6. An AMBIGUOUS Name is never a bridge concept (any rule), and rule 2 skips it.
+7. Kinds: Identifier = letters and digits in one token, or digits with ≥ 2 dots (dotted quads,
+   x.y.z versions); decimals, times and dates are not concepts. Number = all digits, ≥ 3 of
+   them, not 1900–2100. Acronym = ≥ 2 letters, all upper case; Roman numerals are STOP. A token
+   that mixes letters with `.` `:` `/` `_` ("e.g", "and/or") is not a concept.
+8. Normalisation is lower-casing and whitespace collapsing; NFKC is left to S1. Checked: NFKC
+   is the identity on both dev splits; in the 20 books only "½", "ϰ", "ſ" and "…" change, none
+   of them in a capitalised word.
+9. A concept's kind is its most frequent kind, its display form its most frequent surface.
+10. The STOP list also covers 3-letter weekday and month abbreviations, "Gutenberg-tm" and
+    "eBook(s)". The sdf threshold is max(50, ⌈2% of sources⌉).
+
+**Recall (§6.2–§6.5), as the oracle computes it.**
+
+11. `bridge_concepts(s)`: the concepts with a standalone occurrence in s (text, title or
+    headings) that are not STOP, HUB, GENERIC or AMBIGUOUS, Numbers only with df ≤ 8, and none
+    of whose `lexical::for_each_term` terms is a query term; the best 12 by IDF (lowest df;
+    ties by normalised form). IDF is the BM25 formula ln(1 + (N − df + 0.5)/(df + 0.5)) over
+    chunks.
+12. A candidate reached through several (seed, concept) records keeps the record with the
+    highest-IDF concept (ties: the first seed by rank). Its bridge sentence and its
+    F-idf-residual use that concept.
+13. The cap of 2 per (concept, candidate source) can't change a top 2 chosen by the same
+    scorer, so the oracle doesn't apply it. The 2,400-touch budget is applied and counted.
+14. Judge inputs: "tokens" are `chunk::estimate_tokens` (SAGE's estimate, not the reranker's
+    WordPiece count). The bridge sentence is cut at a word end to ≤ 48, the passage
+    `embed_text_for(b)` to ≤ 160. The question itself is not cut.
+15. In `slot()`, "h shares a bridge concept with s" means h is in `match(c)` for some c in
+    `bridge_concepts(s)`.
+16. In trace mode every candidate of an association question is judged. The reranker scores
+    each pair in a run of its own, so a pair's score doesn't depend on which others are
+    judged. The latency of the real 2-pair call is measured separately (item 6).
+
+**S0 measurements and decision rules.**
+
+17. A "target" is any chunk containing the target span or one of its alternatives, with the
+    harness's normalisation; an "anchor" likewise.
+18. Oracle-positive (§12.5): the cube could act (plain confidence ≠ `none`, no topic intent),
+    `slot()` finds a hit, a target chunk is in the scorer's top 2, and its r_b is
+    ≥ max(−1.6, ℓ_d) and above the other top-2 candidate's r_b. The go/kill rule counts over
+    the 11 questions named in §1.4. The actionable set recomputed on the audited split
+    (item 1) is reported next to it, not instead of it.
+19. Prefilter choice: the most targets in the top 2 on the 11. Ties go to (a) more
+    oracle-positives on the 11, then (b) more targets in the top 2 over all 26, then (c) the
+    simpler scorer, in the order F-dense, F-residual, F-idf-residual.
+20. Cheap judge: b* is the candidate with the higher F-residual in the frozen prefilter's top
+    2; z = (F-residual(b*) − mean) / population SD over the question's candidates (z = 0 with
+    one candidate); insert iff z ≥ z_min and F-residual(b*) ≥ c_min. The grid is z_min ∈ {off,
+    0, 0.5, 1, 1.5, 2} × c_min ∈ {off, 0.3, 0.4, 0.5, 0.6}. The choice maximises targets minus
+    non-targets accepted over every research-dev question where the cheap judge would be asked
+    (a fire on a non-association question counts as a non-target); ties go to the higher
+    thresholds.
+21. Cue list: kept as written unless a correcting source in research dev carries no listed
+    cue. No cue is removed in S0: a false cue matters only after a one-slot frame conflict,
+    which S3 measures.
+22. Map G0 (item 7): 3D lattice L = clamp(round(∛(N/6)), 4, 16) (14 at 17k), 2D SOM with the
+    same unit count (52²), 12 epochs, PCA-3 placement, uniform random placement, and hash
+    placement emulating v0.6 (FNV-1a of the 384 sign bits into a 256³ grid). G0(a) uses
+    "kNN@10 kept": the share of a chunk's 10 exact cosine neighbours among its 10 nearest map
+    positions, the pilot's metric that the 0.25 bar refers to. Also reported: the share within
+    the 50 nearest positions, and for the SOMs within the BMU and its lattice neighbours.
+    Preservation is measured against the original embeddings' neighbours for both γ. G0(b)
+    uses entity-bridge pairs from the extractor (chunks of different sources sharing an
+    eligible concept under rules 1–3) among the research-dev chunks, the pilot's population;
+    each control pair is a random chunk pair from the same two documents; "within the 50
+    nearest" is averaged over both directions. All cross-source pairs (sampled to 200,000) are
+    reported too.
+23. The sandboxes are `/tmp/sage-r2-*` (`/tmp/sage-r1-*` was the earlier run's prefix), with
+    the same `HOME = SAGE_HOME` and `.sage -> .` discipline.
