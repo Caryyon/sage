@@ -1,0 +1,39 @@
+GALENA: BATTERY REDESIGN, DESIGN REVIEW NOTES
+Date: 18 September 2026
+Present: Femi Adeyemi-Clarke (chair), Oona Haverkamp, Priya Venkataraman (remote),
+Yusuf Demirci, two engineers from the lab.
+
+Background
+Femi Adeyemi-Clarke leads Galena, the redesign of the battery pack used across the
+field products. The current pack was designed for the soil probe and then stretched to
+fit the river radar and the classroom sensor. It works, but it is the most common
+reason for a site visit, and it performs badly in the cold.
+
+Decisions
+1. For the Galena redesign we are sticking with Pemberton Cells, who supplied the
+   original packs. Switching supplier would add a full qualification cycle, about five
+   months, and the problems we see are in our pack design rather than in their cells.
+2. The new pack keeps the same connector so that old and new are interchangeable in
+   the field.
+3. A thermistor goes inside the pack, read by the power-management library, so the
+   device can refuse to charge below 0 °C.
+4. Two capacities: 19 Wh for probes and classroom sensors, 38 Wh for the radar.
+
+Test results so far
+- Cold soak at −20 °C for 72 hours: old pack lost 41% of usable capacity, prototype
+  lost 18%.
+- Vibration test (lorry traffic profile, as on road bridges): no failures in 200 hours.
+- Drop test from 1.2 m onto concrete: one cracked cell holder in ten drops; the holder
+  is being thickened.
+
+Open questions
+- Whether the radar needs a heater pad for the coldest sites. Oona thinks yes for the
+  north shore; Femi wants one more winter of data first.
+- Recycling: the take-back scheme needs a partner. Yusuf will ask the waste contractor.
+
+Actions
+- Femi: thicker cell holder, re-run drop test (by 9 October).
+- Yusuf: quality plan for incoming pack inspection (by 16 October).
+- Priya: charge-inhibit logic in the power-management library (November release).
+
+Next review: 30 October 2026, same room.
