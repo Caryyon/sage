@@ -136,14 +136,25 @@ fn gutenberg_marker(line: &str, which: &str) -> bool {
     u.starts_with(&format!("{which} OF")) && u.contains("PROJECT GUTENBERG")
 }
 
+/// A START marker further into the file than this is a quotation, not a book's header.
+const MAX_GUTENBERG_HEADER_LINES: usize = 500;
+
 fn detect_gutenberg(lines: &[&str]) -> Option<Gutenberg> {
-    let start = lines.iter().position(|l| gutenberg_marker(l, "START"))?;
-    let end = lines[start + 1..]
-        .iter()
-        .position(|l| gutenberg_marker(l, "END"))
-        .map(|i| i + start + 1)
-        .unwrap_or(lines.len());
+    let start = lines.iter().take(MAX_GUTENBERG_HEADER_LINES).position(|l| gutenberg_marker(l, "START"))?;
+    let end_marker = lines[start + 1..].iter().position(|l| gutenberg_marker(l, "END")).map(|i| i + start + 1);
+    let end = end_marker.unwrap_or(lines.len());
     let header = &lines[..start];
+    // Only a real Project Gutenberg file loses what precedes the marker: one that has nothing
+    // before it, a Gutenberg header (a "Project Gutenberg" line or a Title: field), or a
+    // matching END marker. A note that quotes the marker keeps all its text.
+    let nothing_lost = header.iter().all(|l| l.trim().is_empty());
+    let gutenberg_header = header.iter().filter(|l| !l.trim().is_empty()).take(30).any(|l| {
+        let u = l.to_uppercase();
+        u.contains("PROJECT GUTENBERG") || u.trim_start().starts_with("TITLE:")
+    });
+    if !(nothing_lost || gutenberg_header || end_marker.is_some()) {
+        return None;
+    }
     let mut title = header_field(header, "Title");
     let mut author = header_field(header, "Author");
 
@@ -825,32 +836,33 @@ fn demote_pass(items: &mut [Item], gutenberg: bool) {
 }
 
 fn absorb_chapter_titles(items: &mut Vec<Item>) {
-    let mut i = 0;
-    while i + 1 < items.len() {
-        let absorb = match (&items[i], &items[i + 1]) {
-            (
-                Item::Heading {
+    // One pass into a new Vec (removing in place shifted the tail for every chapter:
+    // quadratic in the number of chapters).
+    let mut out: Vec<Item> = Vec::with_capacity(items.len());
+    let mut just_absorbed = false;
+    for item in std::mem::take(items) {
+        if !just_absorbed {
+            if let (
+                Some(Item::Heading {
                     style,
                     single_line: true,
+                    text,
                     ..
-                },
+                }),
                 Item::Body(lines),
-            ) => {
-                style.family == Family::Chapter
-                    && lines.len() == 1
-                    && is_chapter_title_line(&lines[0])
-            }
-            _ => false,
-        };
-        if absorb {
-            if let Item::Body(lines) = items.remove(i + 1) {
-                if let Item::Heading { text, .. } = &mut items[i] {
+            ) = (out.last_mut(), &item)
+            {
+                if style.family == Family::Chapter && lines.len() == 1 && is_chapter_title_line(&lines[0]) {
                     *text = join_heading(text, &lines[0]);
+                    just_absorbed = true;
+                    continue;
                 }
             }
         }
-        i += 1;
+        just_absorbed = false;
+        out.push(item);
     }
+    *items = out;
 }
 
 /// Heading levels: styles ordered by the first appearance of their family, then by depth.
@@ -1134,5 +1146,44 @@ CHAPTER 2. The Carpet-Bag.\n\nI stuffed a shirt or two into my old carpet-bag, t
 
         let text = "*** START OF THE PROJECT GUTENBERG EBOOK TINY TALES ***\n\nOnce.\n";
         assert_eq!(parse(text).title.as_deref(), Some("Tiny Tales"));
+    }
+
+    #[test]
+    fn a_note_quoting_the_start_marker_keeps_its_text_and_title() {
+        let text = "Parsing notes for the ebook importer\n\nWe download books from the archive and strip the licence.\n\nThe start of the text is marked like this:\n\n*** START OF THE PROJECT GUTENBERG EBOOK MOBY DICK ***\n\nEverything after that line is the book itself.\n";
+        let p = parse(text);
+        assert_eq!(p.title.as_deref(), Some("Parsing notes for the ebook importer"));
+        let all: String = p.sections.iter().map(|s| s.text.clone()).collect::<Vec<_>>().join("\n\n");
+        assert!(all.contains("We download books from the archive") && all.contains("Everything after that line"), "{all}");
+    }
+
+    fn roman(mut n: usize) -> String {
+        let mut out = String::new();
+        for (v, r) in [(10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")] {
+            while n >= v {
+                out.push_str(r);
+                n -= v;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn many_chapters_with_title_lines_parse_in_linear_time() {
+        let chapters: String = (1..=80_000)
+            .map(|i| {
+                format!(
+                    "CHAPTER {}\n\nThe Long Night\n\nIt was dark in chapter {i}. The wind howled across the moor, and nobody in the\nhouse slept until the grey morning finally came over the hills.\n\n",
+                    roman(i % 40 + 1)
+                )
+            })
+            .collect();
+        let start = std::time::Instant::now();
+        let p = parse(&chapters);
+        // Debug build: the quadratic version took minutes here.
+        assert!(start.elapsed() < std::time::Duration::from_secs(30), "{:?}", start.elapsed());
+        let headings: Vec<&str> = p.sections.iter().filter_map(|s| s.heading_path.last().map(String::as_str)).collect();
+        assert!(headings.contains(&"CHAPTER II: The Long Night"), "{:?}", &headings[..5.min(headings.len())]);
+        assert!(p.sections.iter().any(|s| s.text.contains("It was dark in chapter 80000.")));
     }
 }

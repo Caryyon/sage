@@ -3,10 +3,17 @@
 //! - UTF-8 (with or without BOM) is used as is.
 //! - UTF-16 with a BOM is decoded.
 //! - Files containing NUL bytes, or many other control bytes, are rejected as binary.
-//! - Invalid UTF-8 that contains no valid multi-byte UTF-8 sequence at all is treated as a
-//!   legacy 8-bit Western encoding and decoded as Windows-1252 (a superset of ISO-8859-1,
-//!   the usual encoding of older Project Gutenberg and Windows text files), which is lossless
-//!   for those files, unlike lossy UTF-8 decoding.
+//! - Invalid UTF-8 in an HTML file that declares its charset (`<meta charset="windows-1251">`,
+//!   or `http-equiv="Content-Type" content="text/html; charset=…"`) is decoded with that
+//!   encoding (any WHATWG label: Cyrillic, Greek, Central European, CJK, ...).
+//! - Other invalid UTF-8 that is mostly invalid sequences (more than twice as many as valid
+//!   multi-byte ones, so a stray `ß“` that happens to form valid UTF-8 doesn't count) is
+//!   treated as a legacy 8-bit Western encoding and decoded as Windows-1252 (a superset of
+//!   ISO-8859-1, the usual encoding of older Project Gutenberg and Windows text files), which
+//!   is lossless for those files, unlike lossy UTF-8 decoding. Unless it doesn't look Western:
+//!   more than 30% of its bytes are non-ASCII, or its non-ASCII bytes come in runs (Cyrillic,
+//!   Greek or Central European words are runs of high bytes; Western accents are isolated).
+//!   Then it is rejected: decoding it as Windows-1252 would store mojibake.
 //! - Otherwise invalid UTF-8 is decoded lossily (U+FFFD) when at most 1% of the characters
 //!   are affected, and rejected beyond that.
 //!
@@ -27,14 +34,65 @@ const MAX_CONTROL_FRACTION: f64 = 0.01;
 /// (French or Portuguese prose is under ~10%; Cyrillic or Greek 8-bit encodings are 50%+).
 const MAX_HIGH_BYTE_FRACTION: f64 = 0.30;
 
+/// Of the non-ASCII bytes of a Western 8-bit text, at most this share may sit in runs of
+/// three or more (French "été" or German "Größe" have none; Russian "Новости" is one run of 7).
+const MAX_HIGH_RUN_FRACTION: f64 = 0.15;
+
 pub(crate) fn decode_text(bytes: &[u8]) -> Result<String, DecodeError> {
-    let text = decode_inner(bytes)?;
+    decode_text_declared(bytes, None)
+}
+
+/// [`decode_text`], with the encoding the file declares (an HTML `<meta charset>`), used when
+/// the bytes aren't valid UTF-8.
+pub(crate) fn decode_text_declared(bytes: &[u8], declared: Option<&'static encoding_rs::Encoding>) -> Result<String, DecodeError> {
+    let text = decode_inner(bytes, declared)?;
     Ok(normalize_newlines(&text))
 }
 
-fn decode_inner(bytes: &[u8]) -> Result<String, DecodeError> {
+/// The charset an HTML file declares in a `<meta>` tag within its first 4 KiB, unless it is
+/// UTF-8 or UTF-16 (which a `<meta>` can't declare; BOMs handle those).
+pub(crate) fn html_declared_charset(bytes: &[u8]) -> Option<&'static encoding_rs::Encoding> {
+    let head = &bytes[..bytes.len().min(4096)];
+    let lower: Vec<u8> = head.iter().map(u8::to_ascii_lowercase).collect();
+    let mut from = 0;
+    while let Some(i) = find(&lower[from..], b"<meta") {
+        let start = from + i;
+        let end = find(&lower[start..], b">").map_or(lower.len(), |e| start + e);
+        let tag = &lower[start..end];
+        if let Some(c) = find(tag, b"charset") {
+            let mut rest = &tag[c + b"charset".len()..];
+            rest = trim_ascii_start(rest);
+            if let Some(r) = rest.strip_prefix(b"=") {
+                let r = trim_ascii_start(r);
+                let r = r.strip_prefix(b"\"").or_else(|| r.strip_prefix(b"'")).unwrap_or(r);
+                let label: Vec<u8> = r
+                    .iter()
+                    .copied()
+                    .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b':' | b'.'))
+                    .collect();
+                if let Some(enc) = encoding_rs::Encoding::for_label(&label) {
+                    let unicode = enc == encoding_rs::UTF_8 || enc == encoding_rs::UTF_16LE || enc == encoding_rs::UTF_16BE;
+                    return (!unicode).then_some(enc);
+                }
+            }
+        }
+        from = end.max(start + 1);
+    }
+    None
+}
+
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+fn trim_ascii_start(b: &[u8]) -> &[u8] {
+    let n = b.iter().take_while(|c| c.is_ascii_whitespace()).count();
+    &b[n..]
+}
+
+fn decode_inner(bytes: &[u8], declared: Option<&'static encoding_rs::Encoding>) -> Result<String, DecodeError> {
     if let Some(rest) = bytes.strip_prefix(b"\xEF\xBB\xBF") {
-        return decode_inner(rest);
+        return decode_inner(rest, None);
     }
     if let Some(rest) = bytes.strip_prefix(b"\xFF\xFE") {
         return decode_utf16(rest, u16::from_le_bytes);
@@ -55,7 +113,13 @@ fn decode_inner(bytes: &[u8]) -> Result<String, DecodeError> {
         )));
     }
     if let Ok(s) = std::str::from_utf8(bytes) {
+        // Valid UTF-8 wins over a declaration: a page saved again as UTF-8 often keeps its old
+        // <meta charset>.
         return Ok(s.to_string());
+    }
+    if let Some(enc) = declared {
+        let (text, _, _) = enc.decode(bytes);
+        return Ok(text.into_owned());
     }
 
     // Invalid UTF-8. Count what kind of non-ASCII content there is.
@@ -74,24 +138,55 @@ fn decode_inner(bytes: &[u8]) -> Result<String, DecodeError> {
             chars += 1;
         }
     }
-    if valid_multibyte == 0 {
-        let high = bytes.iter().filter(|&&b| b >= 0x80).count();
-        if high as f64 > bytes.len() as f64 * MAX_HIGH_BYTE_FRACTION {
-            return Err(DecodeError::Encoding(format!(
-                "not UTF-8, and {high} of {} bytes are non-ASCII, so it isn't a Western 8-bit encoding either; \
-                 convert it to UTF-8 and try again",
-                bytes.len()
-            )));
+    // A Windows-1252 file has many invalid sequences and, by accident, few valid ones ("ß“" is
+    // DF 93, valid UTF-8 for U+07D3); a UTF-8 file with a stray bad byte has the opposite mix.
+    let looks_8bit = invalid_sequences > 2 * valid_multibyte;
+    let lossy_ok = invalid_sequences as f64 <= chars.max(1) as f64 * MAX_LOSSY_FRACTION;
+    if looks_8bit || !lossy_ok {
+        match western_8bit(bytes) {
+            Ok(text) => return Ok(text),
+            Err(e) if looks_8bit => return Err(e),
+            Err(_) => {}
         }
-        return Ok(bytes.iter().map(|&b| windows_1252(b)).collect());
     }
-    if invalid_sequences as f64 <= chars.max(1) as f64 * MAX_LOSSY_FRACTION {
+    if lossy_ok {
         return Ok(String::from_utf8_lossy(bytes).into_owned());
     }
     Err(DecodeError::Encoding(format!(
         "not valid UTF-8 ({invalid_sequences} invalid byte sequences in {chars} characters); \
          convert it to UTF-8 and try again"
     )))
+}
+
+/// Decode as Windows-1252 if the bytes plausibly are Western-European 8-bit text.
+fn western_8bit(bytes: &[u8]) -> Result<String, DecodeError> {
+    let high = bytes.iter().filter(|&&b| b >= 0x80).count();
+    let not_western = |why: String| {
+        DecodeError::Encoding(format!(
+            "not UTF-8, and {why}, so it doesn't look like a Western 8-bit encoding either (Cyrillic, \
+             Greek or Central European text?); convert it to UTF-8 and try again"
+        ))
+    };
+    // (Shares mean little in a handful of bytes.)
+    if bytes.len() >= 64 && high as f64 > bytes.len() as f64 * MAX_HIGH_BYTE_FRACTION {
+        return Err(not_western(format!("{high} of {} bytes are non-ASCII", bytes.len())));
+    }
+    let mut in_runs = 0usize;
+    let mut run = 0usize;
+    for &b in bytes.iter().chain(std::iter::once(&b' ')) {
+        if b >= 0x80 {
+            run += 1;
+        } else {
+            if run >= 3 {
+                in_runs += run;
+            }
+            run = 0;
+        }
+    }
+    if high >= 20 && in_runs as f64 > high as f64 * MAX_HIGH_RUN_FRACTION {
+        return Err(not_western(format!("{in_runs} of its {high} non-ASCII bytes come in runs, as in non-Latin words")));
+    }
+    Ok(bytes.iter().map(|&b| windows_1252(b)).collect())
 }
 
 fn decode_utf16(bytes: &[u8], f: fn([u8; 2]) -> u16) -> Result<String, DecodeError> {
@@ -207,6 +302,55 @@ mod tests {
             .map(|i| if i % 2 == 0 { 0xE0 } else { b' ' })
             .collect();
         assert!(matches!(decode_text(&bytes), Err(DecodeError::Encoding(_))));
+    }
+
+    #[test]
+    fn an_accidental_valid_utf8_pair_doesnt_stop_windows_1252_decoding() {
+        // DF 93 ("ß“") and C9 A0 ("É" + no-break space) happen to be valid UTF-8.
+        assert_eq!(decode_text(b"Spa\xDF\x93 und M\xFCller").unwrap(), "Spaß“ und Müller");
+        assert_eq!(decode_text(b"\xC9T\xC9\xA0caf\xE9").unwrap(), "ÉTÉ\u{A0}café");
+        let mut german = Vec::new();
+        for _ in 0..100 {
+            german.extend_from_slice(b"Herr M\xFCller sagte: \x84Das hat richtig Spa\xDF\x93. ");
+        }
+        let s = decode_text(&german).unwrap();
+        assert!(s.contains("Herr Müller sagte: „Das hat richtig Spaß“."), "{}", &s[..80]);
+        // Mostly ASCII with one Windows-1252 line: no U+FFFD either.
+        let mut mostly = "plain ascii text here. ".repeat(200).into_bytes();
+        mostly.extend_from_slice(b"Herr M\xFCller sagte: \x84Das hat richtig Spa\xDF\x93. Caf\xE9.");
+        let s = decode_text(&mostly).unwrap();
+        assert!(s.ends_with("Herr Müller sagte: „Das hat richtig Spaß“. Café."), "{}", &s[s.len() - 60..]);
+    }
+
+    #[test]
+    fn non_western_8bit_text_is_rejected_not_turned_into_mojibake() {
+        // Greek ISO-8859-7 README with code blocks: few high bytes overall, but in runs.
+        let mut greek = b"# \xCF\xE4\xE7\xE3\xFC\xF2 \xE5\xE3\xEA\xE1\xF4\xDC\xF3\xF4\xE1\xF3\xE7\xF2\n\n".to_vec();
+        greek.extend("```bash\ncargo build --release\nsudo make install PREFIX=/usr/local\n```\n".repeat(20).as_bytes());
+        greek.extend(b"\xD4\xF1\xDD\xEE\xF4\xE5 \xF4\xEF \xF3\xE5\xEd\xDC\xF1\xE9\xEF.\n");
+        match decode_text(&greek) {
+            Err(DecodeError::Encoding(m)) => assert!(m.contains("Western"), "{m}"),
+            other => panic!("expected an encoding error, got {other:?}"),
+        }
+        // Polish Windows-1250 prose.
+        let polish = b"Za\xBF\xF3\xB3\xE6 g\xEA\x9Cl\xB9 ja\x9F\xF1. \xA3\xF3d\x9F to miasto. ".repeat(10);
+        assert!(matches!(decode_text(&polish), Err(DecodeError::Encoding(_))));
+    }
+
+    #[test]
+    fn html_meta_charset_decodes_legacy_encodings() {
+        let html = b"<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=windows-1251\">\
+<title>\xCD\xEE\xE2\xEE\xF1\xF2\xE8 \xF0\xE5\xE3\xE8\xEE\xED\xE0</title></head><body><script>var x=1;</script></body></html>";
+        let enc = html_declared_charset(html);
+        assert_eq!(enc, Some(encoding_rs::WINDOWS_1251));
+        assert!(decode_text_declared(html, enc).unwrap().contains("Новости региона"));
+        let greek = b"<html><head><meta charset='iso-8859-7'></head><body>\xC5\xE3\xEA\xE1\xF4\xDC\xF3\xF4\xE1\xF3\xE7</body></html>";
+        assert!(decode_text_declared(greek, html_declared_charset(greek)).unwrap().contains("Εγκατάσταση"));
+        // A page saved again as UTF-8 keeps its old meta: valid UTF-8 wins.
+        let resaved = "<meta charset=\"windows-1251\"><p>Новости</p>".as_bytes();
+        assert_eq!(decode_text_declared(resaved, html_declared_charset(resaved)).unwrap(), "<meta charset=\"windows-1251\"><p>Новости</p>");
+        assert_eq!(html_declared_charset(b"<meta charset=utf-8>"), None);
+        assert_eq!(html_declared_charset(b"<p>no meta</p>"), None);
     }
 
     #[test]

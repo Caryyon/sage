@@ -266,7 +266,8 @@ fn parse_bytes(bytes: &[u8], format: &str) -> Result<util::Parsed, ParseFailure>
             pdf::PdfError::NoText(r) => ParseFailure::NoText(r),
         });
     }
-    let text = decode::decode_text(bytes).map_err(|e| match e {
+    let declared = if format == "html" { decode::html_declared_charset(bytes) } else { None };
+    let text = decode::decode_text_declared(bytes, declared).map_err(|e| match e {
         decode::DecodeError::Binary(r) => ParseFailure::Binary(r),
         decode::DecodeError::Encoding(r) => ParseFailure::Encoding(r),
     })?;

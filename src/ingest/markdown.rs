@@ -83,19 +83,22 @@ fn split_front_matter(text: &str) -> (Option<String>, &str) {
         }
         inner.push(t);
     }
-    // Must close, and look like key/value metadata (not a horizontal rule followed by prose).
-    let looks_like_metadata = inner.iter().any(|l| {
-        let l = l.trim_start();
-        let key_end = if toml { l.find('=') } else { l.find(':') };
-        key_end.is_some_and(|i| {
-            let key = l[..i].trim();
-            !key.is_empty()
-                && key
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || "_- ".contains(c))
-        })
+    // Must close, start right after the fence (like pulldown-cmark's metadata blocks), and be
+    // metadata line by line: a horizontal rule, prose with a "Warning: ..." line and another
+    // rule is not front matter, and swallowing it would drop that prose.
+    let starts_at_once = inner.first().is_some_and(|l| !l.trim().is_empty());
+    let has_key = inner.iter().any(|l| metadata_key(l, toml).is_some());
+    let all_metadata = inner.iter().all(|l| {
+        let t = l.trim();
+        t.is_empty()
+            || t.starts_with('#')
+            || l.starts_with([' ', '\t'])
+            || metadata_key(l, toml).is_some()
+            || (!toml && t.starts_with("- "))
+            || (toml && t.starts_with('[') && t.ends_with(']'))
+            || (toml && matches!(t.chars().next(), Some('"' | '\'' | ']' | '}')))
     });
-    if !closed || !looks_like_metadata {
+    if !closed || !starts_at_once || !has_key || !all_metadata {
         return (None, text);
     }
     let title = if toml {
@@ -104,6 +107,20 @@ fn split_front_matter(text: &str) -> (Option<String>, &str) {
         yaml_title(&inner)
     };
     (title, &text[consumed..])
+}
+
+/// The key of a front-matter line: YAML `key:` / `key: value` (key without spaces, or
+/// quoted), TOML `key = value`.
+fn metadata_key(line: &str, toml: bool) -> Option<&str> {
+    let l = line.trim_start();
+    let (key, rest) = if toml { l.split_once('=')? } else { l.split_once(':')? };
+    if !toml && !(rest.is_empty() || rest.starts_with([' ', '\t'])) {
+        return None; // "http://..." or "12:30"
+    }
+    let key = key.trim_end();
+    let quoted = key.len() >= 2 && ((key.starts_with('"') && key.ends_with('"')) || (key.starts_with('\'') && key.ends_with('\'')));
+    let bare = !key.is_empty() && key.chars().all(|c| c.is_alphanumeric() || "_-.".contains(c));
+    (quoted || bare).then_some(key)
 }
 
 fn unquote(v: &str) -> String {
@@ -496,6 +513,24 @@ mod tests {
         let p = parse("---\n\nJust prose after a rule.\n");
         assert_eq!(p.title, None);
         assert_eq!(p.sections[0].text, "Just prose after a rule.");
+    }
+
+    #[test]
+    fn a_rule_then_prose_with_colons_then_a_rule_is_not_front_matter() {
+        let p = parse("---\n\nWarning: this runbook is for the legacy cluster only.\n\nRestart order: api, worker, scheduler.\n\nThe primary database is db-07.\n\n---\n\nSee also the new runbook.\n");
+        assert_eq!(p.title, None);
+        let t: String = p.sections.iter().map(|s| s.text.clone()).collect::<Vec<_>>().join("\n\n");
+        for keep in ["legacy cluster", "Restart order", "db-07", "See also"] {
+            assert!(t.contains(keep), "{keep:?} lost: {t:?}");
+        }
+        // (Markdown reads "text\n---" as a setext heading; the text is kept either way.)
+        let p = parse("---\nNote that: x\nmore prose\n---\nBody\n");
+        assert_eq!(p.title, None);
+        assert!(p.sections.iter().any(|s| s.text.contains("more prose") || s.heading_path.iter().any(|h| h.contains("more prose"))), "{:?}", p.sections);
+        // Real front matter with lists, comments and nested values still works.
+        let p = parse("---\ntitle: Notes\n# a comment\ntags:\n  - a\n  - b\nauthor:\n  name: Ann\n---\nBody.\n");
+        assert_eq!(p.title.as_deref(), Some("Notes"));
+        assert_eq!(p.sections[0].text, "Body.");
     }
 
     #[test]
