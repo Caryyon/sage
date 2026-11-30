@@ -166,16 +166,21 @@ against the dev pairs, without instrumenting the code, the 10 corrections fail i
   ones. c01's new sentence ("From firmware 3.2 onwards the Obsidian admin console is served on
   port 7643, so that it no longer clashes with the customer VPN appliances some schools and water
   companies run") shares admin, console, port, vpn with "The admin console listens on port 7443
-  and is reachable only from the management VPN" out of about 17 frame terms: J ≈ 0.25. c08
+  and is reachable only from the management VPN" out of 21 frame terms in the union (17 in the
+  new sentence, 8 in the stale one): J ≈ 0.19. c08
   ("Dashboards now refresh every 5 minutes, after the move to the new time-series cluster" against
   "The dashboard refreshes every 15 minutes") has at most 2 shared frame terms.
 - **Values outside the registered types.** A bare number (c04 "it is now 7720" against "HQ front
   door code: 2580") and a weekday (c07 "Thursday" against "Tuesday") are not port, version, date,
-  time, money, duration, number-with-unit or number-word values.
+  time, money, duration, number-with-unit or number-word values, and weekdays are on the STOP list
+  (A1.10), so they are not Names either.
 - **A second differing slot.** c10 "The Feldspar list price is revised to £1,320 per unit" against
   "The list price is £1,450 per unit": "Feldspar" is a Name value in the new sentence only, so two
-  types differ (money and name) and A4.13's "exactly one differing slot" fails. c02 fails the same
-way ("Glenrannoch Lodge" only in the stale sentence, the duration "one week" only in the new one).
+  types differ (money and name) and A4.13's "exactly one differing slot" fails. (The code splits
+  "£1,320" at the thousands comma, so it reads the money value "£1" on both sides and "320 per" /
+  "450 per" as numbers with a unit; the two differing types are then number-with-unit and name,
+  with the same result.) c02 fails the same way ("Glenrannoch Lodge" only in the stale sentence,
+  the duration "one week" only in the new one).
 
 So the dev graduation test fails on the registered rule, not on a defect K14 covers. P14 and P15
 did not hold.
@@ -323,7 +328,7 @@ below_floor 21, none_eligible 27, gated 5, inserted **0**. CORR and BRIDGE+CORR:
 | capped per group, duplicate across groups, capped total | 5, 3, 0 | same | – | 0, 4, 0 | same | – |
 | **keys made** (phrase / name / acronym / identifier) | **374** (268 / 81 / 19 / 6) | 374 | 0 | **67** (27 / 17 / 17 / 6) | 67 | 0 |
 | `set_hash` | `94853f5b567f2159` | same | `d8ce428f63c0605a` | `c6c55eb33d59db79` | same | `d8ce428f63c0605a` |
-| corrections confirmed / suspect (online, dream) | 0 / 1 (0, 1) | 0 / 1 (1, 0) | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| corrections confirmed / suspect (online, dream) | 0 / 1 (0, 1) | 0 / 1 (1, 0; pinned 0, 1) | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
 | `cube.bin` | 618,269 B | 618,246 B | 504 B | 116,212 B | 116,212 B | 481 B |
 | `index_check.equal` | null | true | null | null | true | null |
 | embed share of the time | 4,387 of 4,410 ms | 5,416 of 5,449 ms | – | 1,459 of 1,487 ms | 1,915 of 1,935 ms | – |
@@ -422,7 +427,7 @@ gold key that passed the gate without verification. Its "after" latency (p50 303
 | P19 | gold key exists for 8–12 of R; among the 4 judged for 6–10; b* and passes the gate for 3–7 | **Partly**: 12 (held), 7 (held), 1 (didn't hold: b* for 6, past the gate only a24) |
 | P20 | at most 1 gain needs two slots | Held trivially (no gain; no two-slot insertion) |
 | P21 | K14 clean | **Held** |
-| P22 | research-dev dream: 200–1,500 keys in 5–60 s at load 30–60, `cube.bin` < 5 MB; v0.7 in the same ranges | **Held for research dev, not for v0.7**: 374 keys, 0.62 MB; 5.4–14.2 s at load 25–55 (BRIDGE+CORR r1 and the three determinism-test dreams), 3.2–4.4 s at lower load. v0.7: 67 keys in 1.5–1.9 s at load 39–57, below both ranges; 0.12 MB |
+| P22 | research-dev dream: 200–1,500 keys in 5–60 s at load 30–60, `cube.bin` < 5 MB; v0.7 in the same ranges | **Held for research dev, not for v0.7**: 374 keys, 0.62 MB; 5.4–14.5 s in five dreams at load 25–56 (BRIDGE+CORR r1, the three determinism-test dreams and the plain `--dream` control), 3.2–4.4 s in the other five (load 7–29). v0.7: 67 keys in 1.5–1.9 s at load 39–57, below both ranges; 0.12 MB |
 | P23 | BRIDGE p50 delta +25 to +90 ms (< +100 with ~70%); CORR +0 to +10 ms | **Mostly held**: BRIDGE +59, +46 (in range) and +16 pinned (below); all < +100. CORR +1, −6, −3 (zero within noise) |
 | P24 | BRIDGE+CORR within ±1 of each arm alone | **Held** (identical outcomes) |
 | P25 | the dream improves ≥ 4 association questions with 0 worsened (~30%) | **Didn't hold**: 0 improved, 0 worsened |
@@ -446,7 +451,7 @@ gold key that passed the gate without verification. Its "after" latency (p50 303
   summaries.
 - **What stands**, as infrastructure with evidence: extractor v2, the A3 dream (offline,
   deterministic across runs and sandboxes, idempotent, pointer-only, `knowledge.bin` untouched;
-  3–14 s at 178 chunks depending on load, 40 s at 17,455), and a `--cube` path that leaves plain
+  3–15 s at 178 chunks depending on load, 40 s at 17,455), and a `--cube` path that leaves plain
   output, confidence and every category untouched on both dev splits and at 17k chunks.
 
 What the data say about association, for whoever writes the next pre-registration: with the bridge
