@@ -1767,7 +1767,7 @@ mod tests;
 #[cfg(feature = "cube")]
 mod cube;
 #[cfg(feature = "cube")]
-pub use cube::{cube_ask_json, cube_search_json, Arm, CubeOptions, CubeRetrieval, DreamOptions, Gate, IndexReport};
+pub use cube::{cube_ask_json, cube_search_json, Arm, CubeOptions, CubeRetrieval, Detector, DreamOptions, Gate, IndexReport};
 
 #[cfg(test)]
 mod reranker_tests {

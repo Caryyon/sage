@@ -62,6 +62,12 @@ enum Commands {
     /// thing, and find corrections; offline, deterministic. --grid runs the v0.6 NCA-grid dream
     #[cfg(feature = "cube")]
     Dream(CubeDreamArgs),
+    /// Memory Cube (research build): read-only views of the cube files
+    #[cfg(feature = "cube")]
+    Cube {
+        #[command(subcommand)]
+        command: CubeCommands,
+    },
     /// v0.6, experimental: statistics about the NCA grid (brain.bin), not the knowledge store
     Insights,
     /// Print version information
@@ -157,6 +163,10 @@ enum Commands {
         #[cfg(feature = "cube")]
         #[arg(long)]
         cube: bool,
+        /// Memory Cube: the corrections detector, a3 (default) or a5 (detector v2)
+        #[cfg(feature = "cube")]
+        #[arg(long, value_enum, value_name = "DETECTOR", requires = "cube")]
+        cube_corr: Option<cube_cli::CubeCorrArg>,
     },
     /// List what SAGE has learned
     Sources {
@@ -235,6 +245,10 @@ enum Commands {
         #[cfg(feature = "cube")]
         #[arg(long)]
         cube: bool,
+        /// Memory Cube: the corrections detector, a3 (default) or a5 (detector v2)
+        #[cfg(feature = "cube")]
+        #[arg(long, value_enum, value_name = "DETECTOR", requires = "cube")]
+        cube_corr: Option<cube_cli::CubeCorrArg>,
     },
     /// Train the NCA-native language head on a corpus (research build only)
     // Hidden in default builds; running it there prints that the research feature is missing.
@@ -509,6 +523,8 @@ fn main() {
                 cube_cli::run_dream(&args);
             }
         }
+        #[cfg(feature = "cube")]
+        Some(Commands::Cube { command }) => cube_cli::run_cube(&command),
         Some(Commands::Insights) => {
             run_insights();
         }
@@ -648,10 +664,12 @@ fn main() {
             json,
             #[cfg(feature = "cube")]
             cube,
+            #[cfg(feature = "cube")]
+            cube_corr,
         }) => {
             #[cfg(feature = "cube")]
             if cube {
-                cube_cli::run_remember(&text, important, json);
+                cube_cli::run_remember(&text, important, json, cube_corr);
                 return;
             }
             run_remember(&text, important, json);
@@ -704,6 +722,8 @@ fn main() {
             chunk_size,
             #[cfg(feature = "cube")]
             cube,
+            #[cfg(feature = "cube")]
+            cube_corr,
         }) => {
             if fastembed {
                 eprintln!("note: --fastembed no longer applies: each knowledge store records its embedder (see `sage status`)");
@@ -713,7 +733,7 @@ fn main() {
             }
             #[cfg(feature = "cube")]
             if cube {
-                cube_cli::run_learn(&paths, recursive, embedder, important, json);
+                cube_cli::run_learn(&paths, recursive, embedder, important, json, cube_corr);
                 return;
             }
             run_learn(&paths, recursive, embedder, important, json);
@@ -4505,4 +4525,4 @@ mod tests {
 #[path = "sage_cube_cli.rs"]
 mod cube_cli;
 #[cfg(feature = "cube")]
-use cube_cli::{CubeDreamArgs, CubeFlags};
+use cube_cli::{CubeCommands, CubeDreamArgs, CubeFlags};

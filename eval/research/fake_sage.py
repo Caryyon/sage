@@ -4,9 +4,9 @@
 It is NOT a model of SAGE and its numbers mean nothing. It exists so the harness's
 --variant and --dream paths can be exercised before a research build exists:
 
-  learn <paths...> [--important] [--cube]
+  learn <paths...> [--important] [--cube [--cube-corr D]]
                                      paragraphs become chunks (re-learning a path replaces it)
-  remember <text> [--important] [--cube]
+  remember <text> [--important] [--cube [--cube-corr D]]
                                      a note chunk, source "note:<n>"
   search <q> --json -n K [--cube [--cube-arm A] [--cube-gate G] [--cube-trace]]
                                      keyword overlap ranking; --cube (or a prior dream) adds
@@ -17,7 +17,8 @@ It is NOT a model of SAGE and its numbers mean nothing. It exists so the harness
   ask <q> --json [-k N] [--no-record] [--no-llm] [--cube ...]
                                      extractive: the best sentence of the top hit, or abstain
   dream --json [--no-bridges] [--llm] [--bridge-verify V] [--llm-calls K] [--seed S]
-        [--budget-secs S]            marks the store as dreamed (not with --no-bridges) and
+        [--budget-secs S] [--cube-corr D]
+                                     marks the store as dreamed (not with --no-bridges) and
                                      reports a count
   status --json, --version
 
@@ -156,6 +157,7 @@ def main():
         imp = take_flag(argv, "--important")
         take_flag(argv, "--json")
         take_flag(argv, "--cube")
+        take_opt(argv, "--cube-corr")
         for p in argv:
             if p.startswith("-"):
                 die(f"unknown flag {p}")
@@ -172,6 +174,7 @@ def main():
         imp = take_flag(argv, "--important")
         take_flag(argv, "--json")
         take_flag(argv, "--cube")
+        take_opt(argv, "--cube-corr")
         if len(argv) != 1:
             die("remember takes one text")
         st["notes"] += 1
@@ -215,7 +218,7 @@ def main():
         take_flag(argv, "--json")
         no_bridges = take_flag(argv, "--no-bridges")
         take_flag(argv, "--llm")
-        for opt in ("--bridge-verify", "--llm-calls", "--seed", "--budget-secs"):
+        for opt in ("--bridge-verify", "--llm-calls", "--seed", "--budget-secs", "--cube-corr"):
             take_opt(argv, opt)
         if argv:
             die(f"unknown dream args {argv}")

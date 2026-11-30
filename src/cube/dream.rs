@@ -1,5 +1,7 @@
 //! The A3 dream (`sage dream`, §18.4): D0 lock, snapshot and binding; D1 fast-layer rebuild and
 //! check; DB bridges; D9 the store-wide supersession pass (concept route); D11 save and digest.
+//! With `--cube-corr a5`, D9 runs A5's detector v2 (§20.3, V4) and also embeds its sentence
+//! passages; bridge construction is unchanged.
 //!
 //! Offline (no network; an LLM only with `--llm`), deterministic (no randomness; keys embedded
 //! in fixed batches of 32 in key order) and idempotent (the bridge set is a function of the
@@ -17,8 +19,8 @@ use serde_json::{json, Value};
 
 use super::bridges::{self, BridgeMemory, Built, GroupRec, Key, KeyLex, Verdict};
 use super::concepts::{ConceptIndex, EXTRACTOR_VERSION};
-use super::correct::{self, Record, Status};
-use super::format::{self, Binding, CubeFile, CubeFileError, Tag, CUBE_FILE, CUBE_MAGIC, DREAMS_LOG};
+use super::correct::{self, Check, Detector, Record, Status};
+use super::format::{self, Binding, CubeFile, CubeFileError, Tag, CDET, CUBE_FILE, CUBE_MAGIC, DREAMS_LOG};
 use super::index::{self, IndexFile};
 use super::params_hash;
 use crate::embed::Embedder;
@@ -61,11 +63,21 @@ pub struct DreamOptions {
     pub llm_calls: usize,
     pub seed: Option<u64>,
     pub budget_secs: Option<f64>,
+    /// D9's corrections detector: v1 (A3) or v2 (`--cube-corr a5`).
+    pub detector: Detector,
 }
 
 impl Default for DreamOptions {
     fn default() -> Self {
-        DreamOptions { bridges: true, llm_verify: false, llm: false, llm_calls: 20, seed: None, budget_secs: None }
+        DreamOptions {
+            bridges: true,
+            llm_verify: false,
+            llm: false,
+            llm_calls: 20,
+            seed: None,
+            budget_secs: None,
+            detector: Detector::V1,
+        }
     }
 }
 
@@ -99,6 +111,10 @@ impl From<CubeFileError> for DreamError {
 /// `cube.bin`, decoded.
 pub struct Cube {
     pub header: CubeHeader,
+    /// The format version (1: A3's records; 2: detector-v2 records) and the detector of the dream
+    /// that wrote it (`CDET`, else v1).
+    pub version: u32,
+    pub detector: Detector,
     pub bridges: BridgeMemory,
     pub cont: Vec<Record>,
     pub seen: Vec<u64>,
@@ -128,8 +144,15 @@ pub fn load_cube(home: &Path, store: &KnowledgeStore) -> Result<Option<Cube>, Cu
     };
     let emb = format::bytes_to_f32s(&path, f.section(&BKEM).unwrap_or(empty))?;
     let cont: Vec<Record> = match f.section(&CONT) {
-        Some(b) => format::dec(&path, "CONT", b)?,
+        Some(b) => correct::decode_records(&path, "CONT", b, f.version)?,
         None => vec![],
+    };
+    let detector = match f.section(&CDET) {
+        Some(b) => {
+            let v: u32 = format::dec(&path, "CDET", b)?;
+            Detector::from_version(v).ok_or_else(|| CubeFileError::Corrupt { path: path.clone(), reason: format!("detector {v}") })?
+        }
+        None => Detector::V1,
     };
     let seen: Vec<u64> = match f.section(&SEEN) {
         Some(b) => format::dec(&path, "SEEN", b)?,
@@ -140,7 +163,16 @@ pub fn load_cube(home: &Path, store: &KnowledgeStore) -> Result<Option<Cube>, Cu
         return Err(CubeFileError::Corrupt { path, reason: "bridge sections disagree".into() });
     }
     let brdg_bytes = f.section(&BRDG).map(<[u8]>::to_vec).unwrap_or_default();
-    Ok(Some(Cube { header: f.header, bridges: BridgeMemory { keys, groups, emb, dim, lex }, cont, seen, brdg_bytes, bytes: f.bytes }))
+    Ok(Some(Cube {
+        header: f.header,
+        version: f.version,
+        detector,
+        bridges: BridgeMemory { keys, groups, emb, dim, lex },
+        cont,
+        seen,
+        brdg_bytes,
+        bytes: f.bytes,
+    }))
 }
 
 fn loadavg() -> Value {
@@ -308,24 +340,33 @@ pub fn dream(
     // D9: supersessions through the concept route; records already in SUPP are not repeated.
     let supp: Vec<Record> = idx_file.as_ref().map(|f| f.supp.clone()).unwrap_or_default();
     let known: HashSet<(u64, u64)> = supp.iter().map(|r| (r.old, r.new)).collect();
-    let cont = correct::dream_pass(store, &idx, &known);
+    let check = match opts.detector {
+        Detector::V1 => Check::V1,
+        Detector::V2 => Check::V2(embedder),
+    };
+    let (cont, sentences_embedded) =
+        correct::dream_pass(store, &idx, &known, check).map_err(|e| DreamError::Other(format!("could not embed D9's sentence passages: {e}")))?;
     tick("corrections", &mut lap, &mut timings);
     // D11: save.
     let brdg = format::enc(&keys);
     let set_hash = format::checksum(&brdg);
     let groups = built.groups;
-    let sections: Vec<(Tag, Vec<u8>)> = vec![
+    let version = correct::records_file_version(opts.detector, &cont);
+    let mut sections: Vec<(Tag, Vec<u8>)> = vec![
         (BRDG, brdg.clone()),
         (BKEM, format::f32s_to_bytes(&emb)),
         (BKLX, format::enc(&klex)),
         (BGRP, format::enc(&groups)),
-        (CONT, format::enc(&cont)),
+        (CONT, correct::encode_records(&cont, version)),
         (SEEN, format::enc(&seen_now)),
     ];
+    if version >= format::FORMAT_VERSION {
+        sections.push((CDET, format::enc(&opts.detector.version())));
+    }
     let now = now_secs();
     let dreams = prev.as_ref().map(|p| p.header.dreams).unwrap_or(0) + 1;
     let seed = opts.seed.unwrap_or(store.header().created_at);
-    let ph = params_hash(super::recall::Gate::Registered);
+    let ph = params_hash(super::recall::Gate::Registered, opts.detector);
     let header = CubeHeader {
         binding,
         dreams,
@@ -337,7 +378,7 @@ pub fn dream(
         n_keys: keys.len() as u32,
         bridges_enabled: opts.bridges,
     };
-    let bytes = format::encode_file(CUBE_MAGIC, &header, &sections);
+    let bytes = format::encode_file(CUBE_MAGIC, version, &header, &sections);
     let cube_bytes = format::save_atomic(&cube_path, &bytes)?;
     tick("save", &mut lap, &mut timings);
     timings.insert("total".into(), json!(t_all.elapsed().as_millis() as u64));
@@ -416,6 +457,8 @@ pub fn dream(
             "online": supp.iter().filter(|r| store.row_of(r.old).is_some() && store.row_of(r.new).is_some()).count(),
             "found_by_dream": cont.len(),
             "new_since_last": cont.iter().filter(|r| !prev_cont.contains(&(r.old, r.new))).count(),
+            "detector": opts.detector.version(),
+            "sentences_embedded": sentences_embedded,
         },
         "budget": {"max_bridges": bridges::MAX_KEYS, "per_group": bridges::KEYS_PER_GROUP,
                    "llm_calls": if opts.llm_verify { Some(opts.llm_calls) } else { None }, "stopped_early": stopped_early},

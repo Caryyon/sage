@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use super::super::{search_json, LearnOptions, Sage, SearchOptions};
-use super::{cube_search_json, Arm, CubeOptions, DreamOptions, Gate};
+use super::{cube_search_json, Arm, CubeOptions, Detector, DreamOptions, Gate};
 use crate::config::{self, SageConfig};
 use crate::embed::{self, EmbedError, Reranker};
 use crate::paths;
@@ -116,7 +116,7 @@ fn plain_output_is_unchanged_by_cube_files_and_a_dream_and_the_dream_leaves_the_
     let kb = fs::read(home.join("knowledge.bin")).unwrap();
     // cube.index.bin, then a dream.
     let mut sage = sage_with(None);
-    let i = sage.cube_index_update().unwrap();
+    let i = sage.cube_index_update(None).unwrap();
     assert!(i.concepts > 0 && i.chunks > 30, "{i:?}");
     let sage = sage_with(None);
     let d = sage.dream(&DreamOptions::default()).unwrap();
@@ -196,11 +196,11 @@ fn corrections_reorder_a_returned_pair_end_to_end() {
     fs::write(&ops, "The Kestrel gateway for the running club listens on port 8443 behind the north firewall proxy.\n").unwrap();
     let rr = || ScriptedRr(vec![("8443", 1.0), ("9443", 0.2)]);
     let mut sage = sage_with(Some(rr()));
-    let (_, i) = sage.learn_cube(&[ops], &hash_learn()).unwrap();
+    let (_, i) = sage.learn_cube(&[ops], &hash_learn(), Detector::V1).unwrap();
     assert_eq!(i.records, 0);
     std::thread::sleep(std::time::Duration::from_millis(1100)); // learned_at has 1 s resolution
     let mut sage = sage_with(Some(rr()));
-    let (_, i) = sage.remember_cube("The Kestrel gateway for the running club now listens on port 9443 behind the north firewall proxy.", false).unwrap();
+    let (_, i) = sage.remember_cube("The Kestrel gateway for the running club now listens on port 9443 behind the north firewall proxy.", false, Detector::V1).unwrap();
     assert_eq!((i.new_records, i.confirmed), (1, 1), "{i:?}");
     let sage = sage_with(Some(rr()));
     let q = "Which port does the Kestrel gateway use?";
@@ -242,4 +242,100 @@ fn empty_homes_and_damaged_cube_files() {
     assert!(sage.dream(&DreamOptions::default()).is_err(), "a damaged cube.bin is an error, never silently replaced");
     // Plain search never opens it (I10).
     assert!(!sage.search("compost", &SearchOptions::default()).unwrap().hits.is_empty());
+}
+
+// ── A5 (§20) ────────────────────────────────────────────────────────────────────────────────
+
+/// The key holds both halves: score it `key`; anything else as `bridge_rr`.
+struct KeyAt(f32);
+
+impl Reranker for KeyAt {
+    fn id(&self) -> &str {
+        embed::DEFAULT_RERANKER
+    }
+    fn score(&self, q: &str, ps: &[&str]) -> Result<Vec<f32>, EmbedError> {
+        let base = bridge_rr();
+        Ok(ps
+            .iter()
+            .map(|p| if p.contains("marathon") && p.contains("Larkspur") { self.0 } else { base.score(q, &[p]).unwrap()[0] })
+            .collect())
+    }
+}
+
+#[test]
+fn the_a5_gate_inserts_a_key_that_beats_the_hit_it_displaces_end_to_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("data");
+    let _g = paths::HomeGuard::new(&home);
+    let files = write_corpus(dir.path());
+    let mut sage = sage_with(Some(bridge_rr()));
+    sage.learn(&files, &hash_learn()).unwrap();
+    let k3 = SearchOptions { limit: 3, lexical_only: false };
+    let plain = sage.search(QUERY, &k3).unwrap();
+    sage.dream(&DreamOptions::default()).unwrap();
+    let mut sage = sage_with(None);
+    // r = 0.2: under A3's gate 0.2 < ℓ_max (0.5) + 0.5; under GB5′ the insertion removes the
+    // travel chunk (−1.0), and 0.2 ≥ −1.0 + 0.5.
+    sage.reranker = OnceLock::from(Some(Arc::new(KeyAt(0.2)) as Arc<dyn Reranker>));
+    let a3 = sage.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Bridge, gate: Gate::Registered, trace: false }).unwrap();
+    assert_eq!(a3.info["bridge"]["decision"], "below_margin", "{}", a3.info);
+    assert_eq!(ids(&a3.result), ids(&plain));
+    let a5 = sage.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Bridge, gate: Gate::A5, trace: false }).unwrap();
+    assert_eq!(a5.info["bridge"]["decision"], "inserted", "{}", a5.info);
+    assert_eq!(a5.info["gate"], "a5");
+    assert_eq!(a5.info["bridge"]["judged"], a3.info["bridge"]["judged"], "same keys, same r (K14 c)");
+    assert_eq!(a5.result.hits[0].chunk_id, plain.hits[0].chunk_id, "rank 1 never changes");
+    assert!(a5.result.hits[2].text.contains("Kestrel marathon"));
+    assert!(plain.hits[2].text.contains("booked through"), "the displaced hit is the travel chunk");
+    assert_eq!(a5.result.confidence, plain.confidence);
+    let j = cube_search_json(&a5);
+    assert_eq!(j["cube"]["bridge"]["key_rank"], 1);
+    assert!(j["cube"]["bridge"]["tried"].is_array());
+    assert_ne!(j["cube"]["params_hash"], cube_search_json(&a3)["cube"]["params_hash"]);
+    // a5-tight: 0.2 clears the 0.0 floor but not −1.0 + 1.5.
+    let t = sage.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Bridge, gate: Gate::A5Tight, trace: false }).unwrap();
+    assert_eq!(t.info["bridge"]["decision"], "below_margin");
+    assert_eq!(ids(&t.result), ids(&plain));
+}
+
+#[test]
+fn detector_v2_end_to_end_learn_remember_search_and_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("data");
+    let _g = paths::HomeGuard::new(&home);
+    let ops = dir.path().join("ops.txt");
+    fs::write(&ops, "The Kestrel gateway for the running club listens on port 8443 behind the north firewall proxy.\n").unwrap();
+    let rr = || ScriptedRr(vec![("8443", 1.0), ("9443", 0.2)]);
+    let mut sage = sage_with(Some(rr()));
+    let (_, i) = sage.learn_cube(&[ops], &hash_learn(), Detector::V2).unwrap();
+    assert_eq!((i.records, i.detector), (0, 2));
+    std::thread::sleep(std::time::Duration::from_millis(1100)); // learned_at has 1 s resolution
+    let mut sage = sage_with(Some(rr()));
+    let (_, i) = sage
+        .remember_cube("The Kestrel gateway for the running club now listens on port 9443 behind the north firewall proxy.", false, Detector::V2)
+        .unwrap();
+    assert_eq!((i.new_records, i.confirmed, i.detector), (1, 1, 2), "{i:?}");
+    let sage = sage_with(Some(rr()));
+    let q = "Which port does the Kestrel gateway use?";
+    let plain = sage.search(q, &SearchOptions::default()).unwrap();
+    let c = sage.search_cube(q, &SearchOptions::default(), &CubeOptions { arm: Arm::Corr, ..CubeOptions::default() }).unwrap();
+    assert!(c.result.hits[0].text.contains("9443") && c.result.hits[1].text.contains("8443"), "{}", c.info);
+    assert_eq!(c.info["detector"], 2);
+    let mut a = ids(&c.result);
+    let mut b = ids(&plain);
+    a.sort_unstable();
+    b.sort_unstable();
+    assert_eq!(a, b, "nothing deleted or inserted");
+    // The record, as `sage cube review --json` lists it.
+    let r = sage.cube_review(true).unwrap();
+    assert_eq!((r["confirmed"].as_u64(), r["index"]["detector"].as_u64()), (Some(1), Some(2)), "{r}");
+    let rec = &r["records"][0];
+    assert_eq!((rec["detector"].as_u64(), rec["vtype"].as_str(), rec["cue_pos"].as_str()), (Some(2), Some("port"), Some("sentence")), "{rec}");
+    assert!(rec["cosine"].as_f64().unwrap() >= 0.75, "{rec}");
+    assert!(rec["new_sentence"].as_str().unwrap().contains("9443") && rec["old_sentence"].as_str().unwrap().contains("8443"));
+    assert_eq!(rec["new_source"].as_str().map(|s| s.starts_with("note:")), Some(true));
+    // forget --cube keeps the recorded detector.
+    let mut sage = sage_with(None);
+    let (_, i) = sage.forget_cube(rec["new_source"].as_str().unwrap()).unwrap();
+    assert_eq!((i.detector, i.records), (2, 0));
 }

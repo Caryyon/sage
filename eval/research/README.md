@@ -277,8 +277,10 @@ Each stored hit has its `rank`, `source`, `score`, `relevance` and the reranker'
 `rerank_score` (null when the CLI doesn't report it, as in plain v0.7 output). A research build's
 `--cube` output adds `chunk_id`, `via` (an inserted hit) and `superseded_by` per hit, and a
 `cube` object per search, recorded as `retrieval.<K>.cube` when not quiet (quiet mode drops it
-and `via.concept`). `eval/research/cube-variants-a3.json` holds amendment A3's arms
-(`--variant-map`). `python3 eval/research/test_harness_plumbing.py` runs both harnesses against
+and `via.concept`). `eval/research/cube-variants-a3.json` holds amendment A3's arms and
+`eval/research/cube-variants-a5.json` amendment A5's (`--variant-map`; design doc §20.4: the
+bridge gate GB5′ is `--cube-gate a5`, corrections detector v2 is `--cube-corr a5` on `learn`,
+`remember` and `dream`). `sage cube review --json` lists a store's supersession records. `python3 eval/research/test_harness_plumbing.py` runs both harnesses against
 `fake_sage.py` and checks this recording and `eval/run_eval.py --dream`.
 
 ### Deciding

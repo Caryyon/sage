@@ -194,3 +194,90 @@ fn cube_flags_are_wired() {
     let g = sb.run(&["dream", "--grid", "--show"]);
     assert!(g.status.success(), "{}", String::from_utf8_lossy(&g.stderr));
 }
+
+/// Every arm of `eval/research/cube-variants-a5.json` (A5, §20.4) runs through the real CLI:
+/// learn, remember, dream (for the dream arms), search and ask with exactly its flags, and the
+/// search reports the arm and gate the flags name.
+#[test]
+fn every_a5_variant_runs_with_its_flags() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("eval/research/cube-variants-a5.json");
+    let map: serde_json::Map<String, Value> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let expected = [
+        "a5-corr",
+        "a5-bridge",
+        "a5-bridge-corr",
+        "a5-null",
+        "a5-bridge-tight",
+        "a5-bridge-corr-tight",
+    ];
+    assert_eq!(map.keys().map(String::as_str).collect::<std::collections::BTreeSet<_>>(), expected.into_iter().collect());
+    let flags = |v: &Value, k: &str| -> Vec<String> {
+        v.get(k).and_then(Value::as_array).map(|a| a.iter().map(|x| x.as_str().unwrap().to_string()).collect()).unwrap_or_default()
+    };
+    for (name, v) in &map {
+        let sb = Sandbox::new();
+        let learn = flags(v, "learn");
+        sb.learn(&learn.iter().map(String::as_str).collect::<Vec<_>>());
+        let mut remember = vec!["remember".to_string(), "--json".into()];
+        remember.extend(flags(v, "remember"));
+        remember.push("The Kestrel gateway for the running club now listens on port 9443 behind the north firewall proxy.".into());
+        let r = sb.json(&remember.iter().map(String::as_str).collect::<Vec<_>>());
+        let a5_corr = learn.windows(2).any(|w| w == ["--cube-corr", "a5"]);
+        if a5_corr {
+            assert_eq!(r["cube"]["detector"], 2, "{name}: {r}");
+        }
+        if name != "a5-corr" {
+            let dream = flags(v, "dream");
+            let (d, _) = sb.dream(&dream.iter().map(String::as_str).collect::<Vec<_>>());
+            assert_eq!(d["corrections"]["detector"], if dream.contains(&"a5".to_string()) { 2 } else { 1 }, "{name}: {d}");
+        }
+        let search = flags(v, "search");
+        let mut args = vec!["search", "Kestrel gateway port", "--json"];
+        args.extend(search.iter().map(String::as_str));
+        let s = sb.json(&args);
+        let arm = &search[search.iter().position(|x| x == "--cube-arm").unwrap() + 1];
+        assert_eq!(s["cube"]["arm"], arm.as_str(), "{name}");
+        let gate = search.iter().position(|x| x == "--cube-gate").map(|i| search[i + 1].clone()).unwrap_or_else(|| "registered".into());
+        assert_eq!(s["cube"]["gate"], gate.as_str(), "{name}");
+        assert_eq!(s["cube"]["detector"], if a5_corr { 2 } else { 1 }, "{name}");
+        let ask = flags(v, "ask");
+        let mut args = vec!["ask", "Kestrel gateway port", "--json", "--no-record", "--no-llm"];
+        args.extend(ask.iter().map(String::as_str));
+        let a = sb.json(&args);
+        assert_eq!(a["retrieval"]["cube"]["arm"], arm.as_str(), "{name}");
+    }
+}
+
+#[test]
+fn cube_corr_and_the_a5_gates_are_wired_and_cube_review_lists_records() {
+    let sb = Sandbox::new();
+    sb.learn(&["--cube", "--cube-corr", "a5"]);
+    std::thread::sleep(std::time::Duration::from_millis(1100)); // learned_at has 1 s resolution
+    sb.json(&["remember", "--cube", "--cube-corr", "a5", "--json", "The Kestrel gateway for the running club now listens on port 9443 behind the north firewall proxy."]);
+    let r = sb.json(&["cube", "review", "--json", "--text"]);
+    assert_eq!(r["index"]["detector"], 2, "{r}");
+    let recs = r["records"].as_array().unwrap();
+    assert!(recs.iter().any(|x| x["detector"] == 2 && x["vtype"] == "port" && x["status"] == "confirmed"), "{r}");
+    assert!(sb.ok(&["cube", "review"]).contains("supersession record"));
+    // Two dreams with --cube-corr a5 report the same records and bridge set, and leave plain
+    // output and knowledge.bin alone (I1, I2).
+    let before = plain_outputs(&sb);
+    let kb = std::fs::read(sb.home().join("knowledge.bin")).unwrap();
+    let (d1, _) = sb.dream(&["--cube-corr", "a5"]);
+    let (d2, _) = sb.dream(&["--cube-corr", "a5"]);
+    assert_eq!(d1["offline"], true);
+    assert_eq!(d1["corrections"]["detector"], 2);
+    assert_eq!(d1["bridges"]["set_hash"], d2["bridges"]["set_hash"]);
+    assert_eq!(d1["corrections"]["found_by_dream"], d2["corrections"]["found_by_dream"]);
+    assert_eq!(d2["corrections"]["new_since_last"], 0);
+    assert_eq!(std::fs::read(sb.home().join("knowledge.bin")).unwrap(), kb, "I1");
+    assert_eq!(plain_outputs(&sb), before, "I2: plain output after --cube-corr a5 dreams");
+    for g in ["a5", "a5-tight"] {
+        let v = sb.json(&["search", "Kestrel gateway port", "--json", "--cube", "--cube-arm", "bridge", "--cube-gate", g]);
+        assert_eq!(v["cube"]["gate"], g);
+    }
+    // --cube-corr needs --cube on learn and remember; an unknown detector is rejected.
+    assert!(!sb.run(&["remember", "--cube-corr", "a5", "x"]).status.success());
+    assert!(!sb.run(&["dream", "--cube-corr", "a4"]).status.success());
+    assert!(!sb.run(&["search", "x", "--cube", "--cube-gate", "a6"]).status.success());
+}

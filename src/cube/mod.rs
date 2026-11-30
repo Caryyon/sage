@@ -1,7 +1,9 @@
 //! The Memory Cube, research build only (`--features cube`).
 //!
 //! What is built is amendment A3 of `docs/research/memory-cube-design.md` (§18), with the
-//! implementation readings of amendment A4:
+//! implementation readings of amendment A4, and amendment A5 (§20): the bridge gate GB5′
+//! (`--cube-gate a5`, [`recall`]) and corrections detector v2 (`--cube-corr a5`, [`correct`]).
+//! A3's flags keep A3's behaviour.
 //!
 //! - [`concepts`]: extractor v2 (§18.2) and the concept index (the fast layer);
 //! - [`index`]: `cube.index.bin` (concept index, online supersession records);
@@ -23,12 +25,14 @@ pub mod index;
 pub mod recall;
 pub mod text;
 
+pub use correct::Detector;
 pub use dream::DreamOptions;
 pub use recall::{Arm, CubeOptions, Gate, HitCube};
 
 /// A hash of every A3 parameter (and the gate in force), recorded in the files, the digest and
-/// each `--cube` search (`params_hash`).
-pub fn params_hash(gate: recall::Gate) -> u64 {
+/// each `--cube` search (`params_hash`). With an A3 gate and detector v1 it is A3's hash exactly;
+/// with A5's gate or detector v2 it also covers every A5 parameter, the gate and the detector.
+pub fn params_hash(gate: recall::Gate, detector: correct::Detector) -> u64 {
     let (floor, delta) = gate.values();
     let p = format!(
         "a3;extractor={};case_ratio={};hub={};generic={};number_df={};concepts_per_seed={};\
@@ -66,7 +70,22 @@ pub fn params_hash(gate: recall::Gate) -> u64 {
         floor,
         delta,
     );
-    text::fnv64(p.as_bytes())
+    if !gate.is_a5() && detector == correct::Detector::V1 {
+        return text::fnv64(p.as_bytes());
+    }
+    let a5 = format!(
+        "{p};a5;gate={};margin_ref=displaced;free_place=-inf;no_logit=+inf;keys_tried=decreasing_r;order=floor,slot,margin;\
+         detector={};value_types=port,version,date,time,money,duration,number_with_unit,number_word,weekday,identifier,number,name;\
+         thousands=1;date_ranges=1;slots=both_filled;tau={};sent_tokens={};sent_batch={};stem={};stem_min={};cue_pos=sentence|title|heading",
+        gate.as_str(),
+        detector.version(),
+        correct::TAU,
+        correct::SENT_TOKENS,
+        correct::SENT_BATCH,
+        correct::STEM_SUFFIXES.join("|"),
+        correct::STEM_MIN_CHARS,
+    );
+    text::fnv64(a5.as_bytes())
 }
 
 #[cfg(test)]

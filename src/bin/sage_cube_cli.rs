@@ -1,8 +1,11 @@
-//! `sage` CLI front end of the Memory Cube research build (`--features cube`; design §10.2 and
-//! amendment A3 §18.7). Included by `sage.rs` as a module; not a binary of its own.
+//! `sage` CLI front end of the Memory Cube research build (`--features cube`; design §10.2,
+//! amendment A3 §18.7 and amendment A5 §20.4). Included by `sage.rs` as a module; not a binary of
+//! its own.
 
 use super::{confirm, fail, open_sage, plural, print_json, print_learn_report, stderr_is_terminal};
-use sage::app::{cube_ask_json, cube_search_json, display_title, snippet, Arm, CubeOptions, DreamOptions, Gate, SearchOptions};
+use sage::app::{
+    cube_ask_json, cube_search_json, display_title, snippet, Arm, CubeOptions, Detector, DreamOptions, Gate, SearchOptions,
+};
 
 /// The `--cube*` flags of `search` and `ask`.
 #[derive(clap::Args, Clone, Debug)]
@@ -13,7 +16,9 @@ pub struct CubeFlags {
     /// Cube arm: corr (corrections win), bridge (bridge memories), bridge-corr (both; the default)
     #[arg(long, value_enum, value_name = "ARM", requires = "cube")]
     pub cube_arm: Option<CubeArmArg>,
-    /// Bridge gate: registered (δ_B 0.5, floor −1.6) or tight (A3's K13 step: δ_B 1.5, floor 0.0)
+    /// Bridge gate: registered (A3: δ_B 0.5 over the best returned hit, floor −1.6), tight (A3's
+    /// K13 step: δ_B 1.5, floor 0.0), a5 (A5's GB5′: δ_B 0.5 over the best hit the bridge would
+    /// remove, keys tried in decreasing r) or a5-tight (GB5′ with δ_B 1.5, floor 0.0)
     #[arg(long, value_enum, value_name = "GATE", requires = "cube")]
     pub cube_gate: Option<CubeGateArg>,
     /// Add every fused bridge key (rank, cosine, BM25) to the cube object
@@ -32,6 +37,41 @@ pub enum CubeArmArg {
 pub enum CubeGateArg {
     Registered,
     Tight,
+    A5,
+    A5Tight,
+}
+
+/// `--cube-corr`: the corrections detector of `learn`, `remember` and `dream` (A5 §20.3).
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CubeCorrArg {
+    /// A3's detector (v1; the default)
+    A3,
+    /// A5's detector v2 (CORR5)
+    A5,
+}
+
+impl CubeCorrArg {
+    pub fn detector(c: Option<CubeCorrArg>) -> Detector {
+        match c {
+            Some(CubeCorrArg::A5) => Detector::V2,
+            Some(CubeCorrArg::A3) | None => Detector::V1,
+        }
+    }
+}
+
+/// `sage cube …` (research build; read-only views of the cube files).
+#[derive(clap::Subcommand, Clone, Debug)]
+pub enum CubeCommands {
+    /// List every supersession record (cube.index.bin and cube.bin): both chunks' sources and
+    /// sentence spans, the type, detector, cue and its position, and the cosine
+    Review {
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+        /// Include the two sentences of each record
+        #[arg(long)]
+        text: bool,
+    },
 }
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq)]
@@ -64,6 +104,9 @@ pub struct CubeDreamArgs {
     /// Stop embedding bridge keys after this many seconds ("stopped_early": an eval run where it binds is invalid)
     #[arg(long, value_name = "S")]
     pub budget_secs: Option<f64>,
+    /// Corrections detector of the dream's supersession pass (D9): a3 (default) or a5 (detector v2)
+    #[arg(long, value_enum, value_name = "DETECTOR")]
+    pub cube_corr: Option<CubeCorrArg>,
     /// Run the v0.6 NCA-grid dream (brain.bin) instead
     #[arg(long)]
     pub grid: bool,
@@ -85,6 +128,8 @@ fn options(f: &CubeFlags) -> CubeOptions {
         gate: match f.cube_gate.unwrap_or(CubeGateArg::Registered) {
             CubeGateArg::Registered => Gate::Registered,
             CubeGateArg::Tight => Gate::Tight,
+            CubeGateArg::A5 => Gate::A5,
+            CubeGateArg::A5Tight => Gate::A5Tight,
         },
         trace: f.cube_trace,
     }
@@ -161,24 +206,32 @@ pub fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only:
 
 fn index_line(i: &sage::app::IndexReport) -> String {
     format!(
-        "Cube index: {} chunk{}, {} concepts; checked {} new chunk{}; {} supersession record{} ({} confirmed).",
+        "Cube index: {} chunk{}, {} concepts; checked {} new chunk{}{}; {} supersession record{} ({} confirmed).",
         i.chunks,
         plural(i.chunks),
         i.concepts,
         i.checked,
         plural(i.checked),
+        if i.detector == 2 { " (corrections detector v2)" } else { "" },
         i.records,
         plural(i.records),
         i.confirmed
     )
 }
 
-/// `sage learn --cube`.
-pub fn run_learn(paths: &[std::path::PathBuf], recursive: bool, embedder: Option<String>, important: bool, json: bool) {
+/// `sage learn --cube [--cube-corr a3|a5]`.
+pub fn run_learn(
+    paths: &[std::path::PathBuf],
+    recursive: bool,
+    embedder: Option<String>,
+    important: bool,
+    json: bool,
+    corr: Option<CubeCorrArg>,
+) {
     use sage::app::LearnOptions;
     let mut sage = open_sage();
     let opts = LearnOptions { recursive, embedder, important, progress: !json && stderr_is_terminal(), ..LearnOptions::default() };
-    let (report, index) = sage.learn_cube(paths, &opts).unwrap_or_else(|e| fail(e));
+    let (report, index) = sage.learn_cube(paths, &opts, CubeCorrArg::detector(corr)).unwrap_or_else(|e| fail(e));
     if json {
         let mut v = serde_json::to_value(&report).unwrap_or_else(|e| fail(e));
         v["cube"] = serde_json::to_value(&index).unwrap_or_default();
@@ -192,10 +245,10 @@ pub fn run_learn(paths: &[std::path::PathBuf], recursive: bool, embedder: Option
     }
 }
 
-/// `sage remember --cube`.
-pub fn run_remember(text: &str, important: bool, json: bool) {
+/// `sage remember --cube [--cube-corr a3|a5]`.
+pub fn run_remember(text: &str, important: bool, json: bool, corr: Option<CubeCorrArg>) {
     let mut sage = open_sage();
-    let (r, index) = sage.remember_cube(text, important).unwrap_or_else(|e| fail(e));
+    let (r, index) = sage.remember_cube(text, important, CubeCorrArg::detector(corr)).unwrap_or_else(|e| fail(e));
     if json {
         let mut v = serde_json::to_value(&r).unwrap_or_else(|e| fail(e));
         v["cube"] = serde_json::to_value(&index).unwrap_or_default();
@@ -244,6 +297,7 @@ pub fn run_dream(a: &CubeDreamArgs) {
         llm_calls: a.llm_calls,
         seed: a.seed,
         budget_secs: a.budget_secs,
+        detector: CubeCorrArg::detector(a.cube_corr),
     };
     let sage = open_sage();
     let v = sage.dream(&opts).unwrap_or_else(|e| fail(e));
@@ -257,6 +311,46 @@ pub fn run_dream(a: &CubeDreamArgs) {
     } else {
         for l in &lines {
             println!("{l}");
+        }
+    }
+}
+
+/// `sage cube …`.
+pub fn run_cube(cmd: &CubeCommands) {
+    match cmd {
+        CubeCommands::Review { json, text } => {
+            let sage = open_sage();
+            let v = sage.cube_review(*text).unwrap_or_else(|e| fail(e));
+            if *json {
+                print_json(&v);
+                return;
+            }
+            let recs = v["records"].as_array().cloned().unwrap_or_default();
+            println!(
+                "{} supersession record{} ({} confirmed, {} to review among live ones).",
+                recs.len(),
+                plural(recs.len()),
+                v["confirmed"],
+                v["suspect"]
+            );
+            for r in &recs {
+                println!(
+                    "  [{}] {} {} → {} ({}; detector {}; cue {}{}{})",
+                    r["section"].as_str().unwrap_or(""),
+                    r["status"].as_str().unwrap_or(""),
+                    sage::app::terminal_safe(r["old_source"].as_str().unwrap_or("?")),
+                    sage::app::terminal_safe(r["new_source"].as_str().unwrap_or("?")),
+                    r["vtype"].as_str().unwrap_or(""),
+                    r["detector"],
+                    r["cue"].as_str().unwrap_or("none"),
+                    r["cue_pos"].as_str().map(|p| format!(" in the {p}")).unwrap_or_default(),
+                    r["cosine"].as_f64().map(|c| format!("; cos {c:.3}")).unwrap_or_default(),
+                );
+                if *text {
+                    println!("      old: {}", sage::app::terminal_safe(r["old_sentence"].as_str().unwrap_or("")));
+                    println!("      new: {}", sage::app::terminal_safe(r["new_sentence"].as_str().unwrap_or("")));
+                }
+            }
         }
     }
 }

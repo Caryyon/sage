@@ -15,14 +15,14 @@ use super::{
 };
 use crate::answer::{self, Answer, AnswerOptions};
 use crate::cube::concepts::ConceptIndex;
-use crate::cube::correct::{self, Record, Status};
+use crate::cube::correct::{self, Check, Record, Status};
 use crate::cube::format::{CubeFileError, CUBE_FILE, DREAMS_LOG, INDEX_FILE};
 use crate::cube::recall::{self, Inputs, LazyIndex};
 use crate::cube::{dream, index, params_hash};
 use crate::knowledge::vecmath::l2_normalize;
 use crate::knowledge::{Confidence, KnowledgeStore, RetrievalResult, RetrieveError, RetrieveOptions, Retriever};
 
-pub use crate::cube::{Arm, CubeOptions, DreamOptions, Gate, HitCube};
+pub use crate::cube::{Arm, CubeOptions, Detector, DreamOptions, Gate, HitCube};
 
 /// A `--cube` search: a plain-compatible result (confidence = plain, I3), per-hit annotations
 /// and the `cube` object.
@@ -43,6 +43,8 @@ pub struct IndexReport {
     pub new_records: usize,
     pub records: usize,
     pub confirmed: usize,
+    /// The corrections detector that ran: 1 (A3) or 2 (A5's detector v2, `--cube-corr a5`).
+    pub detector: u32,
     pub bytes: u64,
     pub elapsed_ms: u64,
 }
@@ -62,8 +64,14 @@ fn retrieve_err(store: &KnowledgeStore, e: RetrieveError) -> AppError {
 }
 
 impl Sage {
-    /// The online supersession check (§5.3, §18.3) for `rows` of `store`.
-    fn cube_online_check(&self, store: &KnowledgeStore, idx: &ConceptIndex, rows: &[usize]) -> Result<Vec<Record>, AppError> {
+    /// The online supersession check (§5.3, §18.3; detector v2: §20.3) for `rows` of `store`.
+    fn cube_online_check(
+        &self,
+        store: &KnowledgeStore,
+        idx: &ConceptIndex,
+        rows: &[usize],
+        detector: Detector,
+    ) -> Result<Vec<Record>, AppError> {
         if rows.is_empty() || store.is_empty() {
             return Ok(vec![]);
         }
@@ -84,17 +92,22 @@ impl Sage {
                 }
             }
         };
-        let recs = correct::online_check(store, idx, rows, &mut plain);
+        let check = match detector {
+            Detector::V1 => Check::V1,
+            Detector::V2 => Check::V2(embedder.as_ref()),
+        };
+        let recs = correct::online_check(store, idx, rows, &mut plain, check);
         if let Some(e) = failure {
             return Err(retrieve_err(store, e));
         }
-        Ok(recs)
+        recs.map_err(|error| embedder_error(store.embedder_id(), error))
     }
 
     /// Bring `cube.index.bin` up to date with the store, under the store's write lock: rebuild
     /// the concept index, run the online check for every chunk the file hasn't seen, keep the
-    /// records whose chunks are still live, save atomically.
-    pub fn cube_index_update(&mut self) -> Result<IndexReport, AppError> {
+    /// records whose chunks are still live, save atomically. `detector`: the check's detector
+    /// (`--cube-corr`); `None` runs the one recorded in the file (v1 without one).
+    pub fn cube_index_update(&mut self, detector: Option<Detector>) -> Result<IndexReport, AppError> {
         let t = Instant::now();
         let (lock, loaded) = self.begin_write()?;
         let Some(loaded) = loaded else {
@@ -104,6 +117,7 @@ impl Sage {
         let report = {
             let store = &loaded.store;
             let prev = index::read_index(&self.home, store).map_err(cube_err)?;
+            let detector = detector.unwrap_or_else(|| prev.as_ref().map(|p| p.detector).unwrap_or_default());
             let idx = ConceptIndex::build(store);
             let lag: Vec<usize> = match &prev {
                 Some(p) => p.lag_rows(store),
@@ -112,7 +126,7 @@ impl Sage {
             let live = |id: u64| store.row_of(id).is_some();
             let mut supp: Vec<Record> =
                 prev.map(|p| p.supp).unwrap_or_default().into_iter().filter(|r| live(r.old) && live(r.new)).collect();
-            let fresh = self.cube_online_check(store, &idx, &lag)?;
+            let fresh = self.cube_online_check(store, &idx, &lag, detector)?;
             let new_records = fresh.len();
             for r in fresh {
                 if !supp.iter().any(|x| x.old == r.old && x.new == r.new) {
@@ -120,7 +134,7 @@ impl Sage {
                 }
             }
             supp.sort_by_key(|r| (r.new, r.old));
-            let bytes = index::write_index(&self.home, store, &idx, &supp).map_err(cube_err)?;
+            let bytes = index::write_index(&self.home, store, &idx, &supp, detector).map_err(cube_err)?;
             IndexReport {
                 chunks: store.len(),
                 concepts: idx.concepts.len(),
@@ -128,6 +142,7 @@ impl Sage {
                 new_records,
                 records: supp.len(),
                 confirmed: supp.iter().filter(|r| r.status == Status::Confirmed).count(),
+                detector: detector.version(),
                 bytes,
                 elapsed_ms: t.elapsed().as_millis() as u64,
             }
@@ -137,24 +152,30 @@ impl Sage {
         Ok(report)
     }
 
-    /// `sage learn --cube`: learn, then update the fast layer (§5.2).
-    pub fn learn_cube(&mut self, paths: &[std::path::PathBuf], opts: &LearnOptions) -> Result<(LearnReport, IndexReport), AppError> {
+    /// `sage learn --cube [--cube-corr a3|a5]`: learn, then update the fast layer (§5.2) with the
+    /// online check of `detector`.
+    pub fn learn_cube(
+        &mut self,
+        paths: &[std::path::PathBuf],
+        opts: &LearnOptions,
+        detector: Detector,
+    ) -> Result<(LearnReport, IndexReport), AppError> {
         let r = self.learn(paths, opts)?;
-        let i = self.cube_index_update()?;
+        let i = self.cube_index_update(Some(detector))?;
         Ok((r, i))
     }
 
-    /// `sage remember --cube`.
-    pub fn remember_cube(&mut self, text: &str, important: bool) -> Result<(RememberReport, IndexReport), AppError> {
+    /// `sage remember --cube [--cube-corr a3|a5]`.
+    pub fn remember_cube(&mut self, text: &str, important: bool, detector: Detector) -> Result<(RememberReport, IndexReport), AppError> {
         let r = self.remember(text, important)?;
-        let i = self.cube_index_update()?;
+        let i = self.cube_index_update(Some(detector))?;
         Ok((r, i))
     }
 
-    /// `sage forget --cube`.
+    /// `sage forget --cube` (the detector recorded in `cube.index.bin`).
     pub fn forget_cube(&mut self, arg: &str) -> Result<(ForgetReport, IndexReport), AppError> {
         let r = self.forget(arg)?;
-        let i = self.cube_index_update()?;
+        let i = self.cube_index_update(None)?;
         Ok((r, i))
     }
 
@@ -163,8 +184,8 @@ impl Sage {
         if opts.limit == 0 {
             return Err(AppError::InvalidInput("the number of passages to return must be at least 1".into()));
         }
-        let ph = format!("{:016x}", params_hash(c.gate));
         let Some(loaded) = self.loaded()? else {
+            let ph = format!("{:016x}", params_hash(c.gate, Detector::V1));
             let result = RetrievalResult { query: query.to_string(), hits: Vec::new(), confidence: Confidence::None, elapsed_ms: 0 };
             let info = json!({"arm": c.arm.as_str(), "gate": c.gate.as_str(), "dreams": 0, "index_lag": 0, "load_ms": 0,
                               "cube_ms": 0, "params_hash": ph, "judge": "none"});
@@ -192,6 +213,9 @@ impl Sage {
         // Load what the arm reads.
         let t_load = Instant::now();
         let idx_file = if c.arm.corrections() || c.arm.bridges() { index::read_index(&self.home, store).map_err(cube_err)? } else { None };
+        // The detector in force: the one recorded in cube.index.bin (a reconciliation runs it).
+        let detector = idx_file.as_ref().map(|f| f.detector).unwrap_or_default();
+        let ph = format!("{:016x}", params_hash(c.gate, detector));
         let cube = dream::load_cube(&self.home, store).map_err(cube_err)?;
         let lazy = LazyIndex::new(|| match idx_file.as_ref().and_then(|f| f.index(store)) {
             Some(Ok(i)) => i,
@@ -213,7 +237,7 @@ impl Sage {
                 rows.sort_by_key(|&r| store.chunks()[r].id);
                 rows.truncate(correct::RECONCILE_LIMIT);
                 reconciled = rows.len();
-                let fresh = self.cube_online_check(store, lazy.get(), &rows)?;
+                let fresh = self.cube_online_check(store, lazy.get(), &rows, detector)?;
                 records.extend(fresh);
             }
             if let Some(cb) = &cube {
@@ -251,6 +275,7 @@ impl Sage {
         info["keys"] = json!(cube.as_ref().map(|cb| cb.bridges.keys.len()).unwrap_or(0));
         info["index_lag"] = json!(lag_rows.len());
         info["reconciled"] = json!(reconciled);
+        info["detector"] = json!(detector.version());
         info["params_hash"] = json!(ph);
         Ok(CubeRetrieval { result, hit_info: out.hit_info, info })
     }
@@ -294,6 +319,72 @@ impl Sage {
         let embedder = self.embedder(store.embedder_id())?;
         let llm = if o.llm && o.llm_verify { answer::select_engine(&self.config.llm)? } else { None };
         dream::dream(&self.home, store, embedder.as_ref(), llm.as_deref(), o).map_err(|e| AppError::InvalidInput(e.to_string()))
+    }
+
+    /// `sage cube review --json` (read-only; §10.2 lists `cube review`, here without
+    /// `--accept`/`--reject`): every supersession record in `cube.index.bin` (`SUPP`, online) and
+    /// `cube.bin` (`CONT`, the dream's), with both chunks' sources and sentence spans, the type,
+    /// the detector, the cue and its position, and the cosine; `text` adds the two sentences.
+    /// Opens no lock and writes nothing.
+    pub fn cube_review(&self, text: bool) -> Result<Value, AppError> {
+        let Some(store) = self.store()? else {
+            return Ok(json!({"index": null, "cube": null, "records": [], "confirmed": 0, "suspect": 0}));
+        };
+        let idx = index::read_index(&self.home, store).map_err(cube_err)?;
+        let cube = dream::load_cube(&self.home, store).map_err(cube_err)?;
+        let sentence = |id: u64, span: (u32, u32)| -> Value {
+            store
+                .chunk(id)
+                .and_then(|c| c.text.get(span.0 as usize..(span.0 + span.1) as usize))
+                .map(|t| json!(t))
+                .unwrap_or(Value::Null)
+        };
+        let source = |id: u64| store.chunk(id).map(|c| json!(c.source)).unwrap_or(Value::Null);
+        let mut records = vec![];
+        let mut add = |section: &str, recs: &[Record]| {
+            for r in recs {
+                let mut v = json!({
+                    "section": section,
+                    "status": r.status,
+                    "origin": r.origin,
+                    "detector": r.detector,
+                    "vtype": r.vtype,
+                    "old": r.old,
+                    "new": r.new,
+                    "old_source": source(r.old),
+                    "new_source": source(r.new),
+                    "old_span": [r.old_span.0, r.old_span.1],
+                    "new_span": [r.new_span.0, r.new_span.1],
+                    "concept": r.concept,
+                    "cue": r.cue,
+                    "cue_pos": r.cue_pos,
+                    "cosine": r.cosine,
+                    "new_learned_at": r.new_learned_at,
+                    "live": store.row_of(r.old).is_some() && store.row_of(r.new).is_some(),
+                });
+                if text {
+                    v["old_sentence"] = sentence(r.old, r.old_span);
+                    v["new_sentence"] = sentence(r.new, r.new_span);
+                }
+                records.push(v);
+            }
+        };
+        if let Some(f) = &idx {
+            add("SUPP", &f.supp);
+        }
+        if let Some(c) = &cube {
+            add("CONT", &c.cont);
+        }
+        let live: Vec<&Value> = records.iter().filter(|v| v["live"] == true).collect();
+        let confirmed = live.iter().filter(|v| v["status"] == "confirmed").count();
+        let suspect = live.len() - confirmed;
+        Ok(json!({
+            "index": idx.as_ref().map(|f| json!({"detector": f.detector.version(), "records": f.supp.len(), "bytes": f.bytes})),
+            "cube": cube.as_ref().map(|c| json!({"detector": c.detector.version(), "records": c.cont.len(), "dreams": c.header.dreams, "bytes": c.bytes})),
+            "confirmed": confirmed,
+            "suspect": suspect,
+            "records": records,
+        }))
     }
 
     /// `"cube"` in `sage status --json` (§10.2): file sizes and the last dream, read without

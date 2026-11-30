@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::concepts::{ConceptIndex, EXTRACTOR_VERSION};
-use super::correct::Record;
-use super::format::{self, Binding, CubeFileError, Tag, INDEX_FILE, INDEX_MAGIC};
+use super::correct::{self, Detector, Record};
+use super::format::{self, Binding, CubeFileError, Tag, CDET, INDEX_FILE, INDEX_MAGIC};
 use crate::knowledge::KnowledgeStore;
 
 pub const CIDX: Tag = *b"CIDX";
@@ -31,6 +31,9 @@ pub struct IndexHeader {
 
 pub struct IndexFile {
     pub header: IndexHeader,
+    /// The corrections detector of the file's last writer (`CDET`; detector v1 in a format-1
+    /// file). A reconciliation runs this detector (§20.3).
+    pub detector: Detector,
     pub supp: Vec<Record>,
     /// Chunk ids the persisted index covers, sorted.
     pub covered: Vec<u64>,
@@ -69,28 +72,46 @@ pub fn read_index(home: &Path, store: &KnowledgeStore) -> Result<Option<IndexFil
         return Err(CubeFileError::Foreign { path });
     }
     let supp: Vec<Record> = match f.section(&SUPP) {
-        Some(b) => format::dec(&path, "SUPP", b)?,
+        Some(b) => correct::decode_records(&path, "SUPP", b, f.version)?,
         None => vec![],
+    };
+    let detector = match f.section(&CDET) {
+        Some(b) => {
+            let v: u32 = format::dec(&path, "CDET", b)?;
+            Detector::from_version(v).ok_or_else(|| CubeFileError::Corrupt { path: path.clone(), reason: format!("detector {v}") })?
+        }
+        None => Detector::V1,
     };
     let covered: Vec<u64> = match f.section(&COVR) {
         Some(b) => format::dec(&path, "COVR", b)?,
         None => vec![],
     };
     let cidx = f.section(&CIDX).map(<[u8]>::to_vec).unwrap_or_default();
-    Ok(Some(IndexFile { header: f.header, supp, covered, cidx, path, bytes: f.bytes }))
+    Ok(Some(IndexFile { header: f.header, detector, supp, covered, cidx, path, bytes: f.bytes }))
 }
 
-/// Write `cube.index.bin` for `store` (the caller holds the store's write lock).
-pub fn write_index(home: &Path, store: &KnowledgeStore, idx: &ConceptIndex, supp: &[Record]) -> Result<u64, CubeFileError> {
+/// Write `cube.index.bin` for `store` (the caller holds the store's write lock). `detector` is
+/// the writer's: a detector-v1 writer with A3's records only writes A3's format 1, byte for byte.
+pub fn write_index(
+    home: &Path,
+    store: &KnowledgeStore,
+    idx: &ConceptIndex,
+    supp: &[Record],
+    detector: Detector,
+) -> Result<u64, CubeFileError> {
     let mut covered: Vec<u64> = store.chunks().iter().map(|c| c.id).collect();
     covered.sort_unstable();
     let header = IndexHeader {
         binding: Binding::of(store),
         extractor_version: EXTRACTOR_VERSION,
-        params_hash: super::params_hash(super::recall::Gate::Registered),
+        params_hash: super::params_hash(super::recall::Gate::Registered, detector),
         n_live: store.len() as u64,
     };
-    let sections = vec![(CIDX, format::enc(idx)), (COVR, format::enc(&covered)), (SUPP, format::enc(&supp.to_vec()))];
-    let bytes = format::encode_file(INDEX_MAGIC, &header, &sections);
+    let version = correct::records_file_version(detector, supp);
+    let mut sections = vec![(CIDX, format::enc(idx)), (COVR, format::enc(&covered)), (SUPP, correct::encode_records(supp, version))];
+    if version >= format::FORMAT_VERSION {
+        sections.push((CDET, format::enc(&detector.version())));
+    }
+    let bytes = format::encode_file(INDEX_MAGIC, version, &header, &sections);
     format::save_atomic(&home.join(INDEX_FILE), &bytes)
 }

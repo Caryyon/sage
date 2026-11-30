@@ -1,9 +1,15 @@
-//! Recall with the cube (A3 arms `corr`, `bridge`, `bridge-corr`; §18.3 and §18.6).
+//! Recall with the cube (A3 arms `corr`, `bridge`, `bridge-corr`; §18.3 and §18.6; A5's gate
+//! GB5′, §20.2).
 //!
 //! Plain retrieval runs unchanged first. Then, only when its confidence isn't `none` (I4):
 //! corrections reorder returned hits (a `Confirmed` record's new chunk moves directly above its
 //! old one; nothing is inserted or deleted), and a bridge may add its missing chunk(s) at the
 //! end, displacing only unprotected redundant-source hits. Confidence is always copied (I3).
+//!
+//! The gate: A3's (`registered`, `tight`) judges the keys, takes the best one (b*) and checks
+//! GB4, GB5 against the best returned hit, then the slot. A5's (`a5`, `a5-tight`) tries the
+//! judged keys in decreasing r: GB4, then the slot, then GB5′ against the best hit the insertion
+//! would remove (−∞ for a free place); the first key that passes is inserted.
 
 use std::cell::{Cell, OnceCell};
 use std::collections::{HashMap, HashSet};
@@ -13,7 +19,7 @@ use std::time::Instant;
 use regex::Regex;
 use serde_json::{json, Value};
 
-use super::bridges::{key_text, BridgeMemory};
+use super::bridges::{key_text, BridgeMemory, Key};
 use super::concepts::ConceptIndex;
 use super::correct::{Record, Status};
 use super::text::{jaccard, term_set};
@@ -59,10 +65,15 @@ impl Arm {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gate {
-    /// δ_B = 0.5, floor −1.6.
+    /// A3: GB4 floor −1.6, GB5 r* ≥ ℓ_max + 0.5 (ℓ_max: the best returned hit), b* only.
     Registered,
-    /// K13's tightening: δ_B = 1.5, floor 0.0.
+    /// A3's K13 tightening: δ_B = 1.5, floor 0.0.
     Tight,
+    /// A5's GB5′ (§20.2): floor −1.6, r_b ≥ ℓ_ref + 0.5 (ℓ_ref: the best hit removed), keys
+    /// tried in decreasing r.
+    A5,
+    /// A5's K13 tightening (`a5-tight`): GB5′ with δ_B = 1.5, floor 0.0.
+    A5Tight,
 }
 
 impl Gate {
@@ -70,13 +81,20 @@ impl Gate {
         match self {
             Gate::Registered => "registered",
             Gate::Tight => "tight",
+            Gate::A5 => "a5",
+            Gate::A5Tight => "a5-tight",
         }
     }
+    /// (GB4 floor, δ_B).
     pub fn values(self) -> (f32, f32) {
         match self {
-            Gate::Registered => (FLOOR, DELTA_B),
-            Gate::Tight => (TIGHT_FLOOR, TIGHT_DELTA_B),
+            Gate::Registered | Gate::A5 => (FLOOR, DELTA_B),
+            Gate::Tight | Gate::A5Tight => (TIGHT_FLOOR, TIGHT_DELTA_B),
         }
+    }
+    /// GB5′ (A5) rather than GB5 (A3).
+    pub fn is_a5(self) -> bool {
+        matches!(self, Gate::A5 | Gate::A5Tight)
     }
 }
 
@@ -388,6 +406,9 @@ fn bridge_step(
     out["key"] = json!(bkey);
     out["r_star"] = json!(r_star);
     out["l_max"] = json!(if l_max.is_finite() { Some(l_max) } else { None });
+    if opts.gate.is_a5() {
+        return gate_a5(inp, hits, conf, rr, qn, mem, &judged, &scores, &returned, out, floor, delta);
+    }
     if r_star < floor {
         return decide(out, "below_floor");
     }
@@ -395,51 +416,119 @@ fn bridge_step(
         return decide(out, "below_margin");
     }
     // Slot policy.
+    let qterms = query_term_set(inp);
+    let mut seeds: Option<Vec<(usize, Vec<u32>)>> = None;
+    let mut p = match place(inp, hits, key, &returned, &qterms, &mut seeds) {
+        Ok(p) => p,
+        Err(partial) => {
+            out["removed"] = removed_json(&partial);
+            let mut o = out;
+            o["decision"] = json!("no_slot");
+            let assoc = json!([{"key": bkey, "chunks": [key.a.chunk_id, key.b.chunk_id], "concept": group.display, "key_logit": r_star}]);
+            return (o, assoc);
+        }
+    };
+    // Insert the missing chunk(s) at the end, in key order.
+    let inserted = insert(inp, rr, qn, mem, bkey, r_star, conf, &mut p);
+    out["removed"] = removed_json(&p.removed);
+    out["inserted"] = json!(inserted);
+    out["two_slots"] = json!(p.removed.len() == 2);
+    *hits = p.working;
+    let mut o = out;
+    o["decision"] = json!("inserted");
+    (o, json!([]))
+}
+
+fn query_term_set(inp: &Inputs) -> HashSet<String> {
+    inp.lexical.query_terms(inp.query).terms.into_iter().map(|t| t.term).collect()
+}
+
+/// `slot()`'s seeds (§6.2, A4.25): the top 3 of `list` with logit ≥ −1.6, with their bridge
+/// concepts.
+fn seeds_of(store: &KnowledgeStore, idx: &ConceptIndex, list: &[(Hit, HitCube)], qterms: &HashSet<String>) -> Vec<(usize, Vec<u32>)> {
+    list.iter()
+        .take(N_SEEDS)
+        .filter(|(h, _)| h.rerank_score.map(|l| l >= L_SEED).unwrap_or(false))
+        .filter_map(|(h, _)| store.row_of(h.chunk_id))
+        .filter(|&r| r < idx.n_rows() && idx.chunk_ids[r] == store.chunks()[r].id)
+        .map(|r| (r, idx.bridge_concepts(r, qterms)))
+        .collect()
+}
+
+/// A key's missing chunks placed on a copy of the current list (§18.6 step 6): the copy with
+/// the removed hits gone, the removed hits (1-based rank at removal, hit), the missing ids in key
+/// order.
+struct Placement {
+    working: Vec<(Hit, HitCube)>,
+    removed: Vec<(usize, Hit)>,
+    missing: Vec<u64>,
+}
+
+/// §18.6 step 6 on a copy of `hits`: each missing chunk of `key`, in key order, takes a free place
+/// while fewer than k hits are returned, else removes `slot()`'s hit (the key's returned chunk
+/// protected). The seeds are computed once, from the current list, when a slot is first needed.
+/// `Err` carries the hits removed before a needed slot was missing.
+fn place(
+    inp: &Inputs,
+    hits: &[(Hit, HitCube)],
+    key: &Key,
+    returned: &HashSet<u64>,
+    qterms: &HashSet<String>,
+    seeds: &mut Option<Vec<(usize, Vec<u32>)>>,
+) -> Result<Placement, Vec<(usize, Hit)>> {
+    let store = inp.store;
     let missing: Vec<u64> = [key.a.chunk_id, key.b.chunk_id].into_iter().filter(|id| !returned.contains(id)).collect();
     let present: Option<u64> = [key.a.chunk_id, key.b.chunk_id].into_iter().find(|id| returned.contains(id));
-    let mut working: Vec<(Hit, HitCube)> = hits.clone();
+    let mut working: Vec<(Hit, HitCube)> = hits.to_vec();
     let mut free = inp.k.saturating_sub(working.len());
     let mut removed = vec![];
-    let qterms: HashSet<String> = inp.lexical.query_terms(inp.query).terms.into_iter().map(|t| t.term).collect();
-    let mut seeds: Option<Vec<(usize, Vec<u32>)>> = None;
     for _ in &missing {
         if free > 0 {
             free -= 1;
             continue;
         }
         let idx = inp.index.get();
-        let seeds = seeds.get_or_insert_with(|| {
-            working
-                .iter()
-                .take(N_SEEDS)
-                .filter(|(h, _)| h.rerank_score.map(|l| l >= L_SEED).unwrap_or(false))
-                .filter_map(|(h, _)| store.row_of(h.chunk_id))
-                .filter(|&r| r < idx.n_rows() && idx.chunk_ids[r] == store.chunks()[r].id)
-                .map(|r| (r, idx.bridge_concepts(r, &qterms)))
-                .collect()
-        });
+        let seeds = seeds.get_or_insert_with(|| seeds_of(store, idx, hits, qterms));
         match slot(store, idx, &working, seeds, present) {
             Some(d) => {
                 let (h, _) = working.remove(d);
-                removed.push(json!({"rank": d + 1, "chunk_id": h.chunk_id, "logit": h.rerank_score}));
+                removed.push((d + 1, h));
             }
-            None => {
-                out["removed"] = json!(removed);
-                let mut o = out;
-                o["decision"] = json!("no_slot");
-                let assoc = json!([{"key": bkey, "chunks": [key.a.chunk_id, key.b.chunk_id], "concept": group.display, "key_logit": r_star}]);
-                return (o, assoc);
-            }
+            None => return Err(removed),
         }
     }
-    // Insert the missing chunk(s) at the end, in key order.
-    let level = rerank_thresholds(rr).level(r_star).min(conf);
+    Ok(Placement { working, removed, missing })
+}
+
+fn removed_json(removed: &[(usize, Hit)]) -> Value {
+    json!(removed.iter().map(|(rank, h)| json!({"rank": rank, "chunk_id": h.chunk_id, "logit": h.rerank_score})).collect::<Vec<_>>())
+}
+
+/// A logit bound in JSON: a number, or "-inf" / "+inf".
+fn bound_json(x: f32) -> Value {
+    if x.is_finite() {
+        json!(x)
+    } else if x > 0.0 {
+        json!("+inf")
+    } else {
+        json!("-inf")
+    }
+}
+
+/// §18.6 step 7: append the placement's missing chunks at the end, in key order, as inserted hits
+/// of key `bkey` judged `r`. Returns their chunk ids.
+#[allow(clippy::too_many_arguments)]
+fn insert(inp: &Inputs, rr: &dyn Reranker, qn: &[f32], mem: &BridgeMemory, bkey: u32, r: f32, conf: Confidence, p: &mut Placement) -> Vec<u64> {
+    let store = inp.store;
+    let key = &mem.keys[bkey as usize];
+    let group = &mem.groups[key.group as usize];
+    let level = rerank_thresholds(rr).level(r).min(conf);
     let lex = inp.lexical.score(&inp.lexical.query_terms(inp.query));
     let mut inserted = vec![];
-    for &id in &missing {
+    for &id in &p.missing {
         let Some(row) = store.row_of(id) else { continue };
         let c = &store.chunks()[row];
-        let above = working.last().map(|(h, _)| h.score).unwrap_or(1.0);
+        let above = p.working.last().map(|(h, _)| h.score).unwrap_or(1.0);
         let partner = if id == key.a.chunk_id { key.b.chunk_id } else { key.a.chunk_id };
         let hit = Hit {
             chunk_id: id,
@@ -451,18 +540,90 @@ fn bridge_step(
             dense_score: Some(dot(qn, store.embedding_row(row))),
             lexical_score: Some(lex.bm25.get(row).copied().unwrap_or(0.0)),
             rerank_score: None,
-            score: sigmoid(r_star).min(above),
+            score: sigmoid(r).min(above),
             relevance: level,
         };
-        let via = json!({"kind": "bridge", "key": bkey, "concept": group.display, "partner": partner, "key_logit": r_star});
-        working.push((hit, HitCube { via: Some(via), superseded_by: None }));
+        let via = json!({"kind": "bridge", "key": bkey, "concept": group.display, "partner": partner, "key_logit": r});
+        p.working.push((hit, HitCube { via: Some(via), superseded_by: None }));
         inserted.push(id);
     }
-    out["removed"] = json!(removed);
-    out["inserted"] = json!(inserted);
-    out["two_slots"] = json!(removed.len() == 2);
-    *hits = working;
-    let mut o = out;
-    o["decision"] = json!("inserted");
-    (o, json!([]))
+    inserted
+}
+
+/// A5's gate (§20.2, steps 4′–6′): the judged keys in decreasing r (ties: fused order); for each,
+/// GB4 (the first key below the floor ends the trial), then the slot, then GB5′: r_b ≥ ℓ_ref + δ_B,
+/// ℓ_ref the highest logit among the hits the insertion would remove (−∞ when it only fills free
+/// places, +∞ for a removed hit without a logit). The first key that passes is inserted; at most
+/// one bridge per query.
+#[allow(clippy::too_many_arguments)]
+fn gate_a5(
+    inp: &Inputs,
+    hits: &mut Vec<(Hit, HitCube)>,
+    conf: Confidence,
+    rr: &dyn Reranker,
+    qn: &[f32],
+    mem: &BridgeMemory,
+    judged: &[(usize, u32, String)],
+    scores: &[f32],
+    returned: &HashSet<u64>,
+    mut out: Value,
+    floor: f32,
+    delta: f32,
+) -> (Value, Value) {
+    let mut order: Vec<usize> = (0..judged.len()).collect();
+    // Stable: equal r keeps the fused order, so order[0] is A3's b*.
+    order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]));
+    let qterms = query_term_set(inp);
+    let mut seeds: Option<Vec<(usize, Vec<u32>)>> = None;
+    let mut tried: Vec<Value> = vec![];
+    let mut unslotted: Vec<Value> = vec![];
+    let (mut past_floor, mut had_slot) = (false, false);
+    for (pos, &j) in order.iter().enumerate() {
+        let (_, bkey, _) = judged[j];
+        let r = scores[j];
+        let key = &mem.keys[bkey as usize];
+        if r < floor {
+            tried.push(json!({"key": bkey, "r": r, "reason": "below_floor"}));
+            break;
+        }
+        past_floor = true;
+        match place(inp, hits, key, returned, &qterms, &mut seeds) {
+            Err(partial) => {
+                tried.push(json!({"key": bkey, "r": r, "removed": removed_json(&partial), "reason": "no_slot"}));
+                let display = &mem.groups[key.group as usize].display;
+                unslotted.push(json!({"key": bkey, "chunks": [key.a.chunk_id, key.b.chunk_id], "concept": display, "key_logit": r}));
+            }
+            Ok(mut p) => {
+                had_slot = true;
+                let l_ref = p.removed.iter().map(|(_, h)| h.rerank_score.unwrap_or(f32::INFINITY)).fold(f32::NEG_INFINITY, f32::max);
+                let pass = r >= l_ref + delta;
+                tried.push(json!({"key": bkey, "r": r, "removed": removed_json(&p.removed), "l_ref": bound_json(l_ref),
+                                  "reason": if pass { "inserted" } else { "below_margin" }}));
+                if pass {
+                    let inserted = insert(inp, rr, qn, mem, bkey, r, conf, &mut p);
+                    out["tried"] = json!(tried);
+                    out["key_rank"] = json!(pos + 1);
+                    out["inserted_key"] = json!(bkey);
+                    out["l_ref"] = bound_json(l_ref);
+                    out["removed"] = removed_json(&p.removed);
+                    out["inserted"] = json!(inserted);
+                    out["two_slots"] = json!(p.removed.len() == 2);
+                    *hits = p.working;
+                    out["decision"] = json!("inserted");
+                    return (out, json!([]));
+                }
+            }
+        }
+    }
+    out["tried"] = json!(tried);
+    out["key_rank"] = Value::Null;
+    let d = if !past_floor {
+        "below_floor"
+    } else if !had_slot {
+        "no_slot"
+    } else {
+        "below_margin"
+    };
+    out["decision"] = json!(d);
+    (out, json!(unslotted))
 }
