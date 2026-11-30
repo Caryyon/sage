@@ -1763,6 +1763,12 @@ pub fn snippet(text: &str, query: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests;
 
+// Memory Cube research build (`--features cube`, docs/research/memory-cube-design.md §18).
+#[cfg(feature = "cube")]
+mod cube;
+#[cfg(feature = "cube")]
+pub use cube::{cube_ask_json, cube_search_json, Arm, CubeOptions, CubeRetrieval, DreamOptions, Gate, IndexReport};
+
 #[cfg(test)]
 mod reranker_tests {
     use super::*;

@@ -49,6 +49,7 @@ enum Commands {
         command: NodeCommands,
     },
     /// v0.6, experimental: run a dream cycle on the NCA grid (brain.bin), not the knowledge store
+    #[cfg(not(feature = "cube"))]
     Dream {
         /// Show last N dream summaries instead of running a new dream
         #[arg(long)]
@@ -57,6 +58,10 @@ enum Commands {
         #[arg(short, long, default_value_t = 5)]
         steps: usize,
     },
+    /// Dream (Memory Cube research build): link sentences across documents that name the same
+    /// thing, and find corrections; offline, deterministic. --grid runs the v0.6 NCA-grid dream
+    #[cfg(feature = "cube")]
+    Dream(CubeDreamArgs),
     /// v0.6, experimental: statistics about the NCA grid (brain.bin), not the knowledge store
     Insights,
     /// Print version information
@@ -111,6 +116,9 @@ enum Commands {
         /// Keyword (BM25) search only: no embedding model is loaded
         #[arg(long)]
         lexical_only: bool,
+        #[cfg(feature = "cube")]
+        #[command(flatten)]
+        cube: CubeFlags,
     },
     /// Ask a question: an answer from what SAGE has learned, with citations, or "I don't know"
     Ask {
@@ -131,6 +139,9 @@ enum Commands {
         /// Don't record which passages the answer used
         #[arg(long)]
         no_record: bool,
+        #[cfg(feature = "cube")]
+        #[command(flatten)]
+        cube: CubeFlags,
     },
     /// Remember a note (stored as its own source, "note:...")
     Remember {
@@ -142,6 +153,10 @@ enum Commands {
         /// Output as JSON
         #[arg(long)]
         json: bool,
+        /// Memory Cube (research build): also update cube.index.bin and run the online correction check
+        #[cfg(feature = "cube")]
+        #[arg(long)]
+        cube: bool,
     },
     /// List what SAGE has learned
     Sources {
@@ -156,6 +171,10 @@ enum Commands {
         /// Don't ask for confirmation
         #[arg(short = 'y', long)]
         yes: bool,
+        /// Memory Cube (research build): also update cube.index.bin
+        #[cfg(feature = "cube")]
+        #[arg(long)]
+        cube: bool,
     },
     /// Re-embed everything with another embedder (e.g. to move a v0.6 store to the default)
     Reindex {
@@ -212,6 +231,10 @@ enum Commands {
         /// No longer used (v0.6): documents are chunked by their headings and the embedder's window
         #[arg(short = 'c', long, hide = true, value_name = "N")]
         chunk_size: Option<usize>,
+        /// Memory Cube (research build): also update cube.index.bin and run the online correction check
+        #[cfg(feature = "cube")]
+        #[arg(long)]
+        cube: bool,
     },
     /// Train the NCA-native language head on a corpus (research build only)
     // Hidden in default builds; running it there prints that the research feature is missing.
@@ -466,11 +489,24 @@ fn main() {
     match cli.command {
         None => run_chat(ChatArgs::defaults()),
         Some(Commands::Chat(args)) => run_chat(args),
+        #[cfg(not(feature = "cube"))]
         Some(Commands::Dream { show, steps }) => {
             if show {
                 run_dream_show();
             } else {
                 run_dream(steps);
+            }
+        }
+        #[cfg(feature = "cube")]
+        Some(Commands::Dream(args)) => {
+            if args.grid {
+                if args.show {
+                    run_dream_show();
+                } else {
+                    run_dream(args.steps);
+                }
+            } else {
+                cube_cli::run_dream(&args);
             }
         }
         Some(Commands::Insights) => {
@@ -574,19 +610,66 @@ fn main() {
                 run_import(&file, weight);
             }
         }
-        Some(Commands::Search { query, limit, json, lexical_only }) => {
+        Some(Commands::Search {
+            query,
+            limit,
+            json,
+            lexical_only,
+            #[cfg(feature = "cube")]
+            cube,
+        }) => {
+            #[cfg(feature = "cube")]
+            if cube.cube {
+                cube_cli::run_search(&query, limit, json, lexical_only, &cube);
+                return;
+            }
             run_search(&query, limit, json, lexical_only);
         }
-        Some(Commands::Ask { question, json, no_llm, k, lexical_only, no_record }) => {
+        Some(Commands::Ask {
+            question,
+            json,
+            no_llm,
+            k,
+            lexical_only,
+            no_record,
+            #[cfg(feature = "cube")]
+            cube,
+        }) => {
+            #[cfg(feature = "cube")]
+            if cube.cube {
+                cube_cli::run_ask(&question, json, no_llm, k, lexical_only, !no_record, &cube);
+                return;
+            }
             run_ask(&question, json, no_llm, k, lexical_only, !no_record);
         }
-        Some(Commands::Remember { text, important, json }) => {
+        Some(Commands::Remember {
+            text,
+            important,
+            json,
+            #[cfg(feature = "cube")]
+            cube,
+        }) => {
+            #[cfg(feature = "cube")]
+            if cube {
+                cube_cli::run_remember(&text, important, json);
+                return;
+            }
             run_remember(&text, important, json);
         }
         Some(Commands::Sources { json }) => {
             run_sources(json);
         }
-        Some(Commands::Forget { source, yes }) => {
+        Some(Commands::Forget {
+            source,
+            yes,
+            #[cfg(feature = "cube")]
+            cube,
+        }) => {
+            #[cfg(feature = "cube")]
+            if cube {
+                cube_cli::run_forget(&source, yes);
+                return;
+            }
             run_forget(&source, yes);
         }
         Some(Commands::Reindex { embedder, yes }) => {
@@ -611,12 +694,27 @@ fn main() {
         Some(Commands::Prune { threshold, dry_run }) => {
             run_prune(threshold, dry_run);
         }
-        Some(Commands::Learn { paths, recursive, embedder, important, json, fastembed, chunk_size }) => {
+        Some(Commands::Learn {
+            paths,
+            recursive,
+            embedder,
+            important,
+            json,
+            fastembed,
+            chunk_size,
+            #[cfg(feature = "cube")]
+            cube,
+        }) => {
             if fastembed {
                 eprintln!("note: --fastembed no longer applies: each knowledge store records its embedder (see `sage status`)");
             }
             if chunk_size.is_some() {
                 eprintln!("note: --chunk-size no longer applies: documents are chunked by their headings to fit the embedder");
+            }
+            #[cfg(feature = "cube")]
+            if cube {
+                cube_cli::run_learn(&paths, recursive, embedder, important, json);
+                return;
             }
             run_learn(&paths, recursive, embedder, important, json);
         }
@@ -2969,61 +3067,67 @@ fn format_unix_date(secs: u64) -> String {
 
 /// `sage learn <paths...>`
 fn run_learn(paths: &[std::path::PathBuf], recursive: bool, embedder: Option<String>, important: bool, json: bool) {
-    use sage::app::{FileOutcome, LearnOptions};
+    use sage::app::LearnOptions;
     let mut sage = open_sage();
     let opts = LearnOptions { recursive, embedder, important, progress: !json && stderr_is_terminal(), ..LearnOptions::default() };
     let report = sage.learn(paths, &opts).unwrap_or_else(|e| fail(e));
     if json {
         print_json(&report);
     } else {
-        for f in &report.files {
-            let name = f.title.as_deref().map(|t| format!("{} ({t})", f.path)).unwrap_or_else(|| f.path.clone());
-            match &f.outcome {
-                FileOutcome::Added { chunks } => println!("  added      {name}: {chunks} chunk{}", plural(*chunks)),
-                FileOutcome::Replaced { removed, chunks } => {
-                    println!("  replaced   {name}: {removed} → {chunks} chunk{}", plural(*chunks))
-                }
-                FileOutcome::Unchanged => println!("  unchanged  {name}"),
-                FileOutcome::Skipped { reason } => println!("  skipped    {}: {reason}", f.path),
-                FileOutcome::Failed { reason } => println!("  FAILED     {}: {reason}", f.path),
-            }
-        }
-        if report.ignored > 0 {
-            println!(
-                "  ({} other entr{} skipped while walking directories: hidden, unsupported, or subdirectories{})",
-                report.ignored,
-                if report.ignored == 1 { "y" } else { "ies" },
-                if recursive { "" } else { " without -r" }
-            );
-        }
-        let mut parts = Vec::new();
-        for (n, what) in [
-            (report.added, "added"),
-            (report.replaced, "replaced"),
-            (report.unchanged, "unchanged"),
-            (report.skipped, "skipped"),
-            (report.failed, "failed"),
-        ] {
-            if n > 0 {
-                parts.push(format!("{n} {what}"));
-            }
-        }
-        if parts.is_empty() {
-            parts.push("no files found".into());
-        }
-        println!(
-            "Learned with {}: {}. Knowledge: {} source{}, {} chunk{}.",
-            report.embedder,
-            parts.join(", "),
-            report.store.sources,
-            plural(report.store.sources),
-            report.store.chunks,
-            plural(report.store.chunks)
-        );
+        print_learn_report(&report, recursive);
     }
     if report.failed > 0 {
         std::process::exit(1);
     }
+}
+
+/// The human `sage learn` report.
+fn print_learn_report(report: &sage::app::LearnReport, recursive: bool) {
+    use sage::app::FileOutcome;
+    for f in &report.files {
+        let name = f.title.as_deref().map(|t| format!("{} ({t})", f.path)).unwrap_or_else(|| f.path.clone());
+        match &f.outcome {
+            FileOutcome::Added { chunks } => println!("  added      {name}: {chunks} chunk{}", plural(*chunks)),
+            FileOutcome::Replaced { removed, chunks } => {
+                println!("  replaced   {name}: {removed} → {chunks} chunk{}", plural(*chunks))
+            }
+            FileOutcome::Unchanged => println!("  unchanged  {name}"),
+            FileOutcome::Skipped { reason } => println!("  skipped    {}: {reason}", f.path),
+            FileOutcome::Failed { reason } => println!("  FAILED     {}: {reason}", f.path),
+        }
+    }
+    if report.ignored > 0 {
+        println!(
+            "  ({} other entr{} skipped while walking directories: hidden, unsupported, or subdirectories{})",
+            report.ignored,
+            if report.ignored == 1 { "y" } else { "ies" },
+            if recursive { "" } else { " without -r" }
+        );
+    }
+    let mut parts = Vec::new();
+    for (n, what) in [
+        (report.added, "added"),
+        (report.replaced, "replaced"),
+        (report.unchanged, "unchanged"),
+        (report.skipped, "skipped"),
+        (report.failed, "failed"),
+    ] {
+        if n > 0 {
+            parts.push(format!("{n} {what}"));
+        }
+    }
+    if parts.is_empty() {
+        parts.push("no files found".into());
+    }
+    println!(
+        "Learned with {}: {}. Knowledge: {} source{}, {} chunk{}.",
+        report.embedder,
+        parts.join(", "),
+        report.store.sources,
+        plural(report.store.sources),
+        report.store.chunks,
+        plural(report.store.chunks)
+    );
 }
 
 /// clap value parser for `ask -k` and `search --limit`: a whole number, at least 1.
@@ -3043,6 +3147,7 @@ fn build_features() -> Vec<&'static str> {
         ("bundled-reranker", cfg!(feature = "bundled-reranker") && !cfg!(feature = "bundled-models")),
         ("embedded-llm", cfg!(feature = "embedded-llm")),
         ("research", cfg!(feature = "research")),
+        ("cube", cfg!(feature = "cube")),
         ("local-llm", cfg!(feature = "local-llm")),
         ("cuda", cfg!(feature = "cuda")),
         ("metal", cfg!(feature = "metal")),
@@ -3269,8 +3374,18 @@ fn run_status(json: bool) {
     let sage = open_sage();
     let st = sage.status();
     if json {
-        print_json(&st);
-        return;
+        #[cfg(feature = "cube")]
+        {
+            let mut v = serde_json::to_value(&st).unwrap_or_else(|e| fail(format!("could not write JSON: {e}")));
+            v["cube"] = sage.cube_status();
+            print_json(&v);
+            return;
+        }
+        #[cfg(not(feature = "cube"))]
+        {
+            print_json(&st);
+            return;
+        }
     }
     println!("SAGE v{}", st.version);
     println!("  Data directory:   {}", st.home.display());
@@ -4385,3 +4500,9 @@ mod tests {
         assert!(!tmp.exists(), "the writability probe is cleaned up");
     }
 }
+
+#[cfg(feature = "cube")]
+#[path = "sage_cube_cli.rs"]
+mod cube_cli;
+#[cfg(feature = "cube")]
+use cube_cli::{CubeDreamArgs, CubeFlags};

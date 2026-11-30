@@ -31,6 +31,12 @@ pub mod paths;
 pub mod query_router_intelligent;
 pub mod specialist;
 
+// ── Memory Cube research track (`--features cube`) ──────────────────────────
+/// The Memory Cube (docs/research/memory-cube-design.md, amendment A3): fast concept index,
+/// corrections, bridge memories and `sage dream`. Not in the default build.
+#[cfg(feature = "cube")]
+pub mod cube;
+
 // ── Research (`--features research`) ────────────────────────────────────────
 /// HDC → NCA "sleep" consolidation (used by sage_consolidate / sage_watch).
 #[cfg(feature = "research")]

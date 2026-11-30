@@ -961,7 +961,7 @@ fn temp_prefix(file_name: &str) -> String {
     format!(".{file_name}.tmp-")
 }
 
-fn create_unique_temp(dir: &Path, file_name: &str) -> Result<(PathBuf, File), StoreError> {
+pub(crate) fn create_unique_temp(dir: &Path, file_name: &str) -> Result<(PathBuf, File), StoreError> {
     let pid = std::process::id();
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
     let prefix = temp_prefix(file_name);
@@ -1017,7 +1017,7 @@ fn dangling_link_error(path: &Path, action: &'static str) -> StoreError {
 }
 
 /// Errors from fsyncing a directory on a filesystem that doesn't support it.
-fn dir_sync_unsupported(e: &io::Error) -> bool {
+pub(crate) fn dir_sync_unsupported(e: &io::Error) -> bool {
     #[cfg(unix)]
     {
         // EINVAL, EBADF, ENOTSUP/EOPNOTSUPP (same value on Linux; 45 and 102 on macOS).
@@ -1032,7 +1032,7 @@ fn dir_sync_unsupported(e: &io::Error) -> bool {
 }
 
 #[cfg(unix)]
-fn sync_dir(dir: &Path) -> io::Result<()> {
+pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
     #[cfg(test)]
     if let Some(code) = fail_point::take_dir_sync() {
         return Err(io::Error::from_raw_os_error(code));
@@ -1041,7 +1041,7 @@ fn sync_dir(dir: &Path) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
-fn sync_dir(_dir: &Path) -> io::Result<()> {
+pub(crate) fn sync_dir(_dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -1050,7 +1050,7 @@ fn sync_dir(_dir: &Path) -> io::Result<()> {
 /// A fast non-cryptographic 64-bit checksum (four multiply-rotate lanes over 32-byte blocks,
 /// splitmix64 finaliser). Detects truncation and bit rot; not an integrity guarantee against
 /// tampering.
-struct Checksum {
+pub(crate) struct Checksum {
     lanes: [u64; 4],
     pending: [u8; 32],
     npending: usize,
@@ -1060,7 +1060,7 @@ struct Checksum {
 const LANE_MUL: u64 = 0x9E37_79B9_7F4A_7C15;
 
 impl Checksum {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Checksum {
             lanes: [0x243F_6A88_85A3_08D3, 0x1319_8A2E_0370_7344, 0xA409_3822_299F_31D0, 0x082E_FA98_EC4E_6C89],
             pending: [0; 32],
@@ -1077,7 +1077,7 @@ impl Checksum {
         }
     }
 
-    fn update(&mut self, mut data: &[u8]) {
+    pub(crate) fn update(&mut self, mut data: &[u8]) {
         self.total += data.len() as u64;
         if self.npending > 0 {
             let take = (32 - self.npending).min(data.len());
@@ -1099,7 +1099,7 @@ impl Checksum {
         self.npending = rest.len();
     }
 
-    fn finish(&self) -> u64 {
+    pub(crate) fn finish(&self) -> u64 {
         let mut h = self.total;
         for &l in &self.lanes {
             h = (h ^ l).wrapping_mul(LANE_MUL).rotate_left(31);

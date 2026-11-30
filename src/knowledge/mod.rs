@@ -15,7 +15,7 @@ pub mod migrate;
 pub mod retrieve;
 pub mod store;
 pub mod types;
-mod vecmath;
+pub(crate) mod vecmath;
 
 #[cfg(test)]
 mod perf;

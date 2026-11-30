@@ -83,8 +83,9 @@ bundled-models = ["bundled-reranker"]
 # Implied by `bundled-models`; use that one for releases.
 bundled-reranker = []
 # Memory Cube research track (docs/research/memory-cube-design.md §10.1): lean, no candle,
-# no `embedded-llm`; `research` doesn't imply it. Off by default. Today it only builds the S0
-# oracle binary below; the eval build is `--features cube,bundled-models`.
+# no `embedded-llm`; `research` doesn't imply it. Off by default. It builds amendment A3
+# (src/cube: the concept index, corrections, bridge memories; `sage dream`; the `--cube*`
+# flags) and the S0 oracle binary below; the eval build is `--features cube,bundled-models`.
 cube = []
 # The v0.6 in-process answer model: SmolLM2-1.7B (GGUF, ~1 GB download on first use) via
 # candle, tried by `inference::default_engine()` before Ollama; the candle BERT embedder for
