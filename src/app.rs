@@ -204,6 +204,29 @@ fn copy_store_error(e: &StoreError) -> StoreError {
 
 // ── Options and reports ──────────────────────────────────────────────────────────────────────
 
+/// A predicate on canonical file paths ([`LearnOptions::allow`]).
+#[derive(Clone)]
+pub struct PathFilter(pub Arc<dyn Fn(&Path) -> bool + Send + Sync>);
+
+impl PathFilter {
+    pub fn new(f: impl Fn(&Path) -> bool + Send + Sync + 'static) -> Self {
+        PathFilter(Arc::new(f))
+    }
+
+    fn allows(&self, p: &Path) -> bool {
+        (self.0)(p)
+    }
+}
+
+impl fmt::Debug for PathFilter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("PathFilter(..)")
+    }
+}
+
+/// Why [`Sage::learn`] refused a file its [`LearnOptions::allow`] filter rejected.
+pub const REFUSED_BY_FILTER: &str = "resolved outside the allowed directories; nothing from it was stored";
+
 #[derive(Clone, Debug, Default)]
 pub struct LearnOptions {
     /// Descend into subdirectories of directory arguments.
@@ -216,6 +239,11 @@ pub struct LearnOptions {
     pub important: bool,
     /// Show progress bars on stderr (hidden automatically when stderr isn't a terminal).
     pub progress: bool,
+    /// Only learn files this accepts (canonical paths), checked inside the locked write both
+    /// on what discovery found and on the path the file was read through, so a file swapped
+    /// for a symlink meanwhile is refused ([`REFUSED_BY_FILTER`]) and never stored. The MCP
+    /// `learn` tool passes its `learn_roots` check here.
+    pub allow: Option<PathFilter>,
 }
 
 /// What happened to one file.
@@ -736,8 +764,19 @@ impl Sage {
         let mut pending: Vec<Pending> = Vec::new();
         let mut embedder: Option<Arc<dyn Embedder>> = None;
         let read_bar = progress_bar(found.files.len() as u64, "Reading", "files", opts.progress && found.files.len() > 1);
+        let refused = |files: &mut Vec<FileReport>, path: &str| {
+            files.push(FileReport {
+                path: path.to_string(),
+                title: None,
+                outcome: FileOutcome::Skipped { reason: REFUSED_BY_FILTER.to_string() },
+            });
+        };
         for path in &found.files {
             read_bar.inc(1);
+            if opts.allow.as_ref().is_some_and(|a| !a.allows(path)) {
+                refused(&mut files, &path.display().to_string());
+                continue;
+            }
             let Some(source) = path.to_str().map(str::to_string) else {
                 // `discover` already skips these; never key a source by a lossy path.
                 let reason = SkipReason::NonUtf8Path.to_string();
@@ -776,6 +815,11 @@ impl Sage {
                     continue;
                 }
             };
+            // The path as it resolved while reading (a symlink swapped in since discovery).
+            if opts.allow.as_ref().is_some_and(|a| !a.allows(Path::new(&doc.source))) {
+                refused(&mut files, &doc.source);
+                continue;
+            }
             if loaded.store.is_unchanged(&doc.source, &doc.content_hash) {
                 files.push(FileReport { path: doc.source.clone(), title: Some(doc.title.clone()), outcome: FileOutcome::Unchanged });
                 continue;
@@ -892,6 +936,13 @@ impl Sage {
     /// The text gets the same character cleanup as learned files: control characters other
     /// than newlines and tabs (terminal escape sequences an MCP client could send) are dropped.
     pub fn remember(&mut self, text: &str, important: bool) -> Result<RememberReport, AppError> {
+        self.remember_from(text, important, None)
+    }
+
+    /// [`Sage::remember`] for a note someone other than the user wrote: `origin` ("via MCP,
+    /// written by claude-code") goes into the note's title, so `sage sources` and every search
+    /// hit show where it came from.
+    pub fn remember_from(&mut self, text: &str, important: bool, origin: Option<&str>) -> Result<RememberReport, AppError> {
         let cleaned = ingest::clean_chars(text);
         let text = cleaned.trim();
         if text.is_empty() {
@@ -925,7 +976,11 @@ impl Sage {
             return Ok(RememberReport { source, title, outcome: "unchanged".into(), chunks, importance, upgraded_legacy });
         }
         let e = self.embedder(loaded.store.embedder_id())?;
-        let title = format!("Note from {}", chrono::Local::now().format("%Y-%m-%d"));
+        let date = chrono::Local::now().format("%Y-%m-%d");
+        let title = match origin.map(|o| crate::ingest::clean_chars(o)).filter(|o| !o.trim().is_empty()) {
+            Some(o) => format!("Note from {date} ({})", o.trim()),
+            None => format!("Note from {date}"),
+        };
         let doc = Document {
             source: source.clone(),
             title: title.clone(),

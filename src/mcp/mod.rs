@@ -55,7 +55,7 @@ use protocol::{
 };
 
 /// A line on stderr (the server's log; MCP clients usually keep it in a log file).
-fn log(msg: &str) {
+pub(super) fn log(msg: &str) {
     eprintln!("sage mcp: {msg}");
 }
 
@@ -103,6 +103,7 @@ pub fn serve<R: BufRead, W: Write + Send + 'static>(home: PathBuf, mut input: R,
         out: Mutex::new(Box::new(output)),
         inflight: Mutex::new(HashMap::new()),
         closing: AtomicBool::new(false),
+        client: Mutex::new(None),
     });
     let (tx, rx) = mpsc::channel::<Job>();
     let worker = {
@@ -175,6 +176,8 @@ struct Shared {
     inflight: Mutex<HashMap<String, bool>>,
     /// Stdout is broken (the client is gone): skip queued work.
     closing: AtomicBool,
+    /// `clientInfo.name` from initialize: notes the client stores are labelled with it.
+    client: Mutex<Option<String>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -341,6 +344,7 @@ impl Server {
         let version = negotiate(requested);
         self.initialized = true;
         let client = &p["clientInfo"];
+        *lock(&self.shared.client) = client["name"].as_str().map(str::to_string);
         log(&format!(
             "client {} {} asked for protocol {requested}; using {version}",
             client["name"].as_str().unwrap_or("(unnamed)"),
@@ -406,6 +410,7 @@ fn run_worker(sage: Sage, cfg: McpConfig, jobs: mpsc::Receiver<Job>, shared: Arc
             None
         } else {
             let t = Instant::now();
+            tools.set_client(lock(&shared.client).clone());
             let r = panic::catch_unwind(AssertUnwindSafe(|| tools.call(&job.tool, &job.args, &cancelled)));
             let r = r.unwrap_or_else(|_| {
                 tools.recover();

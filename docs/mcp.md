@@ -75,7 +75,7 @@ stdio.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `search` | `query`, `limit` (1–20, default 5) | Ranked passages: `title`, `heading_path`, `source`, `relevance`, `text`, plus an overall `confidence` (`high`, `medium`, `low`, `none`). |
+| `search` | `query`, `limit` (1–20, default 5) | Ranked passages: `title`, `heading_path`, `source`, `relevance`, `text`, plus an overall `confidence` (`high`, `medium`, `low`, `none`). Passages judged unrelated (`relevance: none`) are left out, so an off-topic question sends the client's model nothing. |
 | `recall` | `question`, `limit` | The same retrieval plus SAGE's extractive answer (a quoted sentence with numbered citations) or an abstention ("I haven't learned anything about that yet."). No LLM. |
 | `remember` | `text`, `important` | Stores a note as its own source (`note:<id>`), like `sage remember`. Remembering the same text twice is a no-op. |
 | `learn` | `paths` (absolute or `~/...`), `recursive` | Learns files (Markdown, text, HTML, PDF) **only inside `[mcp] learn_roots`**. Off by default. |
@@ -129,11 +129,14 @@ server from the client) after changing it. `status` shows what is in effect.
 
 `remember` stays on: storing a note is how the model keeps something you asked it to keep. A
 note never reads anything from disk; you can review notes with `sage sources` and remove one
-with `sage forget note:<id>`.
+with `sage forget note:<id>`. Notes stored over MCP are titled with where they came from
+("Note from 2026-11-29 (via MCP, written by claude-code)"), so they never pass for notes you
+wrote yourself, in `sage sources` or in a search hit.
 
 ## Privacy
 
-SAGE itself never sends anything anywhere. But **what `search` and `recall` return goes to
+SAGE itself sends nothing anywhere (unless your store uses the Ollama embedder at a remote
+`OLLAMA_URL`, which SAGE announces in its log and in `sage status`). But **what `search` and `recall` return goes to
 whatever model your MCP client uses.** With a cloud model (Claude, GPT, ...), the passages
 SAGE finds are sent to that provider as part of the conversation, under that provider's terms.
 Only teach SAGE, or allow in `learn_roots`, what you are comfortable sharing that way, or use

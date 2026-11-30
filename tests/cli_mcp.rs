@@ -450,24 +450,29 @@ fn search_recall_remember_sources_and_status() {
     assert!(top["text"].as_str().unwrap().contains("7411"));
     assert!(v["guidance"].as_str().unwrap().contains("Cite the source"), "{v:#}");
 
-    // Same retrieval as `sage search --json`: same passages, order and relevance.
+    // Same retrieval as `sage search --json`: same passages, order and relevance, except that
+    // MCP leaves out the passages judged unrelated (relevance "none").
     for query in ["Production port", "facilities desk extension", "BL-7741 service contract"] {
         let mcp = s.ok("search", json!({ "query": query }));
         let cli = sb.cli_json(&["search", query, "--json"]);
         let pick = |v: &Value| -> Vec<(String, String, String)> {
             hits(v)
                 .iter()
+                .filter(|h| h["relevance"] != "none")
                 .map(|h| (h["source"].to_string(), h["text"].to_string(), h["relevance"].to_string()))
                 .collect()
         };
         assert_eq!(pick(&mcp), pick(&cli), "{query}");
+        assert_eq!(pick(&mcp).len(), hits(&mcp).len(), "no unrelated passages over MCP: {query}");
         assert_eq!(mcp["confidence"], cli["confidence"], "{query}");
     }
 
-    // Nothing relevant: confidence none, and the guidance says so.
+    // Nothing relevant: confidence none, the guidance says so, and no private passages are
+    // handed to the client's model for nothing.
     let v = s.ok("search", json!({ "query": "Mongolian yak cheese recipes" }));
     assert_eq!(v["confidence"], "none", "{v:#}");
     assert!(v["guidance"].as_str().unwrap().contains("SAGE has nothing on this"), "{v:#}");
+    assert!(hits(&v).is_empty(), "{v:#}");
 
     // recall: extractive and cited, or an abstention. Never an LLM.
     let a = s.ok("recall", json!({ "question": "What port does Heron production listen on?" }));
@@ -490,8 +495,12 @@ fn search_recall_remember_sources_and_status() {
     let note = r["source"].as_str().unwrap().to_string();
     assert!(note.starts_with("note:"), "{r:#}");
     assert_eq!((r["outcome"].as_str(), r["important"].as_bool()), (Some("added"), Some(true)));
+    // A note a model wrote says so, unlike one the user typed.
+    let title = r["title"].as_str().unwrap();
+    assert!(title.starts_with("Note from ") && title.contains("via MCP"), "{r:#}");
     let v = s.ok("search", json!({ "query": "boathouse key" }));
     assert_eq!(hits(&v)[0]["source"], note.as_str(), "{v:#}");
+    assert!(hits(&v)[0]["title"].as_str().unwrap().contains("via MCP"), "{v:#}");
     assert_eq!(
         s.ok("remember", json!({ "text": "The spare boathouse key is under the blue flowerpot." }))["outcome"],
         "unchanged"
@@ -559,6 +568,9 @@ fn learn_only_reads_inside_learn_roots() {
     let before = sources(&s.ok("sources", json!({})));
     let e = s.fails("learn", json!({ "paths": [sb.doc(CHOIR)] }));
     assert!(e.contains("outside") && e.contains("learn_roots") && e.contains(&notes), "{e}");
+    // ...and whether such a path exists is not revealed.
+    let missing = s.fails("learn", json!({ "paths": [sb.home().join("docs/no-such-file.md").to_string_lossy()] }));
+    assert_eq!(missing.replace("no-such-file.md", CHOIR), e, "same answer for a missing file");
     let e = s.fails("learn", json!({ "paths": [format!("{notes}/../docs/{CHOIR}")] }));
     assert!(e.contains("outside"), "`..` is resolved first: {e}");
     let e = s.fails("learn", json!({ "paths": [sb.home().to_string_lossy()], "recursive": true }));
@@ -587,7 +599,10 @@ fn learn_only_reads_inside_learn_roots() {
     {
         assert_eq!(r["refused"], 1, "{r:#}");
         let refused: Vec<&Value> = files.iter().filter(|f| f["outcome"] == "refused").collect();
-        assert!(refused[0]["path"].as_str().unwrap().ends_with("outside/secret.md"), "{r:#}");
+        // Refused without telling the client where the symlink points.
+        assert!(!refused[0]["path"].as_str().unwrap().contains("outside"), "{r:#}");
+        assert!(!refused[0]["path"].as_str().unwrap().contains("secret"), "{r:#}");
+        assert!(refused[0]["reason"].as_str().unwrap().contains("resolve outside"), "{r:#}");
     }
     let v = s.ok("search", json!({ "query": "quillwort archive cabinet" }));
     assert_eq!(hits(&v)[0]["source"], deep.as_str(), "{v:#}");

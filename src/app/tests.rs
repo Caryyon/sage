@@ -313,6 +313,32 @@ fn forget_by_path_title_directory_and_note_prefix() {
 }
 
 // ── safety ──────────────────────────────────────────────────────────────────────────────────
+#[cfg(unix)]
+#[test]
+fn a_learn_filter_refuses_files_before_they_are_stored_and_never_replaces_existing_ones() {
+    let e = env();
+    let outside = e.dir.path().join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    let secret = outside.join("secret.md");
+    fs::write(&secret, "TOPSECRET zebra password is hunter2").unwrap();
+    let (mut s, _) = sage();
+    // The user learned the outside file with the CLI earlier.
+    s.learn(std::slice::from_ref(&secret), &hash_learn()).unwrap();
+    fs::write(&secret, "TOPSECRET zebra password is hunter3").unwrap();
+    // An MCP learn of a root that holds a symlink to it, with the roots as the filter.
+    std::os::unix::fs::symlink(&secret, e.docs.join("link.md")).unwrap();
+    e.write("a.md", "Alpha notes.");
+    let docs = fs::canonicalize(&e.docs).unwrap();
+    let opts = LearnOptions { allow: Some(PathFilter::new(move |p| p.starts_with(&docs))), ..hash_learn() };
+    let r = s.learn(std::slice::from_ref(&e.docs), &opts).unwrap();
+    assert_eq!(r.added, 1, "{:?}", r.files);
+    assert!(r.files.iter().any(|f| matches!(&f.outcome, FileOutcome::Skipped { reason } if reason == REFUSED_BY_FILTER)), "{:?}", r.files);
+    // The CLI-learned source is untouched: not replaced, not forgotten.
+    let hits = s.search("TOPSECRET zebra", &SearchOptions { limit: 5, lexical_only: true }).unwrap().hits;
+    assert!(hits.iter().any(|h| h.text.contains("hunter2")), "{hits:?}");
+    assert!(!hits.iter().any(|h| h.text.contains("hunter3")), "{hits:?}");
+}
+
 #[test]
 fn the_hint_for_a_failed_default_embedder_does_not_point_back_at_it() {
     let e = embedder_error(embed::DEFAULT_EMBEDDER, EmbedError::Failed("download failed: Dns Failed".into()));

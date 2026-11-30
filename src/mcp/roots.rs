@@ -78,8 +78,31 @@ pub fn check_inside(canonical: &Path, roots: &[PathBuf]) -> Result<(), String> {
     }
 }
 
+/// What a client hears about any path that isn't (lexically) inside a root, whether it
+/// exists, is unreadable or resolves elsewhere: one answer, so `learn` can't be used to probe
+/// which files exist outside the roots.
+pub const OUTSIDE_OR_NOT_FOUND: &str =
+    "outside the directories SAGE lets MCP clients learn from ([mcp] learn_roots), or not found";
+
+/// `p` with `.` and `..` resolved lexically (no filesystem access).
+fn lexical(p: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
+
 /// Check a path a client asked to learn: absolute (or `~/...`), existing, and inside a root
-/// once resolved. Returns its canonical form.
+/// once resolved. Returns its canonical form. A path that isn't inside a root as written
+/// (before resolving symlinks) gets [`OUTSIDE_OR_NOT_FOUND`] for every failure; it is still
+/// accepted when it resolves into a root (a link from elsewhere into an allowed tree).
 pub fn check_request(raw: &str, roots: &[PathBuf]) -> Result<PathBuf, String> {
     let t = raw.trim();
     if t.is_empty() {
@@ -89,11 +112,16 @@ pub fn check_request(raw: &str, roots: &[PathBuf]) -> Result<PathBuf, String> {
     if !p.is_absolute() {
         return Err("relative paths are not accepted: give an absolute path (or ~/...)".into());
     }
+    let written_inside = {
+        let l = lexical(&p);
+        roots.iter().any(|r| l.starts_with(r))
+    };
+    let uniform = |detail: String| if written_inside { detail } else { OUTSIDE_OR_NOT_FOUND.to_string() };
     let canonical = fs::canonicalize(&p).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => "not found".to_string(),
-        _ => format!("unreadable: {e}"),
+        std::io::ErrorKind::NotFound => uniform("not found".to_string()),
+        _ => uniform(format!("unreadable: {e}")),
     })?;
-    check_inside(&canonical, roots)?;
+    check_inside(&canonical, roots).map_err(uniform)?;
     Ok(canonical)
 }
 
@@ -176,6 +204,31 @@ mod tests {
         }
         // No roots: nothing is allowed.
         assert!(check_request(&t.s("root/a.md"), &[]).is_err());
+    }
+
+    #[test]
+    fn paths_outside_the_roots_all_get_the_same_answer() {
+        let t = Tree::new();
+        let roots = t.roots();
+        // Exists, doesn't exist, can't be read: indistinguishable from outside the roots.
+        let exists = check_request(&t.s("outside/secret.md"), &roots).unwrap_err();
+        let missing = check_request(&t.s("outside/nope.md"), &roots).unwrap_err();
+        let missing_dir = check_request(&t.s("nowhere/at/all.md"), &roots).unwrap_err();
+        assert_eq!(exists, OUTSIDE_OR_NOT_FOUND);
+        assert_eq!(missing, exists);
+        assert_eq!(missing_dir, exists);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::create_dir_all(t.p("locked")).unwrap();
+            fs::write(t.p("locked/x.md"), "x").unwrap();
+            fs::set_permissions(t.p("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+            let unreadable = check_request(&t.s("locked/x.md"), &roots).unwrap_err();
+            fs::set_permissions(t.p("locked"), fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(unreadable, exists);
+        }
+        // Inside a root, the details still help.
+        assert_eq!(check_request(&t.s("root/nope.md"), &roots), Err("not found".into()));
     }
 
     #[cfg(unix)]

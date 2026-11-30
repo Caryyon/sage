@@ -2938,7 +2938,7 @@ fn format_unix_date(secs: u64) -> String {
 fn run_learn(paths: &[std::path::PathBuf], recursive: bool, embedder: Option<String>, important: bool, json: bool) {
     use sage::app::{FileOutcome, LearnOptions};
     let mut sage = open_sage();
-    let opts = LearnOptions { recursive, embedder, important, progress: !json && stderr_is_terminal() };
+    let opts = LearnOptions { recursive, embedder, important, progress: !json && stderr_is_terminal(), ..LearnOptions::default() };
     let report = sage.learn(paths, &opts).unwrap_or_else(|e| fail(e));
     if json {
         print_json(&report);
