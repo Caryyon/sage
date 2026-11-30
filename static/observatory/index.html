@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#03050b">
 <meta name="referrer" content="no-referrer">
 <title>SAGE Observatory · a public brain, learning live</title>
-<meta name="description" content="Watch a public SAGE brain read public-domain books, live. Every point is a memory, placed by meaning. Ask it a question.">
+<meta name="description" content="Watch a public SAGE brain read public-domain books, live. Every point is a memory, on a learned map where similar passages sit together. Ask it a question.">
 <meta name="sage-base" content="{{BASE}}">
 <link rel="icon" href="{{BASE}}/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{BASE}}/assets/style.css">
@@ -29,7 +29,7 @@
     <a class="logo" href="{{BASE}}/">SAGE <span>Observatory</span></a>
     <span class="live" id="live"><i></i><b id="live-label">connecting…</b></span>
   </div>
-  <p class="caption"><span class="lead">A public brain reading public-domain books. </span>Each point is one passage it has learned, coloured by book; its position is a 3D projection of meaning (<span id="layout-name">pca-3d</span>).</p>
+  <p class="caption"><span class="lead">A public brain reading public-domain books. </span>Each point is one passage it has learned, coloured by book<span id="layout-caption">, on a learned 3D map: nearby points tend to be similar passages, and the axes are not individual meanings</span> (<span id="layout-name">som-3d</span>).</p>
   <button class="about-btn" id="about-btn" type="button">About this view</button>
 </header>
 
@@ -90,10 +90,12 @@
     <h3>What you're looking at</h3>
     <ul>
       <li><strong>Each point is one memory</strong>: a passage of a book. Colour is the book; brighter, larger points belong to more recently read books.</li>
-      <li><strong>Position is a 3D projection of meaning.</strong> SAGE turns every passage into a list of <span id="dim">384</span> numbers (an embedding) that captures what it is about. This view takes the three directions in which those embeddings vary most (principal component analysis) and spreads each one evenly across the cube. Passages that sit close together tend to be related. The axes have no fixed human meaning, and squeezing <span id="dim2">384</span> dimensions into 3 loses most of the detail, so treat it as a map, not a measurement.</li>
-      <li>The projection is fitted once and kept, so points don't move as new books arrive. When the brain has grown by half again, it is refitted and the map re-arranges itself.</li>
+      <li data-layout="som-3d"><strong>Position comes from a learned 3D map.</strong> SAGE turns every passage into a list of <span class="dim">384</span> numbers (an embedding) that captures what it is about. A self-organising map, a lattice of a few thousand cells, is trained on those embeddings so that neighbouring cells hold similar passages; each passage sits in the cell it matches best, leaning toward the neighbouring cells it also resembles. So points close together tend to be similar passages, often from the same book. The axes are not individual meanings: left, up or deep mean nothing on their own, and the map can fold, so two similar passages may still land apart. Squeezing <span class="dim">384</span> dimensions into 3 loses detail: measured on its first 20 books, about a fifth of each passage's ten nearest neighbours in meaning were also among its ten nearest points on the map (a flat projection kept about 2%). Treat it as a map, not a measurement.</li>
+      <li data-layout="som-3d">The map is kept while new books arrive, so points don't move: new passages are placed with the same map. When the brain has grown by half again (at most once an hour), the map is retrained, starting from the old one, and you can watch it reorganise as similar passages move closer together.</li>
+      <li data-layout="pca-3d" hidden><strong>Position is a 3D projection of meaning.</strong> SAGE turns every passage into a list of <span class="dim">384</span> numbers (an embedding) that captures what it is about. This view takes the three directions in which those embeddings vary most (principal component analysis) and spreads each one evenly across the cube. Passages that sit close together tend to be related. The axes have no fixed human meaning, and squeezing <span class="dim">384</span> dimensions into 3 loses most of the detail, so treat it as a map, not a measurement.</li>
+      <li data-layout="pca-3d" hidden>The projection is fitted once and kept, so points don't move as new books arrive. When the brain has grown by half again (at most once an hour), it is refitted and the map re-arranges itself.</li>
       <li><strong>Points flying in</strong> from the edge of the cube are passages being learned right now. <strong>Pulses</strong> are recalls: someone asked a question and those memories answered, with a ripple to their nearest neighbours in the view.</li>
-      <li>The <strong>Memory Cube</strong>, a learned 3D map where position itself means something (neighbours are related by design), is in research. When it exists, this view will show it instead of the projection.</li>
+      <li>This kind of map comes from SAGE's <strong>Memory Cube</strong> research. SAGE doesn't use it to answer questions: search compares the full embeddings. It is a picture of the memory.</li>
     </ul>
     <h3>Asking</h3>
     <p>The search box asks this public brain. There is no LLM: the answer is a sentence quoted from the best matching passage, with the passages it came from. Other viewers see only which memories lit up, never your question, and questions aren't stored. You can ask a few questions a minute.</p>

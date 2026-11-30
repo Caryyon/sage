@@ -1,8 +1,14 @@
 //! Where each memory sits in the Observatory's unit cube.
 //!
-//! [`MapLayout`] is the seam: today's layout is [`PcaLayout`], a 3D projection of meaning;
-//! the Memory Cube's learned placement (docs/v0.7-learning-design.md, "Research track")
-//! replaces it behind the same trait once it exists.
+//! [`MapLayout`] is the seam. Two layouts implement it ([`LayoutKind`], `--layout`):
+//!
+//! - `som-3d` (the default, [`super::som::SomLayout`]): a learned 3D self-organising map of
+//!   the stored embeddings; nearby points tend to be similar passages.
+//! - `pca-3d` ([`PcaLayout`]): a 3D projection of meaning (the top three principal components).
+//!
+//! Both keep their fit next to the store and follow the same [`RefitPolicy`]: existing points
+//! never move until a refit, which happens only when the store's embedder changes or the
+//! store has grown by more than half since the last fit, and then at most once an hour.
 //!
 //! # PCA projection
 //!
@@ -18,9 +24,9 @@
 //!   instead of the covariance matrix: same components, far less work.
 //! - **Stability**: the basis (mean, components, quantile tables) is fitted once and persisted
 //!   next to the store ([`LAYOUT_FILE`]). New memories are projected with it, so existing
-//!   points never move. It is refitted only when the store's embedder changes (`sage reindex`)
-//!   or the store has grown by more than half since the fit ([`REFIT_GROWTH`]); every
-//!   position then changes, and [`MapLayout::generation`] goes up.
+//!   points never move. It is refitted only as [`RefitPolicy`] says (a new embedder at once;
+//!   growth by more than half, at most once an hour); every position then changes, and
+//!   [`MapLayout::generation`] goes up.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -39,6 +45,8 @@ pub const MAX_FIT_ROWS: usize = 50_000;
 pub const QUANTILES: usize = 1025;
 /// Refit when the store holds more than this many times the rows it was fitted on.
 pub const REFIT_GROWTH: f64 = 1.5;
+/// ... but not sooner than this after the last fit.
+pub const REFIT_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(3600);
 /// Format version of [`LAYOUT_FILE`].
 const BASIS_VERSION: u32 = 1;
 /// Rows summed per block (fixed, so fits are deterministic whatever the thread count).
@@ -46,7 +54,7 @@ const BLOCK_ROWS: usize = 1024;
 
 /// Where memories sit in the unit cube.
 pub trait MapLayout: Send + Sync {
-    /// Short name, shown on the page and in the snapshot ("pca-3d").
+    /// Short name, shown on the page and in the snapshot ("som-3d", "pca-3d").
     fn name(&self) -> &'static str;
     /// One honest sentence: what a position means.
     fn description(&self) -> &'static str;
@@ -54,13 +62,124 @@ pub trait MapLayout: Send + Sync {
     /// store the layout was last synced with).
     fn position(&self, chunk_id: u64) -> Option<[f32; 3]>;
     /// Where a memory with this (L2-normalised) embedding goes, for memories that are being
-    /// learned and aren't in the store yet. `None` until the layout has a basis.
+    /// learned and aren't in the store yet. `None` until the layout has a fit. Stored memories
+    /// are placed by the same function, so a point doesn't move once its book is stored.
     fn place(&self, embedding: &[f32]) -> Option<[f32; 3]>;
-    /// Catch up with `store`: place new chunks, drop removed ones, or refit.
-    fn sync(&mut self, store: &KnowledgeStore) -> SyncOutcome;
+    /// Catch up with `store` at time `now` (Unix seconds): place new chunks, drop removed
+    /// ones, or refit (as the layout's [`RefitPolicy`] says).
+    fn sync_at(&mut self, store: &KnowledgeStore, now: u64) -> SyncOutcome;
+    /// [`MapLayout::sync_at`] now.
+    fn sync(&mut self, store: &KnowledgeStore) -> SyncOutcome {
+        self.sync_at(store, crate::knowledge::store::now_secs())
+    }
     /// Goes up whenever every position changed at once (a refit). Positions within one
     /// generation never move.
     fn generation(&self) -> u64;
+    /// Whether the layout has a fit, i.e. [`MapLayout::place`] places anything.
+    fn is_fitted(&self) -> bool;
+    /// Fit a provisional layout on the first vectors of the very first book (`rows`: `n ×
+    /// dim`, row-major, L2-normalised), so its first memories can be shown before anything
+    /// is stored. It is never persisted and doesn't count toward the refit rate limit: the
+    /// next sync refits on the real store.
+    fn fit_provisional(&mut self, rows: &[f32], dim: usize, embedder_id: &str);
+    /// Whether the next sync with `store` would refit. Refits are slow (a SOM takes seconds to
+    /// minutes): callers sync a [`MapLayout::boxed_clone`] off the lock and swap it in.
+    fn refit_due(&self, store: &KnowledgeStore, now: u64) -> bool;
+    /// A copy (cheap: fitted maps are shared).
+    fn boxed_clone(&self) -> Box<dyn MapLayout>;
+}
+
+/// The layouts `sage observe --layout` offers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LayoutKind {
+    /// A learned 3D self-organising map ([`super::som::SomLayout`]).
+    #[default]
+    Som3d,
+    /// A 3D projection: the top three principal components ([`PcaLayout`]).
+    Pca3d,
+}
+
+impl LayoutKind {
+    pub const ALL: [LayoutKind; 2] = [LayoutKind::Som3d, LayoutKind::Pca3d];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LayoutKind::Som3d => "som-3d",
+            LayoutKind::Pca3d => "pca-3d",
+        }
+    }
+
+    pub fn parse(s: &str) -> Result<Self, String> {
+        Self::ALL.into_iter().find(|k| k.name() == s.trim()).ok_or_else(|| {
+            format!("--layout {s}: use one of {}", Self::ALL.map(LayoutKind::name).join(", "))
+        })
+    }
+
+    /// The layout, with the fit it persisted in `dir` (if any).
+    pub fn open(self, dir: &Path, policy: RefitPolicy) -> Box<dyn MapLayout> {
+        match self {
+            LayoutKind::Som3d => Box::new(super::som::SomLayout::open(dir, policy)),
+            LayoutKind::Pca3d => Box::new(PcaLayout::open(dir).with_policy(policy)),
+        }
+    }
+}
+
+/// When a layout refits. A refit moves every point, so it is rare: a missing, provisional or
+/// incompatible fit (another embedder, after `sage reindex`) is refitted at once; growth only
+/// when the store holds more than [`RefitPolicy::growth`] times the rows of the last fit, and
+/// never sooner than [`RefitPolicy::min_interval`] after it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RefitPolicy {
+    pub growth: f64,
+    /// Seconds.
+    pub min_interval: u64,
+}
+
+impl Default for RefitPolicy {
+    fn default() -> Self {
+        RefitPolicy { growth: REFIT_GROWTH, min_interval: REFIT_MIN_INTERVAL.as_secs() }
+    }
+}
+
+/// What a policy needs to know about a fit.
+#[derive(Clone, Copy, Debug)]
+pub struct FitStamp<'a> {
+    pub embedder_id: &'a str,
+    pub dim: usize,
+    pub fit_points: usize,
+    pub fitted_at: u64,
+    pub provisional: bool,
+}
+
+/// Why a layout refits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefitReason {
+    /// No fit yet (or an unreadable one).
+    NoFit,
+    /// The store's embedder or dimension isn't the fit's.
+    Embedder,
+    /// The fit was the provisional one of the first book.
+    Provisional,
+    /// The store grew past [`RefitPolicy::growth`] and the last fit is old enough.
+    Growth,
+}
+
+impl RefitPolicy {
+    /// Why `store` needs a new fit at `now`, if it does. An empty store never does.
+    pub fn reason(&self, fit: Option<FitStamp<'_>>, store: &KnowledgeStore, now: u64) -> Option<RefitReason> {
+        if store.is_empty() {
+            return None;
+        }
+        let Some(f) = fit else { return Some(RefitReason::NoFit) };
+        if f.embedder_id != store.embedder_id() || f.dim != store.dim() {
+            return Some(RefitReason::Embedder);
+        }
+        if f.provisional {
+            return Some(RefitReason::Provisional);
+        }
+        let grown = (store.len() as f64) > (f.fit_points as f64) * self.growth;
+        (grown && now >= f.fitted_at.saturating_add(self.min_interval)).then_some(RefitReason::Growth)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,12 +203,18 @@ pub struct PcaBasis {
     pub components: [Vec<f32>; 3],
     /// Share of the total variance each component explains.
     pub explained: [f32; 3],
+    /// The variance along each component (its eigenvalue).
+    #[serde(default)]
+    pub variance: [f32; 3],
     /// Ascending raw projections: breakpoint `i` maps to `i / (len - 1)`.
     pub quantiles: [Vec<f32>; 3],
     /// Rows in the store when fitted (growth is measured against this).
     pub fit_points: usize,
     /// Unix seconds.
     pub fitted_at: u64,
+    /// Fitted on the first vectors of the very first book (never persisted).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub provisional: bool,
 }
 
 impl PcaBasis {
@@ -142,9 +267,11 @@ impl PcaBasis {
             mean,
             components,
             explained,
+            variance: std::array::from_fn(|k| eig[k] as f32),
             quantiles: [Vec::new(), Vec::new(), Vec::new()],
             fit_points: n,
             fitted_at: crate::knowledge::store::now_secs(),
+            provisional: false,
         };
         // Quantile tables from every row's projection (not just the sample).
         let raw: Vec<[f32; 3]> = rows.par_chunks(dim).map(|r| basis.project_raw(r)).collect();
@@ -174,13 +301,22 @@ impl PcaBasis {
         std::array::from_fn(|a| normalise(&self.quantiles[a], raw[a]))
     }
 
-    fn usable_for(&self, store: &KnowledgeStore) -> bool {
+    /// Well-formed (a file from another version, or a damaged one, isn't).
+    fn well_formed(&self) -> bool {
         self.version == BASIS_VERSION
-            && self.embedder_id == store.embedder_id()
-            && self.dim == store.dim()
             && self.mean.len() == self.dim
             && self.components.iter().all(|c| c.len() == self.dim)
             && self.quantiles.iter().all(|q| !q.is_empty())
+    }
+
+    fn stamp(&self) -> FitStamp<'_> {
+        FitStamp {
+            embedder_id: &self.embedder_id,
+            dim: self.dim,
+            fit_points: self.fit_points,
+            fitted_at: self.fitted_at,
+            provisional: self.provisional,
+        }
     }
 }
 
@@ -386,45 +522,48 @@ fn normalise(q: &[f32], x: f32) -> f32 {
 }
 
 /// [`MapLayout`] by PCA projection (see the module docs). Persists its basis in `dir`.
+#[derive(Clone)]
 pub struct PcaLayout {
     dir: Option<PathBuf>,
-    basis: Option<PcaBasis>,
+    basis: Option<std::sync::Arc<PcaBasis>>,
     positions: HashMap<u64, [f32; 3]>,
     generation: u64,
+    policy: RefitPolicy,
 }
 
 impl PcaLayout {
     /// A layout that keeps its basis in `dir` ([`LAYOUT_FILE`]), loading one already there.
     /// An unreadable basis file is ignored (the next sync refits).
     pub fn open(dir: &Path) -> Self {
-        let basis = fs::read(dir.join(LAYOUT_FILE)).ok().and_then(|b| serde_json::from_slice::<PcaBasis>(&b).ok());
-        PcaLayout { dir: Some(dir.to_path_buf()), basis, positions: HashMap::new(), generation: 1 }
+        let basis = fs::read(dir.join(LAYOUT_FILE))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<PcaBasis>(&b).ok())
+            .filter(PcaBasis::well_formed)
+            .map(std::sync::Arc::new);
+        PcaLayout { dir: Some(dir.to_path_buf()), basis, positions: HashMap::new(), generation: 1, policy: RefitPolicy::default() }
     }
 
     /// A layout that persists nothing (tests).
     pub fn in_memory() -> Self {
-        PcaLayout { dir: None, basis: None, positions: HashMap::new(), generation: 1 }
+        PcaLayout { dir: None, basis: None, positions: HashMap::new(), generation: 1, policy: RefitPolicy::default() }
+    }
+
+    pub fn with_policy(mut self, policy: RefitPolicy) -> Self {
+        self.policy = policy;
+        self
     }
 
     pub fn basis(&self) -> Option<&PcaBasis> {
-        self.basis.as_ref()
+        self.basis.as_deref()
     }
 
     pub fn placed(&self) -> usize {
         self.positions.len()
     }
 
-    /// Adopt a basis fitted on the first vectors of a store's first document, so the very
-    /// first memories can be shown before anything is stored. The next [`MapLayout::sync`]
-    /// refits on the real store (it has grown past the provisional fit).
-    pub fn set_provisional(&mut self, basis: PcaBasis) {
-        self.basis = Some(basis);
-        self.generation += 1;
-    }
-
     fn persist(&self) {
         let (Some(dir), Some(b)) = (&self.dir, &self.basis) else { return };
-        let Ok(json) = serde_json::to_vec(b) else { return };
+        let Ok(json) = serde_json::to_vec(&**b) else { return };
         let path = dir.join(LAYOUT_FILE);
         let tmp = dir.join(format!("{LAYOUT_FILE}.tmp"));
         if fs::write(&tmp, json).and_then(|_| fs::rename(&tmp, &path)).is_err() {
@@ -432,17 +571,14 @@ impl PcaLayout {
         }
     }
 
-    fn needs_refit(&self, store: &KnowledgeStore) -> bool {
-        match &self.basis {
-            None => true,
-            Some(b) => !b.usable_for(store) || (store.len() as f64) > (b.fit_points as f64) * REFIT_GROWTH,
-        }
+    fn refit_reason(&self, store: &KnowledgeStore, now: u64) -> Option<RefitReason> {
+        self.policy.reason(self.basis.as_deref().map(PcaBasis::stamp), store, now)
     }
 }
 
 impl MapLayout for PcaLayout {
     fn name(&self) -> &'static str {
-        "pca-3d"
+        LayoutKind::Pca3d.name()
     }
 
     fn description(&self) -> &'static str {
@@ -460,16 +596,17 @@ impl MapLayout for PcaLayout {
         (embedding.len() == b.dim).then(|| b.place(embedding))
     }
 
-    fn sync(&mut self, store: &KnowledgeStore) -> SyncOutcome {
+    fn sync_at(&mut self, store: &KnowledgeStore, now: u64) -> SyncOutcome {
         if store.is_empty() {
             let removed = self.positions.len();
             self.positions.clear();
             return if removed > 0 { SyncOutcome::Extended { added: 0, removed } } else { SyncOutcome::Unchanged };
         }
-        if self.needs_refit(store) {
-            let Some(basis) = PcaBasis::fit(store.embedding_matrix(), store.dim(), store.embedder_id()) else {
+        if self.refit_reason(store, now).is_some() {
+            let Some(mut basis) = PcaBasis::fit(store.embedding_matrix(), store.dim(), store.embedder_id()) else {
                 return SyncOutcome::Unchanged;
             };
+            basis.fitted_at = now;
             let placed: Vec<(u64, [f32; 3])> = store
                 .chunks()
                 .par_iter()
@@ -477,33 +614,67 @@ impl MapLayout for PcaLayout {
                 .map(|(row, c)| (c.id, basis.place(store.embedding_row(row))))
                 .collect();
             self.positions = placed.into_iter().collect();
-            self.basis = Some(basis);
+            self.basis = Some(std::sync::Arc::new(basis));
             self.generation += 1;
             self.persist();
             return SyncOutcome::Refitted;
         }
-        let basis = self.basis.as_ref().expect("needs_refit is false only with a basis");
-        let mut added = 0;
-        let mut live: HashSet<u64> = HashSet::with_capacity(store.len());
-        for (row, c) in store.chunks().iter().enumerate() {
-            live.insert(c.id);
-            if let std::collections::hash_map::Entry::Vacant(e) = self.positions.entry(c.id) {
-                e.insert(basis.place(store.embedding_row(row)));
-                added += 1;
-            }
-        }
-        let before = self.positions.len();
-        self.positions.retain(|id, _| live.contains(id));
-        let removed = before - self.positions.len();
-        if added == 0 && removed == 0 {
-            SyncOutcome::Unchanged
-        } else {
-            SyncOutcome::Extended { added, removed }
-        }
+        let Some(basis) = self.basis.clone() else { return SyncOutcome::Unchanged };
+        extend_positions(&mut self.positions, store, |rows| {
+            rows.par_iter().map(|&r| basis.place(store.embedding_row(r))).collect()
+        })
     }
 
     fn generation(&self) -> u64 {
         self.generation
+    }
+
+    fn is_fitted(&self) -> bool {
+        self.basis.is_some()
+    }
+
+    fn fit_provisional(&mut self, rows: &[f32], dim: usize, embedder_id: &str) {
+        if let Some(mut b) = PcaBasis::fit(rows, dim, embedder_id) {
+            b.provisional = true;
+            self.basis = Some(std::sync::Arc::new(b));
+            self.generation += 1;
+        }
+    }
+
+    fn refit_due(&self, store: &KnowledgeStore, now: u64) -> bool {
+        self.refit_reason(store, now).is_some()
+    }
+
+    fn boxed_clone(&self) -> Box<dyn MapLayout> {
+        Box::new(self.clone())
+    }
+}
+
+/// Place the chunks of `store` that `positions` doesn't have yet (`place_rows`: the positions
+/// of these store rows) and drop the ones the store no longer has. Nothing else moves.
+pub(crate) fn extend_positions(
+    positions: &mut HashMap<u64, [f32; 3]>,
+    store: &KnowledgeStore,
+    place_rows: impl FnOnce(&[usize]) -> Vec<[f32; 3]>,
+) -> SyncOutcome {
+    let (rows, ids): (Vec<usize>, Vec<u64>) =
+        store.chunks().iter().enumerate().filter(|(_, c)| !positions.contains_key(&c.id)).map(|(row, c)| (row, c.id)).unzip();
+    let added = rows.len();
+    if added > 0 {
+        positions.extend(ids.into_iter().zip(place_rows(&rows)));
+    }
+    let removed = if positions.len() > store.len() {
+        let live: HashSet<u64> = store.chunks().iter().map(|c| c.id).collect();
+        let before = positions.len();
+        positions.retain(|id, _| live.contains(id));
+        before - positions.len()
+    } else {
+        0
+    };
+    if added == 0 && removed == 0 {
+        SyncOutcome::Unchanged
+    } else {
+        SyncOutcome::Extended { added, removed }
     }
 }
 
@@ -647,7 +818,8 @@ mod tests {
         let rows = blobs(2000, dim, 5);
         let mut s = store_with(&rows, dim, 4);
         let mut l = PcaLayout::in_memory();
-        l.sync(&s);
+        let t0 = 1_000_000;
+        l.sync_at(&s, t0);
         let generation = l.generation();
         let before: Vec<(u64, [f32; 3])> = s.chunks().iter().map(|c| (c.id, l.position(c.id).unwrap())).collect();
 
@@ -670,11 +842,65 @@ mod tests {
         assert!(matches!(l.sync(&s), SyncOutcome::Extended { added: 0, removed } if removed > 0));
         assert_eq!(l.generation(), generation);
 
-        // Past +50% of the fit: refit, new generation.
+        // Past +50% of the fit, but within the hour: placed with the same basis, nobody moves.
         let lots = blobs(2000, dim, 8);
         add_docs(&mut s, &lots, dim, 2, 200);
-        assert_eq!(l.sync(&s), SyncOutcome::Refitted);
+        assert!(!l.refit_due(&s, t0 + 3599));
+        assert!(matches!(l.sync_at(&s, t0 + 3599), SyncOutcome::Extended { added: 2000, removed: 0 }));
+        assert_eq!(l.generation(), generation);
+        for (id, p) in before.iter().filter(|(id, _)| s.row_of(*id).is_some()) {
+            assert_eq!(l.position(*id).unwrap().map(f32::to_bits), p.map(f32::to_bits), "chunk {id} moved");
+        }
+        // An hour after the fit: refit, new generation.
+        assert!(l.refit_due(&s, t0 + 3600));
+        assert_eq!(l.sync_at(&s, t0 + 3600), SyncOutcome::Refitted);
         assert!(l.generation() > generation);
+        assert!(!l.refit_due(&s, t0 + 7200), "fitted on everything: no growth since");
+    }
+
+    #[test]
+    fn the_refit_policy() {
+        let dim = 8;
+        let s = store_with(&blobs(300, dim, 2), dim, 2);
+        let p = RefitPolicy::default();
+        let stamp = |points: usize, at: u64, provisional: bool, embedder: &'static str| FitStamp {
+            embedder_id: embedder,
+            dim,
+            fit_points: points,
+            fitted_at: at,
+            provisional,
+        };
+        let t = 50_000;
+        assert_eq!(p.reason(None, &s, t), Some(RefitReason::NoFit));
+        assert_eq!(p.reason(Some(stamp(300, t, false, "test:pca")), &s, t), None);
+        assert_eq!(p.reason(Some(stamp(300, t, false, "test:other")), &s, t), Some(RefitReason::Embedder), "a new embedder: at once");
+        assert_eq!(p.reason(Some(stamp(48, t, true, "test:pca")), &s, t), Some(RefitReason::Provisional), "provisional: at once");
+        assert_eq!(p.reason(Some(stamp(200, t, false, "test:pca")), &s, t), None, "exactly +50% is not more than half");
+        assert_eq!(p.reason(Some(stamp(199, t, false, "test:pca")), &s, t + 3599), None, "grown, but fitted within the hour");
+        assert_eq!(p.reason(Some(stamp(199, t, false, "test:pca")), &s, t + 3600), Some(RefitReason::Growth));
+        let quick = RefitPolicy { min_interval: 0, ..p };
+        assert_eq!(quick.reason(Some(stamp(199, t, false, "test:pca")), &s, t), Some(RefitReason::Growth));
+        assert_eq!(p.reason(None, &KnowledgeStore::new("test:pca", dim), t), None, "an empty store never refits");
+        assert_eq!(LayoutKind::parse("som-3d"), Ok(LayoutKind::Som3d));
+        assert_eq!(LayoutKind::parse("pca-3d"), Ok(LayoutKind::Pca3d));
+        assert_eq!(LayoutKind::default(), LayoutKind::Som3d);
+        assert!(LayoutKind::parse("tsne").is_err());
+    }
+
+    #[test]
+    fn a_provisional_basis_is_replaced_on_the_first_sync() {
+        let dim = 16;
+        let rows = blobs(600, dim, 4);
+        let s = store_with(&rows, dim, 2);
+        let mut l = PcaLayout::in_memory();
+        assert!(!l.is_fitted());
+        l.fit_provisional(&rows[..48 * dim], dim, "test:pca");
+        assert!(l.is_fitted() && l.basis().unwrap().provisional);
+        let g = l.generation();
+        // Even right away (no rate limit for a provisional fit).
+        assert!(l.refit_due(&s, l.basis().unwrap().fitted_at));
+        assert_eq!(l.sync(&s), SyncOutcome::Refitted);
+        assert!(!l.basis().unwrap().provisional && l.generation() > g);
     }
 
     #[test]

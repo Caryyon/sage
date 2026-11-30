@@ -3,8 +3,10 @@
 //! network), `HOME` / `SAGE_HOME` in a throwaway sandbox.
 //!
 //! Checks every route, the security headers, 404/405 for everything else, search validation and
-//! rate limiting, that learning a book emits `learn` events with points, that recalls carry hit
-//! ids but never the question, the private-data guard, and a restart on the same data directory.
+//! rate limiting, that learning a book emits `learn` events with points, that the map refits
+//! (and says so) as the store grows, that recalls carry hit ids but never the question, the
+//! private-data guard, and a restart on the same data directory (positions bit-identical; a new
+//! book within the hour moves nobody).
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -84,6 +86,13 @@ impl Sandbox {
     }
 
     fn observe_args(&self) -> Vec<String> {
+        let mut args = self.base_args();
+        // Refit as soon as the store has grown by half (the default waits an hour).
+        args.extend(["--refit-interval".to_string(), "0s".to_string()]);
+        args
+    }
+
+    fn base_args(&self) -> Vec<String> {
         [
             "observe",
             "--data-dir",
@@ -327,7 +336,19 @@ fn observatory_end_to_end() {
     let header_json = serde_json::to_string(&snap.header).unwrap();
     assert!(!header_json.contains(sb.path("data").to_str().unwrap()), "no server paths in the snapshot");
     assert!(!header_json.contains("diary"), "files that aren't feed books are never learned");
-    assert_eq!(snap.header.layout.name, "pca-3d");
+    assert_eq!(snap.header.layout.name, "som-3d", "the default layout");
+    assert!(snap.header.layout.description.contains("not individual meanings"), "{}", snap.header.layout.description);
+
+    // ── The map refitted as the store grew (and viewers were told) ───────────────────────────
+    // Seed book (m passages) → feed book 1 (2m: more than half again: refit, no rate limit with
+    // --refit-interval 0s) → feed book 2 (3m: exactly half again: no refit).
+    let layout_events = events_named(&text, "layout");
+    let refits: Vec<&Value> = layout_events.iter().filter(|e| e["reason"] == "refit").collect();
+    assert!(!refits.is_empty(), "a refit event while the feed books arrived; layout events: {layout_events:?}");
+    assert!(snap.header.layout.generation >= 3, "provisional, first fit, refit: {:?}", snap.header.layout);
+    for e in &refits {
+        assert!(e["generation"].as_u64().unwrap() <= snap.header.generation, "{e}");
+    }
 
     // ── The page, its assets, health ───────────────────────────────────────────────────────
     for path in ["/", ""] {
@@ -335,9 +356,11 @@ fn observatory_end_to_end() {
         assert_eq!(r.status(), StatusCode::OK, "GET /live{path}");
         assert_eq!(r.headers()["content-type"], "text/html; charset=utf-8");
         assert_security_headers(&r, "page");
+        // No proxy may rewrite the page (Cloudflare would inject its analytics beacon).
+        assert_eq!(r.headers()["cache-control"], "no-cache, no-transform", "GET /live{path}");
         let html = r.text().unwrap();
         assert!(html.contains("SAGE <span>Observatory</span>") && html.contains("/live/assets/app.js"));
-        assert!(html.contains("projection of meaning"), "the page says what positions are");
+        assert!(html.contains("learned 3D map") && html.contains("not individual meanings"), "the page says what positions are");
     }
     for (asset, ct) in [
         ("app.js", "text/javascript; charset=utf-8"),
@@ -459,6 +482,11 @@ fn observatory_end_to_end() {
         .send()
         .unwrap();
     assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_security_headers(&r, "413");
+    assert_eq!(r.headers()["content-type"], "application/json", "the same error shape as every other error");
+    let j: Value = r.json().unwrap();
+    assert_eq!(j["error"], "too_large", "{j}");
+    assert!(j["message"].as_str().is_some_and(|m| m.contains("4 KB")), "{j}");
 
     // Rate limiting: 6 a minute per client, keyed on CF-Connecting-IP.
     for i in 0..6 {
@@ -507,18 +535,71 @@ fn observatory_end_to_end() {
     let prov: Value = serde_json::from_slice(&std::fs::read(data.join("observatory.provenance.json")).unwrap()).unwrap();
     assert_eq!(prov["books"]["90003"]["origin"], "seed");
     assert_eq!(prov["books"]["90001"]["origin"], "feed-dir");
-    assert!(data.join("observatory.layout.json").is_file(), "the basis is persisted next to the store");
+    assert!(data.join("observatory.som.bin").is_file(), "the map is persisted next to the store");
     assert!(data.join("observatory.state.json").is_file());
     let points_before = snap.header.points;
     drop(server);
 
-    // ── Restart on the same directory: accepted, nothing re-learned ────────────────────────
-    let server = Server::start(&sb);
+    // ── Restart on the same directory: accepted, nothing re-learned, positions identical ───
+    // A fourth book arrives after the restart: 4m passages, more than half again the last fit
+    // (2m), but within the hour (the default rate limit): placed with the same map, and
+    // nothing that was there moves.
+    std::fs::write(sb.path("feed/pg90004.txt"), book(90004, "The Clockmaker", "clock")).unwrap();
+    let server = Server::start_with(&sb, &sb.base_args());
+    let sse = listen(&format!("{}/api/events", server.url));
+    let old: std::collections::HashMap<u64, [u32; 3]> = snap.ids().into_iter().zip(snap.positions.iter().map(|p| p.map(f32::to_bits))).collect();
+    let unmoved = |d: &snapshot::Decoded| {
+        for (id, p) in d.ids().into_iter().zip(&d.positions) {
+            if let Some(q) = old.get(&id) {
+                assert_eq!(&p.map(f32::to_bits), q, "chunk {id} moved");
+            }
+        }
+    };
     let d = snapshot::decode(&client.get(format!("{}/api/snapshot", server.url)).send().unwrap().bytes().unwrap()).unwrap();
-    assert_eq!(d.header.points, points_before);
-    assert_eq!(d.positions, snap.positions, "positions are stable across restarts");
-    std::thread::sleep(Duration::from_secs(3));
-    assert!(!server.log.lock().unwrap().contains("learning "), "nothing re-learned:\n{}", server.log.lock().unwrap());
+    assert!(d.header.points >= points_before);
+    unmoved(&d);
+    if d.header.points == points_before {
+        assert_eq!(d.positions, snap.positions, "positions are bit-identical across restarts");
+    }
+    let generation = d.header.layout.generation;
+    let mut grown = None;
+    wait_for(
+        "the fourth book",
+        Duration::from_secs(60),
+        || {
+            let d = snapshot::decode(&client.get(format!("{}/api/snapshot", server.url)).send().unwrap().bytes().unwrap()).unwrap();
+            let ok = d.header.sources.len() == 4;
+            grown = Some(d);
+            ok
+        },
+        &server.log,
+    );
+    let d = grown.unwrap();
+    assert!(d.header.points > points_before);
+    unmoved(&d);
+    assert_eq!(d.header.layout.generation, generation, "no refit within the hour");
+    let after = sse.lock().unwrap().clone();
+    assert!(events_named(&after, "layout").iter().all(|e| e["reason"] != "refit"));
+    // The new book's points were shown where the stored book's points are (events round to
+    // 4 decimals).
+    let stored: std::collections::HashMap<u64, [f32; 3]> = d.ids().into_iter().zip(d.positions.iter().copied()).collect();
+    let mut compared = 0;
+    for b in events_named(&after, "learn").iter().filter(|e| e["phase"] == "batch") {
+        let pos = b["positions"].as_array().unwrap();
+        for (k, id) in b["ids"].as_array().unwrap().iter().enumerate() {
+            let s = stored[&id.as_u64().unwrap()];
+            for a in 0..3 {
+                let live = pos[3 * k + a].as_f64().unwrap() as f32;
+                assert!((live - s[a]).abs() <= 6e-5, "chunk {id}: shown at {live}, stored at {}", s[a]);
+            }
+            compared += 1;
+        }
+    }
+    assert!(compared > 0, "the fourth book's batches were seen");
+    let log = server.log.lock().unwrap().clone();
+    for title in ["The Lighthouse Keeper", "The Orchard Year", "Voyage of the Comet"] {
+        assert!(!log.contains(&format!("learning {title}")), "{title} re-learned:\n{log}");
+    }
     drop(server);
 }
 

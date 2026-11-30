@@ -139,6 +139,16 @@ pub fn embedder_for_id(id: &str) -> Result<Box<dyn Embedder>, EmbedError> {
     }
 }
 
+/// Like [`embedder_for_id`], but a fastembed model gets a copy of its own (its own ONNX
+/// Runtime session and threads) instead of the one this process shares, e.g. for background
+/// work that mustn't hold up queries ([`fast::FastEmbedder::new_private`]).
+pub fn private_embedder_for_id(id: &str) -> Result<Box<dyn Embedder>, EmbedError> {
+    if fast::spec(id).is_some() {
+        return Ok(Box::new(FastEmbedder::new_private(id)?));
+    }
+    embedder_for_id(id)
+}
+
 /// What SAGE knows about an embedder without loading it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct EmbedderInfo {

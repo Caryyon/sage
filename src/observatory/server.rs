@@ -35,12 +35,15 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::{broadcast, watch, Semaphore};
 
-use super::events::{LastLearned, Learning, LayoutEvent, ObsEvent, RecallEvent, StatusEvent, SCHEMA};
+use super::events::{
+    LastLearned, LearnEvent, LearnPhase, Learning, LayoutEvent, ObsEvent, RecallEvent, SourceRef, StatusEvent, SCHEMA,
+};
 use super::feed::Feed;
 use super::guard::origin_of_source;
-use super::layout::{MapLayout, PcaLayout};
+use super::layout::{MapLayout, SyncOutcome};
 use super::ratelimit::{client_key, RateLimiter};
-use super::{assets, learner, log, now_secs, ObserveConfig};
+use super::{assets, background, learner, log, now_secs, ObserveConfig};
+use crate::knowledge::KnowledgeStore;
 use crate::app::{display_title, snippet, AskOptions, Sage};
 use crate::config::{LlmConfig, SageConfig};
 use crate::knowledge::Confidence;
@@ -62,6 +65,11 @@ pub const MAX_STREAMS_PER_CLIENT: usize = 20;
 pub const STATUS_EVERY: Duration = Duration::from_secs(15);
 /// After Ctrl-C / SIGTERM, open connections get this long to finish (under `docker stop`'s 10 s).
 pub const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
+/// How often the server checks whether a layout refit held back by the rate limit is due.
+pub const REFIT_CHECK_EVERY: Duration = Duration::from_secs(60);
+/// The page's `Cache-Control`. `no-transform` keeps proxies from rewriting it (Cloudflare
+/// would otherwise inject its Web Analytics script, which the CSP refuses anyway).
+pub const PAGE_CACHE_CONTROL: &str = "no-cache, no-transform";
 
 pub const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
     connect-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -87,6 +95,47 @@ pub struct LiveStatus {
     pub last_learned: Option<LastLearned>,
     pub next_feed_at: Option<u64>,
     pub feed_remaining: usize,
+}
+
+/// The book being learned right now, as viewers have been told so far (`learn` events), so a
+/// viewer who connects mid-book is told too ([`InProgress::replay`]).
+#[derive(Clone, Debug)]
+pub struct InProgress {
+    pub source: SourceRef,
+    pub total: usize,
+    pub done: usize,
+    /// Memories in the brain when the book started.
+    pub base: usize,
+    pub started_at: u64,
+    pub ids: Vec<u64>,
+    /// Flat `[x0, y0, z0, x1, …]`, as sent.
+    pub positions: Vec<f32>,
+}
+
+impl InProgress {
+    /// A `start` and (once anything is embedded) one `batch` with every point so far, both
+    /// marked `replay`.
+    pub fn replay(&self) -> Vec<ObsEvent> {
+        let event = |phase, ids: Vec<u64>, positions: Vec<f32>, done, memories, at| {
+            ObsEvent::Learn(LearnEvent {
+                phase,
+                source: self.source.clone(),
+                ids,
+                positions,
+                done,
+                total: self.total,
+                memories,
+                at,
+                replay: true,
+            })
+        };
+        let mut out = vec![event(LearnPhase::Start, Vec::new(), Vec::new(), 0, self.base, self.started_at)];
+        if !self.ids.is_empty() {
+            let done = self.done.max(self.ids.len());
+            out.push(event(LearnPhase::Batch, self.ids.clone(), self.positions.clone(), done, self.base + done, now_secs()));
+        }
+        out
+    }
 }
 
 struct CachedSnapshot {
@@ -163,9 +212,15 @@ pub struct Shared {
     pub data_dir: std::path::PathBuf,
     /// The brain visitors search: a read-only view, swapped for a fresh one after each book.
     pub reader: RwLock<Arc<Sage>>,
-    pub layout: RwLock<PcaLayout>,
+    /// Where memories sit. Synced on a copy and swapped in, so a refit (seconds to minutes)
+    /// never blocks searches or snapshots.
+    pub layout: RwLock<Box<dyn MapLayout>>,
+    /// One layout sync at a time.
+    layout_sync: Mutex<()>,
     pub events: broadcast::Sender<Arc<ObsEvent>>,
     pub live: Mutex<LiveStatus>,
+    /// The book being learned (for viewers who connect mid-book).
+    pub learning_book: Mutex<Option<InProgress>>,
     /// Snapshot generation: goes up whenever the snapshot changes.
     pub generation: AtomicU64,
     snapshot: Mutex<Option<CachedSnapshot>>,
@@ -177,6 +232,12 @@ pub struct Shared {
     limiter: Mutex<RateLimiter>,
     global_limiter: Mutex<RateLimiter>,
     search_slots: Semaphore,
+    /// Searches in flight: the learner steps aside for them ([`background::Yield`]).
+    pub searches: Arc<background::Yield>,
+    /// The learner's own embedding model ([`learner::learner_embedder`]).
+    pub learner_embedder: Mutex<Option<Arc<dyn crate::embed::Embedder>>>,
+    /// Seconds added to the clock the layout's refit policy sees (tests).
+    clock_skew: AtomicU64,
     pub rerank: bool,
     /// Set once on Ctrl-C / SIGTERM: open event streams end, so the graceful shutdown (which
     /// waits for every response to finish) doesn't wait forever on viewers.
@@ -184,16 +245,17 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(data_dir: std::path::PathBuf, search_per_minute: u32, rerank: bool) -> Arc<Self> {
+    pub fn new(data_dir: std::path::PathBuf, search_per_minute: u32, rerank: bool, layout: Box<dyn MapLayout>) -> Arc<Self> {
         let (events, _) = broadcast::channel(2048);
         let reader = Arc::new(open_reader(&data_dir, rerank));
-        let layout = PcaLayout::open(&data_dir);
         Arc::new(Shared {
             data_dir,
             reader: RwLock::new(reader),
             layout: RwLock::new(layout),
+            layout_sync: Mutex::new(()),
             events,
             live: Mutex::new(LiveStatus::default()),
+            learning_book: Mutex::new(None),
             // Starts at the clock, not at 1, so generations (and the snapshot's ETag and
             // `?g=` URL) never repeat across restarts: a browser that cached generation N of the
             // previous run must not take it for generation N of this one, and an open page sees
@@ -207,9 +269,17 @@ impl Shared {
             limiter: Mutex::new(RateLimiter::per_minute(search_per_minute)),
             global_limiter: Mutex::new(RateLimiter::per_minute(GLOBAL_SEARCHES_PER_MINUTE)),
             search_slots: Semaphore::new(SEARCH_SLOTS),
+            searches: Arc::new(background::Yield::default()),
+            learner_embedder: Mutex::new(None),
+            clock_skew: AtomicU64::new(0),
             rerank,
             stopping: watch::Sender::new(false),
         })
+    }
+
+    /// Unix seconds, as the layout's refit policy sees them.
+    fn now(&self) -> u64 {
+        now_secs() + self.clock_skew.load(Ordering::SeqCst)
     }
 
     pub fn reader(&self) -> Arc<Sage> {
@@ -251,32 +321,85 @@ impl Shared {
     }
 
     /// Swap in a fresh view of the store (after a book was learned), bring the layout up to
-    /// date and publish a new snapshot generation. Blocking: call from a blocking thread.
+    /// date and publish a new snapshot generation. Blocking: call from a blocking thread. The
+    /// work runs on the background threads ([`background`]), below searches.
     pub fn refresh(&self) -> bool {
+        self.refresh_on(false)
+    }
+
+    /// [`Shared::refresh`]; `foreground`: on every CPU at normal priority instead (at startup,
+    /// before anyone can search).
+    pub fn refresh_on(&self, foreground: bool) -> bool {
         let fresh = Arc::new(open_reader(&self.data_dir, self.rerank));
-        if let Err(e) = fresh.preload() {
-            log(&format!("warning: could not reload the store: {e}"));
-        }
-        let refitted = match fresh.store() {
-            Ok(Some(store)) => {
-                let outcome = self.layout.write().unwrap_or_else(|p| p.into_inner()).sync(store);
-                let mut live = self.live.lock().unwrap_or_else(|p| p.into_inner());
-                live.memories = store.len();
-                live.sources = store.sources().len();
-                outcome == super::layout::SyncOutcome::Refitted
+        let work = || {
+            if let Err(e) = fresh.preload() {
+                log(&format!("warning: could not reload the store: {e}"));
             }
-            Ok(None) => false,
-            Err(e) => {
-                log(&format!("warning: the store can't be read: {e}"));
-                false
+            match fresh.store() {
+                Ok(Some(store)) => {
+                    let outcome = self.sync_layout(store);
+                    let mut live = self.live.lock().unwrap_or_else(|p| p.into_inner());
+                    live.memories = store.len();
+                    live.sources = store.sources().len();
+                    outcome == SyncOutcome::Refitted
+                }
+                Ok(None) => false,
+                Err(e) => {
+                    log(&format!("warning: the store can't be read: {e}"));
+                    false
+                }
             }
         };
+        let refitted = if foreground { work() } else { background::run(work) };
         *self.reader.write().unwrap_or_else(|p| p.into_inner()) = fresh;
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         if refitted {
             self.emit(ObsEvent::Layout(LayoutEvent { generation, reason: "refit".into(), at: now_secs() }));
         }
         refitted
+    }
+
+    /// Bring the layout up to date with `store` on a copy, and swap the copy in if anything
+    /// changed: searches and snapshots keep reading the current layout meanwhile.
+    fn sync_layout(&self, store: &KnowledgeStore) -> SyncOutcome {
+        let _one = self.layout_sync.lock().unwrap_or_else(|p| p.into_inner());
+        let mut next = self.layout.read().unwrap_or_else(|p| p.into_inner()).boxed_clone();
+        let started = Instant::now();
+        let outcome = next.sync_at(store, self.now());
+        if outcome == SyncOutcome::Refitted {
+            log(&format!(
+                "layout {}: refitted on {} memories in {:.1} s (generation {})",
+                next.name(),
+                store.len(),
+                started.elapsed().as_secs_f64(),
+                next.generation()
+            ));
+        }
+        if outcome != SyncOutcome::Unchanged {
+            *self.layout.write().unwrap_or_else(|p| p.into_inner()) = next;
+        }
+        outcome
+    }
+
+    /// Refit the layout if a refit held back by its rate limit is due now (the store grew by
+    /// more than half within an hour of the last fit), on the background threads, then tell
+    /// viewers (`layout` event, `refit`). Not while a book is being learned. Blocking.
+    pub fn refit_if_due(&self) -> bool {
+        if self.live.lock().unwrap_or_else(|p| p.into_inner()).learning.is_some() {
+            return false;
+        }
+        let reader = self.reader();
+        let Ok(Some(store)) = reader.store() else { return false };
+        if !self.layout.read().unwrap_or_else(|p| p.into_inner()).refit_due(store, self.now()) {
+            return false;
+        }
+        if background::run(|| self.sync_layout(store)) != SyncOutcome::Refitted {
+            return false;
+        }
+        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        self.emit(ObsEvent::Layout(LayoutEvent { generation, reason: "refit".into(), at: now_secs() }));
+        self.emit_status();
+        true
     }
 
     /// The current snapshot body (built and compressed at most once per generation).
@@ -295,10 +418,10 @@ impl Shared {
             let reader = me.reader();
             let layout = me.layout.read().unwrap_or_else(|p| p.into_inner());
             let bytes = match reader.store().map_err(|e| e.to_string())? {
-                Some(store) => super::snapshot::build(store, &*layout, generation, now_secs(), origin_of_source),
+                Some(store) => super::snapshot::build(store, &**layout, generation, now_secs(), origin_of_source),
                 None => {
                     let empty = crate::knowledge::KnowledgeStore::new("none", 1);
-                    super::snapshot::build(&empty, &*layout, generation, now_secs(), origin_of_source)
+                    super::snapshot::build(&empty, &**layout, generation, now_secs(), origin_of_source)
                 }
             };
             drop(layout);
@@ -335,7 +458,7 @@ pub fn router(shared: Arc<Shared>, base: &str) -> Router {
     let mut r = Router::new();
     let page_handler = move |headers: HeaderMap| {
         let page = Arc::clone(&page);
-        async move { page.respond(&headers, "text/html; charset=utf-8", "no-cache") }
+        async move { page.respond(&headers, "text/html; charset=utf-8", PAGE_CACHE_CONTROL) }
     };
     r = r.route(&format!("{base}/"), get(page_handler.clone()));
     if !base.is_empty() {
@@ -446,12 +569,18 @@ async fn events(State(s): State<Arc<Shared>>, ConnectInfo(peer): ConnectInfo<Soc
         }
         Err(_) => return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "Too many viewers right now; try again in a minute."),
     };
+    // Subscribe first, then read the book in progress: a batch is either in the replay or
+    // still to come on `rx` (or both; the page ignores points it has).
     let rx = s.events.subscribe();
-    let first = sse_event(&ObsEvent::Status(s.status()));
-    let state = (rx, Some(first), guard, Arc::clone(&s));
-    let stream = futures::stream::unfold(state, |(mut rx, first, guard, s)| async move {
-        if let Some(e) = first {
-            return Some((Ok::<Event, Infallible>(e), (rx, None, guard, s)));
+    let mut first: std::collections::VecDeque<Event> = [sse_event(&ObsEvent::Status(s.status()))].into();
+    let book = s.learning_book.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    if let Some(book) = book {
+        first.extend(book.replay().iter().map(sse_event));
+    }
+    let state = (rx, first, guard, Arc::clone(&s));
+    let stream = futures::stream::unfold(state, |(mut rx, mut first, guard, s)| async move {
+        if let Some(e) = first.pop_front() {
+            return Some((Ok::<Event, Infallible>(e), (rx, first, guard, s)));
         }
         let ev = match rx.recv().await {
             Ok(e) => sse_event(&e),
@@ -462,7 +591,7 @@ async fn events(State(s): State<Arc<Shared>>, ConnectInfo(peer): ConnectInfo<Soc
             }
             Err(broadcast::error::RecvError::Closed) => return None,
         };
-        Some((Ok(ev), (rx, None, guard, s)))
+        Some((Ok(ev), (rx, first, guard, s)))
     });
     // Ends when the server is stopping; the browser's EventSource then reconnects by itself
     // (to the restarted server).
@@ -569,7 +698,7 @@ async fn search(
     State(s): State<Arc<Shared>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
-    body: Bytes,
+    body: Result<Bytes, axum::extract::rejection::BytesRejection>,
 ) -> Response {
     let key = client_key(&headers, peer);
     let now = Instant::now();
@@ -592,6 +721,13 @@ async fn search(
     if !json_body {
         return json_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "bad_request", "Send JSON: {\"q\": \"your question\"}.");
     }
+    let body = match body {
+        Ok(b) => b,
+        Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "The request is too large: send {\"q\": \"your question\"}, at most 4 KB.")
+        }
+        Err(_) => return json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}."),
+    };
     let req: SearchRequest = match serde_json::from_slice(&body) {
         Ok(r) => r,
         Err(_) => return json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}."),
@@ -606,6 +742,8 @@ async fn search(
     let reader = s.reader();
     let question = q.clone();
     let started = Instant::now();
+    // Background embedding waits while this runs.
+    let _in_flight = s.searches.enter();
     let result = tokio::task::spawn_blocking(move || {
         let opts = AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
         reader.ask(&question, &opts).map(|(a, r)| (a, r, reader))
@@ -682,21 +820,43 @@ async fn search(
 
 /// Bind, start the learner and the status heartbeat, and serve until Ctrl-C / SIGTERM.
 pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
-    let shared = Shared::new(cfg.data_dir.clone(), cfg.search_per_minute, cfg.rerank);
+    let threads = background::init(cfg.learn_threads);
+    let policy = super::layout::RefitPolicy { min_interval: cfg.refit_interval.as_secs(), ..Default::default() };
+    let layout = cfg.layout.open(&cfg.data_dir, policy);
+    let shared = Shared::new(cfg.data_dir.clone(), cfg.search_per_minute, cfg.rerank, layout);
     {
+        // Nobody can search yet: fit (if needed) and place on every CPU.
         let s = Arc::clone(&shared);
-        tokio::task::spawn_blocking(move || s.refresh()).await.map_err(|e| e.to_string())?;
+        let started = Instant::now();
+        tokio::task::spawn_blocking(move || s.refresh_on(true)).await.map_err(|e| e.to_string())?;
+        log(&format!("store and layout ready in {:.1} s", started.elapsed().as_secs_f64()));
+    }
+    {
+        // The learner's own model, built now (seconds of CPU) rather than in front of the first
+        // visitors' searches; only when it is compiled in or on disk (never a download before
+        // serving: then the first book builds it).
+        let reader = shared.reader();
+        let id = learner::embedder_id(&reader, cfg.embedder.as_deref());
+        let offline = id == crate::embed::HASH_V1 || {
+            let st = reader.status();
+            st.embedder.id == id && st.embedder.available_offline
+        };
+        if offline {
+            let s = Arc::clone(&shared);
+            let _ = tokio::task::spawn_blocking(move || background::run(|| learner::learner_embedder(&s, &id))).await;
+        }
     }
     let listener = tokio::net::TcpListener::bind(cfg.bind).await.map_err(|e| format!("--bind {}: {e}", cfg.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
     {
         let live = shared.live.lock().unwrap_or_else(|p| p.into_inner());
         log(&format!(
-            "public brain in {}: {} memories from {} books; layout {}",
+            "public brain in {}: {} memories from {} books; layout {}; learning and refits on {threads} of {} CPUs at lower priority",
             cfg.data_dir.display(),
             live.memories,
             live.sources,
-            shared.layout.read().unwrap_or_else(|p| p.into_inner()).name()
+            shared.layout.read().unwrap_or_else(|p| p.into_inner()).name(),
+            background::available()
         ));
     }
     // The line tests and scripts wait for.
@@ -712,6 +872,19 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
             loop {
                 tick.tick().await;
                 s.emit_status();
+            }
+        })
+    };
+    let refits = {
+        let s = Arc::clone(&shared);
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(REFIT_CHECK_EVERY);
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            tick.tick().await;
+            loop {
+                tick.tick().await;
+                let s = Arc::clone(&s);
+                let _ = tokio::task::spawn_blocking(move || s.refit_if_due()).await;
             }
         })
     };
@@ -741,6 +914,7 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
         }
     };
     heartbeat.abort();
+    refits.abort();
     learner.abort();
     log("stopped");
     result
@@ -873,6 +1047,146 @@ mod tests {
         std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&g[..]), &mut out).unwrap();
         assert_eq!(out, "abc ".repeat(1000));
         assert!(Encoded::new("tiny", "t").gzip.is_none(), "not worth it");
+    }
+
+    fn learn_into(dir: &std::path::Path, books: &[(&str, &str)]) {
+        let mut sage = Sage::open_at(dir).unwrap().with_config(public_config());
+        let files: Vec<std::path::PathBuf> = books
+            .iter()
+            .map(|(name, topic)| {
+                let p = dir.join("books").join(format!("{name}.txt"));
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                let text: String = (0..40).map(|i| format!("Paragraph {i} about the {topic}, the {topic} keeper and the {topic} town.\n\n")).collect();
+                std::fs::write(&p, text).unwrap();
+                p
+            })
+            .collect();
+        let opts = crate::app::LearnOptions { embedder: Some(crate::embed::HASH_V1.into()), ..Default::default() };
+        sage.learn(&files, &opts).unwrap();
+    }
+
+    fn som(min_interval: u64) -> Box<dyn MapLayout> {
+        Box::new(super::super::som::SomLayout::in_memory(super::super::layout::RefitPolicy { min_interval, ..Default::default() }))
+    }
+
+    #[test]
+    fn a_refit_held_back_by_the_rate_limit_happens_when_it_is_due() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse")]);
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        let mut rx = s.events.subscribe();
+        assert!(s.refresh_on(true), "the first fit");
+        let fitted = s.layout.read().unwrap().generation();
+        // The store doubles within the hour: placed with the same map.
+        learn_into(dir.path(), &[("two", "orchard"), ("three", "comet")]);
+        assert!(!s.refresh(), "no refit yet");
+        assert_eq!(s.layout.read().unwrap().generation(), fitted);
+        assert!(!s.refit_if_due());
+        // An hour later; not while a book is being read.
+        s.clock_skew.store(3600, Ordering::SeqCst);
+        s.live.lock().unwrap().learning = Some(Learning { title: "x".into(), origin: "o".into(), done: 0, total: 1, started_at: 0 });
+        assert!(!s.refit_if_due());
+        s.live.lock().unwrap().learning = None;
+        let g = s.generation.load(Ordering::SeqCst);
+        assert!(s.refit_if_due(), "due now");
+        assert_eq!(s.layout.read().unwrap().generation(), fitted + 1);
+        assert_eq!(s.generation.load(Ordering::SeqCst), g + 1, "a new snapshot generation");
+        let mut refit = None;
+        while let Ok(e) = rx.try_recv() {
+            if let ObsEvent::Layout(l) = &*e {
+                refit = Some(l.clone());
+            }
+        }
+        let refit = refit.expect("a layout event");
+        assert_eq!((refit.reason.as_str(), refit.generation), ("refit", g + 1));
+        assert!(!s.refit_if_due(), "once");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_viewer_who_connects_mid_book_is_told_about_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        let source = SourceRef { index: 0, title: "Emma by Jane Austen".into(), color: "#aabbcc".into(), origin: "gutenberg:158".into() };
+        *s.learning_book.lock().unwrap() = Some(InProgress {
+            source: source.clone(),
+            total: 300,
+            done: 128,
+            base: 0,
+            started_at: 5,
+            ids: (0..128).collect(),
+            positions: vec![0.25; 384],
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let client = reqwest::Client::new();
+
+        let mut resp = client.get(format!("http://{addr}/live/api/events")).send().await.unwrap();
+        let mut text = String::new();
+        let read_events = |text: &str| text.matches("\n\n").count();
+        while read_events(&text) < 3 {
+            let chunk = tokio::time::timeout(Duration::from_secs(10), resp.chunk()).await.unwrap().unwrap().unwrap();
+            text.push_str(&String::from_utf8_lossy(&chunk));
+        }
+        // Then a live batch.
+        s.emit(ObsEvent::Learn(LearnEvent {
+            phase: LearnPhase::Batch,
+            source,
+            ids: vec![128],
+            positions: vec![0.5; 3],
+            done: 129,
+            total: 300,
+            memories: 129,
+            at: 6,
+            replay: false,
+        }));
+        while read_events(&text) < 4 {
+            let chunk = tokio::time::timeout(Duration::from_secs(10), resp.chunk()).await.unwrap().unwrap().unwrap();
+            text.push_str(&String::from_utf8_lossy(&chunk));
+        }
+        let events: Vec<(String, serde_json::Value)> = text
+            .split("\n\n")
+            .filter(|m| m.contains("event:"))
+            .map(|m| {
+                let name = m.lines().find_map(|l| l.strip_prefix("event:")).unwrap().trim().to_string();
+                let data = m.lines().find_map(|l| l.strip_prefix("data:")).unwrap().trim();
+                (name, serde_json::from_str(data).unwrap())
+            })
+            .collect();
+        assert_eq!(events[0].0, "status");
+        assert_eq!((events[1].0.as_str(), &events[1].1["phase"], &events[1].1["replay"]), ("learn", &json!("start"), &json!(true)));
+        assert_eq!(events[1].1["source"]["title"], "Emma by Jane Austen", "the book goes in the legend");
+        assert_eq!(events[1].1["total"], 300);
+        let batch = &events[2].1;
+        assert_eq!((events[2].0.as_str(), &batch["phase"], &batch["replay"]), ("learn", &json!("batch"), &json!(true)));
+        assert_eq!(batch["ids"].as_array().unwrap().len(), 128, "every passage learned so far");
+        assert_eq!(batch["positions"].as_array().unwrap().len(), 384);
+        assert_eq!((batch["done"].as_u64(), batch["memories"].as_u64()), (Some(128), Some(128)));
+        assert_eq!(events[3].1["ids"], json!([128]), "then the live batches");
+        assert!(events[3].1.get("replay").is_none());
+
+        // No book in progress: no replay.
+        *s.learning_book.lock().unwrap() = None;
+        let mut resp = client.get(format!("http://{addr}/live/api/events")).send().await.unwrap();
+        let first = tokio::time::timeout(Duration::from_secs(10), resp.chunk()).await.unwrap().unwrap().unwrap();
+        assert!(String::from_utf8_lossy(&first).starts_with("event: status"));
+
+        // The page may not be transformed by proxies; an oversized search is a JSON error.
+        let page = client.get(format!("http://{addr}/live/")).send().await.unwrap();
+        assert_eq!(page.headers()["cache-control"], PAGE_CACHE_CONTROL);
+        let big = client
+            .post(format!("http://{addr}/live/api/search"))
+            .header("content-type", "application/json")
+            .body(format!(r#"{{"q":"{}"}}"#, "a".repeat(MAX_SEARCH_BODY)))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(big.status().as_u16(), 413);
+        assert_eq!(big.headers()["content-type"], "application/json");
+        assert_eq!(big.headers()["cache-control"], "no-store");
+        let j: serde_json::Value = big.json().await.unwrap();
+        assert_eq!(j["error"], "too_large");
     }
 
     #[test]

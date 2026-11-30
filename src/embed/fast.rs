@@ -304,6 +304,17 @@ impl FastEmbedder {
         })
     }
 
+    /// Like [`FastEmbedder::new`], but with a model of its own (its own ONNX Runtime session
+    /// and threads, created on the calling thread) instead of the one this process shares.
+    /// The vectors are the same. Costs a second copy of the model in memory.
+    pub fn new_private(id: &str) -> Result<Self, EmbedError> {
+        let spec = spec(id).ok_or_else(|| EmbedError::UnknownEmbedder(id.to_string()))?;
+        Ok(Self {
+            spec,
+            model: Arc::new(load_model(spec)?),
+        })
+    }
+
     /// Number of tokens the model sees for `text` as a document (after truncation, including
     /// the special tokens).
     pub fn token_count(&self, text: &str) -> Result<usize, EmbedError> {

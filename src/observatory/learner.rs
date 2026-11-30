@@ -18,6 +18,8 @@
 //!
 //! Every book is learned through [`Sage::learn`] (locked, atomic save) with a
 //! [`ProgressSink`] that turns each embedding batch into a `learn` event with the new points.
+//! Learning runs on the background threads ([`background`]) with the learner's own copy of
+//! the embedding model, below the visitors' searches.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -29,8 +31,8 @@ use serde::{Deserialize, Serialize};
 use super::events::{flat_positions, LastLearned, LearnEvent, LearnPhase, Learning, ObsEvent, SourceRef};
 use super::feed::{self, DownloadError, Feed, FeedEntry, PUBLIC_DIR};
 use super::guard::{origin_of_source, write_atomic, Provenance, ProvenanceItem};
-use super::layout::{MapLayout, PcaBasis};
-use super::server::{public_config, Shared};
+use super::background;
+use super::server::{public_config, InProgress, Shared};
 use super::snapshot::source_color;
 use super::{log, now_secs, ObserveConfig};
 use crate::app::{FileOutcome, LearnOptions, LearnProgress, PathFilter, ProgressSink, Sage};
@@ -219,7 +221,14 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
         .with_lock_wait(Duration::from_secs(60))
         .with_notice_sink(log);
     let state = FeedState::load(&cfg.data_dir);
-    let mut l = Learner { shared, cfg, feed, writer: Arc::new(Mutex::new(writer)), state, client: feed::http_client() };
+    let mut l = Learner {
+        shared,
+        cfg,
+        feed,
+        writer: Arc::new(Mutex::new(writer)),
+        state,
+        client: feed::http_client(),
+    };
     l.publish_progress();
     l.fetch_reranker().await;
     l.seed_from_corpus().await;
@@ -286,6 +295,35 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
             ));
         }
         l.state.save(&l.cfg.data_dir);
+    }
+}
+
+/// The embedder the learner uses: the store's, or for a new store `--embedder` or SAGE's default.
+pub fn embedder_id(sage: &Sage, new_store: Option<&str>) -> String {
+    sage.embedder_id().ok().flatten().map(str::to_string).unwrap_or_else(|| new_store.unwrap_or(crate::embed::DEFAULT_EMBEDDER).to_string())
+}
+
+/// The learner's own copy of embedder `id` ([`background::private_embedder`]), embedding a
+/// few passages at a time and stepping aside while a search runs ([`background::Yielding`]).
+/// Built once (kept in [`Shared::learner_embedder`]). Call it on a background thread. `None`
+/// (logged) if it can't be built: learning then uses the shared model.
+pub fn learner_embedder(shared: &Shared, id: &str) -> Option<Arc<dyn crate::embed::Embedder>> {
+    let mut slot = shared.learner_embedder.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(e) = slot.as_ref().filter(|e| e.id() == id) {
+        return Some(Arc::clone(e));
+    }
+    let started = std::time::Instant::now();
+    match background::private_embedder(id, background::threads()) {
+        Ok(e) => {
+            let e: Arc<dyn crate::embed::Embedder> = Arc::new(background::Yielding::new(e, Arc::clone(&shared.searches)));
+            log(&format!("the learner's embedding model ({id}) is ready ({:.1} s)", started.elapsed().as_secs_f64()));
+            *slot = Some(Arc::clone(&e));
+            Some(e)
+        }
+        Err(e) => {
+            log(&format!("warning: no separate embedding model for the learner: {e}"));
+            None
+        }
     }
 }
 
@@ -507,11 +545,20 @@ impl Learner {
             on_progress: Some(sink),
         };
         let writer = Arc::clone(&self.writer);
+        let shared = Arc::clone(&self.shared);
+        let new_store_embedder = self.cfg.embedder.clone();
         let file = path.to_path_buf();
         let started = std::time::Instant::now();
+        // On a background thread (lower priority), with the learner's own copy of the model.
         let result = tokio::task::spawn_blocking(move || {
-            let mut w = writer.lock().unwrap_or_else(|p| p.into_inner());
-            w.learn(&[file], &opts)
+            background::run(move || {
+                let mut w = writer.lock().unwrap_or_else(|p| p.into_inner());
+                let id = embedder_id(&w, new_store_embedder.as_deref());
+                if let Some(e) = learner_embedder(&shared, &id) {
+                    w.use_embedder(e);
+                }
+                w.learn(&[file], &opts)
+            })
         })
         .await;
         let report = match result {
@@ -611,6 +658,16 @@ impl Watch {
             let mut w = self.inner.lock().unwrap_or_else(|p| p.into_inner());
             *w = WatchInner { source: Some(src.clone()), total: chunks, done: 0, base, unplaced: Vec::new() };
         }
+        // Before the event: a viewer who connects from now on is told about this book.
+        *self.shared.learning_book.lock().unwrap_or_else(|p| p.into_inner()) = Some(InProgress {
+            source: src.clone(),
+            total: chunks,
+            done: 0,
+            base,
+            started_at: now,
+            ids: Vec::new(),
+            positions: Vec::new(),
+        });
         log(&format!("learning {title}: {chunks} passages"));
         self.shared.emit(ObsEvent::Learn(LearnEvent {
             phase: LearnPhase::Start,
@@ -621,27 +678,24 @@ impl Watch {
             total: chunks,
             memories: base,
             at: now,
+            replay: false,
         }));
         self.shared.emit_status();
     }
 
     fn embedded(&self, ids: &[u64], vectors: &[Vec<f32>], done: usize, total: usize) {
-        let normalised: Vec<Vec<f32>> = vectors
-            .iter()
-            .map(|v| {
-                let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-                if n > 0.0 { v.iter().map(|x| x / n).collect() } else { v.clone() }
-            })
-            .collect();
+        // Exactly the rows the store will hold, so these points are placed where the stored
+        // book's points will be (the map's jitter hashes the embedding's bits).
+        let normalised: Vec<Vec<f32>> = vectors.iter().map(|v| crate::knowledge::KnowledgeStore::stored_row(v)).collect();
         let mut w = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         w.done = done;
         w.total = total;
         let base = w.base;
         let Some(src) = w.source.clone() else { return };
 
-        let has_basis = self.shared.layout.read().unwrap_or_else(|p| p.into_inner()).basis().is_some();
+        let fitted = self.shared.layout.read().unwrap_or_else(|p| p.into_inner()).is_fitted();
         let mut batch: Vec<(u64, Vec<f32>)> = ids.iter().copied().zip(normalised).collect();
-        if !has_basis {
+        if !fitted {
             w.unplaced.append(&mut batch);
             if w.unplaced.len() < PROVISIONAL_ROWS && done < total {
                 self.update_learning(done, total, base);
@@ -650,9 +704,7 @@ impl Watch {
             let dim = w.unplaced[0].1.len();
             let rows: Vec<f32> = w.unplaced.iter().flat_map(|(_, v)| v.iter().copied()).collect();
             let embedder = self.shared.reader().embedder_id().ok().flatten().unwrap_or("provisional").to_string();
-            if let Some(b) = PcaBasis::fit(&rows, dim, &embedder) {
-                self.shared.layout.write().unwrap_or_else(|p| p.into_inner()).set_provisional(b);
-            }
+            self.shared.layout.write().unwrap_or_else(|p| p.into_inner()).fit_provisional(&rows, dim, &embedder);
             batch = std::mem::take(&mut w.unplaced);
         }
         let layout = self.shared.layout.read().unwrap_or_else(|p| p.into_inner());
@@ -660,15 +712,24 @@ impl Watch {
         drop(layout);
         drop(w);
         self.update_learning(done, total, base);
+        let ids: Vec<u64> = batch.iter().map(|(id, _)| *id).collect();
+        let positions = flat_positions(&points);
+        if let Some(book) = self.shared.learning_book.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+            book.ids.extend_from_slice(&ids);
+            book.positions.extend_from_slice(&positions);
+            book.done = done;
+            book.total = total;
+        }
         self.shared.emit(ObsEvent::Learn(LearnEvent {
             phase: LearnPhase::Batch,
             source: src,
-            ids: batch.iter().map(|(id, _)| *id).collect(),
-            positions: flat_positions(&points),
+            ids,
+            positions,
             done,
             total,
             memories: base + done,
             at: now_secs(),
+            replay: false,
         }));
     }
 
@@ -700,6 +761,7 @@ impl Watch {
             // (Done: the store's count, set by `Shared::refresh` before this.)
             live.memories
         };
+        *self.shared.learning_book.lock().unwrap_or_else(|p| p.into_inner()) = None;
         // Points of a stored book are in the next snapshot with exactly these ids.
         self.shared.emit(ObsEvent::Learn(LearnEvent {
             phase,
@@ -710,6 +772,7 @@ impl Watch {
             total,
             memories,
             at: now_secs(),
+            replay: false,
         }));
         self.shared.emit_status();
     }

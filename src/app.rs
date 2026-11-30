@@ -642,6 +642,12 @@ impl Sage {
         Ok(self.store()?.map(|s| s.embedder_id()))
     }
 
+    /// Use `embedder` for its id from now on (learning, searching) instead of loading the
+    /// process-wide model, e.g. a private copy from [`embed::private_embedder_for_id`].
+    pub fn use_embedder(&self, embedder: Arc<dyn Embedder>) {
+        *self.embedder.lock().unwrap_or_else(|p| p.into_inner()) = Some(embedder);
+    }
+
     /// The embedder `id`, loaded once per `Sage` (fastembed models are also shared per process).
     fn embedder(&self, id: &str) -> Result<Arc<dyn Embedder>, AppError> {
         let mut slot = self.embedder.lock().unwrap_or_else(|p| p.into_inner());

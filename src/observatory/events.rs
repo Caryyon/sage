@@ -5,7 +5,7 @@
 //!
 //! | event    | when                                   | data                                                    |
 //! |----------|----------------------------------------|---------------------------------------------------------|
-//! | `learn`  | a book starts, per embedding batch, done/failed | [`LearnEvent`]: `phase`, `source`, `ids`, `positions`, `done`, `total`, `memories` |
+//! | `learn`  | a book starts, per embedding batch, done/failed; on connect mid-book, a replay | [`LearnEvent`]: `phase`, `source`, `ids`, `positions`, `done`, `total`, `memories`, `replay` |
 //! | `recall` | someone searched                       | [`RecallEvent`]: hit ids and the overall confidence. **Never the query text.** |
 //! | `status` | on connect, every 15 s, after each book| [`StatusEvent`]: counts, what is being learned, last learned, next feed time |
 //! | `layout` | every position changed (refit) or a viewer fell behind | [`LayoutEvent`]: re-fetch `/api/snapshot?g=<generation>` |
@@ -57,6 +57,11 @@ pub struct LearnEvent {
     pub memories: usize,
     /// Unix seconds.
     pub at: u64,
+    /// Sent to a viewer who connected while the book was being read: its `start` and one
+    /// `batch` with every passage embedded so far (already in place, not arriving). Absent
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub replay: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -206,6 +211,7 @@ mod tests {
             total: 10,
             memories: 1002,
             at: 1,
+            replay: false,
         });
         let (name, v) = parse(&e);
         assert_eq!(name, "learn");
@@ -268,8 +274,19 @@ mod tests {
     fn titles_with_newlines_stay_on_one_data_line() {
         let mut s = src();
         s.title = "Line one\nline two\r\nthree".into();
-        let e = ObsEvent::Learn(LearnEvent { phase: LearnPhase::Start, source: s, ids: vec![], positions: vec![], done: 0, total: 1, memories: 0, at: 1 });
+        let e = ObsEvent::Learn(LearnEvent {
+            phase: LearnPhase::Start,
+            source: s,
+            ids: vec![],
+            positions: vec![],
+            done: 0,
+            total: 1,
+            memories: 0,
+            at: 1,
+            replay: true,
+        });
         let (_, v) = parse(&e);
         assert_eq!(v["source"]["title"], "Line one\nline two\r\nthree");
+        assert_eq!(v["replay"], true, "replays say so (and other events carry no `replay` key)");
     }
 }

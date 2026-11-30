@@ -25,11 +25,17 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 - `sage observe` (feature `observatory`): the SAGE Observatory, a public, live 3D view of a
   dedicated demo brain that learns public-domain books from Project Gutenberg, one every
   `--feed-interval`, with a rate-limited extractive search. Refuses any data directory that is
-  or holds private SAGE data. PCA placement behind a `MapLayout` trait, binary snapshots,
-  Server-Sent Events, strict CSP, vendored three.js, `Dockerfile.observatory`.
-  docs/observatory.md.
+  or holds private SAGE data. Placement behind a `MapLayout` trait: a learned 3D
+  self-organising map by default (`--layout som-3d`; kNN@10 kept 0.22 against 0.023 for the
+  PCA projection, `--layout pca-3d`), refitted warm and at most hourly as the store grows by
+  half, with an animated reorganisation for viewers. Learning and refits run below searches
+  (`--learn-threads`, nice +10, the learner's own embedding model). Binary snapshots,
+  Server-Sent Events (a viewer who arrives mid-book gets the book replayed), strict CSP,
+  vendored three.js, `Dockerfile.observatory`. docs/observatory.md.
 - `LearnOptions::on_progress`: `Sage::learn` reports each file and embedding batch (with the
   chunk ids the store will give them) to a `ProgressSink`.
+- `Sage::use_embedder` and `embed::private_embedder_for_id`: a `Sage` can embed with a model
+  of its own (its own ONNX Runtime session and threads) instead of the process-wide one.
 
 ### Changed
 - v0.6 stores (`hdc_store.bin`) are migrated on first write; the old file is kept untouched.

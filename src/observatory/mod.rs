@@ -6,7 +6,10 @@
 //! watch and run rate-limited searches; nothing they send is shown to anyone else, and there
 //! is no LLM and no way to write.
 //!
-//! - [`layout`]: where memories sit in the cube ([`MapLayout`]; PCA projection for now).
+//! - [`layout`]: where memories sit in the cube ([`MapLayout`]): [`som`] (a learned 3D
+//!   self-organising map, the default) or a PCA projection.
+//! - [`background`]: learning and refits run on fewer threads, at a lower priority, than
+//!   searches.
 //! - [`snapshot`]: `GET /api/snapshot`, every point in one binary body.
 //! - [`events`]: `GET /api/events`, the live Server-Sent Events schema.
 //! - [`learner`]: seeds the brain and learns the next book every `--feed-interval`.
@@ -16,6 +19,7 @@
 //! store's write lock and saves atomically.
 
 mod assets;
+pub mod background;
 pub mod events;
 pub mod feed;
 pub mod guard;
@@ -24,12 +28,14 @@ pub mod learner;
 pub mod ratelimit;
 pub mod server;
 pub mod snapshot;
+pub mod som;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub use layout::{MapLayout, PcaLayout};
+pub use layout::{LayoutKind, MapLayout, PcaLayout, RefitPolicy};
+pub use som::SomLayout;
 
 /// Everything `sage observe` was told.
 #[derive(Clone, Debug)]
@@ -52,6 +58,12 @@ pub struct ObserveConfig {
     pub search_per_minute: u32,
     /// Rerank search hits (and fetch the reranker if it isn't bundled or downloaded).
     pub rerank: bool,
+    /// `--layout`: where memories sit in the cube.
+    pub layout: LayoutKind,
+    /// `--learn-threads`: background threads (learning, refits); 0: half the CPUs.
+    pub learn_threads: usize,
+    /// A layout refit for growth waits at least this long after the last fit.
+    pub refit_interval: Duration,
 }
 
 /// Normalise `--base-path`: `""`/`"/"` → `""`; otherwise `/segment[/segment…]` without a

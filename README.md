@@ -294,9 +294,9 @@ topic, and staying accurate as the store grows. It joins the product only if it 
 beats plain retrieval on new evaluation categories without making the existing ones worse.
 The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md).
 
-Until the cube exists, the **Observatory** (`sage observe`, [docs/observatory.md](docs/observatory.md))
-shows a public demo brain learning public-domain books live, placed by a 3D projection of
-meaning (PCA) behind the same interface the cube's placement will use.
+The **Observatory** (`sage observe`, [docs/observatory.md](docs/observatory.md)) shows a
+public demo brain learning public-domain books live, placed on the cube research's 3D
+self-organising map (nearby points tend to be similar passages; SAGE doesn't answer with it).
 
 ## Contributing
 

@@ -1,11 +1,16 @@
 // SAGE Observatory: the 3D view. One THREE.Points cloud in a unit cube; every point is a
 // memory (a passage SAGE learned), coloured by book. Animations run in the shaders:
-// new points fly in from the cube's edge and glow, recalls pulse and ripple outwards.
+// new points fly in from the cube's edge and glow, recalls pulse and ripple outwards, and
+// when the map is refitted every point glides from its old place to its new one.
 
 import * as THREE from './three.module.min.js';
 import { OrbitControls } from './OrbitControls.js';
 
 const FLY_SECONDS = 2.4;
+// A refit: every point glides to its new place over MOVE_SECONDS, starting up to
+// MOVE_STAGGER later (by position), so the whole move takes about 3 s.
+const MOVE_SECONDS = 2.5;
+const MOVE_STAGGER = 0.5;
 const RIPPLE_RADIUS = 0.085;
 const RIPPLE_MAX = 90;
 const CELL = 0.04;
@@ -27,7 +32,10 @@ const VERTEX = /* glsl */ `
   uniform float uFly;
   uniform float uHasHi;
   uniform float uFocus;
+  uniform float uMove0;
+  uniform float uMoveDur;
   attribute vec3 aFrom;
+  attribute vec3 aPrev;
   attribute vec3 aColor;
   attribute float aBirth;
   attribute float aPulse;
@@ -41,6 +49,10 @@ const VERTEX = /* glsl */ `
     float t = clamp(age / uFly, 0.0, 1.0);
     float e = 1.0 - pow(1.0 - t, 3.0);
     vec3 p = mix(aFrom, position, e);
+    // Refit: glide from the old place (aPrev) to the new one, eased in and out.
+    float stagger = fract(sin(dot(position, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * ${MOVE_STAGGER.toFixed(2)};
+    float m = clamp((uTime - uMove0 - stagger) / uMoveDur, 0.0, 1.0);
+    p = mix(aPrev, p, m * m * (3.0 - 2.0 * m));
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     float fresh = age >= 0.0 ? exp(-age / 6.0) : 0.0;
     float pa = uTime - aPulse;
@@ -159,6 +171,7 @@ export class View {
     // Each along the middle of an edge, just outside the cube. The cube is fitted to the free
     // part of the screen (resize), so nothing may reach much further out than its corners:
     // the vertical axis's label runs along its edge instead of across it.
+    // (Only for the projection: a learned map's axes mean nothing on their own.)
     const ls = mobile ? 0.05 : 0.04;
     const l1 = labelSprite('meaning axis 1', ls);
     l1.position.set(0, -0.56, 0.56);
@@ -166,6 +179,8 @@ export class View {
     l2.position.set(-0.53, 0, 0.53);
     const l3 = labelSprite('meaning axis 3', ls);
     l3.position.set(0.56, -0.56, 0);
+    this.axisLabels = [l1, l2, l3];
+    for (const l of this.axisLabels) l.visible = false;
     this.scene.add(l1, l2, l3);
 
     // Points.
@@ -189,6 +204,8 @@ export class View {
         uFly: { value: this.reduced ? 0.001 : FLY_SECONDS },
         uHasHi: { value: 0 },
         uFocus: { value: -1 },
+        uMove0: { value: -1e6 },
+        uMoveDur: { value: this.reduced ? 0.001 : MOVE_SECONDS },
       },
     });
     this.ensureCapacity(4096);
@@ -208,6 +225,16 @@ export class View {
 
   now() {
     return (performance.now() - this.clock) / 1000;
+  }
+
+  /** The layout's name ("som-3d", "pca-3d"): axis labels only for the projection. */
+  setLayout(name) {
+    for (const l of this.axisLabels) l.visible = name === 'pca-3d';
+  }
+
+  /** Whether a refit's glide is still under way. */
+  moving() {
+    return this.now() < this.material.uniforms.uMove0.value + MOVE_SECONDS + MOVE_STAGGER;
   }
 
   /** The part of the window not covered by panels (CSS pixels): the cube is centred in it
@@ -261,7 +288,7 @@ export class View {
   ensureCapacity(n) {
     if (n <= this.capacity) return;
     const cap = Math.max(n, this.capacity * 2, 4096);
-    const spec = { position: 3, aFrom: 3, aColor: 3, aBirth: 1, aPulse: 1, aRecency: 1, aHi: 1, aSrc: 1 };
+    const spec = { position: 3, aFrom: 3, aPrev: 3, aColor: 3, aBirth: 1, aPulse: 1, aRecency: 1, aHi: 1, aSrc: 1 };
     for (const [name, size] of Object.entries(spec)) {
       const arr = new Float32Array(cap * size);
       const old = this.geometry.getAttribute(name);
@@ -307,24 +334,30 @@ export class View {
 
   // ── Data ───────────────────────────────────────────────────────────────────────────────
 
-  /** Replace every point with a snapshot. With `animate`, points that moved glide to their
-   *  new place (a re-fitted projection); new ones fly in. */
+  /** Replace every point with a snapshot. With `animate` (a refit), every point glides from
+   *  where it was to its new place, together, over about 3 s; new ones fly in. Otherwise
+   *  points keep their place and whatever animation they are in. */
   setSnapshot(snap, { animate = false } = {}) {
     const n = snap.ids.length;
+    const t = this.now();
+    const glide = animate && !this.reduced;
+    const moving = !animate && this.moving();
+    // Where each point is now, and what it is doing.
     const before = new Map();
-    // Points that are still arriving or pulsing keep their animation across a reload.
-    const keep = new Map();
     {
       const pos = this.attr('position').array;
+      const prev = this.attr('aPrev').array;
       const b = this.attr('aBirth').array;
       const p = this.attr('aPulse').array;
       const fr = this.attr('aFrom').array;
-      const t0 = this.now();
       for (let i = 0; i < this.count; i++) {
-        if (animate) before.set(this.ids[i], [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]);
-        else if (t0 - b[i] < 12 || p[i] > t0 - 4) {
-          keep.set(this.ids[i], [b[i], p[i], fr[3 * i], fr[3 * i + 1], fr[3 * i + 2], pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]);
-        }
+        before.set(this.ids[i], {
+          pos: [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]],
+          prev: [prev[3 * i], prev[3 * i + 1], prev[3 * i + 2]],
+          from: [fr[3 * i], fr[3 * i + 1], fr[3 * i + 2]],
+          birth: b[i],
+          pulse: p[i],
+        });
       }
     }
     const highlightIds = this.highlighted.map((i) => this.ids[i]);
@@ -333,6 +366,7 @@ export class View {
     const colors = snap.header.sources.map((s) => hexToRgb(s.color));
     const sc = snap.header.sources.length;
     const pos = this.attr('position').array;
+    const prev = this.attr('aPrev').array;
     const from = this.attr('aFrom').array;
     const col = this.attr('aColor').array;
     const birth = this.attr('aBirth').array;
@@ -340,13 +374,13 @@ export class View {
     const rec = this.attr('aRecency').array;
     const hi = this.attr('aHi').array;
     const src = this.attr('aSrc').array;
-    const t = this.now();
     this.ids = Array.from(snap.ids);
     this.index = new Map();
     this.grid = new Map();
     for (let i = 0; i < n; i++) {
       const x = snap.positions[3 * i], y = snap.positions[3 * i + 1], z = snap.positions[3 * i + 2];
       pos[3 * i] = x; pos[3 * i + 1] = y; pos[3 * i + 2] = z;
+      prev[3 * i] = x; prev[3 * i + 1] = y; prev[3 * i + 2] = z;
       const s = snap.sources[i];
       const c = colors[s] || [0.7, 0.75, 1];
       col[3 * i] = c[0]; col[3 * i + 1] = c[1]; col[3 * i + 2] = c[2];
@@ -354,17 +388,25 @@ export class View {
       rec[i] = this.recencyOf(s, sc);
       hi[i] = 0;
       pulse[i] = -1e6;
-      const old = animate && !this.reduced ? before.get(this.ids[i]) : null;
-      const kept = keep.get(this.ids[i]);
+      const old = before.get(this.ids[i]);
       // (Positions from events are rounded to 4 decimals.)
-      if (kept && Math.abs(kept[5] - x) < 1e-3 && Math.abs(kept[6] - y) < 1e-3 && Math.abs(kept[7] - z) < 1e-3) {
-        birth[i] = kept[0];
-        pulse[i] = kept[1];
-        from[3 * i] = kept[2]; from[3 * i + 1] = kept[3]; from[3 * i + 2] = kept[4];
-      } else if (old) {
-        from[3 * i] = old[0]; from[3 * i + 1] = old[1]; from[3 * i + 2] = old[2];
-        birth[i] = t + Math.random() * 1.2 - FLY_SECONDS * 0.15;
-      } else if (animate && !this.reduced) {
+      const same = old && Math.abs(old.pos[0] - x) < 1e-3 && Math.abs(old.pos[1] - y) < 1e-3 && Math.abs(old.pos[2] - z) < 1e-3;
+      if (old && glide) {
+        // Glide from where it is now (mid-flight or not) to the new place.
+        const e = this.shownAt(old, t);
+        prev[3 * i] = e[0]; prev[3 * i + 1] = e[1]; prev[3 * i + 2] = e[2];
+        from[3 * i] = x; from[3 * i + 1] = y; from[3 * i + 2] = z;
+        birth[i] = -1e6;
+        pulse[i] = old.pulse;
+      } else if (old && same) {
+        // Unchanged: keep its fly-in, pulse and (mid-refit) glide.
+        birth[i] = old.birth;
+        pulse[i] = old.pulse;
+        from[3 * i] = old.from[0]; from[3 * i + 1] = old.from[1]; from[3 * i + 2] = old.from[2];
+        if (moving) {
+          prev[3 * i] = old.prev[0]; prev[3 * i + 1] = old.prev[1]; prev[3 * i + 2] = old.prev[2];
+        }
+      } else if (!old && glide) {
         this.edgeOf(x, y, z, from, i);
         birth[i] = t + Math.random() * 1.5;
       } else {
@@ -374,6 +416,7 @@ export class View {
       this.index.set(this.ids[i], i);
       this.addToGrid(i, x, y, z);
     }
+    if (glide) this.material.uniforms.uMove0.value = t;
     this.count = n;
     this.highlighted = [];
     this.material.uniforms.uHasHi.value = 0;
@@ -386,7 +429,23 @@ export class View {
     if (this.highlighted.length) this.material.uniforms.uHasHi.value = 1;
     this.material.uniforms.uSize.value = this.pointSize(n);
     this.geometry.setDrawRange(0, n);
-    this.touch('position', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc');
+    for (const name of ['position', 'aPrev', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc']) {
+      const a = this.attr(name);
+      a.clearUpdateRanges();
+      a.needsUpdate = true;
+    }
+  }
+
+  /** Where a point is drawn at time `t` (what the vertex shader computes; stagger aside). */
+  shownAt(p, t) {
+    const age = t - p.birth;
+    const f = Math.min(1, Math.max(0, age / this.material.uniforms.uFly.value));
+    const e = 1 - Math.pow(1 - f, 3);
+    const flown = [0, 1, 2].map((a) => p.from[a] + (p.pos[a] - p.from[a]) * e);
+    const m0 = this.material.uniforms.uMove0.value;
+    const m = Math.min(1, Math.max(0, (t - m0) / this.material.uniforms.uMoveDur.value));
+    const me = m * m * (3 - 2 * m);
+    return [0, 1, 2].map((a) => p.prev[a] + (flown[a] - p.prev[a]) * me);
   }
 
   /** Where a new point at (x, y, z) starts: on the cube's surface, straight out from the centre. */
@@ -403,13 +462,15 @@ export class View {
     out[3 * i + 2] = 0.5 + dz * k;
   }
 
-  /** New memories from a `learn` batch: they fly in from the edge, glow, then settle. */
-  addPoints(ids, flat, sourceIndex, color) {
+  /** New memories from a `learn` batch: they fly in from the edge, glow, then settle.
+   *  `instant`: already in place (a book in progress shown to a viewer who just arrived). */
+  addPoints(ids, flat, sourceIndex, color, { instant = false } = {}) {
     const fresh = [];
     for (let j = 0; j < ids.length; j++) if (!this.index.has(ids[j])) fresh.push(j);
     if (!fresh.length) return;
     this.ensureCapacity(this.count + fresh.length);
     const pos = this.attr('position').array;
+    const prev = this.attr('aPrev').array;
     const from = this.attr('aFrom').array;
     const col = this.attr('aColor').array;
     const birth = this.attr('aBirth').array;
@@ -424,7 +485,11 @@ export class View {
       const i = start + k;
       const x = flat[3 * j], y = flat[3 * j + 1], z = flat[3 * j + 2];
       pos[3 * i] = x; pos[3 * i + 1] = y; pos[3 * i + 2] = z;
-      if (this.reduced) {
+      prev[3 * i] = x; prev[3 * i + 1] = y; prev[3 * i + 2] = z;
+      if (instant) {
+        from[3 * i] = x; from[3 * i + 1] = y; from[3 * i + 2] = z;
+        birth[i] = -1e6;
+      } else if (this.reduced) {
         from[3 * i] = x; from[3 * i + 1] = y; from[3 * i + 2] = z;
         birth[i] = t;
       } else {
@@ -443,7 +508,7 @@ export class View {
     this.count = start + fresh.length;
     this.geometry.setDrawRange(0, this.count);
     this.material.uniforms.uSize.value = this.pointSize(this.count);
-    for (const name of ['position', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc']) {
+    for (const name of ['position', 'aPrev', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc']) {
       const a = this.attr(name);
       a.clearUpdateRanges();
       a.addUpdateRange(start * a.itemSize, fresh.length * a.itemSize);

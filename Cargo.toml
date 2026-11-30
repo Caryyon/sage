@@ -62,6 +62,8 @@ indicatif = "0.17"
 pulldown-cmark = { version = "0.13", default-features = false }
 scraper = "0.29"
 pdf-extract = "0.12"  # pure Rust; re-exports lopdf (PDF metadata, page access)
+# Lowers the Observatory's background threads' priority (nice) and CPU set (already a transitive dependency).
+libc = { version = "0.2", optional = true }
 flate2 = "1"          # bounded inflate: PDF decompression-bomb check (already used by lopdf)
 encoding_rs = "0.8"   # legacy 8-bit encodings named by an HTML <meta charset> (already used by reqwest)
 sha2 = "0.10"
@@ -89,8 +91,9 @@ embedded-llm = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "
 ollama = []
 # `sage observe`: the SAGE Observatory, a public, live 3D view of a dedicated public demo brain
 # learning public-domain books (src/observatory, docs/observatory.md). Uses the axum / tokio /
-# reqwest dependencies the default build already has. Off by default.
-observatory = []
+# reqwest dependencies the default build already has, plus libc (setpriority, sched_setaffinity).
+# Off by default.
+observatory = ["dep:libc"]
 local-llm = ["llama_cpp"]
 # GPU builds: CUDA for llama.cpp and (when `embedded-llm` or `research` is on) for candle.
 cuda = ["llama_cpp/cuda", "candle-core?/cuda", "candle-nn?/cuda", "candle-transformers?/cuda"]
@@ -134,6 +137,12 @@ path = "src/bin/sage_curriculum.rs"
 [[bin]]
 name = "sage-network-server"
 path = "src/bin/sage_network_server.rs"
+
+# Measurements of the Observatory's layouts (docs/observatory.md); reads a data directory.
+[[bin]]
+name = "sage-observatory-eval"
+path = "src/bin/sage_observatory_eval.rs"
+required-features = ["observatory"]
 
 # Research / diagnostic binaries: `cargo build --features research`.
 

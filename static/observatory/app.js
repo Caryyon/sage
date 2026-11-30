@@ -24,6 +24,12 @@ if (!view) {
 
 const state = {
   generation: 0,
+  // The layout's own generation: when a snapshot brings a new one (a refit), points glide.
+  layoutGeneration: 0,
+  layout: '',
+  // The book being read, as far as this page knows: shown again after any snapshot reload
+  // (snapshots hold stored books only).
+  reading: null,
   sources: [],
   learning: null,
   nextFeedAt: null,
@@ -67,8 +73,41 @@ export function decodeSnapshot(buf) {
   return { header, positions, sources, flags, ids };
 }
 
+// What the caption says positions are, per layout.
+const CAPTIONS = {
+  'som-3d': ', on a learned 3D map: nearby points tend to be similar passages, and the axes are not individual meanings',
+  'pca-3d': ', placed by a 3D projection of meaning: nearby points tend to be related, and the axes have no fixed human meaning',
+};
+
+function setLayout(name) {
+  if (!name || name === state.layout) return;
+  state.layout = name;
+  document.body.dataset.layout = name;
+  setText('layout-name', name);
+  if (CAPTIONS[name]) setText('layout-caption', CAPTIONS[name]);
+  for (const el of document.querySelectorAll('[data-layout]')) el.hidden = el.dataset.layout !== name;
+  view?.setLayout(name);
+  updateFrame();
+}
+
+/** Show the book being read again (its legend entry and the points so far): a snapshot
+ *  holds stored books only. */
+function showReading() {
+  const r = state.reading;
+  // (Once stored, the book is in the snapshot itself.)
+  if (!r || state.sources.some((s) => s && s.origin === r.origin)) return;
+  state.sources[r.index] = { title: r.title, color: r.color, chunks: r.ids.length, learned_at: r.at, origin: r.origin };
+  renderBooks();
+  if (r.ids.length) view?.addPoints(r.ids, r.positions, r.index, r.color, { instant: true });
+}
+
 async function loadSnapshot({ animate = false } = {}) {
-  if (state.snapshotBusy) return state.snapshotBusy;
+  if (state.snapshotBusy) {
+    state.animateNext ||= animate;
+    return state.snapshotBusy;
+  }
+  animate ||= state.animateNext;
+  state.animateNext = false;
   const g = state.pendingGeneration || state.generation;
   state.snapshotBusy = (async () => {
     try {
@@ -77,18 +116,21 @@ async function loadSnapshot({ animate = false } = {}) {
       const snap = decodeSnapshot(await res.arrayBuffer());
       state.generation = snap.header.generation;
       state.sources = snap.header.sources.slice();
-      view?.setSnapshot(snap, { animate });
+      // A new layout generation means every point moved (a refit): glide, whatever asked
+      // for this snapshot. (Not on the first load, nor when the layout itself changed.)
+      const lg = snap.header.layout.generation;
+      const refit = state.layoutGeneration !== 0 && lg !== state.layoutGeneration && snap.header.layout.name === state.layout;
+      state.layoutGeneration = lg;
+      setLayout(snap.header.layout.name);
+      view?.setSnapshot(snap, { animate: animate || refit });
       if (!performance.getEntriesByName('observatory:first-snapshot').length) performance.mark('observatory:first-snapshot');
       // While a book is being read the live count (status, learn events) is ahead of the
       // stored one in the snapshot.
       if (!state.learning) setText('stat-memories', fmt.format(snap.header.stats.memories));
       setText('stat-sources', fmt.format(snap.header.stats.sources));
       renderBooks();
-      setText('layout-name', snap.header.layout.name);
-      if (snap.header.stats.dim > 1) {
-        setText('dim', String(snap.header.stats.dim));
-        setText('dim2', String(snap.header.stats.dim));
-      }
+      showReading();
+      if (snap.header.stats.dim > 1) for (const el of document.querySelectorAll('.dim')) el.textContent = String(snap.header.stats.dim);
       document.body.classList.toggle('empty', snap.header.points === 0);
     } catch (e) {
       console.warn('snapshot failed', e);
@@ -128,7 +170,8 @@ function renderBooks() {
   const ul = $('books');
   ul.replaceChildren();
   state.bookCounts = new Map();
-  const list = state.sources.map((s, i) => ({ ...s, i })).reverse();
+  // (A book being read may sit past a gap, if the snapshot is older than the events.)
+  const list = state.sources.map((s, i) => ({ ...s, i })).filter(Boolean).reverse();
   for (const s of list) {
     const li = document.createElement('li');
     li.tabIndex = 0;
@@ -156,7 +199,7 @@ function renderBooks() {
     });
     ul.append(li);
   }
-  setText('books-count', state.sources.length ? `(${fmt.format(state.sources.length)})` : '');
+  setText('books-count', list.length ? `(${fmt.format(list.length)})` : '');
 }
 
 function renderLearning() {
@@ -179,6 +222,7 @@ function renderLearning() {
 }
 
 function onStatus(s) {
+  if (!s.learning && state.reading && state.generation >= s.generation) state.reading = null;
   setText('stat-memories', fmt.format(s.memories));
   setText('stat-sources', fmt.format(s.sources));
   setText('stat-viewers', fmt.format(s.viewers));
@@ -219,14 +263,29 @@ function onLearn(e) {
   if (typeof e.memories === 'number') setText('stat-memories', fmt.format(e.memories));
   if (e.phase === 'start') {
     state.learning = { title: src.title, done: 0, total: e.total };
+    if (!state.reading || state.reading.origin !== src.origin) {
+      state.reading = { index: src.index, title: src.title, color: src.color, origin: src.origin, at: e.at, ids: [], positions: [] };
+    }
     renderLearning();
     if (src.index >= state.sources.length) {
       state.sources[src.index] = { title: src.title, color: src.color, chunks: 0, learned_at: e.at, origin: src.origin };
       renderBooks();
     }
-    tick(`Started reading ${src.title} · ${fmt.format(e.total)} passages`, 'learn');
+    // A replay: the book was already being read when this page connected.
+    if (!e.replay) tick(`Started reading ${src.title} · ${fmt.format(e.total)} passages`, 'learn');
   } else if (e.phase === 'batch') {
-    view?.addPoints(e.ids, e.positions, src.index, src.color);
+    if (!state.reading || state.reading.origin !== src.origin) {
+      state.reading = { index: src.index, title: src.title, color: src.color, origin: src.origin, at: e.at, ids: [], positions: [] };
+      showReading();
+    }
+    const known = new Set(state.reading.ids);
+    for (let j = 0; j < e.ids.length; j++) {
+      if (known.has(e.ids[j])) continue;
+      state.reading.ids.push(e.ids[j]);
+      state.reading.positions.push(e.positions[3 * j], e.positions[3 * j + 1], e.positions[3 * j + 2]);
+    }
+    view?.addPoints(e.ids, e.positions, src.index, src.color, { instant: !!e.replay });
+    if (e.replay) tick(`Reading ${src.title} · ${fmt.format(e.done)} of ${fmt.format(e.total)} passages so far`, 'learn');
     state.learning = { title: src.title, done: e.done, total: e.total };
     renderLearning();
     const s = state.sources[src.index];
@@ -242,6 +301,7 @@ function onLearn(e) {
   } else if (e.phase === 'failed') {
     tick(`Couldn't finish ${src.title}; it will try again later`, 'warn');
     state.learning = null;
+    state.reading = null;
     renderLearning();
     loadSnapshot();
   }
@@ -275,7 +335,14 @@ function flushRecalls(myKey) {
 
 function onLayout(e) {
   state.pendingGeneration = e.generation;
-  if (e.reason === 'refit') tick('The map re-arranged itself to fit what it has learned (a new projection was fitted)', 'layout');
+  if (e.reason === 'refit') {
+    tick(
+      state.layout === 'pca-3d'
+        ? 'The map re-arranged itself to fit what it has learned (a new projection was fitted)'
+        : 'Reorganising its memory map — similar passages move closer together',
+      'layout',
+    );
+  }
   loadSnapshot({ animate: e.reason === 'refit' });
 }
 
@@ -463,21 +530,27 @@ if (view && !mobile) {
 // The cube goes in the part of the window the panels leave free.
 const narrow = matchMedia('(max-width: 760px)');
 function updateFrame() {
+  if (narrow.matches) {
+    // On a phone the panel goes right below the caption, however many lines that takes.
+    const brandBottom = document.querySelector('.brand').getBoundingClientRect().bottom;
+    document.documentElement.style.setProperty('--panel-top', `${Math.ceil(brandBottom + 6)}px`);
+  }
   if (!view) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
   const panelEl = $('panel');
-  const panel = panelEl.getBoundingClientRect();
   const form = $('ask-form').getBoundingClientRect();
   const answerEl = $('answer');
   const answer = answerEl.hidden ? null : answerEl.getBoundingClientRect();
   let frame;
   if (narrow.matches) {
     const panelShown = getComputedStyle(panelEl).display !== 'none';
+    const panel = panelEl.getBoundingClientRect();
     const top = panelShown ? panel.bottom + 4 : document.querySelector('.brand').getBoundingClientRect().bottom + 4;
     const bottom = Math.min(answer ? answer.top - 6 : form.top - 34, h);
     frame = { left: 0, top, width: w, height: Math.max(120, bottom - top) };
   } else {
+    const panel = panelEl.getBoundingClientRect();
     const right = panel.left - 12;
     const left = answer && answer.right < right - 200 ? answer.right + 12 : 0;
     const bottom = form.left < right ? form.top - 8 : h;
@@ -491,6 +564,7 @@ window.addEventListener('resize', () => {
   frameTimer = setTimeout(updateFrame, 120);
 });
 updateFrame();
+document.fonts?.ready.then(updateFrame);
 
 setInterval(renderLearning, 30000);
 loadSnapshot().then(connect);

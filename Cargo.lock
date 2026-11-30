@@ -5629,6 +5629,7 @@ dependencies = [
  "hf-hub",
  "image",
  "indicatif",
+ "libc",
  "libp2p",
  "llama_cpp",
  "pdf-extract",

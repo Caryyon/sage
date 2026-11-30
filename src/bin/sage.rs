@@ -768,6 +768,17 @@ struct ObserveArgs {
     /// Don't rerank search hits (and don't download the reranker)
     #[arg(long)]
     no_rerank: bool,
+    /// Where memories sit in the cube: som-3d (a learned 3D map; nearby points tend to be similar
+    /// passages) or pca-3d (a 3D projection: the top three principal components)
+    #[arg(long, value_name = "LAYOUT", default_value = "som-3d")]
+    layout: String,
+    /// Threads for learning and layout refits, which run at a lower priority than searches
+    /// (default: half the CPUs this process may use, at least 1)
+    #[arg(long, value_name = "N", default_value_t = 0)]
+    learn_threads: usize,
+    /// A layout refit after growth waits at least this long after the last fit
+    #[arg(long, value_name = "DURATION", default_value = "1h", hide = true)]
+    refit_interval: String,
     /// Download base for the reading list (a Gutenberg mirror; https, or http on localhost)
     #[arg(long, value_name = "URL", default_value = "https://www.gutenberg.org/cache/epub", hide = true)]
     feed_base_url: String,
@@ -3003,10 +3014,22 @@ fn run_observe(args: ObserveArgs) {
         embedder: args.embedder,
         search_per_minute: args.search_rate,
         rerank: !args.no_rerank,
+        layout: sage::observatory::LayoutKind::parse(&args.layout).unwrap_or_else(|e| fail(e)),
+        learn_threads: args.learn_threads,
+        refit_interval: parse_refit_interval(&args.refit_interval),
     };
     if let Err(e) = sage::observatory::run(cfg) {
         fail(e);
     }
+}
+
+/// `--refit-interval`: like `--feed-interval`, and `0s` too (tests).
+#[cfg(feature = "observatory")]
+fn parse_refit_interval(s: &str) -> std::time::Duration {
+    if s.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()) == "0" {
+        return std::time::Duration::ZERO;
+    }
+    sage::observatory::feed::parse_duration(s).unwrap_or_else(|e| fail(format!("--refit-interval: {e}")))
 }
 
 #[cfg(not(feature = "observatory"))]
