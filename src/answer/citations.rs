@@ -110,13 +110,13 @@ const LEAD_INS: &[&str] = &[
     "from the sources",
 ];
 
-/// How refusals start (after lead-ins), as opposed to answers.
+/// How refusals start (after lead-ins), as opposed to answers. These say the answer isn't
+/// in the sources (or that SAGE doesn't know), so they are refusals even with a citation
+/// attached, unless the reply goes on to state something.
 const REFUSAL_STARTS: &[&str] = &[
     "i don't know",
     "i do not know",
     "i dont know",
-    "i don't have",
-    "i do not have",
     "i haven't learned",
     "i have not learned",
     "i couldn't find",
@@ -129,8 +129,6 @@ const REFUSAL_STARTS: &[&str] = &[
     "i cannot determine",
     "i'm unable to",
     "i am unable to",
-    "i'm not sure",
-    "i am not sure",
     "the sources don't",
     "the sources do not",
     "the sources provided don't",
@@ -142,6 +140,25 @@ const REFUSAL_STARTS: &[&str] = &[
     "these sources don't",
     "these sources do not",
     "none of the sources",
+    "no sources",
+    "no source mentions",
+    "no source says",
+    "no source states",
+    "no source gives",
+    "no source contains",
+    "no source provides",
+    "no source specifies",
+];
+
+/// Refusal openings that are also how ordinary answers start ("No source code is shipped
+/// [1].", "No information is shared with third parties [1].", "Not mentioned in the
+/// contract, the fee is waived [2]"). Uncited, they are refusals; cited, only when that is
+/// all the reply says or it points at the sources ("not mentioned in the sources [1]").
+const REFUSAL_STARTS_GENERIC: &[&str] = &[
+    "i don't have",
+    "i do not have",
+    "i'm not sure",
+    "i am not sure",
     "no source",
     "there is no information",
     "there's no information",
@@ -155,6 +172,26 @@ const REFUSAL_STARTS: &[&str] = &[
     "not mentioned",
     "not stated",
     "not specified",
+];
+
+/// Phrases that make a generic refusal opening refer to the sources.
+const SOURCE_REFERENCES: &[&str] = &[
+    "the sources",
+    "the provided",
+    "provided sources",
+    "the given sources",
+    "the passages",
+    "the context",
+    "the documents",
+    "what i've learned",
+    "what i have learned",
+    "what i know",
+    "my sources",
+    "in the text",
+    "enough information",
+    "that information",
+    "this information",
+    "information to answer",
 ];
 
 /// Whole replies that are refusals on their own (too ambiguous as prefixes:
@@ -211,15 +248,50 @@ pub fn is_dont_know(text: &str, has_valid_citations: bool) -> bool {
     if REFUSAL_WHOLE.contains(&bare(body).as_str()) {
         return true;
     }
-    if !REFUSAL_STARTS.iter().any(|p| body.starts_with(p)) {
+    // `"I Don't Know" is the third track [1].`: a quoted title, not a refusal.
+    if starts_with_quoted_phrase(text) {
+        return false;
+    }
+    let source_refusal = REFUSAL_STARTS.iter().any(|p| body.starts_with(p));
+    let generic = REFUSAL_STARTS_GENERIC.iter().find(|p| body.starts_with(**p));
+    if !source_refusal && generic.is_none() {
         return false;
     }
     if !has_valid_citations {
         return true;
     }
+    if !source_refusal {
+        // Cited "No source code is shipped [1]." is an answer; cited "Not mentioned [1]." or
+        // "No information about that in the sources [1]." is a refusal.
+        let prefix = generic.expect("checked above");
+        let refers_to_sources = SOURCE_REFERENCES.iter().any(|r| body.contains(r));
+        if !(refers_to_sources || bare(body) == *prefix) {
+            return false;
+        }
+    }
     // Cited, and more than the refusal: "I don't know the day, but it was in May [2]."
     let goes_on = body.contains(" but ") || body.contains("however");
     sentence_count(body) <= 1 && !goes_on
+}
+
+/// Does `text` open with a quoted phrase that more words follow (a title: `"I Don't Know" is
+/// the third track [1].`)? A refusal wrapped in quotes (`"I don't know." [1]`) is not one.
+fn starts_with_quoted_phrase(text: &str) -> bool {
+    let t = text.trim_start_matches(|c: char| c == '*' || c == '_' || c.is_whitespace());
+    let Some(open) = t.chars().next() else { return false };
+    let close = match open {
+        '"' => '"',
+        '\u{201C}' => '\u{201D}',
+        '\u{2018}' => '\u{2019}',
+        _ => return false,
+    };
+    let inner = &t[open.len_utf8()..];
+    let Some(i) = inner.find(close) else { return false };
+    let rest = citation_re().replace_all(&inner[i + close.len_utf8()..], " ");
+    rest.split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
+        >= 2
 }
 
 #[cfg(test)]
@@ -341,6 +413,24 @@ mod tests {
             "The knowledge base mentions Oslo as the new site [1].",
             true
         ));
+    }
+
+    #[test]
+    fn cited_answers_that_open_like_refusals_are_answers() {
+        assert!(!is_dont_know("No source code is shipped with the binary release [1].", true));
+        assert!(!is_dont_know("\"I Don't Know\" is the third track on the album [1].", true));
+        assert!(!is_dont_know("\u{201C}I Don't Know\u{201D} is the third track on the album [1].", true));
+        assert!(!is_dont_know("No information is shared with third parties [1].", true));
+        assert!(!is_dont_know("Not specified fees are waived for members [2].", true));
+        // Still refusals: cited but only the refusal, or pointing at the sources.
+        assert!(is_dont_know("Not mentioned [1].", true));
+        assert!(is_dont_know("No information about the fee is given in the sources [1].", true));
+        assert!(is_dont_know("No source mentions the fee [1].", true));
+        assert!(is_dont_know("\"I don't know.\" [1]", true));
+        assert!(is_dont_know("I don't know the exact day [1].", true));
+        // Uncited, the generic openings stay refusals.
+        assert!(is_dont_know("No information is available.", false));
+        assert!(is_dont_know("Not mentioned.", false));
     }
 
     #[test]
