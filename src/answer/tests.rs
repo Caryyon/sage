@@ -1042,7 +1042,7 @@ fn an_api_key_never_goes_over_plain_http_to_a_public_host() {
     assert!(select_engine(&cfg).unwrap().is_some(), "explicitly allowed");
     // A LAN server over http is fine, and a scheme-less hosted URL becomes https.
     cfg.allow_insecure_http = false;
-    cfg.base_url = Some("http://192.168.0.94:18933/v1".into());
+    cfg.base_url = Some("http://192.168.1.50:18933/v1".into());
     assert!(select_engine(&cfg).unwrap().is_some());
     cfg.base_url = Some("api.together.xyz/v1".into());
     assert_eq!(cfg.base_url().as_deref(), Some("https://api.together.xyz/v1"));

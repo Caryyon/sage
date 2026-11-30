@@ -611,11 +611,11 @@ timeout_secs = 30
         let url = |provider: LlmProvider, base: &str| LlmConfig { provider, base_url: Some(base.into()), ..LlmConfig::default() }.base_url().unwrap();
         assert_eq!(url(LlmProvider::OpenAiCompatible, "api.together.xyz/v1"), "https://api.together.xyz/v1");
         assert_eq!(url(LlmProvider::OpenAiCompatible, "localhost:1234/v1"), "http://localhost:1234/v1");
-        assert_eq!(url(LlmProvider::OpenAiCompatible, "192.168.0.94:18933/v1"), "http://192.168.0.94:18933/v1");
+        assert_eq!(url(LlmProvider::OpenAiCompatible, "192.168.1.50:18933/v1"), "http://192.168.1.50:18933/v1");
         assert_eq!(url(LlmProvider::OpenAiCompatible, "gpu-box:8000"), "http://gpu-box:8000");
         assert_eq!(url(LlmProvider::OpenAiCompatible, "http://api.example.com/v1"), "http://api.example.com/v1", "an explicit scheme is kept");
         assert_eq!(url(LlmProvider::Ollama, "ollama.example.com:11434"), "http://ollama.example.com:11434", "Ollama speaks http");
-        for h in ["10.1.2.3", "172.16.0.9", "100.64.1.1", "169.254.3.4", "[fd00::1]", "nas.local", "gmork"] {
+        for h in ["10.1.2.3", "172.16.0.9", "100.64.1.1", "169.254.3.4", "[fd00::1]", "nas.local", "homelab"] {
             assert!(is_private_host(h), "{h}");
         }
         for h in ["8.8.8.8", "api.openai.com", "[2001:db8::1]", "100.128.0.1"] {

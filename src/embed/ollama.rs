@@ -346,7 +346,7 @@ mod tests {
         let (url, _seen) = fake_ollama(ok_handler(768));
         let e = OllamaEmbedder::connect(&url).unwrap();
         assert_eq!(e.remote_host(), None, "127.0.0.1 is this machine");
-        assert_eq!(super::super::remote_host_of("http://gmork:11434"), Some("gmork".into()));
+        assert_eq!(super::super::remote_host_of("http://homelab:11434"), Some("homelab".into()));
         assert_eq!(super::super::remote_host_of("http://192.168.1.5:11434"), Some("192.168.1.5".into()));
         assert_eq!(super::super::remote_host_of("http://localhost:11434"), None);
     }
