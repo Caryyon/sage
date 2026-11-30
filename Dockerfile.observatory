@@ -6,15 +6,31 @@
 #     -p 127.0.0.1:8090:8090 -v sage-observatory:/data sage-observatory
 #   open http://127.0.0.1:8090/live/
 #
-# Seed corpus: the image ships no books. On first start, with an empty /data, the learner
-# fetches the first 20 books of the reading list (data/observatory/feed.txt: the 20-book
-# evaluation corpus) from gutenberg.org one after another, then one more book every
-# --feed-interval (2h). To seed from local copies instead, mount a directory of pg<id>.txt
-# files and add `--seed-corpus /seed` to the command.
+# The container listens on 0.0.0.0:8090 (the published port, or a Kubernetes Service /
+# Ingress, is the only way in), serves under /live and keeps the brain in /data. Arguments
+# given to the container are added to `sage observe`'s; a flag given again wins
+# (e.g. `--feed-interval 1h`). See scripts/observatory-entrypoint.sh.
+#
+# Seed books. By default the image ships none: on the first start, with an empty /data, the
+# learner downloads the first 20 books of the reading list (data/observatory/feed.txt: the
+# 20-book evaluation corpus) from gutenberg.org, 10 s apart, then one more book every
+# --feed-interval (2h). To bake them in instead (no downloads on the first start, and a pod
+# that comes up with a full brain), pass a directory of pg<id>.txt books as the `seed` build
+# context; they are copied read-only to /seed and learned first:
+#
+#   docker build -f Dockerfile.observatory --build-context seed=/path/to/seed-books \
+#     -t sage-observatory .
+#
+# Only pg<id>.txt files that are real Project Gutenberg texts or books on the reading list
+# are learned (the guard checks); anything else in /seed is ignored. Mounting such a
+# directory at /seed at run time works the same way.
 #
 # The models (embedder and reranker) are compiled in (bundled-models): no model downloads at
 # runtime, the only outbound traffic is the book feed. BuildKit picks up
 # Dockerfile.observatory.dockerignore for the build context.
+
+# Empty unless `--build-context seed=DIR` replaces it with a directory of seed books.
+FROM scratch AS seed
 
 FROM rust:1-slim-bookworm AS builder
 RUN apt-get update \
@@ -35,11 +51,15 @@ RUN useradd --system --uid 10001 --create-home --home-dir /home/sage --shell /us
     && mkdir -p /data \
     && chown sage:sage /data
 COPY --from=builder /app/target/release/sage-cli /usr/local/bin/sage
+COPY --from=builder /app/scripts/observatory-entrypoint.sh /usr/local/bin/sage-observatory
+# Seed books, if any: owned by root and read-only for everyone (the learner only reads them).
+COPY --from=seed / /seed/
+RUN chown -R root:root /seed && chmod -R a=rX /seed && chmod 0755 /usr/local/bin/sage-observatory
 USER sage
 WORKDIR /home/sage
 VOLUME ["/data"]
 EXPOSE 8090
 HEALTHCHECK --interval=30s --timeout=8s --start-period=60s --retries=3 \
     CMD ["sage", "observe", "--healthcheck", "--bind", "127.0.0.1:8090", "--base-path", "/live"]
-ENTRYPOINT ["sage", "observe"]
-CMD ["--data-dir", "/data", "--bind", "0.0.0.0:8090", "--base-path", "/live", "--feed-interval", "2h"]
+ENTRYPOINT ["/usr/local/bin/sage-observatory"]
+CMD []

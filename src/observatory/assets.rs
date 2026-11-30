@@ -61,6 +61,31 @@ mod tests {
     }
 
     #[test]
+    fn the_page_preloads_its_modules_and_the_snapshot() {
+        let html = page("/live");
+        let links: Vec<&str> = html.lines().map(str::trim).filter(|l| l.starts_with("<link") && l.contains("preload")).collect();
+        let names: Vec<&str> = ASSETS.iter().map(|a| a.name).collect();
+        let mut preloaded = Vec::new();
+        for l in &links {
+            let href = l.split("href=\"").nth(1).and_then(|r| r.split('"').next()).unwrap();
+            if l.contains("rel=\"modulepreload\"") {
+                let name = href.strip_prefix("/live/assets/").unwrap_or_else(|| panic!("{l}"));
+                assert!(names.contains(&name), "{name} is preloaded but not served");
+                preloaded.push(name);
+            } else {
+                // Must match app.js's first fetch exactly, or the browser fetches it twice.
+                assert_eq!(*l, r#"<link rel="preload" href="/live/api/snapshot" as="fetch" crossorigin="anonymous">"#);
+                preloaded.push("snapshot");
+            }
+        }
+        for want in ["app.js", "view.js", "three.module.min.js", "three.core.min.js", "OrbitControls.js", "snapshot"] {
+            assert!(preloaded.contains(&want), "{want} is not preloaded: {links:?}");
+        }
+        let app = String::from_utf8_lossy(ASSETS.iter().find(|a| a.name == "app.js").unwrap().bytes);
+        assert!(app.contains("fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'))"), "app.js's first snapshot fetch changed");
+    }
+
+    #[test]
     fn module_imports_resolve_to_served_assets() {
         let names: Vec<&str> = ASSETS.iter().map(|a| a.name).collect();
         for a in ASSETS.iter().filter(|a| a.name.ends_with(".js")) {

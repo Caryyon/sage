@@ -78,7 +78,10 @@ function hexToRgb(hex) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-function labelSprite(text, size) {
+/** A text label that always faces the camera. `vertical`: turned a quarter, reading upwards
+ *  (for the vertical axis: it then sticks out sideways by its height only, not its length,
+ *  so it stays inside a narrow screen as the cube turns). */
+function labelSprite(text, size, { vertical = false } = {}) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const px = 44;
@@ -93,7 +96,7 @@ function labelSprite(text, size) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearFilter;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false });
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, rotation: vertical ? Math.PI / 2 : 0 });
   const s = new THREE.Sprite(mat);
   s.scale.set((size * canvas.width) / canvas.height, size, 1);
   return s;
@@ -153,11 +156,14 @@ export class View {
     const tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.Float32BufferAttribute(ticks, 3));
     this.scene.add(new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ color: 0x6d7fe0, transparent: true, opacity: 0.35 })));
+    // Each along the middle of an edge, just outside the cube. The cube is fitted to the free
+    // part of the screen (resize), so nothing may reach much further out than its corners:
+    // the vertical axis's label runs along its edge instead of across it.
     const ls = mobile ? 0.05 : 0.04;
     const l1 = labelSprite('meaning axis 1', ls);
     l1.position.set(0, -0.56, 0.56);
-    const l2 = labelSprite('meaning axis 2', ls);
-    l2.position.set(-0.56, 0, 0.56);
+    const l2 = labelSprite('meaning axis 2', ls, { vertical: true });
+    l2.position.set(-0.53, 0, 0.53);
     const l3 = labelSprite('meaning axis 3', ls);
     l3.position.set(0.56, -0.56, 0);
     this.scene.add(l1, l2, l3);

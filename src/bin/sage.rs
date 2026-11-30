@@ -236,7 +236,10 @@ enum Commands {
     /// Serve the SAGE Observatory: a public, live 3D view of a public demo brain reading public-domain books
     // Hidden in builds without the `observatory` feature; running it there says how to get one.
     #[cfg_attr(not(feature = "observatory"), command(hide = true))]
+    // A flag given twice takes its last value, so a wrapper (the container's entrypoint) can
+    // put its defaults first and whatever it was given after them.
     #[command(
+        args_override_self = true,
         long_about = "Serve the SAGE Observatory: a public, live 3D view of a dedicated public demo brain that learns \
                       public-domain books from Project Gutenberg, one every --feed-interval, with a rate-limited search \
                       box. No LLM, nothing visitors can write.\n\n\
@@ -737,7 +740,7 @@ struct ObserveArgs {
     /// The Observatory's own data directory (never your SAGE data directory)
     #[arg(long, value_name = "DIR", required_unless_present = "healthcheck")]
     data_dir: Option<std::path::PathBuf>,
-    /// Address to listen on
+    /// Address to listen on (the container image listens on 0.0.0.0:8090)
     #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:8090")]
     bind: String,
     /// URL prefix of every route ("/" for the root)

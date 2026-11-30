@@ -501,6 +501,57 @@ pub fn validate_query(q: &str) -> Result<String, &'static str> {
     Ok(cleaned)
 }
 
+/// Two snippets show the same text when this share of the shorter one's word 3-shingles is in
+/// the other: e.g. neighbouring chunks (they overlap by a sentence) both shown around that
+/// sentence. Different passages share next to none.
+pub const SAME_SNIPPET: f64 = 0.6;
+/// Passages whose word 3-shingles overlap at least this much (Jaccard) are the same passage.
+pub const SAME_PASSAGE: f64 = 0.8;
+
+/// Lowercase words, without punctuation (so a snippet's "…" and quotes don't matter).
+fn plain_words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
+}
+
+fn shingles(words: &[String]) -> std::collections::HashSet<String> {
+    words.windows(3.min(words.len()).max(1)).map(|w| w.join(" ")).collect()
+}
+
+/// Which search hits show the same passage: their snippets read the same (ignoring case,
+/// punctuation and the "…" where text was cut) or mostly the same ([`SAME_SNIPPET`]), or
+/// their passages are near-identical ([`SAME_PASSAGE`]; e.g. one passage in two editions).
+/// Returns, best first, the index of each hit to show with the indexes of the hits folded
+/// into it.
+pub fn fold_duplicates(snippets: &[String], texts: &[&str]) -> Vec<(usize, Vec<usize>)> {
+    let keys: Vec<Vec<String>> = snippets.iter().map(|s| plain_words(s)).collect();
+    let shown: Vec<_> = keys.iter().map(|k| shingles(k)).collect();
+    let passages: Vec<_> = texts.iter().map(|t| shingles(&plain_words(t))).collect();
+    let same = |i: usize, j: usize| {
+        if !keys[i].is_empty() && keys[i] == keys[j] {
+            return true;
+        }
+        let (a, b) = (&shown[i], &shown[j]);
+        let smaller = a.len().min(b.len());
+        if smaller >= 4 && a.intersection(b).count() as f64 / smaller as f64 >= SAME_SNIPPET {
+            return true;
+        }
+        let (a, b) = (&passages[i], &passages[j]);
+        if a.is_empty() || b.is_empty() {
+            return false;
+        }
+        let shared = a.intersection(b).count();
+        shared as f64 / (a.len() + b.len() - shared) as f64 >= SAME_PASSAGE
+    };
+    let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    for i in 0..snippets.len().min(texts.len()) {
+        match groups.iter_mut().find(|(first, folded)| std::iter::once(first).chain(folded.iter()).any(|&j| same(i, j))) {
+            Some((_, folded)) => folded.push(i),
+            None => groups.push((i, Vec::new())),
+        }
+    }
+    groups
+}
+
 fn json_error(status: StatusCode, code: &str, message: &str) -> Response {
     (status, [(header::CACHE_CONTROL, "no-store")], axum::Json(json!({ "error": code, "message": message }))).into_response()
 }
@@ -578,17 +629,22 @@ async fn search(
         .enumerate()
         .map(|(i, src)| (src.source, i))
         .collect();
+    // The same passage is listed once: hits that read the same are folded into the best of
+    // them (`also`), and their points still light up.
+    let snippets: Vec<String> = retrieval.hits.iter().map(|h| snippet(&h.text, &q, 280)).collect();
+    let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
     let layout = s.layout.read().unwrap_or_else(|p| p.into_inner());
-    let hits: Vec<serde_json::Value> = retrieval
-        .hits
-        .iter()
-        .map(|h| {
+    let hits: Vec<serde_json::Value> = fold_duplicates(&snippets, &texts)
+        .into_iter()
+        .map(|(i, folded)| {
+            let h = &retrieval.hits[i];
             json!({
                 "id": h.chunk_id,
+                "also": folded.iter().map(|&j| retrieval.hits[j].chunk_id).collect::<Vec<_>>(),
                 "title": h.title,
                 "heading": h.heading_path.iter().filter(|x| !x.is_empty() && **x != h.title).cloned().collect::<Vec<_>>().join(" › "),
                 "label": display_title(&h.title, &h.heading_path),
-                "snippet": snippet(&h.text, &q, 280),
+                "snippet": snippets[i],
                 "relevance": confidence_name(h.relevance),
                 "score": (h.score * 10_000.0).round() / 10_000.0,
                 "source": index_of.get(&h.source),
@@ -749,6 +805,52 @@ mod tests {
         assert!(serde_json::from_str::<SearchRequest>(r#"{"q":"whale","llm":true}"#).is_err());
         assert!(serde_json::from_str::<SearchRequest>(r#"{"query":"whale"}"#).is_err());
         assert!(serde_json::from_str::<SearchRequest>(r#"{"q":5}"#).is_err());
+    }
+
+    #[test]
+    fn the_same_passage_is_listed_once() {
+        let passage = "It is a truth universally acknowledged, that a single man in possession of a good fortune, \
+                       must be in want of a wife. However little known the feelings or views of such a man may be on \
+                       his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families.";
+        let other = "Call me Ishmael. Some years ago, never mind how long precisely, having little or no money in my purse, \
+                     and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part.";
+        // The same passage in another edition (a word's spelling and the punctuation differ),
+        // its snippet taken elsewhere in it: folded because the passages are near-identical.
+        let edition = passage.replace("neighbourhood", "neighborhood").replace(", ", " ; ");
+        let edition_snippet = edition[edition.len() - 100..].to_string();
+        // A neighbouring, overlapping chunk: different text, but the same snippet window.
+        let overlap = format!("{} Mr. Bennet replied that he had not.", &passage[..120]);
+        let s = |t: &str| t.chars().take(100).collect::<String>();
+        assert_ne!(plain_words(&edition_snippet), plain_words(&s(passage)));
+        let snippets = vec![s(passage), s(other), edition_snippet, format!("…{}…", s(passage).to_uppercase()), s("Chapter 1")];
+        let texts = vec![passage, other, edition.as_str(), overlap.as_str(), "Chapter 1"];
+        let groups = fold_duplicates(&snippets, &texts);
+        assert_eq!(groups, vec![(0, vec![2, 3]), (1, vec![]), (4, vec![])]);
+
+        // Neighbouring chunks share a sentence; asked about it, both snippets show mostly
+        // that sentence (Crime and Punishment, chunks 9923 and 9924 of the 20-book store).
+        let sentence = "The purse was stuffed very full; Raskolnikov thrust it in his pocket without looking at it, \
+                        flung the crosses on the old woman's body and rushed back into the bedroom, this time taking the axe with him.";
+        let a = format!("He was not mistaken, it was a purse. On the string were two crosses, one of Cyprus wood and one of \
+                         copper, and an image in silver filigree, and with them a small greasy chamois leather purse with a \
+                         steel rim and ring. {sentence}");
+        let b = format!("{sentence} He was in terrible haste, he snatched the keys, and began trying them again. But he was \
+                         unsuccessful. They would not fit in the locks.");
+        let snip_a = format!("… and with them a small greasy chamois leather purse with a steel rim and ring. {sentence}");
+        let snip_b = format!("{sentence} He was in terrible haste, he snatched the keys, and began trying them again. …");
+        assert_eq!(fold_duplicates(&[snip_b.clone(), snip_a], &[b.as_str(), a.as_str()]), vec![(0, vec![1])]);
+        // Asked about something else, the same two chunks show different text: both stay.
+        let snip_a = "… one of Cyprus wood and one of copper, and an image in silver filigree, and with them a small \
+                      greasy chamois leather purse with a steel rim and ring. The purse was stuffed very full; …";
+        assert_eq!(fold_duplicates(&[snip_b, snip_a.to_string()], &[b.as_str(), a.as_str()]).len(), 2);
+
+        // Different passages with different snippets all stay.
+        let texts = [passage, other, "Chapter 1"];
+        let snippets: Vec<String> = texts.iter().map(|t| s(t)).collect();
+        assert_eq!(fold_duplicates(&snippets, &texts).len(), 3);
+        // Empty snippets don't make hits equal.
+        assert_eq!(fold_duplicates(&["".into(), "".into()], &[passage, other]).len(), 2);
+        assert!(fold_duplicates(&[], &[]).is_empty());
     }
 
     #[test]

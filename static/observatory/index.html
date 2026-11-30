@@ -11,6 +11,14 @@
 <meta name="sage-base" content="{{BASE}}">
 <link rel="icon" href="{{BASE}}/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{BASE}}/assets/style.css">
+<!-- Fetch the whole module graph and the first snapshot in parallel, not one import at a time.
+     (The snapshot preload matches app.js's first fetch: same URL, CORS mode, credentials.) -->
+<link rel="modulepreload" href="{{BASE}}/assets/app.js">
+<link rel="modulepreload" href="{{BASE}}/assets/view.js">
+<link rel="modulepreload" href="{{BASE}}/assets/three.module.min.js">
+<link rel="modulepreload" href="{{BASE}}/assets/three.core.min.js">
+<link rel="modulepreload" href="{{BASE}}/assets/OrbitControls.js">
+<link rel="preload" href="{{BASE}}/api/snapshot" as="fetch" crossorigin="anonymous">
 <script type="module" src="{{BASE}}/assets/app.js"></script>
 </head>
 <body>

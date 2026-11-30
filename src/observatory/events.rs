@@ -5,7 +5,7 @@
 //!
 //! | event    | when                                   | data                                                    |
 //! |----------|----------------------------------------|---------------------------------------------------------|
-//! | `learn`  | a book starts, per embedding batch, done/failed | [`LearnEvent`]: `phase`, `source`, `ids`, `positions`, `done`, `total` |
+//! | `learn`  | a book starts, per embedding batch, done/failed | [`LearnEvent`]: `phase`, `source`, `ids`, `positions`, `done`, `total`, `memories` |
 //! | `recall` | someone searched                       | [`RecallEvent`]: hit ids and the overall confidence. **Never the query text.** |
 //! | `status` | on connect, every 15 s, after each book| [`StatusEvent`]: counts, what is being learned, last learned, next feed time |
 //! | `layout` | every position changed (refit) or a viewer fell behind | [`LayoutEvent`]: re-fetch `/api/snapshot?g=<generation>` |
@@ -51,6 +51,10 @@ pub struct LearnEvent {
     pub positions: Vec<f32>,
     pub done: usize,
     pub total: usize,
+    /// Memories in the brain, counting this book's passages so far (`start`, `batch`), after
+    /// it was stored (`done`), or without it (`failed`): the page's counter follows batches.
+    #[serde(default)]
+    pub memories: usize,
     /// Unix seconds.
     pub at: u64,
 }
@@ -200,10 +204,12 @@ mod tests {
             positions: flat_positions(&[[0.123_456, 0.5, 1.0], [0.0, 0.25, 0.999_99]]),
             done: 2,
             total: 10,
+            memories: 1002,
             at: 1,
         });
         let (name, v) = parse(&e);
         assert_eq!(name, "learn");
+        assert_eq!(v["memories"], 1002);
         assert_eq!(v["phase"], "batch");
         assert_eq!(v["ids"], serde_json::json!([7, 8]));
         assert_eq!(v["positions"].as_array().unwrap().len(), 6);
@@ -211,7 +217,7 @@ mod tests {
         assert_eq!(v["source"]["origin"], "gutenberg:345");
         assert_eq!(v["source"]["index"], 2);
         let keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
-        assert_eq!(keys.len(), 7, "{keys:?}");
+        assert_eq!(keys.len(), 8, "{keys:?}");
     }
 
     #[test]
@@ -262,7 +268,7 @@ mod tests {
     fn titles_with_newlines_stay_on_one_data_line() {
         let mut s = src();
         s.title = "Line one\nline two\r\nthree".into();
-        let e = ObsEvent::Learn(LearnEvent { phase: LearnPhase::Start, source: s, ids: vec![], positions: vec![], done: 0, total: 1, at: 1 });
+        let e = ObsEvent::Learn(LearnEvent { phase: LearnPhase::Start, source: s, ids: vec![], positions: vec![], done: 0, total: 1, memories: 0, at: 1 });
         let (_, v) = parse(&e);
         assert_eq!(v["source"]["title"], "Line one\nline two\r\nthree");
     }

@@ -118,7 +118,10 @@ struct Server {
 
 impl Server {
     fn start(sb: &Sandbox) -> Server {
-        let args = sb.observe_args();
+        Server::start_with(sb, &sb.observe_args())
+    }
+
+    fn start_with(sb: &Sandbox, args: &[String]) -> Server {
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let mut child = sb.cmd(&args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().expect("start sage observe");
         let log = Arc::new(Mutex::new(String::new()));
@@ -249,6 +252,21 @@ fn observatory_end_to_end() {
     }
     for e in learn.iter().filter(|e| e["phase"] == "start") {
         assert!(e["total"].as_u64().unwrap() > 0);
+    }
+    // The memories count follows the batches: the count before the book plus its passages so far.
+    let mut by_book: std::collections::HashMap<String, Vec<&Value>> = std::collections::HashMap::new();
+    for e in &learn {
+        by_book.entry(e["source"]["origin"].as_str().unwrap().to_string()).or_default().push(e);
+    }
+    for events in by_book.values() {
+        let Some(start) = events.iter().find(|e| e["phase"] == "start") else { continue };
+        let base = start["memories"].as_u64().unwrap();
+        for b in events.iter().filter(|e| e["phase"] == "batch") {
+            assert_eq!(b["memories"].as_u64().unwrap(), base + b["done"].as_u64().unwrap(), "{b}");
+        }
+        if let Some(done) = events.iter().find(|e| e["phase"] == "done") {
+            assert_eq!(done["memories"].as_u64().unwrap(), base + done["total"].as_u64().unwrap(), "{done}");
+        }
     }
 
     // ── Snapshot ───────────────────────────────────────────────────────────────────────────
@@ -389,13 +407,27 @@ fn observatory_end_to_end() {
             assert!(!h[k].is_null(), "hit has {k}: {h}");
         }
         assert!(h["position"].as_array().is_some_and(|p| p.len() == 3), "{h}");
+        assert!(h["also"].is_array(), "{h}");
+    }
+    // A passage is listed once (hits with the same snippet are folded into `also`).
+    let plain = |s: &str| s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>();
+    let snippets: Vec<Vec<String>> = hits.iter().map(|h| plain(h["snippet"].as_str().unwrap())).collect();
+    for (i, a) in snippets.iter().enumerate() {
+        assert!(!snippets[..i].contains(a), "the same snippet twice: {j}");
     }
     assert!(j["answer"]["text"].is_string() && j["answer"]["mode"].is_string(), "{j}");
     assert!(["none", "low", "medium", "high"].contains(&j["confidence"].as_str().unwrap()));
-    let hit_ids: Vec<u64> = hits.iter().map(|h| h["id"].as_u64().unwrap()).collect();
+    // Every hit lights up, folded ones too: the recall names them all.
+    let mut hit_ids: Vec<u64> = hits
+        .iter()
+        .flat_map(|h| std::iter::once(&h["id"]).chain(h["also"].as_array().unwrap()).map(|x| x.as_u64().unwrap()))
+        .collect();
+    hit_ids.sort_unstable();
     wait_for("the recall event", Duration::from_secs(10), || !events_named(&sse.lock().unwrap(), "recall").is_empty(), &server.log);
     let recall = events_named(&sse.lock().unwrap(), "recall");
-    assert_eq!(recall[0]["hits"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect::<Vec<_>>(), hit_ids);
+    let mut recalled: Vec<u64> = recall[0]["hits"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect();
+    recalled.sort_unstable();
+    assert_eq!(recalled, hit_ids);
     let mut keys: Vec<&String> = recall[0].as_object().unwrap().keys().collect();
     keys.sort();
     assert_eq!(keys, ["at", "confidence", "hits"]);
@@ -447,6 +479,10 @@ fn observatory_end_to_end() {
         let r = streamer.get(format!("{url}/api/events")).header("CF-Connecting-IP", "192.0.2.200").send().unwrap();
         assert_eq!(r.status(), StatusCode::OK);
         assert_eq!(r.headers()["content-type"], "text/event-stream");
+        // Proxies (an Ingress, Cloudflare) must pass events through as they come.
+        let cache = r.headers()["cache-control"].to_str().unwrap();
+        assert!(cache.split(',').any(|d| d.trim() == "no-cache"), "{cache}");
+        assert_eq!(r.headers()["x-accel-buffering"], "no");
         open.push(r);
     }
     let r = client.get(format!("{url}/api/events")).header("CF-Connecting-IP", "192.0.2.200").send().unwrap();
@@ -600,4 +636,72 @@ fn sigterm_ends_event_streams_and_exits() {
     };
     assert!(exit.success(), "{exit:?}; log:\n{}", server.log.lock().unwrap());
     drop(half_open);
+}
+
+/// A Gutenberg mirror that is down: every request gets a 503. Counts the requests.
+fn failing_mirror() -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let c = count.clone();
+    std::thread::spawn(move || {
+        for sock in listener.incoming() {
+            let Ok(mut sock) = sock else { break };
+            let mut buf = [0u8; 4096];
+            let _ = std::io::Read::read(&mut sock, &mut buf);
+            c.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let _ = std::io::Write::write_all(
+                &mut sock,
+                b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+    (format!("http://127.0.0.1:{port}/cache/epub"), count)
+}
+
+/// First start with an empty store while gutenberg.org is down: the bootstrap stops after two
+/// failed downloads instead of trying all its books, nothing is given up on, and restarts
+/// (a crash-looping pod) wait for the recorded backoff instead of bootstrapping again.
+#[test]
+fn a_failing_bootstrap_backs_off_and_restarts_wait_for_it() {
+    let sb = Sandbox::new();
+    let (mirror, requests) = failing_mirror();
+    std::fs::write(sb.path("list.txt"), "90011 | One | A\n90012 | Two | B\n90013 | Three | C\n90014 | Four | D\n").unwrap();
+    let data = sb.path("data");
+    let args: Vec<String> = [
+        "observe", "--data-dir", data.to_str().unwrap(), "--bind", "127.0.0.1:0", "--feed", sb.path("list.txt").to_str().unwrap(),
+        "--feed-base-url", &mirror, "--bootstrap", "3", "--feed-interval", "1h", "--embedder", "hash:v1", "--no-rerank",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let n = || requests.load(std::sync::atomic::Ordering::SeqCst);
+
+    let server = Server::start_with(&sb, &args);
+    wait_for("two failed downloads and a back-off", Duration::from_secs(40), || server.log.lock().unwrap().contains("backing off"), &server.log);
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(n(), 2, "two downloads in a row failed, then it stopped; log:\n{}", server.log.lock().unwrap());
+    drop(server);
+
+    let state: Value = serde_json::from_slice(&std::fs::read(data.join("observatory.state.json")).unwrap()).unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let next = state["next_feed_at"].as_u64().unwrap();
+    assert!(next >= now + 3 * 3600 && next <= now + 4 * 3600 + 60, "next attempt in ~4 intervals: {state}");
+    assert_eq!(state["seeded"], false, "the bootstrap isn't done: {state}");
+    for id in ["90011", "90012"] {
+        let f = &state["failures"][id];
+        assert_eq!(f["attempts"], 1, "{state}");
+        assert_eq!((f["invalid"].as_u64(), f["gone"].as_bool()), (Some(0), Some(false)), "a 503 never counts against the book: {state}");
+        assert!(f["retry_at"].as_u64().unwrap() <= now + 24 * 3600);
+    }
+
+    // Restarts (still an empty store) wait for that time: no download at all.
+    for _ in 0..2 {
+        let server = Server::start_with(&sb, &args);
+        wait_for("the learner to wait", Duration::from_secs(20), || server.log.lock().unwrap().contains("next download attempt at"), &server.log);
+        std::thread::sleep(Duration::from_secs(2));
+        assert_eq!(n(), 2, "a restart hurried the backoff; log:\n{}", server.log.lock().unwrap());
+        drop(server);
+    }
+    assert!(!data.join("knowledge.bin").exists());
 }

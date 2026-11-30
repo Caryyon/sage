@@ -79,7 +79,9 @@ async function loadSnapshot({ animate = false } = {}) {
       state.sources = snap.header.sources.slice();
       view?.setSnapshot(snap, { animate });
       if (!performance.getEntriesByName('observatory:first-snapshot').length) performance.mark('observatory:first-snapshot');
-      setText('stat-memories', fmt.format(snap.header.stats.memories));
+      // While a book is being read the live count (status, learn events) is ahead of the
+      // stored one in the snapshot.
+      if (!state.learning) setText('stat-memories', fmt.format(snap.header.stats.memories));
       setText('stat-sources', fmt.format(snap.header.stats.sources));
       renderBooks();
       setText('layout-name', snap.header.layout.name);
@@ -213,6 +215,8 @@ function tick(text, kind = '') {
 
 function onLearn(e) {
   const src = e.source;
+  // The brain's memories, counting the book being read batch by batch.
+  if (typeof e.memories === 'number') setText('stat-memories', fmt.format(e.memories));
   if (e.phase === 'start') {
     state.learning = { title: src.title, done: 0, total: e.total };
     renderLearning();
@@ -243,6 +247,9 @@ function onLearn(e) {
   }
 }
 
+// Recalls are matched to our own search by their set of hit ids.
+const recallKey = (ids) => [...ids].sort((a, b) => a - b).join(',');
+
 function tickRecall(e, mine) {
   const n = e.hits.length;
   tick(`${mine ? 'You asked' : 'A visitor asked'} a question · ${n} ${n === 1 ? 'memory' : 'memories'} recalled (${e.confidence} confidence)`, 'recall');
@@ -256,13 +263,13 @@ function onRecall(e) {
     state.stashedRecalls.push(e);
     return;
   }
-  const mine = state.myRecall && Date.now() - state.myRecall.at < 5000 && state.myRecall.key === e.hits.join(',');
+  const mine = state.myRecall && Date.now() - state.myRecall.at < 5000 && state.myRecall.key === recallKey(e.hits);
   if (mine) state.myRecall = null;
   tickRecall(e, mine);
 }
 
 function flushRecalls(myKey) {
-  for (const e of state.stashedRecalls) tickRecall(e, myKey !== null && e.hits.join(',') === myKey);
+  for (const e of state.stashedRecalls) tickRecall(e, myKey !== null && recallKey(e.hits) === myKey);
   state.stashedRecalls = [];
 }
 
@@ -326,7 +333,10 @@ function renderAnswer(j) {
   const cited = new Map(j.answer.citations.map((c) => [c.id, c.n]));
   const ol = $('hits');
   ol.replaceChildren();
+  // The server lists a passage once; `also` are hits with the same passage (lit up too).
   for (const h of j.hits) {
+    const ids = hitIds(h);
+    const ns = [...new Set(ids.map((id) => cited.get(id)).filter((n) => n != null))].sort((a, b) => a - b);
     const li = document.createElement('li');
     const head = document.createElement('div');
     head.className = 'h';
@@ -336,7 +346,7 @@ function renderAnswer(j) {
     if (s) sw.style.setProperty('--c', s.color);
     const label = document.createElement('span');
     label.className = 'label';
-    label.textContent = (cited.has(h.id) ? `[${cited.get(h.id)}] ` : '') + h.label;
+    label.textContent = (ns.length ? `[${ns.join(', ')}] ` : '') + h.label;
     const rel = document.createElement('span');
     rel.className = `rel ${h.relevance}`;
     rel.textContent = h.relevance;
@@ -344,11 +354,15 @@ function renderAnswer(j) {
     const p = document.createElement('p');
     p.textContent = h.snippet;
     li.append(head, p);
-    li.addEventListener('click', () => view?.pulse([h.id]));
+    li.addEventListener('click', () => view?.pulse(ids));
     ol.append(li);
   }
   document.body.classList.add('answering');
   updateFrame();
+}
+
+function hitIds(h) {
+  return [h.id, ...(Array.isArray(h.also) ? h.also : [])];
 }
 
 function clearAnswer() {
@@ -380,8 +394,8 @@ async function ask(q) {
       text.textContent = j.message || `Something went wrong (HTTP ${res.status}).`;
       return;
     }
-    const ids = j.hits.map((h) => h.id);
-    myKey = ids.join(',');
+    const ids = j.hits.flatMap(hitIds);
+    myKey = recallKey(ids);
     state.myRecall = { key: myKey, at: Date.now() };
     renderAnswer(j);
     view?.highlight(ids);

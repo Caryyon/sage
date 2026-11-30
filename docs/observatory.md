@@ -42,16 +42,18 @@ open http://127.0.0.1:8090/live/
 | flag | default | |
 |---|---|---|
 | `--data-dir DIR` | (required) | the Observatory's own data directory |
-| `--bind ADDR` | `127.0.0.1:8090` | port `0` picks one; the first stdout line is `SAGE Observatory listening on http://ADDR/live/` |
+| `--bind ADDR` | `127.0.0.1:8090` | port `0` picks one; the first stdout line is `SAGE Observatory listening on http://ADDR/live/`. The container image listens on `0.0.0.0:8090` |
 | `--base-path PATH` | `/live` | prefix of every route (`/` for the root) |
 | `--feed DIR_OR_LIST` | built-in list | a reading list file (`id \| title \| author` lines), or a directory of `pg<id>.txt` books |
 | `--feed-interval D` | `2h` | `90s`, `30m`, `2h`, `1d` |
 | `--seed-corpus DIR` | none | `pg<id>.txt` books learned first when the store is empty |
-| `--bootstrap N` | `20` | with an empty store and no seed corpus: the first N feed books, fetched back to back (10 s apart) |
+| `--bootstrap N` | `20` | with an empty store and no seed corpus: the first N feed books, fetched back to back (10 s apart, at most one interval) |
 | `--embedder ID` | SAGE's default | embedder of a new store (`hash:v1` for tests) |
 | `--search-rate N` | `6` | searches per minute per visitor |
 | `--no-rerank` | | don't rerank (and don't download the reranker) |
 | `--healthcheck` | | GET `<bind><base>/healthz` and exit 0/1 (container health checks) |
+
+A flag given twice takes its last value (the image's entrypoint puts its defaults first).
 
 ## The data directory
 
@@ -60,7 +62,7 @@ open http://127.0.0.1:8090/live/
   knowledge.bin                   the store (written through sage::app::Sage, locked, atomic)
   observatory.layout.json         the PCA basis (next to the store, so positions survive restarts)
   observatory.provenance.json     where every book came from: id, origin (seed/feed/feed-dir), URL, SHA-256
-  observatory.state.json          feed progress: next download time, failures and backoff, seeded
+  observatory.state.json          feed progress: next download time, failures by kind and their backoff, seeded
   public/gutenberg/pg<id>.txt     every book exactly as learned (the store's source ids)
 ```
 
@@ -68,22 +70,35 @@ open http://127.0.0.1:8090/live/
 
 1. **Seed.** With an empty store, the `pg<id>.txt` books of `--seed-corpus` are learned one at a
    time; without a seed corpus, the first `--bootstrap` books of the reading list are downloaded
-   back to back (that is what the Docker image does on its first start: the first 20 entries
-   are the 20-book evaluation corpus). An interrupted seed is finished on the next start.
+   back to back, 10 s apart (that is what the Docker image does on its first start unless it
+   was built with seed books: the first 20 entries are the 20-book evaluation corpus). An
+   interrupted seed or bootstrap is finished on the next start.
 2. **Feed.** Then the next book every `--feed-interval`, at most one download per interval, from
    `https://www.gutenberg.org/cache/epub/<id>/pg<id>.txt` with the generic User-Agent
-   `SAGE-observatory/0.7 (+https://whatssage.ai/live)`. A failed download is skipped and retried
-   after 2, 4, 8, … intervals (given up after 6 attempts, or at once on a 404 or a non-book);
-   while downloads keep failing the interval stretches up to 4×. HTML error pages (Gutenberg's
-   maintenance page, say) are recognised and never learned.
-3. **Resume.** Books already in the store are skipped; a book downloaded but not learned (the
+   `SAGE-observatory/0.7 (+https://whatssage.ai/live)`.
+3. **Failures.** A failed book is skipped and retried after 2, 4, 8, … intervals, never more
+   than 24 h (unless the interval itself is longer). What happens next depends on why it failed:
+   - *Not the book's fault* (a network error, a timeout, HTTP 429 or 5xx, an HTML error page
+     such as Gutenberg's maintenance page instead of the book, a local disk error): retried
+     like that forever; it never counts toward giving up. While downloads keep failing the
+     interval stretches too (2×, then 4×, at most 24 h), and a bootstrap stops fetching back
+     to back after two failures in a row.
+   - *The book's fault* (it downloaded but is no usable book, e.g. not a Gutenberg text or too
+     large, or learning it failed): given up after 6 of these.
+   - *HTTP 404 or 410*: given up at once.
+
+   The next attempt and every book's backoff are kept in `observatory.state.json`, so a restart
+   (a crash-looping container, a redeploy) waits for them, empty store or not: it never starts
+   the bootstrap over.
+4. **Resume.** Books already in the store are skipped; a book downloaded but not learned (the
    process stopped mid-book) is learned from its file without downloading it again. Stopping
    the server abandons the book being learned (it isn't saved; saves are atomic).
 
 Every book goes through `Sage::learn` with a `ProgressSink` (`LearnOptions::on_progress`):
 `FileStarted`, then one `Embedded` per embedding batch of 64 passages with the vectors and the
 chunk ids they get when stored, then `FileFinished`. Each batch becomes a `learn` event with the
-new points' positions, so the view fills in as the book is read.
+new points' positions, so the view fills in as the book is read, and the memories count (in
+`status` and in each `learn` event) goes up batch by batch rather than when the book is saved.
 
 ## Placement: `MapLayout`
 
@@ -115,7 +130,7 @@ other methods 405.
 
 | route | |
 |---|---|
-| `GET /live`, `GET /live/` | the page (compiled in; `Cache-Control: no-cache`) |
+| `GET /live`, `GET /live/` | the page (compiled in; `Cache-Control: no-cache`); it preloads its modules (`modulepreload`) and the snapshot, so they load in parallel |
 | `GET /live/assets/{app.js, view.js, style.css, favicon.svg, three.module.min.js, three.core.min.js, OrbitControls.js, LICENSE-three.txt}` | compiled in; `max-age=300` |
 | `GET /live/api/snapshot` | every point, binary (below); `Cache-Control: public, max-age=30`, ETag; `?g=<generation>` busts caches |
 | `GET /live/api/events` | Server-Sent Events (below) |
@@ -143,7 +158,7 @@ learned (novelty ≥ 0.35), 4 = first passage of its section.
 
 | event | data |
 |---|---|
-| `learn` | `{phase: start\|batch\|done\|failed, source: {index, title, color, origin}, ids, positions: [x0,y0,z0,…], done, total, at}` |
+| `learn` | `{phase: start\|batch\|done\|failed, source: {index, title, color, origin}, ids, positions: [x0,y0,z0,…], done, total, memories, at}`; `memories` counts the book's passages so far (`failed`: without them) |
 | `recall` | `{hits: [chunk ids], confidence: none\|low\|medium\|high, at}`: never the question |
 | `status` | `{schema, memories, sources, generation, layout, learning: {title, origin, done, total, started_at}?, last_learned: {title, origin, chunks, at}?, next_feed_at?, feed_remaining, viewers, uptime_s, version, at}`, on connect and every 15 s |
 | `layout` | `{generation, reason: refit\|resync, at}`: re-fetch the snapshot (`resync`: this viewer fell behind) |
@@ -157,10 +172,17 @@ characters, control characters dropped; body ≤ 4 KB). Response:
 ```json
 {"answer": {"text": "...", "mode": "extractive|abstained", "citations": [{"n": 1, "id": 123, "label": "Title › Chapter"}]},
  "confidence": "high",
- "hits": [{"id": 123, "title": "...", "heading": "...", "label": "Title › Chapter", "snippet": "...",
+ "hits": [{"id": 123, "also": [456], "title": "...", "heading": "...", "label": "Title › Chapter", "snippet": "...",
            "relevance": "high", "score": 0.83, "source": 4, "origin": "gutenberg:84", "position": [x, y, z]}],
  "elapsed_ms": 42}
 ```
+
+A passage is listed once: hits whose snippets read the same (case, punctuation and "…" aside)
+or mostly the same (≥ 60% of the shorter one's word 3-shingles; neighbouring chunks share a
+sentence, and a question about it shows that sentence in both), or whose passages are
+near-identical (word 3-shingles, Jaccard ≥ 0.8; the same passage in two editions), are folded
+into the best of them, their ids in `also`. The page lights up every point (`id` and `also`),
+and the `recall` event names them all.
 
 Rate limit: a token bucket per client (`--search-rate`, default 6 a minute), keyed on
 `CF-Connecting-IP` when it holds a valid address, else the TCP peer; IPv6 per /64. Plus 240 a
@@ -191,14 +213,60 @@ empty or too long), `413` (body), `415` (not JSON).
 The Docker image (`Dockerfile.observatory`) builds `sage-cli` with
 `--features bundled-models,observatory` (the embedder and reranker compiled in: no model
 downloads), runs as a non-root user with `/data` as a volume, exposes 8090 and has a
-`HEALTHCHECK` (`sage observe --healthcheck`). It ships no books: on the first start it
-bootstraps the 20 seed books from gutenberg.org, then one book every 2 h.
+`HEALTHCHECK` (`sage observe --healthcheck`). Its entrypoint
+([`scripts/observatory-entrypoint.sh`](../scripts/observatory-entrypoint.sh)) runs
+`sage observe --data-dir /data --bind 0.0.0.0:8090 --base-path /live --feed-interval 2h`, plus
+`--seed-corpus /seed` when `/seed` holds `pg<id>.txt` books, plus whatever the container is
+given (`docker run … IMAGE --feed-interval 1h`, Kubernetes `args:`); a flag given again wins.
+Inside the container it listens on all addresses: the published port, or the Kubernetes
+Service / Ingress, is the only way in. (`sage observe` run by hand still defaults to
+`127.0.0.1:8090`.)
 
 ```bash
 docker build -f Dockerfile.observatory -t sage-observatory .
 docker run -d --name sage-observatory --restart unless-stopped \
   -p 127.0.0.1:8090:8090 -v sage-observatory:/data sage-observatory
 ```
+
+### Seed books in the image
+
+By default the image ships no books: on the first start it downloads the 20 seed books from
+gutenberg.org (10 s apart), then one book every 2 h. To bake them in (a first start without
+downloads, a pod that comes up with a full brain within minutes), pass a directory of
+`pg<id>.txt` books as the `seed` build context (BuildKit); they are copied read-only (owned by
+root) to `/seed` and learned first:
+
+```bash
+mkdir -p /tmp/sage-observatory-seed && cp ~/.sage/corpus/pg*.txt /tmp/sage-observatory-seed/
+docker build -f Dockerfile.observatory --build-context seed=/tmp/sage-observatory-seed \
+  -t sage-observatory .
+```
+
+The same guard applies as for `--seed-corpus`: only `pg<id>.txt` files that are real Project
+Gutenberg texts (with the `*** START OF THE PROJECT GUTENBERG EBOOK` line) or books on the
+reading list are learned. SAGE's 20-book evaluation corpus (`~/.sage/corpus`) has the
+Gutenberg header and footer stripped, and all 20 are the first 20 entries of the reading list,
+so they are accepted as listed books (titled from the list). Without the build context `/seed`
+is empty and the image bootstraps from gutenberg.org as before. Mounting a directory at
+`/seed` at run time works the same way.
+
+### Kubernetes
+
+- One replica (the store is a single file with a writer lock), a `PersistentVolumeClaim` on
+  `/data`, `containerPort: 8090`, a `ClusterIP` Service, and the Ingress routing
+  `whatssage.ai/live` (prefix) to it. No `hostPort` or `NodePort`: the Ingress is the only way in.
+- Probes: `httpGet` on `/live/healthz`, port 8090 (readiness and liveness; give the first start
+  a minute or two, longer while seed books are learned: the page and search work during that).
+- Requests: plan ~1 GB memory at 20 books (measured 715 MB resident), more as it grows.
+- Event streams are `text/event-stream` with `Cache-Control: no-cache, no-transform` and
+  `X-Accel-Buffering: no`, so ingress-nginx and other proxies pass events through unbuffered;
+  a comment every 20 s keeps idle connections open (keep the proxy read timeout above that).
+- The per-visitor search limit is keyed on `CF-Connecting-IP`, else the TCP peer. Behind
+  Cloudflare that is the visitor. Behind an Ingress without Cloudflare in front, every visitor
+  arrives from the ingress controller's address and shares one bucket (6 searches a minute for
+  everyone): put Cloudflare in front, or raise `--search-rate`.
+
+### Behind Cloudflare
 
 Put it behind Cloudflare (a tunnel to `127.0.0.1:8090`, route `whatssage.ai/live*`):
 

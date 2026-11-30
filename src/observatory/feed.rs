@@ -113,14 +113,17 @@ impl Feed {
     }
 
     /// `--feed`: none → the built-in list; a directory → [`Feed::Dir`]; a file → a list.
+    /// A download base that [`book_url`] refuses is refused here, so a download never fails
+    /// for it (which would count against every book).
     pub fn load(spec: Option<&Path>, base: &str) -> Result<Feed, String> {
-        let Some(p) = spec else {
-            return Ok(Feed::List { entries: builtin(), base: base.to_string() });
-        };
-        if p.is_dir() {
+        if let Some(p) = spec.filter(|p| p.is_dir()) {
             let entries = local_books(p)?.into_iter().map(|(_, e)| e).collect();
             return Ok(Feed::Dir { dir: p.to_path_buf(), entries });
         }
+        book_url(base, 1)?;
+        let Some(p) = spec else {
+            return Ok(Feed::List { entries: builtin(), base: base.to_string() });
+        };
         let text = std::fs::read_to_string(p).map_err(|e| format!("--feed {}: {e}", p.display()))?;
         Ok(Feed::List { entries: parse_list(&text).map_err(|e| format!("--feed {}: {e}", p.display()))?, base: base.to_string() })
     }
@@ -158,6 +161,15 @@ pub fn has_gutenberg_markers(text: &str) -> bool {
             u.starts_with("START OF") && u.contains("PROJECT GUTENBERG")
         }
     })
+}
+
+/// Whether a download is an error page rather than a book: an HTML page (Gutenberg's
+/// maintenance or rate-limit page, a proxy's or captive portal's) or nothing at all. That
+/// says the server had trouble, not that the book is bad: retried later like a 503.
+pub fn looks_like_error_page(raw: &[u8]) -> bool {
+    let head = String::from_utf8_lossy(&raw[..raw.len().min(512)]);
+    let head = head.trim_start_matches('\u{feff}').trim_start();
+    head.is_empty() || head.starts_with('<')
 }
 
 /// Check one book and return the bytes to store and learn, or why it is refused.
@@ -201,16 +213,19 @@ pub fn prepare_book(id: u64, raw: &[u8], listed: Option<&FeedEntry>) -> Result<V
 
 #[derive(Debug)]
 pub enum DownloadError {
-    /// Worth trying again later (network, 5xx, 429, timeouts).
+    /// Worth trying again later, however often it happens: network errors, timeouts, HTTP
+    /// 429 / 5xx / any other unexpected status.
     Transient(String),
-    /// This id won't work (404, not a book).
-    Permanent(String),
+    /// HTTP 404 or 410: Gutenberg has no such book. Given up on at once.
+    Gone(String),
+    /// The server sent something that can't be a book (larger than [`MAX_BOOK_BYTES`]).
+    Invalid(String),
 }
 
 impl std::fmt::Display for DownloadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DownloadError::Transient(m) | DownloadError::Permanent(m) => f.write_str(m),
+            DownloadError::Transient(m) | DownloadError::Gone(m) | DownloadError::Invalid(m) => f.write_str(m),
         }
     }
 }
@@ -228,22 +243,23 @@ pub fn book_url(base: &str, id: u64) -> Result<String, String> {
 
 /// Download one book (no more than [`MAX_BOOK_BYTES`]) with the generic [`USER_AGENT`].
 pub async fn download(client: &reqwest::Client, base: &str, id: u64) -> Result<Vec<u8>, DownloadError> {
-    let url = book_url(base, id).map_err(DownloadError::Permanent)?;
+    // (`Feed::load` checked the base, so this doesn't fail; if it did, it isn't the book's fault.)
+    let url = book_url(base, id).map_err(DownloadError::Transient)?;
     let mut resp = client.get(&url).send().await.map_err(|e| DownloadError::Transient(format!("{url}: {e}")))?;
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::GONE {
-        return Err(DownloadError::Permanent(format!("{url}: HTTP {status}")));
+        return Err(DownloadError::Gone(format!("{url}: HTTP {status}")));
     }
     if !status.is_success() {
         return Err(DownloadError::Transient(format!("{url}: HTTP {status}")));
     }
     if resp.content_length().is_some_and(|n| n as usize > MAX_BOOK_BYTES) {
-        return Err(DownloadError::Permanent(format!("{url}: larger than {MAX_BOOK_BYTES} bytes")));
+        return Err(DownloadError::Invalid(format!("{url}: larger than {MAX_BOOK_BYTES} bytes")));
     }
     let mut body: Vec<u8> = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| DownloadError::Transient(format!("{url}: {e}")))? {
         if body.len() + chunk.len() > MAX_BOOK_BYTES {
-            return Err(DownloadError::Permanent(format!("{url}: larger than {MAX_BOOK_BYTES} bytes")));
+            return Err(DownloadError::Invalid(format!("{url}: larger than {MAX_BOOK_BYTES} bytes")));
         }
         body.extend_from_slice(&chunk);
     }
@@ -405,6 +421,13 @@ mod tests {
                     format!("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", served.len(), served)
                 } else if path == "/m/5/pg5.txt" {
                     "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                } else if path == "/m/7/pg7.txt" {
+                    "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                } else if path == "/m/8/pg8.txt" {
+                    "HTTP/1.1 410 Gone\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                } else if path == "/m/9/pg9.txt" {
+                    let page = "<!DOCTYPE html><html><title>Down for maintenance</title></html>";
+                    format!("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len())
                 } else {
                     "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
                 };
@@ -416,7 +439,33 @@ mod tests {
         let got = download(&client, &base, 84).await.unwrap();
         assert_eq!(got, body.as_bytes());
         assert_eq!(*seen_ua.lock().unwrap(), USER_AGENT);
-        assert!(matches!(download(&client, &base, 5).await, Err(DownloadError::Transient(_))));
-        assert!(matches!(download(&client, &base, 6).await, Err(DownloadError::Permanent(_))));
+        assert!(!looks_like_error_page(&got));
+        assert!(matches!(download(&client, &base, 5).await, Err(DownloadError::Transient(_))), "503");
+        assert!(matches!(download(&client, &base, 7).await, Err(DownloadError::Transient(_))), "429");
+        assert!(matches!(download(&client, &base, 6).await, Err(DownloadError::Gone(_))), "404");
+        assert!(matches!(download(&client, &base, 8).await, Err(DownloadError::Gone(_))), "410");
+        // A maintenance page served with 200 downloads fine; the learner takes it for what it is.
+        assert!(looks_like_error_page(&download(&client, &base, 9).await.unwrap()));
+        // Nobody listening: transient.
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let dead = format!("http://127.0.0.1:{}/m", closed.local_addr().unwrap().port());
+        drop(closed);
+        assert!(matches!(download(&client, &dead, 84).await, Err(DownloadError::Transient(_))), "connection refused");
+    }
+
+    #[test]
+    fn error_pages_are_told_from_books() {
+        assert!(looks_like_error_page(b""));
+        assert!(looks_like_error_page(b"  \n"));
+        assert!(looks_like_error_page(b"\xef\xbb\xbf  <html><body>503</body></html>"));
+        assert!(looks_like_error_page(b"<!DOCTYPE html>"));
+        assert!(!looks_like_error_page(format!("{BOOK}{}", words(300)).as_bytes()));
+        assert!(!looks_like_error_page(b"JANE EYRE\n\nChapter I"));
+    }
+
+    #[test]
+    fn a_bad_download_base_is_refused_up_front() {
+        assert!(Feed::load(None, "http://example.com/mirror").is_err());
+        assert!(Feed::load(None, DEFAULT_FEED_BASE).is_ok());
     }
 }

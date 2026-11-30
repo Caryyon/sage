@@ -4,18 +4,22 @@
 //! - **Seed**: when the store is empty, the `pg<id>.txt` books of `--seed-corpus` are learned
 //!   one by one. Without a seed corpus, the first `--bootstrap` books of the feed are fetched
 //!   back to back instead (one download at a time, [`BOOTSTRAP_SPACING`] apart).
-//! - **Feed**: then one book per interval, at most one download per interval. A failed
-//!   download is skipped and retried later with exponential backoff (an unreachable server
-//!   also stretches the interval, up to 4×); a book that can't work (404, not a Gutenberg
-//!   text) is given up on.
-//! - **Resume**: `observatory.state.json` (next feed time, failures) and the provenance file
-//!   survive restarts. Books already learned are skipped; a book that was downloaded but not
+//! - **Feed**: then one book per interval, at most one download per interval.
+//! - **Failures** ([`FailureKind`]): a download that fails for a reason that isn't the book's
+//!   (network, timeout, HTTP 429 / 5xx, a maintenance page) is retried with exponential
+//!   backoff, capped at [`MAX_BACKOFF`], and never given up on; while downloads keep failing
+//!   the interval stretches too (up to 4×, at most [`MAX_BACKOFF`]), and a bootstrap stops
+//!   fetching back to back. Only a book that downloaded but isn't usable or couldn't be
+//!   learned counts toward giving up ([`MAX_ATTEMPTS`]); a 404 / 410 gives up at once.
+//! - **Resume**: `observatory.state.json` (next attempt, failures and their backoff) and the
+//!   provenance file survive restarts, and a restart waits for the next attempt it records,
+//!   empty store or not. Books already learned are skipped; a book that was downloaded but not
 //!   learned (a crash mid-learn) is learned from its file without downloading again.
 //!
 //! Every book is learned through [`Sage::learn`] (locked, atomic save) with a
 //! [`ProgressSink`] that turns each embedding batch into a `learn` event with the new points.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -33,32 +37,74 @@ use crate::app::{FileOutcome, LearnOptions, LearnProgress, PathFilter, ProgressS
 
 /// Feed state next to the store.
 pub const STATE_FILE: &str = "observatory.state.json";
-/// Minimum time between two downloads while bootstrapping.
+/// Time between two downloads while bootstrapping (at most one feed interval).
 pub const BOOTSTRAP_SPACING: Duration = Duration::from_secs(10);
-/// A book is given up on after this many failed attempts.
+/// A book is given up on after this many attempts that failed because of the book itself
+/// ([`FailureKind::Invalid`]). Transient failures never count.
 pub const MAX_ATTEMPTS: u32 = 6;
+/// The longest a failed book, or the feed, waits before the next attempt (unless the feed
+/// interval itself is longer).
+pub const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
+/// While bootstrapping, this many transient failures in a row stop the back-to-back fetching
+/// (the server is probably down): the next attempt is a feed interval away (stretched), and a
+/// restart waits for it too.
+pub const BOOTSTRAP_FAILURES_IN_A_ROW: u32 = 2;
+
+/// Why an attempt at a book failed, which decides whether it is ever given up on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailureKind {
+    /// Not the book's fault: network trouble, a timeout, HTTP 429 / 5xx, an error page
+    /// instead of the book, a local I/O error. Retried with backoff, never given up on.
+    Transient,
+    /// The book itself: it downloaded but isn't a usable book (not a Gutenberg text, too
+    /// large, …), or it couldn't be learned. Given up on after [`MAX_ATTEMPTS`] of these.
+    Invalid,
+    /// HTTP 404 / 410: Gutenberg has no such book. Given up on at once.
+    Gone,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FeedState {
-    /// Unix seconds of the next feed attempt.
+    /// Unix seconds of the next feed attempt (kept across restarts, so a restart never
+    /// hurries it).
     pub next_feed_at: Option<u64>,
-    /// Failed attempts in a row (any book): stretches the interval.
+    /// Transient failures in a row (any book): stretch the interval while the server is down.
     pub consecutive_failures: u32,
     pub failures: BTreeMap<u64, Failure>,
     pub last_learned: Option<LastLearned>,
-    /// The seed corpus (or the bootstrap books) has been gone through once.
+    /// The seed corpus (or the bootstrap books) has been gone through.
     #[serde(default)]
     pub seeded: bool,
 }
 
+/// The failed attempts at one book. (A state file from before 0.7's failure kinds has a
+/// `permanent` flag here; it is ignored, so such a book is tried again and classified anew.)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Failure {
+    /// Failed attempts in a row, of any kind: sets the backoff.
     pub attempts: u32,
+    /// Of those, [`FailureKind::Invalid`] ones.
+    #[serde(default)]
+    pub invalid: u32,
+    /// HTTP 404 / 410.
+    #[serde(default)]
+    pub gone: bool,
     /// Unix seconds; not tried before then.
     pub retry_at: u64,
-    /// Never retried.
-    pub permanent: bool,
     pub reason: String,
+}
+
+impl Failure {
+    /// Never tried again.
+    pub fn given_up(&self) -> bool {
+        self.gone || self.invalid >= MAX_ATTEMPTS
+    }
+}
+
+/// `interval × factor`, at most [`MAX_BACKOFF`] (or the interval, if that is longer).
+fn capped(interval: Duration, factor: u64) -> u64 {
+    let interval = interval.as_secs().max(1);
+    interval.saturating_mul(factor).min(MAX_BACKOFF.as_secs().max(interval))
 }
 
 impl FeedState {
@@ -78,37 +124,81 @@ impl FeedState {
     }
 
     /// Record a failed attempt at `id`.
-    pub fn failed(&mut self, id: u64, reason: &str, permanent: bool, interval: Duration, now: u64) {
-        let f = self.failures.entry(id).or_insert(Failure { attempts: 0, retry_at: 0, permanent: false, reason: String::new() });
+    pub fn failed(&mut self, id: u64, reason: &str, kind: FailureKind, interval: Duration, now: u64) {
+        let f = self.failures.entry(id).or_insert(Failure { attempts: 0, invalid: 0, gone: false, retry_at: 0, reason: String::new() });
         f.attempts += 1;
         f.reason = reason.chars().take(300).collect();
-        f.permanent = permanent || f.attempts >= MAX_ATTEMPTS;
-        // 2, 4, 8, … intervals.
-        f.retry_at = now + interval.as_secs().saturating_mul(1 << f.attempts.min(10));
-        self.consecutive_failures += 1;
+        match kind {
+            FailureKind::Transient => self.consecutive_failures += 1,
+            FailureKind::Invalid => f.invalid += 1,
+            FailureKind::Gone => f.gone = true,
+        }
+        // 2, 4, 8, … intervals, at most MAX_BACKOFF.
+        f.retry_at = now + capped(interval, 1 << f.attempts.min(20));
     }
 
-    /// When to try next after an attempt: one interval, stretched up to 4× while attempts keep
-    /// failing (the server is probably down).
+    /// When to try next after an attempt: one interval, stretched up to 4× (at most
+    /// [`MAX_BACKOFF`]) while downloads keep failing (the server is probably down).
     pub fn schedule_next(&mut self, interval: Duration, now: u64) -> u64 {
-        let factor = 1u64 << self.consecutive_failures.min(2);
-        let at = now + interval.as_secs().max(1) * factor;
+        let at = now + capped(interval, 1 << self.consecutive_failures.min(2));
         self.next_feed_at = Some(at);
         at
     }
 }
 
+fn given_up(state: &FeedState, id: u64) -> bool {
+    state.failures.get(&id).is_some_and(Failure::given_up)
+}
+
 /// The next book to learn: the first on the list that isn't learned yet and isn't waiting out
 /// a failure. `learned` says whether an id is in the store.
 pub fn next_book<'a>(entries: &'a [FeedEntry], state: &FeedState, learned: &dyn Fn(u64) -> bool, now: u64) -> Option<&'a FeedEntry> {
-    entries.iter().find(|e| {
-        !learned(e.id) && state.failures.get(&e.id).is_none_or(|f| !f.permanent && f.retry_at <= now)
-    })
+    entries.iter().find(|e| !learned(e.id) && state.failures.get(&e.id).is_none_or(|f| !f.given_up() && f.retry_at <= now))
 }
 
 /// Books on the list not learned yet and not given up on.
 pub fn remaining(entries: &[FeedEntry], state: &FeedState, learned: &dyn Fn(u64) -> bool) -> usize {
-    entries.iter().filter(|e| !learned(e.id) && !state.failures.get(&e.id).is_some_and(|f| f.permanent)).count()
+    entries.iter().filter(|e| !learned(e.id) && !given_up(state, e.id)).count()
+}
+
+/// Whether any of the first `n` books (the bootstrap set) is still to be learned.
+pub fn bootstrap_pending(entries: &[FeedEntry], n: usize, state: &FeedState, learned: &dyn Fn(u64) -> bool) -> bool {
+    entries.iter().take(n).any(|e| !learned(e.id) && !given_up(state, e.id))
+}
+
+/// How fast the feed goes.
+#[derive(Clone, Copy, Debug)]
+pub struct Pace {
+    /// The first `bootstrap` books of the list are fetched back to back (0: none).
+    pub bootstrap: usize,
+    /// `--feed-interval`.
+    pub interval: Duration,
+    /// Between two bootstrap books (at most `interval`).
+    pub spacing: Duration,
+}
+
+/// After an attempt at a book (`outcome`), set the time of the next one. While bootstrapping,
+/// the next book of the bootstrap set comes `spacing` later, unless downloads keep failing
+/// ([`BOOTSTRAP_FAILURES_IN_A_ROW`]); otherwise the next attempt is a feed interval away
+/// ([`FeedState::schedule_next`]). Returns that time.
+pub fn plan_next(
+    state: &mut FeedState,
+    entries: &[FeedEntry],
+    learned: &dyn Fn(u64) -> bool,
+    outcome: Result<(), FailureKind>,
+    pace: Pace,
+    now: u64,
+) -> u64 {
+    let spacing = pace.spacing.min(pace.interval).as_secs();
+    let failing = outcome == Err(FailureKind::Transient) && state.consecutive_failures >= BOOTSTRAP_FAILURES_IN_A_ROW;
+    let in_bootstrap = |id: u64| entries.iter().take(pace.bootstrap).any(|b| b.id == id);
+    let quick = !failing && next_book(entries, state, learned, now + spacing).is_some_and(|e| in_bootstrap(e.id));
+    if quick {
+        state.next_feed_at = Some(now + spacing);
+        now + spacing
+    } else {
+        state.schedule_next(pace.interval, now)
+    }
 }
 
 struct Learner {
@@ -132,15 +222,32 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
     let mut l = Learner { shared, cfg, feed, writer: Arc::new(Mutex::new(writer)), state, client: feed::http_client() };
     l.publish_progress();
     l.fetch_reranker().await;
-    l.seed().await;
+    l.seed_from_corpus().await;
+    if l.cfg.seed_corpus.is_none() && l.store_is_empty() {
+        // An empty store (first start, or emptied) is bootstrapped (again); the failures and
+        // the next attempt recorded in the state still apply.
+        l.state.seeded = false;
+    }
+    let pace = l.pace();
+    if pace.bootstrap > 0 {
+        let learned = l.learned_ids();
+        let todo = l.feed.entries().iter().take(pace.bootstrap).filter(|e| !learned.contains(&e.id) && !given_up(&l.state, e.id)).count();
+        log(&format!("bootstrap: {todo} of the first {} books of the feed to fetch, back to back", pace.bootstrap));
+    }
     loop {
         let now = now_secs();
+        let pace = l.pace();
         let at = match l.state.next_feed_at {
             Some(at) => at,
+            // First start: a bootstrap begins at once, the feed one interval later.
+            None if pace.bootstrap > 0 => now,
             None => l.state.schedule_next(l.cfg.feed_interval, now),
         };
         l.publish_progress();
         if at > now {
+            if l.state.consecutive_failures > 0 {
+                log(&format!("next download attempt {}", when(at, now)));
+            }
             tokio::time::sleep(Duration::from_secs(at - now)).await;
         }
         let now = now_secs();
@@ -149,6 +256,7 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
             if remaining(l.feed.entries(), &l.state, &|id| learned.contains(&id)) == 0 {
                 log("the reading list is done; nothing more to learn");
                 l.state.next_feed_at = None;
+                l.state.save(&l.cfg.data_dir);
                 l.publish_progress();
                 std::future::pending::<()>().await;
             }
@@ -161,15 +269,32 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
             Feed::List { .. } => "feed",
             Feed::Dir { .. } => "feed-dir",
         };
-        let ok = l.learn_entry(&entry, origin).await;
+        let outcome = l.learn_entry(&entry, origin).await;
         let now = now_secs();
-        if ok {
+        if outcome.is_ok() {
             l.state.consecutive_failures = 0;
             l.state.failures.remove(&entry.id);
         }
-        l.state.schedule_next(l.cfg.feed_interval, now);
+        let pace = l.pace();
+        let learned = l.learned_ids();
+        let next = plan_next(&mut l.state, l.feed.entries(), &|id| learned.contains(&id), outcome, pace, now);
+        if outcome == Err(FailureKind::Transient) && next > now + pace.spacing.as_secs() {
+            log(&format!(
+                "downloads are failing ({} in a row); backing off, next attempt {}",
+                l.state.consecutive_failures,
+                when(next, now)
+            ));
+        }
         l.state.save(&l.cfg.data_dir);
     }
+}
+
+/// "at 2026-11-30 14:00 UTC (in 2 h 5 min)", for the log.
+fn when(at: u64, now: u64) -> String {
+    let stamp = chrono::DateTime::from_timestamp(at as i64, 0).map(|t| t.format("%Y-%m-%d %H:%M UTC").to_string()).unwrap_or_default();
+    let d = at.saturating_sub(now);
+    let rel = if d < 120 { format!("{d} s") } else if d < 7200 { format!("{} min", d / 60) } else { format!("{} h {} min", d / 3600, d % 3600 / 60) };
+    format!("at {stamp} (in {rel})")
 }
 
 impl Learner {
@@ -181,8 +306,33 @@ impl Learner {
         self.data_dir().join(PUBLIC_DIR).join(format!("pg{id}.txt"))
     }
 
+    fn store_is_empty(&self) -> bool {
+        self.shared.reader().store().ok().flatten().is_none_or(|s| s.is_empty())
+    }
+
+    /// How fast to go now. The first `--bootstrap` books are fetched back to back when there
+    /// is no seed corpus, until each is learned or given up on (then `seeded` records it).
+    fn pace(&mut self) -> Pace {
+        let spacing = match self.feed {
+            Feed::List { .. } => BOOTSTRAP_SPACING,
+            Feed::Dir { .. } => Duration::ZERO,
+        };
+        let mut bootstrap = 0;
+        if self.cfg.seed_corpus.is_none() && self.cfg.bootstrap > 0 && !self.state.seeded {
+            let learned = self.learned_ids();
+            if bootstrap_pending(self.feed.entries(), self.cfg.bootstrap, &self.state, &|id| learned.contains(&id)) {
+                bootstrap = self.cfg.bootstrap;
+            } else {
+                log("bootstrap done");
+                self.state.seeded = true;
+                self.state.save(self.data_dir());
+            }
+        }
+        Pace { bootstrap, interval: self.cfg.feed_interval, spacing }
+    }
+
     /// Ids of the feed books in the store.
-    fn learned_ids(&self) -> std::collections::HashSet<u64> {
+    fn learned_ids(&self) -> HashSet<u64> {
         let reader = self.shared.reader();
         reader.sources().unwrap_or_default().iter().filter_map(|s| super::guard::feed_id_of_source(&s.source)).collect()
     }
@@ -223,96 +373,79 @@ impl Learner {
         }
     }
 
-    /// Learn the seed corpus (or bootstrap from the feed) when the store is empty, and finish
-    /// a seed that a restart interrupted: books already learned are skipped.
-    async fn seed(&mut self) {
-        let empty = self.shared.reader().store().ok().flatten().is_none_or(|s| s.is_empty());
-        if self.state.seeded && !empty {
+    /// Learn the seed corpus when the store is empty, and finish a seed that a restart
+    /// interrupted: books already learned are skipped. (Local files: no network.)
+    async fn seed_from_corpus(&mut self) {
+        let Some(dir) = self.cfg.seed_corpus.clone() else { return };
+        if self.state.seeded && !self.store_is_empty() {
             return;
         }
         let learned_before = self.learned_ids();
-        if let Some(dir) = self.cfg.seed_corpus.clone() {
-            let books = match feed::local_books(&dir) {
-                Ok(b) => b,
-                Err(e) => {
-                    log(&format!("--seed-corpus: {e}"));
-                    return;
-                }
-            };
-            if books.is_empty() {
-                log(&format!("--seed-corpus {}: no pg<id>.txt books in it; nothing seeded", dir.display()));
+        let books = match feed::local_books(&dir) {
+            Ok(b) => b,
+            Err(e) => {
+                log(&format!("--seed-corpus: {e}"));
                 return;
             }
-            let todo: Vec<_> = books.into_iter().filter(|(_, e)| !learned_before.contains(&e.id)).collect();
-            log(&format!("seeding from {} ({} books to learn)", dir.display(), todo.len()));
-            let mut learned = 0;
-            for (path, entry) in todo {
-                match self.stage_local(&path, &entry, "seed") {
-                    Ok(staged) => {
-                        if self.learn_file(&staged, &entry).await {
-                            learned += 1;
-                        }
-                    }
-                    Err(e) => log(&format!("seed: skipped {}: {e}", path.display())),
-                }
-            }
-            log(&format!("seeded {learned} books"));
-            self.state.seeded = true;
-            self.state.save(self.data_dir());
+        };
+        if books.is_empty() {
+            log(&format!("--seed-corpus {}: no pg<id>.txt books in it; nothing seeded", dir.display()));
             return;
         }
-        if self.cfg.bootstrap == 0 {
-            return;
-        }
-        let entries: Vec<FeedEntry> =
-            self.feed.entries().iter().take(self.cfg.bootstrap).filter(|e| !learned_before.contains(&e.id)).cloned().collect();
-        log(&format!("bootstrap: fetching {} of the first {} books of the feed", entries.len(), self.cfg.bootstrap));
-        let origin = if matches!(self.feed, Feed::Dir { .. }) { "feed-dir" } else { "feed" };
-        for (i, entry) in entries.iter().enumerate() {
-            if i > 0 && matches!(self.feed, Feed::List { .. }) {
-                tokio::time::sleep(BOOTSTRAP_SPACING).await;
+        let todo: Vec<_> = books.into_iter().filter(|(_, e)| !learned_before.contains(&e.id)).collect();
+        log(&format!("seeding from {} ({} books to learn)", dir.display(), todo.len()));
+        let mut learned = 0;
+        for (path, entry) in todo {
+            match self.stage_local(&path, &entry, "seed") {
+                Ok(staged) => match self.learn_file(&staged, &entry).await {
+                    Ok(()) => learned += 1,
+                    Err((e, _)) => log(&format!("seed: {} was not learned: {e}", path.display())),
+                },
+                Err((e, _)) => log(&format!("seed: skipped {}: {e}", path.display())),
             }
-            self.learn_entry(entry, origin).await;
         }
-        self.state.consecutive_failures = 0;
+        log(&format!("seeded {learned} books"));
         self.state.seeded = true;
         self.state.save(self.data_dir());
     }
 
     /// Get one feed book onto disk (download, or copy from the feed directory, or the file a
-    /// crash left behind) and learn it. Records failures in the state.
-    async fn learn_entry(&mut self, entry: &FeedEntry, origin: &str) -> bool {
-        let now = now_secs();
-        let interval = self.cfg.feed_interval;
+    /// crash left behind) and learn it. A failure is recorded in the state, by kind.
+    async fn learn_entry(&mut self, entry: &FeedEntry, origin: &str) -> Result<(), FailureKind> {
         let staged = match self.staged_unlearned(entry.id) {
             Some(p) => Ok(p),
             None => match self.feed.clone() {
-                Feed::Dir { dir, .. } => self.stage_local(&dir.join(format!("pg{}.txt", entry.id)), entry, origin).map_err(|e| (e, true)),
+                Feed::Dir { dir, .. } => self.stage_local(&dir.join(format!("pg{}.txt", entry.id)), entry, origin),
                 Feed::List { base, .. } => {
                     log(&format!("downloading {} (Gutenberg #{})", entry.display_title(), entry.id));
                     match feed::download(&self.client, &base, entry.id).await {
-                        Ok(raw) => self.stage_bytes(entry, &raw, origin).map_err(|e| (e, true)),
-                        Err(DownloadError::Transient(e)) => Err((e, false)),
-                        Err(DownloadError::Permanent(e)) => Err((e, true)),
+                        Ok(raw) if feed::looks_like_error_page(&raw) => Err((
+                            "the server sent an error page instead of the book (it may be down or busy)".to_string(),
+                            FailureKind::Transient,
+                        )),
+                        Ok(raw) => self.stage_bytes(entry, &raw, origin),
+                        Err(DownloadError::Transient(e)) => Err((e, FailureKind::Transient)),
+                        Err(DownloadError::Gone(e)) => Err((e, FailureKind::Gone)),
+                        Err(DownloadError::Invalid(e)) => Err((e, FailureKind::Invalid)),
                     }
                 }
             },
         };
-        match staged {
-            Ok(path) => {
-                if self.learn_file(&path, entry).await {
-                    true
-                } else {
-                    self.state.failed(entry.id, "could not be learned", false, interval, now);
-                    false
-                }
-            }
-            Err((reason, permanent)) => {
-                log(&format!("feed: skipped Gutenberg #{}: {reason}", entry.id));
-                self.state.failed(entry.id, &reason, permanent, interval, now);
-                false
-            }
-        }
+        let (reason, kind) = match staged {
+            Ok(path) => match self.learn_file(&path, entry).await {
+                Ok(()) => return Ok(()),
+                Err(f) => f,
+            },
+            Err(f) => f,
+        };
+        let what = match kind {
+            FailureKind::Transient => "will try again",
+            FailureKind::Invalid => "counts toward giving up on it",
+            FailureKind::Gone => "giving up on it",
+        };
+        log(&format!("feed: skipped Gutenberg #{} ({what}): {reason}", entry.id));
+        self.state.failed(entry.id, &reason, kind, self.cfg.feed_interval, now_secs());
+        Err(kind)
     }
 
     /// A book file already staged and vouched for, but not in the store (a crash mid-learn).
@@ -323,19 +456,20 @@ impl Learner {
         (prov.books.get(&id)?.sha256 == crate::ingest::content_hash(&bytes)).then_some(path)
     }
 
-    fn stage_local(&self, path: &Path, entry: &FeedEntry, origin: &str) -> Result<PathBuf, String> {
-        let raw = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    fn stage_local(&self, path: &Path, entry: &FeedEntry, origin: &str) -> Result<PathBuf, (String, FailureKind)> {
+        let raw = std::fs::read(path).map_err(|e| (format!("{}: {e}", path.display()), FailureKind::Transient))?;
         self.stage_bytes(entry, &raw, origin)
     }
 
-    /// Check a book ([`feed::prepare_book`]), write it to `public/gutenberg/pg<id>.txt` and
-    /// record its provenance.
-    fn stage_bytes(&self, entry: &FeedEntry, raw: &[u8], origin: &str) -> Result<PathBuf, String> {
+    /// Check a book ([`feed::prepare_book`]; a refusal is the book's fault), write it to
+    /// `public/gutenberg/pg<id>.txt` and record its provenance (an error there isn't).
+    fn stage_bytes(&self, entry: &FeedEntry, raw: &[u8], origin: &str) -> Result<PathBuf, (String, FailureKind)> {
         let listed = feed::builtin().into_iter().find(|e| e.id == entry.id).or_else(|| Some(entry.clone()));
-        let bytes = feed::prepare_book(entry.id, raw, listed.as_ref())?;
+        let bytes = feed::prepare_book(entry.id, raw, listed.as_ref()).map_err(|e| (e, FailureKind::Invalid))?;
+        let io = |e: String| (e, FailureKind::Transient);
         let path = self.book_path(entry.id);
-        write_atomic(&path, &bytes)?;
-        let mut prov = Provenance::load(self.data_dir())?;
+        write_atomic(&path, &bytes).map_err(io)?;
+        let mut prov = Provenance::load(self.data_dir()).map_err(io)?;
         prov.version = 1;
         prov.books.insert(
             entry.id,
@@ -348,12 +482,14 @@ impl Learner {
                 added_at: now_secs(),
             },
         );
-        prov.save(self.data_dir())?;
+        prov.save(self.data_dir()).map_err(io)?;
         Ok(path)
     }
 
-    /// Learn one staged book with live events. True when it is in the store.
-    async fn learn_file(&mut self, path: &Path, entry: &FeedEntry) -> bool {
+    /// Learn one staged book with live events. `Ok` when it is in the store; otherwise why
+    /// not and whose fault that is (the book's: it didn't learn; not the book's: the store
+    /// couldn't be written).
+    async fn learn_file(&mut self, path: &Path, entry: &FeedEntry) -> Result<(), (String, FailureKind)> {
         let shared = Arc::clone(&self.shared);
         let watch = Arc::new(Watch::new(Arc::clone(&shared), entry.display_title()));
         let sink = {
@@ -381,27 +517,25 @@ impl Learner {
         let report = match result {
             Ok(Ok(r)) => r,
             Ok(Err(e)) => {
-                log(&format!("learning {} failed: {e}", entry.display_title()));
+                // The store couldn't be opened, locked or saved: not the book's fault.
                 watch.finish_failed();
-                return false;
+                return Err((format!("learning it failed: {e}"), FailureKind::Transient));
             }
             Err(e) => {
-                log(&format!("learning {} panicked: {e}", entry.display_title()));
                 watch.finish_failed();
-                return false;
+                return Err((format!("learning it panicked: {e}"), FailureKind::Invalid));
             }
         };
         let Some(file) = report.files.first() else {
             watch.finish_failed();
-            return false;
+            return Err(("it was not learned (no report)".into(), FailureKind::Invalid));
         };
         let chunks = match &file.outcome {
             FileOutcome::Added { chunks } | FileOutcome::Replaced { chunks, .. } => *chunks,
             FileOutcome::Unchanged => 0,
             FileOutcome::Skipped { reason } | FileOutcome::Failed { reason } => {
-                log(&format!("{} was not learned: {reason}", entry.display_title()));
                 watch.finish_failed();
-                return false;
+                return Err((format!("it was not learned: {reason}"), FailureKind::Invalid));
             }
         };
         let s = Arc::clone(&self.shared);
@@ -418,7 +552,7 @@ impl Learner {
         }
         watch.finish_done(chunks);
         self.publish_progress();
-        true
+        Ok(())
     }
 }
 
@@ -434,6 +568,8 @@ struct WatchInner {
     source: Option<SourceRef>,
     total: usize,
     done: usize,
+    /// Memories in the brain when the book started: the live count is this plus `done`.
+    base: usize,
     /// Points embedded before the layout had a basis (the very first book): placed once the
     /// provisional basis is fitted.
     unplaced: Vec<(u64, Vec<f32>)>,
@@ -466,13 +602,14 @@ impl Watch {
         let title = if title.trim().is_empty() { self.fallback_title.clone() } else { title.to_string() };
         let src = SourceRef { index, title: title.clone(), color: source_color(index), origin: origin_of_source(source) };
         let now = now_secs();
-        {
-            let mut w = self.inner.lock().unwrap_or_else(|p| p.into_inner());
-            *w = WatchInner { source: Some(src.clone()), total: chunks, done: 0, unplaced: Vec::new() };
-        }
-        {
+        let base = {
             let mut live = self.shared.live.lock().unwrap_or_else(|p| p.into_inner());
             live.learning = Some(Learning { title: title.clone(), origin: src.origin.clone(), done: 0, total: chunks, started_at: now });
+            live.memories
+        };
+        {
+            let mut w = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+            *w = WatchInner { source: Some(src.clone()), total: chunks, done: 0, base, unplaced: Vec::new() };
         }
         log(&format!("learning {title}: {chunks} passages"));
         self.shared.emit(ObsEvent::Learn(LearnEvent {
@@ -482,6 +619,7 @@ impl Watch {
             positions: Vec::new(),
             done: 0,
             total: chunks,
+            memories: base,
             at: now,
         }));
         self.shared.emit_status();
@@ -498,6 +636,7 @@ impl Watch {
         let mut w = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         w.done = done;
         w.total = total;
+        let base = w.base;
         let Some(src) = w.source.clone() else { return };
 
         let has_basis = self.shared.layout.read().unwrap_or_else(|p| p.into_inner()).basis().is_some();
@@ -505,7 +644,7 @@ impl Watch {
         if !has_basis {
             w.unplaced.append(&mut batch);
             if w.unplaced.len() < PROVISIONAL_ROWS && done < total {
-                self.update_learning(done, total);
+                self.update_learning(done, total, base);
                 return;
             }
             let dim = w.unplaced[0].1.len();
@@ -520,7 +659,7 @@ impl Watch {
         let points: Vec<[f32; 3]> = batch.iter().map(|(_, v)| layout.place(v).unwrap_or([0.5, 0.5, 0.5])).collect();
         drop(layout);
         drop(w);
-        self.update_learning(done, total);
+        self.update_learning(done, total, base);
         self.shared.emit(ObsEvent::Learn(LearnEvent {
             phase: LearnPhase::Batch,
             source: src,
@@ -528,16 +667,20 @@ impl Watch {
             positions: flat_positions(&points),
             done,
             total,
+            memories: base + done,
             at: now_secs(),
         }));
     }
 
-    fn update_learning(&self, done: usize, total: usize) {
+    /// The status panel follows the book batch by batch: progress, and the memories count
+    /// with this book's passages so far.
+    fn update_learning(&self, done: usize, total: usize, base: usize) {
         let mut live = self.shared.live.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(l) = live.learning.as_mut() {
             l.done = done;
             l.total = total;
         }
+        live.memories = base + done;
     }
 
     fn finish(&self, phase: LearnPhase, chunks: usize) {
@@ -545,12 +688,29 @@ impl Watch {
         let Some(src) = w.source.clone() else { return };
         let total = if phase == LearnPhase::Done { chunks } else { w.total };
         let done = if phase == LearnPhase::Done { chunks } else { w.done };
+        let base = w.base;
         drop(w);
-        if phase == LearnPhase::Failed {
-            self.shared.live.lock().unwrap_or_else(|p| p.into_inner()).learning = None;
-        }
+        let memories = {
+            let mut live = self.shared.live.lock().unwrap_or_else(|p| p.into_inner());
+            if phase == LearnPhase::Failed {
+                // Its passages are gone again.
+                live.learning = None;
+                live.memories = base;
+            }
+            // (Done: the store's count, set by `Shared::refresh` before this.)
+            live.memories
+        };
         // Points of a stored book are in the next snapshot with exactly these ids.
-        self.shared.emit(ObsEvent::Learn(LearnEvent { phase, source: src, ids: Vec::new(), positions: Vec::new(), done, total, at: now_secs() }));
+        self.shared.emit(ObsEvent::Learn(LearnEvent {
+            phase,
+            source: src,
+            ids: Vec::new(),
+            positions: Vec::new(),
+            done,
+            total,
+            memories,
+            at: now_secs(),
+        }));
         self.shared.emit_status();
     }
 
@@ -574,6 +734,9 @@ impl Watch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use FailureKind::{Gone, Invalid, Transient};
+
+    const HOUR: u64 = 3600;
 
     fn entries() -> Vec<FeedEntry> {
         [1u64, 2, 3, 4].iter().map(|&id| FeedEntry { id, title: format!("B{id}"), author: "A".into() }).collect()
@@ -588,32 +751,57 @@ mod tests {
         let learned = |id: u64| id == 1;
         assert_eq!(next_book(&e, &st, &learned, 100).unwrap().id, 2);
         let iv = Duration::from_secs(60);
-        st.failed(2, "HTTP 503", false, iv, 100);
+        st.failed(2, "HTTP 503", Transient, iv, 100);
         assert_eq!(st.failures[&2].retry_at, 100 + 120, "first retry after two intervals");
         assert_eq!(next_book(&e, &st, &learned, 100).unwrap().id, 3, "2 waits out its backoff");
         assert_eq!(next_book(&e, &st, &learned, 220).unwrap().id, 2, "then it's retried");
-        st.failed(3, "HTTP 404", true, iv, 100);
-        assert_eq!(next_book(&e, &st, &|id| id <= 2, 10_000).unwrap().id, 4, "3 is given up on");
+        st.failed(3, "HTTP 404", Gone, iv, 100);
+        assert_eq!(next_book(&e, &st, &|id| id <= 2, 10_000).unwrap().id, 4, "3 is given up on at once");
         assert_eq!(remaining(&e, &st, &learned), 2);
         assert!(next_book(&e, &st, &|id| id != 3, 10_000).is_none());
     }
 
     #[test]
-    fn repeated_failures_back_off_and_give_up() {
+    fn transient_failures_never_give_up_and_back_off_at_most_a_day() {
+        let e = entries();
+        let mut st = FeedState::default();
+        let iv = Duration::from_secs(2 * HOUR);
+        let mut last = 0;
+        for i in 0..200 {
+            let now = 1_000_000 + i * 100;
+            st.failed(1, "HTTP 503", Transient, iv, now);
+            let f = &st.failures[&1];
+            assert!(!f.given_up(), "a transient failure is never final (attempt {})", i + 1);
+            let wait = f.retry_at - now;
+            assert!(wait <= 24 * HOUR, "backoff capped at 24 h, got {wait} s");
+            assert!(wait >= last.min(24 * HOUR), "backoff never shrinks");
+            last = wait;
+        }
+        assert_eq!(last, 24 * HOUR, "and reaches the cap");
+        let f = st.failures[&1].clone();
+        assert_eq!(next_book(&e, &st, &|_| false, f.retry_at).unwrap().id, 1, "still tried once its wait is over");
+        assert_eq!(remaining(&e, &st, &|_| false), 4);
+        // While everything fails the interval stretches, up to 4×, and never past 24 h.
+        assert_eq!(st.schedule_next(iv, 0), 8 * HOUR);
+        assert_eq!(st.schedule_next(Duration::from_secs(10 * HOUR), 0), 24 * HOUR);
+        assert_eq!(st.schedule_next(Duration::from_secs(30 * HOUR), 0), 30 * HOUR, "an interval longer than the cap is kept");
+        st.consecutive_failures = 0;
+        assert_eq!(st.schedule_next(iv, 0), 2 * HOUR);
+    }
+
+    #[test]
+    fn only_the_book_itself_counts_toward_giving_up() {
         let mut st = FeedState::default();
         let iv = Duration::from_secs(10);
-        let mut last = 0;
         for i in 0..MAX_ATTEMPTS {
-            st.failed(7, "down", false, iv, 1000);
-            let f = &st.failures[&7];
-            assert!(f.retry_at > last, "backoff grows");
-            last = f.retry_at;
-            assert_eq!(f.permanent, i + 1 >= MAX_ATTEMPTS);
+            // Transient failures in between don't count, and don't reset the count either.
+            st.failed(7, "HTTP 429", Transient, iv, 1000);
+            st.failed(7, "not a Gutenberg text", Invalid, iv, 1000);
+            assert_eq!(st.failures[&7].given_up(), i + 1 >= MAX_ATTEMPTS, "after {} invalid downloads", i + 1);
         }
-        // The interval stretches while everything fails, up to 4×.
-        assert_eq!(st.schedule_next(iv, 0), 40);
-        st.consecutive_failures = 0;
-        assert_eq!(st.schedule_next(iv, 0), 10);
+        assert_eq!(st.consecutive_failures, MAX_ATTEMPTS, "only transient failures stretch the interval");
+        st.failed(8, "HTTP 410", Gone, iv, 1000);
+        assert!(st.failures[&8].given_up());
     }
 
     #[test]
@@ -621,10 +809,69 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut st = FeedState::default();
         st.schedule_next(Duration::from_secs(7200), 50);
-        st.failed(9, "x", false, Duration::from_secs(7200), 50);
+        st.failed(9, "x", Transient, Duration::from_secs(7200), 50);
+        st.failed(10, "y", Invalid, Duration::from_secs(7200), 50);
         st.last_learned = Some(LastLearned { title: "T".into(), origin: "gutenberg:1".into(), chunks: 3, at: 4 });
         st.save(dir.path());
         assert_eq!(FeedState::load(dir.path()), st);
         assert_eq!(FeedState::load(&dir.path().join("missing")), FeedState::default());
+    }
+
+    #[test]
+    fn books_marked_permanent_by_an_older_state_file_are_tried_again() {
+        // Before failure kinds, 6 network errors made a book permanent.
+        let old = r#"{"next_feed_at": 500, "consecutive_failures": 6, "seeded": true, "last_learned": null,
+            "failures": {"84": {"attempts": 6, "retry_at": 400, "permanent": true, "reason": "error sending request"}}}"#;
+        let st: FeedState = serde_json::from_str(old).unwrap();
+        assert!(!st.failures[&84].given_up());
+        assert_eq!(next_book(&[FeedEntry { id: 84, title: "F".into(), author: "S".into() }], &st, &|_| false, 400).unwrap().id, 84);
+        assert_eq!(st.next_feed_at, Some(500), "its next attempt still stands");
+    }
+
+    fn pace(bootstrap: usize) -> Pace {
+        Pace { bootstrap, interval: Duration::from_secs(2 * HOUR), spacing: Duration::from_secs(10) }
+    }
+
+    #[test]
+    fn a_bootstrap_goes_back_to_back_until_downloads_keep_failing() {
+        let e = entries();
+        let mut st = FeedState::default();
+        let mut learned: HashSet<u64> = HashSet::new();
+        // Book 1 learned: book 2 (in the bootstrap set of 3) follows 10 s later.
+        learned.insert(1);
+        assert_eq!(plan_next(&mut st, &e, &|id| learned.contains(&id), Ok(()), pace(3), 0), 10);
+        // A 404 is the book's problem, not the server's: on to book 3, 10 s later.
+        st.failed(2, "HTTP 404", Gone, pace(3).interval, 10);
+        assert_eq!(plan_next(&mut st, &e, &|id| learned.contains(&id), Err(Gone), pace(3), 10), 20);
+        // One network error: maybe a blip, try the next bootstrap book (none left but 3 itself,
+        // which now waits out its backoff: so the feed interval).
+        st.failed(3, "connection refused", Transient, pace(3).interval, 20);
+        assert_eq!(plan_next(&mut st, &e, &|id| learned.contains(&id), Err(Transient), pace(3), 20), 20 + 2 * 2 * HOUR);
+        // With more books left: one blip goes on quickly, two in a row back off.
+        let mut st = FeedState::default();
+        st.failed(1, "connection refused", Transient, pace(4).interval, 0);
+        assert_eq!(plan_next(&mut st, &e, &|_| false, Err(Transient), pace(4), 0), 10);
+        st.failed(2, "connection refused", Transient, pace(4).interval, 10);
+        let at = plan_next(&mut st, &e, &|_| false, Err(Transient), pace(4), 10);
+        assert_eq!(at, 10 + 4 * 2 * HOUR, "the server is down: a stretched interval");
+        assert_eq!(st.next_feed_at, Some(at), "persisted with the state, so a restart waits for it too");
+        // After the bootstrap set, the feed's own pace.
+        let mut st = FeedState::default();
+        assert_eq!(plan_next(&mut st, &e, &|id| id <= 3, Ok(()), pace(3), 0), 2 * HOUR);
+        assert_eq!(plan_next(&mut st, &e, &|_| false, Ok(()), pace(0), 0), 2 * HOUR);
+        // The spacing is never longer than the interval.
+        let fast = Pace { bootstrap: 4, interval: Duration::from_secs(3), spacing: Duration::from_secs(10) };
+        assert_eq!(plan_next(&mut FeedState::default(), &e, &|_| false, Ok(()), fast, 0), 3);
+    }
+
+    #[test]
+    fn bootstrap_pending_ignores_books_given_up_on() {
+        let e = entries();
+        let mut st = FeedState::default();
+        assert!(bootstrap_pending(&e, 2, &st, &|id| id == 1));
+        st.failed(2, "HTTP 404", Gone, Duration::from_secs(60), 0);
+        assert!(!bootstrap_pending(&e, 2, &st, &|id| id == 1));
+        st.failed(1, "HTTP 503", Transient, Duration::from_secs(60), 0);
+        assert!(bootstrap_pending(&e, 2, &st, &|_| false), "a transient failure keeps it pending");
     }
 }
