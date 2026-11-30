@@ -1,24 +1,36 @@
 //! HTML (`.html`, `.htm`), parsed with html5ever (via `scraper`), so entities, implied tags
 //! and broken markup are handled the way a browser would.
 //!
-//! **Removed**: `script`, `style`, `noscript`, `template`, `nav`, `aside`, `form`, `footer`,
-//! site-level `header` (a `header` inside `main`/`article` is kept: it holds the article's
-//! heading), embedded/interactive elements (`iframe`, `svg`, `canvas`, `button`, `select`,
-//! `textarea`, `object`, `video`, ...), elements that are `hidden`, `aria-hidden="true"` or
-//! `display:none`, and elements with ARIA roles `navigation`, `banner`, `contentinfo`,
-//! `complementary`, `search`, `menu` or `menubar`.
+//! **Removed**: `script`, `style`, `noscript`, `template`, `nav`, `aside`, `footer`, a page
+//! banner `header` (one not inside `main`, `article`, `section`, `aside` or `nav`; those hold a
+//! heading and intro), embedded/interactive elements (`iframe`, `svg`, `canvas`, `select`,
+//! `textarea`, `input`, `object`, `video`, ...), elements that are `hidden`, `aria-hidden="true"`
+//! or `display:none`, and elements with ARIA roles `navigation`, `banner`, `contentinfo`,
+//! `complementary`, `search`, `menu` or `menubar`. Kept on purpose: a `form` (ASP.NET and
+//! SharePoint wrap the whole page in one; its controls are dropped anyway), the text of a
+//! `button` that toggles something (`aria-expanded`/`aria-controls`/`data-bs-toggle`) or sits
+//! in a heading (accordion questions), and `hidden` panels that a control reveals
+//! (`role="tabpanel"`/`"region"`, an id some `aria-controls` names, `hidden="until-found"`).
 //!
 //! **Boilerplate heuristics** (never applied to `html`, `body`, `main`, `article`,
 //! `role="main"`, or anything that contains one of those):
-//! - `id`/`class` containing `nav` (but not `unav…`, as in "unavailable"), `menu`, `sidebar`,
-//!   `footer`, `breadcrumb`, `cookie`, `editsection` (wiki "[edit]" links), or the token `toc`;
+//! - a class (or, except on sections and headings, whose ids are generated from the heading
+//!   text, an id) that names navigation, menus, sidebars, footers, breadcrumbs, cookie banners,
+//!   ads or wiki "[edit]" links: a whole token like `nav`, `sidebar`, `toc`, `adsbygoogle`, or
+//!   a hyphenated one whose first or last part is such a word (`site-footer`, `main-menu`,
+//!   `sidebar-left`, `ad-slot`), but not WordPress taxonomy or state classes (`category-cookies`,
+//!   `has-sidenav`, `with-sidebar`) or words that merely contain one (`bg-navy`,
+//!   `status-unavailable`). `menu` counts only as a whole token or a last part
+//!   (`main-menu`), so a restaurant's `menu-section` is content;
 //! - link-dense blocks: at least 3 links, and links make up >= 75% of the block's text
-//!   (navigation bars, link lists, tables of contents).
+//!   (navigation bars, link lists, tables of contents);
+//! - a `form` holding little of the page (a search or login box).
 //!
 //! Boilerplate is never the bulk of a page, so an element matched by these heuristics is
-//! removed only if it holds less than half of the page's text: a content wrapper such as
-//! `<div class="with-sidebar">` survives. If the heuristics still leave no text at all, the
-//! tag-only result is used: losing the content is worse than keeping some navigation.
+//! removed only if it holds less than half of the page's visible text (text outside footers,
+//! banners and hidden elements): a content wrapper such as `<div class="with-sidebar">`
+//! survives. If the heuristics leave less than a quarter of what the tag rules alone keep,
+//! the tag-only result is used: losing the content is worse than keeping some navigation.
 //!
 //! **Structure**: title from `<title>`, else the first `<h1>`. `h1`–`h6` build heading paths;
 //! the first `<h1>` is left out of paths when it is the title (or `<title>` contains it, as in
@@ -27,10 +39,21 @@
 //! line as `cell | cell` (layout tables, i.e. tables containing tables, are read as blocks),
 //! `<pre>` keeps its line breaks, `<br>` is a line break, images keep their alt text.
 //! Whitespace is collapsed as a browser would.
+//!
+//! **Depth**: nesting deeper than [`MAX_DEPTH`] elements (broken exports with thousands of
+//! unclosed tags) is read as flat text, without recursion, so it can't overflow the stack.
+
+use std::collections::HashSet;
 
 use scraper::{ElementRef, Html, Node, Selector};
 
 use super::util::{collapse_lines, collapse_ws, norm_key, word_count, Parsed, SectionBuilder};
+
+/// Elements nested deeper than this are read as flat text.
+pub(crate) const MAX_DEPTH: usize = 256;
+
+/// Elements a link-density check looks at before calling a block "big" (content).
+const STAT_NODE_BUDGET: usize = 20_000;
 
 pub(crate) fn parse(text: &str) -> Parsed {
     let doc = Html::parse_document(text);
@@ -39,14 +62,23 @@ pub(crate) fn parse(text: &str) -> Parsed {
         .ok()
         .and_then(|s| doc.select(&s).next())
         .unwrap_or_else(|| doc.root_element());
+    // Ids that a control reveals: `hidden` panels with these ids are content (accordions).
+    let controlled: HashSet<String> = Selector::parse("[aria-controls]")
+        .ok()
+        .map(|sel| {
+            doc.select(&sel)
+                .filter_map(|e| e.attr("aria-controls"))
+                .flat_map(|v| v.split_whitespace().map(str::to_string).collect::<Vec<_>>())
+                .collect()
+        })
+        .unwrap_or_default();
 
-    let page_chars = link_stats(body, usize::MAX).map_or(0, |s| s.chars);
-    let strict = render(body, page_title.as_deref(), Some(page_chars));
-    let chosen = if strict.words == 0 {
-        render(body, page_title.as_deref(), None)
-    } else {
-        strict
-    };
+    let page_chars = visible_chars(body);
+    let strict = render(body, page_title.as_deref(), Some(page_chars), &controlled);
+    let tag_only = render(body, page_title.as_deref(), None, &controlled);
+    // The heuristics remove boilerplate, which is rarely most of a page: if they removed more
+    // than three quarters of the text, they hit content.
+    let chosen = if strict.words * 4 < tag_only.words { tag_only } else { strict };
     Parsed {
         title: page_title.or(chosen.first_h1),
         sections: chosen.sections,
@@ -57,7 +89,8 @@ pub(crate) fn parse(text: &str) -> Parsed {
 /// only tag-based removal applies.
 pub(crate) fn fragment_paragraphs(html: &str) -> Vec<String> {
     let doc = Html::parse_fragment(html);
-    let mut w = Walker::new(None, None);
+    let controlled = HashSet::new();
+    let mut w = Walker::new(None, None, &controlled);
     w.headings_as_text = true;
     w.visit_children(doc.root_element(), Ctx::default());
     w.flush();
@@ -81,8 +114,8 @@ struct Rendered {
 }
 
 /// `heuristics`: `Some(visible characters on the page)` to apply the boilerplate heuristics.
-fn render(body: ElementRef, page_title: Option<&str>, heuristics: Option<usize>) -> Rendered {
-    let mut w = Walker::new(heuristics, page_title.map(norm_key));
+fn render(body: ElementRef, page_title: Option<&str>, heuristics: Option<usize>, controlled: &HashSet<String>) -> Rendered {
+    let mut w = Walker::new(heuristics, page_title.map(norm_key), controlled);
     w.visit(body, Ctx::default());
     w.flush();
     let first_h1 = w.first_h1.take();
@@ -99,12 +132,33 @@ fn render(body: ElementRef, page_title: Option<&str>, heuristics: Option<usize>)
 struct Ctx {
     /// Inside `main`, `article` or `role="main"`.
     in_main: bool,
+    /// Inside `section`, `article`, `aside`, `nav` or `main`: a `header` here is a section's
+    /// heading and intro, not the page banner.
+    in_section: bool,
+    /// Inside `h1`–`h6`.
+    in_heading: bool,
+    /// Element nesting depth.
+    depth: usize,
 }
 
-/// Always dropped, with everything inside.
+impl Ctx {
+    fn enter(self, el: ElementRef) -> Ctx {
+        let name = el.value().name();
+        let main = matches!(name, "main" | "article") || el.attr("role") == Some("main");
+        Ctx {
+            in_main: self.in_main || main,
+            in_section: self.in_section || main || matches!(name, "section" | "aside" | "nav"),
+            in_heading: self.in_heading || matches!(name, "h1" | "h2" | "h3" | "h4" | "h5" | "h6"),
+            depth: self.depth + 1,
+        }
+    }
+}
+
+/// Always dropped, with everything inside. (`button` is dropped unless it holds content; see
+/// `Walker::skip`.)
 const DROP_TAGS: &[&str] = &[
-    "script", "style", "noscript", "template", "nav", "aside", "form", "head", "title", "iframe",
-    "frame", "frameset", "svg", "canvas", "button", "select", "option", "textarea", "input",
+    "script", "style", "noscript", "template", "nav", "aside", "head", "title", "iframe",
+    "frame", "frameset", "svg", "canvas", "select", "option", "textarea", "input",
     "object", "embed", "audio", "video", "map", "datalist", "link", "meta",
 ];
 
@@ -136,6 +190,7 @@ const BLOCK_TAGS: &[&str] = &[
     "figcaption",
     "figure",
     "footer",
+    "form",
     "header",
     "hgroup",
     "html",
@@ -177,37 +232,74 @@ fn is_protected(el: ElementRef) -> bool {
     is_main_like(el) || el.descendent_elements().skip(1).any(is_main_like)
 }
 
-fn has_boilerplate_attr(el: ElementRef) -> bool {
-    let mut s = String::new();
-    if let Some(id) = el.attr("id") {
-        s.push_str(id);
+/// Whole class tokens that mark boilerplate.
+const BOILERPLATE_TOKENS: &[&str] = &[
+    "nav", "navbar", "navigation", "sidenav", "subnav", "menu", "menubar", "sidebar", "footer",
+    "breadcrumb", "breadcrumbs", "toc", "editsection", "cookieconsent", "cookiebanner",
+    "adsbygoogle", "advert", "adverts", "advertisement", "advertising", "sponsored",
+];
+
+/// Parts of hyphenated tokens that mark boilerplate when they come first or last
+/// (`site-footer`, `main-menu`, `sidebar-left`, `ad-slot`, `cookie-banner`).
+const BOILERPLATE_PARTS: &[&str] = &[
+    "nav", "navbar", "navigation", "sidenav", "menu", "menubar", "sidebar", "footer",
+    "breadcrumb", "breadcrumbs", "toc", "editsection", "ad", "ads", "advert", "advertisement",
+    "sponsor", "sponsored", "cookie", "cookies", "consent",
+];
+
+/// Prefixes of classes that describe the content, not the element's role: WordPress taxonomy
+/// classes (`category-cookies`, `tag-navigation`) and state classes (`has-sidenav`).
+const CONTENT_CLASS_PREFIXES: &[&str] = &[
+    "category", "tag", "post", "type", "format", "has", "with", "no", "is", "page", "single",
+    "term", "taxonomy", "bg", "text", "color",
+];
+
+/// "menu" is a navigation menu, but a restaurant's too: only as a whole token or a last part.
+const LEADING_PART_EXCEPTIONS: &[&str] = &["menu", "menubar", "cookie", "cookies", "consent", "ad", "ads"];
+
+fn is_boilerplate_token(token: &str) -> bool {
+    let t = token.to_ascii_lowercase();
+    if BOILERPLATE_TOKENS.contains(&t.as_str()) {
+        return true;
     }
-    if let Some(class) = el.attr("class") {
-        s.push(' ');
-        s.push_str(class);
+    let parts: Vec<&str> = t.split(['-', '_']).filter(|p| !p.is_empty()).collect();
+    if parts.len() < 2 {
+        // One word glued from two: "printfooter", "leftsidebar", "topnavbar".
+        const GLUED: &[&str] = &["footer", "sidebar", "navbar", "navigation", "breadcrumb", "breadcrumbs", "menubar"];
+        return GLUED.iter().any(|g| t.len() > g.len() && (t.ends_with(g) || t.starts_with(g)));
     }
-    if s.trim().is_empty() {
+    if CONTENT_CLASS_PREFIXES.contains(&parts[0]) {
         return false;
     }
-    let s = s.to_ascii_lowercase();
-    if [
-        "menu",
-        "sidebar",
-        "footer",
-        "breadcrumb",
-        "cookie",
-        "editsection",
-    ]
-    .iter()
-    .any(|k| s.contains(k))
-    {
+    let first = parts[0];
+    let last = parts[parts.len() - 1];
+    if BOILERPLATE_PARTS.contains(&last) && !matches!(last, "cookie" | "cookies" | "consent" | "ad" | "ads") {
         return true;
     }
-    if s.match_indices("nav").any(|(i, _)| !s[..i].ends_with('u')) {
+    // cookie-banner, cookie-consent, ad-slot, ads-container, sidebar-left, nav-tabs
+    if BOILERPLATE_PARTS.contains(&first) && !LEADING_PART_EXCEPTIONS.contains(&first) {
         return true;
     }
-    s.split(|c: char| !c.is_ascii_alphanumeric())
-        .any(|t| t == "toc")
+    if matches!(first, "cookie" | "cookies") && parts.iter().any(|p| matches!(*p, "banner" | "consent" | "notice" | "bar" | "popup" | "law" | "modal")) {
+        return true;
+    }
+    if matches!(first, "ad" | "ads") && parts.iter().any(|p| matches!(*p, "slot" | "unit" | "container" | "wrapper" | "banner" | "box" | "block" | "space" | "zone" | "placeholder" | "leaderboard")) {
+        return true;
+    }
+    if matches!(last, "ad" | "ads") && parts.len() == 2 && matches!(first, "banner" | "sidebar" | "header" | "footer" | "inline" | "top" | "bottom" | "sticky" | "google" | "display") {
+        return true;
+    }
+    false
+}
+
+fn has_boilerplate_attr(el: ElementRef) -> bool {
+    let name = el.value().name();
+    // Sections' and headings' ids are generated from their heading ("navigation-menus").
+    let id_counts = !matches!(name, "section" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "article" | "main");
+    if id_counts && el.attr("id").is_some_and(|id| id.split_whitespace().any(is_boilerplate_token)) {
+        return true;
+    }
+    el.attr("class").is_some_and(|c| c.split_whitespace().any(is_boilerplate_token))
 }
 
 #[derive(Default)]
@@ -218,46 +310,91 @@ struct LinkStats {
 }
 
 /// Visible-character counts for link density; `None` if the block has more than `budget`
-/// characters (big blocks are content, and this keeps the check cheap).
+/// characters or [`STAT_NODE_BUDGET`] nodes (big blocks are content, and this keeps the check
+/// cheap). Iterative, so any nesting depth is fine.
 fn link_stats(el: ElementRef, budget: usize) -> Option<LinkStats> {
-    fn acc(el: ElementRef, in_link: bool, st: &mut LinkStats, budget: usize) -> bool {
-        for child in el.children() {
-            match child.value() {
-                Node::Text(t) => {
-                    let n = t.chars().filter(|c| !c.is_whitespace()).count();
-                    st.chars += n;
-                    if in_link {
-                        st.link_chars += n;
-                    }
-                    if st.chars > budget {
-                        return false;
-                    }
-                }
-                Node::Element(e) => {
-                    if DROP_TAGS.contains(&e.name()) {
-                        continue;
-                    }
-                    let Some(c) = ElementRef::wrap(child) else {
-                        continue;
-                    };
-                    let is_link = e.name() == "a";
-                    if is_link {
-                        st.links += 1;
-                    }
-                    if !acc(c, in_link || is_link, st, budget) {
-                        return false;
-                    }
-                }
-                _ => {}
-            }
-        }
-        true
-    }
-    let mut st = LinkStats::default();
-    acc(el, false, &mut st, budget).then_some(st)
+    text_stats(el, budget, Some(STAT_NODE_BUDGET), false)
 }
 
-struct Walker {
+/// Characters of the page's visible text: what the tag rules keep, outside footers, page
+/// banners, hidden elements and dropped roles.
+fn visible_chars(body: ElementRef) -> usize {
+    text_stats(body, usize::MAX, None, true).map_or(0, |s| s.chars)
+}
+
+fn text_stats(root: ElementRef, budget: usize, node_budget: Option<usize>, visible_only: bool) -> Option<LinkStats> {
+    let mut st = LinkStats::default();
+    let mut nodes = 0usize;
+    // (node, inside a link, inside a section-like element)
+    let mut stack: Vec<_> = root.children().rev().map(|c| (c, false, false)).collect();
+    while let Some((node, in_link, in_section)) = stack.pop() {
+        nodes += 1;
+        if node_budget.is_some_and(|b| nodes > b) {
+            return None;
+        }
+        match node.value() {
+            Node::Text(t) => {
+                let n = t.chars().filter(|c| !c.is_whitespace()).count();
+                st.chars += n;
+                if in_link {
+                    st.link_chars += n;
+                }
+                if st.chars > budget {
+                    return None;
+                }
+            }
+            Node::Element(e) => {
+                let name = e.name();
+                if DROP_TAGS.contains(&name) || name == "button" {
+                    continue;
+                }
+                if visible_only {
+                    let hidden = e.attr("hidden").is_some()
+                        || e.attr("aria-hidden") == Some("true")
+                        || e.attr("role").is_some_and(|r| DROP_ROLES.contains(&r.trim().to_ascii_lowercase().as_str()));
+                    if hidden || name == "footer" || (name == "header" && !in_section) {
+                        continue;
+                    }
+                }
+                let is_link = name == "a";
+                if is_link {
+                    st.links += 1;
+                }
+                let section = in_section || matches!(name, "main" | "article" | "section" | "aside");
+                for c in node.children().rev() {
+                    stack.push((c, in_link || is_link, section));
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(st)
+}
+
+/// The text under `el`, flattened (no structure), skipping what the tag rules drop. For
+/// subtrees nested deeper than [`MAX_DEPTH`].
+fn flat_text(el: ElementRef, out: &mut String) {
+    let mut stack: Vec<_> = el.children().rev().collect();
+    while let Some(node) = stack.pop() {
+        match node.value() {
+            Node::Text(t) => {
+                out.push_str(t);
+            }
+            Node::Element(e) => {
+                if DROP_TAGS.contains(&e.name()) || e.name() == "button" {
+                    continue;
+                }
+                if is_block(e.name()) || e.name() == "br" {
+                    out.push(' ');
+                }
+                stack.extend(node.children().rev());
+            }
+            _ => {}
+        }
+    }
+}
+
+struct Walker<'c> {
     b: SectionBuilder,
     inline: String,
     /// `Some(visible characters on the page)`: apply the class/id and link-density heuristics.
@@ -266,10 +403,12 @@ struct Walker {
     title_key: Option<String>,
     first_h1: Option<String>,
     headings_as_text: bool,
+    /// Ids named by some `aria-controls`.
+    controlled: &'c HashSet<String>,
 }
 
-impl Walker {
-    fn new(heuristics: Option<usize>, title_key: Option<String>) -> Self {
+impl<'c> Walker<'c> {
+    fn new(heuristics: Option<usize>, title_key: Option<String>, controlled: &'c HashSet<String>) -> Self {
         Walker {
             b: SectionBuilder::new(),
             inline: String::new(),
@@ -277,7 +416,16 @@ impl Walker {
             title_key,
             first_h1: None,
             headings_as_text: false,
+            controlled,
         }
+    }
+
+    /// A `hidden` element that is content: a tab or accordion panel some control reveals.
+    fn revealable(&self, el: ElementRef) -> bool {
+        let e = el.value();
+        e.attr("hidden").is_some_and(|h| h.eq_ignore_ascii_case("until-found"))
+            || e.attr("role").is_some_and(|r| matches!(r.trim().to_ascii_lowercase().as_str(), "tabpanel" | "region"))
+            || e.attr("id").is_some_and(|id| self.controlled.contains(id))
     }
 
     fn flush(&mut self) {
@@ -289,10 +437,18 @@ impl Walker {
     fn skip(&self, el: ElementRef, ctx: Ctx) -> bool {
         let e = el.value();
         let name = e.name();
-        if DROP_TAGS.contains(&name) || name == "footer" || (name == "header" && !ctx.in_main) {
+        if DROP_TAGS.contains(&name) || name == "footer" || (name == "header" && !ctx.in_section) {
             return true;
         }
-        if e.attr("hidden").is_some() || e.attr("aria-hidden") == Some("true") {
+        if name == "button" {
+            // An accordion's question (`<h2><button aria-expanded>Q</button></h2>`) is
+            // content; a plain control's label isn't.
+            let toggles = ["aria-expanded", "aria-controls", "data-bs-toggle", "data-toggle"].iter().any(|a| e.attr(a).is_some());
+            if !(toggles || ctx.in_heading) {
+                return true;
+            }
+        }
+        if (e.attr("hidden").is_some() && !self.revealable(el)) || e.attr("aria-hidden") == Some("true") {
             return true;
         }
         if let Some(style) = e.attr("style") {
@@ -315,7 +471,7 @@ impl Walker {
         };
         // Boilerplate is small: never remove an element holding half the page's text or more.
         let small = page_chars / 2;
-        let hit = if has_boilerplate_attr(el) {
+        let hit = if name == "form" || has_boilerplate_attr(el) {
             link_stats(el, small).is_some()
         } else {
             LINK_DENSITY_TAGS.contains(&name)
@@ -338,6 +494,12 @@ impl Walker {
     }
 
     fn visit_children(&mut self, el: ElementRef, ctx: Ctx) {
+        if ctx.depth > MAX_DEPTH {
+            let mut t = String::new();
+            flat_text(el, &mut t);
+            self.push_text(&t);
+            return;
+        }
         for child in el.children() {
             match child.value() {
                 Node::Text(t) => self.push_text(t),
@@ -356,11 +518,7 @@ impl Walker {
             return;
         }
         let name = el.value().name();
-        let ctx = Ctx {
-            in_main: ctx.in_main
-                || matches!(name, "main" | "article")
-                || el.attr("role") == Some("main"),
-        };
+        let ctx = ctx.enter(el);
         match name {
             "br" => self.inline.push('\n'),
             "img" | "area" => {
@@ -440,6 +598,10 @@ impl Walker {
     }
 
     fn collect_inline(&self, el: ElementRef, ctx: Ctx, out: &mut String) {
+        if ctx.depth > MAX_DEPTH {
+            flat_text(el, out);
+            return;
+        }
         for child in el.children() {
             match child.value() {
                 Node::Text(t) => out.push_str(t),
@@ -463,10 +625,10 @@ impl Walker {
                             || matches!(n, "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "pre") =>
                         {
                             out.push(' ');
-                            self.collect_inline(c, ctx, out);
+                            self.collect_inline(c, ctx.enter(c), out);
                             out.push(' ');
                         }
-                        _ => self.collect_inline(c, ctx, out),
+                        _ => self.collect_inline(c, ctx.enter(c), out),
                     }
                 }
                 _ => {}
@@ -475,6 +637,10 @@ impl Walker {
     }
 
     fn raw_text(&self, el: ElementRef, ctx: Ctx, out: &mut String) {
+        if ctx.depth > MAX_DEPTH {
+            flat_text(el, out);
+            return;
+        }
         for child in el.children() {
             match child.value() {
                 Node::Text(t) => out.push_str(t),
@@ -488,7 +654,7 @@ impl Walker {
                     if e.name() == "br" {
                         out.push('\n');
                     } else {
-                        self.raw_text(c, ctx, out);
+                        self.raw_text(c, ctx.enter(c), out);
                     }
                 }
                 _ => {}
@@ -497,6 +663,16 @@ impl Walker {
     }
 
     fn list_lines(&self, list: ElementRef, depth: usize, lines: &mut Vec<String>, ctx: Ctx) {
+        if ctx.depth > MAX_DEPTH {
+            let mut t = String::new();
+            flat_text(list, &mut t);
+            let t = collapse_ws(&t);
+            if !t.is_empty() {
+                lines.push(format!("{}- {t}", "  ".repeat(depth.min(8))));
+            }
+            return;
+        }
+        let ctx = ctx.enter(list);
         let ordered = list.value().name() == "ol";
         let mut n: i64 = list
             .attr("start")
@@ -775,6 +951,130 @@ mod tests {
     fn pre_keeps_lines_and_hidden_is_dropped() {
         let p = parse("<html><body><pre>line one\n  line two</pre><p hidden>secret</p><p style=\"display: none\">gone</p></body></html>");
         assert_eq!(all_text(&p), "line one\n  line two");
+    }
+
+    #[test]
+    fn a_form_wrapping_the_whole_page_is_content_but_a_search_box_is_not() {
+        let html = "<html><head><title>Permit Applications - City of Springfield</title></head><body>\
+<form id=\"aspnetForm\" method=\"post\" action=\"./permits.aspx\"><input type=\"hidden\" name=\"__VIEWSTATE\" value=\"x\">\
+<h1>Permit Applications</h1><p>A garage permit costs 85 dollars and needs form B-12 with a site plan.</p>\
+<p>The Planning Office processes applications within ten working days.</p>\
+</form></body></html>";
+        let t = all_text(&parse(html));
+        assert!(t.contains("garage permit costs 85 dollars") && t.contains("ten working days"), "{t}");
+        let html = "<html><body><form class=\"site-search\"><label>Search the site</label><input name=\"q\"><button>Go</button></form>\
+<p>A garage permit costs 85 dollars and needs form B-12 with a site plan.</p>\
+<p>The Planning Office processes applications within ten working days.</p></body></html>";
+        let t = all_text(&parse(html));
+        assert!(t.contains("garage permit costs 85 dollars"), "{t}");
+        assert!(!t.contains("Search the site"), "{t}");
+    }
+
+    #[test]
+    fn content_classes_that_contain_boilerplate_words_are_kept() {
+        let recipe = "Brown the butter and chill the dough overnight before baking the cookies at 180 degrees.";
+        let html = format!(
+            "<html><body><div class=\"site\"><div id=\"content\">\
+<div class=\"post-12 post type-post status-publish category-cookies tag-baking\"><h1 class=\"entry-title\">Brown Butter Cookies</h1><p>{recipe}</p></div>\
+<div class=\"col-md-9 docs-content has-sidenav\"><h2>Install</h2><p>Run the installer with the default options and restart.</p></div>\
+<section class=\"menu-section\"><h2>Mains</h2><p>Slow-roasted lamb shoulder with rosemary potatoes.</p></section>\
+<div class=\"plan bg-navy\"><h2>Enterprise</h2><p>Enterprise includes single sign-on and a named contact.</p></div>\
+</div><div class=\"sidebar\"><p>About me</p></div><div class=\"site-footer\"><p>Lots of footer text about the site.</p></div></div></body></html>"
+        );
+        let t = all_text(&parse(&html));
+        for keep in [recipe, "default options", "lamb shoulder", "single sign-on"] {
+            assert!(t.contains(keep), "{keep:?} lost from {t:?}");
+        }
+        assert!(!t.contains("About me") && !t.contains("footer text"), "{t}");
+    }
+
+    #[test]
+    fn generated_section_ids_inside_main_do_not_remove_sections() {
+        let html = "<html><body><div class=\"body\" role=\"main\"><h1>Installation</h1>\
+<section id=\"navigation-menus\"><h2>Navigation menus</h2><p>Menus are configured in the theme file.</p></section>\
+<section id=\"session-cookies\"><h2>Session cookies</h2><p>Sessions expire after thirty minutes.</p></section>\
+<section id=\"footer-widgets\"><h2>Footer widgets</h2><p>Widgets take a title and a body.</p></section>\
+</div></body></html>";
+        let t = all_text(&parse(html));
+        for keep in ["theme file", "thirty minutes", "title and a body"] {
+            assert!(t.contains(keep), "{keep:?} lost from {t:?}");
+        }
+    }
+
+    #[test]
+    fn accordions_keep_their_questions_and_collapsed_answers() {
+        let html = "<html><body><main><h1>FAQ</h1>\
+<h2><button aria-expanded=\"true\" aria-controls=\"p1\">Can I get a refund after cancelling?</button></h2>\
+<div id=\"p1\"><p>Yes, within 14 days of the charge we refund it in full.</p></div>\
+<h2><button aria-expanded=\"false\" aria-controls=\"p2\">What payment methods do you accept?</button></h2>\
+<div id=\"p2\" hidden><p>Visa, Mastercard and SEPA transfers.</p></div>\
+<div role=\"tabpanel\" hidden><p>On Windows, run setup.exe as an administrator.</p></div>\
+<h2 class=\"accordion-header\"><button class=\"accordion-button\" data-bs-toggle=\"collapse\">Do you ship lithium batteries?</button></h2>\
+<div class=\"accordion-collapse collapse\"><div class=\"accordion-body\">No, carriers refuse them.</div></div>\
+<p hidden>Internal draft note.</p><button type=\"submit\">Send</button>\
+</main></body></html>";
+        let p = parse(html);
+        let headings: Vec<String> = p.sections.iter().filter_map(|s| s.heading_path.last().cloned()).collect();
+        assert!(headings.contains(&"Can I get a refund after cancelling?".to_string()), "{headings:?}");
+        assert!(headings.contains(&"Do you ship lithium batteries?".to_string()), "{headings:?}");
+        let t = all_text(&p);
+        for keep in ["within 14 days", "SEPA transfers", "setup.exe", "carriers refuse them"] {
+            assert!(t.contains(keep), "{keep:?} lost from {t:?}");
+        }
+        assert!(!t.contains("Internal draft") && !t.contains("Send"), "{t}");
+    }
+
+    #[test]
+    fn a_header_inside_a_section_is_the_sections_heading_not_the_page_banner() {
+        let html = "<html><body><header><p>Site banner</p></header>\
+<section><header><h2>Performance</h2><p>Gateway median latency is 800 ms.</p></header><p>Benchmarks were run on three nodes.</p></section>\
+<section><header><h2>Limits</h2><p>The API allows 2,000 req/s per tenant.</p></header></section></body></html>";
+        let p = parse(html);
+        let t = all_text(&p);
+        assert!(t.contains("800 ms") && t.contains("2,000 req/s"), "{t}");
+        assert!(!t.contains("Site banner"), "{t}");
+        assert!(paths(&p).contains(&vec!["Performance".to_string()]), "{:?}", paths(&p));
+    }
+
+    #[test]
+    fn ads_are_dropped() {
+        let body = "<p>Keep mowing until the grass stops growing, lowering the blade a notch each time.</p>".repeat(3);
+        let html = format!(
+            "<html><body><article><h1>Fall Lawn Care</h1>\
+<div class=\"ad-slot leaderboard\"><p>ADVERTISEMENT SuperGro Turf Builder: 50% off this week</p></div>{body}\
+<ins class=\"adsbygoogle\">Buy now</ins><p class=\"sponsored-inline\">Sponsored: Try LawnBot Pro today.</p>\
+<p>Water deeply once a week until the ground freezes.</p></article></body></html>"
+        );
+        let t = all_text(&parse(&html));
+        assert!(t.contains("Keep mowing") && t.contains("ground freezes"), "{t}");
+        for ad in ["SuperGro", "Buy now", "LawnBot"] {
+            assert!(!t.contains(ad), "{ad:?} leaked into {t:?}");
+        }
+    }
+
+    #[test]
+    fn deep_nesting_is_read_without_overflowing_a_small_stack() {
+        // 5,000 levels overflowed the old recursive walker on a 2 MiB stack. (html5ever's own
+        // tree building is quadratic in depth, so far deeper documents are slow in debug builds.)
+        let depth = 5_000;
+        let nested = format!("{}<p>Deep content survives.</p>{}", "<div>".repeat(depth), "</div>".repeat(depth));
+        let unclosed: String = (0..3_000).map(|i| format!("<div>line {i} ")).collect();
+        let doc = format!("<html><body><p>Top.</p>{nested}</body></html>");
+        // The MCP worker's stack is 2 MiB; parse there.
+        let (text, frag, open) = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                let t = all_text(&parse(&doc));
+                let f = fragment_paragraphs(&nested).join("\n");
+                let o = all_text(&parse(&format!("<html><body>{unclosed}</body></html>")));
+                (t, f, o)
+            })
+            .unwrap()
+            .join()
+            .expect("no stack overflow");
+        assert!(text.contains("Top.") && text.contains("Deep content survives."), "{text}");
+        assert!(frag.contains("Deep content survives."), "{frag}");
+        assert!(open.contains("line 0") && open.contains("line 2999"), "{}", &open[..200.min(open.len())]);
     }
 
     #[test]

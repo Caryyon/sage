@@ -108,7 +108,12 @@ pub fn serve<R: BufRead, W: Write + Send + 'static>(home: PathBuf, mut input: R,
     let worker = {
         let shared = Arc::clone(&shared);
         let cfg = cfg.clone();
-        thread::Builder::new().name("sage-mcp-worker".into()).spawn(move || run_worker(sage, cfg, rx, shared))?
+        // The same stack as the CLI's main thread (8 MiB), not the 2 MiB default: ingest and
+        // PDF parsing do the same work here.
+        thread::Builder::new()
+            .name("sage-mcp-worker".into())
+            .stack_size(8 * 1024 * 1024)
+            .spawn(move || run_worker(sage, cfg, rx, shared))?
     };
     let mut server = Server { shared: Arc::clone(&shared), jobs: Some(tx), cfg, initialized: false };
     let mut buf = Vec::new();
