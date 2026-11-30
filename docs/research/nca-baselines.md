@@ -20,15 +20,15 @@ everything after it is how we got there.
 | # | 2026 claim | verdict | evidence (held-out, 95% CI) |
 |---|---|---|---|
 | 1a | The NCA language model learns to predict text ("4% top-5 (20x over random)"; "the NCA is clearly learning statistical structure from text"; "signal ratios of 30–240× random are not noise") | **Not supported** | On four unseen books, `<unk>` targets excluded: top-5 **4.6% [3.5, 5.8]**, below copying the context (14.0 [12.2, 15.8]), a constant unigram guess (21.8 [19.5, 24.0]) and a bigram (36.3 [33.8, 38.8]). Log-loss 5.67 nats/token vs 4.34 for unigram. |
-| 1b | Training the NCA weights is what makes it work | **Not supported** | Trained − its own untrained init: **+0.0 [+0.0, +0.0]** top-5 points; trained − the same weights with the NCA switched off (0 steps): −0.1 [−0.2, +0.0]. Top-1 predictions are identical to the 0-step model on 99.7–99.8% of windows. Training 24× longer moved the weights by 56% of their norm and accuracy by nothing. The same holds for the full-size model (32×32, 5 steps, 4,096 words). |
-| 2a | The NCA grid is a knowledge store whose structure adds to retrieval | **Not supported** (it is a lossy vector store, nothing more) | Grid recall equals brute-force cosine over the 48-d vectors it stores (paraphrase hit@1 at 10,000 facts: grid − flat on the same vectors **−1.7 [−3.0, −0.3]** points; never significantly positive at any size). The 384 → 96 → 48 compression costs 44 points (95.3 → 51.7). Exact-text queries work (≈100%), as they do for any store that keeps the vector. A query takes seconds (7.2 s median at 10,000 facts, vs 27 ms for brute force on the full vectors), mostly through an implementation inefficiency. |
-| 2b | Consolidation (decay, Hebbian strengthening, spreading activation, embedding diffusion) strengthens knowledge and forms associations | **Not supported — it degrades recall** | Never helps at any size. After 300 steps, paraphrase hit@1 at 10,000 facts falls **50.0 → 17.7**, and cosine on the stored vectors finds only 40% of exact queries. Facts in neighbouring cells are no more related than random pairs (mean cosine 0.461 vs 0.459), because a fact's cell is a hash of its vector. |
+| 1b | Training the NCA weights is what makes it work | **Not supported** | Trained − its own untrained init: **+0.0 [+0.0, +0.0]** top-5 points; trained − the same weights with the NCA switched off (0 steps): −0.1 [−0.2, +0.0]. Top-1 predictions are identical to the 0-step model on 99.7–99.8% of windows. Training far longer (1,500 minibatch Adam steps on 24,000 fresh windows, against the published 10 steps on 450 windows) moved the weights by 56% of their norm and held-out accuracy by nothing. The same holds for the full-size model (32×32, 5 steps, 4,096 words). |
+| 2a | The NCA grid is a knowledge store whose structure adds to retrieval | **Not supported** (it is a lossy vector store, nothing more) | Grid recall is at best equal to brute-force cosine over the 48-d vectors it stores (paraphrase hit@1 at 10,000 facts: grid − flat on the same vectors **−1.7 [−3.0, −0.3]** points; never significantly positive at any size, significantly negative at 1,000 and 10,000 BGE facts). The 384 → 96 → 48 compression costs 44 points (95.3 → 51.7). Exact-text queries work (≈100%), as they do for any store that keeps the vector. A query takes seconds (7.2 s median at 10,000 facts, vs 27 ms for brute force on the full vectors, on a heavily loaded machine; 2.4 s vs 6 ms in a rerun at lower load), mostly through an implementation inefficiency. |
+| 2b | Consolidation (decay, Hebbian strengthening, spreading activation, embedding diffusion) strengthens knowledge and forms associations | **Not supported — it degrades recall** | Never helps at any size. After 300 steps, paraphrase hit@1 at 10,000 facts falls **50.0 → 17.7**, and cosine on the stored vectors finds only 40% of exact queries. Facts in neighbouring cells are no more related than random pairs (mean cosine 0.461 vs 0.459–0.460 over two runs), because a fact's cell is a hash of its vector. |
 | 3 | A random NCA reservoir plus a trained linear readout turns text into useful features ("100% top-1"; "122× improvement over baseline") | **Not supported** | On held-out text the readout on reservoir features scores the same as the same readout on the reservoir's raw input (differences −0.3 to +1.2 points across 8 comparisons; only one interval is clearly above 0), about the same as a constant unigram guess, and 12–27 top-5 points below a bigram. The 2026 numbers were training-set accuracy: 85% on its 100 training windows vs 36% held out (16×16 grid). |
 
 The prior investigation's three suspicions are confirmed: the published numbers came from
 training data, compared top-5 accuracy with a top-1 chance rate, and used tiny evaluation sets
 with best-of-N selection; the trained NCA-LM is the untrained / zero-step model and loses to a
-constant unigram guess on held-out text; and the knowledge grid ranks exactly like brute-force
+constant unigram guess on held-out text; and the knowledge grid ranks no better than brute-force
 cosine over its compressed vectors. None of the three NCA mechanisms earns a place in SAGE.
 
 ## How the 2026 numbers were produced
@@ -60,8 +60,9 @@ Three further problems turned up while reading the code:
 All three experiments run from one binary with fixed seeds (master seed 20261130; every
 random choice draws from a stream derived from it) and report 95% percentile-bootstrap
 confidence intervals (2,000 resamples over test items; paired differences resample the
-shared items). The corpus is the 20 Project Gutenberg books SAGE already ships for NCA
-training, read only (the files carry no Gutenberg licence text; the harness would strip it).
+shared items). The corpus is the 20 Project Gutenberg books that
+`sage-learn --download-gutenberg` puts in `~/.sage/corpus` for NCA training, read only (the
+download already strips the Gutenberg licence text; the harness would strip it too).
 
 **Held-out split.** Models train on three books — *Alice in Wonderland* (pg11), *The Count
 of Monte Cristo* (pg1184) and *The Prince* (pg1232), which are what `sage-nca-train-text`
@@ -124,9 +125,9 @@ sandbox models directory). The grid's own pipeline then reduces it to 96-d with
 `reduce_embedding` and normalises it — exactly the fastembed branch of `encode_text` — and
 `write_knowledge` projects that to 48 slots with its Johnson–Lindenstrauss projection.
 (b) The grid's offline hash encoder `encode_text_hash` (96-d, lexical), which is what the grid
-uses without Ollama or fastembed. In 2026 the grid's semantic encoder was Ollama's
-nomic-embed-text or fastembed's all-MiniLM-L6-v2; neither was available offline here, and
-the point of the experiment — what the grid does to *whatever* vectors it is given — does
+uses without Ollama, fastembed or a learned `embedding_projection.bin`. In 2026 the grid's
+semantic encoder was Ollama's nomic-embed-text or fastembed's all-MiniLM-L6-v2; neither was
+available offline here, and the point of the experiment — what the grid does to *whatever* vectors it is given — does
 not depend on which embedder produced them.
 
 **Systems.** Facts are written with `write_knowledge` plus the text-store entry and recency
@@ -256,24 +257,26 @@ same metric on its 450 training windows is 37.1%. The best-epoch selection kept 
 | 20262131 | 1 | 32.0% | 37.1% | 0.017 | 99.8% | 100.0% | 100% |
 | 20262132 | 3 | 32.0% | 37.1% | 0.043 | 99.7% | 99.8% | 100% |
 
-On held-out text that 32% is essentially the share of `<unk>` targets: the NCA ranks `<unk>`
-first almost everywhere (its top-1 with `<unk>` included is 30.9%, the `<unk>` share, the same
-as the constant unigram guess), and with `<unk>` excluded its top-5 is 4.6%.
+That 32% (16 of 50 windows) is mostly `<unk>`: 12 of the 50 eval windows (24%) have `<unk>`
+as the target, and the NCA ranks `<unk>` first almost everywhere (on held-out text its top-1
+with `<unk>` included is 30.9%, exactly the `<unk>` share there and the same as the constant
+unigram guess); with `<unk>` excluded its held-out top-5 is 4.6%.
 
 **Trained longer.** 1,500 minibatch Adam steps (24,000 windows) moved the weights by 56% of
-their norm; the training loss went from 5.88 (first 100 steps) to about 5.7–5.8 and stayed
-there. Held-out top-5 did not move (4.5 [3.4, 5.6]); log-loss improved from 5.666 to 5.611,
-against 4.344 for unigram, 3.688 for bigram and ln 1024 = 6.931 for uniform chance.
+their norm; the training loss went from 5.88 (mean of the first 100 steps) to 100-step means
+between 5.69 and 5.87 for the rest of the run, with no clear trend. Held-out top-5 did not
+move (4.5 [3.4, 5.6]); log-loss improved from 5.666 to 5.611, against 4.344 for unigram,
+3.688 for bigram and ln 1024 = 6.931 for uniform chance.
 
 **Why the NCA-LM cannot learn language, whatever the training.** The model's score for a
 token is the activation channel of the grid cell its id hashes to (`token_to_coord`). Two
 properties of the architecture decide the outcome before any training:
 
-- *Hash collisions.* 1,024 tokens share 256 cells, four per cell (4,096 share 1,024 cells at
-  the full size). Tokens in one cell always get identical scores, and ties go to the lower
-  id, so three quarters of the vocabulary can never be the top-1 prediction. `<unk>` (id 0),
-  about 30% of every context, shares its cell with ids 289, 426 and 563, which inherit its
-  high score; that is consistent with the model's near-zero top-1 (0.1%) once `<unk>` is
+- *Hash collisions.* 1,024 tokens share 256 cells, four per cell on average (two to six;
+  4,096 share 1,024 cells at the full size, one to seven per cell). Tokens in one cell always
+  get identical scores, and ties go to the lower id, so three quarters of the vocabulary can
+  never be the top-1 prediction. `<unk>` (id 0), about 30% of every context, shares its cell
+  with ids 289, 426 and 563, which inherit its high score; that is consistent with the model's near-zero top-1 (0.1%) once `<unk>` is
   removed from the candidates, and it is why the NCA does worse than plain copy-the-context
   although its top-1 predictions are context tokens 100% of the time.
 - *No place to store token statistics.* The update rule is one MLP shared by every cell of a
@@ -403,6 +406,11 @@ Reproduce with `$B lm --out results-full --grid 32 --steps 5 --vocab 4096 --cont
 | hash | 1,000 | 1,000 | 5 | 0 | 1032.2 (3272.4) | 0.126 (0.188) | 0.058 (0.067) |
 | hash | 10,000 | 9,990 | 725 | 10 | 11876.0 (16919.0) | 11.5 (23.0) | 0.871 (27.702) |
 
+Latencies were measured one query at a time on a shared machine (load average 60–100), so
+treat the absolute numbers as rough: a rerun of BGE at 10,000 facts at load ≈ 35 gave a
+2,449 ms median grid query against 6.0 ms for flat full-dimensional cosine (0.44 ms at 48-d).
+The ratio, hundreds of times, held in both runs.
+
 **Are neighbouring facts related?** (`neighbours`, 10,000 facts, all pairs of facts in
 adjacent cells as `consolidate_knowledge` sees them, vs 20,000 random pairs of stored facts.)
 
@@ -410,6 +418,11 @@ adjacent cells as `consolidate_knowledge` sees them, vs 20,000 random pairs of s
 |---|---|---|---|---|
 | BGE-small | 6,125 | 0.461 [0.459, 0.463] | 0.459 [0.458, 0.461] | 0.0% (chance 0.012%) |
 | hash encoder | 6,128 | 0.247 [0.244, 0.250] | 0.247 [0.245, 0.248] | 0.0% (chance 0.012%) |
+
+The random-pair column is not bit-reproducible: `neighbours` collects the stored facts from a
+`HashMap`, so the 20,000 random pairs (and the order in which the neighbour pairs are
+bootstrapped) change from run to run. A rerun gave 0.460 [0.459, 0.461] for BGE and
+0.247 [0.245, 0.248] for the hash encoder; the neighbour means did not change.
 
 What the numbers say:
 
@@ -429,16 +442,21 @@ What the numbers say:
   query, not the stored knowledge, does the work. A `HashMap` from text to fact does the same.
 - **Consolidation degrades memory.** 3 steps (what `sage-learn` and `brain_activity` run per
   pass) change nothing measurable; 30 steps cost 8.7 [4.7, 13.0] points of paraphrase hit@1 at
-  10,000 facts and 300 steps cost 32.3 [26.7, 38.3]. 300 is not extreme: the knowledge loop
-  ran 2 steps on every chat turn and the worker ran more periodically. Decay never fires for
-  a fresh fact (its activation, 0.9, is above the 0.25 threshold). Strengthening and spreading
-  fire wherever a cell happens to have two occupied neighbours — roughly a third of cells at
-  10,000 facts (binomial estimate at 15% occupancy), chosen by the hash, not by relevance —
-  and raise the activation and confidence terms the decoder adds to its score. Embedding
-  diffusion mixes 5% of the neighbourhood average into every occupied cell on every step, and
-  that neighbourhood is empty cells and unrelated facts (table above), so it erodes each
-  stored vector toward noise. "Association formation" needs related facts to be neighbours; in
-  this grid they never are.
+  10,000 facts and 300 steps cost 32.3 [26.7, 38.3]. 300 is not extreme: from June 2026 until
+  v0.7, `sage chat` ran `brain_activity` in the background, 3 steps every 6 seconds (300 steps
+  in ten minutes of chat), and the worker ran 2 more after each result it encoded. (The
+  knowledge loop's own 2-step `step_knowledge` was never called once it gained consolidation.)
+  Decay never fires for a fresh fact (its activation, 0.9, is above the 0.25 threshold).
+  Strengthening fires wherever an active cell happens to have at least two active neighbours —
+  roughly a third of occupied cells at 10,000 facts (binomial estimate at 15% occupancy),
+  chosen by the hash, not by relevance — and spreading adds activation to every occupied
+  neighbour of an active cell; both raise the activation term the decoder adds to its score
+  (strengthening also the confidence term). Embedding diffusion replaces every occupied cell's
+  vector with 95% of itself plus 5% of its neighbourhood average on every step, and that
+  neighbourhood is empty cells and unrelated facts (table above): a fact with no occupied
+  neighbour (about a quarter of them at 10,000 facts) only shrinks, which cosine ignores, but
+  every other stored vector drifts toward its neighbours' unrelated content. "Association
+  formation" needs related facts to be neighbours; in this grid they never are.
 - **Latency.** The decoder recomputes the query's 96 → 48 projection (4,608 hashed Gaussian
   coefficients) for every active cell, so a query costs seconds at 10,000 facts. That is an
   implementation defect, not a property of grids: fixed, a grid query would cost about what
@@ -501,10 +519,11 @@ What the numbers say:
   `<unk>` excluded). Only one interval lies clearly above zero (+1.2 [+0.3, +2.1] top-1 at 8×8
   with 100 windows; one more touches it, +0.8 [+0.0, +1.5]); both are about a point and do not
   recur in the other settings. A one-hot encoding of the five context tokens does as well.
-- **None of the readouts learns much more than word frequency.** Held out, every readout lands
-  near the constant unigram guess (with 2,000 windows, 1–2 points above it with `<unk>`
-  excluded; with the published 100 windows, 0–11 points below it), and the reservoir is 12–27
-  top-5 points below a bigram count model.
+- **None of the readouts learns much more than word frequency.** Held out, with `<unk>`
+  excluded, every readout lands near the constant unigram guess (with 2,000 windows, within
+  3 points of it, −2.8 to +2.9, top-1 and top-5; with the published 100 windows, from 0.1
+  above it to 11.8 below), and the reservoir readouts are 12–27 top-5 points below a bigram
+  count model.
 - **The 2026 numbers were memorisation.** With 100 training windows the 16×16 readout scores
   85% top-1 on its training windows and 36% held out (the unigram guess gets 41%). With 4,096
   features (16×16 FlatState) or 1,024 (8×8) and 20–100 examples, a linear readout can fit
@@ -545,6 +564,15 @@ Each command writes `results/<experiment>.md` (the tables in Results) and `resul
 configuration reported here; `--help` on each subcommand lists them. Wall-clock times on a
 24-thread machine that was shared with other jobs (load average 60–100): `lm` 92 min,
 `grid` ≈ 75 min, `reservoir` 11 min, `neighbours` a few minutes each.
+
+**Reproducibility, checked.** An independent rerun of the committed binary in a fresh sandbox
+reproduced bit for bit every estimate and interval of `lm` with its defaults (all three
+seeds, the long run, the linear baselines and the diagnostics), of `reservoir`, and of `grid`
+for both embedders up to 1,000 facts and for BGE at 10,000 facts (not rerun: the hash
+encoder at 10,000 facts and the full-size `lm` run of 1b); only latencies and wall-clock
+times differed. `neighbours` is the exception (see under its table). The reservoir readout sums its gradient over chunks sized by the
+number of rayon threads, so on a machine with a different thread count its numbers can differ
+in the last bits.
 
 Book checksums (sha256, first 16 hex digits): pg11 `082ce13f21b0bb09`, pg1184
 `31e9f5a3772a7227`, pg1232 `7223b420f28c36d0`, pg1342 `c823032da38963b1`, pg84
