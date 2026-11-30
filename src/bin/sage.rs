@@ -233,6 +233,19 @@ enum Commands {
         #[command(subcommand)]
         command: SpecialistCommands,
     },
+    /// Serve the SAGE Observatory: a public, live 3D view of a public demo brain reading public-domain books
+    // Hidden in builds without the `observatory` feature; running it there says how to get one.
+    #[cfg_attr(not(feature = "observatory"), command(hide = true))]
+    #[command(
+        long_about = "Serve the SAGE Observatory: a public, live 3D view of a dedicated public demo brain that learns \
+                      public-domain books from Project Gutenberg, one every --feed-interval, with a rate-limited search \
+                      box. No LLM, nothing visitors can write.\n\n\
+                      It never touches your own SAGE data: --data-dir is required, and a directory that is (or contains) \
+                      SAGE's data directory, or holds anything not learned from the public feed, is refused.\n\n\
+                      Example:\n  sage observe --data-dir /srv/sage-observatory --seed-corpus ~/books\n\
+                      Then open http://127.0.0.1:8090/live/ (docs/observatory.md)."
+    )]
+    Observe(ObserveArgs),
     /// Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as an MCP server on stdio
     #[command(
         long_about = "Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as a Model Context \
@@ -592,6 +605,7 @@ fn main() {
         Some(Commands::Reindex { embedder, yes }) => {
             run_reindex(&embedder, yes);
         }
+        Some(Commands::Observe(args)) => run_observe(args),
         Some(Commands::Mcp) => {
             if let Err(e) = sage::mcp::serve_stdio(sage_home()) {
                 fail(format!("sage mcp: {e}"));
@@ -715,6 +729,48 @@ fn main() {
             }
         },
     }
+}
+
+/// `sage observe` options (see `sage observe --help`).
+#[derive(clap::Args)]
+struct ObserveArgs {
+    /// The Observatory's own data directory (never your SAGE data directory)
+    #[arg(long, value_name = "DIR", required_unless_present = "healthcheck")]
+    data_dir: Option<std::path::PathBuf>,
+    /// Address to listen on
+    #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:8090")]
+    bind: String,
+    /// URL prefix of every route ("/" for the root)
+    #[arg(long, value_name = "PATH", default_value = "/live")]
+    base_path: String,
+    /// A reading list file, or a directory of pg<id>.txt books (default: the built-in list of
+    /// public-domain books, downloaded from gutenberg.org)
+    #[arg(long, value_name = "DIR_OR_LIST")]
+    feed: Option<std::path::PathBuf>,
+    /// Learn the next book of the feed this often (e.g. 30m, 2h, 1d)
+    #[arg(long, value_name = "DURATION", default_value = "2h")]
+    feed_interval: String,
+    /// pg<id>.txt books to learn first when the store is empty
+    #[arg(long, value_name = "DIR")]
+    seed_corpus: Option<std::path::PathBuf>,
+    /// With an empty store and no --seed-corpus: books of the feed fetched back to back on first start
+    #[arg(long, value_name = "N", default_value_t = 20)]
+    bootstrap: usize,
+    /// Embedder for a new store (default: SAGE's default embedder)
+    #[arg(long, value_name = "ID")]
+    embedder: Option<String>,
+    /// Searches per minute per visitor
+    #[arg(long, value_name = "N", default_value_t = 6, value_parser = clap::value_parser!(u32).range(1..=600))]
+    search_rate: u32,
+    /// Don't rerank search hits (and don't download the reranker)
+    #[arg(long)]
+    no_rerank: bool,
+    /// Download base for the reading list (a Gutenberg mirror; https, or http on localhost)
+    #[arg(long, value_name = "URL", default_value = "https://www.gutenberg.org/cache/epub", hide = true)]
+    feed_base_url: String,
+    /// Check that an Observatory answers on --bind / --base-path, then exit 0 or 1 (container health checks)
+    #[arg(long)]
+    healthcheck: bool,
 }
 
 /// `sage chat` options. The LLM flags override `[llm]` in config.toml for this session.
@@ -2921,6 +2977,44 @@ fn is_stop_word(word: &str) -> bool {
 // All of them go through `sage::app::Sage`, the layer chat, MCP and specialists share.
 
 /// Print an error and exit with status 1.
+/// `sage observe`
+#[cfg(feature = "observatory")]
+fn run_observe(args: ObserveArgs) {
+    use sage::observatory::{feed, normalise_base_path, server, ObserveConfig};
+    let bind: std::net::SocketAddr =
+        args.bind.parse().unwrap_or_else(|_| fail(format!("--bind {}: use an address like 127.0.0.1:8090", args.bind)));
+    let base = normalise_base_path(&args.base_path).unwrap_or_else(|e| fail(e));
+    if args.healthcheck {
+        std::process::exit(if server::healthcheck(bind, &base) { 0 } else { 1 });
+    }
+    let data_dir = args.data_dir.unwrap_or_else(|| fail("--data-dir is required"));
+    let cfg = ObserveConfig {
+        data_dir,
+        bind,
+        base_path: base,
+        feed: args.feed,
+        feed_base_url: args.feed_base_url,
+        feed_interval: feed::parse_duration(&args.feed_interval).unwrap_or_else(|e| fail(format!("--feed-interval: {e}"))),
+        seed_corpus: args.seed_corpus,
+        bootstrap: args.bootstrap,
+        embedder: args.embedder,
+        search_per_minute: args.search_rate,
+        rerank: !args.no_rerank,
+    };
+    if let Err(e) = sage::observatory::run(cfg) {
+        fail(e);
+    }
+}
+
+#[cfg(not(feature = "observatory"))]
+fn run_observe(_args: ObserveArgs) {
+    eprintln!(
+        "❌ `sage observe` is not in this build: the Observatory is built with the `observatory` feature.\n   \
+         Rebuild with: cargo build --release --features observatory"
+    );
+    std::process::exit(2);
+}
+
 fn fail(e: impl std::fmt::Display) -> ! {
     eprintln!("error: {e}");
     std::process::exit(1);
@@ -3043,6 +3137,7 @@ fn build_features() -> Vec<&'static str> {
         ("bundled-reranker", cfg!(feature = "bundled-reranker") && !cfg!(feature = "bundled-models")),
         ("embedded-llm", cfg!(feature = "embedded-llm")),
         ("research", cfg!(feature = "research")),
+        ("observatory", cfg!(feature = "observatory")),
         ("local-llm", cfg!(feature = "local-llm")),
         ("cuda", cfg!(feature = "cuda")),
         ("metal", cfg!(feature = "metal")),

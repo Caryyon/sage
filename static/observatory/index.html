@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#03050b">
+<meta name="referrer" content="no-referrer">
+<title>SAGE Observatory · a public brain, learning live</title>
+<meta name="description" content="Watch a public SAGE brain read public-domain books, live. Every point is a memory, placed by meaning. Ask it a question.">
+<meta name="sage-base" content="{{BASE}}">
+<link rel="icon" href="{{BASE}}/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{BASE}}/assets/style.css">
+<script type="module" src="{{BASE}}/assets/app.js"></script>
+</head>
+<body>
+<main id="stage" aria-label="A 3D view of the public brain's memories"></main>
+
+<header class="brand">
+  <div class="row">
+    <a class="logo" href="{{BASE}}/">SAGE <span>Observatory</span></a>
+    <span class="live" id="live"><i></i><b id="live-label">connecting…</b></span>
+  </div>
+  <p class="caption"><span class="lead">A public brain reading public-domain books. </span>Each point is one passage it has learned, coloured by book; its position is a 3D projection of meaning (<span id="layout-name">pca-3d</span>).</p>
+  <button class="about-btn" id="about-btn" type="button">About this view</button>
+</header>
+
+<div id="nogl" class="notice" hidden>
+  <strong>The 3D view needs WebGL</strong>, which this browser has turned off or doesn't support. The brain is still learning: the numbers, the live feed and the search box all work.
+</div>
+
+<aside class="panel" id="panel" aria-label="What the brain is doing">
+  <div class="stats">
+    <div><b id="stat-memories">–</b><span>memories</span></div>
+    <div><b id="stat-sources">–</b><span>books</span></div>
+    <div><b id="stat-viewers">–</b><span>watching</span></div>
+  </div>
+  <section class="now idle" id="now">
+    <h2>Reading now</h2>
+    <p id="now-title" class="title">–</p>
+    <div class="bar" id="now-bar" role="progressbar" aria-labelledby="now-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="now-fill"></i></div>
+    <p class="sub" id="now-sub"></p>
+  </section>
+  <section class="last">
+    <h2>Last learned</h2>
+    <p id="last-title" class="title">–</p>
+    <p class="sub" id="last-sub"></p>
+  </section>
+  <button class="panel-toggle" id="panel-toggle" type="button" aria-expanded="false" aria-controls="books-section">Books</button>
+  <section class="books" id="books-section">
+    <h2>Books <span id="books-count"></span></h2>
+    <ul id="books" class="legend" aria-label="Books, newest first. Hover or select one to see only its memories."></ul>
+  </section>
+</aside>
+
+<div class="ticker" id="ticker" aria-label="Live events"></div>
+
+<section class="ask" id="ask" aria-label="Ask the public brain">
+  <div id="answer" class="answer" hidden aria-live="polite">
+    <div class="answer-head">
+      <h2>From the books</h2>
+      <button type="button" id="clear" class="link">Clear</button>
+    </div>
+    <p id="answer-text" class="answer-text"></p>
+    <ol id="hits" class="hits"></ol>
+  </div>
+  <form id="ask-form" autocomplete="off">
+    <input id="q" name="q" type="search" maxlength="300" placeholder="Ask the public brain…" aria-label="Ask the public brain" enterkeyhint="search" spellcheck="false">
+    <button type="submit" id="ask-btn">Ask</button>
+  </form>
+  <p class="fineprint">Answers are quoted from the books it has read; no AI writes them. Your question isn't shown to other viewers or stored.</p>
+</section>
+
+<div class="tip" id="tip" hidden></div>
+
+<dialog id="about" aria-labelledby="about-h">
+  <div class="about-body">
+    <h2 id="about-h">About this view</h2>
+    <p><strong>SAGE</strong> is a private learning memory. On your own computer it reads your documents, remembers them exactly, and answers questions with citations, or says it doesn't know.</p>
+    <p><strong>This is a public demo brain, not anyone's memories.</strong> It reads only public-domain books from Project Gutenberg: a seed set of 20 classics, then the next book on its reading list every couple of hours. You are watching it learn in real time.</p>
+    <h3>What you're looking at</h3>
+    <ul>
+      <li><strong>Each point is one memory</strong>: a passage of a book. Colour is the book; brighter, larger points belong to more recently read books.</li>
+      <li><strong>Position is a 3D projection of meaning.</strong> SAGE turns every passage into a list of <span id="dim">384</span> numbers (an embedding) that captures what it is about. This view takes the three directions in which those embeddings vary most (principal component analysis) and spreads each one evenly across the cube. Passages that sit close together tend to be related. The axes have no fixed human meaning, and squeezing <span id="dim2">384</span> dimensions into 3 loses most of the detail, so treat it as a map, not a measurement.</li>
+      <li>The projection is fitted once and kept, so points don't move as new books arrive. When the brain has grown by half again, it is refitted and the map re-arranges itself.</li>
+      <li><strong>Points flying in</strong> from the edge of the cube are passages being learned right now. <strong>Pulses</strong> are recalls: someone asked a question and those memories answered, with a ripple to their nearest neighbours in the view.</li>
+      <li>The <strong>Memory Cube</strong>, a learned 3D map where position itself means something (neighbours are related by design), is in research. When it exists, this view will show it instead of the projection.</li>
+    </ul>
+    <h3>Asking</h3>
+    <p>The search box asks this public brain. There is no LLM: the answer is a sentence quoted from the best matching passage, with the passages it came from. Other viewers see only which memories lit up, never your question, and questions aren't stored. You can ask a few questions a minute.</p>
+    <h3>Your memories stay yours</h3>
+    <p>Your own SAGE runs on your machine, and your memories never leave it. Nothing from anyone's SAGE is in this brain, and it can't be: the Observatory refuses to serve anything that didn't come from its public reading list.</p>
+    <p class="links"><a href="https://github.com/Caryyon/sage" rel="noopener">SAGE on GitHub</a> · <a href="https://whatssage.ai" rel="noopener">whatssage.ai</a> · <a href="{{BASE}}/assets/LICENSE-three.txt">three.js licence (MIT)</a> · v{{VERSION}}</p>
+    <button type="button" id="about-close" class="close">Close</button>
+  </div>
+</dialog>
+
+<noscript><div class="notice">The Observatory needs JavaScript for its live view.</div></noscript>
+</body>
+</html>

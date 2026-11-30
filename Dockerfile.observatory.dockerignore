@@ -1,0 +1,18 @@
+# Build context for Dockerfile.observatory (BuildKit reads <Dockerfile>.dockerignore).
+# Unlike .dockerignore, this keeps data/observatory/ (the reading list is compiled in).
+target/
+.git/
+.claude/
+*.log
+logs/
+tmp/
+temp/
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.DS_Store
+sage-dashboard-client/
+data/*
+!data/observatory/

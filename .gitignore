@@ -57,7 +57,9 @@ test_text_encoding
 
 # Runtime data (regenerated at runtime)
 books/
-data/
+data/*
+# ...except the Observatory's reading list (compiled into `sage observe`).
+!data/observatory/
 sage_inner_world.json
 sage_semantic_memory.json
 sage_snapshots/

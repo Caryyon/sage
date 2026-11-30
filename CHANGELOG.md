@@ -22,6 +22,14 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 - Release builds bundle the embedder and reranker (`--features bundled-models`): one download,
   works offline.
 - Evaluation harness with a dev split and a sealed test split (`eval/`).
+- `sage observe` (feature `observatory`): the SAGE Observatory, a public, live 3D view of a
+  dedicated demo brain that learns public-domain books from Project Gutenberg, one every
+  `--feed-interval`, with a rate-limited extractive search. Refuses any data directory that is
+  or holds private SAGE data. PCA placement behind a `MapLayout` trait, binary snapshots,
+  Server-Sent Events, strict CSP, vendored three.js, `Dockerfile.observatory`.
+  docs/observatory.md.
+- `LearnOptions::on_progress`: `Sage::learn` reports each file and embedding batch (with the
+  chunk ids the store will give them) to a `ProgressSink`.
 
 ### Changed
 - v0.6 stores (`hdc_store.bin`) are migrated on first write; the old file is kept untouched.

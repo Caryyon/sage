@@ -276,6 +276,7 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 | Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder and the reranker built into the binary (about 174 MB more): learns, searches and reranks offline from the first run (a v0.6 `--fastembed` store needs `sage reindex` first, which also works offline). This is what release archives contain. |
 | Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. Only the v0.6 `sage node` chat uses it. |
 | Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`). |
+| Observatory | `cargo build --release --features observatory` | Adds `sage observe`: the public, live 3D view of a demo brain reading public-domain books ([docs/observatory.md](docs/observatory.md)). It never serves your own data directory. |
 
 `sage version` lists the features a binary was built with. Release archives are built for
 Linux x86_64 and macOS (Intel and Apple Silicon); other platforms build from source.
@@ -292,6 +293,10 @@ other. Its goals are connecting ideas across documents, summarising what SAGE kn
 topic, and staying accurate as the store grows. It joins the product only if it measurably
 beats plain retrieval on new evaluation categories without making the existing ones worse.
 The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md).
+
+Until the cube exists, the **Observatory** (`sage observe`, [docs/observatory.md](docs/observatory.md))
+shows a public demo brain learning public-domain books live, placed by a 3D projection of
+meaning (PCA) behind the same interface the cube's placement will use.
 
 ## Contributing
 

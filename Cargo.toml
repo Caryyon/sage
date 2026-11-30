@@ -87,6 +87,10 @@ bundled-reranker = []
 # `inference::embeddings`; and the `sage model` command. Off by default.
 embedded-llm = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:tokenizers"]
 ollama = []
+# `sage observe`: the SAGE Observatory, a public, live 3D view of a dedicated public demo brain
+# learning public-domain books (src/observatory, docs/observatory.md). Uses the axum / tokio /
+# reqwest dependencies the default build already has. Off by default.
+observatory = []
 local-llm = ["llama_cpp"]
 # GPU builds: CUDA for llama.cpp and (when `embedded-llm` or `research` is on) for candle.
 cuda = ["llama_cpp/cuda", "candle-core?/cuda", "candle-nn?/cuda", "candle-transformers?/cuda"]
@@ -473,6 +477,11 @@ path = "tests/integration/libp2p_direct_send.rs"
 [[test]]
 name = "e2e_local_llm"
 path = "tests/e2e_local_llm.rs"
+
+[[test]]
+name = "observatory"
+path = "tests/observatory.rs"
+required-features = ["observatory"]
 
 [[test]]
 name = "e2e_specialist_proof"

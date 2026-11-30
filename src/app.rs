@@ -227,6 +227,54 @@ impl fmt::Debug for PathFilter {
 /// Why [`Sage::learn`] refused a file its [`LearnOptions::allow`] filter rejected.
 pub const REFUSED_BY_FILTER: &str = "resolved outside the allowed directories; nothing from it was stored";
 
+/// What [`Sage::learn`] is doing right now, for front ends that show learning as it happens
+/// ([`LearnOptions::on_progress`]; the Observatory animates it). Called on the learning
+/// thread, inside the locked write: keep it quick.
+#[derive(Debug)]
+pub enum LearnProgress<'a> {
+    /// A file was read and chunked and is about to be embedded.
+    FileStarted { source: &'a str, title: &'a str, chunks: usize },
+    /// One embedding batch of that file is done. `ids[i]` is the chunk id `vectors[i]`'s chunk
+    /// gets when the file is stored (the store hands out ids in ordinal order, never reused);
+    /// `vectors` are as the embedder returned them (not normalised). `done` / `total` count
+    /// the file's chunks.
+    Embedded { source: &'a str, ids: &'a [u64], vectors: &'a [Vec<f32>], done: usize, total: usize },
+    /// The file is in the store (saved when `learn` returns), or failed.
+    FileFinished { source: &'a str, outcome: &'a FileOutcome },
+}
+
+/// A callback for [`LearnProgress`] ([`LearnOptions::on_progress`]).
+#[derive(Clone)]
+pub struct ProgressSink(pub Arc<dyn Fn(&LearnProgress<'_>) + Send + Sync>);
+
+impl ProgressSink {
+    pub fn new(f: impl Fn(&LearnProgress<'_>) + Send + Sync + 'static) -> Self {
+        ProgressSink(Arc::new(f))
+    }
+
+    fn emit(&self, p: &LearnProgress<'_>) {
+        (self.0)(p)
+    }
+}
+
+impl fmt::Debug for ProgressSink {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ProgressSink(..)")
+    }
+}
+
+/// The ids [`KnowledgeStore::upsert_document`] gives `chunks` when the store's next id is
+/// `next_id`: consecutive, in ordinal order (a stable sort, as the store does it).
+fn ids_on_store(chunks: &[crate::knowledge::Chunk], next_id: u64) -> Vec<u64> {
+    let mut order: Vec<usize> = (0..chunks.len()).collect();
+    order.sort_by_key(|&i| chunks[i].ordinal);
+    let mut ids = vec![0u64; chunks.len()];
+    for (rank, i) in order.into_iter().enumerate() {
+        ids[i] = next_id + rank as u64;
+    }
+    ids
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct LearnOptions {
     /// Descend into subdirectories of directory arguments.
@@ -244,6 +292,8 @@ pub struct LearnOptions {
     /// for a symlink meanwhile is refused ([`REFUSED_BY_FILTER`]) and never stored. The MCP
     /// `learn` tool passes its `learn_roots` check here.
     pub allow: Option<PathFilter>,
+    /// Told what is being learned as it happens ([`LearnProgress`]).
+    pub on_progress: Option<ProgressSink>,
 }
 
 /// What happened to one file.
@@ -840,11 +890,29 @@ impl Sage {
         for p in pending {
             let e = embedder.as_ref().expect("an embedder is loaded whenever a file is pending");
             let texts: Vec<&str> = p.chunks.iter().map(|c| c.embed_text.as_str()).collect();
-            let mut vectors = Vec::with_capacity(texts.len());
+            let mut vectors: Vec<Vec<f32>> = Vec::with_capacity(texts.len());
             let mut failure = None;
+            // Only worked out for a watcher: the ids these chunks get when stored.
+            let ids = opts.on_progress.as_ref().map(|_| ids_on_store(&p.chunks, loaded.store.header().next_id));
+            if let Some(sink) = &opts.on_progress {
+                sink.emit(&LearnProgress::FileStarted { source: &p.doc.source, title: &p.doc.title, chunks: texts.len() });
+            }
             for batch in texts.chunks(EMBED_BATCH) {
                 match e.embed_documents(batch) {
-                    Ok(v) => vectors.extend(v),
+                    Ok(v) => {
+                        let start = vectors.len();
+                        vectors.extend(v);
+                        if let (Some(sink), Some(ids)) = (&opts.on_progress, &ids) {
+                            let end = vectors.len().min(ids.len());
+                            sink.emit(&LearnProgress::Embedded {
+                                source: &p.doc.source,
+                                ids: &ids[start.min(end)..end],
+                                vectors: &vectors[start.min(end)..end],
+                                done: end,
+                                total: texts.len(),
+                            });
+                        }
+                    }
                     Err(err) => {
                         failure = Some(err.to_string());
                         break;
@@ -876,6 +944,9 @@ impl Sage {
                     }
                 }
             };
+            if let Some(sink) = &opts.on_progress {
+                sink.emit(&LearnProgress::FileFinished { source: &p.doc.source, outcome: &outcome });
+            }
             files[p.report].outcome = outcome;
         }
         bar.finish_and_clear();

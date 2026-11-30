@@ -1,0 +1,552 @@
+//! End-to-end test of `sage observe` (feature `observatory`): the real binary on 127.0.0.1:0
+//! with a `hash:v1` store (no model downloads), a seed corpus and a local feed directory (no
+//! network), `HOME` / `SAGE_HOME` in a throwaway sandbox.
+//!
+//! Checks every route, the security headers, 404/405 for everything else, search validation and
+//! rate limiting, that learning a book emits `learn` events with points, that recalls carry hit
+//! ids but never the question, the private-data guard, and a restart on the same data directory.
+
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use reqwest::blocking::{Client, Response};
+use reqwest::StatusCode;
+use sage::observatory::server::{CONTENT_SECURITY_POLICY, SECURITY_HEADERS};
+use sage::observatory::snapshot;
+use serde_json::{json, Value};
+
+const SECRET_WORD: &str = "zanzibarquokka";
+
+/// A small Project Gutenberg-style book about `topic`.
+fn book(id: u64, title: &str, topic: &str) -> String {
+    let mut s = format!(
+        "The Project Gutenberg eBook of {title}\n\nTitle: {title}\nAuthor: Test Author {id}\n\n\
+         *** START OF THE PROJECT GUTENBERG EBOOK {} ***\n\n",
+        title.to_uppercase()
+    );
+    for ch in 1..=4 {
+        s.push_str(&format!("CHAPTER {ch}\n\n"));
+        for p in 0..12 {
+            s.push_str(&format!(
+                "In chapter {ch} the {topic} story goes on: paragraph {p} tells how the {topic} keeper watched \
+                 the {topic} for many long days and nights, writing notes about every {topic} that passed by \
+                 the old harbour, and the town remembered the {topic} keeper number {p} for years.\n\n"
+            ));
+        }
+    }
+    s.push_str(&format!("*** END OF THE PROJECT GUTENBERG EBOOK {} ***\n", title.to_uppercase()));
+    s
+}
+
+struct Sandbox {
+    dir: tempfile::TempDir,
+}
+
+impl Sandbox {
+    fn new() -> Self {
+        let dir = tempfile::Builder::new().prefix("sage-obs-test-").tempdir().unwrap();
+        for d in ["home/.sage", "data", "feed", "seed"] {
+            std::fs::create_dir_all(dir.path().join(d)).unwrap();
+        }
+        std::fs::write(dir.path().join("seed/pg90003.txt"), book(90003, "The Lighthouse Keeper", "lighthouse")).unwrap();
+        std::fs::write(dir.path().join("feed/pg90001.txt"), book(90001, "The Orchard Year", "apple")).unwrap();
+        std::fs::write(dir.path().join("feed/pg90002.txt"), book(90002, "Voyage of the Comet", "comet")).unwrap();
+        // Not a feed book: must be ignored.
+        std::fs::write(dir.path().join("feed/my-diary.txt"), "My secrets".repeat(100)).unwrap();
+        Sandbox { dir }
+    }
+
+    fn path(&self, p: &str) -> PathBuf {
+        self.dir.path().join(p)
+    }
+
+    fn cmd(&self, args: &[&str]) -> Command {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sage-cli"));
+        for (k, _) in std::env::vars() {
+            if k.starts_with("SAGE_") {
+                cmd.env_remove(k);
+            }
+        }
+        let home = self.path("home");
+        cmd.args(args)
+            .current_dir(self.dir.path())
+            .env("HOME", &home)
+            .env("SAGE_HOME", home.join(".sage"))
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("XDG_CACHE_HOME", home.join(".cache"))
+            .env("HF_HOME", home.join(".cache/huggingface"))
+            .env("OLLAMA_HOST", "http://127.0.0.1:9")
+            .env("NO_COLOR", "1");
+        cmd
+    }
+
+    fn observe_args(&self) -> Vec<String> {
+        [
+            "observe",
+            "--data-dir",
+            self.path("data").to_str().unwrap(),
+            "--bind",
+            "127.0.0.1:0",
+            "--base-path",
+            "/live",
+            "--feed",
+            self.path("feed").to_str().unwrap(),
+            "--feed-interval",
+            "2s",
+            "--seed-corpus",
+            self.path("seed").to_str().unwrap(),
+            "--embedder",
+            "hash:v1",
+            "--no-rerank",
+            "--search-rate",
+            "6",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+    }
+}
+
+struct Server {
+    child: Child,
+    url: String,
+    log: Arc<Mutex<String>>,
+}
+
+impl Server {
+    fn start(sb: &Sandbox) -> Server {
+        let args = sb.observe_args();
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let mut child = sb.cmd(&args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().expect("start sage observe");
+        let log = Arc::new(Mutex::new(String::new()));
+        let l = log.clone();
+        let stderr = child.stderr.take().unwrap();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                l.lock().unwrap().push_str(&format!("{line}\n"));
+            }
+        });
+        let mut out = BufReader::new(child.stdout.take().unwrap());
+        let mut line = String::new();
+        out.read_line(&mut line).unwrap();
+        let url = line.trim().strip_prefix("SAGE Observatory listening on ").unwrap_or_else(|| {
+            panic!("unexpected first line {line:?}; log:\n{}", log.lock().unwrap())
+        });
+        let url = url.trim_end_matches('/').to_string();
+        assert!(url.starts_with("http://127.0.0.1:") && url.ends_with("/live"), "{url}");
+        Server { child, url, log }
+    }
+
+    fn origin(&self) -> String {
+        self.url.trim_end_matches("/live").to_string()
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Reads the event stream into a string in the background.
+fn listen(url: &str) -> Arc<Mutex<String>> {
+    let text = Arc::new(Mutex::new(String::new()));
+    let t = text.clone();
+    let url = url.to_string();
+    std::thread::spawn(move || {
+        let client = Client::builder().timeout(None).build().unwrap();
+        let Ok(resp) = client.get(&url).send() else { return };
+        for line in BufReader::new(resp).lines().map_while(Result::ok) {
+            t.lock().unwrap().push_str(&format!("{line}\n"));
+        }
+    });
+    text
+}
+
+fn wait_for(what: &str, timeout: Duration, mut f: impl FnMut() -> bool, log: &Arc<Mutex<String>>) {
+    let start = Instant::now();
+    while start.elapsed() < timeout {
+        if f() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    panic!("timed out waiting for {what}; server log:\n{}", log.lock().unwrap());
+}
+
+/// The `data:` JSON of every SSE message named `name`.
+fn events_named(sse: &str, name: &str) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut current: Option<&str> = None;
+    for line in sse.lines() {
+        if let Some(n) = line.strip_prefix("event: ").or_else(|| line.strip_prefix("event:")) {
+            current = Some(n.trim());
+        } else if let Some(d) = line.strip_prefix("data: ").or_else(|| line.strip_prefix("data:")) {
+            if current == Some(name) {
+                out.push(serde_json::from_str(d.trim()).unwrap_or_else(|e| panic!("bad JSON in {name}: {e}: {d}")));
+            }
+        } else if line.is_empty() {
+            current = None;
+        }
+    }
+    out
+}
+
+fn assert_security_headers(r: &Response, what: &str) {
+    for (k, v) in SECURITY_HEADERS {
+        assert_eq!(r.headers().get(*k).and_then(|h| h.to_str().ok()), Some(*v), "{what}: header {k}");
+    }
+    assert_eq!(r.headers()["content-security-policy"], CONTENT_SECURITY_POLICY);
+}
+
+fn search(client: &Client, url: &str, ip: &str, body: Value) -> Response {
+    client.post(format!("{url}/api/search")).header("CF-Connecting-IP", ip).json(&body).send().unwrap()
+}
+
+#[test]
+fn observatory_end_to_end() {
+    let sb = Sandbox::new();
+    let server = Server::start(&sb);
+    let url = server.url.clone();
+    let client = Client::builder().timeout(Duration::from_secs(30)).redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let sse = listen(&format!("{url}/api/events"));
+
+    // ── Learning: the seed book at once, then the two feed books, with live events ───────
+    // (The seed may be learned before this client connects; the feed books come later.)
+    wait_for(
+        "both feed books to be learned",
+        Duration::from_secs(120),
+        || {
+            let done = events_named(&sse.lock().unwrap(), "learn");
+            ["The Orchard Year", "Voyage of the Comet"]
+                .iter()
+                .all(|t| done.iter().any(|e| e["phase"] == "done" && e["source"]["title"].as_str().unwrap().starts_with(t)))
+        },
+        &server.log,
+    );
+    let text = sse.lock().unwrap().clone();
+    let status = events_named(&text, "status");
+    assert!(!status.is_empty(), "a status event on connect");
+    assert_eq!(status[0]["schema"], 1);
+    let learn = events_named(&text, "learn");
+    for e in learn.iter().filter(|e| e["phase"] == "done") {
+        assert!(e["total"].as_u64().unwrap() > 0, "{e}");
+    }
+    let batches: Vec<&Value> = learn.iter().filter(|e| e["phase"] == "batch").collect();
+    assert!(!batches.is_empty(), "points arrive in batches");
+    let mut announced: Vec<u64> = Vec::new();
+    for b in &batches {
+        let ids = b["ids"].as_array().unwrap();
+        let pos = b["positions"].as_array().unwrap();
+        assert_eq!(pos.len(), ids.len() * 3);
+        assert!(pos.iter().all(|x| (0.0..=1.0).contains(&x.as_f64().unwrap())), "positions in the unit cube");
+        assert!(b["source"]["origin"].as_str().unwrap().starts_with("gutenberg:900"));
+        announced.extend(ids.iter().map(|x| x.as_u64().unwrap()));
+    }
+    for e in learn.iter().filter(|e| e["phase"] == "start") {
+        assert!(e["total"].as_u64().unwrap() > 0);
+    }
+
+    // ── Snapshot ───────────────────────────────────────────────────────────────────────────
+    let snap_url = format!("{url}/api/snapshot");
+    let mut snap = None;
+    wait_for(
+        "a snapshot with all three books",
+        Duration::from_secs(20),
+        || {
+            let r = client.get(&snap_url).send().unwrap();
+            let d = snapshot::decode(&r.bytes().unwrap()).unwrap();
+            let ok = d.header.sources.len() == 3;
+            snap = Some(d);
+            ok
+        },
+        &server.log,
+    );
+    let snap = snap.unwrap();
+    let r = client.get(&snap_url).send().unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    assert_eq!(r.headers()["cache-control"], "public, max-age=30");
+    assert_eq!(r.headers()["content-type"], "application/octet-stream");
+    assert_security_headers(&r, "snapshot");
+    let etag = r.headers()["etag"].to_str().unwrap().to_string();
+    let identity = r.bytes().unwrap();
+    let not_modified = client.get(&snap_url).header("If-None-Match", &etag).send().unwrap();
+    assert_eq!(not_modified.status(), StatusCode::NOT_MODIFIED);
+    // gzip when asked for, same bytes inside.
+    for path in ["/api/snapshot", "/assets/three.module.min.js", "/"] {
+        let r = client.get(format!("{url}{path}")).header("Accept-Encoding", "gzip").send().unwrap();
+        assert_eq!(r.status(), StatusCode::OK, "{path}");
+        assert_eq!(r.headers()["content-encoding"], "gzip", "{path}");
+        assert_eq!(r.headers()["vary"], "accept-encoding", "{path}");
+        let gz = r.bytes().unwrap();
+        let mut plain = Vec::new();
+        std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&gz[..]), &mut plain).unwrap();
+        let direct = client.get(format!("{url}{path}")).send().unwrap();
+        assert!(direct.headers().get("content-encoding").is_none());
+        assert_eq!(plain, direct.bytes().unwrap(), "{path}");
+        assert!(gz.len() < plain.len());
+    }
+    assert_eq!(snapshot::decode(&identity).unwrap().header.points, snap.header.points);
+    assert_eq!(snap.header.points, snap.header.stats.memories);
+    assert_eq!(snap.positions.len(), snap.header.points);
+    assert!(snap.positions.iter().all(|p| p.iter().all(|x| (0.0..=1.0).contains(x))));
+    let ids = snap.ids();
+    let mut sorted = ids.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), ids.len(), "unique ids");
+    for id in &announced {
+        assert!(ids.contains(id), "announced point {id} is in the snapshot");
+    }
+    assert!(snap.header.sources.iter().all(|s| s.origin.starts_with("gutenberg:900") && s.color.starts_with('#')));
+    let books: Vec<&str> = snap.header.sources.iter().map(|s| s.title.as_str()).collect();
+    assert!(books[0].starts_with("The Lighthouse Keeper"), "the seed book first: {books:?}");
+    assert_eq!(snap.header.sources[0].origin, "gutenberg:90003");
+    let header_json = serde_json::to_string(&snap.header).unwrap();
+    assert!(!header_json.contains(sb.path("data").to_str().unwrap()), "no server paths in the snapshot");
+    assert!(!header_json.contains("diary"), "files that aren't feed books are never learned");
+    assert_eq!(snap.header.layout.name, "pca-3d");
+
+    // ── The page, its assets, health ───────────────────────────────────────────────────────
+    for path in ["/", ""] {
+        let r = client.get(format!("{url}{path}")).send().unwrap();
+        assert_eq!(r.status(), StatusCode::OK, "GET /live{path}");
+        assert_eq!(r.headers()["content-type"], "text/html; charset=utf-8");
+        assert_security_headers(&r, "page");
+        let html = r.text().unwrap();
+        assert!(html.contains("SAGE <span>Observatory</span>") && html.contains("/live/assets/app.js"));
+        assert!(html.contains("projection of meaning"), "the page says what positions are");
+    }
+    for (asset, ct) in [
+        ("app.js", "text/javascript; charset=utf-8"),
+        ("view.js", "text/javascript; charset=utf-8"),
+        ("style.css", "text/css; charset=utf-8"),
+        ("favicon.svg", "image/svg+xml"),
+        ("three.module.min.js", "text/javascript; charset=utf-8"),
+        ("three.core.min.js", "text/javascript; charset=utf-8"),
+        ("OrbitControls.js", "text/javascript; charset=utf-8"),
+        ("LICENSE-three.txt", "text/plain; charset=utf-8"),
+    ] {
+        let r = client.get(format!("{url}/assets/{asset}")).send().unwrap();
+        assert_eq!(r.status(), StatusCode::OK, "{asset}");
+        assert_eq!(r.headers()["content-type"], ct, "{asset}");
+        assert_security_headers(&r, asset);
+    }
+    let r = client.get(format!("{url}/healthz")).send().unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    assert_security_headers(&r, "healthz");
+    assert_eq!(r.text().unwrap(), "ok\n");
+
+    // ── Nothing else ───────────────────────────────────────────────────────────────────────
+    let origin = server.origin();
+    for path in [
+        "/",
+        "/healthz",
+        "/index.html",
+        "/live/nope",
+        "/live/api",
+        "/live/api/learn",
+        "/live/api/remember",
+        "/live/api/sources",
+        "/live/assets/",
+        "/live/assets/nope.js",
+        "/live/assets/%2e%2e/%2e%2e/Cargo.toml",
+        "/live/public/gutenberg/pg90001.txt",
+        "/live/knowledge.bin",
+        "/live/observatory.provenance.json",
+    ] {
+        let r = client.get(format!("{origin}{path}")).send().unwrap();
+        assert_eq!(r.status(), StatusCode::NOT_FOUND, "GET {path}");
+        assert_security_headers(&r, path);
+    }
+    let r = client.get(format!("{url}/api/search")).send().unwrap();
+    assert_eq!(r.status(), StatusCode::METHOD_NOT_ALLOWED);
+    for path in ["/api/snapshot", "/api/events", "/healthz", "/"] {
+        let r = client.post(format!("{url}{path}")).body("x").send().unwrap();
+        assert_eq!(r.status(), StatusCode::METHOD_NOT_ALLOWED, "POST {path}");
+    }
+    let r = client.delete(format!("{url}/api/search")).send().unwrap();
+    assert_eq!(r.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+    // ── Search ─────────────────────────────────────────────────────────────────────────────
+    let question = format!("lighthouse keeper harbour {SECRET_WORD}");
+    let r = search(&client, &url, "198.51.100.1", json!({ "q": question }));
+    assert_eq!(r.status(), StatusCode::OK);
+    assert_eq!(r.headers()["cache-control"], "no-store");
+    assert_security_headers(&r, "search");
+    let body = r.text().unwrap();
+    assert!(!body.contains(sb.path("data").to_str().unwrap()), "no server paths in search results");
+    let j: Value = serde_json::from_str(&body).unwrap();
+    let hits = j["hits"].as_array().unwrap();
+    assert!(!hits.is_empty(), "{j}");
+    assert!(hits[0]["title"].as_str().unwrap().starts_with("The Lighthouse Keeper"), "{j}");
+    for h in hits {
+        for k in ["id", "title", "heading", "label", "snippet", "relevance", "score", "origin"] {
+            assert!(!h[k].is_null(), "hit has {k}: {h}");
+        }
+        assert!(h["position"].as_array().is_some_and(|p| p.len() == 3), "{h}");
+    }
+    assert!(j["answer"]["text"].is_string() && j["answer"]["mode"].is_string(), "{j}");
+    assert!(["none", "low", "medium", "high"].contains(&j["confidence"].as_str().unwrap()));
+    let hit_ids: Vec<u64> = hits.iter().map(|h| h["id"].as_u64().unwrap()).collect();
+    wait_for("the recall event", Duration::from_secs(10), || !events_named(&sse.lock().unwrap(), "recall").is_empty(), &server.log);
+    let recall = events_named(&sse.lock().unwrap(), "recall");
+    assert_eq!(recall[0]["hits"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect::<Vec<_>>(), hit_ids);
+    let mut keys: Vec<&String> = recall[0].as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["at", "confidence", "hits"]);
+
+    // Validation (each from its own client address, so the rate limit doesn't interfere).
+    let bad = |ip: &str, body: Value| search(&client, &url, ip, body).status();
+    assert_eq!(bad("198.51.100.2", json!({ "q": "" })), StatusCode::BAD_REQUEST);
+    assert_eq!(bad("198.51.100.2", json!({ "q": "   \n " })), StatusCode::BAD_REQUEST);
+    assert_eq!(bad("198.51.100.2", json!({ "q": "x".repeat(301) })), StatusCode::BAD_REQUEST);
+    assert_eq!(bad("198.51.100.2", json!({ "q": "whale", "llm": true })), StatusCode::BAD_REQUEST);
+    assert_eq!(bad("198.51.100.2", json!({ "query": "whale" })), StatusCode::BAD_REQUEST);
+    assert_eq!(bad("198.51.100.3", json!({ "q": 42 })), StatusCode::BAD_REQUEST);
+    assert_eq!(bad("198.51.100.3", json!({ "q": "x".repeat(300) })), StatusCode::OK);
+    let r = client.post(format!("{url}/api/search")).header("CF-Connecting-IP", "198.51.100.3").body(r#"{"q":"comet"}"#).send().unwrap();
+    assert_eq!(r.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE, "JSON only");
+    let r = client
+        .post(format!("{url}/api/search"))
+        .header("CF-Connecting-IP", "198.51.100.3")
+        .header("Content-Type", "application/json")
+        .body("{not json")
+        .send()
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+    let r = client
+        .post(format!("{url}/api/search"))
+        .header("CF-Connecting-IP", "198.51.100.4")
+        .header("Content-Type", "application/json")
+        .body(format!(r#"{{"q":"{}"}}"#, "a".repeat(8000)))
+        .send()
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    // Rate limiting: 6 a minute per client, keyed on CF-Connecting-IP.
+    for i in 0..6 {
+        assert_eq!(search(&client, &url, "203.0.113.7", json!({ "q": "apple orchard" })).status(), StatusCode::OK, "request {i}");
+    }
+    let r = search(&client, &url, "203.0.113.7", json!({ "q": "apple orchard" }));
+    assert_eq!(r.status(), StatusCode::TOO_MANY_REQUESTS);
+    let retry: u64 = r.headers()["retry-after"].to_str().unwrap().parse().unwrap();
+    assert!((1..=10).contains(&retry), "retry after {retry} s");
+    assert_security_headers(&r, "429");
+    assert_eq!(r.json::<Value>().unwrap()["error"], "rate_limited");
+    assert_eq!(search(&client, &url, "203.0.113.8", json!({ "q": "apple orchard" })).status(), StatusCode::OK, "another client is fine");
+
+    // The question never reaches other viewers.
+    std::thread::sleep(Duration::from_millis(500));
+    let all = sse.lock().unwrap().clone();
+    assert!(!all.contains(SECRET_WORD) && !all.contains("harbour"), "query text was broadcast");
+    assert!(!server.log.lock().unwrap().contains(SECRET_WORD), "query text was logged");
+
+    // ── What's on disk ─────────────────────────────────────────────────────────────────────
+    let data = sb.path("data");
+    for id in [90001, 90002, 90003] {
+        assert!(data.join(format!("public/gutenberg/pg{id}.txt")).is_file());
+    }
+    let prov: Value = serde_json::from_slice(&std::fs::read(data.join("observatory.provenance.json")).unwrap()).unwrap();
+    assert_eq!(prov["books"]["90003"]["origin"], "seed");
+    assert_eq!(prov["books"]["90001"]["origin"], "feed-dir");
+    assert!(data.join("observatory.layout.json").is_file(), "the basis is persisted next to the store");
+    assert!(data.join("observatory.state.json").is_file());
+    let points_before = snap.header.points;
+    drop(server);
+
+    // ── Restart on the same directory: accepted, nothing re-learned ────────────────────────
+    let server = Server::start(&sb);
+    let d = snapshot::decode(&client.get(format!("{}/api/snapshot", server.url)).send().unwrap().bytes().unwrap()).unwrap();
+    assert_eq!(d.header.points, points_before);
+    assert_eq!(d.positions, snap.positions, "positions are stable across restarts");
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(!server.log.lock().unwrap().contains("learning "), "nothing re-learned:\n{}", server.log.lock().unwrap());
+    drop(server);
+}
+
+fn refused(sb: &Sandbox, data_dir: &Path, sage_home: Option<&Path>) -> String {
+    let mut cmd = sb.cmd(&["observe", "--data-dir", data_dir.to_str().unwrap(), "--bind", "127.0.0.1:0", "--embedder", "hash:v1", "--no-rerank"]);
+    if let Some(h) = sage_home {
+        cmd.env("SAGE_HOME", h);
+    }
+    let out = cmd.output().unwrap();
+    assert!(!out.status.success(), "should refuse {}", data_dir.display());
+    assert!(out.stdout.is_empty(), "never started serving");
+    String::from_utf8_lossy(&out.stderr).to_string()
+}
+
+#[test]
+fn observe_refuses_private_data() {
+    let sb = Sandbox::new();
+    // SAGE's own data directory.
+    let home = sb.path("home/.sage");
+    let err = refused(&sb, &home, None);
+    assert!(err.contains("SAGE's own data directory"), "{err}");
+    // The default ~/.sage even when SAGE_HOME points elsewhere.
+    let err = refused(&sb, &home, Some(&sb.path("elsewhere")));
+    assert!(err.contains("refusing"), "{err}");
+    // A directory that contains it.
+    let err = refused(&sb, &sb.path("home"), None);
+    assert!(err.contains("contains SAGE's own data directory"), "{err}");
+
+    // A store built from private documents with `sage learn`.
+    let private = sb.path("private");
+    std::fs::create_dir_all(&private).unwrap();
+    std::fs::write(sb.path("diary.md"), "# My diary\n\nI hid the spare key under the blue flowerpot.\n").unwrap();
+    let out = sb.cmd(&["learn", sb.path("diary.md").to_str().unwrap(), "--embedder", "hash:v1"]).env("SAGE_HOME", &private).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(private.join("knowledge.bin").is_file());
+    let err = refused(&sb, &private, None);
+    assert!(err.contains("did not come from the Observatory's public feed"), "{err}");
+    assert!(err.contains("My diary"), "names what it found: {err}");
+
+    // A seed corpus of private files learns nothing.
+    let notes = sb.path("notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    std::fs::write(notes.join("pg123456.txt"), "Bank PIN 4711 and other private things. ".repeat(40)).unwrap();
+    std::fs::write(notes.join("taxes.txt"), "Private".repeat(100)).unwrap();
+    let data = sb.path("data2");
+    let mut child = sb
+        .cmd(&[
+            "observe", "--data-dir", data.to_str().unwrap(), "--bind", "127.0.0.1:0", "--seed-corpus", notes.to_str().unwrap(),
+            "--feed", sb.path("empty-feed.txt").to_str().unwrap(), "--embedder", "hash:v1", "--no-rerank",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // `--feed` names a missing file: refused before serving.
+    let status = child.wait().unwrap();
+    assert!(!status.success());
+    std::fs::write(sb.path("empty-feed.txt"), "123456 | Not a real book | Nobody\n").unwrap();
+    let mut child = sb
+        .cmd(&[
+            "observe", "--data-dir", data.to_str().unwrap(), "--bind", "127.0.0.1:0", "--seed-corpus", notes.to_str().unwrap(),
+            "--feed", sb.path("empty-feed.txt").to_str().unwrap(), "--feed-base-url", "http://127.0.0.1:9", "--embedder",
+            "hash:v1", "--no-rerank",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let stderr = child.stderr.take().unwrap();
+    let log = Arc::new(Mutex::new(String::new()));
+    let l = log.clone();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            l.lock().unwrap().push_str(&format!("{line}\n"));
+        }
+    });
+    wait_for("the seed to be checked", Duration::from_secs(20), || log.lock().unwrap().contains("seeded 0 books"), &log);
+    let _ = child.kill();
+    let _ = child.wait();
+    let text = log.lock().unwrap().clone();
+    assert!(text.contains("neither a Project Gutenberg text"), "{text}");
+    assert!(!data.join("knowledge.bin").exists(), "nothing was learned");
+    assert!(!data.join("public/gutenberg/pg123456.txt").exists(), "nothing was copied");
+}
