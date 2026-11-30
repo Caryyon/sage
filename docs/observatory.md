@@ -181,7 +181,16 @@ existing points never move. A refit (every position changes, `generation` goes u
 - when the store holds more than 1.5× the passages of the last fit, **but not sooner than an
   hour after it** (`--refit-interval`, hidden, for tests). The check runs after every book and
   every minute (not while a book is being read), so a refit held back by the hour happens soon
-  after the hour is up.
+  after the hour is up;
+- at once when the store holds more than **twice** the passages of the last fit, hour or not. A
+  map fitted on less than half of the memories places most of them with cells learned from
+  other books. On a new store the first fit is on the first book alone (Pride and Prejudice,
+  834 passages, 8³), and without this rule the other 19 seed books were placed on it until the
+  hour was up: kNN@10 kept 0.023 and same book 0.34 for the 17,623 passages, no better than
+  pca-3d (0.023, 0.65). Doubling bounds these extra refits to log₂ of the store's growth:
+  seeding the 20 books now refits at 2,211, 4,679 and 9,418 passages (under a second each on
+  12 threads) and ends at kNN@10 0.137, same book 0.83, until the growth refit an hour after
+  the last one (0.211, 0.9996).
 
 A refit runs on a copy of the layout, off the lock (searches and snapshots keep the current
 one meanwhile), on the [background threads](#background-work), and is swapped in when done.

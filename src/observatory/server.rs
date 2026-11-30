@@ -1066,18 +1066,24 @@ mod tests {
     }
 
     fn som(min_interval: u64) -> Box<dyn MapLayout> {
-        Box::new(super::super::som::SomLayout::in_memory(super::super::layout::RefitPolicy { min_interval, ..Default::default() }))
+        som_with(super::super::layout::RefitPolicy { min_interval, ..Default::default() })
+    }
+
+    fn som_with(policy: super::super::layout::RefitPolicy) -> Box<dyn MapLayout> {
+        Box::new(super::super::som::SomLayout::in_memory(policy))
     }
 
     #[test]
     fn a_refit_held_back_by_the_rate_limit_happens_when_it_is_due() {
         let dir = tempfile::tempdir().unwrap();
         learn_into(dir.path(), &[("one", "lighthouse")]);
-        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        // (Growth past twice the fit refits at once: not what this test is about.)
+        let policy = super::super::layout::RefitPolicy { min_interval: 3600, outgrown: f64::INFINITY, ..Default::default() };
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som_with(policy));
         let mut rx = s.events.subscribe();
         assert!(s.refresh_on(true), "the first fit");
         let fitted = s.layout.read().unwrap().generation();
-        // The store doubles within the hour: placed with the same map.
+        // The store triples within the hour: placed with the same map.
         learn_into(dir.path(), &[("two", "orchard"), ("three", "comet")]);
         assert!(!s.refresh(), "no refit yet");
         assert_eq!(s.layout.read().unwrap().generation(), fitted);

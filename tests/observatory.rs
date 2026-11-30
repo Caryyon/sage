@@ -542,8 +542,8 @@ fn observatory_end_to_end() {
 
     // ── Restart on the same directory: accepted, nothing re-learned, positions identical ───
     // A fourth book arrives after the restart: 4m passages, more than half again the last fit
-    // (2m), but within the hour (the default rate limit): placed with the same map, and
-    // nothing that was there moves.
+    // (2m) but not more than twice it (that would refit at once), and within the hour (the
+    // default rate limit): placed with the same map, and nothing that was there moves.
     std::fs::write(sb.path("feed/pg90004.txt"), book(90004, "The Clockmaker", "clock")).unwrap();
     let server = Server::start_with(&sb, &sb.base_args());
     let sse = listen(&format!("{}/api/events", server.url));

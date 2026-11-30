@@ -8,7 +8,8 @@
 //!
 //! Both keep their fit next to the store and follow the same [`RefitPolicy`]: existing points
 //! never move until a refit, which happens only when the store's embedder changes or the
-//! store has grown by more than half since the last fit, and then at most once an hour.
+//! store has grown by more than half since the last fit, and then at most once an hour
+//! (unless it has more than doubled: [`REFIT_OUTGROWN`]).
 //!
 //! # PCA projection
 //!
@@ -25,7 +26,8 @@
 //! - **Stability**: the basis (mean, components, quantile tables) is fitted once and persisted
 //!   next to the store ([`LAYOUT_FILE`]). New memories are projected with it, so existing
 //!   points never move. It is refitted only as [`RefitPolicy`] says (a new embedder at once;
-//!   growth by more than half, at most once an hour); every position then changes, and
+//!   growth by more than half, at most once an hour unless the store more than doubled);
+//!   every position then changes, and
 //!   [`MapLayout::generation`] goes up.
 
 use std::collections::{HashMap, HashSet};
@@ -45,8 +47,14 @@ pub const MAX_FIT_ROWS: usize = 50_000;
 pub const QUANTILES: usize = 1025;
 /// Refit when the store holds more than this many times the rows it was fitted on.
 pub const REFIT_GROWTH: f64 = 1.5;
-/// ... but not sooner than this after the last fit.
+/// ... but not sooner than this after the last fit ...
 pub const REFIT_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(3600);
+/// ... unless the store holds more than this many times the rows of the last fit: then at
+/// once. A fit on less than half of the memories places most of them with what it learned
+/// from others (a new store's first fit is on its first book: on the 20-book corpus, a som-3d
+/// map of the first book kept kNN@10 0.023 for all 20 books, no better than pca-3d, until the
+/// hour was up). Doubling bounds these refits to log2 of the store's growth.
+pub const REFIT_OUTGROWN: f64 = 2.0;
 /// Format version of [`LAYOUT_FILE`].
 const BASIS_VERSION: u32 = 1;
 /// Rows summed per block (fixed, so fits are deterministic whatever the thread count).
@@ -127,17 +135,20 @@ impl LayoutKind {
 /// When a layout refits. A refit moves every point, so it is rare: a missing, provisional or
 /// incompatible fit (another embedder, after `sage reindex`) is refitted at once; growth only
 /// when the store holds more than [`RefitPolicy::growth`] times the rows of the last fit, and
-/// never sooner than [`RefitPolicy::min_interval`] after it.
+/// never sooner than [`RefitPolicy::min_interval`] after it, unless it holds more than
+/// [`RefitPolicy::outgrown`] times those rows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RefitPolicy {
     pub growth: f64,
     /// Seconds.
     pub min_interval: u64,
+    /// Growth past which `min_interval` doesn't apply.
+    pub outgrown: f64,
 }
 
 impl Default for RefitPolicy {
     fn default() -> Self {
-        RefitPolicy { growth: REFIT_GROWTH, min_interval: REFIT_MIN_INTERVAL.as_secs() }
+        RefitPolicy { growth: REFIT_GROWTH, min_interval: REFIT_MIN_INTERVAL.as_secs(), outgrown: REFIT_OUTGROWN }
     }
 }
 
@@ -160,7 +171,8 @@ pub enum RefitReason {
     Embedder,
     /// The fit was the provisional one of the first book.
     Provisional,
-    /// The store grew past [`RefitPolicy::growth`] and the last fit is old enough.
+    /// The store grew past [`RefitPolicy::growth`] and the last fit is old enough, or it grew
+    /// past [`RefitPolicy::outgrown`].
     Growth,
 }
 
@@ -177,8 +189,10 @@ impl RefitPolicy {
         if f.provisional {
             return Some(RefitReason::Provisional);
         }
-        let grown = (store.len() as f64) > (f.fit_points as f64) * self.growth;
-        (grown && now >= f.fitted_at.saturating_add(self.min_interval)).then_some(RefitReason::Growth)
+        let n = store.len() as f64;
+        let grown = n > (f.fit_points as f64) * self.growth;
+        let outgrown = n > (f.fit_points as f64) * self.outgrown;
+        (grown && (outgrown || now >= f.fitted_at.saturating_add(self.min_interval))).then_some(RefitReason::Growth)
     }
 }
 
@@ -842,11 +856,13 @@ mod tests {
         assert!(matches!(l.sync(&s), SyncOutcome::Extended { added: 0, removed } if removed > 0));
         assert_eq!(l.generation(), generation);
 
-        // Past +50% of the fit, but within the hour: placed with the same basis, nobody moves.
-        let lots = blobs(2000, dim, 8);
+        // Past +50% of the fit (but not twice it), within the hour: placed with the same basis,
+        // nobody moves.
+        let lots = blobs(1500, dim, 8);
         add_docs(&mut s, &lots, dim, 2, 200);
+        assert!(s.len() > 3000 && s.len() <= 4000, "{}", s.len());
         assert!(!l.refit_due(&s, t0 + 3599));
-        assert!(matches!(l.sync_at(&s, t0 + 3599), SyncOutcome::Extended { added: 2000, removed: 0 }));
+        assert!(matches!(l.sync_at(&s, t0 + 3599), SyncOutcome::Extended { added: 1500, removed: 0 }));
         assert_eq!(l.generation(), generation);
         for (id, p) in before.iter().filter(|(id, _)| s.row_of(*id).is_some()) {
             assert_eq!(l.position(*id).unwrap().map(f32::to_bits), p.map(f32::to_bits), "chunk {id} moved");
@@ -880,6 +896,9 @@ mod tests {
         assert_eq!(p.reason(Some(stamp(199, t, false, "test:pca")), &s, t + 3600), Some(RefitReason::Growth));
         let quick = RefitPolicy { min_interval: 0, ..p };
         assert_eq!(quick.reason(Some(stamp(199, t, false, "test:pca")), &s, t), Some(RefitReason::Growth));
+        // More than doubled: at once, whatever the hour (a new store's first books).
+        assert_eq!(p.reason(Some(stamp(150, t, false, "test:pca")), &s, t + 1), None, "exactly twice is not more");
+        assert_eq!(p.reason(Some(stamp(149, t, false, "test:pca")), &s, t + 1), Some(RefitReason::Growth), "outgrown");
         assert_eq!(p.reason(None, &KnowledgeStore::new("test:pca", dim), t), None, "an empty store never refits");
         assert_eq!(LayoutKind::parse("som-3d"), Ok(LayoutKind::Som3d));
         assert_eq!(LayoutKind::parse("pca-3d"), Ok(LayoutKind::Pca3d));

@@ -27,9 +27,9 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   `--feed-interval`, with a rate-limited extractive search. Refuses any data directory that is
   or holds private SAGE data. Placement behind a `MapLayout` trait: a learned 3D
   self-organising map by default (`--layout som-3d`; kNN@10 kept 0.22 against 0.023 for the
-  PCA projection, `--layout pca-3d`), refitted warm and at most hourly as the store grows by
-  half, with an animated reorganisation for viewers. Learning and refits run below searches
-  (`--learn-threads`, nice +10, the learner's own embedding model). Binary snapshots,
+  PCA projection, `--layout pca-3d`), refitted warm as the store grows by half (at most hourly,
+  unless it has doubled), with an animated reorganisation for viewers. Learning and refits run
+  below searches (`--learn-threads`, nice +10, the learner's own embedding model). Binary snapshots,
   Server-Sent Events (a viewer who arrives mid-book gets the book replayed), strict CSP,
   vendored three.js, `Dockerfile.observatory`. docs/observatory.md.
 - `LearnOptions::on_progress`: `Sage::learn` reports each file and embedding batch (with the

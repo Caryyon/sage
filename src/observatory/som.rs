@@ -978,12 +978,15 @@ mod tests {
         check(&l);
         let last = s.chunks().last().unwrap();
         assert_eq!(l.position(last.id), l.place(s.embedding_row(s.row_of(last.id).unwrap())), "stored = placed live");
-        // +100% within the hour: still frozen.
-        s = store_with(&clustered(1500, dim, 10, 6), dim, 2, 200, Some(s));
+        // +95% within the hour: still frozen.
+        s = store_with(&clustered(1100, dim, 10, 6), dim, 2, 200, Some(s));
         assert!(!l.refit_due(&s, t0 + 3599));
-        assert!(matches!(l.sync_at(&s, t0 + 3599), SyncOutcome::Extended { added: 1500, .. }));
+        assert!(matches!(l.sync_at(&s, t0 + 3599), SyncOutcome::Extended { added: 1100, .. }));
         check(&l);
         assert_eq!(l.generation(), g);
+        // More than twice the fit: due at once, hour or not.
+        let doubled = store_with(&clustered(200, dim, 10, 7), dim, 1, 300, Some(s.clone()));
+        assert!(doubled.len() > 2 * 2000 && l.refit_due(&doubled, t0 + 11));
         // An hour later: a warm refit, a new generation.
         assert!(l.refit_due(&s, t0 + 3600));
         let mut next = l.boxed_clone();
