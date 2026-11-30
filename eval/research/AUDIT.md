@@ -81,11 +81,12 @@ in the sealed directory).
 
 ### What was checked and found sound
 
-- **Spans**: all 195 spans verbatim, unique in the 63 sources, absent from the 20 books,
-  none crossing a paragraph or heading. Searched verbatim in a full store, 194 are found
-  in the top 3; one (s04's "Framework agreement to December 2027...") is not in the top 10
-  with the timeline loaded, although it is rank 1 in a corpus-only store and its chunk holds
-  it whole: a ranking effect, not a gold problem.
+- **Spans**: all 197 spans of the audited split (alternatives and new facts included)
+  verbatim, unique in the 63 sources, absent from the 20 books, none crossing a paragraph or
+  heading. Searched verbatim in a full store, 196 are found in the top 3; one (s04's
+  "Framework agreement to December 2027...") is not in the top 10 with the timeline loaded,
+  although it is rank 1 in a corpus-only store and its chunk holds it whole: a ranking
+  effect, not a gold problem.
 - **Association, lexical**: no question's target paragraph is reachable from its words.
   Ranking all 270 paragraphs (title and headings included) by BM25 for each question alone,
   4 questions share any exact token with their target paragraph and the best of those ranks
@@ -172,3 +173,11 @@ in the sealed directory).
   `correction_step` never checked; stale values checked only in the correcting source;
   salience checked only the first span; no type checks. New warning: an answer key that
   sits in another key fact's span.
+
+### Baseline re-run
+
+v0.7 re-measured on the audited splits (same binary): `results/baseline-v0.7.md`. Dev
+multi-hop recall@5 is 0.077 (2/26; first run 0.115, the difference is rd-a24 losing its date
+cue) and 0.231 at K=10 (first run 0.192; rd-a20 found through its alternative); topic
+coverage@5 0.840 (0.806). Test aggregates barely move (all-hops@5 0.038 and @10 0.231 as
+before). Salience and one-shot rewordings changed no unscaled outcome.
