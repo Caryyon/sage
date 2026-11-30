@@ -194,7 +194,11 @@ impl Shared {
             layout: RwLock::new(layout),
             events,
             live: Mutex::new(LiveStatus::default()),
-            generation: AtomicU64::new(1),
+            // Starts at the clock, not at 1, so generations (and the snapshot's ETag and
+            // `?g=` URL) never repeat across restarts: a browser that cached generation N of the
+            // previous run must not take it for generation N of this one, and an open page sees
+            // a newer generation after a restart and reloads.
+            generation: AtomicU64::new(now_secs()),
             snapshot: Mutex::new(None),
             snapshot_build: tokio::sync::Mutex::new(()),
             viewers: AtomicUsize::new(0),
