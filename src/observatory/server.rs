@@ -56,6 +56,8 @@ pub const SEARCH_SLOTS: usize = 2;
 pub const SEARCH_QUEUE_WAIT: Duration = Duration::from_secs(8);
 /// Event streams open at once, at most.
 pub const MAX_VIEWERS: usize = 2000;
+/// Event streams open at once from one client (same key as the search rate limit).
+pub const MAX_STREAMS_PER_CLIENT: usize = 20;
 /// Status heartbeat on the event stream.
 pub const STATUS_EVERY: Duration = Duration::from_secs(15);
 
@@ -167,6 +169,8 @@ pub struct Shared {
     snapshot: Mutex<Option<CachedSnapshot>>,
     snapshot_build: tokio::sync::Mutex<()>,
     pub viewers: AtomicUsize,
+    /// Open event streams per client key.
+    streams: Mutex<std::collections::HashMap<String, usize>>,
     started: Instant,
     limiter: Mutex<RateLimiter>,
     global_limiter: Mutex<RateLimiter>,
@@ -189,6 +193,7 @@ impl Shared {
             snapshot: Mutex::new(None),
             snapshot_build: tokio::sync::Mutex::new(()),
             viewers: AtomicUsize::new(0),
+            streams: Mutex::new(std::collections::HashMap::new()),
             started: Instant::now(),
             limiter: Mutex::new(RateLimiter::per_minute(search_per_minute)),
             global_limiter: Mutex::new(RateLimiter::per_minute(GLOBAL_SEARCHES_PER_MINUTE)),
@@ -374,12 +379,43 @@ async fn snapshot(State(s): State<Arc<Shared>>, _q: Query<SnapshotQuery>, header
     }
 }
 
-/// Decrements the viewer count when an event stream ends.
-struct ViewerGuard(Arc<Shared>);
+/// Counts an open event stream (in total and per client) until it ends.
+struct ViewerGuard {
+    shared: Arc<Shared>,
+    key: String,
+}
+
+impl ViewerGuard {
+    /// Refused when the client already has [`MAX_STREAMS_PER_CLIENT`] streams open (`429`), or
+    /// everybody together has [`MAX_VIEWERS`] (`503`).
+    fn open(shared: &Arc<Shared>, key: String) -> Result<Self, StatusCode> {
+        {
+            let mut per = shared.streams.lock().unwrap_or_else(|p| p.into_inner());
+            let n = per.entry(key.clone()).or_insert(0);
+            if *n >= MAX_STREAMS_PER_CLIENT {
+                return Err(StatusCode::TOO_MANY_REQUESTS);
+            }
+            *n += 1;
+        }
+        // From here on, dropping the guard undoes both counts.
+        let guard = ViewerGuard { shared: Arc::clone(shared), key };
+        if shared.viewers.fetch_add(1, Ordering::SeqCst) >= MAX_VIEWERS {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+        Ok(guard)
+    }
+}
 
 impl Drop for ViewerGuard {
     fn drop(&mut self) {
-        self.0.viewers.fetch_sub(1, Ordering::SeqCst);
+        self.shared.viewers.fetch_sub(1, Ordering::SeqCst);
+        let mut per = self.shared.streams.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(n) = per.get_mut(&self.key) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                per.remove(&self.key);
+            }
+        }
     }
 }
 
@@ -387,12 +423,14 @@ fn sse_event(e: &ObsEvent) -> Event {
     Event::default().event(e.name()).data(e.data())
 }
 
-async fn events(State(s): State<Arc<Shared>>) -> Response {
-    if s.viewers.fetch_add(1, Ordering::SeqCst) >= MAX_VIEWERS {
-        s.viewers.fetch_sub(1, Ordering::SeqCst);
-        return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "Too many viewers right now; try again in a minute.");
-    }
-    let guard = ViewerGuard(Arc::clone(&s));
+async fn events(State(s): State<Arc<Shared>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
+    let guard = match ViewerGuard::open(&s, client_key(&headers, peer)) {
+        Ok(g) => g,
+        Err(StatusCode::TOO_MANY_REQUESTS) => {
+            return json_error(StatusCode::TOO_MANY_REQUESTS, "too_many_streams", "Too many open views from your address.")
+        }
+        Err(_) => return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "Too many viewers right now; try again in a minute."),
+    };
     let rx = s.events.subscribe();
     let first = sse_event(&ObsEvent::Status(s.status()));
     let state = (rx, Some(first), guard, Arc::clone(&s));

@@ -171,7 +171,8 @@ function renderLearning() {
     setText('now-title', 'Resting between books');
     $('now-fill').style.setProperty('--p', '0%');
     $('now-bar').setAttribute('aria-valuenow', '0');
-    setText('now-sub', state.nextFeedAt ? `Next book ${until(state.nextFeedAt)}` : '');
+    const next = state.nextFeedAt ? `Next book ${until(state.nextFeedAt)}` : state.feedRemaining === 0 ? 'It has read everything on its reading list' : '';
+    setText('now-sub', next);
   }
 }
 
@@ -181,6 +182,7 @@ function onStatus(s) {
   setText('stat-viewers', fmt.format(s.viewers));
   state.learning = s.learning ? { ...s.learning } : null;
   state.nextFeedAt = s.next_feed_at;
+  state.feedRemaining = s.feed_remaining;
   renderLearning();
   if (s.last_learned) {
     setText('last-title', s.last_learned.title);
@@ -409,6 +411,12 @@ $('clear').addEventListener('click', () => {
 const about = $('about');
 $('about-btn').addEventListener('click', () => (about.showModal ? about.showModal() : (about.open = true)));
 $('about-close').addEventListener('click', () => about.close());
+$('about-x').addEventListener('click', () => about.close());
+about.addEventListener('close', () => $('about-btn').focus());
+$('about-btn').addEventListener('click', () => {
+  about.scrollTop = 0;
+  $('about-x').focus();
+});
 about.addEventListener('click', (e) => {
   if (e.target === about) about.close();
 });

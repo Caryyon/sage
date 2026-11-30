@@ -440,6 +440,23 @@ fn observatory_end_to_end() {
     assert_eq!(r.json::<Value>().unwrap()["error"], "rate_limited");
     assert_eq!(search(&client, &url, "203.0.113.8", json!({ "q": "apple orchard" })).status(), StatusCode::OK, "another client is fine");
 
+    // Event streams per client are capped (20); others are unaffected.
+    let streamer = Client::builder().timeout(None).build().unwrap();
+    let mut open = Vec::new();
+    for _ in 0..20 {
+        let r = streamer.get(format!("{url}/api/events")).header("CF-Connecting-IP", "192.0.2.200").send().unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        assert_eq!(r.headers()["content-type"], "text/event-stream");
+        open.push(r);
+    }
+    let r = client.get(format!("{url}/api/events")).header("CF-Connecting-IP", "192.0.2.200").send().unwrap();
+    assert_eq!(r.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_security_headers(&r, "stream cap");
+    let other = streamer.get(format!("{url}/api/events")).header("CF-Connecting-IP", "192.0.2.201").send().unwrap();
+    assert_eq!(other.status(), StatusCode::OK);
+    drop(other);
+    drop(open);
+
     // The question never reaches other viewers.
     std::thread::sleep(Duration::from_millis(500));
     let all = sse.lock().unwrap().clone();

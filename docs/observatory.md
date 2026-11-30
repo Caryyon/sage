@@ -183,7 +183,8 @@ empty or too long), `413` (body), `415` (not JSON).
   only text from the store, and no server path is ever sent.
 - Searches use a read-only `Sage` with `[llm] provider = "none"`, record nothing (no access
   log), and only the learner writes, through `Sage::learn` restricted to `public/gutenberg/`.
-- Event streams: at most 2,000 at once.
+- Event streams: at most 2,000 at once, 20 per client (same client key as search); a viewer
+  that falls behind gets a `layout` (`resync`) event instead of a backlog.
 
 ## Deployment (not done yet)
 
@@ -209,5 +210,22 @@ Put it behind Cloudflare (a tunnel to `127.0.0.1:8090`, route `whatssage.ai/live
 - `/live/api/snapshot` may be cached at the edge for 30 s (ETag; the page asks for
   `?g=<generation>`, so a new book is never hidden behind a stale copy).
 - Memory: two copies of the store (the learner's and the one searches read) plus the models.
-  At 20 books (~13,000 passages, 384 dimensions) that is well under 1 GB; at 500,000 passages
-  plan for ~3 GB while a book is being swapped in.
+  Measured at 20 books: 715 MB resident, most of it the embedder and reranker; at 500,000
+  passages plan for ~3 GB while a book is being swapped in.
+
+## Measurements (2026-11-30, 20-book store)
+
+A sandbox run of the release build (default embedder BGE-small, reranker on), seeded with the
+20-book evaluation corpus (17 as `--seed-corpus`, 3 through a `--feed` directory to watch them
+arrive), on a shared 24-core machine under heavy load from other jobs (load average ~40):
+
+| | |
+|---|---|
+| store | 20 books, 17,623 memories; `knowledge.bin` 46 MB |
+| learning | 4–15 passages/s on that loaded machine (Moby-Dick, 1,506 passages: ~2 min) |
+| snapshot | 267,577 bytes (15.0 bytes/point + a 3.2 KB header; one id run), 190,684 gzipped |
+| page weight | 399 KB transferred (gzip), 1.09 MB decoded, three.js included |
+| page load, localhost, 5 cold loads (median) | DOMContentLoaded 104 ms; snapshot received 118 ms; all points in the view 153 ms |
+| page load, emulated Fast 4G (9 Mbit/s, 60 ms RTT), phone profile | DOMContentLoaded ~570 ms; all points in the view ~800 ms |
+| search | ~280 ms per question with the reranker (hybrid retrieval + rerank + extractive answer) |
+| server memory | 715 MB resident |
