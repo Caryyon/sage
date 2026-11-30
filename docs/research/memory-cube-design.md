@@ -1938,7 +1938,7 @@ oracle data (`eval/research/results/cube-S0.md`). No S1 code or number exists.
 2. **Cheap-judge thresholds: z_min = 2.0, c_min = 0.6.** With b* the higher-F-residual
    candidate of the F-idf-residual top 2, b* is the target on 1 of the 30 research-dev
    questions where the cheap judge would be asked (rd-a12), and every setting of the grid
-   that accepts it accepts at least 23 non-targets. The registered rule (most targets minus
+   that accepts it accepts at least 24 non-targets. The registered rule (most targets minus
    non-targets, ties to the higher thresholds) therefore picks the corner that accepts
    nothing in sample: on dev the CHEAP arm is the P0 arm. It is frozen as is, not retuned.
 3. **Cue list: unchanged** (§5.3, item 4). Every one of the 10 research-dev correcting sources
