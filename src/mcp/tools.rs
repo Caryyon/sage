@@ -588,7 +588,7 @@ impl Tools {
             let explicit = accepted.iter().any(|p| p == &s.path);
             let outcome = match &s.reason {
                 SkipReason::NotFound | SkipReason::Unreadable(_) => "failed",
-                SkipReason::TooLarge { .. } | SkipReason::Binary | SkipReason::NotAFile => "skipped",
+                SkipReason::TooLarge { .. } | SkipReason::Binary | SkipReason::NotAFile | SkipReason::NonUtf8Path => "skipped",
                 _ if explicit => "skipped",
                 _ => {
                     ignored += 1;

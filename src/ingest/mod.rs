@@ -42,6 +42,10 @@ use sha2::{Digest, Sha256};
 
 use crate::knowledge::{Document, Section};
 
+/// Character cleanup every ingested text gets (control characters other than `\n`/`\t`
+/// dropped, odd spaces normalised); also applied to notes.
+pub(crate) use util::clean_chars;
+
 pub use discover::{
     discover, discover_with_skips, Discovery, SkipReason, Skipped, IGNORED_DIR_NAMES,
 };
@@ -189,6 +193,14 @@ pub fn load_document(path: &Path) -> Result<Document, IngestError> {
         return Err(too_large(bytes.len() as u64));
     }
     let canonical = fs::canonicalize(path).map_err(io)?;
+    let Some(source) = canonical.to_str().map(str::to_string) else {
+        // The source key is the path as text; a lossy conversion would let two different
+        // files share one key, and one would silently replace the other.
+        return Err(IngestError::Unsupported {
+            path: path.to_path_buf(),
+            reason: SkipReason::NonUtf8Path.to_string(),
+        });
+    };
     let stem = canonical
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -219,7 +231,7 @@ pub fn load_document(path: &Path) -> Result<Document, IngestError> {
         .map(|t| util::truncate_chars(&t, MAX_TITLE_CHARS))
         .unwrap_or(stem);
     Ok(Document {
-        source: canonical.to_string_lossy().into_owned(),
+        source,
         title,
         format: format.to_string(),
         sections,

@@ -2893,8 +2893,10 @@ fn fail(e: impl std::fmt::Display) -> ! {
     std::process::exit(1);
 }
 
+/// The CLI's `Sage`: a write waits up to 30 s for another sage process (an MCP server, a
+/// `learn` in another terminal) to finish, instead of failing at once.
 fn open_sage() -> sage::app::Sage {
-    sage::app::Sage::open().unwrap_or_else(|e| fail(e))
+    sage::app::Sage::open().unwrap_or_else(|e| fail(e)).with_lock_wait(std::time::Duration::from_secs(30))
 }
 
 fn print_json(v: &impl serde::Serialize) {

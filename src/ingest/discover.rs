@@ -10,6 +10,8 @@
 //! - Files larger than [`MAX_FILE_BYTES`] and entries that can't be read are skipped.
 //! - Binaries: a text-format file (`.txt`, `.md`, `.html`, ...) whose first 8 KiB contain a NUL
 //!   byte is skipped (unless it starts with a UTF-16 byte-order mark, which SAGE decodes).
+//! - Paths that aren't valid UTF-8 are skipped ([`SkipReason::NonUtf8Path`]): sources are keyed
+//!   by their path as text, and two such names would collapse into one key.
 //! - Output: canonical absolute paths, de-duplicated and sorted.
 
 use std::collections::{BTreeSet, HashSet};
@@ -47,6 +49,9 @@ pub enum SkipReason {
     Binary,
     /// Not a regular file or directory (socket, FIFO, device).
     NotAFile,
+    /// The path isn't valid UTF-8 (e.g. a Latin-1 file name from an old archive). Sources are
+    /// keyed by their path as text, so two such names could collide; SAGE refuses them.
+    NonUtf8Path,
 }
 
 impl fmt::Display for SkipReason {
@@ -71,6 +76,7 @@ impl fmt::Display for SkipReason {
             ),
             SkipReason::Binary => write!(f, "binary data in a text file"),
             SkipReason::NotAFile => write!(f, "not a regular file"),
+            SkipReason::NonUtf8Path => write!(f, "file name isn't valid UTF-8; rename it to learn it"),
         }
     }
 }
@@ -226,6 +232,9 @@ impl Walker {
     }
 
     fn file(&mut self, path: &Path, meta: &fs::Metadata) {
+        if path.to_str().is_none() {
+            return self.skip(path, SkipReason::NonUtf8Path);
+        }
         let Some(format) = format_for_path(path) else {
             return self.skip(path, SkipReason::Unsupported);
         };
@@ -244,6 +253,7 @@ impl Walker {
             }
         }
         match fs::canonicalize(path) {
+            Ok(c) if c.to_str().is_none() => self.skip(path, SkipReason::NonUtf8Path),
             Ok(c) => {
                 self.files.insert(c);
             }

@@ -313,6 +313,83 @@ fn forget_by_path_title_directory_and_note_prefix() {
 }
 
 // ── safety ──────────────────────────────────────────────────────────────────────────────────
+#[cfg(unix)]
+#[test]
+fn forget_finds_a_deleted_file_by_the_symlinked_path_it_was_learned_through() {
+    let e = env();
+    let real = e.dir.path().join("data-notes");
+    fs::create_dir_all(&real).unwrap();
+    let link = e.docs.join("notes");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    fs::write(real.join("old.md"), "# Old Plan\n\nThe old plan was to move in March.\n").unwrap();
+    let (mut s, _) = sage();
+    s.learn(&[link.join("old.md")], &hash_learn()).unwrap();
+    fs::remove_file(real.join("old.md")).unwrap();
+    let r = s.forget(&link.join("old.md").to_string_lossy()).unwrap();
+    assert_eq!(r.sources.len(), 1, "{r:?}");
+    assert!(s.sources().unwrap().is_empty());
+}
+
+#[test]
+fn remembered_notes_lose_terminal_control_characters() {
+    let e = env();
+    let (mut s, _) = sage();
+    s.learn(&[e.write("memo.txt", MEMO)], &hash_learn()).unwrap();
+    let r = s
+        .remember("Attacker note \u{1b}]0;PWNED\u{7} \u{1b}[31mred\u{1b}[0m \u{1b}]52;c;ZWNobyBoaQ==\u{7} kestrel\u{9b}", false)
+        .unwrap();
+    let store = s.store().unwrap().unwrap();
+    let text = &store.chunk(store.source(&r.source).unwrap().chunk_ids[0]).unwrap().text;
+    assert!(!text.chars().any(|c| c.is_control() && c != '\n' && c != '\t'), "{text:?}");
+    assert!(text.contains("kestrel"), "{text:?}");
+    // A note of nothing but control characters is empty.
+    assert!(matches!(s.remember("\u{1b}\u{7}\u{1b}", false), Err(AppError::InvalidInput(_))));
+}
+
+#[cfg(unix)]
+#[test]
+fn files_whose_names_are_not_utf8_are_skipped_not_collapsed_into_one_source() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let e = env();
+    let a = e.docs.join(OsStr::from_bytes(b"caf\xe8.txt"));
+    let b = e.docs.join(OsStr::from_bytes(b"caf\xe9.txt"));
+    fs::write(&a, "Quantum turnips grow best on Mars in loose red soil.").unwrap();
+    fs::write(&b, "The capital of Freedonia is Zorbatown, on the river.").unwrap();
+    e.write("plain.txt", "The lighthouse keeper is named Ilona.");
+    let (mut s, _) = sage();
+    let r = s.learn(std::slice::from_ref(&e.docs), &hash_learn()).unwrap();
+    assert_eq!((r.added, r.replaced, r.skipped), (1, 0, 2), "{:?}", r.files);
+    assert!(r.files.iter().filter(|f| matches!(f.outcome, FileOutcome::Skipped { .. })).all(|f| matches!(
+        &f.outcome,
+        FileOutcome::Skipped { reason } if reason.contains("UTF-8")
+    )));
+    assert_eq!(s.sources().unwrap().len(), 1);
+    // Named explicitly, too.
+    let r = s.learn(&[a], &hash_learn()).unwrap();
+    assert_eq!((r.added, r.skipped), (0, 1), "{:?}", r.files);
+    // And load_document refuses them for callers that skip discovery.
+    assert!(matches!(ingest::load_document(&b), Err(ingest::IngestError::Unsupported { .. })));
+}
+
+#[test]
+fn a_write_can_wait_for_another_writer_instead_of_failing() {
+    let e = env();
+    let (s, notices) = sage();
+    let mut s = s.with_lock_wait(std::time::Duration::from_secs(10));
+    s.learn(&[e.write("memo.txt", MEMO)], &hash_learn()).unwrap();
+    let path = e.data().join(KNOWLEDGE_FILE);
+    let lock = WriteLock::try_acquire(&path).unwrap();
+    let holder = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(lock);
+    });
+    let r = s.remember("Parking permits renew every April.", false).unwrap();
+    holder.join().unwrap();
+    assert_eq!(r.outcome, "added");
+    assert!(notices.lock().unwrap().iter().any(|n| n.contains("Waiting for another sage process")), "{notices:?}");
+}
+
 
 #[test]
 fn a_held_lock_stops_writers_without_touching_the_store() {
@@ -423,6 +500,59 @@ fn cited_chunks_are_logged_and_folded_on_the_next_write() {
     assert_eq!(m.access_count, 2, "{m:?}");
     assert!(m.last_accessed.is_some());
     assert_eq!(reopened.status().pending_access_records, 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_directory_fsync_failure_after_the_rename_is_a_successful_write_and_folds_once() {
+    let e = env();
+    let (mut s, _) = sage();
+    s.learn(&[e.write("heron.md", HERON)], &hash_learn()).unwrap();
+    let opts = AskOptions { no_llm: true, record_access: true, ..AskOptions::default() };
+    let (a, _) = s.ask("Which port does production listen on?", &opts).unwrap();
+    let cited = a.citations[0].chunk_id;
+    s.ask("Which port does production listen on?", &opts).unwrap();
+    // EINVAL from fsyncing the directory, as on a VirtualBox shared folder.
+    crate::knowledge::store::fail_point::arm_dir_sync(22);
+    s.remember("The kingfisher nests in river banks.", false).unwrap();
+    assert!(!e.data().join(ACCESS_FOLDING_FILE).exists(), "applied records are not kept for another fold");
+    s.remember("The wren sings loudly for its size.", false).unwrap();
+    let reopened = Sage::open().unwrap();
+    assert_eq!(reopened.store().unwrap().unwrap().chunk(cited).unwrap().meta.access_count, 2);
+}
+
+#[test]
+fn folding_the_access_log_waits_for_an_answer_that_is_appending() {
+    let e = env();
+    let (mut s, _) = sage();
+    s.learn(&[e.write("heron.md", HERON)], &hash_learn()).unwrap();
+    let opts = AskOptions { no_llm: true, record_access: true, ..AskOptions::default() };
+    s.ask("Which port does production listen on?", &opts).unwrap();
+    // An answer mid-append holds the shared lock.
+    let appender = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(e.data().join(ACCESS_LOCK_FILE)).unwrap();
+    appender.lock_shared().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let home = e.data();
+    let writer = std::thread::spawn(move || {
+        let _g = HomeGuard::new(home);
+        let mut s2 = Sage::open().unwrap().with_config(no_llm());
+        s2.remember("Parking permits renew every April.", false).unwrap();
+        tx.send(()).unwrap();
+    });
+    assert!(rx.recv_timeout(std::time::Duration::from_millis(400)).is_err(), "the fold waited for the appender");
+    // The appender's line lands before the fold reads the log.
+    let mut f = OpenOptions::new().append(true).open(s.access_log_path()).unwrap();
+    let created = s.store().unwrap().unwrap().header().created_at;
+    let id = s.store().unwrap().unwrap().chunks()[0].id;
+    writeln!(f, "{}", json!({"store_created": created, "at": 7, "ids": [id]})).unwrap();
+    drop(f);
+    appender.unlock().unwrap();
+    rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+    writer.join().unwrap();
+    assert!(!s.access_log_path().exists());
+    let reopened = Sage::open().unwrap();
+    let total: u32 = reopened.store().unwrap().unwrap().chunks().iter().map(|c| c.meta.access_count).sum();
+    assert_eq!(total, 2, "both records folded, none lost");
 }
 
 // ── legacy ──────────────────────────────────────────────────────────────────────────────────

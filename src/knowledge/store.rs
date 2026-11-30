@@ -818,7 +818,8 @@ impl KnowledgeStore {
         if lock.lock_path() != WriteLock::lock_path_for(path) {
             return 0;
         }
-        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return 0 };
+        let Ok(target) = resolve_store_target(path) else { return 0 };
+        let (Some(dir), Some(name)) = (target.parent(), target.file_name()) else { return 0 };
         let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
         let prefix = temp_prefix(&name.to_string_lossy());
         let Ok(entries) = fs::read_dir(dir) else { return 0 };
@@ -834,13 +835,23 @@ impl KnowledgeStore {
     /// `path` → fsync the directory. Creates the directory if needed. On failure the previous
     /// file at `path` is untouched and the temp file is removed. Hold a [`WriteLock`] while
     /// loading, modifying and saving a shared store.
+    ///
+    /// - If `path` is a symlink, the file it points to is replaced (the temp file goes next to
+    ///   that file) and the link is kept. A dangling link is an error, never replaced.
+    /// - The new file keeps the old file's permissions; a new store is created owner-only
+    ///   (0600 on Unix).
+    /// - The rename is the commit point: once it has happened the save succeeded. A directory
+    ///   that can't be fsynced (EINVAL / ENOTSUP from filesystems without directory fsync, such
+    ///   as VirtualBox shared folders) is not an error; any other failure of that last fsync is
+    ///   reported as a warning on stderr, since the new store is already in place.
     pub fn save(&self, path: &Path) -> Result<(), StoreError> {
-        let dir = match path.parent() {
+        let target = resolve_store_target(path)?;
+        let dir = match target.parent() {
             Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
             _ => PathBuf::from("."),
         };
         fs::create_dir_all(&dir).map_err(io_err(&dir, "create directory"))?;
-        let file_name = path
+        let file_name = target
             .file_name()
             .ok_or_else(|| StoreError::InvalidInput(format!("{} is not a file path", path.display())))?
             .to_string_lossy()
@@ -848,6 +859,12 @@ impl KnowledgeStore {
         let (tmp_path, file) = create_unique_temp(&dir, &file_name)?;
 
         let result = (|| -> io::Result<()> {
+            // Keep the permissions the user gave the store (e.g. `chmod 600`).
+            match fs::metadata(&target) {
+                Ok(m) => file.set_permissions(m.permissions())?,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e),
+            }
             let mut w = BufWriter::with_capacity(1 << 20, file);
             self.write_to(&mut w)?;
             let file = w.into_inner().map_err(|e| e.into_error())?;
@@ -857,12 +874,21 @@ impl KnowledgeStore {
             if fail_point::take() {
                 return Err(io::Error::other("injected failure before rename"));
             }
-            fs::rename(&tmp_path, path)?;
-            sync_dir(&dir)
+            fs::rename(&tmp_path, &target)
         })();
         if let Err(e) = result {
             let _ = fs::remove_file(&tmp_path);
             return Err(StoreError::Io { path: path.to_path_buf(), action: "save knowledge store to", source: e });
+        }
+        // Committed. A failed directory fsync can't undo the rename.
+        if let Err(e) = sync_dir(&dir) {
+            if !dir_sync_unsupported(&e) {
+                eprintln!(
+                    "warning: saved {}, but could not flush its directory to disk ({e}); \
+                     a power failure right now could lose this write",
+                    path.display()
+                );
+            }
         }
         Ok(())
     }
@@ -893,9 +919,16 @@ impl KnowledgeStore {
     /// Open `knowledge_path`; if it doesn't exist but `legacy_path` (a pre-v0.7
     /// `hdc_store.bin`) does, import that read-only. `Ok(None)` when neither exists. An
     /// existing but unreadable knowledge store is an error (the legacy store is not consulted).
+    ///
+    /// A `knowledge_path` that is a symlink whose target is missing (a disk that isn't mounted)
+    /// is an error too: treating it as "nothing learned" would let the next write replace the
+    /// link with a new, almost empty store.
     pub fn open_or_migrate(knowledge_path: &Path, legacy_path: &Path) -> Result<Option<(Self, Origin)>, StoreError> {
         if knowledge_path.try_exists().map_err(io_err(knowledge_path, "check"))? {
             return Ok(Some((Self::open(knowledge_path)?, Origin::Opened)));
+        }
+        if is_symlink(knowledge_path) {
+            return Err(dangling_link_error(knowledge_path, "open"));
         }
         if legacy_path.try_exists().map_err(io_err(legacy_path, "check"))? {
             let store = super::migrate::import_legacy_hdc(legacy_path)?;
@@ -935,7 +968,13 @@ fn create_unique_temp(dir: &Path, file_name: &str) -> Result<(PathBuf, File), St
     for _ in 0..100 {
         let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let p = dir.join(format!("{prefix}{pid}-{nanos}-{n}"));
-        match OpenOptions::new().write(true).create_new(true).open(&p) {
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        // Owner-only until `save` copies an existing store's permissions onto it: a new
+        // store is private, and the temp file is never briefly world-readable.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+        match opts.open(&p) {
             Ok(f) => return Ok((p, f)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(io_err(&p, "create temp file")(e)),
@@ -948,8 +987,56 @@ fn create_unique_temp(dir: &Path, file_name: &str) -> Result<(PathBuf, File), St
     })
 }
 
+/// The file `save` must replace for `path`: `path` itself, or the file a symlink at `path`
+/// points to (so the link survives). A dangling symlink is an error.
+fn resolve_store_target(path: &Path) -> Result<PathBuf, StoreError> {
+    if !is_symlink(path) {
+        return Ok(path.to_path_buf());
+    }
+    match fs::canonicalize(path) {
+        Ok(t) => Ok(t),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Err(dangling_link_error(path, "save knowledge store to")),
+        Err(e) => Err(io_err(path, "resolve symlink")(e)),
+    }
+}
+
+fn is_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+fn dangling_link_error(path: &Path, action: &'static str) -> StoreError {
+    StoreError::Io {
+        path: path.to_path_buf(),
+        action,
+        source: io::Error::new(
+            io::ErrorKind::NotFound,
+            "it is a symlink whose target is missing (is the disk it points to mounted?); \
+             nothing was changed",
+        ),
+    }
+}
+
+/// Errors from fsyncing a directory on a filesystem that doesn't support it.
+fn dir_sync_unsupported(e: &io::Error) -> bool {
+    #[cfg(unix)]
+    {
+        // EINVAL, EBADF, ENOTSUP/EOPNOTSUPP (same value on Linux; 45 and 102 on macOS).
+        matches!(e.raw_os_error(), Some(code) if code == 22 || code == 9 || code == 95 || code == 45 || code == 102)
+            || e.kind() == io::ErrorKind::Unsupported
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = e;
+        true
+    }
+}
+
 #[cfg(unix)]
 fn sync_dir(dir: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    if let Some(code) = fail_point::take_dir_sync() {
+        return Err(io::Error::from_raw_os_error(code));
+    }
     File::open(dir)?.sync_all()
 }
 
@@ -1130,6 +1217,16 @@ pub(crate) mod fail_point {
     use std::cell::Cell;
     thread_local! {
         static FAIL_NEXT_SAVE: Cell<bool> = const { Cell::new(false) };
+        static FAIL_NEXT_DIR_SYNC: Cell<Option<i32>> = const { Cell::new(None) };
+    }
+    /// Make the next directory fsync after a save's rename on this thread fail with `errno`.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(crate) fn arm_dir_sync(errno: i32) {
+        FAIL_NEXT_DIR_SYNC.with(|f| f.set(Some(errno)));
+    }
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(crate) fn take_dir_sync() -> Option<i32> {
+        FAIL_NEXT_DIR_SYNC.with(|f| f.take())
     }
     /// Make the next `save` on this thread fail after writing and syncing its temp file,
     /// just before the rename.
@@ -1430,6 +1527,79 @@ mod tests {
         // The next save works and replaces it.
         v2.save(&path).unwrap();
         assert_eq!(KnowledgeStore::open(&path).unwrap().len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_through_a_symlink_replaces_its_target_and_keeps_the_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let ext = dir.path().join("ext");
+        fs::create_dir(&ext).unwrap();
+        let real = ext.join("knowledge.bin");
+        let link = dir.path().join("knowledge.bin");
+        sample_store().save(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        let mut v2 = KnowledgeStore::open(&link).unwrap();
+        v2.remove_source("/a.txt");
+        v2.save(&link).unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink(), "the link is kept");
+        assert_eq!(KnowledgeStore::open(&real).unwrap().len(), 1, "the real store was updated");
+        // No temp file was left in either directory.
+        assert_eq!(fs::read_dir(&ext).unwrap().count(), 1);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_store_symlink_is_an_error_and_is_never_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("knowledge.bin");
+        let legacy = dir.path().join("hdc_store.bin");
+        std::os::unix::fs::symlink(dir.path().join("unmounted/knowledge.bin"), &link).unwrap();
+        let e = KnowledgeStore::open_or_migrate(&link, &legacy).unwrap_err();
+        assert!(e.to_string().contains("symlink whose target is missing"), "{e}");
+        let e = sample_store().save(&link).unwrap_err();
+        assert!(e.to_string().contains("symlink whose target is missing"), "{e}");
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink(), "the link is untouched");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_keeps_the_stores_permissions_and_creates_new_stores_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        sample_store().save(&path).unwrap();
+        assert_eq!(mode(&path), 0o600, "a new store is owner-only");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        sample_store().save(&path).unwrap();
+        assert_eq!(mode(&path), 0o640, "a later save keeps the mode the user chose");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        sample_store().save(&path).unwrap();
+        assert_eq!(mode(&path), 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_directory_fsync_after_the_rename_is_not_a_failed_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        sample_store().save(&path).unwrap();
+        let mut v2 = sample_store();
+        v2.remove_source("/a.txt");
+        // EINVAL: what a filesystem without directory fsync (vboxsf) returns.
+        fail_point::arm_dir_sync(22);
+        v2.save(&path).unwrap();
+        assert_eq!(KnowledgeStore::open(&path).unwrap().len(), 1);
+        // Any other error after the rename is a warning, not an error: the write landed.
+        let mut v3 = v2.clone();
+        v3.remove_source("/b.txt");
+        fail_point::arm_dir_sync(5); // EIO
+        v3.save(&path).unwrap();
+        assert_eq!(KnowledgeStore::open(&path).unwrap().len(), 0);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1, "no temp file left");
     }
 
     #[test]

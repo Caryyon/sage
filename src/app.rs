@@ -82,6 +82,8 @@ pub const LEGACY_FILE: &str = "hdc_store.bin";
 pub const ACCESS_LOG_FILE: &str = "knowledge.access.jsonl";
 /// Where an access log goes while it is being folded into the store.
 const ACCESS_FOLDING_FILE: &str = "knowledge.access.jsonl.folding";
+/// Serialises appends to the access log with folding it.
+const ACCESS_LOCK_FILE: &str = "knowledge.access.lock";
 
 /// Chunks embedded per call (one progress-bar step).
 const EMBED_BATCH: usize = 64;
@@ -433,6 +435,8 @@ pub struct Sage {
     notice: NoticeSink,
     /// The old-layout warning goes out once, on first use (after the notice sink is set).
     warned_layout: std::sync::atomic::AtomicBool,
+    /// How long a write waits for another writer's lock (default: not at all).
+    lock_wait: std::time::Duration,
 }
 
 impl fmt::Debug for Sage {
@@ -463,8 +467,17 @@ impl Sage {
             rerank: true,
             notice: Arc::new(|m: &str| eprintln!("{m}")),
             warned_layout: std::sync::atomic::AtomicBool::new(false),
+            lock_wait: std::time::Duration::ZERO,
         };
         Ok(sage)
+    }
+
+    /// Let writes wait up to `wait` for another sage process that holds the write lock (with
+    /// a notice once), instead of failing at once with [`AppError::is_locked`]. The CLI waits;
+    /// the library default is not to.
+    pub fn with_lock_wait(mut self, wait: std::time::Duration) -> Self {
+        self.lock_wait = wait;
+        self
     }
 
     /// Use this configuration instead of the data directory's `config.toml`.
@@ -557,9 +570,24 @@ impl Sage {
 
     // ── Writing ──────────────────────────────────────────────────────────────────────────
 
-    /// Take the write lock (failing fast if it is held) and read the store under it.
+    /// Take the write lock (waiting up to [`Sage::with_lock_wait`] if another writer holds
+    /// it) and read the store under it.
     fn begin_write(&mut self) -> Result<(WriteLock, Option<Loaded>), AppError> {
-        let lock = WriteLock::try_acquire(&self.knowledge_path())?;
+        let path = self.knowledge_path();
+        let start = Instant::now();
+        let mut told = false;
+        let lock = loop {
+            match WriteLock::try_acquire(&path) {
+                Err(StoreError::Locked { .. }) if start.elapsed() < self.lock_wait => {
+                    if !told {
+                        self.notice("Waiting for another sage process to finish writing the knowledge store…");
+                        told = true;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+                other => break other?,
+            }
+        };
         // Whatever happens next, the cached view may be stale.
         self.store = OnceLock::new();
         let loaded = self.load_from_disk()?;
@@ -601,6 +629,9 @@ impl Sage {
     fn take_access_log(&self) -> Option<String> {
         let pending = self.access_log_path();
         let folding = self.home.join(ACCESS_FOLDING_FILE);
+        // Exclusive against `record_access`'s shared lock: no answer appends to the log
+        // between its read and its removal (or after it was renamed away).
+        let _guard = if pending.exists() { self.access_lock(true) } else { None };
         if pending.exists() {
             if folding.exists() {
                 if let Ok(extra) = fs::read_to_string(&pending) {
@@ -636,7 +667,9 @@ impl Sage {
             let explicit = paths.iter().any(|p| p == &s.path);
             let (failed, quiet) = match &s.reason {
                 SkipReason::NotFound | SkipReason::Unreadable(_) => (true, false),
-                SkipReason::TooLarge { .. } | SkipReason::Binary | SkipReason::NotAFile => (false, false),
+                SkipReason::TooLarge { .. } | SkipReason::Binary | SkipReason::NotAFile | SkipReason::NonUtf8Path => {
+                    (false, false)
+                }
                 SkipReason::Unsupported => (false, !explicit),
                 SkipReason::Hidden
                 | SkipReason::IgnoredDirectory
@@ -693,7 +726,12 @@ impl Sage {
         let read_bar = progress_bar(found.files.len() as u64, "Reading", "files", opts.progress && found.files.len() > 1);
         for path in &found.files {
             read_bar.inc(1);
-            let source = path.to_string_lossy().into_owned();
+            let Some(source) = path.to_str().map(str::to_string) else {
+                // `discover` already skips these; never key a source by a lossy path.
+                let reason = SkipReason::NonUtf8Path.to_string();
+                files.push(FileReport { path: path.display().to_string(), title: None, outcome: FileOutcome::Skipped { reason } });
+                continue;
+            };
             let unchanged = fs::read(path)
                 .map(|bytes| loaded.store.is_unchanged(&source, &ingest::content_hash(&bytes)))
                 .unwrap_or(false);
@@ -838,8 +876,12 @@ impl Sage {
 
     /// Store `text` as a note of its own (`note:<sha256 prefix>`, title "Note from <date>").
     /// Remembering the same text again is a no-op (except that `important` still marks it).
+    ///
+    /// The text gets the same character cleanup as learned files: control characters other
+    /// than newlines and tabs (terminal escape sequences an MCP client could send) are dropped.
     pub fn remember(&mut self, text: &str, important: bool) -> Result<RememberReport, AppError> {
-        let text = text.trim();
+        let cleaned = ingest::clean_chars(text);
+        let text = cleaned.trim();
         if text.is_empty() {
             return Err(AppError::InvalidInput("nothing to remember: the text is empty".into()));
         }
@@ -948,10 +990,31 @@ impl Sage {
         ids.dedup();
         let line = json!({ "store_created": store.header().created_at, "at": now_secs(), "ids": ids });
         let path = self.access_log_path();
-        fs::create_dir_all(&self.home)
-            .and_then(|_| OpenOptions::new().create(true).append(true).open(&path))
+        fs::create_dir_all(&self.home).map_err(|e| AppError::InvalidInput(format!("{}: {e}", self.home.display())))?;
+        // Shared: answers append concurrently; a writer folding the log waits for them.
+        let _guard = self.access_lock(false);
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
             .and_then(|mut f| f.write_all(format!("{line}\n").as_bytes()))
             .map_err(|e| AppError::InvalidInput(format!("{}: {e}", path.display())))
+    }
+
+    /// The access log's sidecar lock (`knowledge.access.lock`): shared while appending,
+    /// exclusive while folding. A lock on the log itself wouldn't do: an appender that opened
+    /// the log before a rename would lock the renamed file. `None` if it can't be taken (the
+    /// log is best-effort history; nothing waits on a broken lock).
+    fn access_lock(&self, exclusive: bool) -> Option<fs::File> {
+        let f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(self.home.join(ACCESS_LOCK_FILE))
+            .ok()?;
+        let locked = if exclusive { f.lock() } else { f.lock_shared() };
+        locked.ok().map(|_| f)
     }
 
     // ── sources / forget / reindex ───────────────────────────────────────────────────────
@@ -982,7 +1045,9 @@ impl Sage {
             };
         }
         let path = absolute_lexical(&paths::expand_tilde(arg));
-        let canonical = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+        // A deleted file can't be canonicalized, but its directory may be a symlink: resolve
+        // the longest part of the path that still exists and put the rest back on.
+        let canonical = canonical_best_effort(&path);
         for p in [&canonical, &path] {
             let key = p.to_string_lossy();
             if let Some(s) = all.iter().find(|s| s.source == key) {
@@ -1322,6 +1387,30 @@ fn absolute_lexical(path: &Path) -> PathBuf {
         }
     }
     out
+}
+
+/// `fs::canonicalize(p)`, or for a path that no longer exists, its longest existing ancestor
+/// canonicalized with the missing components appended (`p` itself if nothing resolves).
+fn canonical_best_effort(p: &Path) -> PathBuf {
+    if let Ok(c) = fs::canonicalize(p) {
+        return c;
+    }
+    let mut tail = Vec::new();
+    let mut cur = p;
+    while let Some(parent) = cur.parent() {
+        match cur.file_name() {
+            Some(name) => tail.push(name.to_owned()),
+            None => break,
+        }
+        if let Ok(mut c) = fs::canonicalize(parent) {
+            for n in tail.iter().rev() {
+                c.push(n);
+            }
+            return c;
+        }
+        cur = parent;
+    }
+    p.to_path_buf()
 }
 
 /// Files that mark a directory as holding SAGE data.
