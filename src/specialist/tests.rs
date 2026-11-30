@@ -234,6 +234,25 @@ fn a_failed_hire_leaves_no_pack_directory() {
 }
 
 #[test]
+fn a_hire_that_finds_the_pack_locked_leaves_the_other_hires_lock_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let _home = HomeGuard::new(dir.path());
+    let s = find("accounting").unwrap();
+    // Another hire is building the pack: it holds the lock in a directory it just created.
+    let other = crate::knowledge::WriteLock::try_acquire(&s.knowledge_path()).unwrap();
+    let e = s.hire(HASH).unwrap_err();
+    assert!(e.to_string().contains("another sage process"), "{e}");
+    assert!(other.lock_path().exists(), "the loser's cleanup must not delete the winner's lock file");
+    // The other hire still holds a real lock: a third hire is refused too.
+    assert!(s.hire(HASH).is_err());
+    drop(other);
+    assert_eq!(s.hire(HASH).unwrap().outcome, HireOutcome::Hired);
+    // Fire removes everything, the lock file last.
+    s.fire().unwrap();
+    assert!(!s.dir().exists());
+}
+
+#[test]
 fn an_unreadable_pack_is_reported_and_never_replaced() {
     let dir = tempfile::tempdir().unwrap();
     let _home = HomeGuard::new(dir.path());

@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
@@ -477,10 +477,17 @@ impl Specialist {
         let outcome = match result {
             Ok(o) => o,
             Err(e) => {
-                // Don't leave an empty pack directory (just the lock file) behind.
-                if !existed && !self.knowledge_path().exists() {
-                    let _ = fs::remove_dir_all(&dir);
+                // Don't leave an empty pack directory (just the lock file) behind. Not when
+                // another hire holds the lock (it owns the directory), and only under the lock
+                // and only if nothing but the lock file is there.
+                if !existed && !e.is_locked() {
+                    self.remove_empty_dir();
                 }
+                let e = e.with_embedder_hint(format!(
+                    "`sage specialist hire {} --embedder {}` builds the pack without a model.",
+                    self.name,
+                    embed::HASH_V1
+                ));
                 return Err(e.into());
             }
         };
@@ -500,23 +507,52 @@ impl Specialist {
         })
     }
 
+    /// The pack directory, if it holds nothing but its lock file: removed under the lock.
+    fn remove_empty_dir(&self) {
+        let knowledge = self.knowledge_path();
+        let Ok(lock) = WriteLock::try_acquire(&knowledge) else { return };
+        let only_lock = fs::read_dir(self.dir())
+            .map(|entries| entries.flatten().all(|e| e.path() == lock.lock_path()))
+            .unwrap_or(false);
+        if only_lock {
+            let _ = fs::remove_file(lock.lock_path());
+            let _ = fs::remove_dir(self.dir());
+        }
+    }
+
     /// Remove the pack directory. v0.6 files are left alone.
+    ///
+    /// Everything is removed while holding the pack's write lock, the lock file last: a hire
+    /// that starts meanwhile waits for the lock, then finds its lock file gone and takes a
+    /// fresh one ([`WriteLock`] checks), instead of building into a directory being deleted.
     pub fn fire(&self) -> Result<FireReport, SpecialistError> {
         let dir = self.dir();
         if !dir.is_dir() {
             return Err(SpecialistError::NotHired { name: self.name });
         }
         let knowledge = self.knowledge_path();
-        {
-            // Not while another process is writing it (fails fast, like every write).
-            let _lock = WriteLock::try_acquire(&knowledge).map_err(AppError::from)?;
-            match fs::remove_file(&knowledge) {
+        // Not while another process is writing it (fails fast, like every write).
+        let lock = WriteLock::try_acquire(&knowledge).map_err(AppError::from)?;
+        let io = |path: &Path| {
+            let path = path.to_path_buf();
+            move |error| SpecialistError::Io { path, error }
+        };
+        for entry in fs::read_dir(&dir).map_err(io(&dir))? {
+            let path = entry.map_err(io(&dir))?.path();
+            if path == lock.lock_path() {
+                continue;
+            }
+            let removed = if path.is_dir() && !path.is_symlink() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            match removed {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(error) => return Err(SpecialistError::Io { path: knowledge, error }),
+                Err(error) => return Err(SpecialistError::Io { path, error }),
             }
         }
-        fs::remove_dir_all(&dir).map_err(|error| SpecialistError::Io { path: dir.clone(), error })?;
+        let _ = fs::remove_file(lock.lock_path());
+        let removed = fs::remove_dir(&dir);
+        drop(lock);
+        removed.map_err(io(&dir))?;
         Ok(FireReport { name: self.name, path: dir, legacy: self.legacy_files() })
     }
 

@@ -1181,19 +1181,46 @@ impl WriteLock {
     /// Take the write lock for the store at `store_path`, or fail immediately with
     /// [`StoreError::Locked`] if another writer holds it.
     pub fn try_acquire(store_path: &Path) -> Result<Self, StoreError> {
-        let (file, lock_path) = Self::open_lock_file(store_path)?;
-        match file.try_lock() {
-            Ok(()) => Ok(WriteLock { file, lock_path }),
-            Err(fs::TryLockError::WouldBlock) => Err(StoreError::Locked { lock_path }),
-            Err(fs::TryLockError::Error(e)) => Err(io_err(&lock_path, "lock")(e)),
+        for _ in 0..16 {
+            let (file, lock_path) = Self::open_lock_file(store_path)?;
+            match file.try_lock() {
+                Ok(()) if Self::still_at(&file, &lock_path) => return Ok(WriteLock { file, lock_path }),
+                // The lock file was removed (a fired pack) after we opened it: a lock on that
+                // unlinked file excludes no one. Open the path again.
+                Ok(()) => continue,
+                Err(fs::TryLockError::WouldBlock) => return Err(StoreError::Locked { lock_path }),
+                Err(fs::TryLockError::Error(e)) => return Err(io_err(&lock_path, "lock")(e)),
+            }
         }
+        let lock_path = Self::lock_path_for(store_path);
+        Err(StoreError::Locked { lock_path })
     }
 
     /// Take the write lock, waiting for another writer to finish if necessary.
     pub fn acquire(store_path: &Path) -> Result<Self, StoreError> {
-        let (file, lock_path) = Self::open_lock_file(store_path)?;
-        file.lock().map_err(io_err(&lock_path, "lock"))?;
-        Ok(WriteLock { file, lock_path })
+        loop {
+            let (file, lock_path) = Self::open_lock_file(store_path)?;
+            file.lock().map_err(io_err(&lock_path, "lock"))?;
+            if Self::still_at(&file, &lock_path) {
+                return Ok(WriteLock { file, lock_path });
+            }
+        }
+    }
+
+    /// Is the locked `file` still the one at `lock_path` (not unlinked or replaced)?
+    #[cfg(unix)]
+    fn still_at(file: &File, lock_path: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        match (file.metadata(), fs::metadata(lock_path)) {
+            (Ok(a), Ok(b)) => a.ino() == b.ino() && a.dev() == b.dev(),
+            _ => false,
+        }
+    }
+
+    #[cfg(not(unix))]
+    fn still_at(_file: &File, _lock_path: &Path) -> bool {
+        // Windows can't delete a file another process has open: it can't change under us.
+        true
     }
 
     pub fn lock_path(&self) -> &Path {
@@ -1600,6 +1627,22 @@ mod tests {
         v3.save(&path).unwrap();
         assert_eq!(KnowledgeStore::open(&path).unwrap().len(), 0);
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1, "no temp file left");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_on_a_removed_lock_file_is_not_a_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        let lock_path = WriteLock::lock_path_for(&path);
+        let (file, _) = WriteLock::open_lock_file(&path).unwrap();
+        assert!(WriteLock::still_at(&file, &lock_path));
+        // A pack being fired removes the lock file after this opener opened it.
+        fs::remove_file(&lock_path).unwrap();
+        assert!(!WriteLock::still_at(&file, &lock_path));
+        // try_acquire takes a lock on the file that is at the path now.
+        let lock = WriteLock::try_acquire(&path).unwrap();
+        assert!(WriteLock::still_at(&lock.file, &lock_path));
     }
 
     #[test]
