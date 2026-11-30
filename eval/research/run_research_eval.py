@@ -127,11 +127,20 @@ def do_search(sage, query, k, env, cwd, timeout, extra):
 # --------------------------------------------------------------------------
 
 def first_rank(hits, spans, k):
+    if isinstance(spans, str):  # a bare string would otherwise be read as one-letter spans
+        spans = [spans]
     ss = [norm(s) for s in spans if s]
     for h in hits[:k]:
-        if any(contains(h["norm"], s) for s in ss):
+        if any(contains(h.get("norm", ""), s) for s in ss):
             return h["rank"]
     return None
+
+
+def gold_spans(item):
+    """A hop's or key fact's span plus its 'alternatives' (the same information stated
+    word for word elsewhere, e.g. a loans-table row repeating a sentence); a hit holding
+    any of them counts as finding it."""
+    return [item["evidence"]] + [a["evidence"] for a in item.get("alternatives") or []]
 
 
 def any_in(text_norm, values):
@@ -143,14 +152,16 @@ def score_retrieval(q, hits, k):
     cat = q["category"]
     out = OrderedDict()
     if cat == "association":
-        ranks = OrderedDict((h.get("role", f"hop{i}"), first_rank(hits, [h["evidence"]], k))
-                            for i, h in enumerate(q["hops"]))
+        ranks = OrderedDict()
+        for i, h in enumerate(q["hops"]):
+            role = h.get("role") or f"hop{i}"
+            ranks[role if role not in ranks else f"{role}{i}"] = first_rank(hits, gold_spans(h), k)
         out["hop_ranks"] = ranks
         out["anchor_hit"] = ranks.get("anchor") is not None
         out["target_hit"] = ranks.get("target") is not None
         out["all_hops_hit"] = all(r is not None for r in ranks.values())
     elif cat == "topic-summary":
-        ranks = [first_rank(hits, [f["evidence"]], k) for f in q["key_facts"]]
+        ranks = [first_rank(hits, gold_spans(f), k) for f in q["key_facts"]]
         out["fact_ranks"] = ranks
         out["coverage"] = sum(1 for r in ranks if r is not None) / len(ranks)
         docs = {f["doc"] for f in q["key_facts"]}
@@ -611,9 +622,13 @@ def main():
         docs = [os.path.join(corpus, "docs", n) for n in sorted(os.listdir(os.path.join(corpus, "docs")))]
         r = run([sage, "learn"] + docs + vflags["learn"] + args.learn_arg, env, sb, args.learn_timeout)
         learn["corpus"] = step_record(r, files=len(docs))
+        if quiet:  # the CLI's output can name documents
+            learn["corpus"].pop("stdout_tail", None)
+            learn["corpus"].pop("stderr_tail", None)
         print(f"learned {len(docs)} docs in {r['seconds']:.1f}s (rc={r['rc']})", file=sys.stderr)
         if r["rc"] != 0:
-            print(f"warning: corpus learn failed: {tail(r['stderr'], 300)}", file=sys.stderr)
+            print("warning: corpus learn failed" + ("" if quiet else f": {tail(r['stderr'], 300)}"),
+                  file=sys.stderr)
 
         # 2. distractor books
         if args.scaled:

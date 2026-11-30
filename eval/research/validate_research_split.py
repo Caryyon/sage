@@ -72,11 +72,18 @@ def stem(t):
 
 
 def content_terms(text):
-    return {stem(t) for t in norm_tokens(text) if t not in STOP and not t.isdigit() and len(t) > 1}
+    # numbers of two or more digits count (a year or a code is as findable as a word);
+    # single digits are too common to mean anything
+    return {stem(t) for t in norm_tokens(text) if t not in STOP and len(t) > 1}
 
 
 def ws(s):
     return re.sub(r"\s+", " ", s or "").strip()
+
+
+def gold_spans(item):
+    """A hop's or key fact's span plus its alternatives (as the harness scores them)."""
+    return [item.get("evidence", "")] + [a.get("evidence", "") for a in item.get("alternatives") or []]
 
 
 def load_jsonl(path, errors):
@@ -153,6 +160,7 @@ def main():
         return "" if quiet else f": {s!r}"
 
     sources, order, timeline = load_split(sd, errors)
+    tl_pos = {st.get("id"): i for i, st in enumerate(timeline, 1)}
     nsrc = {k: norm(v) for k, v in sources.items()}
     wsrc = {k: ws(v) for k, v in sources.items()}
     terms = {k: content_terms(v) for k, v in sources.items()}
@@ -236,6 +244,12 @@ def main():
         if not q.get("answerable") or (cat != "topic-summary" and not q.get("answers")):
             errors.append(f"{label(q)}: answerable question needs answerable=true and answers")
             continue
+        # the harness reads these as lists of spans; a bare string would be read letter by letter
+        bad_type = [f for f in ("evidence", "stale_evidence", "other_evidence", "answers", "stale", "other_answers")
+                    if f in q and not (isinstance(q[f], list) and all(isinstance(x, str) for x in q[f]))]
+        if bad_type:
+            errors.append(f"{label(q)}: fields must be lists of strings: {bad_type}")
+            continue
         qterms = content_terms(q["question"])
 
         if cat == "association":
@@ -244,46 +258,64 @@ def main():
                 errors.append(f"{label(q)}: association needs >= 2 hops")
                 continue
             for h in hops:
-                check_span(q, h.get("doc"), h.get("evidence", ""), f"hop[{h.get('role')}]")
+                if not isinstance(h.get("evidence"), str):
+                    errors.append(f"{label(q)}: hop evidence must be one string")
+                    continue
+                check_span(q, h.get("doc"), h["evidence"], f"hop[{h.get('role')}]")
+                for alt in h.get("alternatives") or []:
+                    check_span(q, alt.get("doc"), alt.get("evidence", ""), f"hop[{h.get('role')}] alternative")
             docs = [h.get("doc") for h in hops]
             if len(set(docs)) != len(docs):
                 errors.append(f"{label(q)}: hops must be in different sources")
-            anchor = next((h for h in hops if h.get("role") == "anchor"), None)
-            target = next((h for h in hops if h.get("role") == "target"), None)
-            if not anchor or not target:
-                errors.append(f"{label(q)}: needs one 'anchor' and one 'target' hop")
+            roles = [h.get("role") for h in hops]
+            if roles.count("anchor") != 1 or roles.count("target") != 1:
+                errors.append(f"{label(q)}: needs exactly one 'anchor' and one 'target' hop")
                 continue
+            anchor = next(h for h in hops if h.get("role") == "anchor")
+            target = next(h for h in hops if h.get("role") == "target")
             a_src, t_src = anchor["doc"], target["doc"]
             if a_src not in sources or t_src not in sources:
                 continue
-            leak = answers_in(q["answers"], nsrc[a_src])
-            if leak:
-                errors.append(f"{label(q)}: accepted answer occurs in the anchor source {a_src}" + secret(leak))
-            if not answers_in(q["answers"], nsrc[t_src]):
-                errors.append(f"{label(q)}: no accepted answer occurs in the target source {t_src}")
-            elif not answers_in(q["answers"], norm(target["evidence"])):
-                warnings.append(f"{label(q)}: accepted answer is in the target source but not in its span")
+            a_srcs = [a_src] + [x.get("doc") for x in anchor.get("alternatives") or [] if x.get("doc") in sources]
+            t_srcs = [t_src] + [x.get("doc") for x in target.get("alternatives") or [] if x.get("doc") in sources]
+            if set(a_srcs) & set(t_srcs):
+                errors.append(f"{label(q)}: an anchor span and a target span share a source")
+            for s in dict.fromkeys(a_srcs):
+                leak = answers_in(q["answers"], nsrc[s])
+                if leak:
+                    errors.append(f"{label(q)}: accepted answer occurs in the anchor source {s}" + secret(leak))
+            for s, ev in [(t_src, target["evidence"])] + [(x.get("doc"), x.get("evidence", ""))
+                                                          for x in target.get("alternatives") or []]:
+                if s not in sources:
+                    continue
+                if not answers_in(q["answers"], nsrc[s]):
+                    errors.append(f"{label(q)}: no accepted answer occurs in the target source {s}")
+                elif not answers_in(q["answers"], norm(ev)):
+                    warnings.append(f"{label(q)}: accepted answer is in the target source {s} but not in its span")
             br = q.get("bridge") or {}
             tf, af = br.get("target_form", ""), br.get("anchor_form", "")
-            if af and not set(norm_tokens(af)) & set(norm_tokens(sources[a_src])):
-                errors.append(f"{label(q)}: bridge anchor form not in anchor source")
+            if af and not contains(nsrc[a_src], norm(af)):
+                errors.append(f"{label(q)}: bridge anchor form not in anchor source" + secret(af))
+            if tf and not contains(nsrc[t_src], norm(tf)):
+                errors.append(f"{label(q)}: bridge target form not in target source" + secret(tf))
             if tf:
                 tf_terms = content_terms(tf)
                 if tf_terms & qterms:
                     errors.append(f"{label(q)}: question contains the bridge's target form" + secret(sorted(tf_terms & qterms)))
-            shared = sorted(qterms & terms[t_src])
-            shared_span = sorted(qterms & content_terms(target["evidence"]))
+            t_terms = set().union(*(terms[s] for s in t_srcs))
+            shared = sorted(qterms & t_terms)
+            shared_span = sorted(qterms & content_terms(" ".join(gold_spans(target))))
             distinctive = [t for t in shared if df[t] <= args.df_max]
             anchor_hits = sorted(t for t in qterms & terms[a_src] if df[t] <= args.df_max)
             if distinctive:
-                errors.append(f"{label(q)}: question shares distinctive term(s) with target source {t_src}"
+                errors.append(f"{label(q)}: question shares distinctive term(s) with target source(s) {sorted(set(t_srcs))}"
                               + secret([(t, df[t]) for t in distinctive]))
             if not anchor_hits:
                 warnings.append(f"{label(q)}: question shares no distinctive term with its anchor source")
             # single-source shortcut: another source holds an accepted answer *and* a distinctive
             # question term, so one retrieval might answer the question without the bridge
             for k in sources:
-                if k == t_src:
+                if k in t_srcs:
                     continue
                 if answers_in(q["answers"], nsrc[k]) and any(df[t] <= args.df_max for t in qterms & terms[k]):
                     warnings.append(f"{label(q)}: review: {k} holds an accepted answer and a distinctive question term"
@@ -299,11 +331,25 @@ def main():
             if not 2 <= len(srcs) <= 4:
                 errors.append(f"{label(q)}: key facts must come from 2-4 sources (has {len(srcs)})")
             for f in kf:
-                check_span(q, f.get("doc"), f.get("evidence", ""), "key fact")
+                if not isinstance(f.get("evidence"), str):
+                    errors.append(f"{label(q)}: key-fact evidence must be one string")
+                    continue
+                check_span(q, f.get("doc"), f["evidence"], "key fact")
+                for alt in f.get("alternatives") or []:
+                    check_span(q, alt.get("doc"), alt.get("evidence", ""), "key fact alternative")
                 if not f.get("answers"):
                     errors.append(f"{label(q)}: key fact without answers")
-                elif not answers_in(f["answers"], norm(f.get("evidence", ""))):
-                    warnings.append(f"{label(q)}: key-fact answers not inside its span" + secret(f["answers"]))
+                    continue
+                for ev in gold_spans(f):
+                    if not answers_in(f["answers"], norm(ev)):
+                        warnings.append(f"{label(q)}: key-fact answers not inside its span" + secret(f["answers"]))
+                # an answer key that sits in another key fact's span would credit this fact for that one
+                for g in kf:
+                    if g is not f and isinstance(g.get("evidence"), str):
+                        dup = answers_in(f["answers"], norm(g["evidence"]))
+                        if dup:
+                            warnings.append(f"{label(q)}: review: key-fact answer key also in another fact's span"
+                                            + secret(dup))
 
         elif cat == "correction":
             for e in q.get("evidence") or []:
@@ -313,6 +359,9 @@ def main():
             new_src, old_src = q.get("doc"), q.get("stale_doc")
             if new_src in order and old_src in order and not order[new_src][0] > order[old_src][0]:
                 errors.append(f"{label(q)}: the correction must be learned after the stale source")
+            step = q.get("correction_step")
+            if new_src in order and (not step or tl_pos.get(step) != order[new_src][0]):
+                errors.append(f"{label(q)}: correction_step {step!r} is not the timeline step that learns {new_src}")
             if not q.get("stale"):
                 errors.append(f"{label(q)}: correction needs 'stale' values")
             new_ev = norm(" ".join(q.get("evidence") or []))
@@ -322,14 +371,24 @@ def main():
             if answers_in(q["answers"], old_ev):
                 errors.append(f"{label(q)}: a new value occurs in the stale evidence")
             for s in q.get("stale") or []:
-                if new_src in nsrc and contains(nsrc[new_src], norm(s)):
-                    errors.append(f"{label(q)}: stale value occurs in the correcting source" + secret(s))
+                for k in sources:
+                    if k == old_src or not contains(nsrc[k], norm(s)):
+                        continue
+                    if k == new_src:
+                        errors.append(f"{label(q)}: stale value occurs in the correcting source" + secret(s))
+                    elif old_src in order and order[k][0] > order[old_src][0]:
+                        errors.append(f"{label(q)}: stale value occurs in {k}, learned after the stale source"
+                                      + secret(s))
+                    else:
+                        warnings.append(f"{label(q)}: review: stale value also occurs in {k}" + secret(s))
             if not answers_in(q.get("stale") or [], old_ev):
                 errors.append(f"{label(q)}: no stale value inside the stale evidence")
 
         elif cat == "salience":
-            check_span(q, q.get("doc"), (q.get("evidence") or [""])[0], "important evidence")
-            check_span(q, q.get("other_doc"), (q.get("other_evidence") or [""])[0], "other evidence")
+            for e in q.get("evidence") or [""]:
+                check_span(q, q.get("doc"), e, "important evidence")
+            for e in q.get("other_evidence") or [""]:
+                check_span(q, q.get("other_doc"), e, "other evidence")
             imp, oth = q.get("doc"), q.get("other_doc")
             if imp in order and not order[imp][1]:
                 errors.append(f"{label(q)}: important source {imp} is not learned with important=true")
@@ -339,8 +398,8 @@ def main():
                 want = "important-first" if order[imp][0] < order[oth][0] else "plain-first"
                 if q.get("order") != want:
                     errors.append(f"{label(q)}: 'order' says {q.get('order')} but the timeline is {want}")
-            ie = norm((q.get("evidence") or [""])[0])
-            oe = norm((q.get("other_evidence") or [""])[0])
+            ie = norm(" ".join(q.get("evidence") or []))
+            oe = norm(" ".join(q.get("other_evidence") or []))
             if not answers_in(q["answers"], ie) or answers_in(q["answers"], oe):
                 errors.append(f"{label(q)}: important answers must be in the important span only")
             if not answers_in(q.get("other_answers") or [], oe) or answers_in(q.get("other_answers") or [], ie):

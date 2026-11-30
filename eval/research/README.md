@@ -39,6 +39,7 @@ eval/research/
   run_research_eval.py         harness (python3, stdlib only; imports eval/run_eval.py)
   validate_research_split.py   checks a split (imports eval/run_eval.py, eval/validate_split.py)
   fake_sage.py                 tiny fake CLI to test the harness's --variant/--dream paths
+  test_research_harness.py     unit checks of the scoring on synthetic hits (no sage needed)
   AUDIT.md                     log of checks and changes (dev)
   dev/
     docs/            25 documents, learned first (the corpus)
@@ -55,7 +56,8 @@ eval/research/
 Both splits share one design and have no people, places or organisations in common
 (checked mechanically: the capitalised words they share are all common words such as
 "Budget" or month names, and they share a single 7-word run of text, the stock phrase "and
-is the main contact for the"). Each split is one fictional world: dev is a 60-person sensor
+is the main contact for the"). Questions follow the same plan, so a few are
+phrased alike in both splits; their answers are world-specific. Each split is one fictional world: dev is a 60-person sensor
 company with seven code-named projects plus the personal notes of one employee; test is a
 marine conservation charity with seven code-named programmes plus the same kind of
 personal notes. Each has 25 documents of 280 to 600 words (plain text and Markdown:
@@ -84,7 +86,7 @@ as `note:<step id>` in the questions.
 | category | n | what it tests | gold |
 |---|---|---|---|
 | `association` | 26 | the answer needs two facts in different documents, joined by an entity (a person, place, supplier, role) that the question doesn't name | an evidence span per hop (`anchor` = the hop the question points at, `target` = the hop that holds the answer) + accepted answers |
-| `topic-summary` | 12 | "What do you know about X?" | 5 to 7 key facts over 2 to 4 sources, each with a span and short answer keys |
+| `topic-summary` | 12 | "What do you know about X?" | 5 to 8 key facts over 2 to 4 sources, each with a span (and, rarely, alternative spans) and short answer keys |
 | `correction` | 10 | a later document or note contradicts an earlier one ("the admin console is served on port 7643"); 5 learned as files, 5 as notes | new span + value, stale span + value |
 | `salience` | 10 | two similar memories, one learned with `--important`; the question is ambiguous between them. Secondary metric that documents the intended behaviour | important span/answers, other span/answers, learning order |
 | `one-shot` | 8 | a fact taught once with `sage remember`, asked in paraphrase (at most one content word in common) | span + answers |
@@ -123,6 +125,12 @@ Common fields: `id`, `category`, `question`, `answerable`, `answers`, `notes`. T
  "probe": {"entity": ["..."], "attribute": ["..."]}}
 ```
 
+A hop or a key fact may also carry `"alternatives": [{"doc": "...", "evidence": "..."}]`:
+the same information stated word for word somewhere else (a loans-table row that repeats a
+sentence, a second document that places the same event at the same venue). A hit holding the
+span *or* any alternative finds that hop or fact. Alternatives are used sparingly and only
+for statements of the same fact; each is listed in `AUDIT.md`.
+
 Evidence spans are copied word for word from the text a reader sees, and matched with the
 v0.7 eval's normalisation (`eval/README.md`: NFKC, accents stripped, lower case, only
 letter and digit runs, contiguous token match).
@@ -136,31 +144,44 @@ python3 eval/research/validate_research_split.py --split-dir ~/sage-eval-sealed/
 
 It fails on any of:
 
-- a span that isn't verbatim in its source, or that occurs (normalised) anywhere else in
-  the split, or more than once, or in a distractor book;
-- an association question where an accepted answer occurs in the anchor source, no
-  accepted answer occurs in the target source, the question contains the bridge's target
-  form, or **the question shares a distinctive term with the target source**. A term is
-  distinctive if its light-stemmed form occurs in at most `--df-max` (default 5) of the
-  split's 63 sources (25 docs, 13 later files, 25 notes). `--report` lists every shared term
-  with its source frequency;
+- a span (or alternative) that isn't verbatim in its source, or that occurs (normalised)
+  anywhere else in the split, or more than once, or in a distractor book;
+- evidence of the wrong type (hop and key-fact `evidence` is one string; the other
+  categories' `evidence`, `answers`, `stale`... are lists of strings: the harness would read
+  a bare string as one-letter spans);
+- an association question without exactly one anchor and one target hop, where an accepted
+  answer occurs in an anchor source, no accepted answer occurs in a target source, the
+  bridge's anchor or target form is not in its source, the question contains the bridge's
+  target form, or **the question shares a distinctive term with a target source**. A term
+  is distinctive if its light-stemmed form occurs in at most `--df-max` (default 5) of the
+  split's 63 sources (25 docs, 13 later files, 25 notes); numbers of two or more digits
+  count as terms. `--report` lists every shared term with its source frequency;
 - a topic summary with fewer than 5 or more than 10 facts, or facts from fewer than 2 or more
   than 4 sources;
-- a correction learned before its stale source, a stale value inside the correcting source,
-  or values outside their spans;
+- a correction learned before its stale source, a `correction_step` that isn't the step
+  learning the correcting source, a stale value in the correcting source or in anything
+  learned after the stale source, or values outside their spans;
 - a salience pair whose `important` flags or `order` disagree with the timeline, or whose
   answers leak into the other span.
 
 It warns (for a human to review) when another source holds both an accepted answer and a
-distinctive question term (a possible single-source shortcut), when a one-shot paraphrase
-shares more than one content word with its note, and wherever a near-miss probe's entity and
-attribute terms co-occur in a paragraph (or an out-of-domain term appears at all).
+distinctive question term (a possible single-source shortcut), when a key fact's answer key
+also sits in another key fact's span (it would credit one fact for the other), when a stale
+value also occurs in an unrelated sentence learned with the corpus, when a one-shot
+paraphrase shares more than one content word with its note, and wherever a near-miss probe's
+entity and attribute terms co-occur in a paragraph (or an out-of-domain term appears at all).
 
-Current state (2026-11-30): both splits 0 errors. Association overlap with the target
-source: dev, 0 of 26 questions share a distinctive term; on average 0.50 shared content
-terms per question, the rarest in 7 of 63 sources (all generic: "team", "year", "work",
-"gateway"). Test: 0 of 26, mean 0.46, rarest in 6 of 63. The remaining warnings were
-reviewed by hand (listed in `AUDIT.md`).
+`python3 eval/research/test_research_harness.py` checks the harness's scoring against this
+README on synthetic hits (hop logic, alternatives, coverage, correction wins, salience,
+errors as misses, abstention, bootstrap CIs, paired deltas).
+
+Current state (2026-11-30, after the audit in `AUDIT.md`): both splits 0 errors.
+Association overlap with the target source: dev, 0 of 26 questions share a distinctive
+term; on average 0.50 shared content terms per question, the rarest in 7 of 63 sources (all
+generic: "team", "year", "work", "gateway"). Test: 0 of 26, mean 0.46, rarest in 6 of 63.
+An independent check (BM25 over paragraphs, exact and Porter-stemmed tokens) ranks no
+target paragraph near the top for its question alone. The remaining warnings were reviewed
+by hand (listed in `AUDIT.md`).
 
 ## Harness
 
@@ -223,8 +244,8 @@ the 1-based position. A search error counts as a miss, never as an abstention.
 
 | category | headline (with 95% CI) | also reported |
 |---|---|---|
-| association | `all_hops_hit@K`: every hop's span in the top K (= "multi-hop recall@K"); `target_hit@K` | `anchor_hit@K`; by bridge type and direction |
-| topic-summary | `fact_coverage@K`: mean fraction of key-fact spans in the top K | `doc_coverage@K`, `full_coverage@K` |
+| association | `all_hops_hit@K`: every hop's span (or one of its alternatives) in the top K (= "multi-hop recall@K"); `target_hit@K` | `anchor_hit@K`; by bridge type and direction |
+| topic-summary | `fact_coverage@K`: mean fraction of key facts whose span (or an alternative) is in the top K | `doc_coverage@K` (over the facts' own `doc`s), `full_coverage@K` |
 | correction | `win@K`: the new span is in the top K and ranks above the stale span (or the stale span is absent) | `new_hit@K`, `stale_hit@K`, `stale_top1` |
 | salience | `important_first@K`: the important span is in the top K and above the other | `both_hit@K`; by learning order |
 | one-shot, direct | `hit@K` | `hit@1`, `mrr@K` |
@@ -307,3 +328,18 @@ python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-
 - **Salience is a convention, not ground truth**: both memories in a pair are true; the
   metric only records whether the one the user marked important comes first.
 - Near-miss questions are judged by the abstention signal only, as in the v0.7 eval.
+- **Many asked attributes have a single filler in the world.** In about 10 of the 26
+  association questions per split, the thing asked for has only one candidate anywhere in
+  the corpus (on dev: the only named dog, the only race being trained for, the only hourly
+  rate, the only city anyone is moving to; list in `AUDIT.md`). The question still doesn't
+  name the target document, and a justified answer still needs both hops, but a system can
+  find the target passage, or guess the answer, from the attribute's meaning alone. v0.7
+  rarely does (it finds 2 of these targets in the top 10 on dev), so the baseline is not
+  inflated by it; a variant that gains mostly on these questions may be matching meaning,
+  not associating. The four broken-chain near-misses per split penalise answering from the
+  attribute alone, for 2 of them. A later version of the splits should add a competing
+  filler (or a broken-chain twin) for each.
+- **Calendar slips.** A few weekday/date pairs don't match the year (dev: the journal's
+  "2 Nov (Sun)" and "8 Nov (Sat)", the letter's "Sunday 9 November", the potluck's "Friday
+  12 December", the offsite's Wednesday 9 February; one more in the test split). No
+  question depends on a weekday; left as they are.
