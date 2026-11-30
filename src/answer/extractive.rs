@@ -552,14 +552,30 @@ struct QueryTerm {
     specific: bool,
 }
 
+/// Predicate verbs of "How does X work?", "How are X done?", "What happens to X?": they say
+/// nothing about X, and answers rarely repeat them ("Rollbacks use the blue-green switch."),
+/// so as content terms they only cost coverage (and, absent from every passage, weighed
+/// double). Dropped after a wh-word question opening.
+const GENERIC_VERBS: &[&str] = &[
+    "work", "works", "worked", "working", "done", "happen", "happens", "happened", "happening",
+    "handle", "handles", "handled", "handling", "function", "functions", "operate", "operates",
+    "go", "goes",
+];
+
 /// The question's content terms, de-duplicated by stem.
 fn query_terms(question: &str, params: &ExtractiveParams) -> Vec<QueryTerm> {
     let words = words_with_pos(question);
+    let wh_question = words.first().is_some_and(|(_, w)| {
+        matches!(w.to_lowercase().as_str(), "how" | "what" | "when" | "where" | "why" | "who" | "which")
+    });
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for (k, (_, w)) in words.iter().enumerate() {
         let lower = w.to_lowercase();
         if is_stopword(&lower) || (lower.chars().count() < 2 && !has_digit(&lower)) {
+            continue;
+        }
+        if wh_question && GENERIC_VERBS.contains(&lower.as_str()) {
             continue;
         }
         if k > 0
@@ -619,41 +635,123 @@ fn strip_marker(line: &str) -> &str {
 
 fn starts_new_unit(line: &str) -> bool {
     let t = line.trim_start();
-    t.starts_with('|') || strip_marker(t).len() < t.len()
+    t.starts_with('|') || is_table_row(t) || is_key_value(t) || strip_marker(t).len() < t.len()
+}
+
+/// A table row as the ingest emits it ("cell | cell | cell").
+fn is_table_row(line: &str) -> bool {
+    line.contains(" | ") || line.trim().starts_with('|')
+}
+
+/// A `Key: value` line ("Admin: Priya Nair", "Backup window: 02:00-03:00"): a key of one to
+/// four words, a colon, then a value. Such lines stand alone instead of being joined into one
+/// run-on "sentence".
+fn is_key_value(line: &str) -> bool {
+    let Some((key, value)) = line.trim().split_once(": ") else { return false };
+    let words = key.split_whitespace().count();
+    // Capitalised: a wrapped prose line ("the following items: apples, …") is not a key.
+    (1..=4).contains(&words)
+        && key.chars().next().is_some_and(char::is_uppercase)
+        && key.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '/' | '.' | '(' | ')'))
+        && !value.trim().is_empty()
+}
+
+/// What a sentence unit is, beyond its text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct UnitKind {
+    /// From a list item ("- ", "1. ").
+    pub list_item: bool,
+    /// From a table row; `table_header` is the index of the table's first row.
+    pub table_header: Option<usize>,
+    /// A paragraph that is one short line without terminal punctuation, followed by another
+    /// paragraph: a heading in plain text ("Backup retention policy").
+    pub local_heading: bool,
+    /// A `Key: value` line; `para` tells which lines describe the same thing.
+    pub key_value: bool,
+    /// Index of the paragraph (blank-line separated) the unit is in.
+    pub para: usize,
 }
 
 /// Split passage text into sentences. Paragraphs are separated by blank lines; within a
-/// paragraph, wrapped lines are joined, but list items, table rows and headings stand
-/// alone. Sentences end at `.`, `!` or `?` before whitespace and a capital, digit or quote,
-/// except after common abbreviations and initials.
+/// paragraph, wrapped lines are joined, but list items, table rows, `Key: value` lines and
+/// headings stand alone. Sentences end at `.`, `!` or `?` before whitespace and a capital,
+/// digit or quote, except after common abbreviations and initials.
 pub(crate) fn split_sentences(text: &str) -> Vec<String> {
-    let mut units: Vec<String> = Vec::new();
+    split_units(text).into_iter().map(|(s, _)| s).collect()
+}
+
+/// [`split_sentences`] with each sentence's [`UnitKind`].
+pub(crate) fn split_units(text: &str) -> Vec<(String, UnitKind)> {
+    // Line-level units: (text, kind, paragraph index, lines in that paragraph).
+    let mut units: Vec<(String, UnitKind, usize)> = Vec::new();
     let mut current = String::new();
-    let flush = |current: &mut String, units: &mut Vec<String>| {
+    let mut kind = UnitKind::default();
+    let mut para = 0usize;
+    let mut para_lines: Vec<usize> = vec![0];
+    let mut table_start: Option<usize> = None;
+    let flush = |current: &mut String, kind: UnitKind, para: usize, units: &mut Vec<(String, UnitKind, usize)>| {
         let t = current.split_whitespace().collect::<Vec<_>>().join(" ");
         if !t.is_empty() {
-            units.push(t);
+            units.push((t, kind, para));
         }
         current.clear();
     };
     for line in text.lines() {
         if line.trim().is_empty() {
-            flush(&mut current, &mut units);
+            flush(&mut current, kind, para, &mut units);
+            kind = UnitKind::default();
+            table_start = None;
+            if para_lines[para] > 0 {
+                para += 1;
+                para_lines.push(0);
+            }
             continue;
         }
+        para_lines[para] += 1;
         if starts_new_unit(line) {
-            flush(&mut current, &mut units);
+            flush(&mut current, kind, para, &mut units);
+            let t = line.trim_start();
+            kind = UnitKind {
+                list_item: !is_table_row(t) && strip_marker(t).len() < t.len(),
+                key_value: is_key_value(strip_marker(t)),
+                para,
+                ..UnitKind::default()
+            };
+            if is_table_row(t) {
+                let start = *table_start.get_or_insert(units.len());
+                kind.table_header = Some(start);
+            } else {
+                table_start = None;
+            }
             current.push_str(strip_marker(line));
             current.push(' ');
             continue;
         }
+        if current.is_empty() {
+            kind = UnitKind { para, ..UnitKind::default() };
+            table_start = None;
+        }
         current.push_str(line.trim());
         current.push(' ');
     }
-    flush(&mut current, &mut units);
+    flush(&mut current, kind, para, &mut units);
+    // A one-line paragraph that reads like a label, with a paragraph after it, is a heading.
+    let last_para = units.last().map_or(0, |u| u.2);
+    for u in &mut units {
+        let short = u.0.split_whitespace().count() <= 8;
+        let unterminated = !u.0.ends_with(['.', '!', '?', ':', ';', ',', '"']);
+        let label = !u.1.list_item && u.1.table_header.is_none() && !is_key_value(&u.0);
+        if para_lines[u.2] == 1 && short && unterminated && label && u.2 < last_para {
+            u.1.local_heading = true;
+        }
+    }
+    // Table header indices refer to line units; map them to sentence indices below.
+    let mut first_sentence: Vec<usize> = Vec::with_capacity(units.len());
 
-    let mut out = Vec::new();
-    for unit in units {
+    let mut out: Vec<(String, UnitKind)> = Vec::new();
+    for (unit, kind, _) in units {
+        first_sentence.push(out.len());
+        let kind = UnitKind { table_header: kind.table_header.map(|h| first_sentence[h]), ..kind };
         let unit = unit.trim_matches('|').trim();
         let chars: Vec<(usize, char)> = unit.char_indices().collect();
         let mut start = 0usize;
@@ -700,13 +798,13 @@ pub(crate) fn split_sentences(text: &str) -> Vec<String> {
             let end = chars.get(j).map_or(unit.len(), |&(b, _)| b);
             let s = unit[start..end].trim();
             if !s.is_empty() {
-                out.push(s.to_string());
+                out.push((s.to_string(), kind));
             }
             start = chars[n].0;
         }
         let s = unit[start..].trim();
         if !s.is_empty() {
-            out.push(s.to_string());
+            out.push((s.to_string(), kind));
         }
     }
     out
@@ -950,6 +1048,9 @@ struct Candidate {
     idx: usize,
     stems: HashSet<String>,
     words: usize,
+    /// Stems of a plain-text heading above it, or of its table's header row (credited like
+    /// heading-path terms).
+    context: HashSet<String>,
 }
 
 /// The question's answer type, and the stem of the noun that a sentence with an answer of that
@@ -981,7 +1082,8 @@ pub(crate) fn best_answer(
     let (atype, type_noun) = credited_type_noun(question);
     let is_type_noun = |t: &QueryTerm| type_noun.as_deref() == Some(t.stem.as_str());
 
-    let sentences: Vec<Vec<String>> = hits.iter().map(|h| split_sentences(&h.text)).collect();
+    let units: Vec<Vec<(String, UnitKind)>> = hits.iter().map(|h| split_units(&h.text)).collect();
+    let sentences: Vec<Vec<String>> = units.iter().map(|u| u.iter().map(|(s, _)| s.clone()).collect()).collect();
     let heading_stems: Vec<HashSet<String>> = hits
         .iter()
         .map(|h| {
@@ -993,14 +1095,44 @@ pub(crate) fn best_answer(
         })
         .collect();
 
+    // Plain-text headings ("Backup retention policy" on a line of its own) aren't answers;
+    // like a heading path, they give context to the sentences under them. So does a table's
+    // header row to the rows below it.
+    let mut local_heading_stems: HashSet<String> = HashSet::new();
     let mut cands = Vec::new();
-    for (hi, sents) in sentences.iter().enumerate() {
-        for (si, s) in sents.iter().enumerate() {
+    for (hi, us) in units.iter().enumerate() {
+        let mut under: HashSet<String> = HashSet::new();
+        for (si, (s, kind)) in us.iter().enumerate() {
+            if kind.local_heading {
+                under = stems_of(s);
+                local_heading_stems.extend(under.iter().cloned());
+                continue;
+            }
+            let mut context = under.clone();
+            if let Some(h) = kind.table_header.filter(|&h| h != si) {
+                context.extend(stems_of(&us[h].0));
+            }
+            if kind.key_value {
+                // "Host: orion-db-01 / Admin: Priya Nair": the lines of one block describe
+                // one thing.
+                for (j, (o, ok)) in us.iter().enumerate() {
+                    if j != si && ok.key_value && ok.para == kind.para {
+                        context.extend(stems_of(o));
+                    }
+                }
+            }
+            let stems = stems_of(s);
+            // A label that only repeats the question (and its context) carries no answer.
+            let terminated = s.ends_with(['.', '!', '?']);
+            if !terminated && !stems.is_empty() && stems.iter().all(|st| query_stems.contains(st) || context.contains(st) || heading_stems[hi].contains(st)) {
+                continue;
+            }
             cands.push(Candidate {
                 hit: hi,
                 idx: si,
-                stems: stems_of(s),
+                stems,
                 words: word_count(s),
+                context,
             });
         }
     }
@@ -1020,7 +1152,11 @@ pub(crate) fn best_answer(
     }
     let absent: HashSet<&str> = terms
         .iter()
-        .filter(|t| df[t.stem.as_str()] == 0 && !heading_stems.iter().any(|h| h.contains(&t.stem)))
+        .filter(|t| {
+            df[t.stem.as_str()] == 0
+                && !heading_stems.iter().any(|h| h.contains(&t.stem))
+                && !local_heading_stems.contains(&t.stem)
+        })
         .map(|t| t.stem.as_str())
         .collect();
     let weight = |t: &QueryTerm| {
@@ -1043,14 +1179,14 @@ pub(crate) fn best_answer(
     let mut best: Option<(f32, &Candidate)> = None;
     for c in &cands {
         let has_type = atype.map(|t| has_answer_type(&sentences[c.hit][c.idx], t, &query_stems));
-        let matched =
-            |t: &QueryTerm| c.stems.contains(&t.stem) || heading_stems[c.hit].contains(&t.stem);
+        let in_heading = |t: &QueryTerm| heading_stems[c.hit].contains(&t.stem) || c.context.contains(&t.stem);
+        let matched = |t: &QueryTerm| c.stems.contains(&t.stem) || in_heading(t);
         let covered: f32 = terms
             .iter()
             .map(|t| {
                 if c.stems.contains(&t.stem) || (is_type_noun(t) && has_type == Some(true)) {
                     weight(t)
-                } else if heading_stems[c.hit].contains(&t.stem) {
+                } else if in_heading(t) {
                     weight(t) * params.heading_credit
                 } else {
                     0.0
@@ -1086,13 +1222,34 @@ pub(crate) fn best_answer(
     if score < params.floor {
         return None;
     }
-    let sents = &sentences[c.hit];
-    let mut text = sents[c.idx].clone();
-    if let Some(next) = sents.get(c.idx + 1) {
+    let us = &units[c.hit];
+    let mut text = us[c.idx].0.clone();
+    let following_items = us[c.idx + 1..].iter().take_while(|(_, k)| k.list_item).count();
+    if text.trim_end().ends_with(':') && following_items > 0 {
+        // "You need the following:" answers with the list, not with its first item.
+        let mut items: Vec<&str> = Vec::new();
+        let mut words = word_count(&text);
+        for (item, _) in &us[c.idx + 1..c.idx + 1 + following_items] {
+            if words + word_count(item) > params.max_answer_words && !items.is_empty() {
+                break;
+            }
+            words += word_count(item);
+            items.push(item.trim_end_matches(';'));
+        }
+        let more = following_items - items.len();
+        text = format!("{text} {}", items.join("; "));
+        if more > 0 {
+            text.push_str(&format!("; and {more} more"));
+        }
+    } else if let Some((next, _)) = us.get(c.idx + 1) {
         if continues(&text, next) && word_count(&text) + word_count(next) <= params.max_answer_words
         {
             text = format!("{text} {next}");
         }
+    }
+    // A table row reads with its header row: "kestrel-06 | 10.0.0.16 | 8448 (Host | Address | Port)".
+    if let Some(h) = us[c.idx].1.table_header.filter(|&h| h != c.idx) {
+        text = format!("{text} ({})", us[h].0);
     }
     Some(Pick {
         text,
@@ -1355,6 +1512,89 @@ mod tests {
                 "Restore the backup.",
             ]
         );
+    }
+
+    #[test]
+    fn table_rows_and_key_value_lines_stand_alone() {
+        assert_eq!(
+            split_sentences("Host | Address\nkestrel-01 | 10.0.0.11\nkestrel-02 | 10.0.0.12"),
+            vec!["Host | Address", "kestrel-01 | 10.0.0.11", "kestrel-02 | 10.0.0.12"]
+        );
+        assert_eq!(split_sentences("Host: orion-db-01\nAdmin: Priya Nair"), vec!["Host: orion-db-01", "Admin: Priya Nair"]);
+        // A wrapped prose line with a colon is still joined.
+        assert_eq!(
+            split_sentences("For the trip we bought\nthe following items: apples and pears."),
+            vec!["For the trip we bought the following items: apples and pears."]
+        );
+    }
+
+    fn ask(question: &str, h: &Hit) -> Option<String> {
+        best_answer(question, &[h], &ExtractiveParams::default()).map(|p| p.text)
+    }
+
+    #[test]
+    fn a_colon_lead_in_answers_with_the_whole_list() {
+        let h = hit(
+            "You need the following before installing:\n- Rust 1.80 or newer\n- At least 2 GB of free disk space\n- An internet connection for the first run\n\nThe installer takes a minute.",
+            &["Setup"],
+        );
+        let a = ask("What do I need before installing?", &h).unwrap();
+        for item in ["Rust 1.80 or newer", "At least 2 GB of free disk space", "An internet connection for the first run"] {
+            assert!(a.contains(item), "{a}");
+        }
+        // A list too long for one answer says how much is left out.
+        let items: Vec<String> = (1..=30).map(|i| format!("- Package number {i} of the base system")).collect();
+        let h = hit(&format!("You need the following before installing:\n{}", items.join("\n")), &["Setup"]);
+        let a = ask("What do I need before installing?", &h).unwrap();
+        assert!(a.contains("Package number 1 ") && a.contains("more"), "{a}");
+        assert!(word_count(&a) <= ExtractiveParams::default().max_answer_words + 3, "{a}");
+    }
+
+    #[test]
+    fn plain_text_heading_lines_are_context_not_answers() {
+        let h = hit(
+            "Ops notes for the Kestrel team\n\nBackup retention policy\n\nNightly backups are kept for fourteen days. Monthly snapshots are kept for a year.\n\nEscalation contacts\n\nIf the on-call engineer cannot resolve an outage within an hour, escalate to Maria Okafor.",
+            &[],
+        );
+        let a = ask("What is the backup retention policy?", &h).unwrap();
+        assert!(a.contains("fourteen days"), "{a}");
+        let a = ask("Who are the escalation contacts?", &h).unwrap();
+        assert!(a.contains("Maria Okafor"), "{a}");
+    }
+
+    #[test]
+    fn table_rows_are_answered_one_row_at_a_time_with_their_header() {
+        let rows: Vec<String> = (1..=8).map(|i| format!("kestrel-0{i} | 10.0.0.1{i} | 844{i}")).collect();
+        let h = hit(&format!("Host | Address | Port\n{}", rows.join("\n")), &["Hosts"]);
+        let a = ask("What is the address of kestrel-06?", &h).unwrap();
+        assert!(a.starts_with("kestrel-06 | 10.0.0.16 | 8446"), "{a}");
+        assert!(!a.contains("kestrel-05") && a.contains("Host | Address | Port"), "{a}");
+        // A large table no longer abstains.
+        let rows: Vec<String> = (1..=120).map(|i| format!("host-{i:03} | 10.5.{}.{i} | 80{i:02} | team-{}", i / 9, ["a", "b", "c"][i % 3])).collect();
+        let h = hit(&format!("Host | Address | Port | Team\n{}", rows.join("\n")), &["Fleet"]);
+        let a = ask("What is the address of host-005?", &h).expect("answers instead of abstaining");
+        assert!(a.starts_with("host-005 |"), "{a}");
+    }
+
+    #[test]
+    fn key_value_lines_are_answered_alone() {
+        let h = hit("Host: orion-db-01\nAddress: 10.4.0.7\nAdmin: Priya Nair\nBackup: nightly at 02:00", &["Servers"]);
+        let a = ask("Who is the admin of orion-db-01?", &h).unwrap();
+        assert_eq!(a, "Admin: Priya Nair");
+    }
+
+    #[test]
+    fn generic_question_verbs_do_not_cause_abstentions() {
+        let h = hit("Rollbacks use the blue-green switch. A rollback takes about seven minutes.", &["Kestrel deployment", "Rollbacks"]);
+        for q in ["How do Kestrel rollbacks work?", "How are Kestrel rollbacks done?", "What happens during a Kestrel rollback?"] {
+            let a = ask(q, &h).unwrap_or_else(|| panic!("{q} abstained"));
+            assert!(a.contains("blue-green") || a.contains("seven minutes"), "{q}: {a}");
+        }
+        // "use" still matters: it is the attribute asked about.
+        assert!(ask("What do Kestrel rollbacks use?", &h).unwrap().contains("blue-green"));
+        // Something that isn't there still abstains.
+        let h = hit("Maria Okafor leads the garden committee. She lives on Elm Street.", &["Contacts"]);
+        assert_eq!(ask("What is Maria's phone number?", &h), None);
     }
 
     #[test]
