@@ -215,8 +215,17 @@ impl ChatSession {
         SessionStatus {
             answers: self.answers_label(),
             knowledge: self.knowledge_summary(),
-            turns: self.history.len() / 2,
+            turns: self.context_turns(),
         }
+    }
+
+    /// Question/answer pairs the next question takes along: only an LLM reads history, and
+    /// only the last [`answer::MAX_HISTORY_MESSAGES`] messages of it.
+    fn context_turns(&self) -> usize {
+        if self.llm_off || !matches!(self.engine, Engine::Ready(_)) {
+            return 0;
+        }
+        self.history.len().min(answer::MAX_HISTORY_MESSAGES) / 2
     }
 
     /// The conversation so far (questions and answers, oldest first).
@@ -273,7 +282,10 @@ impl ChatSession {
 
     fn remember_turn(&mut self, question: &str, a: &Answer) {
         self.history.push(ChatMessage { role: ChatRole::User, content: question.to_string() });
-        self.history.push(ChatMessage { role: ChatRole::Assistant, content: a.text.clone() });
+        // Without its [n] markers: the next question's sources are numbered afresh, and an old
+        // "[1]" would point at whatever is source 1 then.
+        let content = strip_citation_markers(&a.text);
+        self.history.push(ChatMessage { role: ChatRole::Assistant, content });
         let excess = self.history.len().saturating_sub(MAX_KEPT_HISTORY);
         self.history.drain(..excess);
     }
@@ -634,11 +646,16 @@ pub fn run(sage: Sage, opts: &ChatOptions) -> Result<(), Box<dyn Error>> {
 
 // ── Line mode ────────────────────────────────────────────────────────────────────────────────
 
-/// Writes events to stdout as plain lines: the reply as it streams, then `Sources:`.
+/// Writes events to stdout as plain lines: the reply as it streams, then `Sources:`. When the
+/// final answer differs from what streamed (a `<think>` block or an `Answer:` label that was
+/// stripped, or a reply SAGE treated as "I don't know"), the final answer follows, so what the
+/// user reads is what the session records.
 #[derive(Default)]
 struct LinePrinter {
     /// Reply text was written without its final newline.
     mid_reply: Mutex<bool>,
+    /// The text streamed for the current reply.
+    streamed: Mutex<String>,
 }
 
 impl LinePrinter {
@@ -651,12 +668,21 @@ impl LinePrinter {
             ChatEvent::ReplyStart => Ok(()),
             ChatEvent::Token(t) => {
                 *mid = true;
-                out.write_all(t.as_bytes())
+                self.streamed.lock().unwrap_or_else(|p| p.into_inner()).push_str(&t);
+                out.write_all(crate::app::terminal_safe(&t).as_bytes())
             }
             ChatEvent::ReplyEnd(r) => {
-                // Nothing streamed (can't happen with `answer_streaming`, but a reply is
-                // never blank): the final text.
-                let mut text = if std::mem::take(&mut *mid) { String::new() } else { r.text.clone() };
+                let streamed = std::mem::take(&mut *self.streamed.lock().unwrap_or_else(|p| p.into_inner()));
+                let final_text = crate::app::terminal_safe(&r.text).into_owned();
+                let mut text = if !std::mem::take(&mut *mid) {
+                    // Nothing streamed (can't happen with `answer_streaming`, but a reply is
+                    // never blank): the final text.
+                    final_text
+                } else if streamed.trim() != r.text.trim() {
+                    format!("\n\n{final_text}")
+                } else {
+                    String::new()
+                };
                 text.push('\n');
                 if let Some(c) = &r.caution {
                     text.push_str(&format!("({c})\n"));
@@ -1156,6 +1182,13 @@ fn run_tui(sage: Sage, opts: &ChatOptions) -> Result<(), Box<dyn Error>> {
 
 /// Drop emoji (double-width glyphs that break the layout) and control characters (escape
 /// sequences from a document must not reach the terminal). Newlines are kept.
+/// `text` without `[n]`-style citation markers (and the space before them).
+fn strip_citation_markers(text: &str) -> String {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| regex::Regex::new(r"\s*\[\s*(?:sources?\s*)?\d{1,3}(?:\s*(?:,|;|&|-|–|—|and)\s*(?:sources?\s*)?\d{1,3})*\s*\]").unwrap());
+    re.replace_all(text, "").into_owned()
+}
+
 fn sanitize(s: &str) -> String {
     s.chars()
         .filter(|&c| !is_emoji(c))
@@ -1244,6 +1277,11 @@ mod tests {
         assert_eq!(p("my notes/a-r.md"), Some(("my notes/a-r.md".into(), false)));
         assert_eq!(p("-r"), None);
         assert_eq!(p(""), None);
+    }
+
+    #[test]
+    fn history_drops_citation_markers() {
+        assert_eq!(strip_citation_markers("A half plot costs 25 euros [1]. Plots open in May [1, 2]."), "A half plot costs 25 euros. Plots open in May.");
     }
 
     #[test]

@@ -1466,6 +1466,18 @@ fn progress_bar(len: u64, label: &str, unit: &str, enabled: bool) -> indicatif::
 
 // ── Presentation shared by front ends ────────────────────────────────────────────────────────
 
+/// `s` without C0/C1 control characters other than `\n` and `\t`, for printing stored text
+/// (passages, titles, LLM answers) to a terminal: an escape sequence in a note or a model's
+/// reply can't rewrite the clipboard (OSC 52), the title or the screen.
+pub fn terminal_safe(s: &str) -> std::borrow::Cow<'_, str> {
+    let unsafe_char = |c: char| c.is_control() && c != '\n' && c != '\t';
+    if s.chars().any(unsafe_char) {
+        std::borrow::Cow::Owned(s.chars().filter(|&c| !unsafe_char(c)).collect())
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    }
+}
+
 /// `"Title › Heading › Subheading"` (just the title when there are no headings).
 pub fn display_title(title: &str, heading_path: &[String]) -> String {
     let mut parts: Vec<&str> = Vec::with_capacity(heading_path.len() + 1);

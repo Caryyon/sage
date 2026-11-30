@@ -3052,12 +3052,12 @@ fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool) {
         println!(
             "{:>2}. {}    [relevance: {}, score {:.4}]",
             i + 1,
-            display_title(&h.title, &h.heading_path),
+            sage::app::terminal_safe(&display_title(&h.title, &h.heading_path)),
             serde_json::to_value(h.relevance).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
             h.score
         );
-        println!("    {}", h.source);
-        println!("    {}", snippet(&h.text, query, 240));
+        println!("    {}", sage::app::terminal_safe(&h.source));
+        println!("    {}", sage::app::terminal_safe(&snippet(&h.text, query, 240)));
         println!();
     }
 }
@@ -3079,8 +3079,19 @@ fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: boo
         print_json(&ask_json(question, &answer, &retrieval));
         return;
     }
-    println!("{}", answer.text);
+    println!("{}", sage::app::terminal_safe(&answer.text));
     if answer.is_abstained() {
+        // "I don't know" with relevant passages found: say where to look.
+        if answer.text == sage::answer::DONT_KNOW {
+            if let Some(h) = retrieval.hits.iter().find(|h| h.relevance > sage::knowledge::Confidence::None) {
+                println!(
+                    "\nNo sentence answered it clearly. The closest passage is in {} — {}\n(`sage search \"{}\"` shows the passages.)",
+                    sage::app::terminal_safe(&display_title(&h.title, &h.heading_path)),
+                    sage::app::terminal_safe(&h.source),
+                    question.replace('"', "'")
+                );
+            }
+        }
         return;
     }
     if answer.uncited {
@@ -3089,7 +3100,12 @@ fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: boo
     if !answer.citations.is_empty() {
         println!("\nSources:");
         for c in &answer.citations {
-            println!("  [{}] {} — {}", c.n, display_title(&c.title, &c.heading_path), c.source);
+            println!(
+                "  [{}] {} — {}",
+                c.n,
+                sage::app::terminal_safe(&display_title(&c.title, &c.heading_path)),
+                sage::app::terminal_safe(&c.source)
+            );
         }
     }
 }
@@ -3121,10 +3137,10 @@ fn run_sources(json: bool) {
         return;
     }
     for s in &sources {
-        println!("{}", s.title);
+        println!("{}", sage::app::terminal_safe(&s.title));
         println!(
             "    {}  ({}, {} chunk{}, learned {})",
-            s.source,
+            sage::app::terminal_safe(&s.source),
             s.format,
             s.chunks,
             plural(s.chunks),
@@ -4269,7 +4285,7 @@ fn run_specialist_ask(name: &str, question: &str, json: bool, no_llm: bool, k: u
         print_json(&ask_json(question, &answer, &retrieval));
         return;
     }
-    println!("{}", answer.text);
+    println!("{}", sage::app::terminal_safe(&answer.text));
     if answer.is_abstained() {
         println!("\n({} is {}; none of them answers this.)", spec.name, spec.description());
         return;
@@ -4280,7 +4296,12 @@ fn run_specialist_ask(name: &str, question: &str, json: bool, no_llm: bool, k: u
     if !answer.citations.is_empty() {
         println!("\nSources:");
         for c in &answer.citations {
-            println!("  [{}] {} — {}", c.n, display_title(&c.title, &c.heading_path), c.source);
+            println!(
+                "  [{}] {} — {}",
+                c.n,
+                sage::app::terminal_safe(&display_title(&c.title, &c.heading_path)),
+                sage::app::terminal_safe(&c.source)
+            );
         }
     }
 }

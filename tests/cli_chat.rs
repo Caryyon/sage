@@ -445,9 +445,11 @@ fn chat_turns_are_not_written_into_the_store() {
         "knowledge.bin changed during a chat without /learn, /remember or /forget"
     );
 
-    // Nothing new in the data dir but the access log: no brain, no grid, no chat history.
+    // Nothing new in the data dir but the access log (and its lock): no brain, no grid, no
+    // chat history.
     let mut expected = before_files.clone();
     expected.insert("knowledge.access.jsonl".into());
+    expected.insert("knowledge.access.lock".into());
     assert_eq!(sb.files(), expected);
     // Cited chunks are recorded like `ask` records them: one line per cited answer.
     let log = std::fs::read_to_string(sb.access_log()).unwrap();
@@ -531,10 +533,30 @@ fn llm_replies_stream_with_history_and_cited_sources() {
         .collect();
     assert_eq!(second.len(), 4, "{second:#?}");
     assert_eq!(second[1], ("user".to_string(), PORT_QUESTION.to_string()));
-    assert_eq!(second[2], ("assistant".to_string(), "Heron production listens on port 7411 [1].".to_string()));
+    // Without its [1]: this turn's sources are numbered afresh.
+    assert_eq!(second[2], ("assistant".to_string(), "Heron production listens on port 7411.".to_string()));
     assert!(second[3].1.contains("Question: And which port does staging use?"), "{second:#?}");
     // Generated answers are recorded like any other cited answer.
     assert_eq!(std::fs::read_to_string(sb.access_log()).unwrap().lines().count(), 2);
+}
+
+#[test]
+fn line_mode_shows_the_final_answer_when_it_differs_from_the_stream() {
+    let llm = MockLlm::start(|n, s| match n {
+        0 => stream_reply(s, &["<think>Let me check the sources.</think>", "Answer: Heron production ", "listens on port 7411 [1]."]),
+        _ => stream_reply(s, &["I don't know [1]."]),
+    });
+    let sb = Sandbox::new();
+    sb.use_llm(&llm.url);
+    let out = sb.chat_ok(&[], &format!("{PORT_QUESTION}\nAnd which port does staging use?\n"));
+    // The streamed reply, then the answer SAGE kept (think block and label stripped), then its
+    // sources.
+    assert!(out.contains("Heron production listens on port 7411 [1].\nSources:\n  [1] Heron Deployment Guide"), "{out}");
+    // A cited "I don't know" is recorded as SAGE's "I don't know", and shown as such.
+    assert!(out.contains("I don't know [1].\n\nI don't know based on what I've learned."), "{out}");
+    let bodies = llm.bodies();
+    let second = bodies[1]["messages"].as_array().unwrap();
+    assert_eq!(second[2]["content"], "Heron production listens on port 7411.", "{second:#?}");
 }
 
 #[test]
