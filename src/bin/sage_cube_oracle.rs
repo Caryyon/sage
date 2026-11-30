@@ -114,6 +114,9 @@ enum Cmd {
         out: PathBuf,
         #[arg(long, default_value = "")]
         label: String,
+        /// Candidate rank field that picks the 2 judged pairs (the frozen prefilter's).
+        #[arg(long, default_value = "rank_idf_res")]
+        rank_key: String,
     },
     /// Map gate G0: placement quality and entity-bridge proximity.
     Map {
@@ -136,7 +139,7 @@ fn main() {
         Cmd::BuildV07 { split_dir } => build_v07(&split_dir),
         Cmd::DumpChunks { out } => dump_chunks(&out),
         Cmd::Run { questions, gold, out, judge } => run_oracle(&questions, &gold, &out, &judge),
-        Cmd::Latency { trace, reps, out, label } => latency(&trace, reps, &out, &label),
+        Cmd::Latency { trace, reps, out, label, rank_key } => latency(&trace, reps, &out, &label, &rank_key),
         Cmd::Map { out, gold, gammas, epochs } => map_g0(&out, gold.as_deref(), &gammas, epochs),
     };
     if let Err(e) = r {
@@ -1479,7 +1482,7 @@ fn pct(v: &mut [f64], p: f64) -> f64 {
     v[k]
 }
 
-fn latency(trace: &Path, reps: usize, out: &Path, label: &str) -> R<()> {
+fn latency(trace: &Path, reps: usize, out: &Path, label: &str, rank_key: &str) -> R<()> {
     let home = sandbox_home()?;
     let sage = open_store(&home)?;
     let store = sage.store().map_err(err)?.unwrap();
@@ -1487,7 +1490,7 @@ fn latency(trace: &Path, reps: usize, out: &Path, label: &str) -> R<()> {
     let retriever = Retriever::new(store, Some(stack.emb.as_ref())).map_err(err)?.with_reranker(&stack.rr);
     let tr: Value = serde_json::from_str(&fs::read_to_string(trace).map_err(err)?).map_err(err)?;
     // The pairs the judge would see: per question with plain confidence ≠ none and no topic
-    // intent, the top 2 candidates by F-residual.
+    // intent, the top 2 candidates by `rank_key` (the frozen prefilter).
     let mut work: Vec<(String, String, Vec<(String, String)>)> = vec![];
     for q in tr["questions"].as_array().unwrap() {
         if q["confidence"] == "none" || q["topic_intent"] == true {
@@ -1497,7 +1500,7 @@ fn latency(trace: &Path, reps: usize, out: &Path, label: &str) -> R<()> {
         if cs.is_empty() {
             continue;
         }
-        cs.sort_by_key(|c| c["rank_res"].as_u64().unwrap_or(u64::MAX));
+        cs.sort_by_key(|c| c[rank_key].as_u64().unwrap_or(u64::MAX));
         let pairs: Vec<(String, String)> = cs
             .iter()
             .take(2)
@@ -1547,7 +1550,7 @@ fn latency(trace: &Path, reps: usize, out: &Path, label: &str) -> R<()> {
     let n_pairs: Vec<usize> = work.iter().map(|w| w.2.len()).collect();
     let (j50, j95) = (pct(&mut judge_ms.clone(), 0.5), pct(&mut judge_ms.clone(), 0.95));
     let (s50, s95) = (pct(&mut search_ms.clone(), 0.5), pct(&mut search_ms.clone(), 0.95));
-    let v = json!({"label": label, "questions": work.iter().map(|w| w.0.clone()).collect::<Vec<_>>(), "pairs_per_call": n_pairs,
+    let v = json!({"label": label, "rank_key": rank_key, "questions": work.iter().map(|w| w.0.clone()).collect::<Vec<_>>(), "pairs_per_call": n_pairs,
                    "reps": reps, "n_calls": judge_ms.len(), "judge_ms": {"p50": j50, "p95": j95},
                    "search_ms": {"p50": s50, "p95": s95}, "loadavg": loads, "seconds": t.elapsed().as_secs_f64(),
                    "rayon_threads": rayon::current_num_threads()});

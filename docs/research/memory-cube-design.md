@@ -1926,3 +1926,31 @@ None was chosen after seeing an S0 number.
     reported too.
 23. The sandboxes are `/tmp/sage-r2-*` (`/tmp/sage-r1-*` was the earlier run's prefix), with
     the same `HOME = SAGE_HOME` and `.sage -> .` discipline.
+
+### A2 (2026-11-30, after S0, before any S1 number): the S0 freeze, and K0
+
+The three choices §12.3 leaves to S0, made by the rules registered in A1 (19–21) from the S0
+oracle data (`eval/research/results/cube-S0.md`). No S1 code or number exists.
+
+1. **Prefilter: F-idf-residual** (IDF of the bridge concept first, then cos(q_res, e_b)). It
+   puts the target in the top 2 for 5 of the 11 registered questions, against 3 for F-dense
+   and 1 for F-residual; no tie-break was needed.
+2. **Cheap-judge thresholds: z_min = 2.0, c_min = 0.6.** With b* the higher-F-residual
+   candidate of the F-idf-residual top 2, b* is the target on 1 of the 30 research-dev
+   questions where the cheap judge would be asked (rd-a12), and every setting of the grid
+   that accepts it accepts at least 23 non-targets. The registered rule (most targets minus
+   non-targets, ties to the higher thresholds) therefore picks the corner that accepts
+   nothing in sample: on dev the CHEAP arm is the P0 arm. It is frozen as is, not retuned.
+3. **Cue list: unchanged** (§5.3, item 4). Every one of the 10 research-dev correcting sources
+   (5 files, 5 notes) carries a listed cue, including the Obsidian change notice ("change
+   notice", "no longer"); no later memory that isn't a correction carries one.
+
+**K0 fires.** 2 of the 11 registered actionable questions are oracle-positive with the
+frozen prefilter (rd-a11, rd-a26; §12.5 needs ≥ 6). The result doesn't hinge on the prefilter
+or on A1's readings: with a perfect prefilter at most 4 of the 11 clear the judge and slot
+gates (rd-a11, rd-a19, rd-a20, rd-a26), and the union over the three scorers is 3. Per §12.5
+and §13 the recall track stops here. S1's association arms are not built or run, and the
+sealed test is not opened for association. What may continue is listed in §13 ("When to stop
+the whole track"): online supersession (with this cue list) as its own claim, topic sheets
+gated by K7, the digest, and the map as a visualisation and substrate (G0, measured at S0,
+is in the S0 note). Reviving association recall needs a new, committed pre-registration.

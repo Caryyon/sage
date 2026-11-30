@@ -179,7 +179,10 @@ def cmd_verify(a):
         if not b:
             continue
         for k, ids in (("5", [h["chunk_id"] for h in q["hits"]]), ("10", [h["chunk_id"] for h in q["head10"]])):
-            r = (b.get("retrieval") or {}).get(k) if "retrieval" in b else (b if k == "5" else None)
+            if "phases" in base:
+                r = (b.get("retrieval") or {}).get(k)
+            else:  # eval/run_eval.py results: one search at K = 5
+                r = b if k == "5" else None
             if r is None:
                 continue
             bh = r.get("hits") or []
@@ -197,7 +200,7 @@ def cmd_verify(a):
                 print(f"DIFF {q['id']} K={k}")
                 for (src, text), h in zip(mine, bh):
                     print(f"   mine {src}: {text[:70]!r}\n   base {h.get('source')}: {(h.get('text') or '')[:70]!r}")
-        conf_b = ((b.get("retrieval") or {}).get("5") or {}).get("confidence")
+        conf_b = ((b.get("retrieval") or {}).get("5") or {}).get("confidence") if "phases" in base else b.get("confidence")
         if conf_b is not None and conf_b != q["confidence"]:
             diffs += 1
             print(f"DIFF {q['id']} confidence {q['confidence']} vs {conf_b}")
