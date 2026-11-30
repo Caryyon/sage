@@ -1833,7 +1833,7 @@ plainly. That prediction is P10.
 
 §12.3 asks for every amendment to be appended here, dated, and committed before the evaluation
 it affects. The S0 note (`eval/research/results/cube-S0.md`) lists them. A3, which registers new
-mechanisms after K0, has its own section (§18).
+mechanisms after K0, has its own section (§18); A4, the readings its code needed, is §19.
 
 ### A1 (2026-11-30, before any S0 number): how the S0 oracle reads the open points
 
@@ -2516,3 +2516,150 @@ weren't slot-blocked in S0. R = **a04, a07, a11, a12, a18, a19, a20, a22, a23, a
    doesn't give goes into a dated amendment before the first A3 number.
 3. The dev runs, in §18.8's order, and the note `cube-A3.md`.
 4. Only after a pass: scale, the freeze, and the sealed test once.
+
+---
+
+## 19. Amendment A4 (2026-11-30, with the A3 code, before any A3 number): implementation readings
+
+§18.11 asks for every reading the code needs that §18 doesn't give to be committed as a dated
+amendment before the first A3 number. These are those readings. None changes a registered
+parameter or rule of §18, and none was chosen after seeing an A3 number: none exists. The code is
+`src/cube/`, `src/app/cube.rs` and `src/bin/sage_cube_cli.rs` (`--features cube`).
+
+**Files and the fast layer.**
+
+1. `cube.index.bin` is rewritten after every `learn`, `remember` and `forget` with `--cube` by a
+   full rebuild of the concept index, under the store's write lock (taken again right after the
+   store is saved; `Sage::learn` itself is unchanged). The online check runs for every chunk the
+   previous file didn't cover. I11 holds by construction, so the incremental machinery (`SINI`,
+   X2's shouted-word section) isn't needed. Sections: `CIDX` (the concept index), `COVR` (covered
+   chunk ids), `SUPP`. `cube.bin` adds `SEEN` (the chunk ids a dream covered, for "new/removed
+   since the last dream") to §18.5's `BRDG`, `BKEM`, `BKLX`, `BGRP` and `CONT`.
+2. The container is §4.1's. Sections hold bincode values (the store's `DefaultOptions`) or
+   little-endian `f32` arrays (`BKEM`), not hand-laid arrays. `knowledge::fileio` isn't created:
+   the store's checksum and temp-file and fsync helpers are made `pub(crate)` instead (no
+   behaviour change).
+3. Reconciliation at query time runs only in arms with corrections, and only when the plain
+   confidence isn't `none`: the first 20 uncovered chunks by id get the online check in memory
+   (all chunks are uncovered when there is no `cube.index.bin`). A3's arms learn with `--cube`,
+   so they never reconcile.
+4. `slot()`'s chain-partner rule needs the fast layer. It is loaded only when a bridge needs a
+   slot: from `cube.index.bin` when that covers exactly the store's chunks, else built in memory.
+   Its time counts in `cube.load_ms`, not in `elapsed_ms`.
+
+**Extractor v2.**
+
+5. X1: "the line before it" is the physical line of the chunk text ending at that line break. A
+   line-initial word is the first letter-bearing token after a hard break (as A1.1 reads
+   sentence-initial).
+6. X2: a line is a physical line of the chunk text (soft-wrapped lines count separately), a title
+   or a heading. "Made only of letters" means every character is alphabetic, so `SIGN-OFF`
+   doesn't count. Titles and headings that aren't shouted count as "lines of the store" for the
+   acronym rule. A word read in Title Case has the Title Case surface.
+7. X3(b): the next token must be capitalised (or an all-capital word of a shouted line read in
+   Title Case), and its lower-case form a name word under (a). "Only spaces" means one or more
+   spaces or tabs. A consequence, stated now: a sentence-initial verb that never occurs in lower
+   case, followed by a name ("Ask Hugo"), becomes a name word. In a real store such verbs occur in
+   lower case.
+8. NFKC is still not applied (A1.8's check stands).
+
+**CORR (§18.3).**
+
+9. Value types, in A3's order:
+   - port: a number that is the first number within the 3 tokens after "port" or "ports", or an
+     `N/tcp` / `N/udp` token ("the gateway port changed to 9443" is a port);
+   - version: a dotted number that is the first number within the 3 tokens after "version", "v",
+     "release" or "firmware"; a `v2.3` token; any x.y.z number;
+   - date: a day (1–31, optionally with st, nd, rd or th) and a month name or 3-letter
+     abbreviation in either order, with an optional 4-digit year, separated by spaces or a comma;
+     ISO `yyyy-mm-dd`; `d/m/yyyy`;
+   - time: `h:mm`, `h am`, `h pm`, `9am`, "noon", "midnight";
+   - money: £, $, € or ¥ directly before a number; GBP, USD, EUR, CHF, JPY, SEK, NOK, DKK, CAD,
+     AUD or NZD next to a number; a number followed by pound(s), dollar(s), euro(s), pence or
+     cent(s);
+   - duration, number with unit, number words: as registered (the 1–3-letter unit rule is
+     literal, so "12 too" counts); number words become digits;
+   - identifier: a token of the Identifier class not taken by an earlier type;
+   - name: a Name or Phrase with a standalone occurrence in the sentence, other than the shared
+     concepts.
+
+   Values are compared after normalisation: lower case, number words as digits, units in the
+   singular, dates as "day month [year]".
+10. Identifier numbers: an all-digit token that is not part of a value, directly (only
+    whitespace between) after version, batch, step, room, route, chapter, platform or firmware,
+    or after a capitalised word that isn't the sentence's first word. They are index terms of
+    the sentence, so they are in F, and they must be equal on both sides.
+11. The shared concepts of a sentence pair are every concept that occurs (standalone or as a
+    component) in both sentences. All are excluded from the name values and added to F; the
+    record's `concept` is the first in normalised order. "1 to 3 value tokens" is counted for the
+    pair, after that exclusion.
+12. F is the sentence's index terms outside its non-name value tokens, minus the index terms of
+    its name values, plus the shared concepts' normalised forms, plus the index terms of the
+    chunk's heading path (not the title).
+13. "Exactly one differing slot": for each value type, the set of normalised values; exactly one
+    type differs, both sentences have values of that type, and those sets are disjoint; every
+    other type's set is equal (absent on both sides included); identifier numbers are equal.
+14. Online candidates: chunks with any occurrence of a non-STOP, non-HUB concept that occurs in
+    one of the new chunk's value sentences, and the chunks of `Retriever::retrieve(<the new
+    chunk's text>, top_k = 10)`, with the reranker when one is available (what plain
+    `sage search -n 10` returns). Only chunks of sources with a strictly smaller `learned_at`
+    count. `learned_at` has a resolution of one second, so a correction learned in the same second
+    as its stale source is never checked, and two chunks of one `learn` call can supersede each
+    other when the call crosses a second boundary between their files.
+15. D9: chunk pairs of different sources sharing a non-HUB concept (any occurrence) with stored
+    cosine ≥ 0.75. The newer chunk is the one whose source has the larger `learned_at`; equal
+    times give `Suspect` (oriented by chunk id). Pairs that already have a `SUPP` record are
+    skipped.
+16. Corrections act, and annotate `superseded_by`, only when the plain confidence isn't `none`
+    (I4), and only for records whose two chunks are live. Records apply in the order (new chunk's
+    `learned_at`, new id, old id).
+
+**Bridges (§18.5–§18.6).**
+
+17. Groups: a Phrase's members are the Phrase and its name-like components that are eligible
+    (A1.11) and not AMBIGUOUS. An excluded group is counted under the first rule it fails, in this
+    order: number, stop, hub (flag), ambiguous, generic, `not_name_like` (a Name group whose
+    concept isn't name-like; an extra digest key), single_source, hub (group df > 64), idf.
+18. Mentions: "lexical terms" are `lexical::for_each_term` emissions, duplicates included. The
+    title and heading fallback applies when a source has no body-sentence standalone occurrence
+    of the group, and its sentence also needs 4 terms.
+19. §7.6's score: the sum of the IDF of the sentence's index terms (duplicates included; BM25 IDF
+    from the store's document frequencies), divided by the square root of their number, plus
+    0.5·min(2, the sentence's non-name value tokens).
+20. Caps in the order listed: per group the best 32; then a sentence pair kept by several groups
+    stays in the first of them in the order decreasing IDF, normalised form; then groups in that
+    order fill the 20,000 cap, the last one partly. The digest also reports
+    `duplicate_across_groups`. Key ids follow this final order. `BGRP` holds only groups with a
+    key.
+21. A key half uses the sentence's byte span as `split_sentences` returns it (inner whitespace
+    kept), cut with A1.14's token estimate.
+22. BM25 over the keys: the query's unique index terms, IDF over the keys, a key's length is the
+    number of index terms of its text, and the average length is over the keys. Fusion as in the
+    retriever: min–max over the union, and a BM25 of 0 is never evidence.
+23. GB3 compares cos(q, key), with the stored key vector, to the cosines of the returned hits'
+    stored embeddings with the normalised query.
+24. `level(r*)` uses the reranker's calibrated thresholds (jina: low −1.6, medium 0, high 2).
+25. `slot()`'s seeds are the top 3 of the current list (after corrections in `bridge-corr`)
+    with logit ≥ −1.6; their bridge concepts are A1.11's, with extractor v2 and the query's index
+    terms.
+
+**CLI, dream and the exploratory arm.**
+
+26. `--cube` without `--cube-arm` runs `bridge-corr`. `--cube-gate tight` gives K13's single
+    registered tightening (δ_B = 1.5, floor 0.0); the CLI accepts no other gate values.
+27. With `--cube`, `search --json` is a superset of the plain object: every hit also has
+    `chunk_id` and `rerank_score`, an inserted hit `via`, a superseded hit `superseded_by`, and
+    there is a `cube` object. `elapsed_ms` is the plain retrieval (from embedding the query) plus
+    the cube's time; `cube.load_ms` is separate. `sage status --json` adds `cube`, read from file
+    sizes and `cube.dreams.jsonl` without opening `cube.bin`.
+28. `--budget-secs` is checked between embedding batches; keys not yet embedded are dropped and
+    `stopped_early` is true. `timings_ms.groups` is 0: eligibility and selection are one pass,
+    timed as `select`. An empty store is "nothing to do": exit 0 and `"dream": null`.
+29. The LLM arm: the registered prompt, at most 200 tokens; YES or NO is the first word; quotes are
+    text between straight or curly double quotes; a key is kept with at least two quotes, one a
+    substring of half A and one of half B (whitespace collapsed, case ignored). With no LLM
+    configured and reachable, the dream exits non-zero and the arm isn't run.
+30. The variants are in `eval/research/cube-variants-a3.json` (`a3-corr`, `a3-bridge`,
+    `a3-bridge-corr`, `a3-null`, `a3-bridge-llm`, and the tightened `a3-bridge-tight`,
+    `a3-bridge-corr-tight` for K13's step). On v0.7 dev the same flags go through
+    `--learn-arg`, `--search-arg`, `--ask-arg`, `--dream` and `--dream-arg`.
