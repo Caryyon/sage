@@ -4,18 +4,26 @@
 It is NOT a model of SAGE and its numbers mean nothing. It exists so the harness's
 --variant and --dream paths can be exercised before a research build exists:
 
-  learn <paths...> [--important]     paragraphs become chunks (re-learning a path replaces it)
-  remember <text> [--important]      a note chunk, source "note:<n>"
-  search <q> --json -n K [--cube]    keyword overlap ranking; --cube (or a prior dream) adds
+  learn <paths...> [--important] [--cube]
+                                     paragraphs become chunks (re-learning a path replaces it)
+  remember <text> [--important] [--cube]
+                                     a note chunk, source "note:<n>"
+  search <q> --json -n K [--cube [--cube-arm A] [--cube-gate G] [--cube-trace]]
+                                     keyword overlap ranking; --cube (or a prior dream) adds
                                      one round of pseudo-relevance feedback (an "association")
-                                     and an importance tiebreak
-  ask <q> --json [-k N] [--no-record] [--no-llm] [--cube]
+                                     and an importance tiebreak; with --cube every hit has a
+                                     chunk_id and rerank_score, a hit found only through the
+                                     association has a `via`, and the result has a `cube` object
+  ask <q> --json [-k N] [--no-record] [--no-llm] [--cube ...]
                                      extractive: the best sentence of the top hit, or abstain
-  dream --json                       marks the store as dreamed and reports a count
+  dream --json [--no-bridges] [--llm] [--bridge-verify V] [--llm-calls K] [--seed S]
+        [--budget-secs S]            marks the store as dreamed (not with --no-bridges) and
+                                     reports a count
   status --json, --version
 
 The store is $SAGE_HOME/fake_store.json. Refuses to run unless SAGE_HOME is a
-/tmp/sage-r1-* sandbox, so it can never touch a real ~/.sage.
+/tmp/sage-r1-* (research harness) or /tmp/sage-v07-eval-* (eval/run_eval.py) sandbox, so it
+can never touch a real ~/.sage.
 """
 
 import json
@@ -37,8 +45,9 @@ def die(msg, code=2):
 def home():
     h = os.environ.get("SAGE_HOME", "")
     real = os.path.realpath(h) if h else ""
-    if not real.startswith("/tmp/") or not os.path.basename(real).startswith("sage-r1-"):
-        die(f"refusing to run outside a /tmp/sage-r1-* sandbox (SAGE_HOME={h!r})")
+    base = os.path.basename(real)
+    if not real.startswith("/tmp/") or not (base.startswith("sage-r1-") or base.startswith("sage-v07-eval-")):
+        die(f"refusing to run outside a /tmp/sage-r1-* or /tmp/sage-v07-eval-* sandbox (SAGE_HOME={h!r})")
     return real
 
 
@@ -78,6 +87,15 @@ def take_opt(argv, *names):
     return None
 
 
+def take_cube_flags(argv):
+    """--cube and the --cube-* flags a research build accepts (their values are ignored)."""
+    cube = take_flag(argv, "--cube")
+    arm = take_opt(argv, "--cube-arm") or "bridge-corr"
+    take_opt(argv, "--cube-gate")
+    take_flag(argv, "--cube-trace")
+    return cube, arm
+
+
 def rank(st, query, k, cube):
     chunks = st["chunks"]
     n = max(1, len(chunks))
@@ -97,10 +115,11 @@ def rank(st, query, k, cube):
 
     qt = toks(query)
     base = score(qt)
+    plain = {i: s for s, i in base}
     best = max((s for s, _ in base), default=0.0)
     assoc = cube or st.get("dreamed")
+    top = max(base)[1] if base else None
     if assoc and best > 0:
-        top = max(base)[1]
         rare = sorted(set(chunks[top]["toks"]) - set(qt), key=lambda t: -idf.get(t, 0))[:3]
         extra = score(rare)
         base = [(s + 0.5 * e, i) for (s, i), (e, _) in zip(base, extra)]
@@ -112,8 +131,14 @@ def rank(st, query, k, cube):
         if s <= 0:
             break
         c = chunks[i]
-        hits.append({"rank": r, "source": c["source"], "title": os.path.basename(c["source"]),
-                     "heading_path": [], "text": c["text"], "score": round(s, 4), "relevance": round(s, 4)})
+        h = {"rank": r, "source": c["source"], "title": os.path.basename(c["source"]),
+             "heading_path": [], "text": c["text"], "score": round(s, 4), "relevance": round(s, 4)}
+        if cube:
+            h["chunk_id"] = i
+            h["rerank_score"] = round(s - 3.0, 4)
+            if plain.get(i, 0.0) <= 0 and top is not None:
+                h["via"] = {"kind": "bridge", "key": 0, "concept": "fake", "partner": top, "key_logit": 1.0}
+        hits.append(h)
     conf = "none" if best < 3.0 else ("high" if best > 8 else "medium")
     return hits, conf
 
@@ -146,6 +171,7 @@ def main():
     elif cmd == "remember":
         imp = take_flag(argv, "--important")
         take_flag(argv, "--json")
+        take_flag(argv, "--cube")
         if len(argv) != 1:
             die("remember takes one text")
         st["notes"] += 1
@@ -154,15 +180,19 @@ def main():
         save(st)
         print(json.dumps({"id": f"note:{st['notes']}"}))
     elif cmd == "search":
-        cube = take_flag(argv, "--cube")
+        cube, arm = take_cube_flags(argv)
         take_flag(argv, "--json")
         k = int(take_opt(argv, "-n", "--limit") or 5)
         if len(argv) != 1:
             die(f"search takes one query, got {argv}")
         hits, conf = rank(st, argv[0], k, cube)
-        print(json.dumps({"query": argv[0], "confidence": conf, "hits": hits, "elapsed_ms": 1.0}))
+        out = {"query": argv[0], "confidence": conf, "hits": hits, "elapsed_ms": 1.0}
+        if cube:
+            out["cube"] = {"arm": arm, "dreams": 1 if st.get("dreamed") else 0,
+                           "bridge": {"decision": "inserted" if any("via" in h for h in hits) else "none_eligible"}}
+        print(json.dumps(out))
     elif cmd == "ask":
-        cube = take_flag(argv, "--cube")
+        cube, _ = take_cube_flags(argv)
         take_flag(argv, "--json")
         take_flag(argv, "--no-record")
         take_flag(argv, "--no-llm")
@@ -183,11 +213,17 @@ def main():
         print(json.dumps(out))
     elif cmd == "dream":
         take_flag(argv, "--json")
+        no_bridges = take_flag(argv, "--no-bridges")
+        take_flag(argv, "--llm")
+        for opt in ("--bridge-verify", "--llm-calls", "--seed", "--budget-secs"):
+            take_opt(argv, opt)
         if argv:
             die(f"unknown dream args {argv}")
-        st["dreamed"] = True
+        st["dreamed"] = not no_bridges
+        st["dreams"] = st.get("dreams", 0) + 1
         save(st)
-        print(json.dumps({"dreamed": True, "memories": len(st["chunks"]), "links_proposed": 0}))
+        print(json.dumps({"dream": st["dreams"], "dreamed": st["dreamed"], "memories": len(st["chunks"]),
+                          "bridges": {"enabled": not no_bridges, "made": 0 if no_bridges else len(st["chunks"])}}))
     elif cmd == "status":
         print(json.dumps({"fake": True, "chunks": len(st["chunks"]), "dreamed": st.get("dreamed", False)}))
     else:

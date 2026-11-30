@@ -101,17 +101,21 @@ def do_search(sage, query, k, env, cwd, timeout, extra):
     r = run(cmd, env, cwd, timeout)
     data = parse_json_output(r["stdout"])
     res = {"rc": r["rc"], "seconds": r["seconds"], "timeout": r["timeout"], "ok": False, "hits": [],
-           "confidence": None, "elapsed_ms": None, "stderr_tail": tail(r["stderr"], 300)}
+           "confidence": None, "elapsed_ms": None, "cube": None, "stderr_tail": tail(r["stderr"], 300)}
     if r["rc"] != 0 or not isinstance(data, dict):
         return res
     res["ok"] = True
     res["confidence"] = data.get("confidence")
     res["elapsed_ms"] = data.get("elapsed_ms")
+    # A research build's `--cube` output adds a `cube` object and per-hit fields (design §10.4).
+    res["cube"] = data.get("cube")
     hits = []
     for h in data.get("hits") or []:
         hits.append({"cli_rank": h.get("rank"), "source": h.get("source"), "title": h.get("title"),
                      "heading_path": h.get("heading_path"), "text": h.get("text") or "",
-                     "score": h.get("score"), "relevance": h.get("relevance")})
+                     "score": h.get("score"), "relevance": h.get("relevance"),
+                     "chunk_id": h.get("chunk_id"), "rerank_score": h.get("rerank_score"),
+                     "via": h.get("via"), "superseded_by": h.get("superseded_by")})
     # Score by 1-based position; order by the CLI's rank only if every hit has an int one.
     if hits and all(type(h["cli_rank"]) is int for h in hits):
         hits.sort(key=lambda h: h["cli_rank"])
@@ -120,6 +124,24 @@ def do_search(sage, query, k, env, cwd, timeout, extra):
         h["norm"] = norm(h["text"])
     res["hits"] = hits
     return res
+
+
+def hit_record(h, quiet):
+    """One returned hit as stored in the results: rank, source, score, relevance, and the
+    reranker's logit, chunk id and cube annotations when the CLI reports them. Quiet mode keeps
+    no text: no passage, and no `via.concept` (a name from the documents)."""
+    rec = OrderedDict([("rank", h["rank"]), ("source", basename(h["source"])), ("score", h.get("score")),
+                       ("relevance", h.get("relevance")), ("rerank_score", h.get("rerank_score"))])
+    if h.get("chunk_id") is not None:
+        rec["chunk_id"] = h["chunk_id"]
+    via = h.get("via")
+    if isinstance(via, dict):
+        rec["via"] = {k: v for k, v in via.items() if not (quiet and k == "concept")}
+    if h.get("superseded_by") is not None:
+        rec["superseded_by"] = h["superseded_by"]
+    if not quiet:
+        rec["text"] = h["text"][:240]
+    return rec
 
 
 # --------------------------------------------------------------------------
@@ -725,10 +747,9 @@ def main():
                                                    (s["confidence"] is None and not s["hits"]))
                     if rec["answerable"]:
                         rr.update(score_retrieval(q, s["hits"], k))
-                    rr["hits"] = [OrderedDict([("rank", h["rank"]), ("source", basename(h["source"])),
-                                               ("score", h.get("score"))] +
-                                              ([] if quiet else [("text", h["text"][:240])]))
-                                  for h in s["hits"][:k]]
+                    rr["hits"] = [hit_record(h, quiet) for h in s["hits"][:k]]
+                    if s.get("cube") is not None and not quiet:
+                        rr["cube"] = s["cube"]
                     rec["retrieval"][str(k)] = rr
                 if args.answers:
                     extra = (["-k", str(args.ask_k)] if args.ask_k else []) + \
