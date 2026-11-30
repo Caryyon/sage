@@ -33,8 +33,10 @@
 FROM scratch AS seed
 
 FROM rust:1-slim-bookworm AS builder
+# g++ for libstdc++: the ONNX Runtime that ort links in statically is C++ (without it the
+# final link fails with "unable to find library -lstdc++").
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl pkg-config libssl-dev \
+    && apt-get install -y --no-install-recommends ca-certificates curl pkg-config libssl-dev g++ \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY . .
