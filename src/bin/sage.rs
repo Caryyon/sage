@@ -8,7 +8,7 @@
 //!   sage chat       — interactive chat with your local SAGE
 //!   sage node       — manage the decentralized node
 //!   sage version    — print version info
-//!   sage config     — show/edit configuration
+//!   sage config     — show the config file (or its path)
 //!
 //! The knowledge commands go through `sage::app::Sage`, shared with the other front ends.
 
@@ -61,7 +61,7 @@ enum Commands {
     Insights,
     /// Print version information
     Version,
-    /// Show or edit SAGE configuration
+    /// Show the configuration file (or its path with --path)
     Config {
         /// Print config file path only
         #[arg(long)]
@@ -542,7 +542,11 @@ fn main() {
             } else {
                 match std::fs::read_to_string(&config_path) {
                     Ok(contents) => print!("{contents}"),
-                    Err(_) => eprintln!("No config found at {}", config_path.display()),
+                    Err(_) => eprintln!(
+                        "No config found at {}. SAGE works without one; to choose an LLM or allow MCP learning, \
+                         create it from config.example.toml in the SAGE repository (see the README's [llm] snippet).",
+                        config_path.display()
+                    ),
                 }
             }
         }
@@ -1960,10 +1964,30 @@ fn run_node_stats(json_output: bool) {
     }
 }
 
+/// Where `sage update` puts the new binary: over the binary that is running (symlinks
+/// resolved), via a temp file in the same directory so the rename is atomic. Checks that the
+/// directory is writable, so a doomed update doesn't download the whole release first.
+fn update_target() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+    let exe = std::env::current_exe()
+        .and_then(|p| p.canonicalize())
+        .map_err(|e| format!("can't tell where this sage binary is ({e})"))?;
+    let dir = exe.parent().ok_or_else(|| format!("{} has no directory", exe.display()))?.to_path_buf();
+    let probe = dir.join(format!(".sage-update-{}.tmp", std::process::id()));
+    std::fs::write(&probe, b"").map_err(|e| {
+        format!(
+            "can't write to {} ({e}), where this sage binary is. Update it by hand: download the release for your \
+             platform from GitHub and replace {}, or run `sage update` with permission to write there",
+            dir.display(),
+            exe.display()
+        )
+    })?;
+    let _ = std::fs::remove_file(&probe);
+    Ok((exe, probe))
+}
+
 /// Self-update: download latest binary, preserve data, run migration if needed.
 fn run_update(quiet: bool) {
     let home = sage_home();
-    let bin_path = home.join("bin/sage");
     let repo = std::env::var("SAGE_REPO").unwrap_or_else(|_| "Caryyon/sage".to_string());
 
     // Detect OS/arch
@@ -2057,16 +2081,24 @@ fn run_update(quiet: bool) {
         }
     }
 
+    let (bin_path, tmp) = match update_target() {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("Not updated: {e}");
+            return;
+        }
+    };
+
     // Download new binary
     println!("⬇️  Downloading from {binary_url}");
     match reqwest::blocking::get(&binary_url) {
         Ok(resp) if resp.status().is_success() => {
             match resp.bytes() {
                 Ok(bytes) => {
-                    // Write to temp file first
-                    let tmp = home.join("bin/sage.tmp");
+                    // Write to a temp file next to the binary first
                     if let Err(e) = std::fs::write(&tmp, &bytes) {
                         eprintln!("Write error: {e}");
+                        let _ = std::fs::remove_file(&tmp);
                         return;
                     }
                     // Make executable
@@ -2079,6 +2111,7 @@ fn run_update(quiet: bool) {
                     // Atomic rename
                     if let Err(e) = std::fs::rename(&tmp, &bin_path) {
                         eprintln!("Rename error: {e}");
+                        let _ = std::fs::remove_file(&tmp);
                         return;
                     }
                     println!("✅ Binary updated at {}", bin_path.display());
@@ -3067,13 +3100,30 @@ fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: boo
     use sage::app::{ask_json, display_title, AskOptions};
     let sage = open_sage();
     let opts = AskOptions { no_llm, top_k: k, lexical_only, record_access };
-    let (answer, retrieval) = sage.ask(question, &opts).unwrap_or_else(|e| match e {
-        sage::app::AppError::Answer(_) => fail(format!(
-            "{e}\n  To answer without the LLM, run with --no-llm. Or, in {}, set [llm] model to a smaller \
-             model you have installed, or provider = \"none\" to stop using an LLM.",
-            sage.home().join("config.toml").display()
-        )),
-        e => fail(e),
+    let (answer, retrieval) = sage.ask(question, &opts).unwrap_or_else(|e| match &e {
+        sage::app::AppError::Answer(a) => {
+            let config = sage.home().join("config.toml");
+            let fix = match a {
+                // Not running / not reachable / not installed: a smaller model won't help.
+                sage::answer::AnswerError::Unavailable(_) => format!(
+                    "Start the LLM server (for Ollama: `ollama serve`), or fix [llm] in {}.",
+                    config.display()
+                ),
+                sage::answer::AnswerError::Engine(m) if m.contains("timeout") || m.contains("did not answer within") => format!(
+                    "Raise [llm] timeout_secs in {} (it covers the whole answer for `ask`), or use a smaller model.",
+                    config.display()
+                ),
+                sage::answer::AnswerError::Engine(_) => format!(
+                    "In {}, set [llm] model to a smaller model you have installed if it ran out of memory.",
+                    config.display()
+                ),
+                sage::answer::AnswerError::Config(_) => format!("Fix [llm] in {}.", config.display()),
+            };
+            fail(format!(
+                "{e}\n  {fix}\n  To answer without the LLM: --no-llm, or provider = \"none\" in [llm]."
+            ))
+        }
+        _ => fail(e),
     });
     if json {
         print_json(&ask_json(question, &answer, &retrieval));
@@ -4319,5 +4369,19 @@ fn run_specialist_fire(name: &str, json: bool) {
     println!("Fired {}: removed its knowledge pack ({}).", spec.name, report.path.display());
     if !report.legacy.is_empty() {
         print_legacy_files("v0.6 files for it were left in place:", &report.legacy);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_replaces_the_running_binary_not_a_file_under_sage_home() {
+        let (target, tmp) = update_target().expect("the test binary's directory is writable");
+        let exe = std::env::current_exe().unwrap().canonicalize().unwrap();
+        assert_eq!(target, exe);
+        assert_eq!(tmp.parent(), exe.parent(), "the temp file is next to it, so the rename is atomic");
+        assert!(!tmp.exists(), "the writability probe is cleaned up");
     }
 }

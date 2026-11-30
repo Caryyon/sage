@@ -92,7 +92,8 @@ download once); to build that yourself, see [Builds](#builds).
 
 Commands kept from v0.6 (`node`, `export`, `import`, `dream`, `insights`, `feedback`,
 `prune`, `api`) work on the v0.6 NCA grid (`brain.bin`), not on the knowledge store above.
-They are experimental. `sage update` installs the latest release into `$SAGE_HOME/bin/sage`.
+They are experimental. `sage update` replaces the running `sage` binary with the latest
+release (it needs permission to write where that binary is).
 
 ## Answers: three ways to use an LLM (or not)
 

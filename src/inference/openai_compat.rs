@@ -96,9 +96,24 @@ pub(crate) fn request_error(
         )
         .into()
     } else if e.is_connect() {
-        format!("could not connect to {service} at {url}: {e}").into()
+        format!("could not connect to {service} at {url}: {}", root_cause(e)).into()
     } else {
-        format!("request to {service} at {url} failed: {e}").into()
+        format!("request to {service} at {url} failed: {}", root_cause(e)).into()
+    }
+}
+
+/// The innermost cause of `e` ("Connection refused (os error 111)"), without reqwest's own
+/// wrapping, which repeats the URL ("error sending request for url (...)").
+fn root_cause(e: &(dyn Error + 'static)) -> String {
+    let mut cur: &(dyn Error + 'static) = e;
+    while let Some(next) = cur.source() {
+        cur = next;
+    }
+    let text = cur.to_string();
+    if text.is_empty() {
+        e.to_string()
+    } else {
+        text
     }
 }
 

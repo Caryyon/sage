@@ -175,7 +175,8 @@ fn ollama_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerErro
     let probe = OllamaEngine::new(None, Some(url.clone())).with_timeout(PROBE_TIMEOUT);
     let models = probe
         .list_models()
-        .map_err(|e| AnswerError::Unavailable(format!("Ollama is not reachable at {shown}: {e}")))?;
+        // The error already names the URL.
+        .map_err(|e| AnswerError::Unavailable(format!("Ollama is not reachable: {e}")))?;
     let caps = |name: &str| probe.capabilities(name).ok().flatten();
 
     let mut remote_host = None;

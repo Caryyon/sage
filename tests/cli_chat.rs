@@ -618,7 +618,10 @@ fn llm_flags_override_config_and_remote_llms_are_announced_once() {
 
     // --ollama: provider ollama, here unreachable: an error with the hint, not extractive.
     let out = sb.chat_ok(&["--ollama", "--url", "http://127.0.0.1:9"], &format!("{PORT_QUESTION}\n"));
-    assert!(out.contains("error: LLM unavailable: Ollama is not reachable at http://127.0.0.1:9"), "{out}");
+    assert!(out.contains("error: LLM unavailable: Ollama is not reachable: could not connect to Ollama at http://127.0.0.1:9"), "{out}");
+    // The URL once per message, not three times.
+    let line = out.lines().find(|l| l.contains("LLM unavailable")).unwrap();
+    assert_eq!(line.matches("127.0.0.1:9").count(), 1, "{line}");
     assert!(out.contains("/nollm"), "the hint follows:\n{out}");
     assert!(!out.contains("Production listens on port 7411"), "{out}");
 
