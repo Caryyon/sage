@@ -1,6 +1,6 @@
 //! Corrections through `Sage` (hash:v1 embedder, no reranker, `HomeGuard` sandboxes, no LLM):
-//! `[memory] corrections` on and off, learning into a store from before v0.8, the annotation in
-//! search JSON and in the grounded prompt, status, forget, and `sage dream`.
+//! `[memory] corrections` off (the default) and on, learning into a store from before v0.8, the
+//! annotation in search JSON and in the grounded prompt, status, forget, and `sage dream`.
 
 use std::fs;
 use std::path::PathBuf;
@@ -159,20 +159,64 @@ fn learning_a_correction_ranks_it_above_the_older_passage_and_marks_the_older_on
 }
 
 #[test]
-fn with_corrections_off_nothing_is_written_and_search_is_plain() {
+fn by_default_corrections_are_off_nothing_is_written_and_the_dream_reports_candidates() {
     let env = Env::new();
     old_store(&env);
-    let (mut s, _) = sage(false);
-    let report = s.learn(&[env.write("kestrel-update.md", CORRECTION)], &LearnOptions::default()).unwrap();
-    assert!(report.corrections.is_none());
+    // The default configuration (only the LLM turned off): corrections are experimental, off.
+    let notices = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&notices);
+    let mut s = Sage::open()
+        .unwrap()
+        .with_config(SageConfig { llm: LlmConfig::none(), ..SageConfig::default() })
+        .with_notice_sink(move |m| sink.lock().unwrap().push(m.to_string()));
+    assert!(!s.corrections_enabled());
+    let p = env.write("kestrel-update.md", CORRECTION);
+    let report = s.learn(std::slice::from_ref(&p), &LearnOptions::default()).unwrap();
+    assert!(report.corrections.is_none(), "no corrections work when learning");
+    assert!(s.remember("The north proxy is looked after by the network team.", false).unwrap().corrections.is_none());
     assert!(!env.data().join(INDEX_FILE).exists(), "no index with corrections off");
-    let r = s.search(QUERY, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
-    assert!(r.hits.iter().all(|h| h.superseded_by.is_none()));
+    let opts = SearchOptions { limit: 5, lexical_only: false };
+    let plain = s.search(QUERY, &opts).unwrap();
+    assert!(plain.hits.iter().all(|h| h.superseded_by.is_none()));
     let st = s.status().corrections;
     assert!(!st.enabled && !st.active);
+
+    // The dream does its work anyway and reports candidates; search doesn't change.
+    let kb = fs::read(env.data().join("knowledge.bin")).unwrap();
     let d = s.dream().unwrap();
-    assert!(d["dream"].is_null() && d["digest"][0].as_str().unwrap().contains("Corrections are off"), "{d}");
-    assert!(!env.data().join(CUBE_FILE).exists() && !env.data().join(INDEX_FILE).exists());
+    assert_eq!(d["dream"], 1);
+    assert_eq!(d["corrections"]["enabled"], false);
+    assert_eq!(d["corrections"]["confirmed"], 1, "{d:#}");
+    assert_eq!(d["index"]["reason"], "missing");
+    let digest: Vec<&str> = d["digest"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+    assert!(digest.contains(&"SAGE noticed 1 place where newer information may update older information:"), "{digest:#?}");
+    assert!(digest.iter().any(|l| l.contains(") may update Kestrel gateway: “The Kestrel gateway now listens on port 9443")), "{digest:#?}");
+    let config = env.data().join("config.toml");
+    assert_eq!(
+        digest.last().unwrap().to_string(),
+        format!(
+            "Corrections are off (experimental): this candidate doesn't affect search until you set [memory] corrections = true in {}.",
+            config.display()
+        )
+    );
+    assert!(env.data().join(INDEX_FILE).exists() && env.data().join(CUBE_FILE).exists());
+    assert_eq!(fs::read(env.data().join("knowledge.bin")).unwrap(), kb, "the dream never writes knowledge.bin");
+    let after = s.search(QUERY, &opts).unwrap();
+    assert_eq!(search_json(&after)["hits"], search_json(&plain)["hits"], "search is unchanged by the candidates");
+    assert_eq!(after.confidence, plain.confidence);
+    assert!(!s.status().corrections.active);
+
+    // Forget writes nothing either (the dream's files are left as they are).
+    let index = fs::read(env.data().join(INDEX_FILE)).unwrap();
+    assert!(s.forget("Garden diary 3").unwrap().corrections.is_none());
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), index);
+    assert!(notices.lock().unwrap().is_empty(), "{:?}", notices.lock().unwrap());
+
+    // Turned on, search uses what the dream found.
+    let (on, _) = sage(true);
+    let r = on.search(QUERY, &opts).unwrap();
+    assert!(r.hits.iter().any(|h| h.superseded_by.is_some()));
+    assert!(on.status().corrections.active);
 }
 
 #[test]

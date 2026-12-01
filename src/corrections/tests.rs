@@ -455,7 +455,7 @@ fn the_dream_is_deterministic_idempotent_and_never_deletes() {
     let chunks_before: Vec<(u64, String)> = store.chunks().iter().map(|c| (c.id, c.text.clone())).collect();
     let run = |home: &Path| {
         let idx = ConceptIndex::build(&store);
-        dream::dream(home, &store, &idx, &[], &emb, &IndexPhase::default(), Instant::now()).unwrap()
+        dream::dream(home, &store, &idx, &[], &emb, &IndexPhase::default(), Instant::now(), dream::Applies::Yes).unwrap()
     };
     let a = tempfile::tempdir().unwrap();
     let b = tempfile::tempdir().unwrap();
@@ -483,4 +483,34 @@ fn the_dream_is_deterministic_idempotent_and_never_deletes() {
     let log = std::fs::read_to_string(a.path().join(format::DREAMS_LOG)).unwrap();
     assert_eq!(log.lines().count(), 3);
     assert!(!log.contains("\"records\""), "the log keeps the digest, not the record list");
+
+    // With corrections off the dream does the same work and writes the same records; only its
+    // report differs: candidates, and where to turn corrections on.
+    let c = tempfile::tempdir().unwrap();
+    let config = c.path().join("config.toml");
+    let idx = ConceptIndex::build(&store);
+    let off = dream::dream(c.path(), &store, &idx, &[], &emb, &IndexPhase::default(), Instant::now(), dream::Applies::No { config: &config })
+        .unwrap();
+    assert_eq!(cont_bytes(c.path()), cont_bytes(b.path()), "the same records, byte for byte");
+    assert_eq!(off["corrections"]["records"], db["corrections"]["records"]);
+    assert_eq!((off["corrections"]["enabled"].as_bool(), db["corrections"]["enabled"].as_bool()), (Some(false), Some(true)));
+    let lines = |d: &serde_json::Value| -> Vec<String> {
+        d["digest"].as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_string()).collect()
+    };
+    let (on_lines, off_lines) = (lines(&db), lines(&off));
+    let confirmed = db["corrections"]["confirmed"].as_u64().unwrap();
+    assert!(confirmed >= 1, "{db:#}");
+    let noticed = format!("SAGE noticed {confirmed} place{} where newer information may update older information", if confirmed == 1 { "" } else { "s" });
+    assert!(off_lines[2].starts_with(&noticed), "{off_lines:#?}");
+    assert!(on_lines[2].starts_with("Corrections: "), "{on_lines:#?}");
+    assert!(off_lines.iter().any(|l| l.starts_with("  - ") && l.contains(") may update ") && l.contains("(earlier: “")), "{off_lines:#?}");
+    assert!(!off_lines.iter().any(|l| l.contains("search ranks")), "candidates don't affect search: {off_lines:#?}");
+    let last = off_lines.last().unwrap();
+    assert!(
+        last.starts_with("Corrections are off (experimental): ")
+            && last.contains("don't affect search until you set [memory] corrections = true in ")
+            && last.ends_with(&format!("{}.", config.display())),
+        "{last}"
+    );
+    assert_eq!(on_lines.len() + 1, off_lines.len(), "the same lines, plus where to turn corrections on");
 }

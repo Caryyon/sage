@@ -14,7 +14,7 @@ pub struct SageConfig {
     pub llm: LlmConfig,
     /// `[mcp]`: what `sage mcp` lets AI clients do beyond reading memory.
     pub mcp: McpConfig,
-    /// `[memory]`: how SAGE keeps what it learned (corrections).
+    /// `[memory]`: how SAGE keeps what it learned (corrections: experimental, off by default).
     pub memory: MemoryConfig,
 }
 
@@ -354,26 +354,24 @@ pub struct McpConfig {
 ///
 /// ```toml
 /// [memory]
-/// corrections = true   # newer information that corrects older memories ranks above them
+/// corrections = true   # experimental: newer information that corrects older memories ranks above them
 /// ```
 ///
-/// `corrections` (default `true`): when something learned corrects an older memory ("the
-/// console moved to port 7643"), search ranks the newer passage directly above the older one
-/// and marks the older one as updated, without hiding or deleting it. `learn`, `remember` and
-/// `forget` keep the concept index and the supersession records up to date (`cube.index.bin`),
-/// and `sage dream` runs the store-wide check (`cube.bin`). With `false`, none of that runs,
-/// search is v0.7's plain retrieval, and the files are left as they are. See the README,
-/// "Corrections".
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// `corrections` (default `false`; experimental, opt-in): when something learned corrects an
+/// older memory ("the console moved to port 7643"), search ranks the newer passage directly above
+/// the older one and marks the older one as updated, without hiding or deleting it. `learn`,
+/// `remember` and `forget` then keep the concept index and the supersession records up to date
+/// (`cube.index.bin`). With `false` (the default), `learn`, `remember` and `forget` do none of
+/// that work, search is v0.7's plain retrieval, and the files are left as they are; `sage dream`
+/// still runs the store-wide check and reports what it finds as candidates, which search uses
+/// only once this is `true`. It is opt-in because a wrong supersession is easy to trigger (a
+/// newer passage about another value of the same kind, at a cosine just over the threshold,
+/// moves above a passage that is still right and marks it) and because it about doubles the
+/// time of a bulk import. See the README, "Corrections (experimental, opt-in)".
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MemoryConfig {
     pub corrections: bool,
-}
-
-impl Default for MemoryConfig {
-    fn default() -> Self {
-        MemoryConfig { corrections: true }
-    }
 }
 
 #[cfg(test)]
@@ -381,14 +379,18 @@ mod memory_config_tests {
     use super::*;
 
     #[test]
-    fn corrections_default_on_and_can_be_turned_off() {
-        assert!(SageConfig::default().memory.corrections);
+    fn corrections_default_off_and_can_be_turned_on() {
+        assert!(!SageConfig::default().memory.corrections, "experimental: opt-in");
         let cfg: SageConfig = toml::from_str("[llm]\nprovider = \"none\"\n").unwrap();
-        assert!(cfg.memory.corrections, "a file without [memory] keeps corrections on");
+        assert!(!cfg.memory.corrections, "a file without [memory] keeps corrections off");
+        let cfg: SageConfig = toml::from_str("[memory]\n").unwrap();
+        assert!(!cfg.memory.corrections, "an empty [memory] keeps corrections off");
+        let cfg: SageConfig = toml::from_str("[memory]\ncorrections = true\n").unwrap();
+        assert!(cfg.memory.corrections);
         let cfg: SageConfig = toml::from_str("[memory]\ncorrections = false\n").unwrap();
         assert!(!cfg.memory.corrections);
-        assert!(toml::from_str::<SageConfig>("[memory]\ncorrections = \"no\"\n").is_err());
-        let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorections = false\n"));
+        assert!(toml::from_str::<SageConfig>("[memory]\ncorrections = \"yes\"\n").is_err());
+        let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorections = true\n"));
         assert!(warnings.iter().any(|w| w.contains("corections") && w.contains("[memory]")), "{warnings:?}");
     }
 }
@@ -689,12 +691,13 @@ timeout_secs = 30
     fn the_example_config_parses_without_warnings() {
         let (_, w) = parse_config_text("config.example.toml", Some(include_str!("../config.example.toml")));
         assert!(w.is_empty(), "{w:?}");
-        // Every key the commented-out [llm] and [mcp] examples mention is one SAGE reads.
+        // Every key the commented-out [llm], [mcp] and [memory] examples mention is one SAGE reads.
         let text = include_str!("../config.example.toml");
         let mut section = "";
+        let mut memory_keys = 0;
         for line in text.lines() {
             let l = line.trim_start_matches(['#', ' ']);
-            if l.starts_with("[llm]") || l.starts_with("[mcp]") || l.starts_with("[chat]") || l.starts_with("[network]") {
+            if ["[llm]", "[mcp]", "[memory]", "[chat]", "[network]"].iter().any(|s| l.starts_with(s)) {
                 section = &l[1..l.find(']').unwrap()];
                 continue;
             }
@@ -705,10 +708,13 @@ timeout_secs = 30
             let known: &[&str] = match section {
                 "llm" => &["provider", "base_url", "model", "api_key_env", "temperature", "max_tokens", "timeout_secs", "allow_insecure_http"],
                 "mcp" => &["learn_roots", "allow_forget"],
+                "memory" => &["corrections"],
                 _ => continue,
             };
             assert!(known.contains(&key), "[{section}] {key} in config.example.toml isn't a setting");
+            memory_keys += usize::from(section == "memory");
         }
+        assert_eq!(memory_keys, 1, "config.example.toml documents [memory] corrections");
     }
 
     #[test]

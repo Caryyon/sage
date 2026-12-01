@@ -49,18 +49,20 @@ enum Commands {
         command: NodeCommands,
     },
     /// Offline consolidation: check everything learned for corrections (newer information that
-    /// updates older memories) and report; deterministic, never changes what was learned
+    /// may update older memories) and report; deterministic, never changes what was learned
     #[cfg(not(feature = "cube"))]
     #[command(
         long_about = "Offline consolidation of the knowledge store. A dream rebuilds the concept index (and brings it \
-                      up to date if the store was learned before SAGE had one), then checks every pair of passages from \
-                      different sources that share a name or identifier for a correction: a newer passage that states \
-                      a different value for the same thing, with a correction cue (\"now\", \"changed to\", \"moved \
-                      to\", ...). Search then ranks each newer passage above the one it updates and marks the older one.\n\n\
+                      up to date if the store was learned before SAGE had one, or with corrections off), then checks \
+                      every pair of passages from different sources that share a name or identifier for a correction: \
+                      a newer passage that states a different value for the same thing, with a correction cue (\"now\", \
+                      \"changed to\", \"moved to\", ...).\n\n\
+                      Corrections are experimental and off by default: the dream then reports what it found as \
+                      candidates, and search doesn't use them. With [memory] corrections = true in config.toml, search \
+                      ranks each newer passage above the one it updates and marks the older one.\n\n\
                       Offline (no network, no LLM), deterministic and idempotent: dreaming twice with nothing new finds \
                       the same. It never changes or deletes what was learned (knowledge.bin); it writes cube.index.bin, \
-                      cube.bin and cube.dreams.jsonl in the data directory. With [memory] corrections = false in \
-                      config.toml there is nothing to do."
+                      cube.bin and cube.dreams.jsonl in the data directory."
     )]
     Dream(DreamArgs),
     /// Dream (Memory Cube research build): link sentences across documents that name the same
@@ -3601,21 +3603,22 @@ fn corrections_status_line(st: &sage::app::Status) -> String {
     use sage::app::StoreState;
     let c = &st.corrections;
     if !c.enabled {
-        return "off ([memory] corrections = false in config.toml): search is plain retrieval".to_string();
+        return format!("off (experimental) — enable with [memory] corrections = true in {}", st.home.join("config.toml").display());
     }
     let learned = matches!(st.store, StoreState::Ready { .. } | StoreState::Legacy { .. });
     if !learned {
-        return "on (newer information that corrects older memories ranks above them)".to_string();
+        return "on (experimental: newer information that corrects older memories ranks above them)".to_string();
     }
     if let Some(p) = &c.problem {
-        return format!("on, not applied: {p}");
+        return format!("on (experimental), not applied: {p}");
     }
     if !c.active {
-        return "on, not active yet: this store has no concept index; the next `sage learn` or `sage dream` builds it"
+        return "on (experimental), not active yet: this store has no concept index; the next `sage learn` or `sage dream` \
+                builds it"
             .to_string();
     }
     let mut s = format!(
-        "on — {} supersession{} recorded (newer passages ranked above the ones they update)",
+        "on (experimental) — {} supersession{} recorded (newer passages ranked above the ones they update)",
         c.supersessions,
         plural(c.supersessions)
     );

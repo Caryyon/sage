@@ -1,8 +1,10 @@
-//! Corrections through the real `sage` binary (v0.8): learning a correction, the notes in
-//! `search` and `ask`, `status`, `[memory] corrections = false`, and `sage dream` (exactly one
-//! JSON object, offline, deterministic, idempotent, `knowledge.bin` untouched). Same sandbox
-//! discipline as `cli_learn_ask.rs`: `HOME` = `SAGE_HOME` = a temp dir with `.sage -> .`, the
-//! hash:v1 embedder, `[llm] provider = "none"`, Ollama at a closed port.
+//! Corrections through the real `sage` binary (v0.8): experimental and off by default (no index
+//! written by `learn`, search output byte for byte the plain run's, `sage dream` reporting
+//! candidates, the status line), and with `[memory] corrections = true`: learning a correction,
+//! the notes in `search` and `ask`, `status`, and `sage dream` (exactly one JSON object, offline,
+//! deterministic, idempotent, `knowledge.bin` untouched). Same sandbox discipline as
+//! `cli_learn_ask.rs`: `HOME` = `SAGE_HOME` = a temp dir with `.sage -> .`, the hash:v1 embedder,
+//! `[llm] provider = "none"`, Ollama at a closed port.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -29,20 +31,29 @@ fn dream(json: bool) -> Vec<&'static str> {
 const GATEWAY: &str = "# Kestrel gateway\n\n## Access\n\nThe Kestrel gateway listens on port 8443 behind the north proxy for the admin console.\n";
 const UPDATE: &str = "# Kestrel gateway\n\n## Access\n\nThe Kestrel gateway now listens on port 9443 behind the north proxy for the admin console.\n";
 const QUERY: &str = "Which port does the Kestrel gateway admin console listen on?";
+/// The config section that turns corrections on (they are off by default).
+const ON: &str = "\n[memory]\ncorrections = true\n";
 
 impl Sandbox {
     fn new(config: &str) -> Self {
         let dir = tempfile::Builder::new().prefix("sage-v08-cli-").tempdir().unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(dir.path(), dir.path().join(".sage")).unwrap();
-        std::fs::write(dir.path().join("config.toml"), format!("[llm]\nprovider = \"none\"\n{config}")).unwrap();
+        let sb = Sandbox { dir };
+        sb.set_config(config);
+        let dir = &sb.dir;
         let docs = dir.path().join("docs");
         std::fs::create_dir(&docs).unwrap();
         for i in 0..8 {
             std::fs::write(docs.join(format!("garden-{i}.txt")), format!("Tomatoes and compost in bed {i} need water before the frost.\n")).unwrap();
         }
         std::fs::write(docs.join("gateway.md"), GATEWAY).unwrap();
-        Sandbox { dir }
+        sb
+    }
+
+    /// `config.toml`: no LLM, plus `config` (e.g. [`ON`]).
+    fn set_config(&self, config: &str) {
+        std::fs::write(self.path("config.toml"), format!("[llm]\nprovider = \"none\"\n{config}")).unwrap();
     }
 
     fn home(&self) -> &Path {
@@ -116,7 +127,7 @@ impl Sandbox {
 
 #[test]
 fn a_learned_correction_is_marked_in_search_ask_and_status() {
-    let sb = Sandbox::new("");
+    let sb = Sandbox::new(ON);
     let report = sb.learn_with_correction();
     assert_eq!(report["corrections"]["new_confirmed"], 1, "{report:#}");
     assert!(sb.path("cube.index.bin").exists());
@@ -149,7 +160,7 @@ fn a_learned_correction_is_marked_in_search_ask_and_status() {
     }
 
     let st = sb.ok(&["status"]);
-    assert!(st.contains("Corrections:      on — 1 supersession recorded"), "{st}");
+    assert!(st.contains("Corrections:      on (experimental) — 1 supersession recorded"), "{st}");
     let sj = sb.json(&["status", "--json"]);
     assert_eq!(sj["corrections"]["supersessions"], 1);
     assert_eq!(sj["corrections"]["params_hash"], "f19d411e95325ef6");
@@ -157,7 +168,7 @@ fn a_learned_correction_is_marked_in_search_ask_and_status() {
 
 #[test]
 fn dream_prints_one_json_object_offline_and_is_deterministic_and_idempotent() {
-    let sb = Sandbox::new("");
+    let sb = Sandbox::new(ON);
     sb.learn_with_correction();
     let kb = std::fs::read(sb.path("knowledge.bin")).unwrap();
     let index = std::fs::read(sb.path("cube.index.bin")).unwrap();
@@ -171,6 +182,7 @@ fn dream_prints_one_json_object_offline_and_is_deterministic_and_idempotent() {
     assert_eq!(d1["params_hash"], "f19d411e95325ef6");
     assert_eq!(d1["index"]["check"]["equal"], true);
     assert_eq!(d1["corrections"]["confirmed"], 1);
+    assert_eq!(d1["corrections"]["enabled"], true);
     let d2 = sb.json(&dream(true));
     assert_eq!(d2["dream"], 2);
     assert_eq!(d2["corrections"]["found_by_dream"], d1["corrections"]["found_by_dream"]);
@@ -181,22 +193,91 @@ fn dream_prints_one_json_object_offline_and_is_deterministic_and_idempotent() {
     // The human digest.
     let human = sb.ok(&dream(false));
     assert!(human.starts_with("Dream 3:"), "{human}");
+    assert!(human.contains("Corrections: 1 newer passage updates an older one; search ranks it above"), "{human}");
     assert!(human.contains("updates Kestrel gateway: “The Kestrel gateway now listens on port 9443"), "{human}");
+    assert!(!human.contains("SAGE noticed") && !human.contains("Corrections are off"), "{human}");
+}
+
+/// `sage search` as people and scripts see it: the human output, and the JSON without its
+/// timing (`elapsed_ms`).
+fn search_outputs(sb: &Sandbox) -> (String, Value) {
+    let human = sb.ok(&["search", QUERY]);
+    let mut json = sb.json(&["search", QUERY, "--json"]);
+    json.as_object_mut().unwrap().remove("elapsed_ms");
+    (human, json)
 }
 
 #[test]
-fn with_corrections_off_learn_writes_no_index_and_search_has_no_notes() {
-    let sb = Sandbox::new("\n[memory]\ncorrections = false\n");
+fn by_default_corrections_are_off_learn_writes_no_index_and_search_is_the_plain_runs() {
+    // No [memory] section: corrections are experimental and off.
+    let sb = Sandbox::new("");
     let report = sb.learn_with_correction();
-    assert!(report.get("corrections").is_none(), "{report:#}");
-    assert!(!sb.path("cube.index.bin").exists());
-    let v = sb.json(&["search", QUERY, "--json"]);
-    assert!(v["hits"].as_array().unwrap().iter().all(|h| h.get("superseded_by").is_none()));
-    assert!(!sb.ok(&["search", QUERY]).contains("↳"));
-    assert!(sb.ok(&["status"]).contains("Corrections:      off ([memory] corrections = false"));
+    assert!(report.get("corrections").is_none(), "no corrections work when learning: {report:#}");
+    assert!(!sb.path("cube.index.bin").exists() && !sb.path("cube.bin").exists(), "learn builds no index");
+    sb.json(&["remember", "--json", "The north proxy in front of the Kestrel gateway is looked after by the network team."]);
+    assert!(!sb.path("cube.index.bin").exists(), "remember builds no index either");
+
+    // The v0.7-style plain run: no corrections file exists, nothing can be applied.
+    let (plain_human, plain_json) = search_outputs(&sb);
+    let hits = plain_json["hits"].as_array().unwrap();
+    assert!(hits.iter().any(|h| h["text"].as_str().unwrap().contains("8443")), "{plain_json:#}");
+    assert!(hits.iter().any(|h| h["text"].as_str().unwrap().contains("9443")), "{plain_json:#}");
+    assert!(hits.iter().all(|h| h.get("superseded_by").is_none()), "{plain_json:#}");
+    assert!(!plain_human.contains('↳') && !plain_human.contains('↑'), "{plain_human}");
+
+    let config = sb.path("config.toml");
+    let st = sb.ok(&["status"]);
+    let off_line = format!(
+        "Corrections:      off (experimental) — enable with [memory] corrections = true in {}\n",
+        config.display()
+    );
+    assert!(st.contains(&off_line), "{st}");
+    let sj = sb.json(&["status", "--json"]);
+    assert_eq!((sj["corrections"]["enabled"].as_bool(), sj["corrections"]["active"].as_bool()), (Some(false), Some(false)));
+
+    // `sage dream` works with corrections off: it builds the index, runs the store-wide pass and
+    // reports what it found as candidates that don't affect search.
+    let kb = std::fs::read(sb.path("knowledge.bin")).unwrap();
+    let human = sb.ok(&dream(false));
+    assert!(human.starts_with("Dream 1:"), "{human}");
+    assert!(human.contains("\nSAGE noticed 1 place where newer information may update older information:\n"), "{human}");
+    assert!(
+        human.contains(") may update Kestrel gateway: “The Kestrel gateway now listens on port 9443")
+            && human.contains("(earlier: “The Kestrel gateway listens on port 8443"),
+        "the pair, both sentences: {human}"
+    );
+    assert!(
+        human.ends_with(&format!(
+            "Corrections are off (experimental): this candidate doesn't affect search until you set [memory] corrections = true in {}.\n",
+            config.display()
+        )),
+        "{human}"
+    );
+    assert!(!human.contains("search ranks"), "{human}");
+    assert!(sb.path("cube.index.bin").exists() && sb.path("cube.bin").exists());
+    assert_eq!(std::fs::read(sb.path("knowledge.bin")).unwrap(), kb, "the dream never writes knowledge.bin");
     let d = sb.json(&dream(true));
-    assert!(d["dream"].is_null(), "{d}");
-    assert!(!sb.path("cube.bin").exists());
+    assert_eq!(d["dream"], 2);
+    assert_eq!(d["corrections"]["enabled"], false);
+    assert_eq!(d["corrections"]["confirmed"], 1, "{d:#}");
+    assert_eq!(d["params_hash"], "f19d411e95325ef6");
+
+    // Nothing in search changed: byte for byte the plain run, although a supersession is recorded.
+    assert_eq!(search_outputs(&sb), (plain_human.clone(), plain_json.clone()), "search ignores the candidates");
+    let a = sb.json(&["ask", QUERY, "--json", "--no-llm", "--no-record"]);
+    assert!(a["retrieval"]["hits"].as_array().unwrap().iter().all(|h| h.get("superseded_by").is_none()), "{a:#}");
+    assert!(sb.ok(&["status"]).contains(&off_line));
+
+    // Turned on, search uses what the dream found (the fixture does exercise corrections).
+    sb.set_config(ON);
+    let (on_human, on_json) = search_outputs(&sb);
+    assert_ne!(on_json, plain_json);
+    assert!(on_json["hits"].as_array().unwrap().iter().any(|h| h.get("superseded_by").is_some()), "{on_json:#}");
+    assert!(on_human.contains("↳ newer information in ["), "{on_human}");
+    assert!(sb.ok(&["status"]).contains("Corrections:      on (experimental) — 1 supersession recorded"));
+    // And off again: the plain run once more.
+    sb.set_config("\n[memory]\ncorrections = false\n");
+    assert_eq!(search_outputs(&sb), (plain_human, plain_json));
 }
 
 #[test]

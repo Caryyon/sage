@@ -17,6 +17,11 @@
 //! idempotent (a second dream with nothing new finds the same records). It never writes
 //! `knowledge.bin`; besides `cube.index.bin` (when it was behind) it writes only `cube.bin`,
 //! `cube.bin.lock` and `cube.dreams.jsonl`.
+//!
+//! A dream does the same work, and writes the same files, whether `[memory] corrections` is on
+//! or off ([`Applies`]); only its report differs. With corrections off (the default: the feature
+//! is experimental), what it finds are *candidates*: search doesn't use them until corrections
+//! are turned on.
 
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
@@ -156,6 +161,17 @@ impl From<CubeFileError> for DreamError {
     }
 }
 
+/// Whether search uses what a dream finds (`[memory] corrections`). The dream's work and files
+/// are the same either way; only the report differs.
+#[derive(Clone, Copy, Debug)]
+pub enum Applies<'a> {
+    /// Corrections on: search ranks each newer passage above the one it updates.
+    Yes,
+    /// Corrections off (the default; experimental): the findings are candidates, reported but not
+    /// used by search. `config` is the file whose `[memory] corrections = true` turns them on.
+    No { config: &'a Path },
+}
+
 /// What D1 found and did, for the digest (the caller runs the index update).
 #[derive(Clone, Debug, Default)]
 pub struct IndexPhase {
@@ -195,7 +211,9 @@ pub fn index_needs_update(prev: Option<&IndexFile>, store: &KnowledgeStore, rebu
 
 /// D9 and D11 over `store`, whose `cube.index.bin` is current (`idx` is its concept index and
 /// `supp` its records). Writes `cube.bin` under `cube.bin.lock` and appends the digest to
-/// `cube.dreams.jsonl`. Returns the digest object.
+/// `cube.dreams.jsonl`. Returns the digest object. `applies` changes only the report (the
+/// digest's wording and `corrections.enabled`), never the work or the files.
+#[allow(clippy::too_many_arguments)]
 pub fn dream(
     home: &Path,
     store: &KnowledgeStore,
@@ -204,6 +222,7 @@ pub fn dream(
     embedder: &dyn Embedder,
     index_phase: &IndexPhase,
     started: Instant,
+    applies: Applies<'_>,
 ) -> Result<Value, DreamError> {
     let load_avg = loadavg();
     let cube_path = home.join(CUBE_FILE);
@@ -274,7 +293,8 @@ pub fn dream(
     let found_confirmed = cont.iter().filter(|r| r.status == Status::Confirmed).count();
     let secs = started.elapsed().as_secs_f64();
     let records: Vec<Value> = all.iter().map(|r| record_json(store, r)).collect();
-    let lines = digest_lines(store, dreams, secs, new_since, idx, index_phase, &all, confirmed, suspect, found_confirmed);
+    let lines =
+        digest_lines(store, dreams, secs, new_since, idx, index_phase, &all, confirmed, suspect, found_confirmed, applies);
     let digest = json!({
         "dream": dreams,
         "seconds": secs,
@@ -298,6 +318,7 @@ pub fn dream(
             "unchecked": index_phase.unchecked,
         },
         "corrections": {
+            "enabled": matches!(applies, Applies::Yes),
             "confirmed": confirmed,
             "suspect": suspect,
             "online": supp.iter().filter(live).count(),
@@ -385,6 +406,7 @@ fn digest_lines(
     confirmed: usize,
     suspect: usize,
     found_confirmed: usize,
+    applies: Applies<'_>,
 ) -> Vec<String> {
     let mut lines = vec![];
     let sources = store.sources().len();
@@ -405,16 +427,29 @@ fn digest_lines(
         _ => format!("Concept index: up to date ({} concepts; every passage checked for corrections).", idx.concepts.len()),
     };
     lines.push(index_line);
+    let off = match applies {
+        Applies::Yes => None,
+        Applies::No { config } => Some(config),
+    };
+    let found_now = if found_confirmed > 0 { format!(" ({found_confirmed} found by this dream)") } else { String::new() };
     if confirmed == 0 {
-        lines.push("Corrections: no newer passage updates an older one.".to_string());
+        lines.push(match off {
+            None => "Corrections: no newer passage updates an older one.".to_string(),
+            Some(_) => "SAGE noticed no place where newer information may update older information.".to_string(),
+        });
     } else {
-        lines.push(format!(
-            "Corrections: {confirmed} newer passage{} {} an older one{}; search ranks {} above the passage it updates and marks the older one.",
-            if confirmed == 1 { "" } else { "s" },
-            if confirmed == 1 { "updates" } else { "each update" },
-            if found_confirmed > 0 { format!(" ({found_confirmed} found by this dream)") } else { String::new() },
-            if confirmed == 1 { "it" } else { "each" },
-        ));
+        lines.push(match off {
+            None => format!(
+                "Corrections: {confirmed} newer passage{} {} an older one{found_now}; search ranks {} above the passage it updates and marks the older one.",
+                if confirmed == 1 { "" } else { "s" },
+                if confirmed == 1 { "updates" } else { "each update" },
+                if confirmed == 1 { "it" } else { "each" },
+            ),
+            Some(_) => format!(
+                "SAGE noticed {confirmed} place{} where newer information may update older information{found_now}:",
+                if confirmed == 1 { "" } else { "s" },
+            ),
+        });
         let mut conf: Vec<&&Record> = all.iter().filter(|r| r.status == Status::Confirmed).collect();
         conf.sort_by_key(|r| std::cmp::Reverse((r.new_learned_at, r.new, r.old)));
         let title = |id: u64| store.chunk(id).and_then(|c| store.source_title(&c.source)).unwrap_or("?").to_string();
@@ -422,9 +457,11 @@ fn digest_lines(
         let sentence = |id: u64, (a, n): (u32, u32)| -> String {
             store.chunk(id).and_then(|c| c.text.get(a as usize..(a + n) as usize)).unwrap_or("").to_string()
         };
+        // Off: a candidate "may update" the older passage, which said ("earlier: …") rather than "was".
+        let (verb, was) = if off.is_some() { ("may update", "earlier:") } else { ("updates", "was") };
         for r in conf.iter().take(10) {
             lines.push(format!(
-                "  - {} (learned {}) updates {}: {} (was {})",
+                "  - {} (learned {}) {verb} {}: {} ({was} {})",
                 title(r.new),
                 learned(r.new),
                 title(r.old),
@@ -441,6 +478,17 @@ fn digest_lines(
             "{suspect} possible conflict{} without a correction cue (\"now\", \"changed to\", …) {} not used: two values that may both be true.",
             if suspect == 1 { "" } else { "s" },
             if suspect == 1 { "is" } else { "are" },
+        ));
+    }
+    if let Some(config) = off {
+        lines.push(format!(
+            "Corrections are off (experimental): {} search until you set [memory] corrections = true in {}.",
+            match confirmed {
+                0 => "what a dream notices doesn't affect",
+                1 => "this candidate doesn't affect",
+                _ => "these candidates don't affect",
+            },
+            config.display()
         ));
     }
     lines

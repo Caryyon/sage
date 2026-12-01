@@ -1,5 +1,7 @@
-//! Corrections in the application layer (`[memory] corrections`, default on; see
+//! Corrections in the application layer (`[memory] corrections`: experimental, default off; see
 //! `crate::corrections`).
+//!
+//! With corrections on:
 //!
 //! - `learn`, `remember` and `forget` keep `cube.index.bin` up to date inside the same write
 //!   (under the store's write lock, after `knowledge.bin` is saved). A failure there never fails
@@ -7,9 +9,15 @@
 //! - `search` (and so `ask`, chat, MCP `search` and `recall`) applies the records: a newer passage
 //!   that corrects a returned older one moves directly above it, and the older one carries
 //!   `superseded_by`. Read-only commands never build or write the index.
-//! - `sage dream` ([`Sage::dream`]) brings the index up to date when it is missing or behind
-//!   (a store from before v0.8), then runs the store-wide supersession pass.
-//! - `status` says whether corrections are active and how many supersessions are recorded.
+//!
+//! With corrections off (the default), `learn`, `remember` and `forget` do no corrections work
+//! at all and `search` applies nothing: v0.7's plain path.
+//!
+//! Either way, `sage dream` ([`Sage::dream`]) brings the index up to date when it is missing or
+//! behind (a store from before v0.8, or learned with corrections off), then runs the store-wide
+//! supersession pass; with corrections off it reports what it found as candidates, which search
+//! uses only once corrections are on. `status` says whether corrections are on and, when they
+//! are, how many supersessions are recorded.
 
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -55,7 +63,7 @@ pub struct CorrectionsStatus {
 }
 
 impl Sage {
-    /// `[memory] corrections` (default on).
+    /// `[memory] corrections` (default off: the feature is experimental, opt-in).
     pub fn corrections_enabled(&self) -> bool {
         self.config.memory.corrections
     }
@@ -189,14 +197,17 @@ impl Sage {
     /// `sage dream`: offline consolidation (`crate::corrections::dream`). Brings the concept index
     /// up to date when it is missing, behind the store or has unchecked passages (under the
     /// store's write lock, never writing `knowledge.bin`), then runs the store-wide supersession
-    /// pass and writes `cube.bin` and the digest. Deterministic and idempotent. With
-    /// `[memory] corrections = false`, or nothing learned, there is nothing to do.
+    /// pass and writes `cube.bin` and the digest. Deterministic and idempotent. With nothing
+    /// learned there is nothing to do.
+    ///
+    /// It does the same work and writes the same files whether `[memory] corrections` is on or
+    /// off. Off (the default), the digest reports what it found as candidates and says that search
+    /// doesn't use them until corrections are on (`corrections.enabled` is `false` in the JSON);
+    /// search itself is unchanged.
     pub fn dream(&mut self) -> Result<Value, AppError> {
         let started = Instant::now();
-        if !self.corrections_enabled() {
-            return Ok(json!({"dream": null, "corrections": {"enabled": false},
-                             "digest": ["Corrections are off ([memory] corrections = false in config.toml): nothing to dream about."]}));
-        }
+        let config = self.home.join("config.toml");
+        let applies = if self.corrections_enabled() { dream::Applies::Yes } else { dream::Applies::No { config: &config } };
         let empty = |n: usize| {
             json!({"dream": null, "store": {"chunks": 0, "sources": n}, "digest": ["Nothing learned yet: nothing to dream about."]})
         };
@@ -241,7 +252,7 @@ impl Sage {
         let supp: Vec<Record> = idx_file.map(|f| f.supp).unwrap_or_default();
         let idx = if phase.updated { ConceptIndex::build(store) } else { rebuilt };
         let embedder = self.embedder(store.embedder_id())?;
-        dream::dream(&self.home, store, &idx, &supp, embedder.as_ref(), &phase, started).map_err(|e| match e {
+        dream::dream(&self.home, store, &idx, &supp, embedder.as_ref(), &phase, started, applies).map_err(|e| match e {
             dream::DreamError::Embed(m) => embedder_error(store.embedder_id(), crate::embed::EmbedError::Failed(m)),
             other => AppError::InvalidInput(other.to_string()),
         })

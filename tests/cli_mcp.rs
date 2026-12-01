@@ -799,6 +799,11 @@ fn stdin_closed_with_requests_queued_still_answers_them() {
 #[test]
 fn search_and_recall_carry_superseded_by_for_a_corrected_passage() {
     let sb = Sandbox::learned("");
+    // Corrections are experimental and off by default: turn them on for the correction's learn.
+    let config = sb.path("config.toml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("\n[memory]\ncorrections = true\n");
+    std::fs::write(&config, text).unwrap();
     // learned_at has a resolution of one second: the correction must come in a later one.
     std::thread::sleep(Duration::from_millis(1100));
     let update = sb.write(
