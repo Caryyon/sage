@@ -100,7 +100,13 @@ pub enum CubeFileError {
 
 impl fmt::Display for CubeFileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let hint = "it holds derived state only: delete it to start over (`sage dream` and `learn --cube` rebuild it)";
+        // `learn --cube` exists only in the research build; the product's `sage dream` rebuilds
+        // either file without it being deleted first.
+        let hint = if cfg!(feature = "cube") {
+            "it holds derived state only: delete it to start over (`sage dream` and `learn --cube` rebuild it)"
+        } else {
+            "it holds derived state only: `sage dream` rebuilds it"
+        };
         match self {
             CubeFileError::Io { path, action, error } => write!(f, "could not {action} {}: {error}", path.display()),
             CubeFileError::NotACubeFile { path, reason } => {

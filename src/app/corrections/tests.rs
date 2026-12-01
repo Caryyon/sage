@@ -263,10 +263,15 @@ fn a_damaged_index_never_breaks_search_and_the_dream_rebuilds_it() {
     let warned: Vec<String> = n2.lock().unwrap().clone();
     assert_eq!(warned.len(), 1, "one notice, not one per search: {warned:?}");
     assert!(warned[0].contains("search runs without corrections"), "{warned:?}");
+    if !cfg!(feature = "cube") {
+        // The product has no `learn --cube`: the hint names what it does have.
+        assert!(!warned[0].contains("--cube") && warned[0].contains("`sage dream` rebuilds it"), "{warned:?}");
+    }
     assert!(s2.status().corrections.problem.is_some());
     drop(notices);
     let d = s.dream().unwrap();
     assert_eq!(d["index"]["updated"], true, "{d:#}");
+    assert_eq!(d["index"]["reason"], "unreadable", "a damaged file is not reported as missing: {d:#}");
     assert_eq!(d["corrections"]["confirmed"], 1);
     let v: Value = serde_json::to_value(s.status()).unwrap();
     assert_eq!(v["corrections"]["supersessions"], 1);

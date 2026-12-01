@@ -121,7 +121,7 @@ impl Sage {
         }
         if let Some(e) = problem {
             if !self.warned_corrections.swap(true, Ordering::Relaxed) {
-                self.notice(&format!("warning: {e}; search runs without corrections until then"));
+                self.notice(&format!("warning: {e}; search runs without corrections from that file until then"));
             }
         }
         out
@@ -210,6 +210,8 @@ impl Sage {
             let prev = update::previous_index(&self.home, store).map_err(|e| AppError::InvalidInput(e.to_string()))?;
             let rebuilt = ConceptIndex::build(store);
             let (reason, equal) = dream::index_needs_update(prev.as_ref(), store, &rebuilt);
+            // `previous_index` reads a damaged or foreign file as no file: say which it was.
+            let reason = if prev.is_none() && self.home.join(INDEX_FILE).exists() { Some("unreadable") } else { reason };
             (reason, equal, rebuilt)
         };
         let mut phase = IndexPhase { equal, ..IndexPhase::default() };
