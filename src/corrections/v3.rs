@@ -1440,6 +1440,7 @@ fn test_pairs(
 /// pair per (new sentence, older source, status), and make one record per chunk pair (its
 /// `Confirmed` slots, or else its `Suspect` ones), sorted by (new, old). Then the statement vectors
 /// of the `Confirmed` records.
+#[allow(clippy::too_many_arguments)]
 fn finish(
     store: &KnowledgeStore,
     idx: &ConceptIndex,
