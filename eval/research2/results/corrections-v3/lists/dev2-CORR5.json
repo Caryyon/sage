@@ -1,0 +1,1048 @@
+{
+  "application": "static",
+  "detector_in_use": 2,
+  "enabled": true,
+  "files": {
+    "cube.bin": {
+      "bytes": null,
+      "detector": null,
+      "extra": {
+        "dreams": null,
+        "statement_vectors": null
+      },
+      "params_hash": null
+    },
+    "cube.index.bin": {
+      "bytes": 16001,
+      "detector": 2,
+      "extra": {
+        "statement_vectors": 0,
+        "unchecked": 0,
+        "wseq": []
+      },
+      "params_hash": "f19d411e95325ef6"
+    }
+  },
+  "records": [
+    {
+      "concept": null,
+      "cosine": 0.7556935548782349,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 86,
+        "learned_at": 1796135753,
+        "sentence": "Both squads are coached by Samir, with help from parents who have done the safeguarding course.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrc-training-schedule.md",
+        "span": [
+          194,
+          95
+        ],
+        "title": "Wrenfield Rowing Club: training schedule, winter 2026 to 2027"
+      },
+      "old": {
+        "chunk_id": 76,
+        "learned_at": 1796135752,
+        "sentence": "New adult members start with a six-week Learn to Row course (£95).",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrc-membership-fees.md",
+        "span": [
+          0,
+          67
+        ],
+        "title": "Wrenfield Rowing Club: membership 2026 to 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7560852766036987,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 94,
+        "learned_at": 1796135753,
+        "sentence": "Pitch fees are £22 per Saturday and £15 for the farmers' market.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrenfield-market-guide-2026.md",
+        "span": [
+          0,
+          66
+        ],
+        "title": "Wrenfield markets: guide for stallholders (2026)"
+      },
+      "old": {
+        "chunk_id": 14,
+        "learned_at": 1796135752,
+        "sentence": "A garden waste permit costs £45 a year and covers one brown bin, collected fortnightly from March to November.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/council-bins-and-recycling.md",
+        "span": [
+          0,
+          111
+        ],
+        "title": "Wrenfield Town Council: bins and recycling 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7557231187820435,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 97,
+        "learned_at": 1796135753,
+        "sentence": "The ride is on Sunday 6 June 2027.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrenfield-ride-2027.md",
+        "span": [
+          0,
+          34
+        ],
+        "title": "The Wrenfield Ride 2027: rider information"
+      },
+      "old": {
+        "chunk_id": 4,
+        "learned_at": 1796135752,
+        "sentence": "Timetable valid from 4 January 2027.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/bus-route-7.md",
+        "span": [
+          29,
+          36
+        ],
+        "title": "Route 7: Wrenfield to Hensby via Sedgley Park"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "date"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7710410356521606,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 99,
+        "learned_at": 1796135753,
+        "sentence": "Entry is £25, all of which goes to the Estuary Lifeboat appeal.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrenfield-ride-2027.md",
+        "span": [
+          0,
+          64
+        ],
+        "title": "The Wrenfield Ride 2027: rider information"
+      },
+      "old": {
+        "chunk_id": 17,
+        "learned_at": 1796135752,
+        "sentence": "- 17:00 Raft race (entries on the day, £5 a raft).",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/estuary-festival-programme.md",
+        "span": [
+          450,
+          51
+        ],
+        "title": "Wrenfield Estuary Festival: programme for Saturday 10 July 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7684938907623291,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 99,
+        "learned_at": 1796135753,
+        "sentence": "Entry is £25, all of which goes to the Estuary Lifeboat appeal.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrenfield-ride-2027.md",
+        "span": [
+          0,
+          64
+        ],
+        "title": "The Wrenfield Ride 2027: rider information"
+      },
+      "old": {
+        "chunk_id": 83,
+        "learned_at": 1796135752,
+        "sentence": "The key deposit is £20, refunded when you leave.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrc-safety-rules.md",
+        "span": [
+          782,
+          49
+        ],
+        "title": "Wrenfield Rowing Club: river safety rules"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": "wrenfield",
+      "cosine": 0.7575613260269165,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 100,
+        "learned_at": 1796135753,
+        "sentence": "The ride is organised by the Wrenfield Round Table.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrenfield-ride-2027.md",
+        "span": [
+          0,
+          51
+        ],
+        "title": "The Wrenfield Ride 2027: rider information"
+      },
+      "old": {
+        "chunk_id": 58,
+        "learned_at": 1796135752,
+        "sentence": "The team will enter the Wrenfield Ride as a group again.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/pellucid-meeting-2027-01-14.md",
+        "span": [
+          595,
+          56
+        ],
+        "title": "Leadership meeting, 14 January 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8239887952804565,
+      "cue": "no longer",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 103,
+        "learned_at": 1796135761,
+        "sentence": "From 3 March, nightly backups of Lanternbook begin at 02:15 instead, so that they no longer overlap with the monthly invoice run.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/backup-window-change.md",
+        "span": [
+          43,
+          129
+        ],
+        "title": "Change notice: nightly backup window"
+      },
+      "old": {
+        "chunk_id": 48,
+        "learned_at": 1796135752,
+        "sentence": "A backup that has not finished by 04:00 raises a warning in the ops channel.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/lanternbook-ops-runbook.md",
+        "span": [
+          73,
+          76
+        ],
+        "title": "Lanternbook operations runbook"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "time"
+    },
+    {
+      "concept": "lanternbook",
+      "cosine": 0.7803601026535034,
+      "cue": "no longer",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 103,
+        "learned_at": 1796135761,
+        "sentence": "From 3 March, nightly backups of Lanternbook begin at 02:15 instead, so that they no longer overlap with the monthly invoice run.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/backup-window-change.md",
+        "span": [
+          43,
+          129
+        ],
+        "title": "Change notice: nightly backup window"
+      },
+      "old": {
+        "chunk_id": 57,
+        "learned_at": 1796135752,
+        "sentence": "For part of the morning of 3 February, customers could not reach the Lanternbook API or the mobile app.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/pellucid-incident-review.md",
+        "span": [
+          9,
+          103
+        ],
+        "title": "Incident review: API outage on 3 February 2027"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "date"
+    },
+    {
+      "concept": "api",
+      "cosine": 0.8185959458351135,
+      "cue": "now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 104,
+        "learned_at": 1796135763,
+        "sentence": "Lanternbook staging: the staging API now listens on port 9443.",
+        "source": "note:2f6df397bffb",
+        "span": [
+          0,
+          62
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "old": {
+        "chunk_id": 36,
+        "learned_at": 1796135752,
+        "sentence": "The production API listens on port 8443 behind the load balancer.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/lanternbook-api-guide.md",
+        "span": [
+          0,
+          65
+        ],
+        "title": "Lanternbook API: guide for customers' developers"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "port"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8728935718536377,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 109,
+        "learned_at": 1796135776,
+        "sentence": "- Sourdough loaf £4.60",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/flourish-price-list-2027.md",
+        "span": [
+          0,
+          23
+        ],
+        "title": "Flourish price list (from 1 March 2027)"
+      },
+      "old": {
+        "chunk_id": 31,
+        "learned_at": 1796135752,
+        "sentence": "- Cinnamon bun £2.90",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/flourish-price-list.md",
+        "span": [
+          0,
+          21
+        ],
+        "title": "Flourish price list (2026)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8379210233688354,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 110,
+        "learned_at": 1796135776,
+        "sentence": "- Cinnamon bun £2.90",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/flourish-price-list-2027.md",
+        "span": [
+          0,
+          21
+        ],
+        "title": "Flourish price list (from 1 March 2027)"
+      },
+      "old": {
+        "chunk_id": 31,
+        "learned_at": 1796135752,
+        "sentence": "- Almond croissant £3.20",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/flourish-price-list.md",
+        "span": [
+          22,
+          25
+        ],
+        "title": "Flourish price list (2026)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7950252890586853,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 111,
+        "learned_at": 1796135776,
+        "sentence": "- Flat white £3.30",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/flourish-price-list-2027.md",
+        "span": [
+          0,
+          19
+        ],
+        "title": "Flourish price list (from 1 March 2027)"
+      },
+      "old": {
+        "chunk_id": 31,
+        "learned_at": 1796135752,
+        "sentence": "- Cinnamon bun £2.90",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/flourish-price-list.md",
+        "span": [
+          0,
+          21
+        ],
+        "title": "Flourish price list (2026)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8932602405548096,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 111,
+        "learned_at": 1796135776,
+        "sentence": "- Flat white £3.30",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/flourish-price-list-2027.md",
+        "span": [
+          0,
+          19
+        ],
+        "title": "Flourish price list (from 1 March 2027)"
+      },
+      "old": {
+        "chunk_id": 32,
+        "learned_at": 1796135752,
+        "sentence": "- Pot of tea £2.50",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/flourish-price-list.md",
+        "span": [
+          20,
+          19
+        ],
+        "title": "Flourish price list (2026)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": "lanternbook",
+      "cosine": 0.753521203994751,
+      "cue": "has changed",
+      "cue_pos": "chunk",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 114,
+        "learned_at": 1796135783,
+        "sentence": "Today Lanternbook handles more than 40,000 bookings a month for clubs, halls, music schools and small theatres.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/lanternbook-five-years.md",
+        "span": [
+          304,
+          111
+        ],
+        "title": "Five years of Lanternbook"
+      },
+      "old": {
+        "chunk_id": 40,
+        "learned_at": 1796135752,
+        "sentence": "Lanternbook is Pellucid's booking system for clubs, venues and community halls.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/lanternbook-architecture.md",
+        "span": [
+          0,
+          79
+        ],
+        "title": "Lanternbook architecture overview"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    },
+    {
+      "concept": "redis",
+      "cosine": 0.8491121530532837,
+      "cue": "moved to",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 115,
+        "learned_at": 1796135786,
+        "sentence": "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.",
+        "source": "note:56da2df24a5b",
+        "span": [
+          0,
+          100
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "old": {
+        "chunk_id": 42,
+        "learned_at": 1796135752,
+        "sentence": "The worker pool reads jobs from Redis on port 6380.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/lanternbook-architecture.md",
+        "span": [
+          0,
+          51
+        ],
+        "title": "Lanternbook architecture overview"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "port"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8156120181083679,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 116,
+        "learned_at": 1796135788,
+        "sentence": "- Production version: 5.4.1, deployed on 9 March.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/lanternbook-status-2027-03.md",
+        "span": [
+          26,
+          49
+        ],
+        "title": "Lanternbook service status, 10 March 2027"
+      },
+      "old": {
+        "chunk_id": 43,
+        "learned_at": 1796135752,
+        "sentence": "The mobile app is released separately and is at version 2.8 on both iOS and Android.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/lanternbook-architecture.md",
+        "span": [
+          33,
+          84
+        ],
+        "title": "Lanternbook architecture overview"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "version"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8198555111885071,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 116,
+        "learned_at": 1796135788,
+        "sentence": "- Production version: 5.4.1, deployed on 9 March.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/lanternbook-status-2027-03.md",
+        "span": [
+          26,
+          49
+        ],
+        "title": "Lanternbook service status, 10 March 2027"
+      },
+      "old": {
+        "chunk_id": 57,
+        "learned_at": 1796135752,
+        "sentence": "For part of the morning of 3 February, customers could not reach the Lanternbook API or the mobile app.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/pellucid-incident-review.md",
+        "span": [
+          9,
+          103
+        ],
+        "title": "Incident review: API outage on 3 February 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "date"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8979946374893188,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 119,
+        "learned_at": 1796135796,
+        "sentence": "1. Roof.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/wrc-committee-minutes-2027-02.md",
+        "span": [
+          103,
+          8
+        ],
+        "title": "WRC committee minutes, 3 February 2027"
+      },
+      "old": {
+        "chunk_id": 72,
+        "learned_at": 1796135752,
+        "sentence": "2. Boathouse roof.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrc-committee-minutes-2026-11.md",
+        "span": [
+          294,
+          18
+        ],
+        "title": "WRC committee minutes, 18 November 2026"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "number"
+    },
+    {
+      "concept": "lanternbook",
+      "cosine": 0.7786325216293335,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 120,
+        "learned_at": 1796135798,
+        "sentence": "Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.",
+        "source": "note:42b0adcde1bc",
+        "span": [
+          0,
+          96
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "old": {
+        "chunk_id": 104,
+        "learned_at": 1796135763,
+        "sentence": "Lanternbook staging: the staging API now listens on port 9443.",
+        "source": "note:2f6df397bffb",
+        "span": [
+          0,
+          62
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "port"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7937487959861755,
+      "cue": "correction",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 123,
+        "learned_at": 1796135806,
+        "sentence": "Correction: the load balancer logs show that traffic was not back to normal until 06:56.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/incident-review-correction.md",
+        "span": [
+          26,
+          88
+        ],
+        "title": "Correction to the incident review of 3 February"
+      },
+      "old": {
+        "chunk_id": 57,
+        "learned_at": 1796135752,
+        "sentence": "- 06:51 Traffic back to normal.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/pellucid-incident-review.md",
+        "span": [
+          459,
+          31
+        ],
+        "title": "Incident review: API outage on 3 February 2027"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "time"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8060922026634216,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 124,
+        "learned_at": 1796135808,
+        "sentence": "From 1 March, customer support at Pellucid is led by Delphine Achebe.",
+        "source": "note:af8fe8b9e002",
+        "span": [
+          0,
+          69
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "old": {
+        "chunk_id": 68,
+        "learned_at": 1796135752,
+        "sentence": "Customer support is led by Rufus Penhallow and is open from 08:00 to 18:00 on weekdays.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/pellucid-team-handbook.md",
+        "span": [
+          0,
+          87
+        ],
+        "title": "Pellucid team handbook (extract)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    },
+    {
+      "concept": "kittiwake",
+      "cosine": 0.8087373375892639,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 126,
+        "learned_at": 1796135813,
+        "sentence": "At 12:00 the Mayor of Wrenfield, Councillor Dorothea Quince, will name Kittiwake.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/regatta-poster-2027.md",
+        "span": [
+          164,
+          81
+        ],
+        "title": "Wrenfield Spring Regatta 2027"
+      },
+      "old": {
+        "chunk_id": 77,
+        "learned_at": 1796135752,
+        "sentence": "After a vote at the Christmas social, she will be called Kittiwake.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrc-newsletter-january.md",
+        "span": [
+          631,
+          67
+        ],
+        "title": "Wrenfield Rowing Club: January newsletter"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7717783451080322,
+      "cue": "now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 130,
+        "learned_at": 1796135823,
+        "sentence": "Estuary Singers: after the open evening the choir now has 44 singers.",
+        "source": "note:509aa7cb6d1d",
+        "span": [
+          0,
+          69
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "old": {
+        "chunk_id": 23,
+        "learned_at": 1796135752,
+        "sentence": "We are a choir of 38 singers, and subs are £60 a term, which pays for the hall, the music and our accompanist.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/estuary-singers-welcome.md",
+        "span": [
+          0,
+          111
+        ],
+        "title": "Welcome to the Estuary Singers"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "number"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7535051703453064,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 133,
+        "learned_at": 1796135828,
+        "sentence": "Pitch fees are £24 per Saturday and £15 for the farmers' market.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/wrenfield-market-guide-2027.md",
+        "span": [
+          0,
+          66
+        ],
+        "title": "Wrenfield markets: guide for stallholders (2027)"
+      },
+      "old": {
+        "chunk_id": 14,
+        "learned_at": 1796135752,
+        "sentence": "A garden waste permit costs £45 a year and covers one brown bin, collected fortnightly from March to November.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/council-bins-and-recycling.md",
+        "span": [
+          0,
+          111
+        ],
+        "title": "Wrenfield Town Council: bins and recycling 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7504359483718872,
+      "cue": "now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 137,
+        "learned_at": 1796135833,
+        "sentence": "On weekdays the buses now run every 20 minutes from 07:00 to 19:00, timed to fit visiting hours and outpatient clinics.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/route-9-launch.md",
+        "span": [
+          103,
+          119
+        ],
+        "title": "New route 9: Market Cross to Sedgley Park Hospital"
+      },
+      "old": {
+        "chunk_id": 6,
+        "learned_at": 1796135752,
+        "sentence": "As on weekdays, except that the first bus leaves at 07:40.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/bus-route-7.md",
+        "span": [
+          0,
+          58
+        ],
+        "title": "Route 7: Wrenfield to Hensby via Sedgley Park"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "time"
+    },
+    {
+      "concept": null,
+      "cosine": 0.9549502730369568,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 139,
+        "learned_at": 1796135838,
+        "sentence": "The garden waste permit has gone up to £52 for 2027, the first rise in four years.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/garden-waste-2027.md",
+        "span": [
+          0,
+          83
+        ],
+        "title": "Wrenfield Town Council: garden waste permits for 2027"
+      },
+      "old": {
+        "chunk_id": 14,
+        "learned_at": 1796135752,
+        "sentence": "A garden waste permit costs £45 a year and covers one brown bin, collected fortnightly from March to November.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/council-bins-and-recycling.md",
+        "span": [
+          0,
+          111
+        ],
+        "title": "Wrenfield Town Council: bins and recycling 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7674394845962524,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 139,
+        "learned_at": 1796135838,
+        "sentence": "The garden waste permit has gone up to £52 for 2027, the first rise in four years.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/garden-waste-2027.md",
+        "span": [
+          0,
+          83
+        ],
+        "title": "Wrenfield Town Council: garden waste permits for 2027"
+      },
+      "old": {
+        "chunk_id": 16,
+        "learned_at": 1796135752,
+        "sentence": "We collect up to three bulky items for £30.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/council-bins-and-recycling.md",
+        "span": [
+          0,
+          44
+        ],
+        "title": "Wrenfield Town Council: bins and recycling 2027"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7507132291793823,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 139,
+        "learned_at": 1796135838,
+        "sentence": "The garden waste permit has gone up to £52 for 2027, the first rise in four years.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/garden-waste-2027.md",
+        "span": [
+          0,
+          83
+        ],
+        "title": "Wrenfield Town Council: garden waste permits for 2027"
+      },
+      "old": {
+        "chunk_id": 133,
+        "learned_at": 1796135828,
+        "sentence": "Pitch fees are £24 per Saturday and £15 for the farmers' market.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/wrenfield-market-guide-2027.md",
+        "span": [
+          0,
+          66
+        ],
+        "title": "Wrenfield markets: guide for stallholders (2027)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "money"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7681782245635986,
+      "cue": "now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 142,
+        "learned_at": 1796135846,
+        "sentence": "Registration on the day now closes at 07:40, so that the marshals can get out onto the course in time.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/wrenfield-ride-final-email.md",
+        "span": [
+          58,
+          102
+        ],
+        "title": "Wrenfield Ride: final email to riders"
+      },
+      "old": {
+        "chunk_id": 97,
+        "learned_at": 1796135753,
+        "sentence": "The ride starts at 08:00 from Market Cross.",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/wrenfield-ride-2027.md",
+        "span": [
+          35,
+          43
+        ],
+        "title": "The Wrenfield Ride 2027: rider information"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "time"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8327577114105225,
+      "cue": "rescheduled",
+      "cue_pos": "chunk",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 143,
+        "learned_at": 1796135848,
+        "sentence": "Dear parents and carers,",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/later/school-trip-update.md",
+        "span": [
+          0,
+          24
+        ],
+        "title": "Wrenfield Academy: Year 8 science trip update"
+      },
+      "old": {
+        "chunk_id": 71,
+        "learned_at": 1796135752,
+        "sentence": "Mr Abernethy, Head of Science",
+        "source": "/tmp/sage-r4c-eval2-qg3qz29u/corpus/docs/school-trip-letter.md",
+        "span": [
+          486,
+          29
+        ],
+        "title": "Wrenfield Academy: Year 8 science trip"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    }
+  ]
+}
