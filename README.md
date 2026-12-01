@@ -329,7 +329,9 @@ and, for the combination with the fixes,
   mark shows on the older passage even when that passage also holds other facts that are still
   right.
 - **Misses.** Some real changes are not recorded:
-  - a newer edition of a document that doesn't say anything changed (no cue);
+  - a newer edition of a document that doesn't say anything changed (no cue). Search itself
+    returns the newer edition's passage instead of a near-duplicate older one, but an older
+    passage that differs more isn't marked;
   - a sentence that differs from the older one in two values at once;
   - an unqualified correction of a qualified statement ("The API now listens on 9443" doesn't
     update "The staging API listens on 8443": precision comes first);
