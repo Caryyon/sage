@@ -74,6 +74,9 @@ pub fn params_hash(gate: &GateParams, detector: Detector) -> u64 {
     if detector == Detector::V3 {
         return text::fnv64(v3_string(&a5).as_bytes());
     }
+    if detector == Detector::V4 {
+        return text::fnv64(v4_string(&v3_string(&a5)).as_bytes());
+    }
     text::fnv64(a5.as_bytes())
 }
 
@@ -174,6 +177,25 @@ pub fn v3_string(a5: &str) -> String {
     )
 }
 
+/// The A8 string (detector v4, design §22; spelled out in the readings note §22.10): the v3 string
+/// built with `detector=4`, followed by A8's two changes: (d) on windows that only V1 values
+/// partition, and (q)'s classes, lists and comparison.
+pub fn v4_string(v3: &str) -> String {
+    let list = |l: &[(&str, &str)]| l.iter().map(|(e, n)| if e == n { e.to_string() } else { format!("{e}>{n}") }).collect::<Vec<_>>().join("|");
+    format!(
+        "{v3};a8;attribute=shared_window_plus_term;window_plus=v1_values_partition,names_do_not;select_first=shared_plus;\
+         g_windows=a6;q=after_h;q_tokens=outside_v1_values_and_located_names;q_entries=longest_first;\
+         q_differ=not_subset|empty_vs_nonempty;q_env={};q_cond={};q_edition={};q_audience={}|under-N|over-N;q_under_over=read_over_v1_values;q_leg={};\
+         q_day=h_sets;q_names=located_outside_values_and_cues,not_in_other_sentence,not_own_values,same_head_stem_last_word,\
+         neither_contains_other;suspect=a-h,q,j",
+        list(&v3::Q_ENV),
+        list(&v3::Q_COND),
+        list(&v3::Q_EDITION),
+        list(&v3::Q_AUDIENCE),
+        list(&v3::Q_LEG),
+    )
+}
+
 /// The hash the product records: detector v2 (CORR5) with the registered gate.
 pub fn product_params_hash() -> u64 {
     params_hash(&REGISTERED_GATE, Detector::V2)
@@ -187,8 +209,16 @@ pub fn v3_string_for_registered() -> String {
     v3_string(&a5_string(&p, &g, Detector::V3))
 }
 
+/// The full v4 string of the registered gate (the readings note §22.10 quotes it).
+#[cfg(test)]
+pub fn v4_string_for_registered() -> String {
+    let g = REGISTERED_GATE;
+    let p = a3_string(&g);
+    v4_string(&v3_string(&a5_string(&p, &g, Detector::V4)))
+}
+
 /// The hash a store's corrections files record with `detector` (v2: CORR5's frozen hash; v3:
-/// A6's, pinned by a test and named in the readings note §21.13).
+/// A6's, pinned by a test and named in the readings note §21.13; v4: A8's, §22.10).
 pub fn detector_params_hash(detector: Detector) -> u64 {
     params_hash(&REGISTERED_GATE, detector)
 }

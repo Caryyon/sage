@@ -86,22 +86,26 @@ pub const STEM_MIN_CHARS: usize = 3;
 
 /// Which corrections detector runs: v1 is A3's (§18.3, A4), v2 is A5's (§20.3, `--cube-corr a5`;
 /// v0.8's CORR5), v3 is A6's (§21, CORR6: [`super::v3`], selected in the product by
-/// `[memory] corrections_detector = "v3"`; the research build never runs it).
+/// `[memory] corrections_detector = "v3"`), v4 is A8's (§22, CORR8: detector v3 with (d) on
+/// windows that names don't partition and the qualifier test (q); `corrections_detector = "v4"`).
+/// The research build never runs v3 or v4.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Detector {
     #[default]
     V1,
     V2,
     V3,
+    V4,
 }
 
 impl Detector {
-    /// The version a record and a cube file carry (1, 2 or 3).
+    /// The version a record and a cube file carry (1, 2, 3 or 4).
     pub fn version(self) -> u32 {
         match self {
             Detector::V1 => 1,
             Detector::V2 => 2,
             Detector::V3 => 3,
+            Detector::V4 => 4,
         }
     }
     pub fn from_version(v: u32) -> Option<Detector> {
@@ -109,16 +113,23 @@ impl Detector {
             1 => Some(Detector::V1),
             2 => Some(Detector::V2),
             3 => Some(Detector::V3),
+            4 => Some(Detector::V4),
             _ => None,
         }
     }
-    /// The `--cube-corr` value: `a3` (v1) or `a5` (v2); `a6` names detector v3.
+    /// The `--cube-corr` value: `a3` (v1) or `a5` (v2); `a6` names detector v3, `a8` detector v4.
     pub fn as_str(self) -> &'static str {
         match self {
             Detector::V1 => "a3",
             Detector::V2 => "a5",
             Detector::V3 => "a6",
+            Detector::V4 => "a8",
         }
+    }
+    /// Detectors v3 and v4: records with slots, the write sequence, `SVEC` and format 3
+    /// ([`super::v3`]).
+    pub fn is_slotted(self) -> bool {
+        matches!(self, Detector::V3 | Detector::V4)
     }
 }
 
@@ -313,9 +324,9 @@ struct RecordV1 {
 
 /// The cube-file format version that holds `records` written by `writer`: 1 (A3's layout) when
 /// the writer is detector v1 and every record is a detector-1 record; 3 (A6's) when the writer is
-/// detector v3 or a record is a detector-3 record; else 2 (v0.8's).
+/// detector v3 or v4, or a record is a detector-3 or detector-4 record; else 2 (v0.8's).
 pub fn records_file_version(writer: Detector, records: &[Record]) -> u32 {
-    if writer == Detector::V3 || records.iter().any(|r| r.detector == 3) {
+    if writer.is_slotted() || records.iter().any(|r| r.detector >= 3) {
         format::FORMAT_VERSION
     } else if writer == Detector::V1 && records.iter().all(|r| r.detector == 1) {
         format::FORMAT_V1

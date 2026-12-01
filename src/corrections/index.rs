@@ -151,8 +151,9 @@ pub fn write_index_covering(
     format::save_atomic(&home.join(INDEX_FILE), &bytes)
 }
 
-/// Write `cube.index.bin` for detector v3 (format 3): the concept index, what is covered, the
-/// records, the writer's detector, the write sequence and the statement vectors.
+/// Write `cube.index.bin` for detector v3 or v4 (format 3): the concept index, what is covered,
+/// the records, the writer's detector, the write sequence and the statement vectors.
+#[allow(clippy::too_many_arguments)]
 pub fn write_index_v3(
     home: &Path,
     store: &KnowledgeStore,
@@ -161,13 +162,15 @@ pub fn write_index_v3(
     mut covered: Vec<u64>,
     wseq: &[(u64, u64)],
     svec: &SentVecs,
+    detector: Detector,
 ) -> Result<u64, CubeFileError> {
+    debug_assert!(detector.is_slotted());
     covered.sort_unstable();
     covered.dedup();
     let header = IndexHeader {
         binding: Binding::of(store),
         extractor_version: EXTRACTOR_VERSION,
-        params_hash: super::params::params_hash(&super::params::REGISTERED_GATE, Detector::V3),
+        params_hash: super::params::params_hash(&super::params::REGISTERED_GATE, detector),
         n_live: store.len() as u64,
     };
     let version = format::FORMAT_VERSION;
@@ -175,7 +178,7 @@ pub fn write_index_v3(
         (CIDX, format::enc(idx)),
         (COVR, format::enc(&covered)),
         (SUPP, correct::encode_records(supp, version)),
-        (CDET, format::enc(&Detector::V3.version())),
+        (CDET, format::enc(&detector.version())),
         (WSEQ, format::enc(&wseq.to_vec())),
         (SVEC, format::enc(svec)),
     ];

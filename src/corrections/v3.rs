@@ -23,6 +23,11 @@
 //! "Newer" is a later **write** (§21.3, [`write_keys`]), and the online check's candidates come
 //! from the concept route and the stored vectors (§21.4): nothing is embedded as a query.
 //! Detector v2 ([`super::correct`]) is unchanged and stays the default (CORR5).
+//!
+//! **Detector v4** (CORR8, amendment A8, design §22) is this module with two changes, selected by
+//! passing [`Detector::V4`]: (d) reads windows W⁺ that only V1 values partition (name values
+//! don't, §22.2), and the qualifier test (q) runs after (h) (§22.3). Everything else, (b), (g),
+//! the stored windows and the application included, is detector v3's.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
@@ -34,8 +39,8 @@ use serde::{Deserialize, Serialize};
 
 use super::concepts::{ConceptIndex, Kind, HEADER};
 use super::correct::{
-    self, blank_cues, concept_rows, header_subject, light_stem, month, sentence_values_v2, weekday, CuePos, Origin, Record, Slot,
-    Status, VType, Value, CUES, DREAM_COS, ID_KEYWORDS, SENT_BATCH, SENT_TOKENS, TAU,
+    self, blank_cues, concept_rows, header_subject, light_stem, month, sentence_values_v2, weekday, CuePos, Detector, Origin, Record,
+    Slot, Status, VType, Value, CUES, DREAM_COS, ID_KEYWORDS, SENT_BATCH, SENT_TOKENS, TAU,
 };
 use super::text::{collapse_ws, contains_word, cut_tokens, sentences_with_offsets, term_set, terms, token_spans};
 use crate::embed::{EmbedError, Embedder};
@@ -152,6 +157,142 @@ pub const THIS_ONLY_WORDS: [&str; 7] = ["week", "weekend", "month", "morning", "
 pub const VETO_PAST: [&str; 6] = ["used to", "originally", "back in", "at launch", "in the past", "years ago"];
 /// A sentence that says more than one thing (§21.5, single-statement).
 pub const SEPARATORS: [&str; 7] = [";", " and ", " but ", " while ", " whereas ", ", which", ", so "];
+
+// ── Detector v4's qualifier classes (§22.3; closed lists, entry → normal form) ─────────────────
+
+/// `env`: deployment environments.
+pub const Q_ENV: [(&str, &str); 12] = [
+    ("production", "production"),
+    ("prod", "production"),
+    ("staging", "staging"),
+    ("preprod", "preprod"),
+    ("pre-production", "preprod"),
+    ("development", "dev"),
+    ("dev", "dev"),
+    ("test", "test"),
+    ("testing", "test"),
+    ("qa", "qa"),
+    ("uat", "uat"),
+    ("sandbox", "sandbox"),
+];
+/// `cond`: conditions.
+pub const Q_COND: [(&str, &str); 11] = [
+    ("if", "if"),
+    ("unless", "unless"),
+    ("holiday", "holiday"),
+    ("holidays", "holiday"),
+    ("term time", "term-time"),
+    ("term-time", "term-time"),
+    ("half term", "half-term"),
+    ("half-term", "half-term"),
+    ("off peak", "off-peak"),
+    ("off-peak", "off-peak"),
+    ("peak", "peak"),
+];
+/// `edition`: seasonal editions and periods.
+pub const Q_EDITION: [(&str, &str); 4] = [("spring", "spring"), ("summer", "summer"), ("autumn", "autumn"), ("winter", "winter")];
+/// `audience`: whom a statement is for (besides the tokens `under-N(s)` and `over-N(s)`, read as
+/// `under-N` and `over-N`).
+pub const Q_AUDIENCE: [(&str, &str); 14] = [
+    ("adult", "adult"),
+    ("adults", "adult"),
+    ("junior", "junior"),
+    ("juniors", "junior"),
+    ("child", "child"),
+    ("children", "child"),
+    ("kid", "child"),
+    ("kids", "child"),
+    ("senior", "senior"),
+    ("seniors", "senior"),
+    ("student", "student"),
+    ("students", "student"),
+    ("concession", "concession"),
+    ("concessions", "concession"),
+];
+/// `leg`: journey legs and directions.
+pub const Q_LEG: [(&str, &str); 8] = [
+    ("outward", "outward"),
+    ("return", "return"),
+    ("inbound", "inbound"),
+    ("outbound", "outbound"),
+    ("northbound", "northbound"),
+    ("southbound", "southbound"),
+    ("eastbound", "eastbound"),
+    ("westbound", "westbound"),
+];
+/// The lexical classes, in the order (q) tests them; then `day` and `names`.
+pub const Q_CLASSES: [&str; 5] = ["env", "cond", "edition", "audience", "leg"];
+
+fn q_lists() -> [&'static [(&'static str, &'static str)]; 5] {
+    [&Q_ENV, &Q_COND, &Q_EDITION, &Q_AUDIENCE, &Q_LEG]
+}
+
+/// `under-N`, `under-Ns`, `over-N`, `over-Ns` (N digits) → `under-N` / `over-N`.
+fn under_over(t: &str) -> Option<String> {
+    for p in ["under-", "over-"] {
+        if let Some(rest) = t.strip_prefix(p) {
+            let d = rest.strip_suffix('s').unwrap_or(rest);
+            if !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()) {
+                return Some(format!("{p}{d}"));
+            }
+        }
+    }
+    None
+}
+
+/// Q_k(x) of the lexical classes for a sentence's lower-cased word tokens; tokens for which
+/// `skip` holds (V1 values and located names) are not scanned. A two-word entry is tried first at
+/// each position and needs both tokens. A token `under-N(s)` / `over-N(s)` is read even though V1
+/// reads its N as a value (readings note §22.10, reading 3): otherwise the entry could never match.
+fn qualifier_sets(low: &[String], skip: impl Fn(usize) -> bool) -> [BTreeSet<String>; 5] {
+    let lists = q_lists();
+    let mut out: [BTreeSet<String>; 5] = Default::default();
+    let n = low.len();
+    let mut i = 0;
+    'tok: while i < n {
+        if let Some(x) = under_over(&low[i]) {
+            out[3].insert(x);
+            i += 1;
+            continue;
+        }
+        if skip(i) {
+            i += 1;
+            continue;
+        }
+        if i + 1 < n && !skip(i + 1) {
+            for (k, list) in lists.iter().enumerate() {
+                for (e, norm) in list.iter() {
+                    if let Some((a, b)) = e.split_once(' ') {
+                        if low[i] == a && low[i + 1] == b {
+                            out[k].insert(norm.to_string());
+                            i += 2;
+                            continue 'tok;
+                        }
+                    }
+                }
+            }
+        }
+        for (k, list) in lists.iter().enumerate() {
+            if let Some((_, norm)) = list.iter().find(|(e, _)| !e.contains(' ') && *e == low[i]) {
+                out[k].insert(norm.to_string());
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The head of a name: the light stem of its normalised form's last word.
+fn name_head(norm: &str) -> String {
+    light_stem(norm.rsplit(' ').next().unwrap_or(norm))
+}
+
+/// (q) `names`: two normalised names of one kind (the same head) that are distinct entities
+/// (neither contains the other, word-bounded): "willow room" and "cedar room", not
+/// "spring regatta" and "wrenfield spring regatta".
+pub fn distinct_names(a: &str, b: &str) -> bool {
+    name_head(a) == name_head(b) && !contains_word(a, b) && !contains_word(b, a)
+}
 
 /// The v3 cue list in its order: A2's 18, then the 24 of [`NEW_CUES`].
 pub fn v3_cues() -> impl Iterator<Item = &'static str> {
@@ -304,6 +445,10 @@ pub struct Sent {
     past_years: Vec<u32>,
     seps: bool,
     explicit_vals: Vec<(VType, String)>,
+    /// Detector v4 (§22.3): Q_k(x) of the lexical classes ([`Q_CLASSES`]), and the Name / Phrase
+    /// concepts located in the sentence outside V1 values and cue spans (`names`).
+    quals: [BTreeSet<String>; 5],
+    qual_names: Vec<u32>,
 }
 
 /// What the pair tests read of a chunk.
@@ -526,6 +671,7 @@ fn analyse_sentence(idx: &ConceptIndex, row: usize, si: usize, start: usize, s: 
     let mut name_spans_all: Vec<(usize, usize)> = vec![];
     let mut name_vals = vec![];
     let mut anchor_names = vec![];
+    let mut qual_names = vec![];
     for &c in &name_concepts {
         let norm = &idx.concept(c).norm;
         let words: Vec<&str> = norm.split(' ').collect();
@@ -538,6 +684,9 @@ fn analyse_sentence(idx: &ConceptIndex, row: usize, si: usize, start: usize, s: 
         let in_cue = |r: (usize, usize)| cues.iter().any(|&(a, b)| toks[r.0].0 >= a && toks[r.1].1 <= b);
         if found.is_empty() || outside.iter().any(|&r| !in_cue(r)) {
             anchor_names.push(c);
+        }
+        if outside.iter().any(|&r| !in_cue(r)) {
+            qual_names.push(c);
         }
     }
     if typed.is_empty() && name_vals.is_empty() {
@@ -628,6 +777,8 @@ fn analyse_sentence(idx: &ConceptIndex, row: usize, si: usize, start: usize, s: 
     };
     let mut keyed = BTreeMap::new();
     keyed_numbers(s, &mut keyed);
+    // Detector v4's qualifier classes: tokens outside V1 values and located names.
+    let quals = qualifier_sets(&low, |i| tok_in_value(i) || name_spans_all.iter().any(|&r| overlaps(r, (i, i))));
     Some(Sent {
         start,
         len: s.len(),
@@ -649,6 +800,8 @@ fn analyse_sentence(idx: &ConceptIndex, row: usize, si: usize, start: usize, s: 
         past_years,
         seps,
         explicit_vals,
+        quals,
+        qual_names,
     })
 }
 
@@ -698,6 +851,9 @@ pub enum Fail {
     F,
     G,
     H,
+    /// Detector v4's (q): the class whose qualifiers differ (`env`, `cond`, `edition`,
+    /// `audience`, `leg`, `day` or `names`).
+    Q(&'static str),
     Veto(&'static str),
 }
 
@@ -770,6 +926,26 @@ fn windows(x: &Sent, vals: &[PVal]) -> Vec<BTreeSet<String>> {
     w
 }
 
+/// W⁺(v) for every value token of `x` (detector v4, §22.2): as [`windows`], except that only V1
+/// values compete for a content word. A V1 value takes the words for which it is the nearest V1
+/// value; a name value the words no V1 value is nearer to.
+fn windows_plus(x: &Sent, vals: &[PVal]) -> Vec<BTreeSet<String>> {
+    let mut w = vec![BTreeSet::new(); vals.len()];
+    for i in 0..x.toks.len() {
+        if !x.content[i] {
+            continue;
+        }
+        let d: Vec<usize> = vals.iter().map(|v| dist(i, &v.ranges)).collect();
+        let m1 = (0..vals.len()).filter(|&j| vals[j].vtype != VType::Name).map(|j| d[j]).min().unwrap_or(usize::MAX);
+        for (j, &dj) in d.iter().enumerate() {
+            if dj <= WINDOW && dj <= m1 {
+                w[j].extend(x.stems[i].iter().cloned());
+            }
+        }
+    }
+    w
+}
+
 /// An identifier's shape: lower case, every run of digits replaced by `0`.
 pub fn id_shape(v: &str) -> String {
     let mut out = String::new();
@@ -797,7 +973,17 @@ fn modifier(x: &Sent, ranges: &[(usize, usize)], h: &str) -> Option<usize> {
 
 /// The tests (a)–(i) for a sentence s of the newer chunk `c` and a sentence t of the older chunk
 /// `o` (§21.2). `o_max_year` is the largest year written in O's source (the past veto).
-pub fn test_pair(idx: &ConceptIndex, c: &ChunkA, s: &Sent, o: &ChunkA, t: &Sent, o_max_year: Option<u32>) -> Result<Pass, Fail> {
+/// `detector`: [`Detector::V3`], or [`Detector::V4`] for (d⁺) and (q) (§22).
+pub fn test_pair(
+    idx: &ConceptIndex,
+    c: &ChunkA,
+    s: &Sent,
+    o: &ChunkA,
+    t: &Sent,
+    o_max_year: Option<u32>,
+    detector: Detector,
+) -> Result<Pass, Fail> {
+    let v4 = detector == Detector::V4;
     let shared: Vec<u32> = s.concepts.iter().copied().filter(|x| t.concepts.binary_search(x).is_ok()).collect();
     let vs = pair_values(idx, s, &shared, true);
     let vt = pair_values(idx, t, &shared, false);
@@ -854,8 +1040,14 @@ pub fn test_pair(idx: &ConceptIndex, c: &ChunkA, s: &Sent, o: &ChunkA, t: &Sent,
     if vs.iter().any(|v| v.vtype == ty && v.key == vt[j].key) || vt.iter().any(|v| v.vtype == ty && v.key == vs[i].key) {
         return Err(Fail::C);
     }
-    // (d) a shared attribute.
-    let shared_terms: Vec<String> = ws[i].intersection(&wt[j]).cloned().collect();
+    // (d) a shared attribute; detector v4 reads W⁺ (§22.2).
+    let w_terms: Vec<String> = ws[i].intersection(&wt[j]).cloned().collect();
+    let shared_terms: Vec<String> = if v4 {
+        let (ps, pt) = (windows_plus(s, &vs), windows_plus(t, &vt));
+        ps[i].intersection(&pt[j]).cloned().collect()
+    } else {
+        w_terms.clone()
+    };
     if shared_terms.is_empty() {
         return Err(Fail::D);
     }
@@ -875,8 +1067,8 @@ pub fn test_pair(idx: &ConceptIndex, c: &ChunkA, s: &Sent, o: &ChunkA, t: &Sent,
         }
         return Err(Fail::F);
     }
-    // (g) contrasting modifiers.
-    for h in &shared_terms {
+    // (g) contrasting modifiers, over W(v_s) ∩ W(v_t) (A6's windows, for v4 too).
+    for h in &w_terms {
         if let (Some(ms), Some(mt)) = (modifier(s, &vs[i].ranges, h), modifier(t, &vt[j].ranges, h)) {
             let (a, b) = (&s.stems[ms], &t.stems[mt]);
             let differ = a.iter().all(|x| !b.contains(x));
@@ -896,6 +1088,32 @@ pub fn test_pair(idx: &ConceptIndex, c: &ChunkA, s: &Sent, o: &ChunkA, t: &Sent,
     }
     if !ds.is_empty() && ds != dt {
         return Err(Fail::H);
+    }
+    // (q) qualifiers (detector v4, §22.3): for each class, A = Q(s), B = Q(t); the pair fails
+    // when A ⊄ B, or when A = ∅ and B ≠ ∅.
+    if v4 {
+        let differ = |a: &BTreeSet<String>, b: &BTreeSet<String>| !a.is_subset(b) || (a.is_empty() && !b.is_empty());
+        for (k, class) in Q_CLASSES.iter().enumerate() {
+            if differ(&s.quals[k], &t.quals[k]) {
+                return Err(Fail::Q(class));
+            }
+        }
+        if differ(&ds, &dt) {
+            return Err(Fail::Q("day"));
+        }
+        let own: Vec<&str> = if ty == VType::Name { vec![vs[i].key.as_str(), vt[j].key.as_str()] } else { vec![] };
+        let only = |x: &Sent, other: &Sent| -> Vec<String> {
+            x.qual_names
+                .iter()
+                .filter(|c| other.concepts.binary_search(c).is_err())
+                .map(|&c| idx.concept(c).norm.clone())
+                .filter(|n| !own.contains(&n.as_str()))
+                .collect()
+        };
+        let (ns, nt) = (only(s, t), only(t, s));
+        if ns.iter().any(|a| nt.iter().any(|b| distinct_names(a, b))) {
+            return Err(Fail::Q("names"));
+        }
     }
     // (i) vetoes, then evidence.
     if let Some(v) = s.veto_fixed {
@@ -1015,11 +1233,11 @@ pub fn chunk_sentence_spans(text: &str) -> Vec<(u32, u32)> {
     sentences_with_offsets(text).into_iter().map(|(a, s)| (a as u32, s.len() as u32)).collect()
 }
 
-/// The keys SVEC needs for `records`: their live `Confirmed` detector-3 records' older chunks'
+/// The keys SVEC needs for `records`: their live `Confirmed` detector-3 or -4 records' older chunks'
 /// sentences and slots' newer sentences.
 pub fn svec_keys(store: &KnowledgeStore, records: &[Record]) -> BTreeSet<(u64, u32, u32)> {
     let mut out = BTreeSet::new();
-    for r in records.iter().filter(|r| r.status == Status::Confirmed && r.detector == 3) {
+    for r in records.iter().filter(|r| r.status == Status::Confirmed && r.detector >= 3) {
         let (Some(o), Some(_)) = (store.chunk(r.old), store.chunk(r.new)) else { continue };
         for (a, l) in chunk_sentence_spans(&o.text) {
             out.insert((r.old, a, l));
@@ -1191,6 +1409,7 @@ fn test_pairs(
     years: &HashMap<String, Option<u32>>,
     pairs: &[(usize, usize, bool)],
     online: bool,
+    detector: Detector,
 ) -> Vec<Cand> {
     let per: Vec<Vec<Cand>> = pairs
         .par_iter()
@@ -1200,7 +1419,7 @@ fn test_pairs(
             let mut out = vec![];
             for s in &c.sents {
                 for t in &oa.sents {
-                    let Ok(pass) = test_pair(idx, c, s, oa, t, y) else { continue };
+                    let Ok(pass) = test_pair(idx, c, s, oa, t, y, detector) else { continue };
                     let status = if same || pass.evidence.is_none() { Status::Suspect } else { Status::Confirmed };
                     if online && status != Status::Confirmed {
                         continue;
@@ -1224,6 +1443,7 @@ fn finish(
     cands: Vec<Cand>,
     keys: &[u64],
     origin: Origin,
+    detector: Detector,
     embedder: &dyn Embedder,
     cache: &mut HashMap<PKey, Vec<f32>>,
 ) -> Result<(Vec<Record>, SentVecs, usize), EmbedError> {
@@ -1316,7 +1536,7 @@ fn finish(
             status,
             origin,
             new_learned_at: store.source(&new_c.source).map(|r| r.learned_at).unwrap_or(new_c.meta.learned_at),
-            detector: 3,
+            detector: detector.version(),
             cosine: Some(sl.cosine),
             cue_pos: sl.cue_pos,
             slots,
@@ -1356,8 +1576,10 @@ pub fn online_check(
     idx: &ConceptIndex,
     rows: &[usize],
     wseq: &[(u64, u64)],
+    detector: Detector,
     embedder: &dyn Embedder,
 ) -> Result<CheckOut, EmbedError> {
+    debug_assert!(detector.is_slotted());
     if rows.is_empty() || store.is_empty() {
         return Ok(CheckOut::default());
     }
@@ -1423,13 +1645,13 @@ pub fn online_check(
         olds.ensure(pairs.iter().map(|p| p.1));
         olds.ensure_years(pairs.iter().map(|p| p.1));
         let tt = Instant::now();
-        cands.extend(test_pairs(idx, &news, &olds.chunks, &olds.years, &pairs, true));
+        cands.extend(test_pairs(idx, &news, &olds.chunks, &olds.years, &pairs, true, detector));
         test_ms += tt.elapsed().as_millis() as u64;
     }
     let candidates_ms = (t0.elapsed().as_millis() as u64).saturating_sub(test_ms);
     let t1 = Instant::now();
     let mut cache = HashMap::new();
-    let (records, svec, embedded) = finish(store, idx, cands, &keys, Origin::Online, embedder, &mut cache)?;
+    let (records, svec, embedded) = finish(store, idx, cands, &keys, Origin::Online, detector, embedder, &mut cache)?;
     Ok(CheckOut { records, svec, candidate_routes: routes, sentences_embedded: embedded, candidates_ms, embed_ms: t1.elapsed().as_millis() as u64 })
 }
 
@@ -1442,8 +1664,10 @@ pub fn dream_pass(
     idx: &ConceptIndex,
     wseq: &[(u64, u64)],
     known: &HashSet<(u64, u64)>,
+    detector: Detector,
     embedder: &dyn Embedder,
 ) -> Result<CheckOut, EmbedError> {
+    debug_assert!(detector.is_slotted());
     let keys = write_keys(store, wseq);
     let rows_of = concept_rows(idx);
     let mut cand: BTreeSet<(usize, usize)> = BTreeSet::new();
@@ -1476,11 +1700,11 @@ pub fn dream_pass(
     let mut an = Analyses::new(store, idx);
     an.ensure(pairs.iter().flat_map(|p| [p.0, p.1]));
     an.ensure_years(pairs.iter().map(|p| p.1));
-    let cands = test_pairs(idx, &an.chunks, &an.chunks, &an.years, &pairs, false);
+    let cands = test_pairs(idx, &an.chunks, &an.chunks, &an.years, &pairs, false, detector);
     drop(an);
     let t1 = Instant::now();
     let mut cache = HashMap::new();
-    let (records, svec, embedded) = finish(store, idx, cands, &keys, Origin::Dream, embedder, &mut cache)?;
+    let (records, svec, embedded) = finish(store, idx, cands, &keys, Origin::Dream, detector, embedder, &mut cache)?;
     Ok(CheckOut { records, svec, candidate_routes: 0, sentences_embedded: embedded, candidates_ms: 0, embed_ms: t1.elapsed().as_millis() as u64 })
 }
 
@@ -1489,8 +1713,21 @@ pub(crate) mod testing {
     //! Sentence-level access for the hermetic tests.
     use super::*;
 
-    /// The pair test for sentence `si` of `new_row` and `ti` of `old_row`, by their text.
+    /// The pair test (detector v3) for sentence `si` of `new_row` and `ti` of `old_row`, by their text.
     pub fn pair_by_text(store: &KnowledgeStore, idx: &ConceptIndex, new_row: usize, s: &str, old_row: usize, t: &str) -> Result<Pass, Fail> {
+        pair_by_text_with(store, idx, new_row, s, old_row, t, Detector::V3)
+    }
+
+    /// The pair test with `detector` (v3 or v4).
+    pub fn pair_by_text_with(
+        store: &KnowledgeStore,
+        idx: &ConceptIndex,
+        new_row: usize,
+        s: &str,
+        old_row: usize,
+        t: &str,
+        detector: Detector,
+    ) -> Result<Pass, Fail> {
         let (c, o) = (analyse_chunk(store, idx, new_row), analyse_chunk(store, idx, old_row));
         let find = |a: &ChunkA, txt: &str| -> usize {
             let text = &store.chunks()[a.row].text;
@@ -1498,7 +1735,7 @@ pub(crate) mod testing {
         };
         let (si, ti) = (find(&c, s), find(&o, t));
         let y = source_max_year(store, &o.source);
-        test_pair(idx, &c, &c.sents[si], &o, &o.sents[ti], y)
+        test_pair(idx, &c, &c.sents[si], &o, &o.sents[ti], y, detector)
     }
 
     /// A sentence analysed alone (no concepts, no title or headings).
@@ -1524,5 +1761,10 @@ pub(crate) mod testing {
 
     pub fn days(s: &str) -> Vec<String> {
         days_in(s, &[]).into_iter().collect()
+    }
+
+    /// Q_k(s) of detector v4's lexical classes, for `s` analysed alone (no names located).
+    pub fn qualifiers(s: &str) -> Vec<Vec<String>> {
+        alone(s).map(|x| x.quals.iter().map(|q| q.iter().cloned().collect()).collect()).unwrap_or_default()
     }
 }

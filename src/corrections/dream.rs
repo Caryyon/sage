@@ -210,8 +210,9 @@ pub fn index_needs_update_for(
     detector: Detector,
 ) -> (Option<&'static str>, Option<bool>) {
     let Some(f) = prev else { return (Some("missing"), None) };
-    if detector == Detector::V3 && f.detector != Detector::V3 {
-        // Detector v3 checks a store whose index another detector wrote again from the start.
+    if detector.is_slotted() && f.detector != detector {
+        // Detectors v3 and v4 check a store whose index another detector wrote again from the
+        // start.
         return (Some("another detector"), None);
     }
     if !f.lag_rows(store).is_empty() {
@@ -249,9 +250,9 @@ pub fn dream(
     dream_with(home, store, idx, supp, embedder, index_phase, started, applies, Detector::V2, &[])
 }
 
-/// [`dream`] with the detector the store's corrections run: v2 (CORR5, unchanged) or v3 (CORR6:
-/// D9 with [`v3::dream_pass`], ordered by the write sequence `wseq` of `cube.index.bin`; the
-/// statement vectors of its `Confirmed` records go to `SVEC`; format 3).
+/// [`dream`] with the detector the store's corrections run: v2 (CORR5, unchanged), or v3 (CORR6)
+/// or v4 (CORR8): D9 with [`v3::dream_pass`], ordered by the write sequence `wseq` of
+/// `cube.index.bin`; the statement vectors of its `Confirmed` records go to `SVEC`; format 3.
 #[allow(clippy::too_many_arguments)]
 pub fn dream_with(
     home: &Path,
@@ -295,8 +296,8 @@ pub fn dream_with(
     let t_corr = Instant::now();
     let known: HashSet<(u64, u64)> = supp.iter().map(|r| (r.old, r.new)).collect();
     let embed_err = |e: crate::embed::EmbedError| DreamError::Embed(format!("could not embed the sentences the supersession pass compares: {e}"));
-    let (cont, sentences_embedded, svec) = if detector == Detector::V3 {
-        let out = v3::dream_pass(store, idx, wseq, &known, embedder).map_err(embed_err)?;
+    let (cont, sentences_embedded, svec) = if detector.is_slotted() {
+        let out = v3::dream_pass(store, idx, wseq, &known, detector, embedder).map_err(embed_err)?;
         (out.records, out.sentences_embedded, Some(out.svec))
     } else {
         let (cont, n) = correct::dream_pass(store, idx, &known, Check::V2(embedder)).map_err(embed_err)?;
@@ -317,7 +318,7 @@ pub fn dream_with(
     }
     let now = now_secs();
     let dreams = prev.as_ref().map(|p| p.header.dreams).unwrap_or(0) + 1;
-    let ph = if detector == Detector::V3 { detector_params_hash(Detector::V3) } else { product_params_hash() };
+    let ph = if detector.is_slotted() { detector_params_hash(detector) } else { product_params_hash() };
     let header = CubeHeader {
         binding: Binding::of(store),
         dreams,
@@ -425,9 +426,9 @@ pub fn record_json(store: &KnowledgeStore, r: &Record) -> Value {
         "cue_pos": r.cue_pos,
         "cosine": r.cosine,
     });
-    if r.detector == 3 {
-        // Detector v3: the write of the newer chunk and every slot (the fields above are the
-        // first slot's).
+    if r.detector >= 3 {
+        // Detectors v3 and v4: the write of the newer chunk and every slot (the fields above are
+        // the first slot's).
         let sentence = |id: u64, (a, n): (u32, u32)| -> Option<String> {
             store.chunk(id).and_then(|c| c.text.get(a as usize..(a + n) as usize)).map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
         };

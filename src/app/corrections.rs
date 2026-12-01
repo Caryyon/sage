@@ -61,9 +61,9 @@ pub struct CorrectionsStatus {
     pub dream_bytes: Option<u64>,
     /// The hash of the frozen parameters of the detector in use (CORR5's: `f19d411e95325ef6`).
     pub params_hash: String,
-    /// The detector in use (`[memory] corrections_detector`: 2, CORR5, the default; or 3,
-    /// CORR6), and how its records act on a search (`static`: every record, as v0.8;
-    /// `query-aware`: detector v3's default).
+    /// The detector in use (`[memory] corrections_detector`: 2, CORR5, the default; 3, CORR6;
+    /// or 4, CORR8), and how its records act on a search (`static`: every record, as v0.8;
+    /// `query-aware`: the default of detectors v3 and v4).
     pub detector: u32,
     pub application: &'static str,
     /// A file that can't be read; search then runs without corrections until `sage dream`
@@ -77,27 +77,35 @@ impl Sage {
         self.config.memory.corrections
     }
 
-    /// `[memory] corrections_detector`: detector v2 (CORR5, the default) or v3 (CORR6).
+    /// `[memory] corrections_detector`: detector v2 (CORR5, the default), v3 (CORR6) or v4
+    /// (CORR8).
     pub fn corrections_detector(&self) -> Detector {
         match self.config.memory.corrections_detector {
             CorrectionsDetector::V2 => Detector::V2,
             CorrectionsDetector::V3 => Detector::V3,
+            CorrectionsDetector::V4 => Detector::V4,
         }
     }
 
-    /// How detector-v3 records act on a search (`[memory] corrections_application`; query-aware
-    /// unless `static`). Detector v2 always applies statically.
+    /// How detector-v3 and -v4 records act on a search (`[memory] corrections_application`;
+    /// query-aware unless `static`). Detector v2 always applies statically.
     pub fn corrections_application(&self) -> Application {
         match (self.corrections_detector(), self.config.memory.corrections_application) {
-            (Detector::V3, Some(CorrectionsApplication::Static)) | (Detector::V1 | Detector::V2, _) => Application::Static,
-            (Detector::V3, _) => Application::QueryAware,
+            (Detector::V3 | Detector::V4, Some(CorrectionsApplication::Static)) | (Detector::V1 | Detector::V2, _) => Application::Static,
+            (Detector::V3 | Detector::V4, _) => Application::QueryAware,
         }
     }
 
-    /// Whether a record belongs to the detector in use: detector v3 uses only its own records;
-    /// detector v2 uses every record but v3's (as v0.8, which also read A3's research records).
+    /// Whether a record belongs to the detector in use: detectors v3 and v4 use only their own
+    /// records; detector v2 uses every record but v3's and v4's (as v0.8, which also read A3's
+    /// research records).
     fn record_in_use(&self, r: &Record) -> bool {
-        (self.corrections_detector() == Detector::V3) == (r.detector == 3)
+        let d = self.corrections_detector();
+        if d.is_slotted() {
+            r.detector == d.version()
+        } else {
+            r.detector < 3
+        }
     }
 
     /// After a write that saved `store` (the caller still holds the write lock): bring
@@ -174,7 +182,7 @@ impl Sage {
             }
         }
         out.retain(|r| self.record_in_use(r));
-        if self.corrections_detector() != Detector::V3 {
+        if !self.corrections_detector().is_slotted() {
             vecs.clear();
         }
         (out, vecs)
@@ -191,18 +199,18 @@ impl Sage {
         if records.is_empty() {
             return;
         }
-        if self.corrections_detector() == Detector::V3 {
+        if self.corrections_detector().is_slotted() {
             apply_records_v3(store, &records, &svec, result, qvec, self.corrections_application());
         } else {
             apply_records(store, &records, result);
         }
     }
 
-    /// Whether a search needs the query's dense vector for the corrections step (detector v3,
-    /// query-aware, corrections on).
+    /// Whether a search needs the query's dense vector for the corrections step (detector v3 or
+    /// v4, query-aware, corrections on).
     pub(super) fn corrections_need_query_vector(&self) -> bool {
         self.corrections_enabled()
-            && self.corrections_detector() == Detector::V3
+            && self.corrections_detector().is_slotted()
             && self.corrections_application() == Application::QueryAware
     }
 

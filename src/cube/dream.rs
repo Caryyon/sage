@@ -313,7 +313,9 @@ pub fn dream(
         Detector::V2 => Check::V2(embedder),
         // A6's detector v3 is the product's (`[memory] corrections_detector`); the research
         // build's dream runs A3's or A5's.
-        Detector::V3 => return Err(DreamError::Other("detector v3 runs in the product's `sage dream`, not the research dream".into())),
+        Detector::V3 | Detector::V4 => {
+            return Err(DreamError::Other("detectors v3 and v4 run in the product's `sage dream`, not the research dream".into()))
+        }
     };
     let (cont, sentences_embedded) =
         correct::dream_pass(store, &idx, &known, check).map_err(|e| DreamError::Other(format!("could not embed D9's sentence passages: {e}")))?;

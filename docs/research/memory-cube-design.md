@@ -4352,3 +4352,100 @@ From A6's published numbers and §22.6's hand readings only; no A8 number exists
 - Every LLM run records its device.
 - The work happens in the worktree `/home/cwolff/Code/sage-r4-wt/corrections-v3` on
   `research/corrections-v3`. It is never reset or rewritten, and nothing is pushed.
+
+### 22.10 Readings note (2026-12-01, with the A8 code, before any A8 number)
+
+§22.9 asks for every reading the A8 code needs that §22 doesn't give to be appended here, dated,
+before the first A8 number. These are those readings. None changes a parameter or a rule
+registered in §22, and none was chosen after seeing an A8 number: none exists. No DEV2,
+research-dev or sealed2 sentence was read or scored to make them. The hermetic tests use their own
+sentences and the README's ferry example.
+
+**Where the code is.**
+
+- `src/corrections/v3.rs`: detector v4 is detector v3's code with `Detector::V4` passed through.
+  `windows_plus` (W⁺), the (q) lists `Q_ENV`, `Q_COND`, `Q_EDITION`, `Q_AUDIENCE`, `Q_LEG`,
+  `qualifier_sets`, `distinct_names` and `Fail::Q`.
+- `src/corrections/{correct,params,index,update,dream,target}.rs`, `src/app/corrections.rs`,
+  `src/config.rs`, `src/cube/dream.rs` and `src/app/cube.rs`: the detector is passed through.
+- The tests: `src/corrections/tests_v4.rs`, the v4 test at the end of
+  `src/app/corrections/tests.rs`, and `config.rs`'s.
+
+**What the next stage needs.**
+
+- *Selecting CORR8:* `[memory] corrections_detector = "v4"`, committed as
+  `eval/research2/corrections-v4.toml`. The application is query-aware by default;
+  `corrections_application = "static"` would select the static one, which A8 doesn't run.
+- *The record listing:* `sage dream --list --json`, unchanged (§21.13). Detector-4 records carry
+  `detector: 4`, `new_write` and their slots, as detector-3 records do. A slot's `shared` is (d)'s
+  W⁺(v_s) ∩ W⁺(v_t); `old_window` and `rival_windows` stay A6's W.
+- *`params_hash`:* CORR5's stays `f19d411e95325ef6` and CORR6's `087aed84bd9cfaed`. Detector v4's
+  is **`c66b924fc88f790d`**, pinned by `tests_v4::the_v4_params_hash_is_pinned_and_names_every_a8_parameter`.
+  It is the 64-bit FNV-1a of §21.13's string with `;detector=3;` replaced by `;detector=4;`,
+  followed by:
+
+```text
+;a8;attribute=shared_window_plus_term;window_plus=v1_values_partition,names_do_not;select_first=shared_plus;g_windows=a6;q=after_h;q_tokens=outside_v1_values_and_located_names;q_entries=longest_first;q_differ=not_subset|empty_vs_nonempty;q_env=production|prod>production|staging|preprod|pre-production>preprod|development>dev|dev|test|testing>test|qa|uat|sandbox;q_cond=if|unless|holiday|holidays>holiday|term time>term-time|term-time|half term>half-term|half-term|off peak>off-peak|off-peak|peak;q_edition=spring|summer|autumn|winter;q_audience=adult|adults>adult|junior|juniors>junior|child|children>child|kid>child|kids>child|senior|seniors>senior|student|students>student|concession|concessions>concession|under-N|over-N;q_under_over=read_over_v1_values;q_leg=outward|return|inbound|outbound|northbound|southbound|eastbound|westbound;q_day=h_sets;q_names=located_outside_values_and_cues,not_in_other_sentence,not_own_values,same_head_stem_last_word,neither_contains_other;suspect=a-h,q,j
+```
+
+**Readings.**
+
+1. *W⁺ (§22.2).* For each content word of the sentence, m is its distance to the nearest V1
+   value of the pair's value tokens (for s, explicit old values aren't value tokens). It belongs to
+   W⁺(v) of every value token v at most 8 tokens away whose distance is ≤ m. So a V1 value takes
+   the words it is (jointly) nearest among V1 values; a name value takes those no V1 value is
+   nearer to. A name value without a located occurrence has an empty W⁺, as its W is empty
+   (§21.13 reading 2). W⁺ is computed only for (d); (b), (g), `old_window`, `rival_windows` and Q3
+   read W.
+2. *(q)'s lexical tokens (§22.3).*
+   - The sentence's `text::token_spans`, lower-cased.
+   - A token is skipped when it overlaps a V1 value of the sentence (explicit old values included)
+     or a located Name or Phrase occurrence (any).
+   - At each position the two-word entries are tried first, on two consecutive tokens that are
+     both not skipped. Then the one-word entries are tried on the token.
+   - A class's set holds normal forms.
+3. *`under-N`, `over-N`.* V1 reads the digits of a token such as "under-16s" as a value, so under
+   reading 2 the registered `audience` entry could never match. The token is therefore read
+   whether or not it overlaps a V1 value: a token that is exactly `under-` or `over-`, then
+   digits, then an optional `s`. The params string records this (`q_under_over=read_over_v1_values`).
+4. *`day`.* (q)'s `day` compares the sets (h) has just computed: the sentence's D, its chunk's
+   heading-path days, without s's explicit old values, and without the differing pair's own values
+   when `vtype` is weekday. (h) runs first, so `Q(day)` fires only when D(s) = ∅ ≠ D(t).
+5. *`names`.*
+   - **N(x):** the Name and Phrase concepts with at least one occurrence located in the sentence
+     (token match, §21.13 reading 2) that overlaps no V1 value and doesn't lie inside a cue span.
+     A concept that isn't located doesn't count.
+   - **"Doesn't occur in the other sentence":** the concept is not among the other sentence's
+     concept occurrences, of any kind (the same test as (f)'s "occurs in t").
+   - **The differing pair's own name values** (when `vtype` is name) are removed from both sides,
+     by normalised form.
+   - **Head:** the light stem of the last space-separated word of the normalised form.
+   - **"Contains":** `text::contains_word` (word-bounded).
+6. *Order and reports.* (q) tests `env`, `cond`, `edition`, `audience`, `leg`, then `day`, then
+   `names`. The first failing class is the reported `Fail::Q` value.
+7. *Files and records.*
+   - Detector v4 writes format 3 with `CDET` 4, records with `detector: 4`, and its
+     `params_hash`.
+   - It starts over on an index another detector wrote, v3's included (§21.13 reading 16), and
+     `sage dream` reports that as "another detector".
+   - Search, status and the dream use only the detector-4 records under v4. Detector v3's
+     configuration uses only detector-3 records, and detector v2's only those of detectors 1 and 2.
+   - `SVEC` keeps the statement vectors of detector-3 and detector-4 `Confirmed` records.
+8. *(k)* ranks first by |W⁺(v_s) ∩ W⁺(v_t)|, the slot's `shared`; then, as before, by the higher
+   cosine, the lower old chunk id and the earlier t.
+
+**One bug, found by the hermetic tests before any number.** `v3::svec_keys` kept the statement
+vectors of detector-3 records only. A detector-4 index then held no `SVEC`, so Q2 found no vector
+and left every slot untargeted. It now keeps those of detector-3 and detector-4 records. Detector
+v3's behaviour is unchanged.
+
+**What changes outside detector v4: nothing that CORR5 or CORR6 computes.**
+
+- `test_pair` with `Detector::V3` runs exactly A6's tests: (d) reads W, and there is no (q).
+- The v3 and v2 hashes are pinned unchanged, and the A6 and v0.8 tests pass unchanged. Their only
+  edit is the added detector argument.
+- Rule 1(g) checks this on the dev splits.
+- The hermetic suite (`CARGO_TARGET_DIR=/tmp/sage-build-r4c SAGE_HOME=<empty /tmp dir>
+  scripts/check-hermetic.sh`) passes: **853 passed, 0 failed**, 18 ignored (16 need the network, 2
+  are release-mode performance tests). It ran in a loopback-only network namespace, and nothing
+  was written under the temporary HOME.

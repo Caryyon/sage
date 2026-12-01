@@ -437,3 +437,47 @@ fn detector_v3_dreams_deterministically_and_rechecks_a_detector_v2_store() {
     let r = s.search(QUERY, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
     assert!(r.hits.iter().any(|h| h.superseded_by.is_some()));
 }
+
+// ── Detector v4 (CORR8, design §22; `[memory] corrections_detector = "v4"`) ─────────────────
+
+fn sage_v4() -> (Sage, Arc<Mutex<Vec<String>>>) {
+    let notices = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&notices);
+    let memory =
+        MemoryConfig { corrections: true, corrections_detector: crate::config::CorrectionsDetector::V4, corrections_application: None };
+    let cfg = SageConfig { llm: LlmConfig::none(), memory, ..SageConfig::default() };
+    let s = Sage::open().unwrap().with_config(cfg).with_notice_sink(move |m| sink.lock().unwrap().push(m.to_string()));
+    (s, notices)
+}
+
+#[test]
+fn detector_v4_rechecks_a_detector_v3_store_and_applies_only_its_own_records() {
+    let env = Env::new();
+    old_store(&env);
+    // Learned with detector v3 first (CORR6's index, format 3).
+    {
+        let (mut s, _) = sage_v3(None);
+        let r = s.learn(&[env.write("kestrel-update.md", CORRECTION)], &LearnOptions::default()).unwrap();
+        assert_eq!(r.corrections.unwrap().detector, 3);
+    }
+    let kb = fs::read(env.data().join("knowledge.bin")).unwrap();
+    let (mut s, notices) = sage_v4();
+    let st = s.status().corrections;
+    assert_eq!((st.detector, st.application, st.supersessions), (4, "query-aware", 0), "v3's records are another detector's: {st:?}");
+    assert_eq!(st.params_hash, format!("{:016x}", crate::corrections::params::detector_params_hash(crate::corrections::Detector::V4)));
+    let d1 = s.dream().unwrap();
+    assert_eq!((d1["index"]["updated"].as_bool(), d1["index"]["reason"].as_str()), (Some(true), Some("another detector")), "{d1:#}");
+    assert_eq!(d1["corrections"]["detector"], 4);
+    assert_eq!(d1["corrections"]["confirmed"], 1, "{d1:#}");
+    assert_eq!(fs::read(env.data().join("knowledge.bin")).unwrap(), kb, "the dream never writes knowledge.bin");
+    let r = s.search(QUERY, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    assert!(r.hits.iter().any(|h| h.superseded_by.is_some()));
+    assert!(notices.lock().unwrap().is_empty(), "{:?}", notices.lock().unwrap());
+    // Detector v3's configuration doesn't apply detector-v4 records.
+    let (v3s, _) = sage_v3(None);
+    assert_eq!(v3s.status().corrections.supersessions, 0);
+    let l = s.list_corrections().unwrap();
+    assert_eq!(l["detector_in_use"], 4);
+    assert!(l["records"].as_array().unwrap().iter().all(|r| r["detector"] == 4), "{l:#}");
+    assert!(l["files"][INDEX_FILE]["extra"]["statement_vectors"].as_u64().unwrap() > 0, "SVEC holds the record's statements: {l:#}");
+}

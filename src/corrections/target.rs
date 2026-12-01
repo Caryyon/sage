@@ -242,11 +242,11 @@ pub fn targeted_slot(store: &KnowledgeStore, r: &Record, svec: &[SentVecs], q: &
     r.slots.iter().position(|sl| slot_targeted(store, r, sl, svec, q).is_ok())
 }
 
-/// Live `Confirmed` detector-3 records in application order (newer chunk's write, newer id, older
-/// id).
+/// Live `Confirmed` detector-3 or -4 records (the caller passes one detector's) in application
+/// order (newer chunk's write, newer id, older id).
 pub fn confirmed_live_v3<'a>(store: &KnowledgeStore, records: &'a [Record]) -> Vec<&'a Record> {
     let mut v: Vec<&Record> =
-        records.iter().filter(|r| r.status == Status::Confirmed && r.detector == 3 && !r.slots.is_empty()).collect();
+        records.iter().filter(|r| r.status == Status::Confirmed && r.detector >= 3 && !r.slots.is_empty()).collect();
     v.sort_by_key(|r| (r.new_write, r.new, r.old));
     v.retain(|r| store.row_of(r.old).is_some() && store.row_of(r.new).is_some());
     v

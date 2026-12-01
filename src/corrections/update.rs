@@ -205,7 +205,7 @@ pub fn update_index(
 }
 
 /// [`update_index`] with the detector `[memory] corrections_detector` selects: v2 (CORR5, the
-/// default, unchanged) or v3 (CORR6, [`update_index_v3`]).
+/// default, unchanged), v3 (CORR6) or v4 (CORR8; both [`update_index_v3`]).
 pub fn update_index_with(
     home: &Path,
     store: &KnowledgeStore,
@@ -213,8 +213,8 @@ pub fn update_index_with(
     scope: Scope,
     detector: Detector,
 ) -> Result<CorrectionsReport, UpdateError> {
-    if detector == Detector::V3 {
-        return update_index_v3(home, store, embedder, scope);
+    if detector.is_slotted() {
+        return update_index_v3(home, store, embedder, scope, detector);
     }
     let t = Instant::now();
     let mut tm = Timings::default();
@@ -224,9 +224,9 @@ pub fn update_index_with(
         ms
     };
     let mut since = Instant::now();
-    // A detector-v3 file (format 3, which v0.8 rejects) holds derived state of another detector:
-    // start over.
-    let prev = previous_index(home, store)?.filter(|p| p.detector != Detector::V3);
+    // A detector-v3 or -v4 file (format 3, which v0.8 rejects) holds derived state of another
+    // detector: start over.
+    let prev = previous_index(home, store)?.filter(|p| !p.detector.is_slotted());
     tm.read = lap(&mut since);
     let idx = ConceptIndex::build(store);
     tm.index = lap(&mut since);
@@ -310,8 +310,8 @@ fn rows_to_check(store: &KnowledgeStore, unchecked: &[usize], scope: Scope) -> V
     }
 }
 
-/// [`update_index`] with detector v3 (CORR6, design §21): the same concept index, scopes and
-/// backlog rule, and in addition
+/// [`update_index`] with detector v3 (CORR6, design §21) or v4 (CORR8, §22: the same, with v4's
+/// pair tests): the same concept index, scopes and backlog rule, and in addition
 ///
 /// - a `learn` or `remember` (`Scope::Learned`) records its write, the chunk ids it added
 ///   (`[new_from, next_id)`), in `WSEQ` (§21.3); `forget` and `sage dream` record none;
@@ -327,6 +327,7 @@ pub fn update_index_v3(
     store: &KnowledgeStore,
     embedder: Option<&dyn Embedder>,
     scope: Scope,
+    detector: Detector,
 ) -> Result<CorrectionsReport, UpdateError> {
     let t = Instant::now();
     let mut tm = Timings::default();
@@ -336,7 +337,7 @@ pub fn update_index_v3(
         ms
     };
     let mut since = Instant::now();
-    let prev = previous_index(home, store)?.filter(|p| p.detector == Detector::V3);
+    let prev = previous_index(home, store)?.filter(|p| p.detector == detector);
     tm.read = lap(&mut since);
     let idx = ConceptIndex::build(store);
     tm.index = lap(&mut since);
@@ -360,7 +361,7 @@ pub fn update_index_v3(
         prev.as_ref().map(|p| p.supp.clone()).unwrap_or_default().into_iter().filter(|r| live(r.old) && live(r.new)).collect();
     let mut since = Instant::now();
     let fresh = match embedder {
-        Some(e) if !rows.is_empty() => v3::online_check(store, &idx, &rows, &wseq, e).map_err(UpdateError::Embed)?,
+        Some(e) if !rows.is_empty() => v3::online_check(store, &idx, &rows, &wseq, detector, e).map_err(UpdateError::Embed)?,
         None if !rows.is_empty() => return Err(UpdateError::Embed(EmbedError::Failed("no embedder to check new chunks with".into()))),
         _ => v3::CheckOut::default(),
     };
@@ -380,7 +381,7 @@ pub fn update_index_v3(
     let unchecked_after: HashSet<usize> = unchecked.iter().copied().filter(|r| !checked.contains(r)).collect();
     let covered: Vec<u64> =
         store.chunks().iter().enumerate().filter(|(r, _)| !unchecked_after.contains(r)).map(|(_, c)| c.id).collect();
-    let bytes = index::write_index_v3(home, store, &idx, &supp, covered, &wseq, &svec)?;
+    let bytes = index::write_index_v3(home, store, &idx, &supp, covered, &wseq, &svec, detector)?;
     tm.write = lap(&mut since);
     Ok(CorrectionsReport {
         chunks: store.len(),
@@ -391,7 +392,7 @@ pub fn update_index_v3(
         new_confirmed,
         records: supp.len(),
         confirmed: supp.iter().filter(|r| r.status == Status::Confirmed).count(),
-        detector: Detector::V3.version(),
+        detector: detector.version(),
         bytes,
         elapsed_ms: t.elapsed().as_millis() as u64,
         timings_ms: tm,

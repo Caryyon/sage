@@ -35,7 +35,7 @@ fn learn_v3(home: &Path, store: &mut KnowledgeStore, emb: &dyn Embedder, docs: &
     for (d, t) in docs {
         add_at(store, emb, d, *t);
     }
-    update::update_index_v3(home, store, Some(emb), Scope::Learned { new_from, backlog_limit: LEARN_BACKLOG_LIMIT }).unwrap()
+    update::update_index_v3(home, store, Some(emb), Scope::Learned { new_from, backlog_limit: LEARN_BACKLOG_LIMIT }, Detector::V3).unwrap()
 }
 
 fn read(home: &Path, store: &KnowledgeStore) -> index::IndexFile {
@@ -261,7 +261,7 @@ fn the_ferry_fare_with_a_shared_child_fare_is_recorded() {
     }
     // And the online check records it, through (j) with real (bag-of-words) cosines.
     let dir = tempfile::tempdir().unwrap();
-    let r = update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    let r = update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     assert_eq!(r.detector, 3);
     let f = read(dir.path(), &store);
     let c = confirmed(&f.supp);
@@ -284,7 +284,7 @@ fn sundays_instead_of_saturdays_is_recorded() {
     assert!(explicit, "Saturdays is at an explicit old-value position");
     assert_eq!(cue, Some("now"));
     let dir = tempfile::tempdir().unwrap();
-    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     let c = confirmed(&read(dir.path(), &store).supp);
     let (old, new) = (id_of(&store, "on Saturdays from"), id_of(&store, "Sundays instead"));
     assert!(c.contains(&(old, new, VType::Weekday, "saturday".into(), "sunday".into())), "{c:?}");
@@ -312,7 +312,7 @@ fn a_retired_port_is_recorded() {
     assert_eq!((p.vtype, p.old_value.as_str(), p.new_value.as_str()), (VType::Port, "9090", "9191"));
     assert!(p.evidence.unwrap().2, "an explicit old value");
     let dir = tempfile::tempdir().unwrap();
-    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     assert_eq!(confirmed(&read(dir.path(), &store).supp).len(), 1);
 }
 
@@ -437,7 +437,7 @@ fn up_to_now_is_no_evidence() {
     let p = pair(&store, "09:00", "08:00").unwrap();
     assert_eq!(p.evidence, None, "no cue, no explicit old value");
     let dir = tempfile::tempdir().unwrap();
-    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     assert!(read(dir.path(), &store).supp.is_empty(), "the online check records Confirmed slots only");
 }
 
@@ -457,7 +457,7 @@ fn k_a_correcting_sentence_supersedes_one_statement_per_older_source() {
     let (cafe, garden) = (pair(&store, "08:30", "museum cafe from 09:00").unwrap(), pair(&store, "08:30", "museum garden").unwrap());
     assert!(cafe.shared.len() > garden.shared.len(), "{:?} / {:?}", cafe.shared, garden.shared);
     let dir = tempfile::tempdir().unwrap();
-    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     let f = read(dir.path(), &store);
     let c = confirmed(&f.supp);
     assert_eq!(c.len(), 1, "{c:?}");
@@ -503,7 +503,7 @@ fn two_writes_in_the_same_second_are_ordered_and_one_write_has_no_order() {
     assert!(keys.iter().all(|&k| k == keys[0]));
     // The dream may report the pair, as Suspect only.
     let idx = ConceptIndex::build(&store);
-    let d = v3::dream_pass(&store, &idx, &read(dir.path(), &store).wseq, &HashSet::new(), &emb).unwrap();
+    let d = v3::dream_pass(&store, &idx, &read(dir.path(), &store).wseq, &HashSet::new(), Detector::V3, &emb).unwrap();
     assert!(d.records.iter().all(|r| r.status == Status::Suspect), "{:?}", d.records);
 }
 
@@ -608,7 +608,7 @@ fn the_application_acts_only_on_queries_that_ask_about_the_corrected_statement()
     let emb = BowEmbedder::new(256);
     let store = ferry_store(&emb);
     let dir = tempfile::tempdir().unwrap();
-    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     let f = read(dir.path(), &store);
     let (tt, dep) = (id_of(&store, "07:45"), id_of(&store, "08:15"));
     let rec = f.supp.iter().find(|r| r.old == tt && r.new == dep).expect("the departure-time record");
@@ -665,7 +665,7 @@ fn q3_adult_against_junior_and_an_undefined_answer_type_against_two_statements()
     let junior = doc("note:junior", "Rowing club fees", &[(&["Membership"][..], "Junior membership now costs £105 a year.")]);
     let store = store_of(&emb, &[(fees, 100), (junior, 200)]);
     let dir = tempfile::tempdir().unwrap();
-    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     let f = read(dir.path(), &store);
     let (old, new) = (id_of(&store, "£240"), id_of(&store, "£105"));
     let rec = f.supp.iter().find(|r| r.old == old && r.new == new).expect("the junior fee record");
@@ -713,7 +713,7 @@ fn v3_files_hold_slots_the_write_sequence_and_statement_vectors() {
     assert_eq!(super::correct::decode_records(Path::new("x"), "SUPP", &bytes, 3).unwrap(), f.supp);
     // Forgetting the correction drops its record and its vectors.
     store.remove_source("/later/timetable-change.md");
-    update::update_index_v3(dir.path(), &store, None, Scope::Forgot).unwrap();
+    update::update_index_v3(dir.path(), &store, None, Scope::Forgot, Detector::V3).unwrap();
     let f = read(dir.path(), &store);
     assert!(f.supp.is_empty() && f.svec.is_empty());
     assert_eq!(f.wseq.len(), 2, "the write sequence is kept");
@@ -790,7 +790,7 @@ fn the_readme_ferry_gets_its_true_records_and_not_the_false_one() {
     let emb = BowEmbedder::new(256);
     let store = ferry_store(&emb);
     let dir = tempfile::tempdir().unwrap();
-    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All).unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V3).unwrap();
     let c = confirmed(&read(dir.path(), &store).supp);
     let crossing = id_of(&store, "07:45");
     let booking = id_of(&store, "48 hours");

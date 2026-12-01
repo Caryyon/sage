@@ -369,22 +369,22 @@ pub struct McpConfig {
 /// moves above a passage that is still right and marks it) and because it about doubles the
 /// time of a bulk import. See the README, "Corrections (experimental, opt-in)".
 ///
-/// Two research selectors (amendment A6, `docs/research/memory-cube-design.md` §21; not in
-/// `config.example.toml`, they are for the evaluation until its sealed stage decides):
+/// Two research selectors (amendments A6 and A8, `docs/research/memory-cube-design.md` §21–§22;
+/// not in `config.example.toml`, they are for the evaluation until its sealed stage decides):
 ///
 /// ```toml
 /// [memory]
 /// corrections = true
-/// corrections_detector = "v3"            # "v2" (the default: CORR5, as v0.8 ships) or "v3" (CORR6)
-/// corrections_application = "static"     # detector v3 only: "query-aware" (the default) or "static"
+/// corrections_detector = "v4"            # "v2" (the default: CORR5, as v0.8 ships), "v3" (CORR6) or "v4" (CORR8)
+/// corrections_application = "static"     # detectors v3 and v4 only: "query-aware" (the default) or "static"
 /// ```
 ///
 /// `corrections_detector = "v3"` runs detector v3 when learning and dreaming (records with
 /// slots, ordered by the write sequence; format-3 cube files) and, by default, applies a record
-/// to a search only when the query asks about the statement it corrects. `corrections_application
-/// = "static"` applies every record instead (the diagnostic arm CORR6s). With detector v2 the
-/// application is v0.8's (every record), and `corrections_application = "query-aware"` is
-/// reported as a warning and ignored.
+/// to a search only when the query asks about the statement it corrects. `"v4"` is the same with
+/// detector v4's pair tests (§22). `corrections_application = "static"` applies every record
+/// instead (the diagnostic arm CORR6s). With detector v2 the application is v0.8's (every
+/// record), and `corrections_application = "query-aware"` is reported as a warning and ignored.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MemoryConfig {
@@ -402,9 +402,11 @@ pub enum CorrectionsDetector {
     V2,
     /// CORR6 (amendment A6's detector v3).
     V3,
+    /// CORR8 (amendment A8's detector v4).
+    V4,
 }
 
-/// `[memory] corrections_application` (detector v3 only).
+/// `[memory] corrections_application` (detectors v3 and v4 only).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CorrectionsApplication {
@@ -419,7 +421,7 @@ impl MemoryConfig {
     /// with detector v2.
     pub fn warnings(&self) -> Vec<String> {
         if self.corrections_detector == CorrectionsDetector::V2 && self.corrections_application == Some(CorrectionsApplication::QueryAware) {
-            vec!["[memory] corrections_application = \"query-aware\" needs corrections_detector = \"v3\"; detector v2 applies every record (ignored)".into()]
+            vec!["[memory] corrections_application = \"query-aware\" needs corrections_detector = \"v3\" or \"v4\"; detector v2 applies every record (ignored)".into()]
         } else {
             vec![]
         }
@@ -449,11 +451,15 @@ mod memory_config_tests {
         let cfg: SageConfig =
             toml::from_str("[memory]\ncorrections = true\ncorrections_detector = \"v3\"\ncorrections_application = \"static\"\n").unwrap();
         assert_eq!(cfg.memory.corrections_application, Some(CorrectionsApplication::Static));
-        assert!(toml::from_str::<SageConfig>("[memory]\ncorrections_detector = \"v4\"\n").is_err());
+        let cfg: SageConfig = toml::from_str("[memory]\ncorrections = true\ncorrections_detector = \"v4\"\n").unwrap();
+        assert_eq!((cfg.memory.corrections_detector, cfg.memory.corrections_application), (CorrectionsDetector::V4, None));
+        assert!(toml::from_str::<SageConfig>("[memory]\ncorrections_detector = \"v5\"\n").is_err());
         let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorrections_application = \"query-aware\"\n"));
         assert!(warnings.iter().any(|w| w.contains("needs corrections_detector")), "{warnings:?}");
         let (_, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research2/corrections-v3.toml")));
         assert!(warnings.is_empty(), "{warnings:?}");
+        let (cfg, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research2/corrections-v4.toml")));
+        assert!(warnings.is_empty() && cfg.memory.corrections_detector == CorrectionsDetector::V4, "{warnings:?}");
         let (cfg, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research2/corrections-v3-static.toml")));
         assert!(warnings.is_empty() && cfg.memory.corrections_application == Some(CorrectionsApplication::Static), "{warnings:?}");
         let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorections = true\n"));
