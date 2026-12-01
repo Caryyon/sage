@@ -104,6 +104,20 @@ pub trait Embedder: Send + Sync {
     }
 }
 
+/// The thread pool that runs several embedding (ONNX) runs at once: about a third of the
+/// cores, at most 8 (each run is itself multi-threaded). One run at a time leaves most of a
+/// many-core CPU idle: on a 24-thread i7-13700KF, 240 book passages embedded 3–5× faster four to
+/// eight at a time than one after another, with bit-identical vectors. A vector depends only on
+/// its text (see `fast::plan_batches`), never on what else runs.
+pub fn run_pool() -> rayon::ThreadPool {
+    let n = std::thread::available_parallelism().map(|n| (n.get() / 3).clamp(1, 8)).unwrap_or(1);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(n)
+        .thread_name(|i| format!("sage-embed-{i}"))
+        .build()
+        .unwrap_or_else(|_| rayon::ThreadPoolBuilder::new().num_threads(1).build().expect("a one-thread pool"))
+}
+
 /// Where `ollama:nomic-embed-text` would embed (the `OLLAMA_URL` / `[chat] ollama_url`
 /// SAGE uses), and its host when that isn't this machine.
 pub fn ollama_embedder_target() -> (String, Option<String>) {

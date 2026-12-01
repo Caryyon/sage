@@ -214,8 +214,8 @@ struct Tok<'a> {
     b: usize,
     /// Class after X2 (an unknown all-capital word in a shouted line reads as Cap).
     tc: Tc,
-    /// The surface used for the token (Title Case for such words).
-    surface: String,
+    /// The surface used for the token (Title Case for such words; else the raw token, borrowed).
+    surface: std::borrow::Cow<'a, str>,
     initial: bool,
     shouted: bool,
 }
@@ -243,12 +243,12 @@ impl Layout<'_> {
                 let shouted = if u.header { header_shouted } else { self.shouted_line[self.lines.line_of(u.base + a)] };
                 let initial = u.header || shouted || Some(i) == first_letter || self.line_initial.contains(&(u.base + a));
                 let mut tc = classify(raw);
-                let mut surface = raw.to_string();
+                let mut surface = std::borrow::Cow::Borrowed(raw);
                 if shouted && tc == Tc::Acronym {
                     if let Some(acr) = acronyms {
                         if !acr.contains(raw) {
                             tc = Tc::Cap;
-                            surface = title_case(raw);
+                            surface = std::borrow::Cow::Owned(title_case(raw));
                         }
                     }
                 }
@@ -314,7 +314,13 @@ fn pass_a(c: &ChunkInput) -> PassA {
                     out.acronyms.insert(t.raw.to_string());
                 }
                 Tc::Cap if !t.initial && !u.header => out.case.entry(t.raw.to_lowercase()).or_default().0 += 1,
-                Tc::Lower => out.case.entry(t.raw.to_string()).or_default().1 += 1,
+                // Look up before allocating a key: most lower-case words repeat within a chunk.
+                Tc::Lower => match out.case.get_mut(t.raw) {
+                    Some(e) => e.1 += 1,
+                    None => {
+                        out.case.insert(t.raw.to_string(), (0, 1));
+                    }
+                },
                 _ => {}
             }
         }
@@ -387,7 +393,7 @@ fn extract_unit(l: &Layout, u: &Unit, case: &CaseStats, acronyms: &HashSet<Strin
         let name_occ = |i: usize, standalone: bool| RawOcc {
             norm: toks[i].surface.to_lowercase(),
             kind: Kind::Name,
-            surface: toks[i].surface.clone(),
+            surface: toks[i].surface.to_string(),
             standalone,
             sent: u.sent,
             comps: vec![],
@@ -408,7 +414,7 @@ fn extract_unit(l: &Layout, u: &Unit, case: &CaseStats, acronyms: &HashSet<Strin
             let surface = run
                 .iter()
                 .map(|e| match e {
-                    El::Name(i) => toks[*i].surface.clone(),
+                    El::Name(i) => toks[*i].surface.to_string(),
                     El::Conn(i) => toks[*i].raw.to_string(),
                     El::Amp => "&".to_string(),
                 })
@@ -476,20 +482,20 @@ fn extract_unit(l: &Layout, u: &Unit, case: &CaseStats, acronyms: &HashSet<Strin
     flush(&mut run, out);
 }
 
-fn merge_case(parts: Vec<PassA>) -> (HashMap<String, (u32, u32)>, HashSet<String>, u64) {
-    let mut case: HashMap<String, (u32, u32)> = HashMap::new();
-    let mut acr = HashSet::new();
-    let mut shouted = 0;
-    for p in parts {
-        for (k, v) in p.case {
-            let e = case.entry(k).or_default();
-            e.0 += v.0;
-            e.1 += v.1;
-        }
-        acr.extend(p.acronyms);
-        shouted += p.shouted;
+/// Add `b`'s case statistics, acronyms and shouted-line count to `a` (sums and a union, so the
+/// result doesn't depend on the order parts are merged in).
+fn merge_two(mut a: PassA, mut b: PassA) -> PassA {
+    if a.case.len() < b.case.len() {
+        std::mem::swap(&mut a, &mut b);
     }
-    (case, acr, shouted)
+    for (k, v) in b.case {
+        let e = a.case.entry(k).or_default();
+        e.0 += v.0;
+        e.1 += v.1;
+    }
+    a.acronyms.extend(b.acronyms);
+    a.shouted += b.shouted;
+    a
 }
 
 impl ConceptIndex {
@@ -519,8 +525,10 @@ impl ConceptIndex {
         let n = chunks.len();
         let n_sources = chunks.iter().map(|c| c.source).collect::<HashSet<_>>().len();
         // Pass A: case statistics and the acronyms seen outside shouted lines.
-        let parts: Vec<PassA> = chunks.par_iter().map(pass_a).collect();
-        let (m, acronyms, shouted_lines) = merge_case(parts);
+        // Merged in parallel: the statistics are sums and a union, the same in any order.
+        let empty = || PassA { case: HashMap::new(), acronyms: HashSet::new(), shouted: 0 };
+        let merged = chunks.par_iter().map(pass_a).reduce(empty, merge_two);
+        let (m, acronyms, shouted_lines) = (merged.case, merged.acronyms, merged.shouted);
         let mut case = CaseStats { m, b_words: HashSet::new() };
         // Pass B: X3(b) name words.
         let b_parts: Vec<HashSet<String>> = chunks.par_iter().map(|c| pass_b(c, &case, &acronyms)).collect();

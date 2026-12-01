@@ -16,17 +16,23 @@
 //!   check keeps only candidates of strictly older sources, so it could add none.
 //! - It runs inside the write that learned the chunks, on the store in memory, instead of
 //!   reading `knowledge.bin` again.
+//! - The plain route's retrievals, and the sentence passages' embedding batches, run several at
+//!   a time ([`crate::embed::run_pool`]): each is independent and its vectors are bit-identical
+//!   however the runs are scheduled.
+//! - A sentence pair's V2(a)–(c) test reads each sentence's values and subject terms computed
+//!   once per sentence ([`correct::PairPre`]) instead of once per pair: the same result for
+//!   every pair (a test checks it pair by pair).
 //! - A store that predates the index (or was learned with `[memory] corrections = false`) has a
 //!   backlog of unchecked chunks. A `learn` checks the backlog with its own chunks when it is at
 //!   most [`LEARN_BACKLOG_LIMIT`] chunks; otherwise it checks only its own chunks and leaves the
 //!   backlog to `sage dream`, which checks every unchecked chunk.
 
-use std::cell::OnceCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+use rayon::prelude::*;
 use serde::Serialize;
 
 use super::concepts::ConceptIndex;
@@ -76,8 +82,9 @@ pub struct Timings {
     pub read: u64,
     /// Rebuilding the concept index.
     pub index: u64,
-    /// The online check, and inside it: the plain candidate route (query embedding and
-    /// retrieval, the lexical index included) and the sentence passages' embedding (V2(d)).
+    /// The online check (wall time), and inside it: the plain candidate route (query embedding
+    /// and retrieval, the lexical index included; wall time) and the sentence passages'
+    /// embedding for V2(d) (summed over its batches, which run several at a time).
     pub check: u64,
     pub plain: u64,
     pub embed_sentences: u64,
@@ -282,55 +289,42 @@ pub fn online_check_timed(
     }
     let timed = Timed { inner: embedder, doc_nanos: AtomicU64::new(0), docs: AtomicU64::new(0) };
     let mut stats = CheckStats::default();
-    let mut plain_nanos: u128 = 0;
-    // Built on first use: a check whose chunks have no older source to compare with needs no
-    // lexical index and no query embedding.
-    let retriever: OnceCell<Result<Retriever, RetrieveError>> = OnceCell::new();
-    let ro = RetrieveOptions { top_k: correct::PLAIN_CANDIDATES, ..RetrieveOptions::default() };
+    // The plain candidate route, for every chunk the check will ask it for (a chunk with value
+    // sentences, `correct::online_check`'s condition) and that has a strictly older source to
+    // compare with (only those become candidates). Computed up front, several chunks at a time:
+    // each retrieval is independent and its result doesn't depend on the others (embeddings
+    // are bit-identical however they are scheduled), so the candidates are the same.
+    let t0 = Instant::now();
     let oldest: Option<u64> = store.sources().iter().map(|s| s.learned_at).min();
-    let mut failure: Option<RetrieveError> = None;
-    let mut plain = |row: usize| -> Vec<u64> {
-        let c = &store.chunks()[row];
-        let t_new = store.source(&c.source).map(|r| r.learned_at).unwrap_or(c.meta.learned_at);
-        // Only chunks of strictly older sources become candidates.
-        if oldest.is_none_or(|o| o >= t_new) {
-            return vec![];
+    let need_plain: Vec<usize> = rows
+        .iter()
+        .copied()
+        .filter(|&r| {
+            let c = &store.chunks()[r];
+            let t_new = store.source(&c.source).map(|s| s.learned_at).unwrap_or(c.meta.learned_at);
+            oldest.is_some_and(|o| o < t_new) && !correct::chunk_sentences_for(store, idx, r, Detector::V2).is_empty()
+        })
+        .collect();
+    let mut plain_hits: HashMap<usize, Vec<u64>> = HashMap::with_capacity(need_plain.len());
+    if !need_plain.is_empty() {
+        let retriever = Retriever::new(store, Some(embedder)).map_err(UpdateError::Retrieve)?;
+        let ro = RetrieveOptions { top_k: correct::PLAIN_CANDIDATES, ..RetrieveOptions::default() };
+        let results: Vec<(usize, Result<Vec<u64>, RetrieveError>)> = correct::embed_pool().install(|| {
+            need_plain
+                .par_iter()
+                .map(|&r| (r, retriever.retrieve(&store.chunks()[r].text, &ro).map(|res| res.hits.iter().map(|h| h.chunk_id).collect())))
+                .collect()
+        });
+        for (r, res) in results {
+            plain_hits.insert(r, res.map_err(UpdateError::Retrieve)?);
         }
-        let t0 = Instant::now();
-        stats.plain_routes += 1;
-        let r = match retriever.get_or_init(|| Retriever::new(store, Some(embedder))) {
-            Ok(r) => r,
-            Err(e) => {
-                failure.get_or_insert(clone_retrieve_error(e));
-                return vec![];
-            }
-        };
-        let out = match r.retrieve(&c.text, &ro) {
-            Ok(res) => res.hits.iter().map(|h| h.chunk_id).collect(),
-            Err(e) => {
-                failure.get_or_insert(e);
-                vec![]
-            }
-        };
-        plain_nanos += t0.elapsed().as_nanos();
-        out
-    };
-    let recs = correct::online_check(store, idx, rows, &mut plain, Check::V2(&timed));
-    if let Some(e) = failure {
-        return Err(UpdateError::Retrieve(e));
     }
-    stats.plain_ms = (plain_nanos / 1_000_000) as u64;
+    stats.plain_routes = need_plain.len();
+    stats.plain_ms = t0.elapsed().as_millis() as u64;
+    let mut plain = |row: usize| -> Vec<u64> { plain_hits.get(&row).cloned().unwrap_or_default() };
+    let recs = correct::online_check(store, idx, rows, &mut plain, Check::V2(&timed));
     stats.sentences_embedded = timed.docs.load(Ordering::Relaxed) as usize;
     stats.embed_sentences_ms = timed.doc_nanos.load(Ordering::Relaxed) / 1_000_000;
     recs.map(|r| (r, stats)).map_err(UpdateError::Embed)
 }
 
-fn clone_retrieve_error(e: &RetrieveError) -> RetrieveError {
-    match e {
-        RetrieveError::EmbedderMismatch { store, embedder } => {
-            RetrieveError::EmbedderMismatch { store: store.clone(), embedder: embedder.clone() }
-        }
-        RetrieveError::DimMismatch { store, query } => RetrieveError::DimMismatch { store: *store, query: *query },
-        other => RetrieveError::Embed(EmbedError::Failed(other.to_string())),
-    }
-}

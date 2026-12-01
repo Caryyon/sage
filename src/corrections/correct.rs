@@ -66,6 +66,12 @@ pub const CUES: [&str; 18] = [
     "supersedes",
 ];
 
+/// The thread pool the corrections check embeds with: several embedding runs at once
+/// ([`crate::embed::run_pool`]; runs at once give bit-identical vectors).
+pub fn embed_pool() -> rayon::ThreadPool {
+    crate::embed::run_pool()
+}
+
 /// Detector v2 (§20.3, V2(d)): two sentences state the same thing when their passages' cosine is
 /// at least τ (the cosine §7.7 and D9 registered).
 pub const TAU: f32 = 0.75;
@@ -1060,6 +1066,80 @@ pub fn pair_conflict_v2(
     Some((ty, shared.first().map(|&c| idx.concept(c).norm.clone())))
 }
 
+/// What [`pair_conflict_v2`] reads of one sentence, computed once per sentence instead of once
+/// per sentence pair: its (non-name) values by type, and its subject terms for a pair that shares
+/// no concept (then every name of the sentence is a name value, so they depend on the sentence
+/// alone).
+pub struct PairPre {
+    vals: BTreeMap<VType, BTreeSet<String>>,
+    subject_unshared: HashSet<String>,
+}
+
+impl PairPre {
+    pub fn of(idx: &ConceptIndex, x: &SentInfo, header: &HashSet<String>) -> PairPre {
+        let mut vals: BTreeMap<VType, BTreeSet<String>> = BTreeMap::new();
+        for v in &x.values {
+            vals.entry(v.vtype).or_default().insert(v.norm.clone());
+        }
+        let name_terms: HashSet<String> = x.names.iter().flat_map(|&c| terms(&idx.concept(c).norm)).collect();
+        let mut subject_unshared = header.clone();
+        subject_unshared.extend(x.sent_terms.iter().filter(|w| !name_terms.contains(*w)).map(|w| light_stem(w)));
+        PairPre { vals, subject_unshared }
+    }
+}
+
+/// [`pair_conflict_v2`] with each sentence's [`PairPre`]: the same result for every pair (the
+/// tests check it pair by pair), without rebuilding the per-sentence sets for every pair.
+pub fn pair_conflict_v2_pre(
+    idx: &ConceptIndex,
+    s: &SentInfo,
+    t: &SentInfo,
+    ps: &PairPre,
+    pt: &PairPre,
+) -> Option<(VType, Option<String>)> {
+    // (a) first: the conditions are a conjunction, so their order doesn't change the result.
+    if s.id_numbers != t.id_numbers {
+        return None;
+    }
+    let shared: Vec<u32> = s.concepts.iter().copied().filter(|c| t.concepts.binary_search(c).is_ok()).collect();
+    let ns: Vec<u32> = s.names.iter().copied().filter(|c| !shared.contains(c)).collect();
+    let nt: Vec<u32> = t.names.iter().copied().filter(|c| !shared.contains(c)).collect();
+    let (cs, ct) = (s.values.len() + ns.len(), t.values.len() + nt.len());
+    if !(MIN_VALUES..=MAX_VALUES).contains(&cs) || !(MIN_VALUES..=MAX_VALUES).contains(&ct) {
+        return None;
+    }
+    // (b) exactly one of the types both fill differs, and its two sets are disjoint. Values
+    // never have type Name; names are the pair's name values (concepts are unique by norm, so
+    // comparing concept ids compares their norms).
+    let mut differing: Option<VType> = None;
+    let mut n_diff = 0;
+    for (ty, a) in &ps.vals {
+        if let Some(b) = pt.vals.get(ty) {
+            if a != b {
+                n_diff += 1;
+                differing = Some(*ty);
+            }
+        }
+    }
+    if !ns.is_empty() && !nt.is_empty() && ns != nt {
+        n_diff += 1;
+        differing = Some(VType::Name);
+    }
+    if n_diff != 1 {
+        return None;
+    }
+    let ty = differing?;
+    let disjoint = if ty == VType::Name { ns.iter().all(|c| !nt.contains(c)) } else { ps.vals[&ty].is_disjoint(&pt.vals[&ty]) };
+    if !disjoint {
+        return None;
+    }
+    // (c) a shared subject term, or a shared concept.
+    if shared.is_empty() && ps.subject_unshared.is_disjoint(&pt.subject_unshared) {
+        return None;
+    }
+    Some((ty, shared.first().map(|&c| idx.concept(c).norm.clone())))
+}
+
 /// The first correction cue in `text` (case-insensitive, word-bounded, whitespace collapsed).
 pub fn find_cue(text: &str) -> Option<&'static str> {
     let hay = collapse_ws(text).to_lowercase();
@@ -1253,19 +1333,23 @@ fn check_pairs_v2(
         vtype: VType,
         concept: Option<String>,
     }
-    let mut headers: HashMap<usize, HashSet<String>> = HashMap::new();
+    // Per row, the sentences and what V2(a)–(c) read of each (computed once per row).
+    let mut pre: HashMap<usize, Vec<PairPre>> = HashMap::new();
     let mut per_pair: Vec<Vec<Cand>> = Vec::with_capacity(pairs.len());
     for &(n, o, _) in pairs {
         for r in [n, o] {
-            sents.entry(r).or_insert_with(|| chunk_sentences_for(store, idx, r, Detector::V2));
-            headers.entry(r).or_insert_with(|| header_subject(store, r));
+            if !pre.contains_key(&r) {
+                let ss = sents.entry(r).or_insert_with(|| chunk_sentences_for(store, idx, r, Detector::V2));
+                let h = header_subject(store, r);
+                pre.insert(r, ss.iter().map(|x| PairPre::of(idx, x, &h)).collect());
+            }
         }
         let (sn, so) = (&sents[&n], &sents[&o]);
-        let (hn, ho) = (&headers[&n], &headers[&o]);
+        let (pn, po) = (&pre[&n], &pre[&o]);
         let mut cands = vec![];
         for (si, s) in sn.iter().enumerate() {
             for (ti, t) in so.iter().enumerate() {
-                if let Some((vtype, concept)) = pair_conflict_v2(idx, s, t, hn, ho) {
+                if let Some((vtype, concept)) = pair_conflict_v2_pre(idx, s, t, &pn[si], &po[ti]) {
                     cands.push(Cand { si, ti, vtype, concept });
                 }
             }
@@ -1284,11 +1368,25 @@ fn check_pairs_v2(
             }
         }
     }
+    // The batches are the registered ones (first-use order, 32 at a time); several run at once.
+    // A passage's vector doesn't depend on its batch or on what else runs (bit for bit), so the
+    // cosines are the same as one batch after another.
     let mut vecs: HashMap<(usize, usize), Vec<f32>> = HashMap::with_capacity(need.len());
-    for batch in need.chunks(SENT_BATCH) {
-        let texts: Vec<String> = batch.iter().map(|&(r, i)| sentence_passage(store, r, &sents[&r][i])).collect();
-        let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-        let vs = embedder.embed_documents(&refs)?;
+    let sents_ref: &HashMap<usize, Vec<SentInfo>> = sents;
+    let batches: Vec<&[(usize, usize)]> = need.chunks(SENT_BATCH).collect();
+    let embedded: Vec<Result<Vec<Vec<f32>>, EmbedError>> = embed_pool().install(|| {
+        use rayon::prelude::*;
+        batches
+            .par_iter()
+            .map(|batch| {
+                let texts: Vec<String> = batch.iter().map(|&(r, i)| sentence_passage(store, r, &sents_ref[&r][i])).collect();
+                let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+                embedder.embed_documents(&refs)
+            })
+            .collect()
+    });
+    for (batch, vs) in batches.iter().zip(embedded) {
+        let vs = vs?;
         if vs.len() != batch.len() {
             return Err(EmbedError::Failed(format!("{} sentence vectors for {} passages", vs.len(), batch.len())));
         }

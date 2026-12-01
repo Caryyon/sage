@@ -38,6 +38,8 @@ pub mod text;
 pub mod update;
 
 #[cfg(test)]
+mod perf;
+#[cfg(test)]
 mod tests;
 
 pub use apply::{apply_records, Applied};

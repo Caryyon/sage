@@ -11,7 +11,7 @@
 //!   that checking a backlog in two steps equals checking everything at once;
 //! - the dream: deterministic, idempotent, never touches `knowledge.bin`, never deletes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::time::Instant;
 
@@ -293,6 +293,41 @@ fn the_records_of_the_fixture_are_pinned() {
         assert!(r.cosine.unwrap() >= correct::TAU);
     }
     assert_eq!(format!("{:016x}", super::product_params_hash()), "f19d411e95325ef6");
+}
+
+#[test]
+fn the_precomputed_pair_check_equals_detector_v2s_for_every_sentence_pair() {
+    let emb = BowEmbedder::new(256);
+    let mut docs = corpus();
+    // Pairs that share no concept, that share several, names on one side only, two differing
+    // slots, identifier numbers, value counts outside 1–3.
+    docs.push((note("note:x1", "Platform 4 trains leave at 08:15 and 09:15 from the east side of Corrour."), 700));
+    docs.push((note("note:x2", "Platform 5 trains now leave at 08:40 from the east side of Corrour."), 800));
+    docs.push((note("note:x3", "Version 2.2 was released on 17 June with Heron metrics."), 900));
+    docs.push((note("note:x4", "Version 2.3 was released on 22 September, now with Heron metrics."), 1000));
+    docs.push((note("note:x5", "Bettina Lund and Hugo Brannigan meet the Feldspar team on Thursday."), 1100));
+    docs.push((note("note:x6", "Ines Carvalho now meets the Feldspar team on Friday."), 1200));
+    let store = store_at(&emb, &docs);
+    let idx = ConceptIndex::build(&store);
+    let rows: Vec<(usize, Vec<correct::SentInfo>, HashSet<String>)> = (0..store.len())
+        .map(|r| (r, correct::chunk_sentences_for(&store, &idx, r, correct::Detector::V2), correct::header_subject(&store, r)))
+        .collect();
+    let (mut pairs, mut some) = (0, 0);
+    for (_, sa, ha) in &rows {
+        let pa: Vec<correct::PairPre> = sa.iter().map(|x| correct::PairPre::of(&idx, x, ha)).collect();
+        for (_, sb, hb) in &rows {
+            let pb: Vec<correct::PairPre> = sb.iter().map(|x| correct::PairPre::of(&idx, x, hb)).collect();
+            for (i, s) in sa.iter().enumerate() {
+                for (j, t) in sb.iter().enumerate() {
+                    let want = correct::pair_conflict_v2(&idx, s, t, ha, hb);
+                    assert_eq!(correct::pair_conflict_v2_pre(&idx, s, t, &pa[i], &pb[j]), want);
+                    pairs += 1;
+                    some += usize::from(want.is_some());
+                }
+            }
+        }
+    }
+    assert!(pairs > 500 && some > 20, "{pairs} pairs, {some} conflicts: the corpus exercises both outcomes");
 }
 
 #[test]
