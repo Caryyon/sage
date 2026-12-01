@@ -48,16 +48,21 @@ enum Commands {
         #[command(subcommand)]
         command: NodeCommands,
     },
-    /// v0.6, experimental: run a dream cycle on the NCA grid (brain.bin), not the knowledge store
+    /// Offline consolidation: check everything learned for corrections (newer information that
+    /// updates older memories) and report; deterministic, never changes what was learned
     #[cfg(not(feature = "cube"))]
-    Dream {
-        /// Show last N dream summaries instead of running a new dream
-        #[arg(long)]
-        show: bool,
-        /// Number of dream steps to run
-        #[arg(short, long, default_value_t = 5)]
-        steps: usize,
-    },
+    #[command(
+        long_about = "Offline consolidation of the knowledge store. A dream rebuilds the concept index (and brings it \
+                      up to date if the store was learned before SAGE had one), then checks every pair of passages from \
+                      different sources that share a name or identifier for a correction: a newer passage that states \
+                      a different value for the same thing, with a correction cue (\"now\", \"changed to\", \"moved \
+                      to\", ...). Search then ranks each newer passage above the one it updates and marks the older one.\n\n\
+                      Offline (no network, no LLM), deterministic and idempotent: dreaming twice with nothing new finds \
+                      the same. It never changes or deletes what was learned (knowledge.bin); it writes cube.index.bin, \
+                      cube.bin and cube.dreams.jsonl in the data directory. With [memory] corrections = false in \
+                      config.toml there is nothing to do."
+    )]
+    Dream(DreamArgs),
     /// Dream (Memory Cube research build): link sentences across documents that name the same
     /// thing, and find corrections; offline, deterministic. --grid runs the v0.6 NCA-grid dream
     #[cfg(feature = "cube")]
@@ -504,21 +509,19 @@ fn main() {
         None => run_chat(ChatArgs::defaults()),
         Some(Commands::Chat(args)) => run_chat(args),
         #[cfg(not(feature = "cube"))]
-        Some(Commands::Dream { show, steps }) => {
-            if show {
-                run_dream_show();
+        Some(Commands::Dream(args)) => {
+            if args.grid {
+                run_grid_dream(args.show, args.steps);
             } else {
-                run_dream(steps);
+                run_corrections_dream(args.json);
             }
         }
         #[cfg(feature = "cube")]
         Some(Commands::Dream(args)) => {
             if args.grid {
-                if args.show {
-                    run_dream_show();
-                } else {
-                    run_dream(args.steps);
-                }
+                run_grid_dream(args.show, args.steps);
+            } else if args.product {
+                run_corrections_dream(args.json);
             } else {
                 cube_cli::run_dream(&args);
             }
@@ -833,6 +836,60 @@ fn main() {
             }
         },
     }
+}
+
+/// `sage dream` options (default build).
+#[derive(clap::Args)]
+struct DreamArgs {
+    /// Print the digest as one JSON object on stdout (the human lines go to stderr)
+    #[arg(long)]
+    json: bool,
+    /// Run the v0.6 NCA-grid dream (brain.bin) instead: research builds only (--features research)
+    #[arg(long, hide = true)]
+    grid: bool,
+    /// With --grid: show the last grid-dream summaries instead of running one
+    #[arg(long, requires = "grid", hide = true)]
+    show: bool,
+    /// With --grid: number of dream steps to run
+    #[arg(short, long, default_value_t = 5, hide = true)]
+    steps: usize,
+}
+
+/// `sage dream`: the product's offline consolidation (concept index and corrections).
+fn run_corrections_dream(json: bool) {
+    let mut sage = open_sage();
+    let v = sage.dream().unwrap_or_else(|e| fail(e));
+    let lines: Vec<String> =
+        v["digest"].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    if json {
+        for l in &lines {
+            eprintln!("{}", sage::app::terminal_safe(l));
+        }
+        print_json(&v);
+    } else {
+        for l in &lines {
+            println!("{}", sage::app::terminal_safe(l));
+        }
+    }
+}
+
+/// `sage dream --grid`: the v0.6 NCA-grid dream, research code (`--features research`).
+#[cfg(feature = "research")]
+fn run_grid_dream(show: bool, steps: usize) {
+    if show {
+        run_dream_show();
+    } else {
+        run_dream(steps);
+    }
+}
+
+#[cfg(not(feature = "research"))]
+fn run_grid_dream(_show: bool, _steps: usize) {
+    eprintln!(
+        "The v0.6 NCA-grid dream (brain.bin) is research code and not part of this build: build SAGE with \
+         `--features research` to run it.\n`sage dream` without --grid consolidates what you have learned (corrections)."
+    );
+    std::process::exit(2);
 }
 
 /// `sage chat` options. The LLM flags override `[llm]` in config.toml for this session.
@@ -2659,6 +2716,7 @@ fn run_model_status() {
 }
 
 /// Run a dream cycle — find activated cells, run curiosity probes, log results.
+#[cfg(feature = "research")]
 fn run_dream(steps: usize) {
     use sage::distributed_knowledge::{default_brain_path, KnowledgeStore, NCAKnowledge};
     use sage::grid::KNOWLEDGE_ACTIVATION;
@@ -2787,6 +2845,7 @@ fn run_dream(steps: usize) {
 }
 
 /// Extract a short topic from text (first ~50 chars or first sentence).
+#[cfg(feature = "research")]
 fn extract_topic(text: &str) -> String {
     let text = text.trim();
     // Try to get first sentence
@@ -2804,6 +2863,7 @@ fn extract_topic(text: &str) -> String {
 }
 
 /// Show last 10 dream summaries from dreams.log
+#[cfg(feature = "research")]
 fn run_dream_show() {
     let dreams_log_path = sage_home().join("dreams.log");
 
@@ -3148,6 +3208,29 @@ fn print_learn_report(report: &sage::app::LearnReport, recursive: bool) {
         report.store.chunks,
         plural(report.store.chunks)
     );
+    if let Some(c) = &report.corrections {
+        if let Some(line) = corrections_line(c) {
+            println!("{line}");
+        }
+    }
+}
+
+/// One line on what the corrections check found, when it found something.
+fn corrections_line(c: &sage::app::CorrectionsReport) -> Option<String> {
+    (c.new_confirmed > 0).then(|| {
+        format!(
+            "Corrections: {} newer passage{} update{} something learned earlier; search ranks {} above what {} update{} \
+             (the older passages stay, marked). {} supersession{} recorded in all.",
+            c.new_confirmed,
+            plural(c.new_confirmed),
+            if c.new_confirmed == 1 { "s" } else { "" },
+            if c.new_confirmed == 1 { "it" } else { "them" },
+            if c.new_confirmed == 1 { "it" } else { "they" },
+            if c.new_confirmed == 1 { "s" } else { "" },
+            c.confirmed,
+            plural(c.confirmed)
+        )
+    })
 }
 
 /// clap value parser for `ask -k` and `search --limit`: a whole number, at least 1.
@@ -3216,6 +3299,9 @@ fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool) {
         );
         println!("    {}", sage::app::terminal_safe(&h.source));
         println!("    {}", sage::app::terminal_safe(&snippet(&h.text, query, 240)));
+        if let Some(note) = sage::app::superseded_note(&result, i) {
+            println!("    ↳ {}", sage::app::terminal_safe(&note));
+        }
         println!();
     }
 }
@@ -3281,9 +3367,13 @@ fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: boo
                 sage::app::terminal_safe(&display_title(&c.title, &c.heading_path)),
                 sage::app::terminal_safe(&c.source)
             );
+            if let Some(note) = sage::app::cited_superseded_note(&answer, &retrieval, c.chunk_id) {
+                println!("      ↳ {}", sage::app::terminal_safe(&note));
+            }
         }
     }
 }
+
 
 /// `sage remember "<text>"`
 fn run_remember(text: &str, important: bool, json: bool) {
@@ -3295,6 +3385,9 @@ fn run_remember(text: &str, important: bool, json: bool) {
         println!("Already remembered as {} ({}).", r.source, r.title);
     } else {
         println!("Remembered as {} ({}){}.", r.source, r.title, if important { ", marked important" } else { "" });
+        if let Some(line) = r.corrections.as_ref().and_then(corrections_line) {
+            println!("{line}");
+        }
     }
 }
 
@@ -3472,6 +3565,7 @@ fn run_status(json: bool) {
     if let Some(n) = &st.llm.remote_notice {
         println!("                    {n}");
     }
+    println!("  Corrections:      {}", corrections_status_line(&st));
     if let Some(p) = &st.legacy_backup {
         println!("  v0.6 backup:      {} (kept after the upgrade; safe to delete)", p.display());
     }
@@ -3486,6 +3580,39 @@ fn run_status(json: bool) {
         println!("  WARNING:          v0.6 data in {} is not being used:", dir.display());
         println!("{}", sage::app::old_layout_warning(dir, &st.home));
     }
+}
+
+/// The `Corrections:` line of `sage status`.
+fn corrections_status_line(st: &sage::app::Status) -> String {
+    use sage::app::StoreState;
+    let c = &st.corrections;
+    if !c.enabled {
+        return "off ([memory] corrections = false in config.toml): search is plain retrieval".to_string();
+    }
+    let learned = matches!(st.store, StoreState::Ready { .. } | StoreState::Legacy { .. });
+    if !learned {
+        return "on (newer information that corrects older memories ranks above them)".to_string();
+    }
+    if let Some(p) = &c.problem {
+        return format!("on, not applied: {p}");
+    }
+    if !c.active {
+        return "on, not active yet: this store has no concept index; the next `sage learn` or `sage dream` builds it"
+            .to_string();
+    }
+    let mut s = format!(
+        "on — {} supersession{} recorded (newer passages ranked above the ones they update)",
+        c.supersessions,
+        plural(c.supersessions)
+    );
+    if c.unchecked > 0 {
+        s.push_str(&format!("; {} passage{} not checked yet (`sage dream` checks them)", c.unchecked, plural(c.unchecked)));
+    }
+    match c.last_dream_at {
+        Some(t) => s.push_str(&format!("; {} dream{}, last {}", c.dreams, plural(c.dreams as usize), format_unix_date(t))),
+        None => s.push_str("; no dream yet"),
+    }
+    s
 }
 
 /// Export knowledge state to a .sage file

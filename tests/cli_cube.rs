@@ -19,7 +19,8 @@ impl Sandbox {
         let dir = tempfile::Builder::new().prefix("sage-cube-cli-").tempdir().unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(dir.path(), dir.path().join(".sage")).unwrap();
-        std::fs::write(dir.path().join("config.toml"), "[llm]\nprovider = \"none\"\n").unwrap();
+        // Research arms run with the product's corrections off, so plain output is v0.7's (A0).
+        std::fs::write(dir.path().join("config.toml"), "[llm]\nprovider = \"none\"\n\n[memory]\ncorrections = false\n").unwrap();
         let docs = dir.path().join("docs");
         std::fs::create_dir(&docs).unwrap();
         for i in 0..30 {
@@ -190,9 +191,14 @@ fn cube_flags_are_wired() {
     assert!(!sb.run(&["search", "x", "--cube-arm", "corr"]).status.success());
     assert!(!sb.run(&["search", "x", "--cube", "--cube-arm", "full"]).status.success());
     assert!(!sb.run(&["dream", "--bridge-verify", "llm"]).status.success(), "--bridge-verify llm needs --llm");
-    // The v0.6 grid dream moved behind --grid.
+    // The v0.6 grid dream moved behind --grid, and is research code (`--features research`).
     let g = sb.run(&["dream", "--grid", "--show"]);
-    assert!(g.status.success(), "{}", String::from_utf8_lossy(&g.stderr));
+    if cfg!(feature = "research") {
+        assert!(g.status.success(), "{}", String::from_utf8_lossy(&g.stderr));
+    } else {
+        assert_eq!(g.status.code(), Some(2), "{}", String::from_utf8_lossy(&g.stderr));
+        assert!(String::from_utf8_lossy(&g.stderr).contains("--features research"));
+    }
 }
 
 /// Every arm of `eval/research/cube-variants-a5.json` (A5, §20.4) runs through the real CLI:
