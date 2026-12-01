@@ -409,10 +409,11 @@ fn digest_lines(
         lines.push("Corrections: no newer passage updates an older one.".to_string());
     } else {
         lines.push(format!(
-            "Corrections: {confirmed} newer passage{} {} an older one{}; search ranks each above the passage it updates and marks the older one.",
+            "Corrections: {confirmed} newer passage{} {} an older one{}; search ranks {} above the passage it updates and marks the older one.",
             if confirmed == 1 { "" } else { "s" },
             if confirmed == 1 { "updates" } else { "each update" },
             if found_confirmed > 0 { format!(" ({found_confirmed} found by this dream)") } else { String::new() },
+            if confirmed == 1 { "it" } else { "each" },
         ));
         let mut conf: Vec<&&Record> = all.iter().filter(|r| r.status == Status::Confirmed).collect();
         conf.sort_by_key(|r| std::cmp::Reverse((r.new_learned_at, r.new, r.old)));

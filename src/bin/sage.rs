@@ -3220,13 +3220,14 @@ fn corrections_line(c: &sage::app::CorrectionsReport) -> Option<String> {
     (c.new_confirmed > 0).then(|| {
         format!(
             "Corrections: {} newer passage{} update{} something learned earlier; search ranks {} above what {} update{} \
-             (the older passages stay, marked). {} supersession{} recorded in all.",
+             ({}). {} supersession{} recorded in all.",
             c.new_confirmed,
             plural(c.new_confirmed),
             if c.new_confirmed == 1 { "s" } else { "" },
             if c.new_confirmed == 1 { "it" } else { "them" },
             if c.new_confirmed == 1 { "it" } else { "they" },
             if c.new_confirmed == 1 { "s" } else { "" },
+            if c.new_confirmed == 1 { "the older passage stays, marked" } else { "the older passages stay, marked" },
             c.confirmed,
             plural(c.confirmed)
         )
