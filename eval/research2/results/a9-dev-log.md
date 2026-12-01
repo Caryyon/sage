@@ -402,3 +402,39 @@ again a search that repeats the question's own name ("Hallgarth Farms Cooperativ
 gold memory is often judged but another memory about the anchor acts first: on a07 a statement about Galena's
 funding (r = 1.18 in I1) or its lead (r = 1.27 in I2) outranks the Pemberton Cells statement (0.93, 0.72); on a23
 in I1 a second Hugo Brannigan statement (r = −0.07) beats the euphonium one (−0.32).
+
+## Probes after I2 (2 of the 20 configurations used)
+
+Probe pairs for the dream's generation (`/tmp/sage-r5d-eval/probe-pairs-rd.jsonl`, 65 research-dev pairs): the 15
+gold pairs among the candidates, the other 37 pairs of I1's audit sample (including its 5 errors), and 13 pairs
+I1 read as `none`, drawn with seed 20261201. LLMQ2 probes run `sage search … --cube-arm llmq` on every research-dev
+and v0.7 dev question in copies of the shared A0 sandboxes (`eval/research2/a9_llmq_probe.py`, K = 5); a probe's
+"false insert" is the harness's definition on its own search.
+
+- **P1** 2026-12-01 14:32–14:38: **`a9-p2`** (sha256 `c96605c0…4417b58`) × qwen3:14b × `a5`. What changed from
+  `a9-p1`, and why (I1's audit and I1/I2's LLMQ2): statements of at most 30 words that keep each role and relation
+  as its passage states it and state only the newer of two values; two more verification examples (a newer value,
+  supported; a changed "who manages whom", not supported); LLMQ proposes a search only for an indirect mention
+  (role, description, project, first name, nickname) that the passages resolve to a fuller name, never one that
+  repeats the name the search already uses. Its check passes (the name check hit only common words, now listed).
+  GPU in every record (10.80 GB). 134 LLMQ calls (p50 0.52 s) and 110 dream calls (145,250 prompt tokens), 6 min.
+  - LLMQ2, research dev: follow-ups on 26 of 62 searches past the gates (I2: 27); insertions of the gold target on
+    a18, a19, a20, a26; one research-dev unanswerable with a false insert (u10, r2 −0.32); u05 and u06 no longer get
+    a search. v0.7 dev: 4 false inserts (dev-004, dev-021, dev-035, dev-040). Three of the four replies had an
+    empty `entity` and a query that repeats the question's own name.
+  - Read against `a5-tight` (floor 0.0, δ 1.5; from the logged r2 and ℓ_ref, so approximate: the trial order can
+    differ): the four gold insertions pass (r2 0.42 to 1.08, margins 1.83 to 3.39); u10 and three of the four v0.7
+    dev false inserts don't (dev-035 does, r2 1.20).
+  - Generation (65 pairs): kept 42, none 12, rejected 3, c3_fail 3, c4_fail (approximate) 4, no_statement 1; 14 of
+    the 15 gold pairs kept (a09's rejected). Of I1's five wrong statements, the re-written ones keep the relations
+    ("which has an account lead named Ines Carvalho") and the stale dashboard pair now gives `none`. Statements are
+    still often over 30 words (median 28, up to 51).
+- **P2** 2026-12-01 14:40–14:44: **`a9-p3`** (sha256 `d652d706…c7fd4f`) × qwen3:14b × `a5`, LLMQ2 only (its
+  generation and verification are `a9-p2`'s, unchanged). What changed: LLMQ's three conditions listed one by one,
+  and "an empty entity means an empty query" (P1's empty-entity replies). GPU in every record. Result: worse:
+  follow-ups on 34 of 62 research-dev and 46 of 72 v0.7 dev searches; false inserts on 2 research-dev
+  unanswerables (u09, u10) and 12 v0.7 dev questions. `a9-p3` is not used further.
+
+Choice for I3: `a9-p2` × qwen3:14b with the gate `a5-tight` (the LLMQ2 reading above; DREAM2 runs with the same
+configuration).
+
