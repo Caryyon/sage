@@ -1,0 +1,66 @@
+ 12:02:04 up 7 days, 21:17,  3 users,  load average: 60.78, 81.32, 47.06
+   Compiling sage v0.8.0-dev (/home/cwolff/Code/sage-r4-wt/corrections-v3)
+warning: unnecessary parentheses around assigned value
+   --> src/distributed_knowledge/encoder.rs:772:14
+    |
+772 |     let u2 = (h2 as f64 / u64::MAX as f64);
+    |              ^                           ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+772 -     let u2 = (h2 as f64 / u64::MAX as f64);
+772 +     let u2 = h2 as f64 / u64::MAX as f64;
+    |
+
+warning: unused import: `std::time::Instant`
+  --> src/hdc/mod.rs:13:5
+   |
+13 | use std::time::Instant;
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `features_for_position`
+   --> src/distributed_knowledge/decoder.rs:229:9
+    |
+229 |     let features_for_position = if !query_features.is_semantic {
+    |         ^^^^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_features_for_position`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `n`
+   --> src/distributed_knowledge/encoder.rs:672:9
+    |
+672 |     let n = features.values.len();
+    |         ^ help: if this is intentional, prefix it with an underscore: `_n`
+
+warning: unused variable: `feat_len`
+   --> src/distributed_knowledge/encoder.rs:860:9
+    |
+860 |     let feat_len = features.values.len().max(1);
+    |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_feat_len`
+
+warning: unused variable: `subject`
+   --> src/inference/local_synthesis.rs:350:17
+    |
+350 |             let subject = key_terms.first().unwrap();
+    |                 ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_subject`
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> src/hdc/mod.rs:145:27
+    |
+145 |     pub fn query_detailed(&self, embedding: &[f32], k: usize) -> Vec<HdcQueryResult> {
+    |                           ^^^^^ the lifetime is elided here          ^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+    |
+145 |     pub fn query_detailed(&self, embedding: &[f32], k: usize) -> Vec<HdcQueryResult<'_>> {
+    |                                                                                    ++++
+
+warning: `sage` (lib) generated 7 warnings (run `cargo fix --lib -p sage` to apply 7 suggestions)
+    Finished `release` profile [optimized] target(s) in 32.80s
+CARGO_TARGET_DIR=/tmp/sage-build-r4c cargo build --release --locked --feature  143.89s user 37.37s system 551% cpu 32.847 total
+rc=0
