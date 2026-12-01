@@ -26,3 +26,14 @@ The sealed split keeps its own log in `~/sage-eval-sealed/research2-test/AUDIT.m
 - Trap cleanliness: no trap's original document holds a statement that a correction-true question
   corrects (checked by the validator). Where a trap value is itself new information (the staging
   port, the Sunday bus), it changes nothing that the original passage states.
+
+## 2026-12-01: v0.8 baselines run (A0, CORR5, A0 with qwen2.5:7b answers)
+
+No question, span or document was changed after the runs. Two findings about the split itself,
+left as they are because they test real behaviour:
+
+- c05 and c12 (newer editions) cannot be won by v0.8 search in either arm: the changed passage of
+  the newer edition is never returned (see `results/baseline-v0.8.md`).
+- c11: with corrections on, v0.8 records the incident review as updated by the backup-window
+  notice (a wrong supersession) and shows that record on the stale hit. A finding about v0.8,
+  not a defect of the question.
