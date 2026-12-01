@@ -25,9 +25,9 @@ guessing. It runs on your machine and needs no LLM, no account and no API key.
   "I haven't learned anything about that yet.", and no LLM is asked to make something up.
 - **It can notice corrections (experimental, opt-in).** With `[memory] corrections = true`,
   when something you teach it later says a value changed ("the console is now on port 7643"),
-  search puts the newer passage first and marks the older one as updated. Nothing is deleted or
-  hidden. It is off by default because it still makes mistakes that are easy to run into. See
-  [Corrections](#corrections-experimental-opt-in).
+  search ranks the newer passage directly above the older one and marks the older one as
+  updated. Nothing is deleted or hidden. It is off by default because it still makes mistakes
+  that are easy to run into. See [Corrections](#corrections-experimental-opt-in).
 - **It works with whatever AI you have, or none.** No LLM at all; your own LLM (Ollama, LM
   Studio, llama.cpp, vLLM, a hosted API); or as the memory of another AI tool through
   `sage mcp`.
