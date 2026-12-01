@@ -141,13 +141,23 @@ pub(crate) fn supersession_notes(sources: &[Source<'_>]) -> Vec<String> {
     out
 }
 
-fn user_message(question: &str, sources: &[Source<'_>]) -> String {
+/// The numbered sources of `retrieval` exactly as the grounded prompt renders them
+/// (`"[n] title › heading\nbody"`, blocks separated by a blank line), and the chunk id of each
+/// numbered source in order. Research build (amendment A7's follow-up query prompt).
+#[cfg(feature = "cube")]
+pub(crate) fn render_numbered(retrieval: &RetrievalResult, opts: &AnswerOptions) -> (String, Vec<u64>) {
+    let sources = select_sources(retrieval, opts);
+    (render_sources(&sources), sources.iter().map(|s| s.hit.chunk_id).collect())
+}
+
+fn user_message(question: &str, sources: &[Source<'_>], extra_notes: &[String]) -> String {
     let rendered = if sources.is_empty() {
         "(none)".to_string()
     } else {
         render_sources(sources)
     };
-    let notes = supersession_notes(sources);
+    let mut notes = supersession_notes(sources);
+    notes.extend(extra_notes.iter().cloned());
     let notes = if notes.is_empty() { String::new() } else { format!("\n\n{}", notes.join("\n")) };
     format!(
         "Sources:\n\n{rendered}{notes}\n\nQuestion: {}\n\n\
@@ -164,6 +174,17 @@ pub(crate) fn build_messages(
     sources: &[Source<'_>],
     history: &[ChatMessage],
 ) -> Vec<ChatMessage> {
+    build_messages_with(question, sources, history, &[])
+}
+
+/// [`build_messages`] with extra note lines after the sources (and after any supersession
+/// notes), before the question. With none, exactly [`build_messages`].
+pub(crate) fn build_messages_with(
+    question: &str,
+    sources: &[Source<'_>],
+    history: &[ChatMessage],
+    extra_notes: &[String],
+) -> Vec<ChatMessage> {
     let convo: Vec<&ChatMessage> = history
         .iter()
         .filter(|m| m.role != ChatRole::System)
@@ -177,7 +198,7 @@ pub(crate) fn build_messages(
     messages.extend(recent.iter().map(|m| (*m).clone()));
     messages.push(ChatMessage {
         role: ChatRole::User,
-        content: user_message(question, sources),
+        content: user_message(question, sources, extra_notes),
     });
     messages
 }

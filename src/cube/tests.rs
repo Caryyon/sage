@@ -1013,3 +1013,6 @@ fn gb5_prime_in_bridge_corr_runs_on_the_reordered_list() {
     assert_eq!(ids, vec![id_of_text(&store, "Alpha one"), three, id_of_text(&store, "Charlie"), id_of_text(&store, "Bravo")]);
     assert_eq!(out.result.confidence, plain.confidence);
 }
+
+// Amendment A7 (src/cube/tests/a7.rs).
+mod a7;

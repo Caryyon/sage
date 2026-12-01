@@ -212,6 +212,11 @@ pub struct LlmConfig {
     /// Seconds the LLM may take: for `sage ask` and specialists the whole answer (they don't
     /// stream); for `sage chat`, the first token and each gap between streamed chunks.
     pub timeout_secs: u64,
+    /// Sampling seed, sent to Ollama as `options.seed` on every call when set (research runs pin
+    /// it, with temperature 0, so that SAGE sends identical requests). Unset (the default):
+    /// nothing is sent and nothing changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seed: Option<u64>,
     /// Allow sending the API key over plain `http://` to a host that is neither this machine
     /// nor on a private network. Off by default: the key and the passages would cross the
     /// network unencrypted.
@@ -238,6 +243,7 @@ impl Default for LlmConfig {
             temperature: 0.2,
             max_tokens: 400,
             timeout_secs: 120,
+            seed: None,
             allow_insecure_http: false,
             api_key_in_file: false,
         }
@@ -479,7 +485,7 @@ pub fn parse_config_text(path: &str, contents: Option<&str>) -> (SageConfig, Vec
 /// warnings.
 fn unknown_keys(contents: &str) -> Vec<String> {
     const LLM: &[&str] = &[
-        "provider", "base_url", "model", "api_key_env", "temperature", "max_tokens", "timeout_secs",
+        "provider", "base_url", "model", "api_key_env", "temperature", "max_tokens", "timeout_secs", "seed",
         "allow_insecure_http", "api_key",
     ];
     const MCP: &[&str] = &["learn_roots", "allow_forget"];
@@ -642,6 +648,16 @@ timeout_secs = 30
             warnings.iter().any(|w| w.contains("api_key_env")),
             "{warnings:?}"
         );
+    }
+
+    #[test]
+    fn the_llm_seed_is_optional_and_a_known_key() {
+        let (cfg, warnings) = parse_config_text("c.toml", Some("[llm]\nprovider = \"ollama\"\nseed = 20261201\ntemperature = 0.0\n"));
+        assert_eq!(cfg.llm.seed, Some(20261201));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(LlmConfig::default().seed, None, "unset by default: nothing is sent");
+        let (cfg, _) = parse_config_text("c.toml", Some("[llm]\nprovider = \"ollama\"\n"));
+        assert_eq!(cfg.llm.seed, None);
     }
 
     #[test]

@@ -125,40 +125,27 @@ struct Mention {
     score: f32,
 }
 
-struct GroupDef {
-    rep: u32,
-    members: Vec<u32>,
-    kind: Kind,
+/// A concept group (§18.5 step 1): its representative concept, its members and its kind.
+pub(crate) struct GroupDef {
+    pub rep: u32,
+    pub members: Vec<u32>,
+    pub kind: Kind,
 }
 
-/// §7.6's sentence score with A1.11's IDF: Σ idf(w) / √len + 0.5·min(2, #value tokens).
-fn sentence_score(lex: &LexicalIndex, s: &str) -> f32 {
-    let ts = terms(s);
-    if ts.is_empty() {
-        return 0.0;
-    }
-    let n = lex.len() as f32;
-    let sum: f32 = ts
-        .iter()
-        .map(|t| {
-            let df = lex.doc_freq(t) as f32;
-            (1.0 + (n - df + 0.5) / (df + 0.5)).ln()
-        })
-        .sum();
-    let values = sentence_values(s).0.len().min(2) as f32;
-    sum / (ts.len() as f32).sqrt() + 0.5 * values
+/// An eligible group (§18.5 step 2) with its rows (the store rows with a standalone occurrence
+/// of a member, in the body or in the title or headings), df, sdf and IDF.
+pub(crate) struct Eligible {
+    pub def: GroupDef,
+    pub rows: Vec<u32>,
+    pub df: u32,
+    pub sdf: u32,
+    pub idf: f32,
 }
 
-/// Steps 1–7 of §18.5. `verify` is the exploratory LLM arm: called for candidate keys in
-/// priority order until `llm_calls` calls were made; only accepted keys are kept.
-pub fn build(
-    store: &KnowledgeStore,
-    idx: &ConceptIndex,
-    lex: &LexicalIndex,
-    mut verify: Option<(VerifyFn, usize)>,
-) -> Built {
-    let chunks = store.chunks();
-    let mut st = BuildStats::default();
+/// Steps 1–2 of §18.5: the concept groups and the eligible ones, in concept order. Counts go to
+/// `st` (`groups_total`, `excluded`, `eligible`). Shared by bridge construction and A7's
+/// concept route.
+pub(crate) fn eligible_groups(idx: &ConceptIndex, st: &mut BuildStats) -> Vec<Eligible> {
     // 1. Concept groups.
     let mut defs: Vec<GroupDef> = vec![];
     for (c, k) in idx.concepts.iter().enumerate() {
@@ -183,13 +170,6 @@ pub fn build(
     }
     st.groups_total = defs.len();
     // 2. Eligible groups.
-    struct Eligible {
-        def: GroupDef,
-        rows: Vec<u32>,
-        df: u32,
-        sdf: u32,
-        idf: f32,
-    }
     let mut eligible: Vec<Eligible> = vec![];
     for def in defs {
         let rep = idx.concept(def.rep);
@@ -227,6 +207,39 @@ pub fn build(
         }
     }
     st.eligible = eligible.len();
+    eligible
+}
+
+/// §7.6's sentence score with A1.11's IDF: Σ idf(w) / √len + 0.5·min(2, #value tokens).
+fn sentence_score(lex: &LexicalIndex, s: &str) -> f32 {
+    let ts = terms(s);
+    if ts.is_empty() {
+        return 0.0;
+    }
+    let n = lex.len() as f32;
+    let sum: f32 = ts
+        .iter()
+        .map(|t| {
+            let df = lex.doc_freq(t) as f32;
+            (1.0 + (n - df + 0.5) / (df + 0.5)).ln()
+        })
+        .sum();
+    let values = sentence_values(s).0.len().min(2) as f32;
+    sum / (ts.len() as f32).sqrt() + 0.5 * values
+}
+
+/// Steps 1–7 of §18.5. `verify` is the exploratory LLM arm: called for candidate keys in
+/// priority order until `llm_calls` calls were made; only accepted keys are kept.
+pub fn build(
+    store: &KnowledgeStore,
+    idx: &ConceptIndex,
+    lex: &LexicalIndex,
+    mut verify: Option<(VerifyFn, usize)>,
+) -> Built {
+    let chunks = store.chunks();
+    let mut st = BuildStats::default();
+    // 1–2. Concept groups and the eligible ones.
+    let eligible = eligible_groups(idx, &mut st);
     // 3–5. Mentions, selection, pairs.
     let mut sent_cache: HashMap<usize, Vec<(usize, String)>> = HashMap::new();
     let mut per_group: Vec<Vec<Key>> = vec![];
@@ -445,30 +458,7 @@ impl BridgeMemory {
 
     /// BM25 of `query` over the keys (k1 = 1.2, b = 0.75, the product's IDF).
     pub fn bm25(&self, query: &str) -> Vec<f32> {
-        let n = self.keys.len();
-        let mut scores = vec![0.0f32; n];
-        if n == 0 {
-            return scores;
-        }
-        let total: u64 = self.lex.key_len.iter().map(|&l| l as u64).sum();
-        let avg = total as f32 / n as f32;
-        let mut seen: HashSet<String> = HashSet::new();
-        for_each_term(query, |t| {
-            if !seen.insert(t.to_string()) {
-                return;
-            }
-            let Ok(i) = self.lex.terms.binary_search_by(|(w, _)| w.as_str().cmp(t)) else { return };
-            let post = &self.lex.terms[i].1;
-            let df = post.len() as f32;
-            let idf = (1.0 + (n as f32 - df + 0.5) / (df + 0.5)).ln();
-            for &(k, tf) in post {
-                let tf = tf as f32;
-                let rel = if avg > 0.0 { self.lex.key_len[k as usize] as f32 / avg } else { 1.0 };
-                let norm = BM25_K1 * (1.0 - BM25_B + BM25_B * rel);
-                scores[k as usize] += idf * tf * (BM25_K1 + 1.0) / (tf + norm);
-            }
-        });
-        scores
+        lex_bm25(&self.lex, self.keys.len(), query)
     }
 
     /// §18.6 step 2: the best 20 keys by cosine and the best 20 by BM25 (positive scores),
@@ -481,41 +471,77 @@ impl BridgeMemory {
         }
         let cos: Vec<f32> = (0..n as u32).map(|k| dot(self.embedding(k), qn)).collect();
         let bm = self.bm25(query);
-        let mut by_cos: Vec<u32> = (0..n as u32).collect();
-        by_cos.sort_by(|&a, &b| cos[b as usize].total_cmp(&cos[a as usize]).then(a.cmp(&b)));
-        by_cos.truncate(KEY_TOP);
-        let mut by_bm: Vec<u32> = (0..n as u32).filter(|&k| bm[k as usize] > 0.0).collect();
-        by_bm.sort_by(|&a, &b| bm[b as usize].total_cmp(&bm[a as usize]).then(a.cmp(&b)));
-        by_bm.truncate(KEY_TOP);
-        let mut union: Vec<u32> = by_cos;
-        for k in by_bm {
-            if !union.contains(&k) {
-                union.push(k);
-            }
-        }
-        let mm = |xs: &mut dyn Iterator<Item = f32>| xs.fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)));
-        let (dlo, dhi) = mm(&mut union.iter().map(|&k| cos[k as usize]));
-        let (llo, lhi) = mm(&mut union.iter().map(|&k| bm[k as usize]));
-        let dense = |x: f32| if dhi > dlo { (x - dlo) / (dhi - dlo) } else { 1.0 };
-        let lexical = |x: f32| {
-            if lhi > llo {
-                (x - llo) / (lhi - llo)
-            } else if x > 0.0 {
-                1.0
-            } else {
-                0.0
-            }
-        };
-        let mut out: Vec<FusedKey> = union
-            .into_iter()
-            .map(|k| {
-                let (c, b) = (cos[k as usize], bm[k as usize]);
-                FusedKey { key: k, cos: c, bm25: b, fused: KEY_FUSION_W * dense(c) + (1.0 - KEY_FUSION_W) * lexical(b) }
-            })
-            .collect();
-        out.sort_by(|a, b| {
-            b.fused.total_cmp(&a.fused).then_with(|| b.cos.total_cmp(&a.cos)).then_with(|| b.bm25.total_cmp(&a.bm25)).then(a.key.cmp(&b.key))
-        });
-        out
+        fuse(cos, bm)
     }
+}
+
+/// BM25 of `query` over the `n` texts of `lex` (k1 = 1.2, b = 0.75, the product's IDF): bridge
+/// keys, or A7's inference statements.
+pub(crate) fn lex_bm25(lex: &KeyLex, n: usize, query: &str) -> Vec<f32> {
+    let mut scores = vec![0.0f32; n];
+    if n == 0 {
+        return scores;
+    }
+    let total: u64 = lex.key_len.iter().map(|&l| l as u64).sum();
+    let avg = total as f32 / n as f32;
+    let mut seen: HashSet<String> = HashSet::new();
+    for_each_term(query, |t| {
+        if !seen.insert(t.to_string()) {
+            return;
+        }
+        let Ok(i) = lex.terms.binary_search_by(|(w, _)| w.as_str().cmp(t)) else { return };
+        let post = &lex.terms[i].1;
+        let df = post.len() as f32;
+        let idf = (1.0 + (n as f32 - df + 0.5) / (df + 0.5)).ln();
+        for &(k, tf) in post {
+            let tf = tf as f32;
+            let rel = if avg > 0.0 { lex.key_len[k as usize] as f32 / avg } else { 1.0 };
+            let norm = BM25_K1 * (1.0 - BM25_B + BM25_B * rel);
+            scores[k as usize] += idf * tf * (BM25_K1 + 1.0) / (tf + norm);
+        }
+    });
+    scores
+}
+
+/// §18.6 step 2's fusion of per-item cosines and BM25 scores (same length, item ids = indices):
+/// the best 20 by cosine and the best 20 by BM25 (positive scores), fused linearly (w = 0.7,
+/// min–max over the union; ties: higher cosine, then higher BM25, then lower id).
+pub(crate) fn fuse(cos: Vec<f32>, bm: Vec<f32>) -> Vec<FusedKey> {
+    let n = cos.len();
+    let mut by_cos: Vec<u32> = (0..n as u32).collect();
+    by_cos.sort_by(|&a, &b| cos[b as usize].total_cmp(&cos[a as usize]).then(a.cmp(&b)));
+    by_cos.truncate(KEY_TOP);
+    let mut by_bm: Vec<u32> = (0..n as u32).filter(|&k| bm[k as usize] > 0.0).collect();
+    by_bm.sort_by(|&a, &b| bm[b as usize].total_cmp(&bm[a as usize]).then(a.cmp(&b)));
+    by_bm.truncate(KEY_TOP);
+    let mut union: Vec<u32> = by_cos;
+    for k in by_bm {
+        if !union.contains(&k) {
+            union.push(k);
+        }
+    }
+    let mm = |xs: &mut dyn Iterator<Item = f32>| xs.fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)));
+    let (dlo, dhi) = mm(&mut union.iter().map(|&k| cos[k as usize]));
+    let (llo, lhi) = mm(&mut union.iter().map(|&k| bm[k as usize]));
+    let dense = |x: f32| if dhi > dlo { (x - dlo) / (dhi - dlo) } else { 1.0 };
+    let lexical = |x: f32| {
+        if lhi > llo {
+            (x - llo) / (lhi - llo)
+        } else if x > 0.0 {
+            1.0
+        } else {
+            0.0
+        }
+    };
+    let mut out: Vec<FusedKey> = union
+        .into_iter()
+        .map(|k| {
+            let (c, b) = (cos[k as usize], bm[k as usize]);
+            FusedKey { key: k, cos: c, bm25: b, fused: KEY_FUSION_W * dense(c) + (1.0 - KEY_FUSION_W) * lexical(b) }
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.fused.total_cmp(&a.fused).then_with(|| b.cos.total_cmp(&a.cos)).then_with(|| b.bm25.total_cmp(&a.bm25)).then(a.key.cmp(&b.key))
+    });
+    out
 }

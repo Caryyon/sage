@@ -36,6 +36,8 @@ pub use engine::{
     ignored_ollama_host, remote_notice, remote_notice_for, select_engine, OLLAMA_PREFERRED_FAMILIES,
     OLLAMA_PREFERRED_MODELS,
 };
+#[cfg(feature = "cube")]
+pub(crate) use engine::ollama_engine_concrete;
 pub use extractive::ExtractiveParams;
 pub use prompt::{grounded_messages, grounded_messages_with, system_rules, MAX_HISTORY_MESSAGES};
 
@@ -216,6 +218,73 @@ pub fn answer(
         .chat(&messages, opts.max_tokens)
         .map_err(|e| AnswerError::Engine(format!("{}: {e}", engine.name())))?;
     finish_generated(&raw, &sources, engine.name())
+}
+
+/// SAGE's own inference from two passages (research build, amendment A7 §A7.4): shown to the
+/// LLM as a note when both passages are numbered sources, never as a source.
+#[cfg(feature = "cube")]
+#[derive(Clone, Debug, PartialEq)]
+pub struct InferenceNote {
+    pub a: u64,
+    pub b: u64,
+    pub statement: String,
+}
+
+/// The two lines of the inference note for sources `[a]` and `[b]` (a < b), verbatim from A7.
+#[cfg(feature = "cube")]
+pub fn inference_note_lines(a: usize, b: usize, statement: &str) -> [String; 2] {
+    [
+        format!("SAGE inferred while dreaming (from [{a}] and [{b}]): {statement}"),
+        format!("This is SAGE's own inference from sources [{a}] and [{b}], not a source; if you use it, cite [{a}] and [{b}]."),
+    ]
+}
+
+/// The numbered sources of `retrieval` as the grounded prompt renders them, and their chunk ids
+/// (research build: A7's follow-up query prompt).
+#[cfg(feature = "cube")]
+pub fn rendered_sources(retrieval: &RetrievalResult, opts: &AnswerOptions) -> (String, Vec<u64>) {
+    prompt::render_numbered(retrieval, opts)
+}
+
+/// [`answer`] with an inference note (research build, A7 §A7.4). The note goes into the LLM's
+/// user message, after the sources and before the question, only when an LLM answers and both of
+/// its passages are numbered sources; otherwise the prompt is exactly [`answer`]'s. Returns the
+/// answer and what happened to the note: `added`, `no_memory`, `nothing_to_answer`, `no_llm`
+/// (extractive answers never use statements) or `not_numbered_sources`.
+#[cfg(feature = "cube")]
+pub fn answer_with_inference(
+    question: &str,
+    retrieval: &RetrievalResult,
+    engine: Option<&dyn InferenceEngine>,
+    opts: &AnswerOptions,
+    note: Option<&InferenceNote>,
+) -> Result<(Answer, &'static str), AnswerError> {
+    if nothing_to_answer_from(retrieval) {
+        let why = if note.is_some() { "nothing_to_answer" } else { "no_memory" };
+        return Ok((Answer::abstained(NOTHING_LEARNED, None), why));
+    }
+    let Some(engine) = engine else {
+        let why = if note.is_some() { "no_llm" } else { "no_memory" };
+        return Ok((extractive_answer(question, retrieval, opts), why));
+    };
+    let sources = prompt::select_sources(retrieval, opts);
+    if sources.is_empty() {
+        let why = if note.is_some() { "nothing_to_answer" } else { "no_memory" };
+        return Ok((Answer::abstained(NOTHING_LEARNED, None), why));
+    }
+    let number = |id: u64| sources.iter().position(|s| s.hit.chunk_id == id).map(|p| p + 1);
+    let (extra, outcome): (Vec<String>, &'static str) = match note {
+        None => (vec![], "no_memory"),
+        Some(n) => match (number(n.a), number(n.b)) {
+            (Some(x), Some(y)) => (inference_note_lines(x.min(y), x.max(y), &n.statement).to_vec(), "added"),
+            _ => (vec![], "not_numbered_sources"),
+        },
+    };
+    let messages = prompt::build_messages_with(question, &sources, &[], &extra);
+    let raw = engine
+        .chat(&messages, opts.max_tokens)
+        .map_err(|e| AnswerError::Engine(format!("{}: {e}", engine.name())))?;
+    Ok((finish_generated(&raw, &sources, engine.name())?, outcome))
 }
 
 /// [`answer`] for chat: the LLM's reply is streamed to `on_token` as it arrives, and the

@@ -19,8 +19,10 @@ use super::concepts::{ConceptIndex, EXTRACTOR_VERSION};
 use super::correct::{self, Check, Detector, Record, Status};
 use super::format::{self, Binding, CubeFile, CubeFileError, Tag, CDET, CUBE_FILE, CUBE_MAGIC};
 use super::index::{self, IndexFile};
+use super::infer::{self, DiInputs, Inference, InferenceMemory, PairCache, IFEM, IFLX, INFR, IPRS};
+use super::llm::A7Llm;
 use super::params_hash;
-use crate::embed::Embedder;
+use crate::embed::{Embedder, Reranker};
 use crate::inference::InferenceEngine;
 use crate::knowledge::lexical::LexicalIndex;
 use crate::knowledge::vecmath::l2_normalize;
@@ -47,6 +49,12 @@ pub struct DreamOptions {
     pub budget_secs: Option<f64>,
     /// D9's corrections detector: v1 (A3) or v2 (`--cube-corr a5`).
     pub detector: Detector,
+    /// `--infer` (A7 §A7.3): dream phase DI, through the LLM that `--llm` allows.
+    pub infer: bool,
+    /// False with `--infer-no-store`: DI makes every call and stores nothing (A7's NULL arm).
+    pub infer_store: bool,
+    /// N_P, generation calls per dream: A7's 800 ([`infer::GEN_BUDGET`]); smaller only in tests.
+    pub infer_budget: usize,
 }
 
 impl Default for DreamOptions {
@@ -59,6 +67,9 @@ impl Default for DreamOptions {
             seed: None,
             budget_secs: None,
             detector: Detector::V1,
+            infer: false,
+            infer_store: true,
+            infer_budget: infer::GEN_BUDGET,
         }
     }
 }
@@ -102,6 +113,15 @@ pub struct Cube {
     pub seen: Vec<u64>,
     pub brdg_bytes: Vec<u8>,
     pub bytes: u64,
+    /// A7's inference memories (`INFR`, `IFEM`, `IFLX`; empty without them) and pair cache (`IPRS`).
+    pub inferences: InferenceMemory,
+    pub pair_cache: Option<PairCache>,
+}
+
+/// What an A7 dream (`--infer`) calls: the LLM, and the store's reranker for the diagnostics.
+pub struct A7Dream<'a> {
+    pub llm: &'a dyn A7Llm,
+    pub reranker: Option<&'a dyn Reranker>,
 }
 
 /// Read `cube.bin` from `home` (`Ok(None)`: no dream yet). A file for another store is an error.
@@ -145,6 +165,23 @@ pub fn load_cube(home: &Path, store: &KnowledgeStore) -> Result<Option<Cube>, Cu
         return Err(CubeFileError::Corrupt { path, reason: "bridge sections disagree".into() });
     }
     let brdg_bytes = f.section(&BRDG).map(<[u8]>::to_vec).unwrap_or_default();
+    let mems: Vec<Inference> = match f.section(&INFR) {
+        Some(b) => format::dec(&path, "INFR", b)?,
+        None => vec![],
+    };
+    let ilex: KeyLex = match f.section(&IFLX) {
+        Some(b) => format::dec(&path, "IFLX", b)?,
+        None => KeyLex::default(),
+    };
+    let iemb = format::bytes_to_f32s(&path, f.section(&IFEM).unwrap_or(empty))?;
+    let pair_cache: Option<PairCache> = match f.section(&IPRS) {
+        Some(b) => Some(format::dec(&path, "IPRS", b)?),
+        None => None,
+    };
+    let inferences = InferenceMemory { mems, emb: iemb, dim, lex: ilex };
+    if !inferences.consistent() {
+        return Err(CubeFileError::Corrupt { path, reason: "inference sections disagree".into() });
+    }
     Ok(Some(Cube {
         header: f.header,
         version: f.version,
@@ -154,6 +191,8 @@ pub fn load_cube(home: &Path, store: &KnowledgeStore) -> Result<Option<Cube>, Cu
         seen,
         brdg_bytes,
         bytes: f.bytes,
+        inferences,
+        pair_cache,
     }))
 }
 
@@ -203,6 +242,21 @@ pub fn dream(
     llm: Option<&dyn InferenceEngine>,
     opts: &DreamOptions,
 ) -> Result<Value, DreamError> {
+    dream_with(home, store, embedder, llm, None, opts)
+}
+
+/// [`dream`] with A7's LLM (needed with `--infer`; DI runs after DB and before D9).
+pub fn dream_with(
+    home: &Path,
+    store: &KnowledgeStore,
+    embedder: &dyn Embedder,
+    llm: Option<&dyn InferenceEngine>,
+    a7: Option<A7Dream>,
+    opts: &DreamOptions,
+) -> Result<Value, DreamError> {
+    if opts.infer && a7.is_none() {
+        return Err(DreamError::Llm("--infer needs an LLM: none is configured or reachable ([llm] in config.toml)".into()));
+    }
     let t_all = Instant::now();
     let load_avg = loadavg();
     let mut timings = serde_json::Map::new();
@@ -305,6 +359,27 @@ pub fn dream(
     tick("embed", &mut lap, &mut timings);
     let klex = bridges::key_lexicon(&texts);
     tick("lexical", &mut lap, &mut timings);
+    // DI (A7 §A7.3): inference memories. An LLM or embedding error stops the dream; nothing is saved.
+    let di = match (&a7, opts.infer) {
+        (Some(a7), true) => {
+            let out = infer::run_di(&DiInputs {
+                store,
+                idx: &idx,
+                embedder,
+                reranker: a7.reranker,
+                llm: a7.llm,
+                prev_memory: prev.as_ref().map(|p| &p.inferences),
+                prev_cache: prev.as_ref().and_then(|p| p.pair_cache.as_ref()),
+                base_hash: params_hash(super::recall::Gate::Registered, opts.detector),
+                store_memories: opts.infer_store,
+                budget: opts.infer_budget,
+            })
+            .map_err(DreamError::Llm)?;
+            tick("infer", &mut lap, &mut timings);
+            Some(out)
+        }
+        _ => None,
+    };
     // D9: supersessions through the concept route; records already in SUPP are not repeated.
     let supp: Vec<Record> = idx_file.as_ref().map(|f| f.supp.clone()).unwrap_or_default();
     let known: HashSet<(u64, u64)> = supp.iter().map(|r| (r.old, r.new)).collect();
@@ -330,6 +405,12 @@ pub fn dream(
     ];
     if version >= format::FORMAT_VERSION {
         sections.push((CDET, format::enc(&opts.detector.version())));
+    }
+    if let (Some(d), true) = (&di, opts.infer_store) {
+        sections.push((INFR, format::enc(&d.memories)));
+        sections.push((IFEM, format::f32s_to_bytes(&d.emb)));
+        sections.push((IFLX, format::enc(&d.lex)));
+        sections.push((IPRS, format::enc(&d.cache)));
     }
     let now = now_secs();
     let dreams = prev.as_ref().map(|p| p.header.dreams).unwrap_or(0) + 1;
@@ -391,7 +472,20 @@ pub fn dream(
     if stopped_early {
         lines.push("Stopped early: --budget-secs bound (an eval run where this happens is invalid).".into());
     }
-    let digest = json!({
+    if let Some(d) = &di {
+        let g = &d.digest;
+        lines.push(format!(
+            "Inferred {} statement{} from {} pairs of passages ({} LLM calls, {} cached pairs{}){}.",
+            g["memories"]["kept"],
+            if g["memories"]["kept"] == json!(1) { "" } else { "s" },
+            g["calls"]["pairs_read"],
+            g["calls"]["total"],
+            g["calls"]["cached_pairs"],
+            if g["budget"]["bound"] == json!(true) { format!("; {} pairs left for the next dream", g["budget"]["pairs_left"]) } else { String::new() },
+            if opts.infer_store { "" } else { "; nothing stored (--infer-no-store)" },
+        ));
+    }
+    let mut digest = json!({
         "dream": dreams,
         "seconds": secs,
         "load_avg": load_avg,
@@ -434,6 +528,18 @@ pub fn dream(
         "params_hash": format!("{ph:016x}"),
         "digest": lines,
     });
+    if let Some(d) = di {
+        digest["inference"] = d.digest;
+        let mut log = String::new();
+        for l in &d.log {
+            log.push_str(&l.to_string());
+            log.push('\n');
+        }
+        // Diagnostic and derived: a failure to write it is a warning, not a failed dream.
+        if let Err(e) = format::save_atomic(&home.join(infer::INFER_LOG), log.as_bytes()) {
+            eprintln!("warning: could not write {}: {e}", infer::INFER_LOG);
+        }
+    }
     append_log(home, &digest);
     drop(lock);
     Ok(digest)

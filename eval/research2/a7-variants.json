@@ -1,0 +1,35 @@
+{
+  "a7-dream-llm": {
+    "dream": ["--no-bridges", "--llm", "--infer"],
+    "search": ["--cube", "--cube-arm", "infer", "--cube-gate", "a5"],
+    "ask": ["--cube", "--cube-arm", "infer", "--cube-gate", "a5"]
+  },
+  "a7-llmq": {
+    "search": ["--cube", "--cube-arm", "llmq", "--cube-gate", "a5"],
+    "ask": ["--cube", "--cube-arm", "llmq", "--cube-gate", "a5"]
+  },
+  "a7-both": {
+    "dream": ["--no-bridges", "--llm", "--infer"],
+    "search": ["--cube", "--cube-arm", "infer-llmq", "--cube-gate", "a5"],
+    "ask": ["--cube", "--cube-arm", "infer-llmq", "--cube-gate", "a5"]
+  },
+  "a7-null": {
+    "dream": ["--no-bridges", "--llm", "--infer", "--infer-no-store"],
+    "search": ["--cube", "--cube-arm", "infer", "--cube-gate", "a5"],
+    "ask": ["--cube", "--cube-arm", "infer", "--cube-gate", "a5"]
+  },
+  "a7-dream-llm-tight": {
+    "dream": ["--no-bridges", "--llm", "--infer"],
+    "search": ["--cube", "--cube-arm", "infer", "--cube-gate", "a5-tight"],
+    "ask": ["--cube", "--cube-arm", "infer", "--cube-gate", "a5-tight"]
+  },
+  "a7-llmq-tight": {
+    "search": ["--cube", "--cube-arm", "llmq", "--cube-gate", "a5-tight"],
+    "ask": ["--cube", "--cube-arm", "llmq", "--cube-gate", "a5-tight"]
+  },
+  "a7-both-tight": {
+    "dream": ["--no-bridges", "--llm", "--infer"],
+    "search": ["--cube", "--cube-arm", "infer-llmq", "--cube-gate", "a5-tight"],
+    "ask": ["--cube", "--cube-arm", "infer-llmq", "--cube-gate", "a5-tight"]
+  }
+}

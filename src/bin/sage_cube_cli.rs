@@ -13,7 +13,9 @@ pub struct CubeFlags {
     /// Memory Cube (research build): run a cube arm on top of plain retrieval
     #[arg(long)]
     pub cube: bool,
-    /// Cube arm: corr (corrections win), bridge (bridge memories), bridge-corr (both; the default)
+    /// Cube arm: corr (corrections win), bridge (bridge memories), bridge-corr (both; the default);
+    /// A7: infer (inference memories from `sage dream --llm --infer`), llmq (one LLM follow-up
+    /// query), infer-llmq (both)
     #[arg(long, value_enum, value_name = "ARM", requires = "cube")]
     pub cube_arm: Option<CubeArmArg>,
     /// Bridge gate: registered (A3: δ_B 0.5 over the best returned hit, floor −1.6), tight (A3's
@@ -31,6 +33,9 @@ pub enum CubeArmArg {
     Corr,
     Bridge,
     BridgeCorr,
+    Infer,
+    Llmq,
+    InferLlmq,
 }
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug)]
@@ -72,6 +77,16 @@ pub enum CubeCommands {
         #[arg(long)]
         text: bool,
     },
+    /// List every inference memory of `sage dream --llm --infer` (amendment A7): the statement,
+    /// both chunks and their sources, the route and the group
+    Inferences {
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+        /// Include both passages as the LLM read them
+        #[arg(long)]
+        text: bool,
+    },
 }
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq)]
@@ -89,9 +104,16 @@ pub struct CubeDreamArgs {
     /// Build no bridge memories (the A3 NULL arm)
     #[arg(long)]
     pub no_bridges: bool,
-    /// Allow the LLM configured in [llm] (only the exploratory --bridge-verify llm uses it)
+    /// Allow the LLM configured in [llm] (used by --infer and the exploratory --bridge-verify llm)
     #[arg(long)]
     pub llm: bool,
+    /// Amendment A7: infer statements from pairs of passages of different sources with the LLM,
+    /// verify them, and store the supported ones as inference memories (needs --llm)
+    #[arg(long, requires = "llm")]
+    pub infer: bool,
+    /// With --infer: make every call but store nothing (A7's NULL arm)
+    #[arg(long, requires = "infer")]
+    pub infer_no_store: bool,
     /// Verify candidate bridge keys with the LLM before keeping them (exploratory; needs --llm)
     #[arg(long, value_enum, default_value = "none")]
     pub bridge_verify: BridgeVerifyArg,
@@ -109,7 +131,7 @@ pub struct CubeDreamArgs {
     pub cube_corr: Option<CubeCorrArg>,
     /// Run the product's dream instead (what `sage dream` runs in a default build: the concept
     /// index and corrections with detector v2, no bridges)
-    #[arg(long, conflicts_with_all = ["no_bridges", "llm", "cube_corr", "grid"])]
+    #[arg(long, conflicts_with_all = ["no_bridges", "llm", "infer", "cube_corr", "grid"])]
     pub product: bool,
     /// Run the v0.6 NCA-grid dream (brain.bin) instead (needs --features research)
     #[arg(long)]
@@ -128,6 +150,9 @@ fn options(f: &CubeFlags) -> CubeOptions {
             CubeArmArg::Corr => Arm::Corr,
             CubeArmArg::Bridge => Arm::Bridge,
             CubeArmArg::BridgeCorr => Arm::BridgeCorr,
+            CubeArmArg::Infer => Arm::Infer,
+            CubeArmArg::Llmq => Arm::Llmq,
+            CubeArmArg::InferLlmq => Arm::InferLlmq,
         },
         gate: match f.cube_gate.unwrap_or(CubeGateArg::Registered) {
             CubeGateArg::Registered => Gate::Registered,
@@ -159,10 +184,34 @@ pub fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool, f: 
     let rank_of = |id: u64| result.hits.iter().position(|h| h.chunk_id == id).map(|p| p + 1);
     for (i, h) in result.hits.iter().enumerate() {
         let mut note = String::new();
+        let mut added = String::new();
         if let Some(c) = r.hit_info.get(i) {
             if let Some(via) = &c.via {
-                let partner = via["partner"].as_u64().and_then(rank_of).map(|n| format!("[{n}]")).unwrap_or_else(|| "another passage".into());
-                note = format!("  (related to {partner} through {})", via["concept"].as_str().unwrap_or("a shared name"));
+                match via["kind"].as_str() {
+                    Some("inference") => {
+                        let mut ranks: Vec<usize> = [Some(h.chunk_id), via["partner"].as_u64()].into_iter().flatten().filter_map(rank_of).collect();
+                        ranks.sort_unstable();
+                        let from = match ranks.as_slice() {
+                            [a, b] => format!("[{a}] and [{b}]"),
+                            _ => format!("[{}] and another passage", i + 1),
+                        };
+                        added = format!(
+                            "    ↳ added because SAGE inferred while dreaming (from {from}): “{}”",
+                            sage::app::terminal_safe(via["statement"].as_str().unwrap_or(""))
+                        );
+                    }
+                    Some("llmq") => {
+                        added = format!(
+                            "    ↳ added by a follow-up search the LLM proposed: “{}”",
+                            sage::app::terminal_safe(via["query"].as_str().unwrap_or(""))
+                        );
+                    }
+                    _ => {
+                        let partner =
+                            via["partner"].as_u64().and_then(rank_of).map(|n| format!("[{n}]")).unwrap_or_else(|| "another passage".into());
+                        note = format!("  (related to {partner} through {})", via["concept"].as_str().unwrap_or("a shared name"));
+                    }
+                }
             }
             if let Some(by) = c.superseded_by {
                 note = match rank_of(by) {
@@ -180,6 +229,9 @@ pub fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool, f: 
         );
         println!("    {}", sage::app::terminal_safe(&h.source));
         println!("    {}", sage::app::terminal_safe(&snippet(&h.text, query, 240)));
+        if !added.is_empty() {
+            println!("{added}");
+        }
         println!();
     }
 }
@@ -302,6 +354,9 @@ pub fn run_dream(a: &CubeDreamArgs) {
         seed: a.seed,
         budget_secs: a.budget_secs,
         detector: CubeCorrArg::detector(a.cube_corr),
+        infer: a.infer,
+        infer_store: !a.infer_no_store,
+        ..DreamOptions::default()
     };
     let sage = open_sage();
     let v = sage.dream_cube(&opts).unwrap_or_else(|e| fail(e));
@@ -353,6 +408,31 @@ pub fn run_cube(cmd: &CubeCommands) {
                 if *text {
                     println!("      old: {}", sage::app::terminal_safe(r["old_sentence"].as_str().unwrap_or("")));
                     println!("      new: {}", sage::app::terminal_safe(r["new_sentence"].as_str().unwrap_or("")));
+                }
+            }
+        }
+        CubeCommands::Inferences { json, text } => {
+            let sage = open_sage();
+            let v = sage.cube_inferences(*text).unwrap_or_else(|e| fail(e));
+            if *json {
+                print_json(&v);
+                return;
+            }
+            let list = v["inferences"].as_array().cloned().unwrap_or_default();
+            println!("{} inference memor{} (SAGE's own statements, not sources).", list.len(), if list.len() == 1 { "y" } else { "ies" });
+            for m in &list {
+                println!(
+                    "  #{} [{}{}] {} + {}",
+                    m["id"],
+                    m["route"].as_str().unwrap_or("?"),
+                    m["group"].as_str().map(|g| format!(": {}", sage::app::terminal_safe(g))).unwrap_or_default(),
+                    sage::app::terminal_safe(m["a_source"].as_str().unwrap_or("?")),
+                    sage::app::terminal_safe(m["b_source"].as_str().unwrap_or("?")),
+                );
+                println!("      “{}”", sage::app::terminal_safe(m["statement"].as_str().unwrap_or("")));
+                if *text {
+                    println!("      A: {}", sage::app::terminal_safe(m["a_passage"].as_str().unwrap_or("")));
+                    println!("      B: {}", sage::app::terminal_safe(m["b_passage"].as_str().unwrap_or("")));
                 }
             }
         }

@@ -12,7 +12,7 @@
 //! would remove (−∞ for a free place); the first key that passes is inserted.
 
 use std::cell::{Cell, OnceCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 use std::time::Instant;
 
@@ -20,10 +20,13 @@ use regex::Regex;
 use serde_json::{json, Value};
 
 use super::bridges::{key_text, BridgeMemory, Key};
+use super::infer::{self, FollowUp, InferenceMemory, N_I};
+use super::llm::A7Llm;
 use super::concepts::ConceptIndex;
 use super::correct::Record;
 use super::text::{jaccard, term_set};
 use crate::corrections::apply::{apply_records, confirmed_live};
+use crate::answer::AnswerOptions;
 use crate::embed::Reranker;
 use crate::knowledge::calibration::{Calibration, Thresholds};
 use crate::knowledge::lexical::LexicalIndex;
@@ -39,6 +42,12 @@ pub enum Arm {
     Corr,
     Bridge,
     BridgeCorr,
+    /// A7 §A7.4: inference memories (DREAM-LLM).
+    Infer,
+    /// A7 §A7.5: one LLM follow-up query (LLMQ).
+    Llmq,
+    /// A7 §A7.6: the inference step, then LLMQ when no memory acted (BOTH).
+    InferLlmq,
 }
 
 impl Arm {
@@ -47,6 +56,9 @@ impl Arm {
             Arm::Corr => "corr",
             Arm::Bridge => "bridge",
             Arm::BridgeCorr => "bridge-corr",
+            Arm::Infer => "infer",
+            Arm::Llmq => "llmq",
+            Arm::InferLlmq => "infer-llmq",
         }
     }
     pub fn corrections(self) -> bool {
@@ -54,6 +66,18 @@ impl Arm {
     }
     pub fn bridges(self) -> bool {
         matches!(self, Arm::Bridge | Arm::BridgeCorr)
+    }
+    /// The inference step (§A7.4) runs.
+    pub fn infer(self) -> bool {
+        matches!(self, Arm::Infer | Arm::InferLlmq)
+    }
+    /// LLMQ (§A7.5) may run.
+    pub fn llmq(self) -> bool {
+        matches!(self, Arm::Llmq | Arm::InferLlmq)
+    }
+    /// An amendment-A7 arm.
+    pub fn is_a7(self) -> bool {
+        self.infer() || self.llmq()
     }
 }
 
@@ -162,6 +186,22 @@ pub struct Inputs<'a> {
     pub index: &'a LazyIndex<'a>,
 }
 
+/// What the A7 arms read besides [`Inputs`]: the inference memories (`cube.bin`) and, for
+/// LLMQ, the LLM (made on first use, so a gated query makes no LLM call and no LLM request) and
+/// a plain retrieval for the follow-up query (same k, the unchanged retriever).
+#[derive(Default)]
+pub struct A7Inputs<'a> {
+    pub inferences: Option<&'a InferenceMemory>,
+    pub llmq: Option<Llmq<'a>>,
+}
+
+/// LLMQ's LLM and second retrieval.
+pub struct Llmq<'a> {
+    /// `Ok(None)`: no LLM is configured.
+    pub llm: &'a dyn Fn() -> Result<Option<Box<dyn A7Llm>>, String>,
+    pub retrieve: &'a dyn Fn(&str) -> Result<RetrievalResult, String>,
+}
+
 pub struct Recalled {
     pub result: RetrievalResult,
     pub hit_info: Vec<HitCube>,
@@ -200,6 +240,11 @@ fn rerank_thresholds(rr: &dyn Reranker) -> Thresholds {
 
 /// Run the arm on a plain result.
 pub fn recall(inp: &Inputs, plain: RetrievalResult, opts: &CubeOptions) -> Recalled {
+    recall_with(inp, &A7Inputs::default(), plain, opts)
+}
+
+/// [`recall`] with what the A7 arms read.
+pub fn recall_with(inp: &Inputs, a7: &A7Inputs, plain: RetrievalResult, opts: &CubeOptions) -> Recalled {
     let t0 = Instant::now();
     let conf = plain.confidence;
     let mut info = json!({"arm": opts.arm.as_str(), "gate": opts.gate.as_str()});
@@ -234,6 +279,19 @@ pub fn recall(inp: &Inputs, plain: RetrievalResult, opts: &CubeOptions) -> Recal
         let b = bridge_step(inp, &mut hits, conf, opts, &superseded_ids);
         info["bridge"] = b.0;
         info["associations"] = b.1;
+    }
+
+    // 3. A7 (§A7.4–§A7.6): at most one insertion or note per query.
+    if opts.arm.infer() {
+        info["inference"] = infer_step(inp, a7.inferences, &mut hits, conf, opts);
+    }
+    if opts.arm.llmq() {
+        let acted = info["inference"]["decision"].as_str().is_some_and(|d| d == "inserted" || d == "noted");
+        info["llmq"] = if acted {
+            json!({"decision": "skipped", "reason": "an inference memory acted"})
+        } else {
+            llmq_step(inp, a7.llmq.as_ref(), &mut hits, conf, opts)
+        };
     }
 
     let mut result = plain.clone();
@@ -457,9 +515,22 @@ fn place(
     qterms: &HashSet<String>,
     seeds: &mut Option<Vec<(usize, Vec<u32>)>>,
 ) -> Result<Placement, Vec<(usize, Hit)>> {
+    place_ids(inp, hits, &[key.a.chunk_id, key.b.chunk_id], returned, qterms, seeds)
+}
+
+/// [`place`] for the chunk ids `ids`, in this order (a key's two chunks, an inference memory's
+/// two chunks in chunk-id order, or LLMQ's one chunk): the first returned one is protected.
+fn place_ids(
+    inp: &Inputs,
+    hits: &[(Hit, HitCube)],
+    ids: &[u64],
+    returned: &HashSet<u64>,
+    qterms: &HashSet<String>,
+    seeds: &mut Option<Vec<(usize, Vec<u32>)>>,
+) -> Result<Placement, Vec<(usize, Hit)>> {
     let store = inp.store;
-    let missing: Vec<u64> = [key.a.chunk_id, key.b.chunk_id].into_iter().filter(|id| !returned.contains(id)).collect();
-    let present: Option<u64> = [key.a.chunk_id, key.b.chunk_id].into_iter().find(|id| returned.contains(id));
+    let missing: Vec<u64> = ids.iter().copied().filter(|id| !returned.contains(id)).collect();
+    let present: Option<u64> = ids.iter().copied().find(|id| returned.contains(id));
     let mut working: Vec<(Hit, HitCube)> = hits.to_vec();
     let mut free = inp.k.saturating_sub(working.len());
     let mut removed = vec![];
@@ -500,9 +571,28 @@ fn bound_json(x: f32) -> Value {
 /// of key `bkey` judged `r`. Returns their chunk ids.
 #[allow(clippy::too_many_arguments)]
 fn insert(inp: &Inputs, rr: &dyn Reranker, qn: &[f32], mem: &BridgeMemory, bkey: u32, r: f32, conf: Confidence, p: &mut Placement) -> Vec<u64> {
-    let store = inp.store;
     let key = &mem.keys[bkey as usize];
     let group = &mem.groups[key.group as usize];
+    insert_hits(inp, rr, qn, r, conf, p, |id| {
+        let partner = if id == key.a.chunk_id { key.b.chunk_id } else { key.a.chunk_id };
+        json!({"kind": "bridge", "key": bkey, "concept": group.display, "partner": partner, "key_logit": r})
+    })
+}
+
+/// §18.6 step 7 for any mechanism: append the placement's missing chunks at the end, in order, as
+/// inserted hits judged `r` (`rerank_score` none, `score = min(σ(r), score above)`, `relevance =
+/// min(level(r), conf)`), each with `via(chunk id)`. Returns their chunk ids.
+#[allow(clippy::too_many_arguments)]
+fn insert_hits(
+    inp: &Inputs,
+    rr: &dyn Reranker,
+    qn: &[f32],
+    r: f32,
+    conf: Confidence,
+    p: &mut Placement,
+    via: impl Fn(u64) -> Value,
+) -> Vec<u64> {
+    let store = inp.store;
     let level = rerank_thresholds(rr).level(r).min(conf);
     let lex = inp.lexical.score(&inp.lexical.query_terms(inp.query));
     let mut inserted = vec![];
@@ -510,7 +600,6 @@ fn insert(inp: &Inputs, rr: &dyn Reranker, qn: &[f32], mem: &BridgeMemory, bkey:
         let Some(row) = store.row_of(id) else { continue };
         let c = &store.chunks()[row];
         let above = p.working.last().map(|(h, _)| h.score).unwrap_or(1.0);
-        let partner = if id == key.a.chunk_id { key.b.chunk_id } else { key.a.chunk_id };
         let hit = Hit {
             chunk_id: id,
             source: c.source.clone(),
@@ -525,8 +614,7 @@ fn insert(inp: &Inputs, rr: &dyn Reranker, qn: &[f32], mem: &BridgeMemory, bkey:
             relevance: level,
             superseded_by: None,
         };
-        let via = json!({"kind": "bridge", "key": bkey, "concept": group.display, "partner": partner, "key_logit": r});
-        p.working.push((hit, HitCube { via: Some(via), superseded_by: None }));
+        p.working.push((hit, HitCube { via: Some(via(id)), superseded_by: None }));
         inserted.push(id);
     }
     inserted
@@ -608,4 +696,327 @@ fn gate_a5(
     };
     out["decision"] = json!(d);
     (out, json!(unslotted))
+}
+
+// ── Amendment A7 (§A7.4, §A7.5) ─────────────────────────────────────────────────────────────
+
+/// The returned hits as A7's filters read them: their ids, the retriever's near-duplicate rule
+/// against them, and the lowest cos(q, e_h) among them (GI3).
+struct Returned<'a> {
+    store: &'a KnowledgeStore,
+    ids: HashSet<u64>,
+    rows: Vec<usize>,
+    terms: Vec<HashSet<String>>,
+    weakest: f32,
+}
+
+impl<'a> Returned<'a> {
+    fn of(store: &'a KnowledgeStore, hits: &[(Hit, HitCube)], qn: &[f32]) -> Self {
+        let rows: Vec<usize> = hits.iter().filter_map(|(h, _)| store.row_of(h.chunk_id)).collect();
+        Returned {
+            store,
+            ids: hits.iter().map(|(h, _)| h.chunk_id).collect(),
+            terms: rows.iter().map(|&r| term_set(&store.chunks()[r].text)).collect(),
+            weakest: rows.iter().map(|&r| dot(qn, store.embedding_row(r))).fold(f32::INFINITY, f32::min),
+            rows,
+        }
+    }
+
+    fn near_dup(&self, row: usize) -> bool {
+        let ro = RetrieveOptions::default();
+        let t = term_set(&self.store.chunks()[row].text);
+        self.rows.iter().zip(&self.terms).any(|(&h, ht)| {
+            let j = jaccard(&t, ht);
+            j > ro.dup_jaccard
+                || (j > ro.dup_cosine_jaccard && dot(self.store.embedding_row(row), self.store.embedding_row(h)) > ro.dup_cosine)
+        })
+    }
+}
+
+fn decided(mut out: Value, d: &str) -> Value {
+    out["decision"] = json!(d);
+    out
+}
+
+/// The highest logit among the removed hits: −∞ for none, +∞ for a removed hit without a logit.
+fn l_ref_of(p: &Placement) -> f32 {
+    p.removed.iter().map(|(_, h)| h.rerank_score.unwrap_or(f32::INFINITY)).fold(f32::NEG_INFINITY, f32::max)
+}
+
+/// §A7.4: the inference step. Returns the `cube.inference` object; `acted` holds the memory that
+/// was inserted or noted (with its statement, for the answer note).
+fn infer_step(
+    inp: &Inputs,
+    mem: Option<&InferenceMemory>,
+    hits: &mut Vec<(Hit, HitCube)>,
+    conf: Confidence,
+    opts: &CubeOptions,
+) -> Value {
+    let (floor, delta) = opts.gate.values();
+    let out = json!({"floor": floor, "delta": delta, "memories": mem.map(|m| m.mems.len()).unwrap_or(0)});
+    // 1. Preconditions: GI0 (I4), GI1, a reranker, memories.
+    if conf == Confidence::None || topic_intent(inp.query) {
+        return decided(out, "gated");
+    }
+    let (Some(rr), Some(qn)) = (inp.reranker, inp.qn) else { return decided(out, "gated") };
+    let Some(mem) = mem.filter(|m| !m.is_empty()) else { return decided(out, "none_eligible") };
+    let mut out = out;
+    let store = inp.store;
+    // 2. Memory retrieval.
+    let fused = mem.fused(inp.query, qn);
+    if opts.trace {
+        out["fused"] = json!(fused
+            .iter()
+            .enumerate()
+            .map(|(i, f)| json!({"rank": i + 1, "memory": f.key, "cos": f.cos, "bm25": f.bm25, "fused": f.fused}))
+            .collect::<Vec<_>>());
+    }
+    // 3. Filter, walking the fused order; keep the first N_I.
+    let ret = Returned::of(store, hits, qn);
+    let mut judged: Vec<(usize, u32)> = vec![]; // (fused rank, memory)
+    let mut skipped: BTreeMap<&str, usize> = BTreeMap::new();
+    for (rank, f) in fused.iter().enumerate() {
+        if judged.len() >= N_I {
+            break;
+        }
+        let m = &mem.mems[f.key as usize];
+        let (Some(ra), Some(rb)) = (store.row_of(m.a), store.row_of(m.b)) else {
+            *skipped.entry("not_live").or_default() += 1;
+            continue;
+        };
+        let adds: Vec<usize> = [(m.a, ra), (m.b, rb)].into_iter().filter(|(id, _)| !ret.ids.contains(id)).map(|(_, r)| r).collect();
+        if adds.iter().any(|&r| ret.near_dup(r)) {
+            *skipped.entry("near_duplicate").or_default() += 1;
+            continue;
+        }
+        if f.cos < ret.weakest {
+            *skipped.entry("gi3").or_default() += 1;
+            continue;
+        }
+        judged.push((rank, f.key));
+    }
+    out["skipped"] = json!(skipped);
+    if judged.is_empty() {
+        return decided(out, "none_eligible");
+    }
+    // 4. Judge: one reranker call.
+    let texts: Vec<&str> = judged.iter().map(|&(_, i)| mem.mems[i as usize].statement.as_str()).collect();
+    let scores = match rr.score(inp.query, &texts) {
+        Ok(s) if s.len() == texts.len() => s,
+        Ok(_) | Err(_) => {
+            out["error"] = json!("the reranker failed on the inference statements");
+            return decided(out, "gated");
+        }
+    };
+    out["judged"] = json!(judged
+        .iter()
+        .zip(&scores)
+        .map(|(&(rank, i), r)| {
+            let (f, m) = (&fused[rank], &mem.mems[i as usize]);
+            json!({"memory": i, "fused_rank": rank + 1, "cos": f.cos, "bm25": f.bm25, "r": r, "a": m.a, "b": m.b})
+        })
+        .collect::<Vec<_>>());
+    // 5. Trial in decreasing r (stable: ties keep the fused order).
+    let mut order: Vec<usize> = (0..judged.len()).collect();
+    order.sort_by(|&x, &y| scores[y].total_cmp(&scores[x]));
+    let qterms = query_term_set(inp);
+    let mut seeds: Option<Vec<(usize, Vec<u32>)>> = None;
+    let mut tried: Vec<Value> = vec![];
+    let (mut past_floor, mut had_slot) = (false, false);
+    for (pos, &j) in order.iter().enumerate() {
+        let (_, i) = judged[j];
+        let r = scores[j];
+        let m = &mem.mems[i as usize];
+        if r < floor {
+            tried.push(json!({"memory": i, "r": r, "reason": "below_floor"}));
+            break;
+        }
+        past_floor = true;
+        if ret.ids.contains(&m.a) && ret.ids.contains(&m.b) {
+            tried.push(json!({"memory": i, "r": r, "reason": "noted"}));
+            out["tried"] = json!(tried);
+            out["key_rank"] = json!(pos + 1);
+            out["acted"] = json!({"memory": i, "a": m.a, "b": m.b, "statement": m.statement, "r": r, "decision": "noted"});
+            return decided(out, "noted");
+        }
+        match place_ids(inp, hits, &[m.a, m.b], &ret.ids, &qterms, &mut seeds) {
+            Err(partial) => tried.push(json!({"memory": i, "r": r, "removed": removed_json(&partial), "reason": "no_slot"})),
+            Ok(mut p) => {
+                had_slot = true;
+                let l_ref = l_ref_of(&p);
+                let pass = r >= l_ref + delta;
+                tried.push(json!({"memory": i, "r": r, "removed": removed_json(&p.removed), "l_ref": bound_json(l_ref),
+                                  "reason": if pass { "inserted" } else { "below_margin" }}));
+                if pass {
+                    let inserted = insert_hits(inp, rr, qn, r, conf, &mut p, |id| {
+                        let partner = if id == m.a { m.b } else { m.a };
+                        json!({"kind": "inference", "memory": i, "statement": m.statement, "partner": partner, "key_logit": r})
+                    });
+                    out["tried"] = json!(tried);
+                    out["key_rank"] = json!(pos + 1);
+                    out["l_ref"] = bound_json(l_ref);
+                    out["removed"] = removed_json(&p.removed);
+                    out["inserted"] = json!(inserted);
+                    out["two_slots"] = json!(p.removed.len() == 2);
+                    out["acted"] = json!({"memory": i, "a": m.a, "b": m.b, "statement": m.statement, "r": r, "decision": "inserted"});
+                    *hits = p.working;
+                    return decided(out, "inserted");
+                }
+            }
+        }
+    }
+    out["tried"] = json!(tried);
+    out["key_rank"] = Value::Null;
+    let d = if !past_floor {
+        "below_floor"
+    } else if !had_slot {
+        "no_slot"
+    } else {
+        "below_margin"
+    };
+    decided(out, d)
+}
+
+/// §A7.5: one LLM follow-up query; its best new hit may take one slot. Returns `cube.llmq`.
+fn llmq_step(inp: &Inputs, lq: Option<&Llmq>, hits: &mut Vec<(Hit, HitCube)>, conf: Confidence, opts: &CubeOptions) -> Value {
+    let (floor, delta) = opts.gate.values();
+    let mut out = json!({"floor": floor, "delta": delta});
+    // 1. Preconditions: GI0 (no LLM call otherwise), GI1, a reranker and an LLM.
+    if conf == Confidence::None || topic_intent(inp.query) {
+        return decided(out, "gated");
+    }
+    let (Some(rr), Some(qn)) = (inp.reranker, inp.qn) else { return decided(out, "gated") };
+    let Some(lq) = lq else {
+        out["reason"] = json!("no LLM");
+        return decided(out, "gated");
+    };
+    let llm = match (lq.llm)() {
+        Ok(Some(l)) => l,
+        Ok(None) => {
+            out["reason"] = json!("no LLM is configured ([llm])");
+            return decided(out, "gated");
+        }
+        Err(e) => {
+            out["q2"] = json!("llm_error");
+            out["error"] = json!(e);
+            return decided(out, "llm_error");
+        }
+    };
+    out["model"] = json!(llm.model());
+    // 2. The prompt: the current list's hits as the answer prompt renders them (≤ 5, 6,000 chars).
+    let current = RetrievalResult {
+        query: inp.query.to_string(),
+        hits: hits.iter().map(|(h, _)| h.clone()).collect(),
+        confidence: conf,
+        elapsed_ms: 0,
+    };
+    let aopts = AnswerOptions { max_sources: infer::LLMQ_MAX_SOURCES, max_context_chars: infer::LLMQ_MAX_CHARS, ..AnswerOptions::default() };
+    let (sources, source_ids) = crate::answer::rendered_sources(&current, &aopts);
+    let reply = match llm.call(infer::LLMQ_SYSTEM, &infer::llmq_prompt(inp.query, &sources), infer::NUM_PREDICT_LLMQ) {
+        Ok(r) => r,
+        Err(e) => {
+            out["q2"] = json!("llm_error");
+            out["error"] = json!(e);
+            return decided(out, "llm_error");
+        }
+    };
+    out["call"] = json!({"ms": reply.ms, "prompt_tokens": reply.prompt_tokens, "generated_tokens": reply.generated_tokens,
+                         "request_sha256": reply.request_sha256, "reply": reply.text, "sources": source_ids});
+    // 3. Parsing.
+    let q2 = match infer::parse_follow_up(&reply.text, inp.query) {
+        FollowUp::None => {
+            out["q2"] = json!("none");
+            return decided(out, "none");
+        }
+        FollowUp::Unparsed => {
+            out["q2"] = json!("unparsed");
+            return decided(out, "unparsed");
+        }
+        FollowUp::Query(q) => q,
+    };
+    out["q2"] = json!(q2);
+    // 4. The second retrieval: plain, same k.
+    let second = match (lq.retrieve)(&q2) {
+        Ok(r) => r,
+        Err(e) => {
+            out["error"] = json!(e);
+            return decided(out, "q2_error");
+        }
+    };
+    out["q2_confidence"] = json!(second.confidence);
+    if second.confidence == Confidence::None {
+        return decided(out, "q2_none");
+    }
+    // 5. Candidates: q2's hits, in q2's order, not returned and not a near duplicate of a returned hit.
+    let store = inp.store;
+    let ret = Returned::of(store, hits, qn);
+    let mut cands: Vec<(usize, u64, Option<f32>)> = vec![]; // (q2 rank, chunk id, r2)
+    let mut skipped: BTreeMap<&str, usize> = BTreeMap::new();
+    for (i, h) in second.hits.iter().enumerate() {
+        if cands.len() >= N_I {
+            break;
+        }
+        if ret.ids.contains(&h.chunk_id) {
+            *skipped.entry("returned").or_default() += 1;
+            continue;
+        }
+        let Some(row) = store.row_of(h.chunk_id) else {
+            *skipped.entry("not_live").or_default() += 1;
+            continue;
+        };
+        if ret.near_dup(row) {
+            *skipped.entry("near_duplicate").or_default() += 1;
+            continue;
+        }
+        cands.push((i, h.chunk_id, h.rerank_score));
+    }
+    out["skipped"] = json!(skipped);
+    out["candidates"] =
+        json!(cands.iter().map(|&(i, id, r2)| json!({"q2_rank": i + 1, "chunk_id": id, "r2": r2})).collect::<Vec<_>>());
+    if cands.is_empty() {
+        return decided(out, "no_new_hits");
+    }
+    // 6. Trial in q2's order: GQ4, the slot, GQ5.
+    let qterms = query_term_set(inp);
+    let mut seeds: Option<Vec<(usize, Vec<u32>)>> = None;
+    let mut tried: Vec<Value> = vec![];
+    let (mut past_floor, mut had_slot) = (false, false);
+    for &(i, id, r2) in &cands {
+        let r = r2.unwrap_or(f32::NEG_INFINITY);
+        if r < floor {
+            tried.push(json!({"chunk_id": id, "q2_rank": i + 1, "r2": r2, "reason": "below_floor"}));
+            break;
+        }
+        past_floor = true;
+        match place_ids(inp, hits, &[id], &ret.ids, &qterms, &mut seeds) {
+            Err(partial) => {
+                tried.push(json!({"chunk_id": id, "q2_rank": i + 1, "r2": r, "removed": removed_json(&partial), "reason": "no_slot"}))
+            }
+            Ok(mut p) => {
+                had_slot = true;
+                let l_ref = l_ref_of(&p);
+                let pass = r >= l_ref + delta;
+                tried.push(json!({"chunk_id": id, "q2_rank": i + 1, "r2": r, "removed": removed_json(&p.removed),
+                                  "l_ref": bound_json(l_ref), "reason": if pass { "inserted" } else { "below_margin" }}));
+                if pass {
+                    let inserted = insert_hits(inp, rr, qn, r, conf, &mut p, |_| json!({"kind": "llmq", "query": q2, "logit2": r}));
+                    out["tried"] = json!(tried);
+                    out["l_ref"] = bound_json(l_ref);
+                    out["removed"] = removed_json(&p.removed);
+                    out["inserted"] = json!(inserted);
+                    *hits = p.working;
+                    return decided(out, "inserted");
+                }
+            }
+        }
+    }
+    out["tried"] = json!(tried);
+    let d = if !past_floor {
+        "below_floor"
+    } else if !had_slot {
+        "no_slot"
+    } else {
+        "below_margin"
+    };
+    decided(out, d)
 }

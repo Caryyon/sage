@@ -692,3 +692,95 @@ never read the new sections (I10).
 | LLMQ | ≤ 5 sources, 6,000 characters; q2 1–20 words; q2 retrieval with the same k; ≤ 4 new hits tried; same gates; one insertion |
 | dev bar | DEV2 association `all_hops@5` net ≥ +4 of 26; zero lost questions on DEV2, research dev, v0.7 dev (K = 5 and 10); false inserts < 2/15, < 2/15, < 4/77; DEV2 precision ≥ 0.90 |
 | sealed | mechanism ≥ +4 net, no loss, ≤ 1/15 false inserts; dreaming claim ≥ 4 improved and 0 worsened before/after, sealed precision ≥ 0.90 |
+
+---
+
+## A7.14 Readings note (2026-12-01, with the A7 code, before any A7 number)
+
+§A7.13 asks for every reading the code needs that A7 doesn't give to be appended here before the
+first A7 number. These are those readings. None changes a registered parameter, prompt or rule, and
+none was chosen after seeing an A7 number: none exists. No dev split was read, run or scored to make
+them (the only LLM run so far is the code's smoke run, on a tiny invented store). The code is
+`src/cube/infer.rs` (DI, the prompts, the parsers, the candidate pairs, the records),
+`src/cube/llm.rs` (the client), `src/cube/recall.rs` (the `infer`, `llmq` and `infer-llmq` steps),
+`src/cube/dream.rs` (DI in the dream, the sections), `src/app/cube.rs`, `src/bin/sage_cube_cli.rs`,
+the note in `src/answer/`, and `[llm] seed` in `src/config.rs` and `src/inference/ollama.rs`; the
+tests are `src/cube/tests/a7.rs`, the A7 tests at the end of `src/app/cube/tests.rs` (through a
+loopback mock of Ollama), `src/answer/tests.rs` (the note) and `src/inference/ollama.rs` (the seed).
+
+**The dream (§A7.3).**
+
+1. *Where DI runs.* After DB (empty with `--no-bridges`) and before D9; an LLM or embedding error
+   stops the dream before D11, so nothing is saved and the previous `cube.bin` stays. A dream
+   without `--infer` writes no inference section (memories of an earlier `--infer` dream are
+   dropped). `--infer` needs `--llm`, and `--infer-no-store` needs `--infer`.
+2. *Concept route.* A group's chunks are its members' postings (standalone occurrences in the body,
+   title or headings), as A3's group rows. As in A3 (§18.5 6a, then 6b), the per-group cap of 12 is
+   applied first and the cross-group duplicate removal after it; `capped_per_group` and
+   `duplicate_across_groups` count what each removed.
+3. *Dense route.* Neighbour ties go to the lower chunk id; a pair found from both ends is one pair;
+   `dense_in_concept` counts dense pairs skipped because the concept list holds them. q90 is the
+   value at rank ⌈0.9·N⌉ of the ascending cosines. Above 5,000 chunks, draw i = 0, 1, … takes
+   r = splitmix64(20261201 + 2i) mod n and s = splitmix64(20261201 + 2i + 1) mod n, skipping r = s and
+   same-source pairs, until 10⁶ pairs (at most 8·10⁶ draws). A pair's cosine is the dot product of
+   the stored, L2-normalised chunk embeddings.
+4. *Rendering.* The whole rendered passage (header, "\n", the chunk text trimmed) is cut to 1,500
+   characters with the answer prompt's rule (keep 1,499 characters, back to the last whitespace if it
+   is in the second half, then "…"). The title is the source's title, trimmed, else the source.
+5. *C1.* Lines are trimmed before the tests; `STATEMENT:` is matched case-insensitively at the start
+   of a line; one pair of quotes is removed (`"…"`, `“…”`, `'…'`, `‘…’`, `«…»`); words are
+   whitespace-separated. A statement over `INFR`'s 600 bytes is `unparsed`.
+6. *C3 and C4* read the passages as the LLM read them (rendered and cut, title and headings
+   included). Tokens: NFKC, then NFKD without combining marks, thousands separators dropped (the
+   harness's rule), maximal runs of Unicode letters and digits. "Contains a digit" is any numeric
+   character; "starts with an upper-case letter" is tested after accent stripping.
+7. *The cross-encoder diagnostics* r(statement, A) and r(statement, B) (the statement is the query)
+   are recorded in `cube.infer.jsonl` for every statement that reached V (kept, rejected or
+   verify_unparsed), when the store has a reranker. They are never read by the dream.
+8. *Budget and cache.* A cached pair is taken wherever it is in the list, also after the budget
+   bound; `pairs_left` counts the uncached pairs not read. `budget.calls_max` is 2·N_P. `IPRS`
+   stores the A7 dream `params_hash` (below); a different hash invalidates every entry. A passage's
+   hash is fnv64 of its rendered text. A cached `kept` pair takes its statement from the previous
+   `INFR` by id (if it is missing, the pair is read again). `IPRS` lists, in list order, the pairs
+   read in this dream or an earlier one that are still candidates.
+9. *Records.* `INFR.group` is the group's representative concept id in the store's concept index
+   (`sage cube inferences` rebuilds the index to show its display form; the side file records the
+   display form). A statement is embedded alone (no title), on the document side, L2-normalised.
+10. *Digest.* A7's hash is `inference.params_hash`: fnv64 of the dream's A3/A5 hash followed by every
+    A7 dream parameter, the model name and digest, the options (temperature, seed, num_ctx, think)
+    and the prompts' sha256; the top-level `params_hash` and the file header keep the dream's A3/A5
+    hash. `memories.kept` is the statements kept by the dream (also under `--infer-no-store`),
+    `memories.total` those stored. `device.first_call` and `device.last_call` are `/api/ps` read
+    right after the first and the last call (`gpu`, `cpu`, `split`, `not_loaded`).
+11. *NULL.* `--infer-no-store` reads an existing pair cache as the stored arm does (a NULL dream from
+    scratch has none) and still writes `cube.infer.jsonl`.
+
+**Recall (§A7.4–§A7.6).**
+
+12. GI3 uses the stored chunk embeddings, as GB3. Without a reranker or a query embedding the step is
+    `gated`; a reranker failure is `gated` with an `error`. `cube.inference.acted` holds the memory
+    that acted (id, both chunks, statement, r, decision); `noted` changes no hit. The gate in force
+    applies to notes too (`a5-tight`'s floor 0.0 is checked before the note).
+13. *The note* is two lines appended to the notes block of the user message (after any supersession
+    note, before the question, with the same blank line before the block). `cube.inference.note` is
+    `added`, `no_memory`, `not_numbered_sources`, `no_llm` (extractive) or `nothing_to_answer`. With
+    no note the prompt is byte for byte the plain one (tested).
+14. *LLMQ.* The sources are the current list (in BOTH, the unchanged list) rendered with
+    `max_sources` 5 and `max_context_chars` 6,000; `{q}` is the question, trimmed. "Differs from q
+    after normalisation" uses the harnesses' normalisation. The LLM is made only after GI0 and GI1
+    pass, so a gated query sends no request at all. A q2 hit without a logit counts as −∞. Decisions
+    beyond §A7.5's: `q2_error` (the second retrieval failed), `no_new_hits` (no candidate), `gated`
+    (also when no LLM is configured), and in BOTH `skipped` (a memory acted).
+15. A search's `params_hash` in an A7 arm is fnv64 of the gate's A3/A5 hash followed by A7's recall
+    parameters and the sha256 of LLMQ's prompts.
+
+**The LLM client and the build.**
+
+16. Ollama `/api/chat`, not streaming; each request is serialised once, its sha256 recorded, and
+    posted unchanged. `[llm] seed` is parsed in every build (it is config, shared with the product)
+    and is sent as `options.seed` by every Ollama call when set, `sage ask` included (A0's answers);
+    unset, nothing is sent and nothing changes. A7's LLM refuses `openai-compatible`; `auto` resolves
+    as `sage ask` does. An empty reply is an error (as for answers), so it stops a dream and is
+    LLMQ's `llm_error`.
+17. `unicode-normalization` (already built through `pdf-extract`) is a direct dependency of the
+    `cube` feature only; `Cargo.lock` gains that one line.

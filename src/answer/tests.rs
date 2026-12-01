@@ -1062,3 +1062,46 @@ fn credentials_are_not_echoed_in_errors() {
     let e = select_engine(&llm(LlmProvider::Ollama, Some(&url), None)).err().unwrap().to_string();
     assert!(!e.contains("hunter2pw") && !e.contains("admin:"), "{e}");
 }
+
+// ── Amendment A7: the inference note (research build) ──────────────────────────────────────
+
+#[cfg(feature = "cube")]
+#[test]
+fn the_inference_note_goes_after_the_sources_only_when_both_passages_are_numbered_sources() {
+    let r = kestrel("Who leads the project that runs on kestrel-prod-01?");
+    let opts = AnswerOptions::default();
+    let note = InferenceNote { a: 13, b: 11, statement: "Maria Okafor leads the project whose servers run on kestrel-prod-01.".into() };
+    // Both chunks are numbered sources ([3] and [1]): the note's two lines, numbers ascending,
+    // after the sources and before the question.
+    let engine = FakeEngine::replying("Maria Okafor [1][3].");
+    let (a, outcome) = answer_with_inference(&r.query, &r, Some(&engine), &opts, Some(&note)).unwrap();
+    assert_eq!((outcome, a.mode), ("added", AnswerMode::Generated));
+    let calls = engine.calls();
+    let prompt = user_prompt(&calls[0].0);
+    let lines = "SAGE inferred while dreaming (from [1] and [3]): Maria Okafor leads the project whose servers run on kestrel-prod-01.\n\
+                 This is SAGE's own inference from sources [1] and [3], not a source; if you use it, cite [1] and [3].";
+    assert!(prompt.contains(&format!("in the Nordvik data centre.\n\n{lines}\n\nQuestion: ")), "{prompt}");
+    // Everything else is the plain prompt.
+    let plain_engine = FakeEngine::replying("Maria Okafor [1][3].");
+    answer(&r.query, &r, Some(&plain_engine), &opts).unwrap();
+    let plain_calls = plain_engine.calls();
+    let plain_prompt = user_prompt(&plain_calls[0].0);
+    assert_eq!(prompt.replace(&format!("\n\n{lines}"), ""), plain_prompt);
+    assert_eq!(calls[0].0[0].content, plain_calls[0].0[0].content, "the system rules are unchanged");
+    // Without a note, or when a chunk isn't a numbered source, the prompt is exactly the plain one.
+    for (n, why, max_sources) in [(None, "no_memory", 5), (Some(&note), "not_numbered_sources", 2)] {
+        let e = FakeEngine::replying("Maria Okafor [1].");
+        let o = AnswerOptions { max_sources, ..AnswerOptions::default() };
+        let (_, outcome) = answer_with_inference(&r.query, &r, Some(&e), &o, n).unwrap();
+        assert_eq!(outcome, why);
+        let p = FakeEngine::replying("Maria Okafor [1].");
+        answer(&r.query, &r, Some(&p), &o).unwrap();
+        assert_eq!(user_prompt(&e.calls()[0].0), user_prompt(&p.calls()[0].0));
+    }
+    // Extractive answers never use statements; nothing to answer from calls nothing.
+    let (a, outcome) = answer_with_inference(&r.query, &r, None, &opts, Some(&note)).unwrap();
+    assert_eq!((outcome, a.mode == AnswerMode::Generated), ("no_llm", false));
+    let none = retrieval("q", kestrel_hits(), Confidence::None);
+    let (a, outcome) = answer_with_inference("q", &none, Some(&FakeEngine::must_not_be_called()), &opts, Some(&note)).unwrap();
+    assert_eq!((outcome, a.mode), ("nothing_to_answer", AnswerMode::Abstained));
+}

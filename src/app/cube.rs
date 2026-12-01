@@ -17,7 +17,8 @@ use crate::answer::{self, Answer, AnswerOptions};
 use crate::cube::concepts::ConceptIndex;
 use crate::cube::correct::{self, Check, Record, Status};
 use crate::cube::format::{CubeFileError, CUBE_FILE, DREAMS_LOG, INDEX_FILE};
-use crate::cube::recall::{self, Inputs, LazyIndex};
+use crate::cube::infer::{self as a7infer, render_passage, Route};
+use crate::cube::recall::{self, A7Inputs, Inputs, LazyIndex, Llmq};
 use crate::cube::{dream, index, params_hash};
 use crate::knowledge::vecmath::l2_normalize;
 use crate::knowledge::{Confidence, KnowledgeStore, RetrievalResult, RetrieveError, RetrieveOptions, Retriever};
@@ -212,10 +213,20 @@ impl Sage {
 
         // Load what the arm reads.
         let t_load = Instant::now();
-        let idx_file = if c.arm.corrections() || c.arm.bridges() { index::read_index(&self.home, store).map_err(cube_err)? } else { None };
+        let idx_file = if c.arm.corrections() || c.arm.bridges() || c.arm.is_a7() {
+            index::read_index(&self.home, store).map_err(cube_err)?
+        } else {
+            None
+        };
         // The detector in force: the one recorded in cube.index.bin (a reconciliation runs it).
         let detector = idx_file.as_ref().map(|f| f.detector).unwrap_or_default();
-        let ph = format!("{:016x}", params_hash(c.gate, detector));
+        let ph = if c.arm.is_a7() {
+            // A7's arms: the gate's hash followed by A7's recall parameters.
+            let base = format!("{:016x};{}", params_hash(c.gate, detector), a7infer::recall_params_string(c.arm.as_str()));
+            format!("{:016x}", crate::corrections::text::fnv64(base.as_bytes()))
+        } else {
+            format!("{:016x}", params_hash(c.gate, detector))
+        };
         let cube = dream::load_cube(&self.home, store).map_err(cube_err)?;
         let lazy = LazyIndex::new(|| match idx_file.as_ref().and_then(|f| f.index(store)) {
             Some(Ok(i)) => i,
@@ -261,9 +272,22 @@ impl Sage {
             bridges: cube.as_ref().map(|cb| &cb.bridges),
             index: &lazy,
         };
+        // A7: the inference memories, and LLMQ's LLM (made on first use) and second retrieval.
+        let make_llm = || crate::cube::llm::from_config(&self.config.llm).map_err(|e| e.to_string());
+        let retrieve_q2 = |q2: &str| -> Result<RetrievalResult, String> {
+            let e = match embedder.as_deref() {
+                Some(e) => Some(e.embed_query(q2).map_err(|e| e.to_string())?),
+                None => None,
+            };
+            retriever.retrieve_embedded(q2, e.as_deref(), &ro).map(|t| t.result).map_err(|e| e.to_string())
+        };
+        let a7 = A7Inputs {
+            inferences: if c.arm.infer() { cube.as_ref().map(|cb| &cb.inferences) } else { None },
+            llmq: if c.arm.llmq() { Some(Llmq { llm: &make_llm, retrieve: &retrieve_q2 }) } else { None },
+        };
         let index_ms_before = lazy.ms.get();
         let t_cube = Instant::now();
-        let out = recall::recall(&inputs, plain, c);
+        let out = recall::recall_with(&inputs, &a7, plain, c);
         let lazy_ms = if lazy.ms.get() != index_ms_before { lazy.ms.get() } else { 0 };
         let cube_ms = (t_cube.elapsed().as_millis() as u64).saturating_sub(lazy_ms);
         let mut result = out.result;
@@ -273,6 +297,9 @@ impl Sage {
         info["load_ms"] = json!(load_ms + lazy_ms);
         info["dreams"] = json!(cube.as_ref().map(|cb| cb.header.dreams).unwrap_or(0));
         info["keys"] = json!(cube.as_ref().map(|cb| cb.bridges.keys.len()).unwrap_or(0));
+        if c.arm.infer() {
+            info["inferences"] = json!(cube.as_ref().map(|cb| cb.inferences.mems.len()).unwrap_or(0));
+        }
         info["index_lag"] = json!(lag_rows.len());
         info["reconciled"] = json!(reconciled);
         info["detector"] = json!(detector.version());
@@ -285,7 +312,7 @@ impl Sage {
         if opts.top_k == 0 {
             return Err(AppError::InvalidInput("the number of passages to answer from must be at least 1".into()));
         }
-        let r = self.search_cube(question, &SearchOptions { limit: opts.top_k, lexical_only: opts.lexical_only }, c)?;
+        let mut r = self.search_cube(question, &SearchOptions { limit: opts.top_k, lexical_only: opts.lexical_only }, c)?;
         let retrieval = &r.result;
         let answerable = retrieval.confidence != Confidence::None && !retrieval.hits.is_empty();
         let engine = if opts.no_llm || !answerable { None } else { answer::select_engine(&self.config.llm)? };
@@ -296,7 +323,19 @@ impl Sage {
         }
         let mut aopts = AnswerOptions::from_llm_config(&self.config.llm);
         aopts.max_sources = opts.top_k.max(1);
-        let a = answer::answer(question, retrieval, engine.as_deref(), &aopts)?;
+        let a = if c.arm.infer() {
+            // A7 §A7.4: the note, when a memory acted and both its chunks are numbered sources.
+            let acted = &r.info["inference"]["acted"];
+            let note = match (acted["a"].as_u64(), acted["b"].as_u64(), acted["statement"].as_str()) {
+                (Some(a), Some(b), Some(s)) => Some(answer::InferenceNote { a, b, statement: s.to_string() }),
+                _ => None,
+            };
+            let (a, outcome) = answer::answer_with_inference(question, retrieval, engine.as_deref(), &aopts, note.as_ref())?;
+            r.info["inference"]["note"] = json!(outcome);
+            a
+        } else {
+            answer::answer(question, retrieval, engine.as_deref(), &aopts)?
+        };
         if opts.record_access && !a.is_abstained() && !a.citations.is_empty() {
             if let Err(e) = self.record_access(&a) {
                 self.notice(&format!("warning: could not record which passages were used: {e}"));
@@ -318,7 +357,58 @@ impl Sage {
         }
         let embedder = self.embedder(store.embedder_id())?;
         let llm = if o.llm && o.llm_verify { answer::select_engine(&self.config.llm)? } else { None };
-        dream::dream(&self.home, store, embedder.as_ref(), llm.as_deref(), o).map_err(|e| AppError::InvalidInput(e.to_string()))
+        // A7 (`--llm --infer`): the LLM [llm] configures, and the reranker for DI's diagnostics.
+        let a7llm = if o.infer {
+            if !o.llm {
+                return Err(AppError::InvalidInput("--infer needs --llm".into()));
+            }
+            Some(crate::cube::llm::from_config(&self.config.llm)?.ok_or_else(|| {
+                AppError::InvalidInput("--infer needs an LLM: set [llm] provider = \"ollama\" and model in config.toml".into())
+            })?)
+        } else {
+            None
+        };
+        let reranker = if o.infer { self.reranker() } else { None };
+        let a7 = a7llm.as_deref().map(|l| dream::A7Dream { llm: l, reranker: reranker.as_deref() });
+        dream::dream_with(&self.home, store, embedder.as_ref(), llm.as_deref(), a7, o).map_err(|e| AppError::InvalidInput(e.to_string()))
+    }
+
+    /// `sage cube inferences [--json] [--text]` (A7 §A7.3, read-only): every inference memory in
+    /// `cube.bin` with its statement, both chunks and their sources, the route and the group
+    /// (the display form of its concept in the store's concept index); `text` adds both
+    /// passages as the LLM read them. Opens no lock and writes nothing.
+    pub fn cube_inferences(&self, text: bool) -> Result<Value, AppError> {
+        let Some(store) = self.store()? else {
+            return Ok(json!({"cube": null, "inferences": []}));
+        };
+        let cube = dream::load_cube(&self.home, store).map_err(cube_err)?;
+        let Some(cube) = cube else { return Ok(json!({"cube": null, "inferences": []})) };
+        let idx = if cube.inferences.mems.iter().any(|m| m.group.is_some()) { Some(ConceptIndex::build(store)) } else { None };
+        let source = |id: u64| store.chunk(id).map(|c| json!(c.source)).unwrap_or(Value::Null);
+        let mut out = vec![];
+        for m in &cube.inferences.mems {
+            let group = m.group.and_then(|g| idx.as_ref().filter(|i| (g as usize) < i.concepts.len()).map(|i| i.concept(g).display.clone()));
+            let mut v = json!({
+                "id": m.id,
+                "statement": m.statement,
+                "a": m.a,
+                "b": m.b,
+                "a_source": source(m.a),
+                "b_source": source(m.b),
+                "route": Route::from_u8(m.route).map(Route::as_str),
+                "group": group,
+                "live": store.row_of(m.a).is_some() && store.row_of(m.b).is_some(),
+            });
+            if text {
+                v["a_passage"] = json!(render_passage(store, m.a));
+                v["b_passage"] = json!(render_passage(store, m.b));
+            }
+            out.push(v);
+        }
+        Ok(json!({
+            "cube": {"dreams": cube.header.dreams, "bytes": cube.bytes, "pairs_cached": cube.pair_cache.as_ref().map(|c| c.pairs.len())},
+            "inferences": out,
+        }))
     }
 
     /// `sage cube review --json` (read-only; §10.2 lists `cube review`, here without

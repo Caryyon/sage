@@ -66,6 +66,8 @@ struct OllamaOptions {
     num_ctx: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     num_gpu: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seed: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -107,6 +109,9 @@ struct OllamaReply {
     done: Option<bool>,
     done_reason: Option<String>,
     error: Option<String>,
+    /// Tokens of the prompt and of the reply (`/api/chat` and `/api/generate`, when done).
+    prompt_eval_count: Option<u64>,
+    eval_count: Option<u64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -131,6 +136,14 @@ impl OllamaReply {
             .or(self.thinking.as_deref())
             .map_or(0, |t| t.trim().len())
     }
+}
+
+/// A reply of [`OllamaEngine::chat_body`]: the trimmed text and Ollama's token counts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChatReply {
+    pub text: String,
+    pub prompt_tokens: Option<u64>,
+    pub generated_tokens: Option<u64>,
 }
 
 /// An installed model, from `GET /api/tags`.
@@ -174,6 +187,8 @@ struct TagModel {
     size: u64,
     remote_host: Option<String>,
     remote_model: Option<String>,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -189,6 +204,7 @@ pub struct OllamaEngine {
     temperature: Option<f32>,
     num_ctx: Option<u32>,
     num_gpu: Option<u32>,
+    seed: Option<u64>,
     think: Option<bool>,
     timeout: Duration,
     /// Where Ollama forwards this model's prompts (a cloud model), if anywhere.
@@ -218,6 +234,7 @@ impl OllamaEngine {
             temperature: None,
             num_ctx: Some(DEFAULT_NUM_CTX),
             num_gpu: None,
+            seed: None,
             think: None,
             timeout: Duration::from_secs(DEFAULT_TIMEOUT_SECS),
             remote_host: None,
@@ -250,6 +267,12 @@ impl OllamaEngine {
         self
     }
 
+    /// Sampling seed sent as `options.seed` (`None`, the default: not sent).
+    pub fn with_seed(mut self, seed: Option<u64>) -> Self {
+        self.seed = seed;
+        self
+    }
+
     /// `think` request flag for thinking-capable models. `Some(false)` makes them answer
     /// directly instead of spending the token budget on hidden reasoning. `None` (default)
     /// leaves the flag out, which every model accepts.
@@ -279,7 +302,111 @@ impl OllamaEngine {
             num_predict: (max_tokens > 0).then_some(max_tokens),
             num_ctx: self.num_ctx,
             num_gpu: self.num_gpu,
+            seed: self.seed,
         }
+    }
+
+    /// The options every request of this engine sends, besides `num_predict`, as JSON.
+    pub fn options_json(&self) -> serde_json::Value {
+        serde_json::to_value(self.options(0)).unwrap_or_default()
+    }
+
+    /// The `think` flag this engine sends (`None`: left out).
+    pub fn think(&self) -> Option<bool> {
+        self.think
+    }
+
+    /// The exact bytes of a non-streaming `/api/chat` request for `messages` (what
+    /// [`InferenceEngine::chat`] sends, serialised the same way).
+    pub fn chat_request_body(&self, messages: &[ChatMessage], max_tokens: usize) -> Vec<u8> {
+        let req = OllamaChatRequest {
+            model: &self.model,
+            messages: Self::chat_messages_to_ollama(messages),
+            stream: false,
+            options: self.options(max_tokens),
+            think: self.think,
+        };
+        serde_json::to_vec(&req).expect("an Ollama request serialises")
+    }
+
+    /// POST `body` (from [`Self::chat_request_body`]) to `/api/chat` as it is, and return the
+    /// trimmed reply with Ollama's token counts. Errors as [`InferenceEngine::chat`].
+    pub fn chat_body(&self, body: &[u8], max_tokens: usize) -> Result<ChatReply, Box<dyn Error>> {
+        let url = format!("{}/api/chat", self.url);
+        let resp = http_client(self.timeout)?
+            .post(&url)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body.to_vec())
+            .send()
+            .map_err(|e| request_error(SERVICE, &url, self.timeout, &e))?;
+        let resp = ensure_success(SERVICE, &url, resp)?;
+        let raw = resp
+            .text()
+            .map_err(|e| request_error(SERVICE, &url, self.timeout, &e))?;
+        let reply: OllamaReply = serde_json::from_str(&raw).map_err(|e| {
+            format!(
+                "unexpected {SERVICE} response from {url} ({e}): {}",
+                body_snippet(&raw)
+            )
+        })?;
+        if let Some(err) = reply.error.as_deref() {
+            return Err(format!("{SERVICE} error from {url}: {err}").into());
+        }
+        let text = reply.content().trim();
+        if text.is_empty() {
+            return Err(self.empty_reply_error(&reply, reply.thinking_len(), max_tokens));
+        }
+        Ok(ChatReply {
+            text: text.to_string(),
+            prompt_tokens: reply.prompt_eval_count,
+            generated_tokens: reply.eval_count,
+        })
+    }
+
+    /// The installed model's digest (`GET /api/tags`), `None` when Ollama doesn't list it.
+    pub fn model_digest(&self) -> Result<Option<String>, Box<dyn Error>> {
+        let raw = self.get_raw("/api/tags")?;
+        let tags: TagsResponse = serde_json::from_str(&raw).map_err(|e| format!("unexpected {SERVICE} /api/tags response ({e}): {}", body_snippet(&raw)))?;
+        Ok(tags
+            .models
+            .into_iter()
+            .find(|m| m.name == self.model || (!self.model.contains(':') && m.name == format!("{}:latest", self.model)))
+            .and_then(|m| m.digest))
+    }
+
+    /// What Ollama has loaded of this model (`GET /api/ps`): `(size, size_vram)` in bytes, `None`
+    /// when it isn't loaded. `size_vram == size` means GPU, 0 means CPU, between means split.
+    pub fn loaded(&self) -> Result<Option<(u64, u64)>, Box<dyn Error>> {
+        #[derive(Deserialize)]
+        struct Ps {
+            #[serde(default)]
+            models: Vec<PsModel>,
+        }
+        #[derive(Deserialize)]
+        struct PsModel {
+            #[serde(default)]
+            name: String,
+            #[serde(default)]
+            model: String,
+            #[serde(default)]
+            size: u64,
+            #[serde(default)]
+            size_vram: u64,
+        }
+        let raw = self.get_raw("/api/ps")?;
+        let ps: Ps = serde_json::from_str(&raw).map_err(|e| format!("unexpected {SERVICE} /api/ps response ({e}): {}", body_snippet(&raw)))?;
+        Ok(ps.models.into_iter().find(|m| m.name == self.model || m.model == self.model).map(|m| (m.size, m.size_vram)))
+    }
+
+    fn get_raw(&self, path: &str) -> Result<String, Box<dyn Error>> {
+        let timeout = self.timeout.min(Duration::from_secs(5));
+        let url = format!("{}{path}", self.url);
+        let resp = http_client(timeout)?
+            .get(&url)
+            .send()
+            .map_err(|e| request_error(SERVICE, &url, timeout, &e))?;
+        let resp = ensure_success(SERVICE, &url, resp)?;
+        resp.text().map_err(|e| request_error(SERVICE, &url, timeout, &e))
     }
 
     fn chat_messages_to_ollama(messages: &[ChatMessage]) -> Vec<OllamaChatMessage<'_>> {
@@ -605,6 +732,31 @@ mod tests {
         assert!((body["options"]["temperature"].as_f64().unwrap() - 0.2).abs() < 1e-6);
         assert_eq!(body["messages"][0]["role"], "system");
         assert_eq!(body["messages"][1]["content"], "question?");
+    }
+
+    #[test]
+    fn a_seed_is_sent_only_when_set_and_chat_body_posts_the_exact_bytes() {
+        let server = MockServer::start(|req| match req.path.as_str() {
+            "/api/tags" => Reply::json(200, r#"{"models":[{"name":"m:1b","size":1,"digest":"d1"},{"name":"other","size":1}]}"#),
+            "/api/ps" => Reply::json(200, r#"{"models":[{"name":"m:1b","model":"m:1b","size":8,"size_vram":0}]}"#),
+            _ => Reply::json(200, r#"{"message":{"role":"assistant","content":" YES "},"done":true,"prompt_eval_count":12,"eval_count":1}"#),
+        });
+        let plain = OllamaEngine::new(Some("m:1b".into()), Some(server.url.clone()));
+        plain.chat(&msgs(), 8).unwrap();
+        assert!(server.requests()[0].json()["options"].get("seed").is_none(), "no seed unless one is set");
+        let seeded = plain.with_seed(Some(7)).with_temperature(0.0);
+        seeded.chat(&msgs(), 8).unwrap();
+        let sent = server.requests()[1].body.clone();
+        assert_eq!(server.requests()[1].json()["options"]["seed"], 7);
+        // chat_request_body is what chat sends; chat_body posts it unchanged and returns the counts.
+        assert_eq!(seeded.chat_request_body(&msgs(), 8), sent.as_bytes());
+        let r = seeded.chat_body(sent.as_bytes(), 8).unwrap();
+        assert_eq!(r, ChatReply { text: "YES".into(), prompt_tokens: Some(12), generated_tokens: Some(1) });
+        assert_eq!(server.requests()[2].body, sent);
+        assert_eq!(server.requests()[2].header("content-type"), Some("application/json"));
+        assert_eq!(seeded.model_digest().unwrap().as_deref(), Some("d1"));
+        assert_eq!(seeded.loaded().unwrap(), Some((8, 0)));
+        assert_eq!(seeded.options_json()["seed"], 7);
     }
 
     #[test]

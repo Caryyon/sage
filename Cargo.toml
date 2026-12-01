@@ -65,6 +65,9 @@ pdf-extract = "0.12"  # pure Rust; re-exports lopdf (PDF metadata, page access)
 flate2 = "1"          # bounded inflate: PDF decompression-bomb check (already used by lopdf)
 encoding_rs = "0.8"   # legacy 8-bit encodings named by an HTML <meta charset> (already used by reqwest)
 sha2 = "0.10"
+# Unicode normalisation (NFKC, accent stripping) for amendment A7's statement checks (`cube`
+# only; already in the build through pdf-extract).
+unicode-normalization = { version = "0.1", optional = true }
 
 [features]
 # The product: learn, search, ask (extractive, or with the LLM configured in [llm]), MCP.
@@ -85,8 +88,9 @@ bundled-reranker = []
 # Memory Cube research track (docs/research/memory-cube-design.md §10.1): lean, no candle,
 # no `embedded-llm`; `research` doesn't imply it. Off by default. It builds amendment A3
 # (src/cube: the concept index, corrections, bridge memories; `sage dream`; the `--cube*`
-# flags) and the S0 oracle binary below; the eval build is `--features cube,bundled-models`.
-cube = []
+# flags), amendment A7 (`sage dream --llm --infer`, `--cube-arm infer|llmq|infer-llmq`) and the
+# S0 oracle binary below; the eval build is `--features cube,bundled-models`.
+cube = ["dep:unicode-normalization"]
 # The v0.6 in-process answer model: SmolLM2-1.7B (GGUF, ~1 GB download on first use) via
 # candle, tried by `inference::default_engine()` before Ollama; the candle BERT embedder for
 # `inference::embeddings`; and the `sage model` command. Off by default.

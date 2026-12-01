@@ -174,6 +174,13 @@ fn url_host(url: &str) -> Option<String> {
 }
 
 fn ollama_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerError> {
+    ollama_engine_concrete(cfg).map(|e| Box::new(e) as Box<dyn InferenceEngine>)
+}
+
+/// The Ollama engine `[llm]` names (provider `ollama` or `auto`), as [`select_engine`] makes it:
+/// the model must be installed (or one is picked), with `[llm]`'s temperature, seed and timeout
+/// and the model's `think` flag.
+pub(crate) fn ollama_engine_concrete(cfg: &LlmConfig) -> Result<OllamaEngine, AnswerError> {
     let url = ollama_url(cfg);
     let shown = display_url(&url);
     let probe = OllamaEngine::new(None, Some(url.clone())).with_timeout(PROBE_TIMEOUT);
@@ -217,13 +224,12 @@ fn ollama_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerErro
         })?,
     };
 
-    Ok(Box::new(
-        OllamaEngine::new(Some(model), Some(url))
-            .with_temperature(cfg.temperature)
-            .with_timeout(Duration::from_secs(cfg.timeout_secs))
-            .with_think(think)
-            .with_remote_host(remote_host),
-    ))
+    Ok(OllamaEngine::new(Some(model), Some(url))
+        .with_temperature(cfg.temperature)
+        .with_seed(cfg.seed)
+        .with_timeout(Duration::from_secs(cfg.timeout_secs))
+        .with_think(think)
+        .with_remote_host(remote_host))
 }
 
 fn openai_engine(cfg: &LlmConfig) -> Result<Box<dyn InferenceEngine>, AnswerError> {

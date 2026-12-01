@@ -10,13 +10,18 @@
 //!   re-exported here;
 //! - [`bridges`]: bridge memories (§18.5) and their retrieval;
 //! - [`recall`]: the `corr`, `bridge` and `bridge-corr` arms (§18.3, §18.6);
-//! - [`dream`]: the A3 dream (§18.4) and `cube.bin`.
+//! - [`dream`]: the A3 dream (§18.4) and `cube.bin`;
+//! - [`infer`], [`llm`]: amendment A7 (`docs/research/amendment-A7-llm-dream.md`): inference
+//!   memories built while dreaming (`sage dream --llm --infer`), the `infer`, `llmq` and
+//!   `infer-llmq` arms' prompts and parsers, and the LLM they call.
 //!
 //! The default build has none of the research parts (bridges, the bridge gate, the research
 //! dream and the `--cube*` flags); `knowledge.bin` is never written by cube code (I1).
 
 pub mod bridges;
 pub mod dream;
+pub mod infer;
+pub mod llm;
 pub mod recall;
 
 // The corrections machinery (concept index, detectors, `cube.index.bin`, the file container) is a
