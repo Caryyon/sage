@@ -10,7 +10,9 @@ One harness run of one arm on one split, with what A9 asks of every run:
 - A9's sandbox prefixes (sage-r5d-rd-, sage-r5d-v7-, sage-r5d-eval2-), HOME = SAGE_HOME, '.sage -> .';
 - the device records: Ollama's /api/ps and nvidia-smi, the load average and the date, before and
   after the run (a run in which the arm's model is ever on the CPU or split is invalid, §A9.3);
-- the arm's flags, built from the arm, the prompt-set file (absolute path) and the gate:
+- the arm's flags, built from the arm, the prompt-set file (absolute path) and the gate (research dev and v0.7
+  dev; on DEV2, after the freeze, the frozen arm's variant in eval/research2/a9-variants.json, its frozen file and
+  gate checked first):
 
   arm        dream flags                                                   search flags
   A0         -                                                             -
@@ -66,6 +68,32 @@ def arm_flags(arm, prompts, gate):
     return dream, search, ["--dream"]
 
 
+VARIANTS = os.path.join(HERE, "a9-variants.json")
+FROZEN = {"DREAM2": "frozen-dream2.json", "NULL2": "frozen-dream2.json", "NULL2-ctl": "frozen-dream2.json",
+          "LLMQ2": "frozen-llmq2.json"}
+
+
+def check_frozen_dev2(a, prompts):
+    """The DEV2 variant of a frozen arm, after checking the frozen file and gate; None for A0."""
+    if not any(os.path.exists(os.path.join(HERE, "a9-prompts", f)) for f in set(FROZEN.values())):
+        raise SystemExit("DEV2 is closed until the freeze (§A9.2)")
+    if a.arm == "A0":
+        return None
+    path = os.path.join(HERE, "a9-prompts", FROZEN[a.arm])
+    if not os.path.exists(path) or not os.path.exists(VARIANTS):
+        raise SystemExit(f"DEV2 is closed: {a.arm} has no frozen prompt set ({path}); an arm that stopped in development "
+                         "is never run on DEV2 (§A9.2)")
+    if prompts != os.path.realpath(path):
+        raise SystemExit(f"DEV2 runs only the frozen file {path}")
+    with open(VARIANTS, encoding="utf-8") as f:
+        variants = json.load(f)
+    name = {"DREAM2": "a9-dream2", "NULL2": "a9-null2", "NULL2-ctl": "a9-dream2", "LLMQ2": "a9-llmq2"}[a.arm]
+    flags = variants[name]["search"]
+    if flags[flags.index("--cube-gate") + 1] != a.gate:
+        raise SystemExit(f"the frozen gate of {name} is {flags[flags.index('--cube-gate') + 1]}, not {a.gate}")
+    return name
+
+
 def shim(path):
     """Build the clock shim once (gcc), next to the binary."""
     if not os.path.exists(path):
@@ -116,12 +144,17 @@ def main():
     for p in (a.prompts, a.config, a.sage_bin, a.out_dir, a.reference):
         if p and os.path.realpath(p).startswith(SEALED):
             raise SystemExit("A9's wrapper never runs on ~/sage-eval-sealed")
-    if a.split == "dev2":
-        raise SystemExit("DEV2 is closed until the freeze (§A9.2); the frozen runs use a9_harness.py dev2 after it")
     if a.arm != "A0" and not a.prompts:
         ap.error("every arm but A0 needs --prompts")
     prompts = os.path.realpath(a.prompts) if a.prompts else None
     dream, search, hflags = arm_flags(a.arm, prompts, a.gate)
+    variant = None
+    if a.split == "dev2":
+        # DEV2 opens only after the freeze (§A9.2), and only for a frozen arm with its frozen file and gate,
+        # through eval/research2/a9-variants.json (§A9.6).
+        variant = check_frozen_dev2(a, prompts)
+        if a.arm != "A0" and not a.reference:
+            ap.error("a DEV2 arm needs --reference (the DEV2 A0 run)")
     split_dir, prefix = SPLITS[a.split]
     os.makedirs(a.out_dir, exist_ok=True)
     out = os.path.join(a.out_dir, a.name + ".json")
@@ -133,8 +166,20 @@ def main():
     if a.split == "rd":
         cmd += ["--ks", "5,10"]
     cmd += hflags
-    cmd += [f"--search-arg={x}" for x in search]
-    cmd += [f"--dream-arg={x}" for x in (dream or [])]
+    if variant:
+        cmd = [sys.executable, os.path.join(HERE, "run_eval2.py"), "--split-dir", os.path.join(os.path.dirname(EVAL), split_dir),
+               "--sage-bin", os.path.realpath(a.sage_bin), "--config", os.path.realpath(a.config), "--ollama-url", a.ollama_url,
+               "--sandbox-prefix", prefix, "--no-model-cache", "--dream-timeout", str(a.dream_timeout), "--out", out,
+               "--variant-map", VARIANTS, "--variant", variant] + hflags
+        if a.reference:
+            cmd += ["--reference", os.path.realpath(a.reference)]
+    elif a.split == "dev2":
+        cmd = [sys.executable, os.path.join(HERE, "run_eval2.py"), "--split-dir", os.path.join(os.path.dirname(EVAL), split_dir),
+               "--sage-bin", os.path.realpath(a.sage_bin), "--config", os.path.realpath(a.config), "--ollama-url", a.ollama_url,
+               "--sandbox-prefix", prefix, "--no-model-cache", "--dream-timeout", str(a.dream_timeout), "--out", out]
+    else:
+        cmd += [f"--search-arg={x}" for x in search]
+        cmd += [f"--dream-arg={x}" for x in (dream or [])]
     if a.keep_sandbox:
         cmd.append("--keep-sandbox")
     cmd += [x for x in extra if x != "--"]

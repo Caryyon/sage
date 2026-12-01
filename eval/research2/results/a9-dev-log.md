@@ -524,3 +524,70 @@ tight gate: 32 memories below the 0.0 floor at K = 5; precision 0.90; false inse
 Development continues for DREAM2 (§A9.2 allows ending now, since one arm has met the gate; the budget leaves three
 full iterations and 18 probe configurations). LLMQ2's selection is made over every iteration run, at the end.
 
+## Probes after I3 (DREAM2)
+
+- **P3** 2026-12-01 15:23–15:43: **`a9-p4`** (sha256 `8232c649…98440b44`) × qwen3:14b × `a5`, DREAM2 on research
+  dev only (`a9_harness.py rd DREAM2`, before, dream, after). What changed from `a9-p2`: the statement joins
+  exactly one fact from each passage in at most 25 words, and two example statements drop their second fact;
+  verification and LLMQ unchanged. Why: in I1–I3 the gold memory was often judged but lost to a longer statement
+  about the same entity. Its check passes. GPU at every record and at the dream's first and last call; 573 pairs,
+  821 calls, 224 kept (median 24 words; I3: 227), 15.2 min of LLM time. "Before" equals the A0 lists.
+  - Against the shared A0: association `all_hops@5` net **+2** (a07, a26), `@10` +2, no lost question, but false
+    inserts on **3 of 15** research-dev unanswerables (u05, u09, u10): it would fail the gate. Each comes from a
+    true statement about the question's own entity (Hallgarth's members and account lead; the ferry to Skarvøy;
+    Bettina Lund leading Cinnabar) that clears `a5`'s floor and margin. Read against `a5-tight` from the logged
+    r and ℓ_ref: a07 (r 1.51) and u09 (r 0.82) remain, so net +1 with 1 false insert.
+  - Not a full iteration: no v0.7 dev run, no LLMQ2 run, no precision audit.
+- **P4** 2026-12-01 15:43–15:47: `a9-p4` × **qwen2.5:14b** × `a5`, DREAM2 on research dev only: **invalid**. The
+  dream's first call waited for Ollama to swap qwen3:14b out and qwen2.5:14b in, and hit the 120 s timeout
+  (`Ollama … did not answer within 120s`); the dream stopped (rc 1) as registered and nothing was stored, so the
+  "after" phase equals A0. One LLM call, no reply. Repeated as P4r.
+- **P4r** 2026-12-01 15:49–16:09: P4's configuration, repeated after loading qwen2.5:14b with a prompt-free
+  `/api/generate` request (`keep_alive` 60 min; no generation, nothing in the run's requests changes). GPU at every
+  record and at the dream's first and last call (10.86 GB). 573 pairs, 735 calls, 149 kept (median 20 words), 15.7
+  min of LLM time. "Before" equals the A0 lists.
+  - Against the shared A0: net **+2** (a23, a26), `@10` +3, no lost question, false inserts on **3 of 15**
+    unanswerables (u05, u09, u10 again): it would fail the gate. Against `a5-tight`: a23 (r 0.35) remains, a26
+    (r −0.57) doesn't, and u09 (r 0.99) and u10 (r 0.12) remain: net +1 with 2 false inserts.
+
+## End of development
+
+Development ends here, after 3 of the 6 full iterations and 4 of the 20 probe configurations (P1–P4; P1r and P4r
+repeat P1's and P4's configurations). §A9.2 allows it once one full iteration meets the gate for an arm, and I3
+meets it for LLMQ2. For DREAM2 every run so far reads the same way, and the remaining budget has no change in view
+that addresses it:
+
+| run | prompt set × model × gate | research-dev net @5 | false inserts (research-dev unanswerables) | precision (audit) |
+|---|---|---|---|---|
+| I1 | `a9-p1` × qwen2.5:14b × `a5` | +1 (a26) | 1 (u09) | 0.875 |
+| I2 | `a9-p1` × qwen3:14b × `a5` | +1 (a26) | 2 (u09, u10) | 0.90 |
+| I3 | `a9-p2` × qwen3:14b × `a5-tight` | 0 | 0 | 0.90 |
+| P3 (probe) | `a9-p4` × qwen3:14b × `a5` | +2 (a07, a26) | 3 (u05, u09, u10) | not audited |
+| P4r (probe) | `a9-p4` × qwen2.5:14b × `a5` | +2 (a23, a26) | 3 (u05, u09, u10) | not audited |
+
+The false inserts come from true statements about the unanswerable question's own entity (the ferry booked to
+Skarvøy for u09, Bettina Lund leading Cinnabar for u10, Hallgarth's members for u05). Their memory logits are as
+high as the wins' (u09: r 0.15 to 0.99; the wins a26: r −0.34 to −0.62), so the tighter gate removes wins first:
+at `a5-tight` no DREAM2 run keeps more than one win. Avoiding those particular statements would mean fitting the
+prompt to research dev's unanswerable questions, which A9's prompt principles rule out. **DREAM2 stops in
+development**: no full iteration meets the gate.
+
+Development costs (D0, iterations and probes, every call on the GPU): about 8,080 LLM calls, 8.8 M prompt and
+0.20 M generated tokens (the LLMQ probes' tokens not counted), 147 min of LLM time, and 12:23–16:09 of wall time
+(harness phases without LLM calls included). Per run:
+
+| run | LLM calls | prompt / generated tokens | LLM min |
+|---|---:|---|---:|
+| D0-1 | 809 | 417,347 / 11,642 | 7.9 |
+| D0-2 | 908 | 476,556 / 19,290 | 10.5 |
+| I1: rd dream, rd LLMQ2, v7 dream, v7 LLMQ2 | 772, 124, 437, 72 | 973,015 / 22,291; 122,124 / 1,780; 591,951 / 10,449; 79,420 / 963 | 21.6, 2.7, 10.4, 1.0 |
+| I2 | 837, 124, 497, 72 | 1,035,743 / 28,446; 123,196 / 1,421; 649,526 / 16,386; 79,996 / 870 | 16.8, 1.1, 9.5, 0.8 |
+| I3 | 822, 124, 460, 72 | 1,109,846 / 26,467; 144,772 / 1,404; 655,917 / 14,377; 92,524 / 730 | 16.4, 1.1, 8.3, 0.7 |
+| P1 (LLMQ rd, v7; generation) | 62, 72, 110 | –; –; 145,250 / 4,097 | 0.6, 0.7, 2.4 |
+| P1r, P2 | 13; 134 | – | 0.1; 1.6 |
+| P3, P4 (stopped), P4r | 821, 1, 735 | 1,104,635 / 24,954; –; 1,008,423 / 18,713 | 15.2, 2.0, 15.7 |
+
+The 2 × 2 of prompts and model sizes, as far as measured (research-dev dreams): A7's prompts kept 0 (qwen2.5:7b,
+A7), 219 (qwen2.5:14b, D0-1) and 330 (qwen3:14b, D0-2) of 573 pairs; `a9-p1` kept 181 (qwen2.5:14b) and 244
+(qwen3:14b). The 7B model with A9's prompts is measured only by the frozen control runs (LLMQ2-7b), after the freeze.
+

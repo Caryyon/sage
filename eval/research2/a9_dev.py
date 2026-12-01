@@ -19,6 +19,7 @@ development gate reads, per arm:
                                                        "calls": {"rd": SANDBOX/cube.infer.jsonl}, "audit": {"rd": A.jsonl}}
   sample  --calls SANDBOX/cube.infer.jsonl [--n 40]   the audit sample (kept statements; seed 20261201)
   gate    --report R.json                          the gate lines
+  select  --reports R1.json R2.json ... [--out-json S.json]   §A9.2's selection per arm
 
 Python 3, stdlib only. Dev only: refuses anything under ~/sage-eval-sealed and never opens DEV2.
 """
@@ -229,6 +230,44 @@ def cmd_gate(a):
     print_gate(load(a.report))
 
 
+def selection_key(arm, rep):
+    """§A9.2's selection, as a sort key (smaller is better): the highest research-dev association net, then fewer
+    false inserts (research dev plus v0.7 dev), then the higher precision (DREAM2) or fewer LLM calls per search
+    (LLMQ2), then the lower iteration number."""
+    x = rep["arms"][arm]
+    g = x["gate"]
+    fi = len(g.get("rd_false_inserts_unanswerable") or []) + len(g.get("v7_false_inserts") or [])
+    if arm == "DREAM2":
+        third = -((g.get("rd_precision") or {}).get("precision") or 0.0)
+    else:
+        calls = n = 0
+        for split in ("rd", "v7"):
+            for k, c in ((x.get(split) or {}).get("llmq_costs") or {}).items():
+                calls += c.get("calls") or 0
+            n += sum(1 for _ in (x.get(split) or {}).get("llmq_costs") or {}) * (91 if split == "rd" else 77)
+        third = calls / n if n else 0.0
+    it = rep.get("iteration") or "I9"
+    return (-g.get("rd_net@5", -99), fi, third, int(it[1:]))
+
+
+def cmd_select(a):
+    reps = [load(p) for p in a.reports]
+    out = OrderedDict()
+    for arm in ("DREAM2", "LLMQ2"):
+        rows = [(r.get("iteration"), r["arms"][arm]["gate"].get("meets_gate"), selection_key(arm, r)) for r in reps if arm in r["arms"]]
+        meeting = sorted((k, it) for it, m, k in rows if m)
+        out[arm] = OrderedDict([("iterations", [OrderedDict([("iteration", it), ("meets_gate", m), ("key", k)]) for it, m, k in rows]),
+                                ("selected", meeting[0][1] if meeting else None)])
+        sel = out[arm]["selected"]
+        print(f"{arm}: " + ", ".join(f"{it} {'meets' if m else 'fails'} (net {-k[0]}, false inserts {k[1]}, "
+                                     f"{'precision' if arm == 'DREAM2' else 'calls per search'} {abs(k[2]):.3f})" for it, m, k in rows))
+        print(f"  selected: {sel if sel else 'none: the arm stops in development (§A9.2)'}")
+    if a.out_json:
+        with open(a.out_json, "w", encoding="utf-8") as f:
+            json.dump(out, f, indent=1)
+            f.write("\n")
+
+
 def cmd_sample(a):
     calls = kept_calls(a.calls)
     for c in audit_sample(calls, a.n):
@@ -245,11 +284,14 @@ def main():
     r.add_argument("--out-json", required=True)
     g = sub.add_parser("gate")
     g.add_argument("--report", required=True)
+    se = sub.add_parser("select")
+    se.add_argument("--reports", nargs="+", required=True)
+    se.add_argument("--out-json")
     s = sub.add_parser("sample")
     s.add_argument("--calls", required=True)
     s.add_argument("--n", type=int, default=40)
     a = ap.parse_args()
-    {"report": cmd_report, "gate": cmd_gate, "sample": cmd_sample}[a.cmd](a)
+    {"report": cmd_report, "gate": cmd_gate, "sample": cmd_sample, "select": cmd_select}[a.cmd](a)
 
 
 if __name__ == "__main__":

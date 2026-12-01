@@ -1,0 +1,78 @@
+DREAM2: I1 fails (net 1, false inserts 2, precision 0.875), I2 fails (net 1, false inserts 7, precision 0.900), I3 fails (net 0, false inserts 1, precision 0.900)
+  selected: none: the arm stops in development (§A9.2)
+LLMQ2: I1 fails (net 2, false inserts 13, calls per search 0.757), I2 fails (net 3, false inserts 10, calls per search 0.757), I3 meets (net 4, false inserts 1, calls per search 0.757)
+  selected: I3
+
+# key = (-research-dev net @5, false inserts rd+v7, -precision (DREAM2) or LLM calls per search (LLMQ2), iteration)
+{
+ "DREAM2": {
+  "iterations": [
+   {
+    "iteration": "I1",
+    "meets_gate": false,
+    "key": [
+     -1,
+     2,
+     -0.875,
+     1
+    ]
+   },
+   {
+    "iteration": "I2",
+    "meets_gate": false,
+    "key": [
+     -1,
+     7,
+     -0.9,
+     2
+    ]
+   },
+   {
+    "iteration": "I3",
+    "meets_gate": false,
+    "key": [
+     0,
+     1,
+     -0.9,
+     3
+    ]
+   }
+  ],
+  "selected": null
+ },
+ "LLMQ2": {
+  "iterations": [
+   {
+    "iteration": "I1",
+    "meets_gate": false,
+    "key": [
+     -2,
+     13,
+     0.7567567567567568,
+     1
+    ]
+   },
+   {
+    "iteration": "I2",
+    "meets_gate": false,
+    "key": [
+     -3,
+     10,
+     0.7567567567567568,
+     2
+    ]
+   },
+   {
+    "iteration": "I3",
+    "meets_gate": true,
+    "key": [
+     -4,
+     1,
+     0.7567567567567568,
+     3
+    ]
+   }
+  ],
+  "selected": "I3"
+ }
+}

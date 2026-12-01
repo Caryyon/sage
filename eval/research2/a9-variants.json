@@ -1,0 +1,22 @@
+{
+  "a9-llmq2": {
+    "search": [
+      "--cube",
+      "--cube-arm",
+      "llmq",
+      "--cube-gate",
+      "a5-tight",
+      "--cube-prompts",
+      "/home/cwolff/Code/sage-r4-wt/llm-dream/eval/research2/a9-prompts/frozen-llmq2.json"
+    ],
+    "ask": [
+      "--cube",
+      "--cube-arm",
+      "llmq",
+      "--cube-gate",
+      "a5-tight",
+      "--cube-prompts",
+      "/home/cwolff/Code/sage-r4-wt/llm-dream/eval/research2/a9-prompts/frozen-llmq2.json"
+    ]
+  }
+}

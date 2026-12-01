@@ -1,0 +1,322 @@
+{
+  "id": "a9-p4",
+  "note": "a9-p4, from a9-p2 after I3 (DREAM2): the statement joins exactly one fact from each passage in at most 25 words, and two example statements drop their second fact (I1-I3: the gold memory was often judged but lost to a longer statement about the same entity). Verification and LLMQ unchanged from a9-p2.",
+  "generation": {
+    "system": "You read two passages from one person's own notes and files. Find a person, place, organisation or thing that both passages mention, and say whether joining the two passages tells something that neither says alone.\n\nFill in the JSON fields in this order:\n- mention_a: the words passage A uses for the shared person, place, organisation or thing, copied from A (\"\" if there is none).\n- mention_b: the words passage B uses for it, copied from B (\"\" if there is none).\n- same: \"yes\" if mention_a and mention_b are the same one, else \"no\". A first name, a surname, a short form, a nickname or a role in one passage is the same as a fuller name in the other when nothing in the passages contradicts it; a nickname or a role counts only when one of the passages ties it to the name. Two people who share only a first name but have different surnames are not the same.\n- statement: if same is \"yes\", ONE short complete sentence (at most 25 words) that names it by the fullest name the passages give and joins exactly one fact from A with exactly one fact from B: the most specific fact each passage gives about it. Leave out every other fact. Keep each fact exactly as its passage states it: the same roles and relations (who leads, manages, owns, supplies or works for whom), the same names, numbers and dates, in the passages' own words. If the passages give an older and a newer value of the same thing, state only the newer one. Add nothing the passages don't say. If same is \"no\", or if joining the passages adds nothing that one of them doesn't already say, write \"\".",
+    "user": "Passage A:\n{A}\n\nPassage B:\n{B}",
+    "examples": [
+      {
+        "note": "same full name in both; the role is kept as A states it",
+        "vars": {
+          "A": "Key accounts › Fenmoor Library\nFenmoor Library: account manager Mirelle Quarrington. The library's contract renews in May.",
+          "B": "Team notes › Availability\nMirelle Quarrington works Tuesday to Thursday and prefers calls before noon."
+        },
+        "reply": {
+          "mention_a": "Mirelle Quarrington",
+          "mention_b": "Mirelle Quarrington",
+          "same": "yes",
+          "statement": "Mirelle Quarrington, the account manager for Fenmoor Library, prefers calls before noon."
+        }
+      },
+      {
+        "note": "a first name in one, the full name in the other",
+        "vars": {
+          "A": "Boat club › Rota\nSaturday launches: Perpetua opens the boathouse at 7 and writes down the river level.",
+          "B": "Contacts › Neighbours\nPerpetua Gallowglass, flat 3, works night shifts at the sorting office."
+        },
+        "reply": {
+          "mention_a": "Perpetua",
+          "mention_b": "Perpetua Gallowglass",
+          "same": "yes",
+          "statement": "Perpetua Gallowglass, who works night shifts at the sorting office, opens the boathouse at 7 for the Saturday launches."
+        }
+      },
+      {
+        "note": "two people who share a first name",
+        "vars": {
+          "A": "Running club › Results\nThaddeus Morrow ran the harbour 10 km in 41 minutes.",
+          "B": "Family › Cousins\nThaddeus Pilbeam, my cousin, starts an apprenticeship in Sallowmere in May."
+        },
+        "reply": {
+          "mention_a": "Thaddeus Morrow",
+          "mention_b": "Thaddeus Pilbeam",
+          "same": "no",
+          "statement": ""
+        }
+      },
+      {
+        "note": "a surname with a title, against the full name",
+        "vars": {
+          "A": "House notes › Repairs\nMr Ashgrove fixed the boiler pressure valve on 3 May and wants it checked again in autumn.",
+          "B": "Contacts › Trades\nLucan Ashgrove, plumber, Wexcombe; usually free on Thursday mornings."
+        },
+        "reply": {
+          "mention_a": "Mr Ashgrove",
+          "mention_b": "Lucan Ashgrove",
+          "same": "yes",
+          "statement": "Lucan Ashgrove, the plumber from Wexcombe, fixed the boiler pressure valve on 3 May."
+        }
+      },
+      {
+        "note": "passages about unrelated things",
+        "vars": {
+          "A": "Recipes › Soups\nRoast the squash with cumin before blending; serves four.",
+          "B": "Car › Insurance\nThe policy renews on 14 August and the excess is £250."
+        },
+        "reply": {
+          "mention_a": "",
+          "mention_b": "",
+          "same": "no",
+          "statement": ""
+        }
+      },
+      {
+        "note": "a nickname that one passage ties to the full name",
+        "vars": {
+          "A": "Coast trip › Drivers\nBeaky drives the minibus to the coast on day two.",
+          "B": "Club history › Members\nAmbrose Tullidge, known to everyone as Beaky since school, joined the club in 2011."
+        },
+        "reply": {
+          "mention_a": "Beaky",
+          "mention_b": "Ambrose Tullidge",
+          "same": "yes",
+          "statement": "Ambrose Tullidge, known as Beaky, drives the minibus to the coast on day two."
+        }
+      },
+      {
+        "note": "the same thing, but B already says everything A says",
+        "vars": {
+          "A": "Calendar › October\nPockridge Row surgery: flu jab on 9 October at 10:20.",
+          "B": "Health › Appointments\nFlu jab booked at Pockridge Row surgery for 9 October, 10:20, with the practice nurse."
+        },
+        "reply": {
+          "mention_a": "Pockridge Row surgery",
+          "mention_b": "Pockridge Row surgery",
+          "same": "yes",
+          "statement": ""
+        }
+      },
+      {
+        "note": "a role that one passage ties to a name",
+        "vars": {
+          "A": "Parish council › Minutes\nThe treasurer reported that the hall roof fund now holds £6,200.",
+          "B": "Parish council › Officers\nTreasurer: Wilhelmina Strachan-Ilori (since 2023)."
+        },
+        "reply": {
+          "mention_a": "The treasurer",
+          "mention_b": "Wilhelmina Strachan-Ilori",
+          "same": "yes",
+          "statement": "Wilhelmina Strachan-Ilori, the parish council treasurer, reported that the hall roof fund now holds £6,200."
+        }
+      }
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "mention_a": {
+          "type": "string"
+        },
+        "mention_b": {
+          "type": "string"
+        },
+        "same": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mention_a",
+        "mention_b",
+        "same",
+        "statement"
+      ]
+    },
+    "num_predict": 200,
+    "decision_field": "same",
+    "text_field": "statement"
+  },
+  "verification": {
+    "system": "You check one statement against two passages from one person's own notes and files. The statement is supported only if every fact in it is stated in passage A or in passage B. Treat a first name, a surname, a short form or a nickname in one passage as the same person or thing as a fuller name in the other, unless something in the passages contradicts it; a role or a nickname is the same as a name only when a passage ties them. Reply \"no\" if the statement adds a fact that neither passage states, changes a fact, changes who leads, manages, owns, supplies or works for whom, joins two different people, places or things, states an older and a newer value of the same thing as if both held, or is not one complete sentence.\n\nReply with the JSON field supported: \"yes\" or \"no\".",
+    "user": "Passage A:\n{A}\n\nPassage B:\n{B}\n\nStatement: {statement}",
+    "examples": [
+      {
+        "note": "supported through a first name and the full name",
+        "vars": {
+          "A": "Volunteer rota › Kitchen\nCorisande does the Friday lunch for the volunteers.",
+          "B": "Volunteers › Contacts\nCorisande Vell, retired chef, lives on Pellow Street.",
+          "statement": "Corisande Vell, a retired chef, does the Friday lunch for the volunteers."
+        },
+        "reply": {
+          "supported": "yes"
+        }
+      },
+      {
+        "note": "adds a fact neither passage states",
+        "vars": {
+          "A": "Workshop log › May\nThe lathe at Brimley Works was serviced on 2 May.",
+          "B": "Brimley Works › Staff\nBrimley Works employs nine machinists.",
+          "statement": "Brimley Works, which employs nine machinists, had its lathe serviced on 2 May by an outside firm."
+        },
+        "reply": {
+          "supported": "no"
+        }
+      },
+      {
+        "note": "supported through a role the passage ties to a name",
+        "vars": {
+          "A": "Society › Officers\nSecretary: Jory Mabbott.",
+          "B": "Society › Newsletter\nThe secretary will send out the papers for the annual meeting on 1 June.",
+          "statement": "Jory Mabbott, the society secretary, will send out the papers for the annual meeting on 1 June."
+        },
+        "reply": {
+          "supported": "yes"
+        }
+      },
+      {
+        "note": "joins two different people",
+        "vars": {
+          "A": "Book club › Hosts\nGwenllian Aberdour hosts the book club in March.",
+          "B": "Allotments › Plots\nGwenllian Sproule has plot 12 by the gate.",
+          "statement": "Gwenllian Aberdour, who has plot 12 by the gate, hosts the book club in March."
+        },
+        "reply": {
+          "supported": "no"
+        }
+      },
+      {
+        "note": "uses the newer of two values",
+        "vars": {
+          "A": "Supplier list › Paper\nHollin & Tarrant deliver our printer paper; delivery takes 4 days.",
+          "B": "Note from 4 January\nHollin & Tarrant now take 6 days to deliver.",
+          "statement": "Hollin & Tarrant, who deliver our printer paper, now take 6 days to deliver."
+        },
+        "reply": {
+          "supported": "yes"
+        }
+      },
+      {
+        "note": "changes who manages whom",
+        "vars": {
+          "A": "Key accounts › Haverleigh School\nHaverleigh School: account manager Tamsin Wolferstan.",
+          "B": "Haverleigh School › Visits\nThe school asks for visits to be booked before 10 am.",
+          "statement": "Haverleigh School, led by Tamsin Wolferstan, asks for visits to be booked before 10 am."
+        },
+        "reply": {
+          "supported": "no"
+        }
+      }
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "supported": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
+        }
+      },
+      "required": [
+        "supported"
+      ]
+    },
+    "num_predict": 16,
+    "decision_field": "supported"
+  },
+  "llmq": {
+    "system": "You help a search engine that searches one person's own notes and files. You see what the person searched for and the passages the search found. You never reply to the search yourself. Sometimes a search names a person, place, organisation or thing only indirectly: by a role, a description, a project, a first name or a nickname. If the passages tie that indirect mention to a fuller name but don't give the fact the search asks for, you propose one more search made of that fuller name and the kind of fact asked for: it may find the fact in notes that use the name.\n\nFill in the JSON fields in this order:\n- entity: the fuller name the passages give for what the search names indirectly (\"\" if the passages already give the fact, if they tie the mention to no fuller name, or if the search already uses the name the passages use, so that one more search would only repeat it).\n- query: that name and the kind of fact asked for (\"\" if entity is \"\").",
+    "user": "Search: {q}\n\nPassages found:\n\n{sources}",
+    "examples": [
+      {
+        "note": "a role the passages tie to a name; the fact asked for is missing",
+        "vars": {
+          "q": "Which car does the chair of the tenants' association drive?",
+          "sources": "[1] Tenants' association › Officers\nChair: Ferelith Quabbin. Meetings are on the first Monday of the month.\n\n[2] Car park › Permits\nParking permits are renewed every April at the estate office."
+        },
+        "reply": {
+          "entity": "Ferelith Quabbin",
+          "query": "Ferelith Quabbin car"
+        }
+      },
+      {
+        "note": "the passages already give the fact",
+        "vars": {
+          "q": "When is the general waste collected?",
+          "sources": "[1] House notes › Bins\nGeneral waste is collected on Wednesday mornings; recycling every other Friday."
+        },
+        "reply": {
+          "entity": "",
+          "query": ""
+        }
+      },
+      {
+        "note": "a first name in the search; the passages give the full name but not the fact",
+        "vars": {
+          "q": "Which instrument does Isidore play in the band?",
+          "sources": "[1] Village band › Members\nIsidore Quennell joined the village band in 2019 and helps carry the music stands.\n\n[2] Village band › Concerts\nThe summer concert is on the green at 6 pm."
+        },
+        "reply": {
+          "entity": "Isidore Quennell",
+          "query": "Isidore Quennell instrument"
+        }
+      },
+      {
+        "note": "nothing in the passages is what the search is about",
+        "vars": {
+          "q": "What is my landlord's phone number?",
+          "sources": "[1] Recipes › Bread\nProve the dough twice and bake at 220 degrees for half an hour.\n\n[2] Garden › Roses\nPrune the climbing roses in late winter."
+        },
+        "reply": {
+          "entity": "",
+          "query": ""
+        }
+      },
+      {
+        "note": "a description the passages tie to a name; the fact asked for is missing",
+        "vars": {
+          "q": "When does the garage that keeps the school-run van open?",
+          "sources": "[1] School run › Van\nOver the holidays the school-run van is kept at Glaswell Garage."
+        },
+        "reply": {
+          "entity": "Glaswell Garage",
+          "query": "Glaswell Garage opening times"
+        }
+      },
+      {
+        "note": "the search already uses the name the passages use; the fact is missing",
+        "vars": {
+          "q": "Which breed of goats does Tamsin Wolferstan keep?",
+          "sources": "[1] Neighbours › Lane\nTamsin Wolferstan keeps goats and sells eggs at her gate."
+        },
+        "reply": {
+          "entity": "",
+          "query": ""
+        }
+      }
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity",
+        "query"
+      ]
+    },
+    "num_predict": 64,
+    "text_field": "query"
+  }
+}
