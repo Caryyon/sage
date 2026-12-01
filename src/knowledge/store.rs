@@ -200,6 +200,62 @@ pub struct SourceRecord {
     pub chunk_ids: Vec<u64>,
 }
 
+/// `SourceRecord::format` of a note (`sage remember`).
+pub const NOTE_FORMAT: &str = "note";
+
+/// A note's stored title: `"Note"`, or `"Note (<origin>)"` for a note someone else wrote
+/// ("Note (via MCP, written by claude-code)").
+pub const NOTE_TITLE: &str = "Note";
+
+/// A note title as SAGE stored it before 0.8.0, with the date it was remembered: "Note from
+/// 2026-12-01" or "Note from 2026-12-01 (via MCP, …)". Returns that title without the date
+/// ("Note", "Note (via MCP, …)"), or `None` for any other title.
+pub fn undated_note_title(title: &str) -> Option<String> {
+    let rest = title.strip_prefix("Note from ")?;
+    let (date, tail) = rest.split_at_checked(10)?;
+    let is_date = date.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() });
+    (is_date && (tail.is_empty() || tail.starts_with(" ("))).then(|| format!("{NOTE_TITLE}{tail}"))
+}
+
+impl SourceRecord {
+    pub fn is_note(&self) -> bool {
+        self.format == NOTE_FORMAT
+    }
+
+    /// A note whose passages were embedded with the date in its title (remembered before 0.8.0
+    /// and not re-embedded since): its stored title still carries the date. `sage reindex`
+    /// re-embeds it without the date.
+    pub fn note_embedded_with_date(&self) -> bool {
+        self.is_note() && undated_note_title(&self.title).is_some()
+    }
+
+    /// The title that goes in front of the source's passages wherever their text is embedded
+    /// or indexed (the lexical index, the reranker's input, `sage reindex`, corrections): the
+    /// stored title, except that a note never contributes its date, so that what search finds
+    /// doesn't depend on the day something was remembered.
+    pub fn index_title(&self) -> std::borrow::Cow<'_, str> {
+        match self.is_note().then(|| undated_note_title(&self.title)).flatten() {
+            Some(t) => t.into(),
+            None => self.title.as_str().into(),
+        }
+    }
+
+    /// The title shown to people (search hits, `sage sources`, citations): the stored title,
+    /// except that a note stored without its date (0.8.0 and later) shows the day it was
+    /// remembered, from `learned_at` in local time: "Note from 2026-12-01 (via MCP, …)".
+    pub fn display_title(&self) -> std::borrow::Cow<'_, str> {
+        if self.is_note() {
+            if let Some(tail) = self.title.strip_prefix(NOTE_TITLE).filter(|t| t.is_empty() || t.starts_with(" (")) {
+                if let Some(day) = chrono::DateTime::from_timestamp(self.learned_at as i64, 0) {
+                    let day = day.with_timezone(&chrono::Local).format("%Y-%m-%d");
+                    return format!("{NOTE_TITLE} from {day}{tail}").into();
+                }
+            }
+        }
+        self.title.as_str().into()
+    }
+}
+
 /// Summary of a stored document, for listings.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SourceInfo {
@@ -223,6 +279,9 @@ pub struct StoreStats {
     pub text_bytes: usize,
     /// Bytes of embeddings in memory.
     pub embedding_bytes: usize,
+    /// Notes whose passages were embedded with their date (remembered before 0.8.0;
+    /// [`SourceRecord::note_embedded_with_date`]). `sage reindex` re-embeds them.
+    pub notes_embedded_with_date: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -428,20 +487,33 @@ impl KnowledgeStore {
         self.row_of(id).map(|r| self.embedding_row(r))
     }
 
+    /// Every source record, in learning order.
+    pub fn source_records(&self) -> &[SourceRecord] {
+        &self.sources
+    }
+
     pub fn source(&self, source: &str) -> Option<&SourceRecord> {
         self.source_index.get(source).map(|&i| &self.sources[i])
     }
 
-    pub fn source_title(&self, source: &str) -> Option<&str> {
-        self.source(source).map(|s| s.title.as_str())
+    /// The title shown for `source` ([`SourceRecord::display_title`]: a note's shows its date).
+    pub fn source_title(&self, source: &str) -> Option<std::borrow::Cow<'_, str>> {
+        self.source(source).map(SourceRecord::display_title)
     }
 
+    /// The title embedded and indexed with `source`'s passages ([`SourceRecord::index_title`]:
+    /// never a note's date).
+    pub fn source_index_title(&self, source: &str) -> Option<std::borrow::Cow<'_, str>> {
+        self.source(source).map(SourceRecord::index_title)
+    }
+
+    /// Everything learned, in learning order, with display titles.
     pub fn sources(&self) -> Vec<SourceInfo> {
         self.sources
             .iter()
             .map(|s| SourceInfo {
                 source: s.source.clone(),
-                title: s.title.clone(),
+                title: s.display_title().into_owned(),
                 format: s.format.clone(),
                 content_hash: s.content_hash.clone(),
                 learned_at: s.learned_at,
@@ -460,6 +532,7 @@ impl KnowledgeStore {
             updated_at: self.header.updated_at,
             text_bytes: self.chunks.iter().map(|c| c.text.len()).sum(),
             embedding_bytes: self.embeddings.len() * std::mem::size_of::<f32>(),
+            notes_embedded_with_date: self.sources.iter().filter(|s| s.note_embedded_with_date()).count(),
         }
     }
 
@@ -705,7 +778,10 @@ impl KnowledgeStore {
 
     /// A copy of this store under a different embedder: same sources, chunk ids, ordinals and
     /// metadata, with `embeddings` (one per chunk, in row order) replacing the old ones. For
-    /// `sage reindex`; use [`super::chunk::embed_text_for`] to rebuild each chunk's embed text.
+    /// `sage reindex`; use [`super::chunk::embed_text_for`] with [`Self::source_index_title`]
+    /// to rebuild each chunk's embed text. Notes stored with their date in the title keep it out
+    /// of the title from then on, as it is out of their new embeddings
+    /// ([`SourceRecord::note_embedded_with_date`]).
     pub fn reembedded(&self, embedder_id: &str, dim: usize, embeddings: Vec<Vec<f32>>) -> Result<Self, StoreError> {
         if dim == 0 || dim > u32::MAX as usize {
             return Err(StoreError::InvalidInput(format!("invalid dimension {dim}")));
@@ -728,7 +804,51 @@ impl KnowledgeStore {
         header.embedder_id = embedder_id.to_string();
         header.dim = dim as u32;
         header.updated_at = now_secs();
-        Self::from_parts(header, self.sources.clone(), self.chunks.clone(), flat).map_err(StoreError::InvalidInput)
+        let sources = self.sources.iter().map(|s| SourceRecord { title: s.index_title().into_owned(), ..s.clone() }).collect();
+        Self::from_parts(header, sources, self.chunks.clone(), flat).map_err(StoreError::InvalidInput)
+    }
+
+    /// The rows of the notes whose passages were embedded with their date
+    /// ([`SourceRecord::note_embedded_with_date`]), in row order.
+    pub fn dated_note_rows(&self) -> Vec<usize> {
+        let dated: std::collections::HashSet<&str> =
+            self.sources.iter().filter(|s| s.note_embedded_with_date()).map(|s| s.source.as_str()).collect();
+        if dated.is_empty() {
+            return Vec::new();
+        }
+        self.chunks.iter().enumerate().filter(|(_, c)| dated.contains(c.source.as_str())).map(|(r, _)| r).collect()
+    }
+
+    /// Replace the embeddings of the notes embedded with their date: `embeddings` holds one per
+    /// row of [`Self::dated_note_rows`], in that order, computed from
+    /// [`super::chunk::embed_text_for`] with [`Self::source_index_title`]. Those notes' titles
+    /// are stored without the date from then on. Ids, text and metadata are kept. Returns how
+    /// many notes were re-embedded.
+    pub fn reembed_dated_notes(&mut self, embeddings: Vec<Vec<f32>>) -> Result<usize, StoreError> {
+        let rows = self.dated_note_rows();
+        if embeddings.len() != rows.len() {
+            return Err(StoreError::InvalidInput(format!("{} embeddings for {} note chunks", embeddings.len(), rows.len())));
+        }
+        let dim = self.dim();
+        for (i, e) in embeddings.iter().enumerate() {
+            if e.len() != dim {
+                return Err(StoreError::DimMismatch { expected: dim, found: e.len() });
+            }
+            if e.iter().any(|x| !x.is_finite()) {
+                return Err(StoreError::InvalidInput(format!("note embedding {i} has non-finite values")));
+            }
+        }
+        for (r, mut e) in rows.into_iter().zip(embeddings) {
+            l2_normalize(&mut e);
+            self.embeddings[r * dim..(r + 1) * dim].copy_from_slice(&e);
+        }
+        let mut notes = 0;
+        for s in self.sources.iter_mut().filter(|s| s.note_embedded_with_date()) {
+            s.title = s.index_title().into_owned();
+            notes += 1;
+        }
+        self.header.updated_at = now_secs();
+        Ok(notes)
     }
 
     // ── Persistence ──────────────────────────────────────────────────────────────────────

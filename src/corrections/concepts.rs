@@ -502,6 +502,9 @@ impl ConceptIndex {
     /// The index of a store (every chunk, in row order).
     pub fn build(store: &KnowledgeStore) -> Self {
         let mut src_ids: HashMap<&str, u32> = HashMap::new();
+        // The index title: a note's date is never a concept.
+        let titles: HashMap<&str, std::borrow::Cow<'_, str>> =
+            store.source_records().iter().map(|s| (s.source.as_str(), s.index_title())).collect();
         let inputs: Vec<ChunkInput> = store
             .chunks()
             .iter()
@@ -512,7 +515,7 @@ impl ConceptIndex {
                     id: c.id,
                     source: s,
                     text: &c.text,
-                    title: store.source_title(&c.source).unwrap_or(""),
+                    title: titles.get(c.source.as_str()).map_or("", |t| t.as_ref()),
                     headings: &c.heading_path,
                 }
             })

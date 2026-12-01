@@ -3462,11 +3462,25 @@ fn run_reindex(target: &str, yes: bool) {
     let mut sage = open_sage();
     let store = sage.store().unwrap_or_else(|e| fail(e));
     let Some(store) = store else { fail(sage::app::AppError::NothingLearned) };
-    if store.embedder_id() == target {
+    let dated_notes = store.stats().notes_embedded_with_date;
+    let same = store.embedder_id() == target;
+    if same && dated_notes == 0 {
         println!("The knowledge store already uses {target}; nothing to do.");
         return;
     }
-    if !yes {
+    if !yes && same {
+        eprintln!(
+            "Re-embed {dated_notes} note{} remembered before SAGE 0.8 without the date in {} title, so that search \
+             doesn't depend on the day {} remembered?",
+            plural(dated_notes),
+            if dated_notes == 1 { "its" } else { "their" },
+            if dated_notes == 1 { "it was" } else { "they were" }
+        );
+        if !confirm("Continue?") {
+            eprintln!("Nothing was changed.");
+            std::process::exit(1);
+        }
+    } else if !yes {
         let info = sage::embed::available_embedders().into_iter().find(|i| i.id == target);
         let download = info
             .filter(|i| i.approx_download_mb > 0 && !sage::embed::is_model_available_offline(target))
@@ -3486,7 +3500,18 @@ fn run_reindex(target: &str, yes: bool) {
     let r = sage
         .reindex(target, &ReindexOptions { progress: stderr_is_terminal() })
         .unwrap_or_else(|e| fail(e));
-    println!("Re-embedded {} chunk{} with {} (was {}).", r.chunks, plural(r.chunks), r.to, r.from);
+    if r.from == r.to {
+        println!(
+            "Re-embedded {} note{} ({} chunk{}) without the date in {} title.",
+            r.notes_undated,
+            plural(r.notes_undated),
+            r.chunks,
+            plural(r.chunks),
+            if r.notes_undated == 1 { "its" } else { "their" }
+        );
+    } else {
+        println!("Re-embedded {} chunk{} with {} (was {}).", r.chunks, plural(r.chunks), r.to, r.from);
+    }
     if r.over_window > 0 {
         println!(
             "note: {} chunk{} longer than {}'s window and only partly embedded; re-learn their files to re-chunk them.",
@@ -3532,6 +3557,17 @@ fn run_status(json: bool) {
                 plural(stats.chunks),
                 format_unix_date(stats.updated_at)
             );
+            if stats.notes_embedded_with_date > 0 {
+                let n = stats.notes_embedded_with_date;
+                println!(
+                    "                    {n} note{} remembered before SAGE 0.8 {} embedded with {} date, so search \
+                     still depends on it a little; `sage reindex` re-embeds {} without it",
+                    plural(n),
+                    if n == 1 { "is" } else { "are" },
+                    if n == 1 { "its" } else { "their" },
+                    if n == 1 { "it" } else { "them" }
+                );
+            }
         }
         StoreState::Legacy { stats, legacy_path, entries } => {
             println!("  Knowledge:        v0.6 store {} ({} memories, read in place)", legacy_path.display(), entries);

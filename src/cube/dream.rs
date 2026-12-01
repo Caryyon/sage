@@ -375,7 +375,7 @@ pub fn dream(
     if opts.bridges {
         let example = keys.first().map(|k| {
             let g = &groups[k.group as usize];
-            let title = |id: u64| store.chunk(id).and_then(|c| store.source_title(&c.source)).unwrap_or("?").to_string();
+            let title = |id: u64| store.chunk(id).and_then(|c| store.source_title(&c.source)).map_or_else(|| "?".to_string(), |t| t.into_owned());
             format!(", e.g. \"{}\": {} ↔ {}", g.display, title(k.a.chunk_id), title(k.b.chunk_id))
         });
         lines.push(format!(

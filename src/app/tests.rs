@@ -282,6 +282,157 @@ fn a_newer_edition_learned_later_is_what_search_returns() {
     assert!(res.hits[0].source.ends_with("prices-2026.md"), "{res:?}");
 }
 
+// ── notes and the calendar ──────────────────────────────────────────────────────────────────
+
+const KEY_NOTE: &str = "The spare boathouse key is under the blue flowerpot.";
+
+/// Unix seconds of noon local time on `y-m-d`.
+fn local_noon(y: i32, m: u32, d: u32) -> u64 {
+    use chrono::TimeZone;
+    chrono::Local.with_ymd_and_hms(y, m, d, 12, 0, 0).single().unwrap().timestamp() as u64
+}
+
+fn local_day(secs: u64) -> String {
+    chrono::DateTime::from_timestamp(secs as i64, 0).unwrap().with_timezone(&chrono::Local).format("%Y-%m-%d").to_string()
+}
+
+/// The hash embedder's vector for `text` (as stored: L2-normalised).
+fn hash_vector(text: &str) -> Vec<f32> {
+    let mut v = embed::HashEmbedder::new().embed_documents(&[text]).unwrap().remove(0);
+    let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+    v.iter_mut().for_each(|x| *x /= n);
+    v
+}
+
+fn assert_same_vector(a: &[f32], b: &[f32]) {
+    assert_eq!(a.len(), b.len());
+    assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6), "vectors differ");
+}
+
+#[test]
+fn notes_are_embedded_and_indexed_without_their_date_but_show_it() {
+    let e = env();
+    let (mut s, _) = sage();
+    s.learn(&[e.write("memo.txt", MEMO)], &hash_learn()).unwrap();
+    let r = s.remember(KEY_NOTE, false).unwrap();
+    let via = s.remember_from("The gate code is 4471-B.", false, Some("via MCP, written by test-client")).unwrap();
+    let store = s.store().unwrap().unwrap();
+    let (rec, via_rec) = (store.source(&r.source).unwrap(), store.source(&via.source).unwrap());
+    // Stored and embedded without the date; shown with the day it was remembered.
+    assert_eq!((rec.title.as_str(), via_rec.title.as_str()), ("Note", "Note (via MCP, written by test-client)"));
+    let day = local_day(rec.learned_at);
+    assert_eq!(r.title, format!("Note from {day}"));
+    assert_eq!(via.title, format!("Note from {} (via MCP, written by test-client)", local_day(via_rec.learned_at)));
+    assert_eq!(store.source_title(&r.source).unwrap(), r.title.as_str());
+    assert!(s.sources().unwrap().iter().any(|x| x.source == r.source && x.title == r.title));
+    let id = rec.chunk_ids[0];
+    assert_same_vector(store.embedding(id).unwrap(), &hash_vector(&format!("Note\n\n{KEY_NOTE}")));
+    assert_eq!(store.stats().notes_embedded_with_date, 0);
+
+    // Nothing indexes or embeds the date: a search for the day matches no note, lexically or
+    // densely (the hash embedder's cosine is shared terms); the note is found by its text, and
+    // its hit shows the date.
+    let res = s.search(&day, &SearchOptions { limit: 5, lexical_only: true }).unwrap();
+    assert!(res.hits.is_empty(), "{res:?}");
+    let res = s.search(&day, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    assert_eq!(res.confidence, Confidence::None, "{res:?}");
+    for h in res.hits.iter().filter(|h| h.source.starts_with("note:")) {
+        assert!(h.lexical_score == Some(0.0) && h.dense_score.unwrap().abs() < 1e-6, "{h:?}");
+    }
+    let res = s.search("Where is the spare boathouse key?", &SearchOptions::default()).unwrap();
+    assert_eq!((res.hits[0].source.as_str(), res.hits[0].title.as_str()), (r.source.as_str(), r.title.as_str()));
+    // Forgetting by the shown title still works.
+    assert_eq!(s.resolve_sources(&r.title).unwrap()[0].source, r.source);
+}
+
+/// A store as SAGE before 0.8.0 wrote it: `memo.txt` learned, and a note remembered on
+/// 2026-11-29 whose title, embedding and index carry the date.
+fn store_with_a_dated_note(e: &Env) -> (String, u64) {
+    let (mut s, _) = sage();
+    s.learn(&[e.write("memo.txt", MEMO)], &hash_learn()).unwrap();
+    drop(s);
+    let path = e.data().join(KNOWLEDGE_FILE);
+    let mut store = KnowledgeStore::open(&path).unwrap();
+    let hash = ingest::content_hash(KEY_NOTE.as_bytes());
+    let doc = Document {
+        source: format!("{NOTE_PREFIX}{}", &hash[..12]),
+        title: "Note from 2026-11-29".into(),
+        format: NOTE_FORMAT.into(),
+        sections: vec![Section { heading_path: Vec::new(), text: KEY_NOTE.into() }],
+        content_hash: hash,
+    };
+    let chunks = chunk_document(&doc, 512);
+    assert_eq!(chunks[0].embed_text, format!("Note from 2026-11-29\n\n{KEY_NOTE}"), "fixture: the old embed text");
+    let vectors: Vec<Vec<f32>> = chunks.iter().map(|c| hash_vector(&c.embed_text)).collect();
+    let at = local_noon(2026, 11, 29);
+    store.upsert_document_at(&doc, chunks, vectors, at).unwrap();
+    store.save(&path).unwrap();
+    (doc.source, at)
+}
+
+#[test]
+fn a_note_stored_with_its_date_is_left_alone_on_read_and_reindex_takes_the_date_out() {
+    let e = env();
+    let (note, at) = store_with_a_dated_note(&e);
+    let path = e.data().join(KNOWLEDGE_FILE);
+    let bytes = fs::read(&path).unwrap();
+
+    let (s, _) = sage();
+    let StoreState::Ready { stats, .. } = s.status().store else { panic!("store not ready") };
+    assert_eq!(stats.notes_embedded_with_date, 1);
+    let store = s.store().unwrap().unwrap();
+    let old_vec = store.embedding(store.source(&note).unwrap().chunk_ids[0]).unwrap().to_vec();
+    assert_same_vector(&old_vec, &hash_vector(&format!("Note from 2026-11-29\n\n{KEY_NOTE}")));
+    let memo_vecs: Vec<Vec<f32>> =
+        store.chunks().iter().filter(|c| !c.source.starts_with("note:")).map(|c| store.embedding(c.id).unwrap().to_vec()).collect();
+    // The date is out of the lexical index (built when the store is read) but still in the
+    // stored vector: reading neither re-embeds nor writes.
+    let res = s.search("2026-11-29", &SearchOptions { limit: 5, lexical_only: true }).unwrap();
+    assert!(res.hits.is_empty(), "{res:?}");
+    let res = s.search("Where is the spare boathouse key?", &SearchOptions::default()).unwrap();
+    assert_eq!((res.hits[0].source.as_str(), res.hits[0].title.as_str()), (note.as_str(), "Note from 2026-11-29"));
+    assert_eq!(fs::read(&path).unwrap(), bytes, "reading never writes");
+    drop(s);
+
+    // `reindex` with the store's own embedder re-embeds only that note, without the date.
+    let (mut s, _) = sage();
+    let r = s.reindex(embed::HASH_V1, &ReindexOptions::default()).unwrap();
+    assert_eq!((r.already, r.notes_undated, r.chunks), (false, 1, 1));
+    let (s, _) = sage();
+    let store = s.store().unwrap().unwrap();
+    let rec = store.source(&note).unwrap();
+    assert_eq!((rec.title.as_str(), rec.learned_at), ("Note", at));
+    assert_eq!(store.source_title(&note).unwrap(), "Note from 2026-11-29", "the shown title keeps the day");
+    assert_same_vector(store.embedding(rec.chunk_ids[0]).unwrap(), &hash_vector(&format!("Note\n\n{KEY_NOTE}")));
+    let memo_after: Vec<Vec<f32>> =
+        store.chunks().iter().filter(|c| !c.source.starts_with("note:")).map(|c| store.embedding(c.id).unwrap().to_vec()).collect();
+    assert_eq!(memo_after, memo_vecs, "other passages are not re-embedded");
+    assert_eq!(store.stats().notes_embedded_with_date, 0);
+    let (mut s, _) = sage();
+    assert!(s.reindex(embed::HASH_V1, &ReindexOptions::default()).unwrap().already);
+}
+
+#[test]
+fn reindex_to_another_embedder_also_takes_a_notes_date_out() {
+    let e = env();
+    let (note, _) = store_with_a_dated_note(&e);
+    // Moving to another embedder (`sage reindex --embedder ...`) re-embeds every passage with its
+    // index title, so the note's stored title loses the date too.
+    let path = e.data().join(KNOWLEDGE_FILE);
+    let store = KnowledgeStore::open(&path).unwrap();
+    let texts: Vec<String> = store
+        .chunks()
+        .iter()
+        .map(|c| embed_text_for(&store.source_index_title(&c.source).unwrap(), &c.heading_path, &c.text))
+        .collect();
+    assert!(texts.iter().all(|t| !t.contains("2026-11-29")), "{texts:?}");
+    let vectors = texts.iter().map(|t| hash_vector(t)).collect();
+    let moved = store.reembedded("test:other", embed::HASH_DIM, vectors).unwrap();
+    assert_eq!(moved.source(&note).unwrap().title, "Note");
+    assert_eq!(moved.source_title(&note).unwrap(), "Note from 2026-11-29");
+    assert_eq!(moved.stats().notes_embedded_with_date, 0);
+}
+
 #[test]
 fn unrelated_questions_abstain() {
     let e = env();

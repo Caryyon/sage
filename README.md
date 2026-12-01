@@ -88,10 +88,10 @@ download once); to build that yourself, see [Builds](#builds).
 | `sage learn <paths…> [-r]` | Learn files and folders (`-r`: subfolders too). Reports each file: added, replaced, unchanged, skipped (unsupported, too large, or no text in it, like an empty file or a scanned PDF) or failed. `--important` marks what it learns. |
 | `sage ask "<question>"` | Answer from what SAGE learned, with citations, or say it doesn't know. `--no-llm` (quote the best sentence), `-k N` (passages to use), `--json`. |
 | `sage search "<query>"` | Ranked passages with source, heading and a snippet around your terms. `-n N`, `--json`, `--lexical-only`. |
-| `sage remember "<text>"` | Keep a note as a source of its own (`note:…`). |
+| `sage remember "<text>"` | Keep a note as a source of its own (`note:…`), shown as "Note from <date>". The date is not embedded or indexed, so what search finds doesn't depend on the day you remembered something. |
 | `sage sources` | List everything SAGE has learned. |
 | `sage forget <source>` | Forget a file, a folder, a title or a note. |
-| `sage reindex [--embedder ID]` | Re-embed everything with another embedder, for example to move a v0.6 store to the default one. |
+| `sage reindex [--embedder ID]` | Re-embed everything with another embedder, for example to move a v0.6 store to the default one. With the store's own embedder, it re-embeds only the notes remembered before 0.8, which still carry their date in their embedding (`sage status` says when there are any). |
 | `sage status` | Data directory, knowledge store, embedder, reranker, answer engine and corrections. Never downloads anything. `--json`. |
 | `sage dream` | Offline consolidation: checks everything learned for corrections and reports what it found (as candidates while corrections are off, the default). Never changes what was learned. `--json`. See [`sage dream`](#sage-dream). |
 | `sage chat` | Chat in the terminal (also plain `sage`): every question is answered like `ask`, with citations or "I don't know". See [docs/chat.md](docs/chat.md). |

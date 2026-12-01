@@ -484,7 +484,7 @@ impl<'a> Retriever<'a> {
                 .iter()
                 .map(|&ci| {
                     let sc = &chunks[cands[ci].row];
-                    embed_text_for(store.source_title(&sc.source).unwrap_or_default(), &sc.heading_path, &sc.text)
+                    embed_text_for(&store.source_index_title(&sc.source).unwrap_or_default(), &sc.heading_path, &sc.text)
                 })
                 .collect();
             let refs: Vec<&str> = texts.iter().map(String::as_str).collect();

@@ -335,7 +335,7 @@ fn dump_chunks(out: &Path) -> R<()> {
     let store = s.store().map_err(err)?.unwrap();
     let mut f = std::io::BufWriter::new(fs::File::create(out).map_err(err)?);
     for (row, c) in store.chunks().iter().enumerate() {
-        let v = json!({"id": c.id, "row": row, "source": c.source, "title": store.source_title(&c.source).unwrap_or(""),
+        let v = json!({"id": c.id, "row": row, "source": c.source, "title": stored_title(store, &c.source),
                        "heading_path": c.heading_path, "ordinal": c.ordinal, "text": c.text,
                        "learned_at": c.meta.learned_at, "importance": c.meta.importance});
         writeln!(f, "{v}").map_err(err)?;
@@ -628,7 +628,7 @@ impl CaseStats {
 fn chunk_sentences<'a>(store: &'a KnowledgeStore, row: usize) -> Vec<(&'a str, bool)> {
     let c = &store.chunks()[row];
     let mut v: Vec<(&str, bool)> = split_sentences(&c.text).into_iter().map(|s| (s, false)).collect();
-    if let Some(t) = store.source_title(&c.source) {
+    if let Some(t) = store.source(&c.source).map(|s| s.title.as_str()) {
         if !t.trim().is_empty() {
             v.push((t, true));
         }
@@ -1055,9 +1055,14 @@ fn load_stack(store: &KnowledgeStore) -> R<Stack> {
     Ok(Stack { emb, rr })
 }
 
+/// The title as stored (the oracle predates display and index titles and keeps reading it).
+fn stored_title<'a>(store: &'a KnowledgeStore, source: &str) -> &'a str {
+    store.source(source).map_or("", |s| s.title.as_str())
+}
+
 fn passage_of(store: &KnowledgeStore, row: usize) -> String {
     let c = &store.chunks()[row];
-    embed_text_for(store.source_title(&c.source).unwrap_or_default(), &c.heading_path, &c.text)
+    embed_text_for(stored_title(store, &c.source), &c.heading_path, &c.text)
 }
 
 /// One reranker run per (query, passage) pair; pairs with the same query share a call, and
@@ -1116,7 +1121,7 @@ fn bridge_sentence(store: &KnowledgeStore, row: usize, forms: &[&str]) -> String
         }
     }
     let first = sents.first().copied().unwrap_or("");
-    let head = context_header(store.source_title(&c.source).unwrap_or_default(), &c.heading_path);
+    let head = context_header(stored_title(store, &c.source), &c.heading_path);
     cut_tokens(&collapse_ws(&format!("{head} {first}")), BRIDGE_TOKENS)
 }
 

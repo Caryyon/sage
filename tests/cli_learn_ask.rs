@@ -444,6 +444,47 @@ fn learn_reports_each_file_and_keeps_the_good_ones() {
 }
 
 #[test]
+fn a_note_embedded_with_its_date_is_reported_by_status_and_reindexed_without_it() {
+    use chrono::TimeZone;
+    use sage::embed::Embedder;
+    let sb = Sandbox::new();
+    sb.learn_all();
+    // A note as SAGE before 0.8.0 stored it on 2026-11-29: the date in its title and embedding.
+    let mut store = sage::knowledge::KnowledgeStore::open(&sb.store()).unwrap();
+    let text = "The spare boathouse key is under the blue flowerpot.";
+    let hash = sage::ingest::content_hash(text.as_bytes());
+    let doc = sage::knowledge::Document {
+        source: format!("note:{}", &hash[..12]),
+        title: "Note from 2026-11-29".into(),
+        format: "note".into(),
+        sections: vec![sage::knowledge::Section { heading_path: vec![], text: text.into() }],
+        content_hash: hash,
+    };
+    let chunks = sage::knowledge::chunk_document(&doc, 512);
+    let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+    assert!(texts[0].starts_with("Note from 2026-11-29"), "fixture: {texts:?}");
+    let vectors = sage::embed::HashEmbedder::new().embed_documents(&texts).unwrap();
+    let at = chrono::Local.with_ymd_and_hms(2026, 11, 29, 12, 0, 0).single().unwrap().timestamp() as u64;
+    store.upsert_document_at(&doc, chunks, vectors, at).unwrap();
+    store.save(&sb.store()).unwrap();
+
+    let out = sb.ok(&["status"]);
+    assert!(out.contains("1 note remembered before SAGE 0.8 is embedded with its date") && out.contains("`sage reindex`"), "{out}");
+    assert_eq!(sb.json(&["status", "--json"])["store"]["stats"]["notes_embedded_with_date"], 1);
+    let out = sb.ok(&["reindex", "--embedder", "hash:v1", "--yes"]);
+    assert!(out.contains("Re-embedded 1 note (1 chunk) without the date in its title."), "{out}");
+    let out = sb.ok(&["status"]);
+    assert!(!out.contains("embedded with its date"), "{out}");
+    assert_eq!(sb.json(&["status", "--json"])["store"]["stats"]["notes_embedded_with_date"], 0);
+    let out = sb.ok(&["reindex", "--embedder", "hash:v1", "--yes"]);
+    assert!(out.contains("already uses hash:v1; nothing to do"), "{out}");
+    // The shown title keeps the day it was remembered.
+    let v = sb.json(&["search", "Where is the spare boathouse key?", "--json"]);
+    assert_eq!(v["hits"][0]["title"], "Note from 2026-11-29", "{v:#}");
+    assert!(sb.ok(&["sources"]).contains("Note from 2026-11-29"));
+}
+
+#[test]
 fn status_and_empty_store_need_no_model_and_no_store() {
     let sb = Sandbox::new();
     let v = sb.json(&["search", "anything", "--json"]);

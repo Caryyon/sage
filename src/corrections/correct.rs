@@ -934,7 +934,7 @@ pub fn header_subject(store: &KnowledgeStore, row: usize) -> HashSet<String> {
     let mut add = |text: &str| for_each_term(&blank_cues(text), |t| {
         out.insert(light_stem(t));
     });
-    add(store.source_title(&c.source).unwrap_or(""));
+    add(&store.source_index_title(&c.source).unwrap_or_default());
     for h in &c.heading_path {
         add(h);
     }
@@ -946,7 +946,7 @@ pub fn header_subject(store: &KnowledgeStore, row: usize) -> HashSet<String> {
 pub fn sentence_passage(store: &KnowledgeStore, row: usize, s: &SentInfo) -> String {
     let c = &store.chunks()[row];
     let sent = c.text.get(s.start..s.start + s.len).unwrap_or("");
-    embed_text_for(store.source_title(&c.source).unwrap_or_default(), &c.heading_path, &cut_tokens(sent, SENT_TOKENS))
+    embed_text_for(&store.source_index_title(&c.source).unwrap_or_default(), &c.heading_path, &cut_tokens(sent, SENT_TOKENS))
 }
 
 /// The conflicting value type of a sentence pair (new `s`, old `t`), if they conflict in
@@ -1411,10 +1411,10 @@ fn check_pairs_v2(
             let new_c = &chunks[n];
             // V3: a cue in the conflicting sentence, the title or the heading path.
             let s_text = new_c.text.get(s.start..s.start + s.len).unwrap_or("");
-            let title = store.source_title(&new_c.source).unwrap_or("");
+            let title = store.source_index_title(&new_c.source).unwrap_or_default();
             let (cue, cue_pos) = if let Some(q) = find_cue(s_text) {
                 (Some(q), Some(CuePos::Sentence))
-            } else if let Some(q) = find_cue(title) {
+            } else if let Some(q) = find_cue(&title) {
                 (Some(q), Some(CuePos::Title))
             } else if let Some(q) = new_c.heading_path.iter().find_map(|h| find_cue(h)) {
                 (Some(q), Some(CuePos::Heading))

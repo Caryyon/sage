@@ -111,7 +111,7 @@ pub fn half_text(store: &KnowledgeStore, p: &SentPtr) -> Option<String> {
     let c = store.chunk(p.chunk_id)?;
     let (s, e) = (p.start as usize, p.start as usize + p.len as usize);
     let sent = c.text.get(s..e)?;
-    Some(embed_text_for(store.source_title(&c.source).unwrap_or_default(), &c.heading_path, &cut_tokens(sent, HALF_TOKENS)))
+    Some(embed_text_for(&store.source_index_title(&c.source).unwrap_or_default(), &c.heading_path, &cut_tokens(sent, HALF_TOKENS)))
 }
 
 /// The key text: half(a) + "\n" + half(b).

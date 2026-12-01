@@ -63,7 +63,7 @@ use crate::embed::{self, EmbedError, Embedder, Reranker};
 use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
 use crate::knowledge::lexical;
-use crate::knowledge::store::{SourceInfo, StoreStats};
+use crate::knowledge::store::{SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
 use crate::knowledge::{
     chunk_document, Confidence, Document, KnowledgeStore, Origin, RetrievalResult, RetrieveError, RetrieveOptions,
     Retriever, Section, StoreError, UpsertOutcome, WriteLock,
@@ -341,9 +341,13 @@ pub struct ReindexOptions {
 pub struct ReindexReport {
     pub from: String,
     pub to: String,
+    /// Chunks re-embedded (with `already`: the chunks in the store).
     pub chunks: usize,
-    /// The store already used `to`; nothing was done.
+    /// The store already used `to` and had no note embedded with its date; nothing was done.
     pub already: bool,
+    /// Notes whose date was taken out of their embedding (remembered before 0.8.0). When `from`
+    /// equals `to`, only their chunks were re-embedded.
+    pub notes_undated: usize,
     /// Chunks whose embed text is longer than the new embedder's window (they are truncated
     /// by the model; re-learning their files re-chunks them).
     pub over_window: usize,
@@ -832,7 +836,7 @@ impl Sage {
                 {
                     dirty = true;
                 }
-                let title = loaded.store.source_title(&source).map(str::to_string);
+                let title = loaded.store.source_title(&source).map(|t| t.into_owned());
                 files.push(FileReport { path: source, title, outcome: FileOutcome::Unchanged });
                 continue;
             }
@@ -980,8 +984,10 @@ impl Sage {
 
     // ── remember ─────────────────────────────────────────────────────────────────────────
 
-    /// Store `text` as a note of its own (`note:<sha256 prefix>`, title "Note from <date>").
-    /// Remembering the same text again is a no-op (except that `important` still marks it).
+    /// Store `text` as a note of its own (`note:<sha256 prefix>`, shown as "Note from <date>").
+    /// The date is not part of what is embedded or indexed: the stored title is "Note", and the
+    /// date comes from when it was learned. Remembering the same text again is a no-op (except
+    /// that `important` still marks it).
     ///
     /// The text gets the same character cleanup as learned files: control characters other
     /// than newlines and tabs (terminal escape sequences an MCP client could send) are dropped.
@@ -1047,15 +1053,16 @@ impl Sage {
         }
         let new_from = loaded.store.header().next_id;
         let e = self.embedder(loaded.store.embedder_id())?;
-        let date = chrono::Local::now().format("%Y-%m-%d");
-        let title = match origin.map(crate::ingest::clean_chars).filter(|o| !o.trim().is_empty()) {
-            Some(o) => format!("Note from {date} ({})", o.trim()),
-            None => format!("Note from {date}"),
+        // The stored (and embedded) title has no date, so that search doesn't depend on the day
+        // a note was remembered; the date is shown from `learned_at` ("Note from 2026-12-01").
+        let stored_title = match origin.map(crate::ingest::clean_chars).filter(|o| !o.trim().is_empty()) {
+            Some(o) => format!("{NOTE_TITLE} ({})", o.trim()),
+            None => NOTE_TITLE.to_string(),
         };
         let doc = Document {
             source: source.clone(),
-            title: title.clone(),
-            format: "note".into(),
+            title: stored_title,
+            format: NOTE_FORMAT.into(),
             sections: vec![Section { heading_path: Vec::new(), text: text.to_string() }],
             content_hash: hash,
         };
@@ -1065,6 +1072,7 @@ impl Sage {
         let n = chunks.len();
         loaded.store.upsert_document(&doc, chunks, vectors)?;
         loaded.store.set_source_importance(&source, Some(importance));
+        let title = loaded.store.source_title(&source).unwrap_or_default().into_owned();
         let scope = corrections.then_some(CorrectionScope::Learned { new_from, backlog_limit: LEARN_BACKLOG_LIMIT });
         let (upgraded_legacy, corrections) = self.commit_with(lock, loaded, scope)?;
         Ok(RememberReport { source, title, outcome: "added".into(), chunks: n, importance, upgraded_legacy, corrections })
@@ -1244,25 +1252,41 @@ impl Sage {
         Ok(ForgetReport { sources, removed, upgraded_legacy, corrections })
     }
 
-    /// Re-embed every chunk with `embedder_id` (title and headings in front, as when learned)
-    /// and save the store atomically under the new embedder. Ids, text and metadata are kept.
+    /// Re-embed every chunk with `embedder_id` (index title and headings in front, as when
+    /// learned) and save the store atomically under the new embedder. Ids, text and metadata are
+    /// kept. When the store already uses `embedder_id`, only the notes still embedded with their
+    /// date (remembered before 0.8.0, [`StoreStats::notes_embedded_with_date`]) are re-embedded,
+    /// without it; with none, nothing is done (`already`).
     pub fn reindex(&mut self, embedder_id: &str, opts: &ReindexOptions) -> Result<ReindexReport, AppError> {
         check_embedder_id(embedder_id)?;
         let (lock, loaded) = self.begin_write()?;
-        let Some(loaded) = loaded else { return Err(AppError::NothingLearned) };
+        let Some(mut loaded) = loaded else { return Err(AppError::NothingLearned) };
         let from = loaded.store.embedder_id().to_string();
-        let chunks = loaded.store.len();
-        if from == embedder_id {
+        let same = from == embedder_id;
+        let rows: Vec<usize> = if same { loaded.store.dated_note_rows() } else { (0..loaded.store.len()).collect() };
+        let notes_undated = loaded.store.stats().notes_embedded_with_date;
+        if rows.is_empty() {
+            let chunks = loaded.store.len();
             drop(lock);
             self.store = OnceLock::from(Ok(Some(loaded)));
-            return Ok(ReindexReport { from, to: embedder_id.into(), chunks, already: true, over_window: 0, upgraded_legacy: None });
+            return Ok(ReindexReport {
+                from,
+                to: embedder_id.into(),
+                chunks,
+                already: true,
+                over_window: 0,
+                upgraded_legacy: None,
+                notes_undated: 0,
+            });
         }
         let e = self.embedder(embedder_id)?;
         let store = &loaded.store;
-        let texts: Vec<String> = store
-            .chunks()
+        let texts: Vec<String> = rows
             .iter()
-            .map(|c| embed_text_for(store.source_title(&c.source).unwrap_or_default(), &c.heading_path, &c.text))
+            .map(|&r| {
+                let c = &store.chunks()[r];
+                embed_text_for(&store.source_index_title(&c.source).unwrap_or_default(), &c.heading_path, &c.text)
+            })
             .collect();
         let over_window = texts.iter().filter(|t| estimate_tokens(t) > e.max_tokens()).count();
         let bar = progress_bar(texts.len() as u64, "Re-embedding", "chunks", opts.progress);
@@ -1273,9 +1297,13 @@ impl Sage {
             bar.inc(batch.len() as u64);
         }
         bar.finish_and_clear();
-        let store = store.reembedded(e.id(), e.dim(), vectors)?;
-        let upgraded_legacy = self.commit(lock, Loaded { store, origin: loaded.origin })?;
-        Ok(ReindexReport { from, to: embedder_id.into(), chunks, already: false, over_window, upgraded_legacy })
+        if same {
+            loaded.store.reembed_dated_notes(vectors)?;
+        } else {
+            loaded.store = loaded.store.reembedded(e.id(), e.dim(), vectors)?;
+        }
+        let upgraded_legacy = self.commit(lock, loaded)?;
+        Ok(ReindexReport { from, to: embedder_id.into(), chunks: rows.len(), already: false, over_window, upgraded_legacy, notes_undated })
     }
 
     // ── status ───────────────────────────────────────────────────────────────────────────

@@ -452,7 +452,7 @@ fn digest_lines(
         });
         let mut conf: Vec<&&Record> = all.iter().filter(|r| r.status == Status::Confirmed).collect();
         conf.sort_by_key(|r| std::cmp::Reverse((r.new_learned_at, r.new, r.old)));
-        let title = |id: u64| store.chunk(id).and_then(|c| store.source_title(&c.source)).unwrap_or("?").to_string();
+        let title = |id: u64| store.chunk(id).and_then(|c| store.source_title(&c.source)).map_or_else(|| "?".to_string(), |t| t.into_owned());
         let learned = |id: u64| store.chunk(id).and_then(|c| store.source(&c.source)).map(|s| day(s.learned_at)).unwrap_or_default();
         let sentence = |id: u64, (a, n): (u32, u32)| -> String {
             store.chunk(id).and_then(|c| c.text.get(a as usize..(a + n) as usize)).unwrap_or("").to_string()
