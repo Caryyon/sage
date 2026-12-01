@@ -486,6 +486,9 @@ pub struct Sage {
     warned_embedder: std::sync::atomic::AtomicBool,
     /// The "a corrections file can't be read" notice goes out once.
     warned_corrections: std::sync::atomic::AtomicBool,
+    /// Amendment A9 (research build): the LLM prompt set of `--infer-prompts` / `--cube-prompts`.
+    #[cfg(feature = "cube")]
+    llm_prompts: Option<Arc<crate::cube::prompts::PromptSet>>,
 }
 
 impl fmt::Debug for Sage {
@@ -519,6 +522,8 @@ impl Sage {
             lock_wait: std::time::Duration::ZERO,
             warned_embedder: std::sync::atomic::AtomicBool::new(false),
             warned_corrections: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(feature = "cube")]
+            llm_prompts: None,
         };
         Ok(sage)
     }

@@ -552,8 +552,125 @@ development is the next likeliest.
 
 ---
 
-## A9.14 Readings note
+## A9.14 Readings note (2026-12-01, with the A9 code, before any A9 number)
 
 Reserved for the code stage (§A9.13 step 2): the readings the code needs that A9 doesn't give,
 appended here and committed with the code, before any A9 number. A reading can't change a
 registered parameter, principle or rule.
+
+These are those readings. None changes a registered parameter, principle or rule, and none was
+chosen after an A9 number: none exists. No split was read, run or scored to make them; the only LLM
+runs so far are the code's two smoke runs, on a 6-chunk store of text written for the test (logged
+in `eval/research2/results/a9-dev-log.md`). The code is `src/cube/prompts.rs` (prompt sets and their
+parsers), `src/cube/infer.rs` (DI with a set), `src/cube/recall.rs` (LLMQ with a set),
+`src/cube/llm.rs` and `src/inference/ollama.rs` (example turns, `format`, the thinking check),
+`src/app/cube.rs`, `src/app.rs` and `src/bin/sage_cube_cli.rs` (the options); the tests are
+`src/cube/tests/a9.rs` and the A9 test at the end of `src/app/cube/tests.rs` (a loopback mock of
+Ollama).
+
+**Options.**
+
+1. *The research-build options* (§A9.5): `sage dream --json --no-bridges --llm --infer
+   --infer-prompts FILE` (it needs `--infer`) for the dream's generation and verification calls,
+   and `sage search|ask --cube --cube-arm infer|llmq --cube-gate G --cube-prompts FILE` for LLMQ.
+   A dream given a set without `--infer` is refused. Without the options every request is A7's,
+   byte for byte (tested against a literal request body).
+2. *The set's identity* is the sha256 of the file's bytes. It is the digest's
+   `inference.prompts_sha256` (A7's prompts' sha256 without a set), and `inference.prompt_set`
+   records `{id, sha256, path, num_predict}`. The dream's `params_hash` appends
+   `a9;prompt_set=<id>;prompt_sha256=<sha256>;np_gen=…;np_verify=…;np_llmq=…;format=json_schema` to
+   A7's string (A7's string and hash are unchanged without a set), so a different set invalidates
+   the pair cache. A search in an A7/A9 arm given `--cube-prompts` appends the same string to its
+   `params_hash`, reports `cube.prompt_set` `{id, sha256}`, and `cube.llmq.prompt_set` when LLMQ
+   ran. In DREAM2's searches (`--cube-arm infer`) the set changes nothing but that hash.
+
+**The prompt-set file** (`eval/research2/a9-prompts/<id>.json`).
+
+3. *Fields:* `id`; `note` (free text, never sent); and `generation`, `verification`, `llmq`, each
+   with `system`, `user` (the template), `examples`, `schema`, `num_predict`, and `decision_field`
+   (generation, verification) and `text_field` (generation's statement, LLMQ's query). Unknown
+   fields are refused. The templates' placeholders are `{A}`, `{B}` (generation),
+   `{A}`, `{B}`, `{statement}` (verification) and `{q}`, `{sources}` (LLMQ), each exactly once, in
+   that order; they are filled as A7's `fill` fills them (never rescanning inserted text).
+4. *Examples as chat turns.* Each example is `{vars, reply, note}`: the user turn is the call kind's
+   template filled with `vars`, the assistant turn is `reply`, minified in the file's key order.
+   They go between the system message and the user message, in file order. Examples written into
+   the system or user text instead need no field (§A9.4 principle 2 leaves the choice to the set).
+5. *The schema* is kept as written: minified (whitespace outside strings removed, key order and
+   strings unchanged) and sent as `format`, after `think`. `serde_json::Value` sorts keys, so the
+   schema is never round-tripped through it. Supported: a top-level object of string properties,
+   `enum` on a property, `required`. The loader checks §A9.4's field order (generation: at least two
+   fields before the decision, the statement right after it and last; verification: the decision
+   last; LLMQ: at least one field before the query, the query last), that the decision's `enum` is
+   exactly `yes`/`no`, that the decision and text fields are required, `num_predict` within 256 /
+   48 / 96, and that every example reply fits the schema and gives its fields in the schema's order.
+6. *Principles checked outside SAGE* (`eval/research2/a9_prompt_check.py`, run before a set is
+   used, its output logged): the example counts, positives ≥ negatives (a non-empty statement or
+   query, or `supported = "yes"`), passages ≤ 300 characters (an LLMQ example's sources are split at
+   `[n] `), the 6,000 characters (the system message plus each example's filled user turn and
+   minified reply, as SAGE sends them), no word naming an evaluation, a split, a question or an
+   answer in anything sent (so the LLMQ template says "Search:", not "Question:"), and the name
+   check: every capitalised token of the examples through `grep -rqiw` over the six paths of §A9.4
+   (quiet: only hit or no hit is read, DEV2 included). The allowed common words are listed in the
+   script (`COMMON`); any other token that hits fails the set.
+
+**Parsing (§A9.4).**
+
+7. *Robust to formatting, strict about the schema.* The reply is trimmed; it is the JSON object if
+   the whole reply parses as one, else the first `{` that starts a complete JSON object (a code
+   fence or text around the object is ignored). Every `required` field must be present, every field
+   a string; `enum` values are compared trimmed and case-insensitively (and stored lower-cased).
+   Anything else is `unparsed` (`verify_unparsed` for the verification). Statements and queries are
+   trimmed and lose one pair of surrounding quotes, as C1's rule.
+8. *Outcomes.* Generation: decision `no` → `none` (whatever the statement says); `yes` with an
+   empty statement → `no_statement`; `yes` with a statement → C1's 4–60 words and 600 bytes (else
+   `unparsed`), then C3, C4 and the verification, unchanged. `no_statement` is outcome code 7 in
+   `IPRS`, and the digest's `outcomes` list it (0 in A7 dreams). LLMQ: an empty query → `none`; a
+   query must have 1–20 words and differ from the question after normalisation (else `unparsed`).
+   The side file `cube.infer.jsonl` adds the parsed fields (`generate.fields`, `verify.fields`), and
+   `cube.llmq.call.fields` holds LLMQ's.
+9. *LLMQ's values:* `{q}` is the question, trimmed; `{sources}` A7's rendered sources (at most 5,
+   6,000 characters), unchanged.
+
+**The request and the model.**
+
+10. *Request bytes:* `{model, messages: [system, (user, assistant)…, user], stream: false,
+    options: {temperature, num_predict, num_ctx, seed}, think?, format}`, serialised once, its
+    sha256 recorded, posted unchanged (A7's client). `num_predict` is the set's value for the call
+    kind. `think` is what SAGE's model selection sets: `false` for a model whose `/api/show`
+    capabilities include `thinking` (qwen3:14b), absent otherwise (qwen2.5:14b, qwen2.5:7b).
+11. *The thinking check* applies to every call (A7's too): a reply whose `message.thinking` is
+    non-empty after trimming is an error. In a dream it stops the dream (nothing is saved); in LLMQ
+    it is `llm_error`. Either is a bug under rule 1 (§A9.8).
+
+**Runs and tools.**
+
+12. *The run wrapper* `eval/research2/a9_harness.py SPLIT ARM`: the date pin (`a7_shift_clock.c`
+    through `LD_PRELOAD`, `SHIFT_SECONDS` = 86,400 × local days since 2026-12-01, computed at the
+    run's start), A9's sandbox prefixes, `--no-model-cache`, and the device records (`/api/ps`,
+    `nvidia-smi`, load average, local date) before and after the run. It builds the arm's flags
+    from `--prompts` (made absolute: the harnesses run sage in the sandbox) and `--gate`, as §A9.6's
+    table. A run is marked `valid_device: false` if the arm's model shows anything but the GPU in
+    its records; the dream digest's first and last call are read with it. A run whose start and end
+    fall on different local dates is marked `crossed_midnight`, and its notes' dates are checked.
+    The wrapper refuses DEV2 until the freeze. Research dev runs with K = 5 and 10, v0.7 dev with
+    K = 5; A0 runs with the same `[llm]` file (it makes no LLM call there: no answers).
+13. *The variant map.* Development runs take their flags from the wrapper. The variant map
+    `eval/research2/a9-variants.json` (DEV2's `run_eval2.py --variant-map`) is written by the
+    freeze, with the frozen files' absolute paths, because a variant map's paths are read in the
+    sandbox.
+14. *Probes* (`eval/research2/a9_probe.py`): the dream's generation and verification on a chosen
+    subset of a SAGE dream's candidate pairs, straight against Ollama, with SAGE's request bytes
+    (`rebuild` checks them against a dream's recorded sha256s; 4 of 4 for each smoke run). Its C3 is
+    SAGE's; its C4 is approximate (content terms are lower-cased alphanumeric runs without the
+    lexical index's stopwords), so a probe's outcome counts are a signal, never a result. LLMQ probes
+    run `sage search` with the set in a copy of a kept A0 sandbox.
+15. *The development analysis* (`eval/research2/a9_dev.py`): A7's comparisons and definitions
+    (`a7_dev.py`, `cube_a3.py`) against the split's shared A0; the gate as §A9.2; the research-dev
+    audit sample is `random.Random(20261201).sample` over the kept statements in pair order when
+    there are more than 40. It refuses DEV2 and `~/sage-eval-sealed`.
+16. *The references:* A7's research-dev A0 (`/tmp/sage-r4d-eval/res/rd-A0.json`, sha256
+    `488d4aba…aa1a`), A5's v0.7 dev reference and R3's gold chunk ids were copied read-only to
+    `/tmp/sage-r5d-eval/refs/`.
+17. *Build:* `serde_json`'s `raw_value` feature (already in the lock's build through another
+    crate) is named in `Cargo.toml`; `Cargo.lock` is unchanged.

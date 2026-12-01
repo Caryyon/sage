@@ -22,6 +22,7 @@ use super::bridges::{eligible_groups, fuse, key_lexicon, lex_bm25, BuildStats, F
 use super::concepts::ConceptIndex;
 use super::format::Tag;
 use super::llm::{sha256_hex, A7Llm, LlmReply};
+use super::prompts::{self, PromptSet};
 use crate::corrections::text::fnv64;
 use crate::embed::{Embedder, Reranker};
 use crate::knowledge::lexical::for_each_term;
@@ -171,6 +172,8 @@ pub enum Generated {
     None,
     Unparsed,
     Statement(String),
+    /// A9's structured reply: `same = "yes"` with an empty statement (not kept).
+    NoStatement,
 }
 
 /// `NONE`, any case, with an optional final period.
@@ -181,7 +184,7 @@ fn is_none_line(line: &str) -> bool {
 }
 
 /// One pair of surrounding quotes removed (straight, curly, single or guillemets).
-fn strip_quotes(s: &str) -> &str {
+pub fn strip_quotes(s: &str) -> &str {
     const PAIRS: [(char, char); 5] = [('"', '"'), ('\u{201C}', '\u{201D}'), ('\'', '\''), ('\u{2018}', '\u{2019}'), ('\u{00AB}', '\u{00BB}')];
     for (open, close) in PAIRS {
         if s.chars().count() >= 2 && s.starts_with(open) && s.ends_with(close) {
@@ -589,11 +592,21 @@ pub enum Outcome {
     Rejected,
     VerifyUnparsed,
     Kept,
+    /// A9 (§A9.4): the structured reply said the passages share an entity but gave no statement.
+    NoStatement,
 }
 
 impl Outcome {
-    pub const ALL: [Outcome; 7] =
-        [Outcome::None, Outcome::Unparsed, Outcome::C3Fail, Outcome::C4Fail, Outcome::Rejected, Outcome::VerifyUnparsed, Outcome::Kept];
+    pub const ALL: [Outcome; 8] = [
+        Outcome::None,
+        Outcome::Unparsed,
+        Outcome::C3Fail,
+        Outcome::C4Fail,
+        Outcome::Rejected,
+        Outcome::VerifyUnparsed,
+        Outcome::Kept,
+        Outcome::NoStatement,
+    ];
     pub fn as_u8(self) -> u8 {
         self as u8
     }
@@ -609,6 +622,7 @@ impl Outcome {
             Outcome::Rejected => "rejected",
             Outcome::VerifyUnparsed => "verify_unparsed",
             Outcome::Kept => "kept",
+            Outcome::NoStatement => "no_statement",
         }
     }
 }
@@ -675,9 +689,10 @@ impl InferenceMemory {
 // ── The params hash ─────────────────────────────────────────────────────────────────────────
 
 /// A7's dream `params_hash`: the dream's A3/A5 hash (`base`), every A7 dream parameter, both
-/// prompts, the model name and digest and the options.
-pub fn dream_params_hash(base: u64, model: &str, digest: Option<&str>, options: &Value) -> u64 {
-    let s = format!(
+/// prompts, the model name and digest and the options. With an A9 prompt set, the set's id,
+/// sha256 and `num_predict` values are appended (A7's string, and so A7's hash, is unchanged).
+pub fn dream_params_hash(base: u64, model: &str, digest: Option<&str>, options: &Value, set: Option<&PromptSet>) -> u64 {
+    let mut s = format!(
         "{base:016x};a7;pairs_per_group={PAIRS_PER_GROUP};dense_k={DENSE_NEIGHBOURS};dense_q={DENSE_QUANTILE};\
          dense_exact={DENSE_EXACT_MAX_CHUNKS};dense_sample={DENSE_SAMPLE_PAIRS};seed={A7_SEED};budget={GEN_BUDGET};\
          calls_max={CALLS_MAX};passage_chars={PASSAGE_CHARS};np_gen={NUM_PREDICT_GEN};np_verify={NUM_PREDICT_VERIFY};\
@@ -686,17 +701,27 @@ pub fn dream_params_hash(base: u64, model: &str, digest: Option<&str>, options: 
         digest.unwrap_or("none"),
         dream_prompts_sha256(),
     );
+    if let Some(p) = set {
+        s.push(';');
+        s.push_str(&p.params_string());
+    }
     fnv64(s.as_bytes())
 }
 
-/// A7's recall parameters, appended to a search's `params_hash` string for the A7 arms.
-pub fn recall_params_string(arm: &str) -> String {
-    format!(
+/// A7's recall parameters, appended to a search's `params_hash` string for the A7 arms; with an
+/// A9 prompt set, the set's parameters follow.
+pub fn recall_params_string(arm: &str, set: Option<&PromptSet>) -> String {
+    let mut s = format!(
         "a7;arm={arm};n_i={N_I};mem_top=20;fusion_w=0.7;gi3=weakest_returned;trial=decreasing_r;note=both_returned;\
          llmq_np={NUM_PREDICT_LLMQ};q2_words=1..{Q2_MAX_WORDS};llmq_sources={LLMQ_MAX_SOURCES};llmq_chars={LLMQ_MAX_CHARS};\
          llmq_prompts={}",
         llmq_prompts_sha256()
-    )
+    );
+    if let Some(p) = set {
+        s.push(';');
+        s.push_str(&p.params_string());
+    }
+    s
 }
 
 // ── DI: the dream phase ─────────────────────────────────────────────────────────────────────
@@ -718,6 +743,8 @@ pub struct DiInputs<'a> {
     pub store_memories: bool,
     /// N_P ([`GEN_BUDGET`]; a smaller value only in tests).
     pub budget: usize,
+    /// A9: the prompt set (`--infer-prompts`); `None` is A7's prompts, request bytes and parsing.
+    pub prompts: Option<&'a PromptSet>,
 }
 
 /// What DI produced.
@@ -754,17 +781,38 @@ fn reply_json(r: &LlmReply) -> Value {
            "request_sha256": r.request_sha256})
 }
 
+/// One A9 call of `k` (its example turns and schema) with the template filled by `values`.
+pub fn call_kind(llm: &dyn A7Llm, k: &prompts::CallKind, values: &[(&str, &str)]) -> Result<LlmReply, String> {
+    llm.call_with(&k.system, &k.turns, &k.user_message(values), k.num_predict, Some(&k.schema))
+}
+
 /// One pair through C1, C3, C4 and V. Returns the outcome, the statement (when one was parsed)
-/// and the log line. An LLM error is returned as `Err` (it stops the dream).
+/// and the log line. An LLM error is returned as `Err` (it stops the dream). With an A9 prompt
+/// set, both calls use the set (example turns, `format`) and its structured parsers (§A9.4).
 fn read_pair(inp: &DiInputs, c: &Candidate, pa: &str, pb: &str, t: &mut Tally) -> Result<(Outcome, Option<String>, Value), String> {
-    let g = inp.llm.call(DREAM_SYSTEM, &generation_prompt(pa, pb), NUM_PREDICT_GEN)?;
+    let (g, parsed, gfields) = match inp.prompts {
+        None => {
+            let g = inp.llm.call(DREAM_SYSTEM, &generation_prompt(pa, pb), NUM_PREDICT_GEN)?;
+            let p = parse_generation(&g.text);
+            (g, p, None)
+        }
+        Some(set) => {
+            let g = call_kind(inp.llm, &set.generation, &[("A", pa), ("B", pb)])?;
+            let (p, f) = prompts::parse_generation(&set.generation, &g.text);
+            (g, p, f)
+        }
+    };
     t.gen += 1;
     t.add(&g);
     let mut line = json!({"pair": [c.a, c.b], "route": c.route.as_str(), "group": c.group_display, "cos": c.cos,
                           "generate": reply_json(&g), "statement": null, "verify": null, "rerank": null});
-    let statement = match parse_generation(&g.text) {
+    if inp.prompts.is_some() {
+        line["generate"]["fields"] = json!(gfields);
+    }
+    let statement = match parsed {
         Generated::None => return Ok((Outcome::None, None, done(line, Outcome::None))),
         Generated::Unparsed => return Ok((Outcome::Unparsed, None, done(line, Outcome::Unparsed))),
+        Generated::NoStatement => return Ok((Outcome::NoStatement, None, done(line, Outcome::NoStatement))),
         Generated::Statement(s) => s,
     };
     line["statement"] = json!(statement);
@@ -774,11 +822,25 @@ fn read_pair(inp: &DiInputs, c: &Candidate, pa: &str, pb: &str, t: &mut Tally) -
     if !c4_ok(&statement, pa, pb) {
         return Ok((Outcome::C4Fail, Some(statement), done(line, Outcome::C4Fail)));
     }
-    let v = inp.llm.call(DREAM_SYSTEM, &verification_prompt(pa, pb, &statement), NUM_PREDICT_VERIFY)?;
+    let (v, verdict, vfields) = match inp.prompts {
+        None => {
+            let v = inp.llm.call(DREAM_SYSTEM, &verification_prompt(pa, pb, &statement), NUM_PREDICT_VERIFY)?;
+            let p = parse_verification(&v.text);
+            (v, p, None)
+        }
+        Some(set) => {
+            let v = call_kind(inp.llm, &set.verification, &[("A", pa), ("B", pb), ("statement", &statement)])?;
+            let (p, f) = prompts::parse_verification(&set.verification, &v.text);
+            (v, p, Some(f))
+        }
+    };
     t.verify += 1;
     t.add(&v);
     line["verify"] = reply_json(&v);
-    let outcome = match parse_verification(&v.text) {
+    if let Some(f) = vfields {
+        line["verify"]["fields"] = json!(f);
+    }
+    let outcome = match verdict {
         Verdict::Yes => Outcome::Kept,
         Verdict::No => Outcome::Rejected,
         Verdict::Unparsed => Outcome::VerifyUnparsed,
@@ -806,7 +868,7 @@ pub fn run_di(inp: &DiInputs) -> Result<DiOutput, String> {
     let model = inp.llm.model();
     let digest_str = inp.llm.model_digest();
     let options = inp.llm.options();
-    let ph = dream_params_hash(inp.base_hash, &model, digest_str.as_deref(), &options);
+    let ph = dream_params_hash(inp.base_hash, &model, digest_str.as_deref(), &options, inp.prompts);
 
     // The cache, valid only under the same params_hash; kept statements come from the previous INFR.
     let prev_statements: HashMap<u32, &str> =
@@ -908,7 +970,8 @@ pub fn run_di(inp: &DiInputs) -> Result<DiOutput, String> {
         "model": model,
         "model_digest": digest_str,
         "options": options,
-        "prompts_sha256": dream_prompts_sha256(),
+        "prompts_sha256": inp.prompts.map(|p| p.sha256.clone()).unwrap_or_else(dream_prompts_sha256),
+        "prompt_set": inp.prompts.map(PromptSet::record),
         "params_hash": format!("{ph:016x}"),
         "device": {"first_call": device_first, "last_call": device_last},
         "candidates": {"concept": cands.concept, "dense": cands.dense, "total": cands.pairs.len(), "groups": cands.groups,

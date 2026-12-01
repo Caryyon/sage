@@ -554,3 +554,108 @@ fn a7_null_dream_stores_nothing_and_infer_needs_llm_and_an_llm() {
     let e = none.dream_cube(&DreamOptions { infer: true, llm: true, ..DreamOptions::default() }).unwrap_err();
     assert!(e.to_string().contains("--infer needs an LLM"), "{e}");
 }
+
+// ── A9 (docs/research/amendment-A9-llm-dream-v2.md): a prompt set through a mock Ollama ────
+
+/// A mock Ollama with a thinking model (`qwen3:14b`): the dream's generation gets a statement for
+/// the budget/news pair (JSON, as the set's schema asks), "no" otherwise; every verification
+/// "yes"; LLMQ a follow-up query. Calls are told apart by their system message.
+fn ollama_a9(set: &crate::cube::prompts::PromptSet) -> crate::inference::openai_compat::mock_server::MockServer {
+    use crate::inference::openai_compat::mock_server::{MockServer, Reply};
+    let (gen, ver) = (set.generation.system.clone(), set.verification.system.clone());
+    MockServer::start(move |req| match req.path.as_str() {
+        "/api/tags" => Reply::json(200, r#"{"models":[{"name":"qwen3:14b","size":9276198565,"digest":"bdbd181c33f2"}]}"#),
+        "/api/show" => Reply::json(200, r#"{"capabilities":["completion","tools","thinking"]}"#),
+        "/api/ps" => Reply::json(200, r#"{"models":[{"name":"qwen3:14b","model":"qwen3:14b","size":10,"size_vram":10}]}"#),
+        "/api/chat" => {
+            let b = req.json();
+            let system = b["messages"][0]["content"].as_str().unwrap_or("").to_string();
+            let n = b["messages"].as_array().map_or(0, |m| m.len());
+            let user = b["messages"][n - 1]["content"].as_str().unwrap_or("").to_string();
+            let text = if system == gen {
+                if user.contains("signed the annual budget") && user.contains("Kestrel marathon") {
+                    serde_json::json!({"mention_a": "Hugo", "mention_b": "Hugo Brannigan", "same": "yes", "statement": A7_STATEMENT}).to_string()
+                } else {
+                    r#"{"mention_a":"","mention_b":"","same":"no","statement":""}"#.to_string()
+                }
+            } else if system == ver {
+                r#"{"supported":"yes"}"#.to_string()
+            } else if user.starts_with("Search: ") {
+                r#"{"entity":"Hugo","query":"Hugo Kestrel marathon"}"#.to_string()
+            } else {
+                "He is training for the Kestrel marathon [3].".to_string()
+            };
+            let body = serde_json::json!({"message": {"role": "assistant", "content": text}, "done": true, "prompt_eval_count": 50, "eval_count": 5});
+            Reply::json(200, &body.to_string())
+        }
+        _ => Reply::json(404, "{}"),
+    })
+}
+
+#[test]
+fn a9_prompt_set_through_sage_sends_turns_format_and_think_false_and_names_the_set() {
+    use crate::cube::prompts::PromptSet;
+    let set = Arc::new(PromptSet::from_bytes(include_bytes!("../../../eval/research2/a9-prompts/a9-p1.json"), "a9-p1.json").unwrap());
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("data");
+    let _g = paths::HomeGuard::new(&home);
+    let files = write_corpus(dir.path());
+    let server = ollama_a9(&set);
+    let llm = config::LlmConfig {
+        provider: config::LlmProvider::Ollama,
+        base_url: Some(server.url.clone()),
+        model: Some("qwen3:14b".into()),
+        temperature: 0.0,
+        seed: Some(20261201),
+        ..config::LlmConfig::default()
+    };
+    let cfg = SageConfig { llm, memory: config::MemoryConfig { corrections: false }, ..SageConfig::default() };
+    let mut sage = Sage::open().unwrap().with_config(cfg.clone()).with_llm_prompts(Some(set.clone()));
+    sage.reranker = OnceLock::from(Some(Arc::new(A7Rr) as Arc<dyn Reranker>));
+    sage.learn(&files, &hash_learn()).unwrap();
+    let kb = fs::read(home.join("knowledge.bin")).unwrap();
+    let d = sage.dream_cube(&DreamOptions { bridges: false, llm: true, infer: true, ..DreamOptions::default() }).unwrap();
+    let inf = &d["inference"];
+    assert_eq!((inf["prompt_set"]["sha256"].as_str(), inf["prompts_sha256"].as_str()), (Some(set.sha256.as_str()), Some(set.sha256.as_str())));
+    assert_eq!(inf["memories"]["total"], 1, "{inf}");
+    assert_eq!(fs::read(home.join("knowledge.bin")).unwrap(), kb, "knowledge.bin is byte-identical");
+    let dream_chats = chats(&server);
+    assert_eq!(dream_chats.len() as u64, inf["calls"]["total"].as_u64().unwrap());
+    for c in &dream_chats {
+        assert_eq!(c["think"], false, "a thinking model gets think: false");
+        let system = c["messages"][0]["content"].as_str().unwrap();
+        let (k, turns) = if system == set.generation.system { (&set.generation, 8) } else { (&set.verification, 4) };
+        assert_eq!(c["format"], serde_json::from_str::<serde_json::Value>(k.schema.get()).unwrap());
+        assert_eq!(c["messages"].as_array().unwrap().len(), 2 + 2 * turns);
+        assert_eq!(c["options"]["num_predict"].as_u64(), Some(k.num_predict as u64));
+        assert_eq!((c["options"]["seed"].as_u64(), c["options"]["temperature"].as_f64()), (Some(20261201), Some(0.0)));
+    }
+    // The format's key order is kept in the bytes sent.
+    let raw = server.requests().into_iter().find(|r| r.path == "/api/chat").unwrap().body;
+    assert!(raw.contains(&format!(r#""think":false,"format":{}}}"#, set.generation.schema.get())), "{raw}");
+    // Search: the memory inserts the news chunk; LLMQ with the set sends its schema and names it.
+    let k3 = SearchOptions { limit: 3, lexical_only: false };
+    let c = sage.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Infer, gate: Gate::A5, trace: false }).unwrap();
+    assert_eq!(c.info["inference"]["decision"], "inserted", "{}", c.info);
+    assert_eq!(c.info["prompt_set"]["sha256"], set.sha256);
+    let n = chats(&server).len();
+    let l = sage.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Llmq, gate: Gate::A5, trace: false }).unwrap();
+    assert_eq!((l.info["llmq"]["q2"].as_str(), l.info["llmq"]["prompt_set"]["sha256"].as_str()), (Some("Hugo Kestrel marathon"), Some(set.sha256.as_str())), "{}", l.info);
+    let q = &chats(&server)[n];
+    assert_eq!(q["format"], serde_json::from_str::<serde_json::Value>(set.llmq.schema.get()).unwrap());
+    assert_eq!(q["messages"].as_array().unwrap().len(), 2 + 2 * 4);
+    assert!(q["messages"][9]["content"].as_str().unwrap().starts_with(&format!("Search: {QUERY}\n\nPassages found:\n\n[1] ")));
+    // Without the set: A7's prompts, and another params_hash.
+    let mut a7 = Sage::open().unwrap().with_config(cfg);
+    a7.reranker = OnceLock::from(Some(Arc::new(A7Rr) as Arc<dyn Reranker>));
+    let n = chats(&server).len();
+    let l7 = a7.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Llmq, gate: Gate::A5, trace: false }).unwrap();
+    assert_ne!(l7.info["params_hash"], l.info["params_hash"]);
+    assert!(l7.info.get("prompt_set").is_none());
+    let q7 = &chats(&server)[n];
+    assert!(q7.get("format").is_none() && q7["messages"].as_array().unwrap().len() == 2);
+    assert_eq!(q7["messages"][0]["content"], crate::cube::infer::LLMQ_SYSTEM);
+    // A prompt set without --infer is refused.
+    let e = sage.dream_cube(&DreamOptions { bridges: false, ..DreamOptions::default() }).unwrap_err();
+    assert!(e.to_string().contains("needs --infer"), "{e}");
+}

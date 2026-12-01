@@ -3,7 +3,7 @@
 //! `embedder()`, `reranker()` and `begin_write()`. Nothing here runs unless a `--cube` flag or
 //! `sage dream` asks for it: the plain commands never open a cube file (I10).
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use serde::Serialize;
@@ -180,6 +180,13 @@ impl Sage {
         Ok((r, i))
     }
 
+    /// Amendment A9 (§A9.5): use this LLM prompt set for the dream's inference calls and LLMQ
+    /// (`--infer-prompts`, `--cube-prompts`); `None` (the default) keeps A7's prompts.
+    pub fn with_llm_prompts(mut self, prompts: Option<Arc<crate::cube::prompts::PromptSet>>) -> Self {
+        self.llm_prompts = prompts;
+        self
+    }
+
     /// `sage search --cube` (§6.1, §18.3, §18.6).
     pub fn search_cube(&self, query: &str, opts: &SearchOptions, c: &CubeOptions) -> Result<CubeRetrieval, AppError> {
         if opts.limit == 0 {
@@ -222,7 +229,11 @@ impl Sage {
         let detector = idx_file.as_ref().map(|f| f.detector).unwrap_or_default();
         let ph = if c.arm.is_a7() {
             // A7's arms: the gate's hash followed by A7's recall parameters.
-            let base = format!("{:016x};{}", params_hash(c.gate, detector), a7infer::recall_params_string(c.arm.as_str()));
+            let base = format!(
+                "{:016x};{}",
+                params_hash(c.gate, detector),
+                a7infer::recall_params_string(c.arm.as_str(), self.llm_prompts.as_deref())
+            );
             format!("{:016x}", crate::corrections::text::fnv64(base.as_bytes()))
         } else {
             format!("{:016x}", params_hash(c.gate, detector))
@@ -283,7 +294,11 @@ impl Sage {
         };
         let a7 = A7Inputs {
             inferences: if c.arm.infer() { cube.as_ref().map(|cb| &cb.inferences) } else { None },
-            llmq: if c.arm.llmq() { Some(Llmq { llm: &make_llm, retrieve: &retrieve_q2 }) } else { None },
+            llmq: if c.arm.llmq() {
+                Some(Llmq { llm: &make_llm, retrieve: &retrieve_q2, prompts: self.llm_prompts.as_deref() })
+            } else {
+                None
+            },
         };
         let index_ms_before = lazy.ms.get();
         let t_cube = Instant::now();
@@ -304,6 +319,9 @@ impl Sage {
         info["reconciled"] = json!(reconciled);
         info["detector"] = json!(detector.version());
         info["params_hash"] = json!(ph);
+        if let (true, Some(p)) = (c.arm.is_a7(), self.llm_prompts.as_deref()) {
+            info["prompt_set"] = json!({"id": p.id, "sha256": p.sha256});
+        }
         Ok(CubeRetrieval { result, hit_info: out.hit_info, info })
     }
 
@@ -369,7 +387,10 @@ impl Sage {
             None
         };
         let reranker = if o.infer { self.reranker() } else { None };
-        let a7 = a7llm.as_deref().map(|l| dream::A7Dream { llm: l, reranker: reranker.as_deref() });
+        if self.llm_prompts.is_some() && !o.infer {
+            return Err(AppError::InvalidInput("a prompt set (--infer-prompts) needs --infer".into()));
+        }
+        let a7 = a7llm.as_deref().map(|l| dream::A7Dream { llm: l, reranker: reranker.as_deref(), prompts: self.llm_prompts.as_deref() });
         dream::dream_with(&self.home, store, embedder.as_ref(), llm.as_deref(), a7, o).map_err(|e| AppError::InvalidInput(e.to_string()))
     }
 

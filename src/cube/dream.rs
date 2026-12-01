@@ -122,6 +122,8 @@ pub struct Cube {
 pub struct A7Dream<'a> {
     pub llm: &'a dyn A7Llm,
     pub reranker: Option<&'a dyn Reranker>,
+    /// A9: the prompt set (`--infer-prompts`); `None` is A7's prompts.
+    pub prompts: Option<&'a super::prompts::PromptSet>,
 }
 
 /// Read `cube.bin` from `home` (`Ok(None)`: no dream yet). A file for another store is an error.
@@ -373,6 +375,7 @@ pub fn dream_with(
                 base_hash: params_hash(super::recall::Gate::Registered, opts.detector),
                 store_memories: opts.infer_store,
                 budget: opts.infer_budget,
+                prompts: a7.prompts,
             })
             .map_err(DreamError::Llm)?;
             tick("infer", &mut lap, &mut timings);

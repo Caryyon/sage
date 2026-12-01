@@ -78,6 +78,10 @@ struct OllamaChatRequest<'a> {
     options: OllamaOptions,
     #[serde(skip_serializing_if = "Option::is_none")]
     think: Option<bool>,
+    /// Ollama's structured outputs: a JSON schema the reply must follow (amendment A9's prompt
+    /// sets). Left out when `None`, so every other request is byte for byte as before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<&'a serde_json::value::RawValue>,
 }
 
 #[derive(Serialize)]
@@ -144,6 +148,9 @@ pub struct ChatReply {
     pub text: String,
     pub prompt_tokens: Option<u64>,
     pub generated_tokens: Option<u64>,
+    /// Characters of thinking content in the reply (`message.thinking`, trimmed); 0 for a model
+    /// without a thinking mode or with `think: false` honoured.
+    pub thinking_chars: usize,
 }
 
 /// An installed model, from `GET /api/tags`.
@@ -319,12 +326,24 @@ impl OllamaEngine {
     /// The exact bytes of a non-streaming `/api/chat` request for `messages` (what
     /// [`InferenceEngine::chat`] sends, serialised the same way).
     pub fn chat_request_body(&self, messages: &[ChatMessage], max_tokens: usize) -> Vec<u8> {
+        self.chat_request_body_with(messages, max_tokens, None)
+    }
+
+    /// [`Self::chat_request_body`] with Ollama's `format` (a JSON schema, sent as it is given, so
+    /// its key order is kept). `None` gives exactly [`Self::chat_request_body`]'s bytes.
+    pub fn chat_request_body_with(
+        &self,
+        messages: &[ChatMessage],
+        max_tokens: usize,
+        format: Option<&serde_json::value::RawValue>,
+    ) -> Vec<u8> {
         let req = OllamaChatRequest {
             model: &self.model,
             messages: Self::chat_messages_to_ollama(messages),
             stream: false,
             options: self.options(max_tokens),
             think: self.think,
+            format,
         };
         serde_json::to_vec(&req).expect("an Ollama request serialises")
     }
@@ -360,6 +379,7 @@ impl OllamaEngine {
             text: text.to_string(),
             prompt_tokens: reply.prompt_eval_count,
             generated_tokens: reply.eval_count,
+            thinking_chars: reply.thinking_len(),
         })
     }
 
@@ -611,6 +631,7 @@ impl InferenceEngine for OllamaEngine {
             stream: false,
             options: self.options(max_tokens),
             think: self.think,
+            format: None,
         };
         self.complete("/api/chat", &req, max_tokens)
     }
@@ -643,6 +664,7 @@ impl InferenceEngine for OllamaEngine {
             stream: true,
             options: self.options(max_tokens),
             think: self.think,
+            format: None,
         };
         self.stream("/api/chat", &req, max_tokens, &mut *callback)
     }
@@ -751,7 +773,7 @@ mod tests {
         // chat_request_body is what chat sends; chat_body posts it unchanged and returns the counts.
         assert_eq!(seeded.chat_request_body(&msgs(), 8), sent.as_bytes());
         let r = seeded.chat_body(sent.as_bytes(), 8).unwrap();
-        assert_eq!(r, ChatReply { text: "YES".into(), prompt_tokens: Some(12), generated_tokens: Some(1) });
+        assert_eq!(r, ChatReply { text: "YES".into(), prompt_tokens: Some(12), generated_tokens: Some(1), thinking_chars: 0 });
         assert_eq!(server.requests()[2].body, sent);
         assert_eq!(server.requests()[2].header("content-type"), Some("application/json"));
         assert_eq!(seeded.model_digest().unwrap().as_deref(), Some("d1"));

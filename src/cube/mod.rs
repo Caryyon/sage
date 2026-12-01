@@ -11,6 +11,8 @@
 //! - [`bridges`]: bridge memories (§18.5) and their retrieval;
 //! - [`recall`]: the `corr`, `bridge` and `bridge-corr` arms (§18.3, §18.6);
 //! - [`dream`]: the A3 dream (§18.4) and `cube.bin`;
+//! - [`prompts`]: amendment A9 (`docs/research/amendment-A9-llm-dream-v2.md`): prompt sets as
+//!   JSON files (example turns, a JSON schema as Ollama's `format`) and their structured parsers;
 //! - [`infer`], [`llm`]: amendment A7 (`docs/research/amendment-A7-llm-dream.md`): inference
 //!   memories built while dreaming (`sage dream --llm --infer`), the `infer`, `llmq` and
 //!   `infer-llmq` arms' prompts and parsers, and the LLM they call.
@@ -22,6 +24,7 @@ pub mod bridges;
 pub mod dream;
 pub mod infer;
 pub mod llm;
+pub mod prompts;
 pub mod recall;
 
 // The corrections machinery (concept index, detectors, `cube.index.bin`, the file container) is a

@@ -200,6 +200,8 @@ pub struct Llmq<'a> {
     /// `Ok(None)`: no LLM is configured.
     pub llm: &'a dyn Fn() -> Result<Option<Box<dyn A7Llm>>, String>,
     pub retrieve: &'a dyn Fn(&str) -> Result<RetrievalResult, String>,
+    /// A9: the prompt set (`--cube-prompts`); `None` is A7's prompt and parsing.
+    pub prompts: Option<&'a super::prompts::PromptSet>,
 }
 
 pub struct Recalled {
@@ -912,7 +914,12 @@ fn llmq_step(inp: &Inputs, lq: Option<&Llmq>, hits: &mut Vec<(Hit, HitCube)>, co
     };
     let aopts = AnswerOptions { max_sources: infer::LLMQ_MAX_SOURCES, max_context_chars: infer::LLMQ_MAX_CHARS, ..AnswerOptions::default() };
     let (sources, source_ids) = crate::answer::rendered_sources(&current, &aopts);
-    let reply = match llm.call(infer::LLMQ_SYSTEM, &infer::llmq_prompt(inp.query, &sources), infer::NUM_PREDICT_LLMQ) {
+    let call = match lq.prompts {
+        None => llm.call(infer::LLMQ_SYSTEM, &infer::llmq_prompt(inp.query, &sources), infer::NUM_PREDICT_LLMQ),
+        // A9 (§A9.4): the set's example turns and schema; `{q}` is the question, trimmed.
+        Some(set) => infer::call_kind(llm.as_ref(), &set.llmq, &[("q", inp.query.trim()), ("sources", &sources)]),
+    };
+    let reply = match call {
         Ok(r) => r,
         Err(e) => {
             out["q2"] = json!("llm_error");
@@ -923,7 +930,16 @@ fn llmq_step(inp: &Inputs, lq: Option<&Llmq>, hits: &mut Vec<(Hit, HitCube)>, co
     out["call"] = json!({"ms": reply.ms, "prompt_tokens": reply.prompt_tokens, "generated_tokens": reply.generated_tokens,
                          "request_sha256": reply.request_sha256, "reply": reply.text, "sources": source_ids});
     // 3. Parsing.
-    let q2 = match infer::parse_follow_up(&reply.text, inp.query) {
+    let parsed = match lq.prompts {
+        None => infer::parse_follow_up(&reply.text, inp.query),
+        Some(set) => {
+            out["prompt_set"] = json!({"id": set.id, "sha256": set.sha256});
+            let (p, f) = super::prompts::parse_follow_up(&set.llmq, &reply.text, inp.query);
+            out["call"]["fields"] = json!(f);
+            p
+        }
+    };
+    let q2 = match parsed {
         FollowUp::None => {
             out["q2"] = json!("none");
             return decided(out, "none");

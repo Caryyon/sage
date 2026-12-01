@@ -5,9 +5,15 @@
 //! `seed`, `num_ctx`) and a per-call `num_predict`. Every call returns the sha256 of the exact
 //! request bytes it sent (rule 1 compares them across dreams), Ollama's token counts and its
 //! wall time. The device (`/api/ps`) and the model digest (`/api/tags`) are read on demand.
+//!
+//! Amendment A9 (`docs/research/amendment-A9-llm-dream-v2.md` §A9.5) adds [`A7Llm::call_with`]:
+//! example turns before the user message, and Ollama's `format` (a JSON schema). A call without
+//! either sends exactly A7's bytes. A reply that carries thinking content is an error (§A9.3: a
+//! bug under A9's rule 1), for every call.
 
 use std::time::Instant;
 
+use serde_json::value::RawValue;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -39,6 +45,23 @@ pub trait A7Llm {
     fn device(&self) -> Value;
     /// One chat call: a system message, a user message, at most `num_predict` tokens.
     fn call(&self, system: &str, user: &str, num_predict: usize) -> Result<LlmReply, String>;
+    /// A9: one chat call with earlier example turns (`(user, assistant)` pairs, sent between the
+    /// system message and the user message) and Ollama's `format`. Without turns and format it
+    /// is [`A7Llm::call`]; an LLM that can't send either refuses (the default).
+    fn call_with(
+        &self,
+        system: &str,
+        turns: &[(String, String)],
+        user: &str,
+        num_predict: usize,
+        format: Option<&RawValue>,
+    ) -> Result<LlmReply, String> {
+        if turns.is_empty() && format.is_none() {
+            self.call(system, user, num_predict)
+        } else {
+            Err("this LLM can't send example turns or a format".into())
+        }
+    }
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -66,16 +89,52 @@ impl OllamaLlm {
         OllamaLlm { engine }
     }
 
-    fn messages(system: &str, user: &str) -> Vec<ChatMessage> {
-        vec![
-            ChatMessage { role: ChatRole::System, content: system.to_string() },
-            ChatMessage { role: ChatRole::User, content: user.to_string() },
-        ]
+    fn messages(system: &str, turns: &[(String, String)], user: &str) -> Vec<ChatMessage> {
+        let mut m = vec![ChatMessage { role: ChatRole::System, content: system.to_string() }];
+        for (u, a) in turns {
+            m.push(ChatMessage { role: ChatRole::User, content: u.clone() });
+            m.push(ChatMessage { role: ChatRole::Assistant, content: a.clone() });
+        }
+        m.push(ChatMessage { role: ChatRole::User, content: user.to_string() });
+        m
     }
 
     /// The exact request bytes of a call (for tests and the record).
     pub fn request_body(&self, system: &str, user: &str, num_predict: usize) -> Vec<u8> {
-        self.engine.chat_request_body(&Self::messages(system, user), num_predict)
+        self.engine.chat_request_body(&Self::messages(system, &[], user), num_predict)
+    }
+
+    /// The exact request bytes of an A9 call (example turns, `format`).
+    pub fn request_body_with(
+        &self,
+        system: &str,
+        turns: &[(String, String)],
+        user: &str,
+        num_predict: usize,
+        format: Option<&RawValue>,
+    ) -> Vec<u8> {
+        self.engine.chat_request_body_with(&Self::messages(system, turns, user), num_predict, format)
+    }
+
+    fn post(&self, body: Vec<u8>, num_predict: usize) -> Result<LlmReply, String> {
+        let request_sha256 = sha256_hex(&body);
+        let t = Instant::now();
+        let r = self.engine.chat_body(&body, num_predict).map_err(|e| format!("{}: {e}", self.engine.name()))?;
+        if r.thinking_chars > 0 {
+            return Err(format!(
+                "{}: the reply carries {} characters of thinking content (think = {:?}); a bug under A9's rule 1",
+                self.engine.name(),
+                r.thinking_chars,
+                self.engine.think()
+            ));
+        }
+        Ok(LlmReply {
+            text: r.text,
+            prompt_tokens: r.prompt_tokens,
+            generated_tokens: r.generated_tokens,
+            ms: t.elapsed().as_millis() as u64,
+            request_sha256,
+        })
     }
 }
 
@@ -103,17 +162,18 @@ impl A7Llm for OllamaLlm {
     }
 
     fn call(&self, system: &str, user: &str, num_predict: usize) -> Result<LlmReply, String> {
-        let body = self.request_body(system, user, num_predict);
-        let request_sha256 = sha256_hex(&body);
-        let t = Instant::now();
-        let r = self.engine.chat_body(&body, num_predict).map_err(|e| format!("{}: {e}", self.engine.name()))?;
-        Ok(LlmReply {
-            text: r.text,
-            prompt_tokens: r.prompt_tokens,
-            generated_tokens: r.generated_tokens,
-            ms: t.elapsed().as_millis() as u64,
-            request_sha256,
-        })
+        self.post(self.request_body(system, user, num_predict), num_predict)
+    }
+
+    fn call_with(
+        &self,
+        system: &str,
+        turns: &[(String, String)],
+        user: &str,
+        num_predict: usize,
+        format: Option<&RawValue>,
+    ) -> Result<LlmReply, String> {
+        self.post(self.request_body_with(system, turns, user, num_predict, format), num_predict)
     }
 }
 

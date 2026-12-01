@@ -26,6 +26,10 @@ pub struct CubeFlags {
     /// Add every fused bridge key (rank, cosine, BM25) to the cube object
     #[arg(long, requires = "cube")]
     pub cube_trace: bool,
+    /// Amendment A9: the LLM prompt set (a JSON file) for the llmq arms; its sha256 enters the
+    /// search's params_hash. Without it, A7's prompts
+    #[arg(long, value_name = "FILE", requires = "cube")]
+    pub cube_prompts: Option<std::path::PathBuf>,
 }
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug)]
@@ -114,6 +118,10 @@ pub struct CubeDreamArgs {
     /// With --infer: make every call but store nothing (A7's NULL arm)
     #[arg(long, requires = "infer")]
     pub infer_no_store: bool,
+    /// Amendment A9: with --infer, the LLM prompt set (a JSON file) for the generation and
+    /// verification calls; its sha256 enters the dream's params_hash. Without it, A7's prompts
+    #[arg(long, value_name = "FILE", requires = "infer")]
+    pub infer_prompts: Option<std::path::PathBuf>,
     /// Verify candidate bridge keys with the LLM before keeping them (exploratory; needs --llm)
     #[arg(long, value_enum, default_value = "none")]
     pub bridge_verify: BridgeVerifyArg,
@@ -164,10 +172,18 @@ fn options(f: &CubeFlags) -> CubeOptions {
     }
 }
 
+/// The sage of a cube command, with the A9 prompt set `path` names (if any).
+fn open_with_prompts(path: Option<&std::path::Path>) -> sage::app::Sage {
+    let set = path.map(|p| {
+        std::sync::Arc::new(sage::cube::prompts::PromptSet::load(p).unwrap_or_else(|e| fail(e)))
+    });
+    open_sage().with_llm_prompts(set)
+}
+
 /// `sage search --cube`.
 pub fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool, f: &CubeFlags) {
     use sage::knowledge::Confidence;
-    let sage = open_sage();
+    let sage = open_with_prompts(f.cube_prompts.as_deref());
     let r = sage.search_cube(query, &SearchOptions { limit, lexical_only }, &options(f)).unwrap_or_else(|e| fail(e));
     if json {
         print_json(&cube_search_json(&r));
@@ -239,7 +255,7 @@ pub fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool, f: 
 /// `sage ask --cube`.
 pub fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: bool, record_access: bool, f: &CubeFlags) {
     use sage::app::AskOptions;
-    let sage = open_sage();
+    let sage = open_with_prompts(f.cube_prompts.as_deref());
     let opts = AskOptions { no_llm, top_k: k, lexical_only, record_access };
     let (answer, r) = sage.ask_cube(question, &opts, &options(f)).unwrap_or_else(|e| fail(e));
     if json {
@@ -358,7 +374,7 @@ pub fn run_dream(a: &CubeDreamArgs) {
         infer_store: !a.infer_no_store,
         ..DreamOptions::default()
     };
-    let sage = open_sage();
+    let sage = open_with_prompts(a.infer_prompts.as_deref());
     let v = sage.dream_cube(&opts).unwrap_or_else(|e| fail(e));
     let lines: Vec<String> =
         v["digest"].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();

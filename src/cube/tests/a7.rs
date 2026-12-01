@@ -102,7 +102,7 @@ fn a7_sections(home: &std::path::Path) -> HashMap<[u8; 4], Vec<u8>> {
 }
 
 fn dream_a7(home: &std::path::Path, store: &KnowledgeStore, emb: &BowEmbedder, llm: &dyn A7Llm, opts: &DreamOptions) -> Value {
-    dream_with(home, store, emb, None, Some(A7Dream { llm, reranker: None }), opts).unwrap()
+    dream_with(home, store, emb, None, Some(A7Dream { llm, reranker: None, prompts: None }), opts).unwrap()
 }
 
 // ── Prompts ─────────────────────────────────────────────────────────────────────────────────
@@ -297,6 +297,7 @@ fn the_budget_binds_and_the_next_dream_continues_down_the_same_list() {
             base_hash: 1,
             store_memories: true,
             budget,
+            prompts: None,
         })
         .unwrap()
     };
@@ -438,7 +439,7 @@ fn an_llm_error_stops_the_dream_and_nothing_is_saved_and_infer_needs_an_llm() {
             Ok("NONE".into())
         }
     });
-    let e = dream_with(dir.path(), &store, &emb, None, Some(A7Dream { llm: &llm, reranker: None }), &a7_opts()).unwrap_err();
+    let e = dream_with(dir.path(), &store, &emb, None, Some(A7Dream { llm: &llm, reranker: None, prompts: None }), &a7_opts()).unwrap_err();
     assert!(e.to_string().contains("unexpectedly stopped"), "{e}");
     assert!(!dir.path().join(CUBE_FILE).exists(), "no cube.bin");
     let e = dream_with(dir.path(), &store, &emb, None, None, &a7_opts()).unwrap_err();
@@ -663,7 +664,7 @@ fn llmq_inserts_one_new_hit_of_the_follow_up_query_at_most() {
         asked.borrow_mut().push(q2.to_string());
         Ok(second(&store, &[("Alpha one", 2.0), ("Bravo", 1.0), ("Delta", 0.8)]))
     };
-    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &llm, retrieve: &retrieve }) };
+    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &llm, retrieve: &retrieve, prompts: None }) };
     let out = run_a7(&store, &rr, &qn, plain.clone(), 4, Arm::Llmq, Gate::A5, &a7, Q);
     let l = &out.info["llmq"];
     assert_eq!(l["decision"], "inserted", "{}", out.info);
@@ -681,7 +682,7 @@ fn llmq_inserts_one_new_hit_of_the_follow_up_query_at_most() {
         assert!(user.starts_with("Question: Which race words\n\nThe search found these passages:\n\n[1] A › one\nAlpha one budget words here.\n\n[2] A › two"), "{user}");
         Ok("NONE".into())
     })) as Box<dyn A7Llm>));
-    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &llm2, retrieve: &retrieve }) };
+    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &llm2, retrieve: &retrieve, prompts: None }) };
     let out = run_a7(&store, &rr, &qn, plain.clone(), 4, Arm::Llmq, Gate::A5, &a7, Q);
     assert_eq!((out.info["llmq"]["decision"].as_str(), out.info["llmq"]["q2"].as_str()), (Some("none"), Some("none")));
     assert_eq!(chunk_ids(&out.result), chunk_ids(&plain));
@@ -695,7 +696,7 @@ fn llmq_errors_none_and_gating_leave_the_plain_list() {
     let plain = four_hits(&store);
     let retrieve = |_: &str| Ok(second(&store, &[("Bravo", 1.0)]));
     let run = |llm: &dyn Fn() -> Result<Option<Box<dyn A7Llm>>, String>, plain: RetrievalResult, query: &str| {
-        let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm, retrieve: &retrieve }) };
+        let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm, retrieve: &retrieve, prompts: None }) };
         run_a7(&store, &rr, &qn, plain, 4, Arm::Llmq, Gate::A5, &a7, query)
     };
     // An LLM error: `llm_error`, the plain list.
@@ -726,13 +727,13 @@ fn llmq_errors_none_and_gating_leave_the_plain_list() {
         r.confidence = Confidence::None;
         Ok(r)
     };
-    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &ok, retrieve: &retrieve_none }) };
+    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &ok, retrieve: &retrieve_none, prompts: None }) };
     let out = run_a7(&store, &rr, &qn, plain.clone(), 4, Arm::Llmq, Gate::A5, &a7, Q);
     assert_eq!(out.info["llmq"]["decision"], "q2_none");
     assert_eq!(chunk_ids(&out.result), chunk_ids(&plain));
     // a5-tight: 0.3 passes the 0.0 floor, not −1.0 + 1.5 (at `a5` it is inserted).
     let retrieve_03 = |_: &str| Ok(second(&store, &[("Bravo", 0.3)]));
-    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &ok, retrieve: &retrieve_03 }) };
+    let a7 = A7Inputs { inferences: None, llmq: Some(Llmq { llm: &ok, retrieve: &retrieve_03, prompts: None }) };
     let out = run_a7(&store, &rr, &qn, plain.clone(), 4, Arm::Llmq, Gate::A5Tight, &a7, Q);
     assert_eq!(out.info["llmq"]["decision"], "below_margin");
     assert_eq!(chunk_ids(&out.result), chunk_ids(&plain));
@@ -748,7 +749,7 @@ fn both_runs_the_inference_step_first_and_llmq_only_when_no_memory_acted() {
     let mem = inference_memory(&store, &[("Alpha one", "Bravo", "Alpha one joins the Bravo marathon target.")], &qn);
     let never = || -> Result<Option<Box<dyn A7Llm>>, String> { panic!("LLMQ must not run after a memory acted") };
     let retrieve = |_: &str| Ok(second(&store, &[("Delta", 1.0)]));
-    let a7 = A7Inputs { inferences: Some(&mem), llmq: Some(Llmq { llm: &never, retrieve: &retrieve }) };
+    let a7 = A7Inputs { inferences: Some(&mem), llmq: Some(Llmq { llm: &never, retrieve: &retrieve, prompts: None }) };
     let out = run_a7(&store, &ScriptedRr(vec![("Bravo marathon target", 0.0)]), &qn, plain.clone(), 4, Arm::InferLlmq, Gate::A5, &a7, Q);
     assert_eq!((out.info["inference"]["decision"].as_str(), out.info["llmq"]["decision"].as_str()), (Some("inserted"), Some("skipped")));
     assert_eq!(out.result.hits.last().unwrap().chunk_id, id("Bravo"));
@@ -758,7 +759,7 @@ fn both_runs_the_inference_step_first_and_llmq_only_when_no_memory_acted() {
         made.set(made.get() + 1);
         Ok(Some(Box::new(llmq_reply("QUERY: Delta target")) as Box<dyn A7Llm>))
     };
-    let a7 = A7Inputs { inferences: Some(&mem), llmq: Some(Llmq { llm: &llm, retrieve: &retrieve }) };
+    let a7 = A7Inputs { inferences: Some(&mem), llmq: Some(Llmq { llm: &llm, retrieve: &retrieve, prompts: None }) };
     let out = run_a7(&store, &ScriptedRr(vec![("Bravo marathon target", -3.0)]), &qn, plain.clone(), 4, Arm::InferLlmq, Gate::A5, &a7, Q);
     assert_eq!((out.info["inference"]["decision"].as_str(), out.info["llmq"]["decision"].as_str()), (Some("below_floor"), Some("inserted")));
     assert_eq!(made.get(), 1);
@@ -814,3 +815,7 @@ fn the_ollama_client_sends_the_seed_and_temperature_and_records_bytes_tokens_dev
     let e = crate::answer::ollama_engine_concrete(&plain_cfg).unwrap();
     assert!(e.options_json().get("seed").is_none());
 }
+
+// Amendment A9 (src/cube/tests/a9.rs): a child module, so it uses these fakes and fixtures.
+#[path = "a9.rs"]
+mod a9;
