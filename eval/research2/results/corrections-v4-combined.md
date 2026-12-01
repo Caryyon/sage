@@ -37,6 +37,10 @@ It fails on both assertions with the stored title.
   at `1b41dea`. `sage 0.8.0-dev`, 230,978,640 bytes, sha256
   `d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840`, copied to
   `/tmp/sage-r5i-eval/bin/sage-cli`.
+  - The follow-up commits add one `#[allow]` attribute in `v3.rs` and docs. The binary built
+    after them is a different file (sha256 `9ffac788…`, 230,979,136 bytes). Its DEV2 and
+    research-dev default runs (`head-*.json`) equal the merge binary's: 0 of 198 and 0 of 182
+    lists differ, every hit field.
 - **Harnesses:** the worktree's own, unchanged: `eval/research2/run_eval2.py` (DEV2),
   `eval/research/run_research_eval.py` (research dev) and `eval/run_eval.py` (v0.7 dev).
   - All ran with `--no-model-cache`.
@@ -239,10 +243,12 @@ interaction could plausibly weaken, the size of the `win@5` gain, can't be measu
 
 `results/corrections-v4-combined/`:
 
-- the 10 runs (`dev2-*.json`, `rd-*.json`, `v7-*.json`);
+- the 10 runs (`dev2-*.json`, `rd-*.json`, `v7-*.json`), and the two runs of the final binary
+  (`head-*.json`);
 - the listings and dreams (`lists/`);
 - `accounting.txt` and `report.json`;
 - the scripts (`scripts/`);
-- the logs (`logs/`): the runs, the build, the tests (`tests.txt`) and the hermetic suite.
+- the logs (`logs/`): the runs (`runs.txt`, `all.txt`, `head.txt`), the build, the tests
+  (`tests.txt`) and the hermetic suite.
 
 Meta fields keep their `/tmp` paths.

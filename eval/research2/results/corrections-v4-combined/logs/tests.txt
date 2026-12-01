@@ -28,3 +28,12 @@ src/bin/sage_cube_oracle.rs:1769:26: warning: the loop variable `m` is only used
 src/bin/sage_cube_oracle.rs:1774:26: warning: the loop variable `m` is only used to index `v`
 src/bin/sage_cube_oracle.rs:1838:1: warning: this function has too many arguments (8/7)
 src/bin/sage_cube_oracle.rs:1886:26: warning: the loop variable `a` is used to index `num`
+
+# at fc4c7d9 (the follow-ups: an allow attribute in v3.rs, docs)
+## scripts/check-hermetic.sh
+passed 864 failed 0 ignored 18
+OK: tests passed; nothing written under HOME; /tmp/sage-r5i-hermetic-data2 unchanged
+## cargo test --no-fail-fast --features cube
+passed 907 failed 0 ignored 18
+## cargo clippy --all-targets --features cube, changed files other than the oracle
+(none)
