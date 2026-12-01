@@ -208,7 +208,8 @@ older one meet all of these conditions:
   - Two different named things of one kind: "the Willow Room" and "the Cedar Room".
 - **The newer sentence signals a change.** It carries a correction cue ("now", "changed to", "no
   longer", "moved", "gone up", "instead", "retired", "from 1 March", …), or names the old value as
-  replaced.
+  replaced. The cue can also be in its document's title or section heading ("Price list (from 1
+  March 2027)"). A note's date doesn't count: the detector never sees it.
 - **It isn't a plan, an addition, an exception or the past** ("may", "proposed", "as well", "this
   Saturday only", "in 2019", …).
 - **The two sentences mean nearly the same:** their cosine is at least 0.75.
@@ -260,8 +261,9 @@ A question about another fact in the same older passage gets the plain order and
 
 This is detector v4 (CORR8) of the Memory Cube research track. Its rules and every parameter were
 pre-registered before any code and frozen before the test
-([docs/research/memory-cube-design.md](docs/research/memory-cube-design.md) §22). Its results,
-counting the questions whose newer fact ranked above the stale one in the top 5:
+([docs/research/memory-cube-design.md](docs/research/memory-cube-design.md) §22). Its results as
+tested, before v0.8's two search fixes (below), counting the questions whose newer fact ranked
+above the stale one in the top 5:
 
 | split | corrections won (plain search → CORR8) | trap questions where a correction was wrongly applied | questions of other kinds lost |
 |---|---|---|---|
@@ -274,26 +276,55 @@ without corrections). v0.8's detector (CORR5) on the same split won one more cor
 but at a cost: it wrongly applied a correction on 4 trap questions, and pushed 4 still-true facts
 from the top spot.
 
-The notes are
-[eval/research2/results/corrections-v4-dev.md](eval/research2/results/corrections-v4-dev.md) and
-[eval/research2/results/corrections-v4-sealed.md](eval/research2/results/corrections-v4-sealed.md).
-
 That is a pre-registered decision rule passed on 16 correction questions, not a statistical
 proof: 4–0 has a McNemar p of 0.125. Those test splits were written to contain corrections and
 traps, and the detector's rules were written after reading the development split's failures.
 Ordinary notes may produce false supersessions more easily, as below.
 
+**With v0.8's two search fixes.** The product combines CORR8 with two fixes made after its sealed
+test:
+
+- of two near-duplicate passages from different files, search returns the newer edition's;
+- a note's date is not embedded or indexed.
+
+That combination was checked on the development splits only, because the sealed split is spent:
+
+| split | corrections won (plain search with the fixes → corrections on) | traps wrongly superseded | still-true facts at the top | questions lost |
+|---|---|---|---|---|
+| development split | 7 → 10 of 16 | 0 of 16 | 11 of 12 (as without) | 0 |
+| research development split | 5 → 9 of 10 | – | – | 0 |
+| v0.7 development split | no supersession; every list as without corrections | – | – | 0 |
+
+- **The same corrections are won as without the fixes.** The newer-edition fix wins two more for
+  plain search and corrections alike, so 5 → 8 becomes 7 → 10.
+- **Two records changed,** both because a note's date is no longer in what the detector reads:
+  - the wrong birthday supersession below is gone;
+  - one right supersession is no longer found. Its cosine fell below 0.75 without the date. It
+    changed no question: plain search already ranks that note first.
+
+The sealed result is CORR8's alone: the combination wasn't, and can't be, tested there.
+
+The notes are
+[eval/research2/results/corrections-v4-dev.md](eval/research2/results/corrections-v4-dev.md),
+[eval/research2/results/corrections-v4-sealed.md](eval/research2/results/corrections-v4-sealed.md)
+and, for the combination with the fixes,
+[eval/research2/results/corrections-v4-combined.md](eval/research2/results/corrections-v4-combined.md).
+
 #### Known failure modes
 
-- **Wrong supersessions are still possible.** On the research development split, CORR8 recorded
-  "Mum's birthday is on 23 March." as updating "Aunt Hester's birthday is on 9 March.". Three
-  things let it through:
+- **Wrong supersessions are still possible.** On the research development split, CORR8 as
+  sealed-tested recorded "Mum's birthday is on 23 March." as updating "Aunt Hester's birthday is
+  on 9 March.". Three things let it through:
   - both are dates next to "birthday";
   - "Mum" isn't recognised as a name;
-  - a remembered note is titled "Note from <date>", and "from <date>" counts as a correction cue.
+  - the note's title then held its date, "Note from <date>", and "from <date>" counts as a
+    correction cue.
 
-  It changed nothing there, because the question asked *whose* birthday is in March. A question
-  asking *when* Aunt Hester's birthday is would get the newer note first and a mark on hers.
+  It changed nothing there, because the question asked *whose* birthday is in March. Since the
+  note fix, the detector doesn't see a note's date, and that record is gone. The first two
+  weaknesses remain: the same two notes with a cue in the sentence ("Mum's birthday is now on 23
+  March") could still be recorded. A question asking *when* Aunt Hester's birthday is would then
+  get the newer note first, with a mark on hers.
 - **A supersession marks a whole passage.** If a question asks about the changed statement, the
   mark shows on the older passage even when that passage also holds other facts that are still
   right.
@@ -303,7 +334,11 @@ Ordinary notes may produce false supersessions more easily, as below.
   - an unqualified correction of a qualified statement ("The API now listens on 9443" doesn't
     update "The staging API listens on 8443": precision comes first);
   - a correction learned in the same `learn` command as what it corrects (one `learn` has no
-    internal order). Learn the correction afterwards, or `remember` it.
+    internal order). Learn the correction afterwards, or `remember` it;
+  - a remembered note without a cue of its own: its date is not a cue;
+  - a pair just under the 0.75 cosine. Small changes of wording move it: taking the date out of
+    note passages moved one right supersession from 0.772 to below the threshold, and another from
+    0.776 to 0.757.
 
   Possible conflicts without a cue are reported by `sage dream`, never used.
 
@@ -342,17 +377,17 @@ the dream prints (research development split):
 
 ```console
 $ sage dream
-Dream 1: 0.4 s over 178 passages from 63 sources (178 new since the last dream).
+Dream 1: 0.6 s over 178 passages from 63 sources (178 new since the last dream).
 Concept index: up to date (387 concepts; every passage checked for corrections).
-Corrections: 7 newer passages each update an older one; search ranks each above the passage it updates and marks the older one.
-  - feldspar-price-revision (learned 2026-11-30) updates Feldspar: river-level radar: “The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a t…” (was “The list price is £1,450 per unit, including the mounting bracket and a two-yea…”)
-  - Note from 2026-11-30 (learned 2026-11-30) updates Supplier contracts 2026: summary: “Pemberton Cells' lead time on lithium cells is now 11 weeks.” (was “Standard lead time: 7 weeks.”)
-  - Note from 2026-11-30 (learned 2026-11-30) updates Note from 2026-11-30: “Mum's birthday is on 23 March.” (was “Aunt Hester's birthday is on 9 March.”)
+Corrections: 6 newer passages each update an older one; search ranks each above the passage it updates and marks the older one.
+  - feldspar-price-revision (learned 2026-12-01) updates Feldspar: river-level radar: “The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a t…” (was “The list price is £1,450 per unit, including the mounting bracket and a two-yea…”)
+  - Malachite 2.4: release notes (learned 2026-12-01) updates Malachite dashboard: README: “- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.” (was “The dashboard refreshes every 15 minutes.”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Household notes: “Council letter: our bin collection day has changed to Thursday.” (was “Bin collection is on Tuesday.”)
   …
 ```
 
-The third line is the wrong supersession described above. The digest quotes both sentences so
-you can see that.
+The digest quotes both sentences of each supersession, so you can check every one. A note is shown
+with the day it was remembered, though the detector doesn't read that date.
 
 `--json` prints one JSON object with the same digest and every record: both passages, their
 sentences, the value type, the cue and the cosine. `corrections.enabled` says whether search uses
@@ -373,9 +408,9 @@ product, because it didn't pass its evaluation.
 ### Corrections performance
 
 Detector v4 finds its candidates among the embeddings already stored, and embeds only the
-sentences it compares, so the check costs little. Measured on the research build's machine (Intel
-i7-13700KF, 24 threads, shared with other jobs: 1-minute load 28 to 56 during these runs),
-release builds with the bundled models:
+sentences it compares, so the check costs little. Measured on the research build's machine, before
+the two search fixes (Intel i7-13700KF, 24 threads, shared with other jobs: 1-minute load 28 to 56
+during these runs), release builds with the bundled models:
 
 | | v0.7 | v0.8, corrections on (detector v4) |
 |---|---:|---:|
