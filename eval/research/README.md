@@ -236,6 +236,23 @@ ask) merged with `--variant-map FILE.json`, whose entries may set flags for `lea
 `remember`, `search`, `ask` and `dream`. `--learn-arg`, `--search-arg`, `--ask-arg` and
 `--dream-arg` add flags without a map.
 
+**Since v0.8 corrections are a product feature, on by default** (`[memory] corrections`, the
+frozen CORR5). A plain run of a v0.8 binary is therefore CORR5, not A0. Research arms that need
+v0.7's plain path (A0, and every `--cube` arm, whose plain learn would otherwise also maintain
+the product's `cube.index.bin`) run with `--config eval/research/corrections-off.toml`. The
+frozen-behaviour check of the product compares its lists with the frozen ones:
+
+```bash
+python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin $SAGE --out on.json
+python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin $SAGE \
+    --config eval/research/corrections-off.toml --out off.json
+python3 eval/research/frozen_corrections_check.py --ref eval/research/results/cube-A5-rd-CORR5-pin.json --new on.json
+python3 eval/research/frozen_corrections_check.py --ref eval/research/results/cube-A5-rd-A0-pin.json --new off.json
+```
+
+(and the same with `eval/run_eval.py --split-dir eval/dev` against `cube-A5-v7-CORR5.json` and
+`cube-A5-v7-A0.json`; the result files are git-ignored, kept where the A5 runs wrote them).
+
 ### Metrics
 
 Retrieval metrics are scored on the top K hits of `search -n K`; a hit "contains" a span

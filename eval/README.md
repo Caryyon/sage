@@ -176,6 +176,10 @@ v0.7 (the contract for this work):
 - `sage search <q> --json --limit k` returns
   `{"query", "confidence": "high|medium|low|none", "hits": [{"rank", "source", "title", "heading_path", "text", "score", "relevance"}], "elapsed_ms"}`.
   `text` must contain the passage itself. The harness matches evidence against `text` only.
+  Since v0.8 every hit also has `chunk_id`, and with `[memory] corrections` on (the default) a
+  hit that a newer passage corrects has `superseded_by` (`chunk_id`, `source`, `title`,
+  `learned_at`, `rank`, `statement`, `updates`). The harness records both. Plain v0.7 output is
+  `--config` with `[memory]\ncorrections = false`.
 - `sage ask <q> --json` returns
   `{"question", "answer", "mode": "generated|extractive|abstained", "citations": [{"n", "source", "title"}], "retrieval": {...search json...}, "engine"}`.
 
