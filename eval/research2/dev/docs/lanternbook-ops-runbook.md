@@ -1,6 +1,6 @@
 # Lanternbook operations runbook
 
-Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see.
+Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see.
 
 ## Admin dashboard
 

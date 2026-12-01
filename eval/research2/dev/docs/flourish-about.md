@@ -4,7 +4,7 @@ Agnieszka Wolanska opened Flourish in 2019 in what used to be a chandler's shop,
 
 ## Opening hours
 
-We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf.
+On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf.
 
 ## Our flour
 
