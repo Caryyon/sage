@@ -6,8 +6,9 @@
 those files and cites them, and when they don't contain the answer it says so instead of
 guessing. It runs on your machine and needs no LLM, no account and no API key.
 
-> **Status:** v0.7 is in development (`0.7.0-dev`). The latest published release is v0.6,
-> which worked differently; see [Upgrading from v0.6](#upgrading-from-v06).
+> **Status:** v0.8 is in development (`0.8.0-dev`): v0.7 plus [corrections](#corrections).
+> The latest published release is v0.6, which worked differently; see
+> [Upgrading from v0.6](#upgrading-from-v06).
 
 ## What SAGE is
 
@@ -21,6 +22,9 @@ guessing. It runs on your machine and needs no LLM, no account and no API key.
   retrieved passages only. Either way you see numbered sources.
 - **It says when it doesn't know.** If nothing it has learned is relevant, you get
   "I haven't learned anything about that yet.", and no LLM is asked to make something up.
+- **It notices corrections.** When something you teach it later says a value changed ("the
+  console is now on port 7643"), search puts the newer passage first and marks the older one
+  as updated. Nothing is deleted or hidden. See [Corrections](#corrections).
 - **It works with whatever AI you have, or none.** No LLM at all; your own LLM (Ollama, LM
   Studio, llama.cpp, vLLM, a hosted API); or as the memory of another AI tool through
   `sage mcp`.
@@ -83,16 +87,18 @@ download once); to build that yourself, see [Builds](#builds).
 | `sage sources` | List everything SAGE has learned. |
 | `sage forget <source>` | Forget a file, a folder, a title or a note. |
 | `sage reindex [--embedder ID]` | Re-embed everything with another embedder, for example to move a v0.6 store to the default one. |
-| `sage status` | Data directory, knowledge store, embedder, reranker and answer engine. Never downloads anything. `--json`. |
+| `sage status` | Data directory, knowledge store, embedder, reranker, answer engine and corrections. Never downloads anything. `--json`. |
+| `sage dream` | Offline consolidation: checks everything learned for corrections and reports what it found. Never changes what was learned. `--json`. See [`sage dream`](#sage-dream). |
 | `sage chat` | Chat in the terminal (also plain `sage`): every question is answered like `ask`, with citations or "I don't know". See [docs/chat.md](docs/chat.md). |
 | `sage mcp` | Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) over stdio. See [docs/mcp.md](docs/mcp.md). |
 | `sage specialist list\|hire\|ask\|info\|fire` | Ready-made knowledge packs of curated facts about one field (accounting, software-engineer, ...), built on your machine and answered like `ask`. See [docs/specialists.md](docs/specialists.md). |
 | `sage config [--path]` | Show the config file (or where it is). |
 | `sage version` | Version and the build features of this binary. |
 
-Commands kept from v0.6 (`node`, `export`, `import`, `dream`, `insights`, `feedback`,
-`prune`, `api`) work on the v0.6 NCA grid (`brain.bin`), not on the knowledge store above.
-They are experimental. `sage update` replaces the running `sage` binary with the latest
+Commands kept from v0.6 (`node`, `export`, `import`, `insights`, `feedback`, `prune`, `api`)
+work on the v0.6 NCA grid (`brain.bin`), not on the knowledge store above. They are
+experimental. The v0.6 grid dream is research code now: `sage dream --grid` in a build with
+`--features research`. `sage update` replaces the running `sage` binary with the latest
 release (it needs permission to write where that binary is).
 
 ## Answers: three ways to use an LLM (or not)
@@ -136,6 +142,167 @@ requires a model of its own.
    only with `[mcp] allow_forget = true`) and does the reasoning itself. SAGE runs no LLM
    there. See [docs/mcp.md](docs/mcp.md).
 
+## Corrections
+
+Information changes: a meeting moves, a port is reassigned, a price is revised. When you teach
+SAGE something that corrects what it learned earlier, it keeps both and tells you which is
+newer.
+
+```console
+$ sage learn docs/obsidian-gateway-spec.md
+$ sage learn later/obsidian-console-port.txt     # later: a change notice
+$ sage search "Which port is the Obsidian admin console on?" -n 2
+ 1. obsidian-console-port    [relevance: medium, score 0.8299]
+    later/obsidian-console-port.txt
+    … CN-41: gateway management access Issued 25 November 2026 by the gateway team. From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances some schools and water …
+    ↑ newer: updates [2] and is ranked above it
+
+ 2. Obsidian gateway: technical specification › Management    [relevance: medium, score 0.8731]
+    docs/obsidian-gateway-spec.md
+    The admin console listens on port 7443 and is reachable only from the management VPN. Telemetry goes out over MQTT on port 8883. SSH is disabled in production images; support staff use the console's diagnostics page instead.
+    ↳ newer information in [1] obsidian-console-port, learned 2026-11-30, updates this: “From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances…”
+```
+
+(Without corrections the older passage came first: the plain search ranks it higher, 0.8731
+against 0.8299. Scores stay the plain ones; only the order changes.)
+
+**What it does.** Each time you `learn` or `remember` something, SAGE checks the new passages
+against everything it learned earlier, offline and without an LLM. It records a *supersession*
+when a newer sentence and an older one state different values of the same kind (a port, a
+date, a time, a price, a duration, a weekday, a number, a name, …) about the same thing (they
+share a subject term and mean nearly the same, cosine ≥ 0.75), and the newer sentence carries a
+correction cue ("now", "changed to", "no longer", "moved to", "revised", "rescheduled",
+"instead of", …). Then, whenever both passages are among a search's results, the newer one is
+ranked directly above the older one, and the older one is marked:
+
+- `sage search` and `sage ask` print "↳ newer information in [n] … updates this: “…”" under
+  the older passage, quoting the newer sentence, when the newer passage is among the results
+  too (and "↑ newer: updates [n]" on the newer one);
+- `--json` hits carry `superseded_by` (`chunk_id`, `source`, `title`, `learned_at`, the newer
+  hit's `rank` when it is returned, the newer sentence `statement` and the older sentence
+  `updates`), and every hit now has its `chunk_id`;
+- when an LLM writes the answer, the prompt says which numbered source is newer and that it
+  updates the older one ("Source [1] (learned 2026-11-30) is newer than source [2] and updates
+  it; where they disagree, use [1].");
+- `sage chat` and the MCP tools (`search`, `recall`) carry the same marks, and MCP's guidance
+  tells the client to prefer the newer passage.
+
+**What it doesn't do.** It never deletes, hides or rewrites a memory, never inserts a passage
+into the results, and never changes which passages a search returns or how confident it is:
+only the order inside the results changes, and only when both passages are returned. It only
+compares values of the kinds above: a change from something that isn't a value ("in the
+canteen" → "in the back room of the Railway Arms") isn't recognised. A correction needs a cue: two passages that just
+disagree (a guest and a workshop wifi password) are never treated as one replacing the other.
+
+**Evidence, and its limits.** This is the "corrections win" mechanism of the Memory Cube
+research track (CORR5, detector v2), frozen and moved into the product unchanged. On the
+research development split, the newer fact ranked above the stale one in the top 5 for 9 of 10
+correction questions (5 of 10 without it). It was then run once, with its parameters frozen
+beforehand, on a sealed test split nothing had been tuned on: 9 of 10 instead of 6 of 10 (3
+gained, 0 lost), and not one question of any other kind lost on either sealed split
+([eval/research/results/cube-A5-sealed.md](eval/research/results/cube-A5-sealed.md)). That is
+a pre-registered decision rule, not a statistical proof: 3–0 has a McNemar p of 0.25. The
+caveats, measured there:
+
+- A supersession marks a whole passage although only one statement in it changed. On the
+  sealed split, 4 of 11 supersessions were wrong (cosine 0.756–0.789, just over the 0.75
+  threshold): they marked still-true passages of the same old document, in 15 of 91
+  questions' results. None of them changed an outcome; the note quotes the newer sentence so
+  you can judge. Learning 20 novels as distractors added one more, between two of them (the
+  "now" of "Up to now I never quite knew…" in *Dracula* taken as a cue against a line of *The
+  Picture of Dorian Gray*); it shows only when both passages are returned.
+- Because the newer passage moves above the older one, a question about a fact that did *not*
+  change, in a passage that also holds one that did, can lose its top spot (one direct
+  question on the sealed split, d03 on dev).
+- Learning does more work: SAGE checks each new passage against the older ones. On research
+  dev that is about 1.3× v0.7's learning time; a bulk import of 20 long books takes 2×. See
+  [performance](#corrections-performance) below.
+- A newer passage only counts as newer if it was learned in a later second (learning times have
+  a resolution of one second), so a correction learned within the same second as what it
+  corrects isn't found. Possible conflicts without a cue are recorded but never used.
+
+**Settings and files.** On by default; turn it off with
+
+```toml
+[memory]
+corrections = false    # search is then v0.7's plain retrieval, and nothing below is written
+```
+
+The check's results live next to the store: `cube.index.bin` (the concept index and the
+supersessions found while learning) and `cube.bin` (those `sage dream` found). Both are derived
+from `knowledge.bin`: deleting them loses nothing that `sage dream` can't rebuild. `sage status`
+says whether corrections are active and how many supersessions are recorded. A store learned
+before v0.8 gets its index on the next `learn` (stores of up to 2,000 passages are checked
+whole then) or on `sage dream` (any size). Search, ask, chat and MCP never build it.
+
+### `sage dream`
+
+`sage dream` is SAGE's offline consolidation. It rebuilds the concept index and checks the saved
+one against it, brings it up to date if the store was learned before SAGE kept one (checking
+every passage not yet checked), then compares every pair of passages from different sources
+that name the same thing (a name, an identifier) and mean nearly the same, to find corrections
+that learning one document at a time can miss. It prints what it found:
+
+```console
+$ sage dream
+Dream 1: 0.5 s over 178 passages from 63 sources (178 new since the last dream).
+Concept index: up to date (387 concepts; every passage checked for corrections).
+Corrections: 8 newer passages each update an older one; search ranks each above the passage it updates and marks the older one.
+  - feldspar-price-revision (learned 2026-11-30) updates Feldspar: river-level radar: “The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a t…” (was “The list price is £1,450 per unit, including the mounting bracket and a two-yea…”)
+  - Note from 2026-11-30 (learned 2026-11-30) updates Household notes: “Council letter: our bin collection day has changed to Thursday.” (was “Bin collection is on Tuesday.”)
+  - obsidian-console-port (learned 2026-11-30) updates Obsidian gateway: technical specification: “CHANGE NOTICE CN-41: gateway management access Issued 25 November 2026 by the gateway team.” (was “- 4.x: certificate renewal rewrite, LTE fallback improvements, lower idle draw.”)
+  …
+9 possible conflicts without a correction cue ("now", "changed to", …) are not used: two values that may both be true.
+```
+
+(The third line is one of the wrong supersessions described above: a change notice about the
+console port, matched to an unrelated line of the old specification. The digest quotes both
+sentences so you can see that.)
+
+`--json` prints one JSON object with the same digest and every record (both passages, their
+sentences, the value type, the cue, the cosine). A dream is offline (no network, no LLM),
+deterministic (the same store gives the same records, byte for byte) and idempotent (dreaming
+again with nothing new finds the same). It never changes or deletes what you learned
+(`knowledge.bin` is not written); it writes `cube.index.bin` (only when it was missing or
+behind), `cube.bin` and `cube.dreams.jsonl`. The research build's dream also links sentences
+across documents ("bridges"); that is not in the product, because it didn't pass its
+evaluation.
+
+### Corrections performance
+
+Search costs nothing measurable: the records are read from a small file and applied to at most
+the returned hits. Learning does more work, because each new passage is compared with older
+ones: SAGE retrieves the passages most like it (one more embedding of its text, as a query)
+and embeds the sentences it compares (V2(d)). Measured on the research build's machine (Intel
+i7-13700KF, 24 threads, shared with other jobs: 1-minute load 8 to 37 during these runs),
+release builds with the bundled models:
+
+| | v0.7 | v0.8, corrections on |
+|---|---:|---:|
+| Research dev: 25 documents, then 38 notes and files one at a time | 15.6–18.0 s | 19.5–21.4 s (about 1.3×) |
+| The same plus 20 Project Gutenberg books (17,277 passages) in one `learn` | 546 s | 1,080 s (2.0×) |
+| One small note learned into that 17,456-passage store | 0.63–0.69 s | 1.06–1.16 s |
+| One small document into an 85,000-passage synthetic store (library test) | 0.9–1.7 s (save) | + 1.4–1.9 s |
+
+For comparison, the research build's corrections took 65 s on research dev (4×), and on the 20
+books it had not finished checking them after 17 minutes. The product finds the same records
+(checked on both dev splits, field for field) with less work: the research check also ran the cross-encoder over 10 candidates per
+new passage, although with 10 results the reranker only reorders them; the product skips it,
+checks several passages at once, and reuses per-sentence work. Embedding runs now also go
+several at a time when learning (bit-identical vectors), which makes plain learning faster too.
+
+Bulk learning of long books is where the cost shows: learning the 20 books took 419 s, and
+checking them 610 s, of which 382 s went to retrieving each new passage's most similar ones
+(16,802 retrievals: the query embedding is about 90% of each) and most of the rest to embedding
+49,280 sentences. That work is what the frozen mechanism does; cutting it further would change
+which supersessions are found, which the sealed test didn't measure. A learn into a large
+store also rebuilds the concept index (0.3 s at 17,000 passages, about 1.1 s at 85,000). A
+`sage dream` of the 17,455-passage store took 24 s.
+`sage learn --json` reports where the time went (`corrections.timings_ms`). To defer the cost of
+a large import, learn it with `[memory] corrections = false`: its passages stay unchecked
+(`sage status` counts them) until `sage dream` checks them, which does the same work later
+(comparing them with the store as it is then).
+
 ## Supported files
 
 | Format | Extensions | Notes |
@@ -156,6 +323,8 @@ Everything is in one directory: `$SAGE_HOME` if set, else `~/.sage`.
 |---|---|
 | `knowledge.bin` | The knowledge store: every passage, its source and heading, its vector. |
 | `knowledge.access.jsonl` | Which passages answers cited; folded into the store on the next write. |
+| `cube.index.bin` | Corrections: the concept index and the supersessions found while learning. Derived from `knowledge.bin`; `sage dream` rebuilds it. |
+| `cube.bin`, `cube.dreams.jsonl` | Corrections `sage dream` found, and the last 100 dream digests. Derived; safe to delete. |
 | `config.toml` | Settings, including `[llm]`. |
 | `models/` | Models downloaded by source builds (the embedder; nothing else unless you opt in). |
 | `specialists/` | Knowledge packs of the specialists you hired (`sage specialist hire`). |
@@ -275,7 +444,8 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 | Default | `cargo build --release` | The product. The embedder downloads on first use; search ranks without the reranker. |
 | Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder and the reranker built into the binary (about 174 MB more): learns, searches and reranks offline from the first run (a v0.6 `--fastembed` store needs `sage reindex` first, which also works offline). This is what release archives contain. |
 | Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. Only the v0.6 `sage node` chat uses it. |
-| Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`). |
+| Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`), and `sage dream --grid`, the v0.6 NCA-grid dream. |
+| Memory Cube research | `cargo build --release --features cube,bundled-models` | Adds the Memory Cube research parts (bridges, the research dream, the `--cube*` flags) used by `eval/research/`. |
 
 `sage version` lists the features a binary was built with. Release archives are built for
 Linux x86_64 and macOS (Intel and Apple Silicon); other platforms build from source.
@@ -291,7 +461,14 @@ exact knowledge store, where position means meaning, so related memories sit nex
 other. Its goals are connecting ideas across documents, summarising what SAGE knows about a
 topic, and staying accurate as the store grows. It joins the product only if it measurably
 beats plain retrieval on new evaluation categories without making the existing ones worse.
-The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md).
+The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md) and
+[docs/research/memory-cube-design.md](docs/research/memory-cube-design.md).
+
+So far one part has: [corrections](#corrections) passed the research dev split and, once, a
+sealed test split, and are in the product since v0.8, frozen. Linking ideas across documents
+("bridges") did not pass its evaluation and stays in the research build
+(`cargo build --features cube`), as do the map and the research dream. Research runs of a v0.8
+binary use `--config eval/research/corrections-off.toml` for v0.7's plain arm.
 
 ## Contributing
 

@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.8.0-dev] - unreleased
+
+Corrections win: when SAGE learns something that corrects what it learned earlier, search ranks
+the newer passage above the older one and marks the older one as updated, without hiding or
+deleting it. This is the Memory Cube research track's CORR5 mechanism (corrections detector v2),
+moved into the product with its parameters frozen after it passed the research dev split and,
+once, the sealed test split (correction win@5 6/10 → 9/10, no question of any kind lost):
+`eval/research/results/cube-A5.md`, `cube-A5-sealed.md`. See the README, "Corrections".
+
+### Added
+- Corrections, on by default (`[memory] corrections = true`). `learn`, `remember` and `forget`
+  keep a concept index and the supersession records (`cube.index.bin`) up to date; `search`
+  (and with it `ask`, `chat`, MCP `search` and `recall`) moves a newer passage directly above
+  an older one it corrects when both are returned and marks the older one. Nothing is inserted,
+  deleted or hidden, and a search's set of passages and confidence never change.
+- `superseded_by` on search hits (`--json`, MCP): the newer passage's `chunk_id`, `source`,
+  `title`, `learned_at`, its `rank` when returned, its sentence (`statement`) and the older
+  sentence it updates (`updates`). Every hit now also carries its `chunk_id`.
+- Human output: "↳ newer information in [n] … updates this: “…”" under a superseded passage in
+  `search`, under a cited source in `ask` and `chat`, when the newer passage was retrieved too;
+  "↑ newer: updates [n]" on the newer one; a Corrections line in `status`.
+- LLM answers: when the sources include a superseded pair, the grounded prompt says which
+  numbered source is newer and that it updates the other (one line per pair; the prompt is
+  unchanged otherwise).
+- `sage dream`: offline consolidation of the knowledge store. Rebuilds and checks the concept
+  index (bringing a store from before v0.8 up to date), runs the store-wide supersession pass,
+  and reports what it found (`--json`: one object with every record). Offline, deterministic,
+  idempotent; never writes `knowledge.bin`.
+- `eval/research/frozen_corrections_check.py`: compares a product run's search lists with the
+  frozen research runs, hit by hit.
+
+### Changed
+- The v0.6 NCA-grid dream moved behind `--features research` (`sage dream --grid`).
+- The concept index, detectors and supersession records moved from the research-only `cube`
+  feature to `src/corrections`; bridges, the bridge gate, the research dream and the `--cube*`
+  flags stay research-only. Research arms now run with `[memory] corrections = false` so their
+  plain arm is v0.7's.
+- The online correction check's plain candidate route runs without the reranker (the same
+  candidates: the reranker only reorders the 10 it is given) and is skipped when no older
+  source exists; retrievals and sentence-embedding batches run several at a time; V2's pair test
+  reuses per-sentence work. Embedding runs go several at a time everywhere (bit-identical
+  vectors). Learning research dev takes about 1.3× v0.7's time with corrections (the research
+  build: 4×); a bulk import of 20 Gutenberg books 2.0× (the check embeds each new passage once
+  more as a query, and the sentences it compares); one small note into a 17,456-passage store
+  +0.4 s. See the README, "Corrections performance".
+
+### Frozen behaviour
+- With corrections on, the release build's search lists equal the frozen CORR5 lists on
+  research dev (182 of 182) and v0.7 dev (77 of 77), and its confirmed supersessions equal A5's
+  field for field (8 on research dev, 0 on v0.7 dev; `params_hash` `f19d411e95325ef6`). The
+  `Suspect` records (never used) vary with learning speed, as they did between A5's own runs:
+  a source is "older" only if it was learned in an earlier second. With
+  `[memory] corrections = false` the lists equal v0.7's (A0).
+
 ## [0.7.0-dev] - unreleased
 
 SAGE becomes a private learning memory: learn your files, ask with citations, and get an
