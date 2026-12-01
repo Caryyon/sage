@@ -130,12 +130,14 @@ def do_search(sage, query, k, env, cwd, timeout, extra):
     r = run([sage, "search", query, "--json", "-n", str(k)] + extra, env, cwd, timeout)
     data = parse_json_output(r["stdout"])
     res = {"rc": r["rc"], "seconds": r["seconds"], "timeout": r["timeout"], "ok": False, "hits": [],
-           "confidence": None, "elapsed_ms": None, "stderr_tail": tail(r["stderr"], 300)}
+           "confidence": None, "elapsed_ms": None, "cube": None, "stderr_tail": tail(r["stderr"], 300)}
     if r["rc"] != 0 or not isinstance(data, dict):
         return res
     res["ok"] = True
     res["confidence"] = data.get("confidence")
     res["elapsed_ms"] = data.get("elapsed_ms")
+    # A research build's `--cube` output carries a `cube` object (as eval/research keeps it).
+    res["cube"] = data.get("cube")
     hits = []
     for h in data.get("hits") or []:
         hits.append({"cli_rank": h.get("rank"), "source": h.get("source"), "text": h.get("text") or "",
@@ -811,6 +813,8 @@ def main():
                     if rec["answerable"] and s["ok"]:
                         rr.update(score_retrieval(q, s["hits"], k))
                     rr["hits"] = [hit_record(h, quiet) for h in s["hits"][:k]]
+                    if s.get("cube") is not None and not quiet:
+                        rr["cube"] = s["cube"]
                     rec["retrieval"][str(k)] = rr
                 if args.answers:
                     extra = (["-k", str(args.ask_k)] if args.ask_k else []) + \
@@ -830,6 +834,9 @@ def main():
                         ar["answer"] = a["answer"]
                         if not a["ok"]:
                             ar["stderr"] = a["stderr_tail"]
+                        if a.get("retrieval_cube") is not None:
+                            ar["cube"] = a["retrieval_cube"]
+                            ar["retrieval_chunk_ids"] = [h.get("chunk_id") for h in a.get("retrieval_hits") or []]
                     rec["answer"] = ar
                 records.append(rec)
                 if args.verbose and not quiet:

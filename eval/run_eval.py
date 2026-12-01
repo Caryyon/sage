@@ -279,6 +279,8 @@ def do_ask(sage, query, k, env, cwd, timeout, extra):
     retr = data.get("retrieval") or {}
     res["retrieval_hits"] = retr.get("hits") or []
     res["retrieval_confidence"] = retr.get("confidence")
+    # A research build's `ask --cube`: the cube object of the answer's own retrieval (A7 §A7.4-5).
+    res["retrieval_cube"] = retr.get("cube")
     return res
 
 
