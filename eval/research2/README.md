@@ -238,7 +238,9 @@ On **dev only**, with the v0.8 release binary built from `769bb56` with `--featu
 2. **CORR5**: `[memory] corrections = true`, `--reference` A0.
 3. **A0 with answers**: A0 plus `[llm] provider = "ollama"`, `model = "qwen2.5:7b"`, the device recorded.
 
-They describe v0.8; nothing is decided on them. Results: `results/baseline-v0.8.md`.
+They describe v0.8; nothing is decided on them. Results: `results/baseline-v0.8.md` (re-run after
+the audit; the first runs are at c1e6e52). A repeat of arm 3 was added during the audit, after
+answers were seen to change between runs; it was not pre-registered and measures noise only.
 
 ## Known limitations
 

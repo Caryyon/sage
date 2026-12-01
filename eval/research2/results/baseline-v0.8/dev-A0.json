@@ -38,28 +38,28 @@
    "resamples": 2000,
    "seed": 20261201
   },
-  "started": "2026-12-01T05:24:12-0600",
-  "sandbox": "/tmp/sage-r4e-eval2-472nlo9d",
+  "started": "2026-12-01T06:18:23-0600",
+  "sandbox": "/tmp/sage-r4a-eval2-5u6_looc",
   "n_questions": 99,
   "n_timeline_steps": 40,
-  "finished": "2026-12-01T05:27:53-0600"
+  "finished": "2026-12-01T06:22:03-0600"
  },
  "learn": {
   "corpus": {
    "files": 33,
    "rc": 0,
-   "seconds": 1.413,
+   "seconds": 1.447,
    "timeout": false,
    "stderr_tail": "",
-   "stdout_tail": " Library: visitor guide): 5 chunks\n  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/docs/wrenfield-market-guide-2026.md (Wrenfield markets: guide for stallholders (2026)): 4 chunks\n  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/docs/wrenfield-ride-2027.md (The Wrenfield Ride 2027: rider information): 4 chunks\nLearned with fastembed:bge-small-en-v1.5: 33 added. Knowledge: 33 sources, 101 chunks.\n"
+   "stdout_tail": " Library: visitor guide): 5 chunks\n  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/docs/wrenfield-market-guide-2026.md (Wrenfield markets: guide for stallholders (2026)): 4 chunks\n  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/docs/wrenfield-ride-2027.md (The Wrenfield Ride 2027: rider information): 4 chunks\nLearned with fastembed:bge-small-en-v1.5: 33 added. Knowledge: 33 sources, 101 chunks.\n"
   },
   "timeline": [
    {
     "id": "t01",
     "action": "remember",
-    "started": 1796124256.165,
+    "started": 1796127506.475,
     "rc": 0,
-    "seconds": 0.369,
+    "seconds": 0.35,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:d14ef590703a (Note from 2026-12-01).\n"
@@ -67,9 +67,9 @@
    {
     "id": "t02",
     "action": "remember",
-    "started": 1796124258.534,
+    "started": 1796127508.825,
     "rc": 0,
-    "seconds": 0.355,
+    "seconds": 0.354,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:812361e6d763 (Note from 2026-12-01).\n"
@@ -77,19 +77,19 @@
    {
     "id": "t03",
     "action": "learn",
-    "started": 1796124260.889,
+    "started": 1796127511.179,
     "rc": 0,
-    "seconds": 0.388,
+    "seconds": 0.365,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/backup-window-change.md (Change notice: nightly backup window): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 36 sources, 104 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/backup-window-change.md (Change notice: nightly backup window): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 36 sources, 104 chunks.\n"
    },
    {
     "id": "t04",
     "action": "remember",
-    "started": 1796124263.277,
+    "started": 1796127513.544,
     "rc": 0,
-    "seconds": 0.341,
+    "seconds": 0.371,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:2f6df397bffb (Note from 2026-12-01).\n"
@@ -97,9 +97,9 @@
    {
     "id": "t05",
     "action": "remember",
-    "started": 1796124265.618,
+    "started": 1796127515.915,
     "rc": 0,
-    "seconds": 0.357,
+    "seconds": 0.392,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:6400732ec230 (Note from 2026-12-01).\n"
@@ -107,19 +107,19 @@
    {
     "id": "t06",
     "action": "learn",
-    "started": 1796124267.976,
+    "started": 1796127518.307,
     "rc": 0,
     "seconds": 0.367,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/health-centre-cancellations.md (Wrenfield Health Centre: a change to cancellations): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 39 sources, 107 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/health-centre-cancellations.md (Wrenfield Health Centre: a change to cancellations): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 39 sources, 107 chunks.\n"
    },
    {
     "id": "t07",
     "action": "remember",
-    "started": 1796124270.343,
+    "started": 1796127520.674,
     "rc": 0,
-    "seconds": 0.352,
+    "seconds": 0.375,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:0f659c63ccfb (Note from 2026-12-01).\n"
@@ -127,9 +127,9 @@
    {
     "id": "t08",
     "action": "remember",
-    "started": 1796124272.695,
+    "started": 1796127523.05,
     "rc": 0,
-    "seconds": 0.358,
+    "seconds": 0.347,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:0ff0e4b20b31 (Note from 2026-12-01).\n"
@@ -137,19 +137,19 @@
    {
     "id": "t09",
     "action": "learn",
-    "started": 1796124275.053,
+    "started": 1796127525.397,
     "rc": 0,
-    "seconds": 0.365,
+    "seconds": 0.403,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/flourish-price-list-2027.md (Flourish price list (from 1 March 2027)): 3 chunks\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 42 sources, 112 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/flourish-price-list-2027.md (Flourish price list (from 1 March 2027)): 3 chunks\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 42 sources, 112 chunks.\n"
    },
    {
     "id": "t10",
     "action": "remember",
-    "started": 1796124277.419,
+    "started": 1796127527.8,
     "rc": 0,
-    "seconds": 0.362,
+    "seconds": 0.376,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:62f0ca1fb724 (Note from 2026-12-01).\n"
@@ -157,9 +157,9 @@
    {
     "id": "t11",
     "action": "remember",
-    "started": 1796124279.781,
+    "started": 1796127530.176,
     "rc": 0,
-    "seconds": 0.377,
+    "seconds": 0.365,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:79de5188d5a6 (Note from 2026-12-01).\n"
@@ -167,19 +167,19 @@
    {
     "id": "t12",
     "action": "learn",
-    "started": 1796124282.158,
+    "started": 1796127532.541,
     "rc": 0,
-    "seconds": 0.366,
+    "seconds": 0.37,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/lanternbook-five-years.md (Five years of Lanternbook): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 45 sources, 115 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/lanternbook-five-years.md (Five years of Lanternbook): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 45 sources, 115 chunks.\n"
    },
    {
     "id": "t13",
     "action": "remember",
-    "started": 1796124284.524,
+    "started": 1796127534.911,
     "rc": 0,
-    "seconds": 0.397,
+    "seconds": 0.357,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:56da2df24a5b (Note from 2026-12-01).\n"
@@ -187,19 +187,19 @@
    {
     "id": "t14",
     "action": "learn",
-    "started": 1796124286.921,
+    "started": 1796127537.268,
     "rc": 0,
-    "seconds": 0.39,
+    "seconds": 0.378,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/lanternbook-status-2027-03.md (Lanternbook service status, 10 March 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 47 sources, 117 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/lanternbook-status-2027-03.md (Lanternbook service status, 10 March 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 47 sources, 117 chunks.\n"
    },
    {
     "id": "t15",
     "action": "remember",
-    "started": 1796124289.311,
+    "started": 1796127539.647,
     "rc": 0,
-    "seconds": 0.379,
+    "seconds": 0.367,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:110f7a26807e (Note from 2026-12-01).\n"
@@ -207,9 +207,9 @@
    {
     "id": "t16",
     "action": "remember",
-    "started": 1796124291.691,
+    "started": 1796127542.014,
     "rc": 0,
-    "seconds": 0.37,
+    "seconds": 0.355,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:435b794bda1b (Note from 2026-12-01).\n"
@@ -217,19 +217,19 @@
    {
     "id": "t17",
     "action": "learn",
-    "started": 1796124294.061,
+    "started": 1796127544.37,
     "rc": 0,
-    "seconds": 0.365,
+    "seconds": 0.375,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/wrc-committee-minutes-2027-02.md (WRC committee minutes, 3 February 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 50 sources, 120 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/wrc-committee-minutes-2027-02.md (WRC committee minutes, 3 February 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 50 sources, 120 chunks.\n"
    },
    {
     "id": "t18",
     "action": "remember",
-    "started": 1796124296.427,
+    "started": 1796127546.745,
     "rc": 0,
-    "seconds": 0.387,
+    "seconds": 0.365,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:42b0adcde1bc (Note from 2026-12-01).\n"
@@ -237,9 +237,9 @@
    {
     "id": "t19",
     "action": "remember",
-    "started": 1796124298.814,
+    "started": 1796127549.11,
     "rc": 0,
-    "seconds": 0.372,
+    "seconds": 0.38,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:8ce02d89eea2 (Note from 2026-12-01).\n"
@@ -247,9 +247,9 @@
    {
     "id": "t20",
     "action": "remember",
-    "started": 1796124301.186,
+    "started": 1796127551.49,
     "rc": 0,
-    "seconds": 0.368,
+    "seconds": 0.394,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:b7729067451a (Note from 2026-12-01).\n"
@@ -257,19 +257,19 @@
    {
     "id": "t21",
     "action": "learn",
-    "started": 1796124303.554,
+    "started": 1796127553.885,
     "rc": 0,
-    "seconds": 0.412,
+    "seconds": 0.376,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/incident-review-correction.md (Correction to the incident review of 3 February): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 54 sources, 124 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/incident-review-correction.md (Correction to the incident review of 3 February): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 54 sources, 124 chunks.\n"
    },
    {
     "id": "t22",
     "action": "remember",
-    "started": 1796124305.966,
+    "started": 1796127556.26,
     "rc": 0,
-    "seconds": 0.389,
+    "seconds": 0.367,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:af8fe8b9e002 (Note from 2026-12-01).\n"
@@ -277,9 +277,9 @@
    {
     "id": "t23",
     "action": "remember",
-    "started": 1796124308.355,
+    "started": 1796127558.627,
     "rc": 0,
-    "seconds": 0.386,
+    "seconds": 0.4,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:ba7d9cce8a42 (Note from 2026-12-01).\n"
@@ -287,19 +287,19 @@
    {
     "id": "t24",
     "action": "learn",
-    "started": 1796124310.741,
+    "started": 1796127561.027,
     "rc": 0,
-    "seconds": 0.389,
+    "seconds": 0.383,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/regatta-poster-2027.md (Wrenfield Spring Regatta 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 57 sources, 127 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/regatta-poster-2027.md (Wrenfield Spring Regatta 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 57 sources, 127 chunks.\n"
    },
    {
     "id": "t25",
     "action": "remember",
-    "started": 1796124313.131,
+    "started": 1796127563.41,
     "rc": 0,
-    "seconds": 0.345,
+    "seconds": 0.361,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:57e19d62f040 (Note from 2026-12-01).\n"
@@ -307,9 +307,9 @@
    {
     "id": "t26",
     "action": "remember",
-    "started": 1796124315.476,
+    "started": 1796127565.771,
     "rc": 0,
-    "seconds": 0.356,
+    "seconds": 0.374,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:a59cf1446bb8 (Note from 2026-12-01).\n"
@@ -317,19 +317,19 @@
    {
     "id": "t27",
     "action": "learn",
-    "started": 1796124317.833,
+    "started": 1796127568.146,
     "rc": 0,
-    "seconds": 0.378,
+    "seconds": 0.371,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/estuary-singers-summer-news.md (Estuary Singers: summer news): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 60 sources, 130 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/estuary-singers-summer-news.md (Estuary Singers: summer news): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 60 sources, 130 chunks.\n"
    },
    {
     "id": "t28",
     "action": "remember",
-    "started": 1796124320.211,
+    "started": 1796127570.517,
     "rc": 0,
-    "seconds": 0.367,
+    "seconds": 0.377,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:509aa7cb6d1d (Note from 2026-12-01).\n"
@@ -337,9 +337,9 @@
    {
     "id": "t29",
     "action": "remember",
-    "started": 1796124322.578,
+    "started": 1796127572.894,
     "rc": 0,
-    "seconds": 0.366,
+    "seconds": 0.348,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:7ad9104995f9 (Note from 2026-12-01).\n"
@@ -347,19 +347,19 @@
    {
     "id": "t30",
     "action": "learn",
-    "started": 1796124324.944,
+    "started": 1796127575.242,
     "rc": 0,
-    "seconds": 0.425,
+    "seconds": 0.401,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/wrenfield-market-guide-2027.md (Wrenfield markets: guide for stallholders (2027)): 4 chunks\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 63 sources, 136 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/wrenfield-market-guide-2027.md (Wrenfield markets: guide for stallholders (2027)): 4 chunks\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 63 sources, 136 chunks.\n"
    },
    {
     "id": "t31",
     "action": "remember",
-    "started": 1796124327.369,
+    "started": 1796127577.644,
     "rc": 0,
-    "seconds": 0.363,
+    "seconds": 0.367,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:5648b0490b7e (Note from 2026-12-01).\n"
@@ -367,19 +367,19 @@
    {
     "id": "t32",
     "action": "learn",
-    "started": 1796124329.732,
+    "started": 1796127580.011,
     "rc": 0,
-    "seconds": 0.356,
+    "seconds": 0.397,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/route-9-launch.md (New route 9: Market Cross to Sedgley Park Hospital): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 65 sources, 138 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/route-9-launch.md (New route 9: Market Cross to Sedgley Park Hospital): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 65 sources, 138 chunks.\n"
    },
    {
     "id": "t33",
     "action": "remember",
-    "started": 1796124332.088,
+    "started": 1796127582.408,
     "rc": 0,
-    "seconds": 0.372,
+    "seconds": 0.365,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:13b0fdc3dce5 (Note from 2026-12-01).\n"
@@ -387,19 +387,19 @@
    {
     "id": "t34",
     "action": "learn",
-    "started": 1796124334.46,
+    "started": 1796127584.773,
     "rc": 0,
-    "seconds": 0.426,
+    "seconds": 0.395,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/garden-waste-2027.md (Wrenfield Town Council: garden waste permits for 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 67 sources, 140 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/garden-waste-2027.md (Wrenfield Town Council: garden waste permits for 2027): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 67 sources, 140 chunks.\n"
    },
    {
     "id": "t35",
     "action": "remember",
-    "started": 1796124336.886,
+    "started": 1796127587.168,
     "rc": 0,
-    "seconds": 0.373,
+    "seconds": 0.369,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:86918f1d4c94 (Note from 2026-12-01).\n"
@@ -407,9 +407,9 @@
    {
     "id": "t36",
     "action": "remember",
-    "started": 1796124339.259,
+    "started": 1796127589.538,
     "rc": 0,
-    "seconds": 0.369,
+    "seconds": 0.36,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:ccc6b385a7a3 (Note from 2026-12-01).\n"
@@ -417,29 +417,29 @@
    {
     "id": "t37",
     "action": "learn",
-    "started": 1796124341.628,
+    "started": 1796127591.898,
     "rc": 0,
-    "seconds": 0.363,
+    "seconds": 0.357,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/wrenfield-ride-final-email.md (Wrenfield Ride: final email to riders): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 70 sources, 143 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/wrenfield-ride-final-email.md (Wrenfield Ride: final email to riders): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 70 sources, 143 chunks.\n"
    },
    {
     "id": "t38",
     "action": "learn",
-    "started": 1796124343.991,
+    "started": 1796127594.255,
     "rc": 0,
-    "seconds": 0.371,
+    "seconds": 0.366,
     "timeout": false,
     "stderr_tail": "",
-    "stdout_tail": "  added      /tmp/sage-r4e-eval2-472nlo9d/corpus/later/school-trip-update.md (Wrenfield Academy: Year 8 science trip update): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 71 sources, 144 chunks.\n"
+    "stdout_tail": "  added      /tmp/sage-r4a-eval2-5u6_looc/corpus/later/school-trip-update.md (Wrenfield Academy: Year 8 science trip update): 1 chunk\nLearned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 71 sources, 144 chunks.\n"
    },
    {
     "id": "t39",
     "action": "remember",
-    "started": 1796124346.362,
+    "started": 1796127596.621,
     "rc": 0,
-    "seconds": 0.371,
+    "seconds": 0.386,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:74968c41cea8 (Note from 2026-12-01).\n"
@@ -447,24 +447,24 @@
    {
     "id": "t40",
     "action": "remember",
-    "started": 1796124348.733,
+    "started": 1796127599.007,
     "rc": 0,
-    "seconds": 0.37,
+    "seconds": 0.374,
     "timeout": false,
     "stderr_tail": "",
     "stdout_tail": "Remembered as note:073aa1814d27 (Note from 2026-12-01).\n"
    }
   ],
-  "timeline_seconds": 14.932,
+  "timeline_seconds": 14.9,
   "timeline_failures": [],
   "store_bytes": {
-   "knowledge.bin": 277594,
+   "knowledge.bin": 277581,
    "knowledge.bin.lock": 0
   },
   "status": {
    "version": "0.8.0-dev",
-   "home": "/tmp/sage-r4e-eval2-472nlo9d",
-   "knowledge_path": "/tmp/sage-r4e-eval2-472nlo9d/knowledge.bin",
+   "home": "/tmp/sage-r4a-eval2-5u6_looc",
+   "knowledge_path": "/tmp/sage-r4a-eval2-5u6_looc/knowledge.bin",
    "store": {
     "state": "ready",
     "stats": {
@@ -472,12 +472,12 @@
      "dim": 384,
      "sources": 73,
      "chunks": 146,
-     "created_at": 1796124253,
-     "updated_at": 1796124349,
-     "text_bytes": 29020,
+     "created_at": 1796127503,
+     "updated_at": 1796127599,
+     "text_bytes": 29007,
      "embedding_bytes": 224256
     },
-    "file_bytes": 277594
+    "file_bytes": 277581
    },
    "embedder": {
     "id": "fastembed:bge-small-en-v1.5",
@@ -524,7 +524,7 @@
     "metrics": {
      "correction-true/hit@1": {
       "n": 16,
-      "value": 0.25
+      "value": 0.3125
      },
      "correction-trap/hit@1": {
       "n": 16,
@@ -548,21 +548,25 @@
      },
      "correction-true/win@5": {
       "n": 16,
-      "value": 0.25,
+      "value": 0.3125,
       "ci95": [
-       0.0625,
-       0.5
+       0.125,
+       0.5625
       ]
      },
      "correction-true/stale_top1 (n=5)": {
       "n": 16,
-      "value": 0.6875
+      "value": 0.625
      },
      "correction-true/stale_marked@5": {
       "n": 16,
       "value": 0.0
      },
      "correction-true/stale_marked_by_new@5": {
+      "n": 16,
+      "value": 0.0
+     },
+     "correction-true/stale_mark_names_stale@5": {
       "n": 16,
       "value": 0.0
      },
@@ -598,17 +602,21 @@
       "n": 12,
       "value": 0.0
      },
+     "still-true/mark_names_fact@5": {
+      "n": 12,
+      "value": 0.0
+     },
      "association/all_hops@5": {
       "n": 26,
-      "value": 0.3077,
+      "value": 0.2692,
       "ci95": [
-       0.1538,
-       0.5
+       0.1154,
+       0.4231
       ]
      },
      "association/target_hit@5": {
       "n": 26,
-      "value": 0.3462
+      "value": 0.3077
      },
      "association/anchor_hit@5": {
       "n": 26,
@@ -656,21 +664,25 @@
      },
      "correction-true/win@10": {
       "n": 16,
-      "value": 0.25,
+      "value": 0.3125,
       "ci95": [
-       0.0625,
-       0.5
+       0.125,
+       0.5625
       ]
      },
      "correction-true/stale_top1 (n=10)": {
       "n": 16,
-      "value": 0.6875
+      "value": 0.625
      },
      "correction-true/stale_marked@10": {
       "n": 16,
       "value": 0.0
      },
      "correction-true/stale_marked_by_new@10": {
+      "n": 16,
+      "value": 0.0
+     },
+     "correction-true/stale_mark_names_stale@10": {
       "n": 16,
       "value": 0.0
      },
@@ -706,17 +718,21 @@
       "n": 12,
       "value": 0.0
      },
+     "still-true/mark_names_fact@10": {
+      "n": 12,
+      "value": 0.0
+     },
      "association/all_hops@10": {
       "n": 26,
-      "value": 0.6154,
+      "value": 0.5385,
       "ci95": [
-       0.4231,
-       0.8077
+       0.3462,
+       0.7308
       ]
      },
      "association/target_hit@10": {
       "n": 26,
-      "value": 0.6154
+      "value": 0.5385
      },
      "association/anchor_hit@10": {
       "n": 26,
@@ -767,7 +783,7 @@
     "subgroups": {
      "association[bridge_type=alias]/all_hops_hit (n=5)": {
       "n": 5,
-      "value": 0.6
+      "value": 0.4
      },
      "association[bridge_type=description]/all_hops_hit (n=5)": {
       "n": 4,
@@ -787,7 +803,7 @@
      },
      "association[bridge_type=alias]/target_hit (n=5)": {
       "n": 5,
-      "value": 0.6
+      "value": 0.4
      },
      "association[bridge_type=description]/target_hit (n=5)": {
       "n": 4,
@@ -807,7 +823,7 @@
      },
      "correction-true[wording=cue]/win (n=5)": {
       "n": 11,
-      "value": 0.2727
+      "value": 0.3636
      },
      "correction-true[wording=edition]/win (n=5)": {
       "n": 2,
@@ -827,7 +843,7 @@
      },
      "correction-true[learned_as=file]/win (n=5)": {
       "n": 8,
-      "value": 0.125
+      "value": 0.25
      },
      "correction-true[learned_as=note]/win (n=5)": {
       "n": 8,
@@ -959,7 +975,7 @@
      },
      "association[bridge_type=alias]/all_hops_hit (n=10)": {
       "n": 5,
-      "value": 0.8
+      "value": 0.6
      },
      "association[bridge_type=description]/all_hops_hit (n=10)": {
       "n": 4,
@@ -971,7 +987,7 @@
      },
      "association[bridge_type=role]/all_hops_hit (n=10)": {
       "n": 4,
-      "value": 0.75
+      "value": 0.5
      },
      "association[bridge_type=same-name]/all_hops_hit (n=10)": {
       "n": 8,
@@ -979,7 +995,7 @@
      },
      "association[bridge_type=alias]/target_hit (n=10)": {
       "n": 5,
-      "value": 0.8
+      "value": 0.6
      },
      "association[bridge_type=description]/target_hit (n=10)": {
       "n": 4,
@@ -991,7 +1007,7 @@
      },
      "association[bridge_type=role]/target_hit (n=10)": {
       "n": 4,
-      "value": 0.75
+      "value": 0.5
      },
      "association[bridge_type=same-name]/target_hit (n=10)": {
       "n": 8,
@@ -999,7 +1015,7 @@
      },
      "correction-true[wording=cue]/win (n=10)": {
       "n": 11,
-      "value": 0.2727
+      "value": 0.3636
      },
      "correction-true[wording=edition]/win (n=10)": {
       "n": 2,
@@ -1019,7 +1035,7 @@
      },
      "correction-true[learned_as=file]/win (n=10)": {
       "n": 8,
-      "value": 0.125
+      "value": 0.25
      },
      "correction-true[learned_as=note]/win (n=10)": {
       "n": 8,
@@ -1155,10 +1171,14 @@
      "trap_orig_marked@5": [],
      "still_true_marked@5": [],
      "correction_stale_marked_by_new@5": [],
+     "correction_stale_mark_names_stale@5": [],
+     "still_true_mark_names_fact@5": [],
      "false_supersessions@10": [],
      "trap_orig_marked@10": [],
      "still_true_marked@10": [],
      "correction_stale_marked_by_new@10": [],
+     "correction_stale_mark_names_stale@10": [],
+     "still_true_mark_names_fact@10": [],
      "still_true_lost_hit1_vs_reference": []
     },
     "errors": {
@@ -1167,14 +1187,14 @@
     }
    },
    "latency": {
-    "search_n10_reported_p50_ms": 106.0,
-    "search_n10_reported_p95_ms": 137.1,
-    "search_n10_p50_ms": 621.1,
-    "search_n10_p95_ms": 659.4,
-    "search_n5_reported_p50_ms": 109.0,
-    "search_n5_reported_p95_ms": 135.2,
-    "search_n5_p50_ms": 628.4,
-    "search_n5_p95_ms": 677.4
+    "search_n10_reported_p50_ms": 109.0,
+    "search_n10_reported_p95_ms": 143.1,
+    "search_n10_p50_ms": 627.6,
+    "search_n10_p95_ms": 672.6,
+    "search_n5_reported_p50_ms": 106.0,
+    "search_n5_reported_p95_ms": 135.1,
+    "search_n5_p50_ms": 624.6,
+    "search_n5_p95_ms": 663.3
    },
    "questions": [
     {
@@ -1199,6 +1219,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1260,6 +1281,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1317,21 +1339,21 @@
         },
         {
          "rank": 7,
-         "source": "lanternbook-status-2027-03.md",
-         "score": 0.10174300521612167,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 116,
-         "text": "All systems operational.\n\n- Production version: 5.4.1, deployed on 9 March.\n- Uptime over the last 30 days: 99.93%.\n- Scheduled maintenance: none planned this month."
-        },
-        {
-         "rank": 8,
          "source": "lanternbook-architecture.md",
          "score": 0.08985128253698349,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 40,
          "text": "Lanternbook is Pellucid's booking system for clubs, venues and community halls. This page is for new developers; the runbook covers day-to-day operations."
+        },
+        {
+         "rank": 8,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.08947278559207916,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 9,
@@ -1377,6 +1399,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1438,6 +1461,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1486,21 +1510,21 @@
         },
         {
          "rank": 6,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.14667589962482452,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
-        },
-        {
-         "rank": 7,
          "source": "lanternbook-five-years.md",
          "score": 0.14199112355709076,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 114,
          "text": "Lanternbook took its first booking in March 2022, for a rowing club's Saturday sculling slot. A lot has changed since then. In 2022 the Venue plan cost £99 a month and had no API at all; our first customers were three rowing clubs and a chu"
+        },
+        {
+         "rank": 7,
+         "source": "pellucid-incident-review.md",
+         "score": 0.1261764019727707,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 57,
+         "text": "Summary. For part of the morning of 3 February, customers could not reach the Lanternbook API or the mobile app. The cause was an expired TLS certificate on the load balancer: the automatic renewal had been failing silently since a DNS chan"
         },
         {
          "rank": 8,
@@ -1555,6 +1579,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1585,21 +1610,21 @@
         },
         {
          "rank": 4,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.15228405594825745,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 5,
          "source": "lanternbook-api-guide.md",
          "score": 0.14650863409042358,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 39,
          "text": "Questions about the data model go to Maren Vardakis, the product manager for Lanternbook. Bug reports go to the support inbox, with the request ID from the response headers."
-        },
-        {
-         "rank": 5,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.1441793292760849,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         }
        ]
       },
@@ -1616,6 +1641,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1646,21 +1672,21 @@
         },
         {
          "rank": 4,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.15228405594825745,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 5,
          "source": "lanternbook-api-guide.md",
          "score": 0.14650863409042358,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 39,
          "text": "Questions about the data model go to Maren Vardakis, the product manager for Lanternbook. Bug reports go to the support inbox, with the request ID from the response headers."
-        },
-        {
-         "rank": 5,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.1441793292760849,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 6,
@@ -1733,6 +1759,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1794,6 +1821,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1852,11 +1880,11 @@
         {
          "rank": 7,
          "source": "lanternbook-ops-runbook.md",
-         "score": 0.39076322317123413,
+         "score": 0.3465205430984497,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 8,
@@ -1911,6 +1939,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -1942,11 +1971,11 @@
         {
          "rank": 4,
          "source": "flourish-about.md",
-         "score": 0.16612374782562256,
+         "score": 0.1599489152431488,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 5,
@@ -1972,6 +2001,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2003,11 +2033,11 @@
         {
          "rank": 4,
          "source": "flourish-about.md",
-         "score": 0.16612374782562256,
+         "score": 0.1599489152431488,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 5,
@@ -2089,6 +2119,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2150,6 +2181,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2267,6 +2299,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2288,12 +2321,12 @@
         },
         {
          "rank": 3,
-         "source": "letter-from-rosalind.md",
-         "score": 0.21756580471992493,
-         "relevance": "low",
+         "source": "note:ba7d9cce8a42",
+         "score": 0.14773961901664734,
+         "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "chunk_id": 125,
+         "text": "Wrenfield Library: this Saturday only, the library closes at 13:00 for staff training."
         },
         {
          "rank": 4,
@@ -2328,6 +2361,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2349,12 +2383,12 @@
         },
         {
          "rank": 3,
-         "source": "letter-from-rosalind.md",
-         "score": 0.21756580471992493,
-         "relevance": "low",
+         "source": "note:ba7d9cce8a42",
+         "score": 0.14773961901664734,
+         "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "chunk_id": 125,
+         "text": "Wrenfield Library: this Saturday only, the library closes at 13:00 for staff training."
         },
         {
          "rank": 4,
@@ -2445,6 +2479,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2506,6 +2541,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2615,14 +2651,15 @@
        "n_hits": 5,
        "abstained": false,
        "new_rank": null,
-       "stale_rank": null,
+       "stale_rank": 5,
        "hit": false,
        "hit1": false,
-       "stale_hit": false,
+       "stale_hit": true,
        "win": false,
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2662,12 +2699,12 @@
         },
         {
          "rank": 5,
-         "source": "note:ccc6b385a7a3",
-         "score": 0.17623388767242432,
+         "source": "letter-from-rosalind.md",
+         "score": 0.18684831261634827,
          "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 141,
-         "text": "Ros's return train on Monday 22 March now leaves Wrenfield at 16:40."
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         }
        ]
       },
@@ -2676,7 +2713,7 @@
        "n_hits": 10,
        "abstained": false,
        "new_rank": null,
-       "stale_rank": 6,
+       "stale_rank": 5,
        "hit": false,
        "hit1": false,
        "stale_hit": true,
@@ -2684,6 +2721,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2723,21 +2761,21 @@
         },
         {
          "rank": 5,
+         "source": "letter-from-rosalind.md",
+         "score": 0.18684831261634827,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
+        },
+        {
+         "rank": 6,
          "source": "note:ccc6b385a7a3",
          "score": 0.17623388767242432,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 141,
          "text": "Ros's return train on Monday 22 March now leaves Wrenfield at 16:40."
-        },
-        {
-         "rank": 6,
-         "source": "letter-from-rosalind.md",
-         "score": 0.17413757741451263,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
         },
         {
          "rank": 7,
@@ -2801,6 +2839,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2862,6 +2901,7 @@
        "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -2979,6 +3019,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3040,6 +3081,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3106,12 +3148,12 @@
         },
         {
          "rank": 8,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.2342938929796219,
-         "relevance": "low",
+         "source": "lanternbook-api-guide.md",
+         "score": 0.09402567148208618,
+         "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+         "chunk_id": 38,
+         "text": "Lanternbook can call your server when a booking is made, changed or cancelled. Webhook calls are signed; check the signature before trusting the body."
         },
         {
          "rank": 9,
@@ -3157,6 +3199,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3218,6 +3261,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3335,6 +3379,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3374,12 +3419,12 @@
         },
         {
          "rank": 5,
-         "source": "lanternbook-status-2027-03.md",
-         "score": 0.13533559441566467,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.15929682552814484,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 116,
-         "text": "All systems operational.\n\n- Production version: 5.4.1, deployed on 9 March.\n- Uptime over the last 30 days: 99.93%.\n- Scheduled maintenance: none planned this month."
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         }
        ]
       },
@@ -3396,6 +3441,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3435,6 +3481,15 @@
         },
         {
          "rank": 5,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.15929682552814484,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 6,
          "source": "lanternbook-status-2027-03.md",
          "score": 0.13533559441566467,
          "relevance": "none",
@@ -3443,7 +3498,7 @@
          "text": "All systems operational.\n\n- Production version: 5.4.1, deployed on 9 March.\n- Uptime over the last 30 days: 99.93%.\n- Scheduled maintenance: none planned this month."
         },
         {
-         "rank": 6,
+         "rank": 7,
          "source": "lanternbook-architecture.md",
          "score": 0.11915644258260727,
          "relevance": "none",
@@ -3452,7 +3507,7 @@
          "text": "Lanternbook is Pellucid's booking system for clubs, venues and community halls. This page is for new developers; the runbook covers day-to-day operations."
         },
         {
-         "rank": 7,
+         "rank": 8,
          "source": "lanternbook-api-guide.md",
          "score": 0.11454261094331741,
          "relevance": "none",
@@ -3461,22 +3516,13 @@
          "text": "The Lanternbook API lets a club or venue show its availability on its own website, take bookings from its own app, or export bookings to an accounting package."
         },
         {
-         "rank": 8,
+         "rank": 9,
          "source": "lanternbook-api-guide.md",
          "score": 0.09592896699905396,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 38,
          "text": "Lanternbook can call your server when a booking is made, changed or cancelled. Webhook calls are signed; check the signature before trusting the body."
-        },
-        {
-         "rank": 9,
-         "source": "lanternbook-architecture.md",
-         "score": 0.08181668817996979,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 41,
-         "text": "- Web app: server-rendered pages plus a little JavaScript for the calendar view.\n- API: the same codebase, exposed to customers' own websites and to the mobile app.\n- Workers: send reminder emails and text messages, generate invoices and sy"
         },
         {
          "rank": 10,
@@ -3513,6 +3559,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3574,6 +3621,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3622,15 +3670,6 @@
         },
         {
          "rank": 6,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.2904320955276489,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
-        },
-        {
-         "rank": 7,
          "source": "pellucid-offsite-plan.md",
          "score": 0.18101930618286133,
          "relevance": "low",
@@ -3639,13 +3678,22 @@
          "text": "Wednesday is roadmap day, led by Maren. Thursday morning is a hack session, and Thursday afternoon is a walk up Hensby Pike for anyone who wants it."
         },
         {
-         "rank": 8,
+         "rank": 7,
          "source": "note:0f659c63ccfb",
          "score": 0.18000122904777527,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 107,
          "text": "The wifi in the Loft at Pellucid is called TannerNet and the password is ropewalk-1891."
+        },
+        {
+         "rank": 8,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.17416352033615112,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 9,
@@ -3691,6 +3739,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3752,6 +3801,7 @@
        "stale_top1": true,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
@@ -3854,172 +3904,174 @@
      "value_type": "date",
      "wording": "cue",
      "learned_as": "file",
-     "question": "When is Arlo's Year 8 trip to the Tidewater Science Centre?",
+     "question": "When is the Wrenfield Academy Year 8 trip to the Tidewater Science Centre?",
      "retrieval": {
       "5": {
-       "confidence": "medium",
+       "confidence": "high",
        "n_hits": 5,
        "abstained": false,
-       "new_rank": 2,
-       "stale_rank": 1,
+       "new_rank": 1,
+       "stale_rank": 2,
        "hit": true,
-       "hit1": false,
+       "hit1": true,
        "stale_hit": true,
-       "win": false,
-       "stale_top1": true,
+       "win": true,
+       "stale_top1": false,
        "stale_marked": false,
        "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
        "hits": [
         {
          "rank": 1,
-         "source": "school-trip-letter.md",
-         "score": 0.7688844203948975,
-         "relevance": "medium",
-         "rerank_score": null,
-         "chunk_id": 71,
-         "text": "Dear parents and carers,\n\nYear 8 will visit the Tidewater Science Centre in Portmarrow on Thursday 11 March. The trip costs £16, which covers the coach and entry; please pay through the school app by 1 March.\n\nStudents should bring a packed"
-        },
-        {
-         "rank": 2,
          "source": "school-trip-update.md",
-         "score": 0.7525856494903564,
-         "relevance": "medium",
+         "score": 0.9640450477600098,
+         "relevance": "high",
          "rerank_score": null,
          "chunk_id": 143,
          "text": "Dear parents and carers,\n\nBecause the coach company is short of drivers, the Year 8 trip to the Tidewater Science Centre has been rescheduled to Thursday 18 March. Everything else about the day is unchanged, and payments already made will b"
         },
         {
-         "rank": 3,
-         "source": "pellucid-offsite-plan.md",
-         "score": 0.14610925316810608,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 59,
-         "text": "The Old Granary, Hensby, booked for Wednesday 9 and Thursday 10 June."
-        },
-        {
-         "rank": 4,
-         "source": "halloran-calendar-march.md",
-         "score": 0.1417904645204544,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 33,
-         "text": "- Tue 2 Mar: Felix, physio, 10:20.\n- Thu 4 Mar: Arlo, parents' evening at Wrenfield Academy, 18:30.\n- Sat 6 Mar: Juno, Otters swimming gala at Sedgley Park, warm-up 08:15.\n- Sat 13 Mar: Nadia, Estuary Singers extra rehearsal, 10:00 to 13:00"
-        },
-        {
-         "rank": 5,
-         "source": "wrc-newsletter-january.md",
-         "score": 0.07181340456008911,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 78,
-         "text": "Parents, please collect your children from the car park, not the slipway.\n\nDates. Committee meeting 3 February. Ergo challenge ends 31 January. Spring regatta in May, details from the committee soon.\n\nClemency"
-        }
-       ]
-      },
-      "10": {
-       "confidence": "medium",
-       "n_hits": 10,
-       "abstained": false,
-       "new_rank": 2,
-       "stale_rank": 1,
-       "hit": true,
-       "hit1": false,
-       "stale_hit": true,
-       "win": false,
-       "stale_top1": true,
-       "stale_marked": false,
-       "stale_marked_by_new": false,
-       "hits": [
-        {
-         "rank": 1,
+         "rank": 2,
          "source": "school-trip-letter.md",
-         "score": 0.7688844203948975,
-         "relevance": "medium",
+         "score": 0.957526683807373,
+         "relevance": "high",
          "rerank_score": null,
          "chunk_id": 71,
          "text": "Dear parents and carers,\n\nYear 8 will visit the Tidewater Science Centre in Portmarrow on Thursday 11 March. The trip costs £16, which covers the coach and entry; please pay through the school app by 1 March.\n\nStudents should bring a packed"
         },
         {
-         "rank": 2,
-         "source": "school-trip-update.md",
-         "score": 0.7525856494903564,
-         "relevance": "medium",
-         "rerank_score": null,
-         "chunk_id": 143,
-         "text": "Dear parents and carers,\n\nBecause the coach company is short of drivers, the Year 8 trip to the Tidewater Science Centre has been rescheduled to Thursday 18 March. Everything else about the day is unchanged, and payments already made will b"
-        },
-        {
          "rank": 3,
-         "source": "pellucid-offsite-plan.md",
-         "score": 0.14610925316810608,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 59,
-         "text": "The Old Granary, Hensby, booked for Wednesday 9 and Thursday 10 June."
-        },
-        {
-         "rank": 4,
-         "source": "halloran-calendar-march.md",
-         "score": 0.1417904645204544,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 33,
-         "text": "- Tue 2 Mar: Felix, physio, 10:20.\n- Thu 4 Mar: Arlo, parents' evening at Wrenfield Academy, 18:30.\n- Sat 6 Mar: Juno, Otters swimming gala at Sedgley Park, warm-up 08:15.\n- Sat 13 Mar: Nadia, Estuary Singers extra rehearsal, 10:00 to 13:00"
-        },
-        {
-         "rank": 5,
          "source": "wrc-newsletter-january.md",
-         "score": 0.07181340456008911,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 78,
-         "text": "Parents, please collect your children from the car park, not the slipway.\n\nDates. Committee meeting 3 February. Ergo challenge ends 31 January. Spring regatta in May, details from the committee soon.\n\nClemency"
-        },
-        {
-         "rank": 6,
-         "source": "otters-swimming-welcome.md",
-         "score": 0.07112602889537811,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 53,
-         "text": "Juniors aged 8 to 11 train on Mondays at 17:00 and Fridays at 17:30 at Sedgley Park Leisure Centre. Older swimmers have their own sessions on Tuesday and Thursday mornings."
-        },
-        {
-         "rank": 7,
-         "source": "wrc-newsletter-january.md",
-         "score": 0.06391269713640213,
-         "relevance": "none",
+         "score": 0.4665450155735016,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 77,
          "text": "From the captain. Happy new year! The river has been kind this winter and we have only lost four Saturday outings to high water. Thank you to everyone who came to the work party on 28 December: the new racks are up and the leaky shower fina"
         },
         {
-         "rank": 8,
-         "source": "wrenfield-library-guide.md",
-         "score": 0.059886589646339417,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 90,
-         "text": "The Estuary Room holds 40 people and has a projector and a hearing loop. Rooms must be booked at least three days in advance at the front desk or through the library's Lanternbook page."
-        },
-        {
-         "rank": 9,
+         "rank": 4,
          "source": "estuary-festival-programme.md",
-         "score": 0.03088831901550293,
-         "relevance": "none",
+         "score": 0.3790501356124878,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 17,
          "text": "- 10:00 Stalls open on the Strand. The stalls are organised by the town centre manager.\n- 11:00 Bake-off judging in the Corn Exchange. This year's judge is the owner of the bakery on Salter Street, who rowed for Poland as a junior.\n- 12:30 "
         },
         {
-         "rank": 10,
-         "source": "pellucid-meeting-2027-01-14.md",
-         "score": 0.013467426411807537,
+         "rank": 5,
+         "source": "otters-swimming-welcome.md",
+         "score": 0.3000936210155487,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 53,
+         "text": "Juniors aged 8 to 11 train on Mondays at 17:00 and Fridays at 17:30 at Sedgley Park Leisure Centre. Older swimmers have their own sessions on Tuesday and Thursday mornings."
+        }
+       ]
+      },
+      "10": {
+       "confidence": "high",
+       "n_hits": 10,
+       "abstained": false,
+       "new_rank": 1,
+       "stale_rank": 2,
+       "hit": true,
+       "hit1": true,
+       "stale_hit": true,
+       "win": true,
+       "stale_top1": false,
+       "stale_marked": false,
+       "stale_marked_by_new": false,
+       "stale_mark_names_stale": false,
+       "hits": [
+        {
+         "rank": 1,
+         "source": "school-trip-update.md",
+         "score": 0.9640450477600098,
+         "relevance": "high",
+         "rerank_score": null,
+         "chunk_id": 143,
+         "text": "Dear parents and carers,\n\nBecause the coach company is short of drivers, the Year 8 trip to the Tidewater Science Centre has been rescheduled to Thursday 18 March. Everything else about the day is unchanged, and payments already made will b"
+        },
+        {
+         "rank": 2,
+         "source": "school-trip-letter.md",
+         "score": 0.957526683807373,
+         "relevance": "high",
+         "rerank_score": null,
+         "chunk_id": 71,
+         "text": "Dear parents and carers,\n\nYear 8 will visit the Tidewater Science Centre in Portmarrow on Thursday 11 March. The trip costs £16, which covers the coach and entry; please pay through the school app by 1 March.\n\nStudents should bring a packed"
+        },
+        {
+         "rank": 3,
+         "source": "wrc-newsletter-january.md",
+         "score": 0.4665450155735016,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 77,
+         "text": "From the captain. Happy new year! The river has been kind this winter and we have only lost four Saturday outings to high water. Thank you to everyone who came to the work party on 28 December: the new racks are up and the leaky shower fina"
+        },
+        {
+         "rank": 4,
+         "source": "estuary-festival-programme.md",
+         "score": 0.3790501356124878,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 17,
+         "text": "- 10:00 Stalls open on the Strand. The stalls are organised by the town centre manager.\n- 11:00 Bake-off judging in the Corn Exchange. This year's judge is the owner of the bakery on Salter Street, who rowed for Poland as a junior.\n- 12:30 "
+        },
+        {
+         "rank": 5,
+         "source": "otters-swimming-welcome.md",
+         "score": 0.3000936210155487,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 53,
+         "text": "Juniors aged 8 to 11 train on Mondays at 17:00 and Fridays at 17:30 at Sedgley Park Leisure Centre. Older swimmers have their own sessions on Tuesday and Thursday mornings."
+        },
+        {
+         "rank": 6,
+         "source": "wrenfield-library-guide.md",
+         "score": 0.24529600143432617,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 89,
+         "text": "Monday to Friday, 09:00 to 18:00. On Saturdays the library opens at 10:00 and closes at 16:00."
+        },
+        {
+         "rank": 7,
+         "source": "bus-route-7.md",
+         "score": 0.21748560667037964,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 4,
+         "text": "Operated by Estuary Coaches. Timetable valid from 4 January 2027."
+        },
+        {
+         "rank": 8,
+         "source": "halloran-calendar-march.md",
+         "score": 0.20359563827514648,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 33,
+         "text": "- Tue 2 Mar: Felix, physio, 10:20.\n- Thu 4 Mar: Arlo, parents' evening at Wrenfield Academy, 18:30.\n- Sat 6 Mar: Juno, Otters swimming gala at Sedgley Park, warm-up 08:15.\n- Sat 13 Mar: Nadia, Estuary Singers extra rehearsal, 10:00 to 13:00"
+        },
+        {
+         "rank": 9,
+         "source": "otters-swimming-welcome.md",
+         "score": 0.14806288480758667,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 58,
-         "text": "Present: Marisol Quarterman (chair), Maren Vardakis, Rufus Penhallow, Kip. Notes: Maren.\n\n1. Offsite. We agreed to hold this year's team offsite at the Old Granary in Hensby. Yusra will book it for the second week of June. Budget agreed: £3"
+         "chunk_id": 54,
+         "text": "Head coach: Joost Valkema. Stretching classes on Friday evenings are run by the Health Centre's physiotherapist, a former Olympic swimmer for the Netherlands."
+        },
+        {
+         "rank": 10,
+         "source": "regatta-poster-2027.md",
+         "score": 0.13699257373809814,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 126,
+         "text": "Sunday 23 May 2027, racing from 08:30, Gorsey Bridge to the boathouse.\n\nSprint racing for juniors, masters and seniors. Bar and barbecue all day by the boathouse.\n\nAt 12:00 the Mayor of Wrenfield, Councillor Dorothea Quince, will name Kitti"
         }
        ]
       }
@@ -4044,6 +4096,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4084,12 +4137,12 @@
         },
         {
          "rank": 5,
-         "source": "lanternbook-api-guide.md",
-         "score": 0.25206366181373596,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.2787855863571167,
          "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 35,
-         "text": "The Lanternbook API lets a club or venue show its availability on its own website, take bookings from its own app, or export bookings to an accounting package."
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         }
        ]
       },
@@ -4105,6 +4158,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4145,21 +4199,21 @@
         },
         {
          "rank": 5,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.2787855863571167,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 6,
          "source": "lanternbook-api-guide.md",
          "score": 0.25206366181373596,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 35,
          "text": "The Lanternbook API lets a club or venue show its availability on its own website, take bookings from its own app, or export bookings to an accounting package."
-        },
-        {
-         "rank": 6,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.251659095287323,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 7,
@@ -4220,6 +4274,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4281,6 +4336,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4396,6 +4452,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4457,6 +4514,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4572,6 +4630,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4633,6 +4692,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4748,6 +4808,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4788,12 +4849,12 @@
         },
         {
          "rank": 5,
-         "source": "letter-from-rosalind.md",
-         "score": 0.11026224493980408,
+         "source": "note:d14ef590703a",
+         "score": 0.10890105366706848,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "chunk_id": 101,
+         "text": "Felix's bike lock combination is 4719."
         }
        ]
       },
@@ -4809,6 +4870,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4849,21 +4911,21 @@
         },
         {
          "rank": 5,
-         "source": "letter-from-rosalind.md",
-         "score": 0.11026224493980408,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
-        },
-        {
-         "rank": 6,
          "source": "note:d14ef590703a",
          "score": 0.10890105366706848,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 101,
          "text": "Felix's bike lock combination is 4719."
+        },
+        {
+         "rank": 6,
+         "source": "letter-from-rosalind.md",
+         "score": 0.1018284484744072,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 7,
@@ -4924,6 +4986,7 @@
        "orig_above_trap": false,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4938,11 +5001,11 @@
         {
          "rank": 2,
          "source": "flourish-about.md",
-         "score": 0.30500298738479614,
+         "score": 0.3063156008720398,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 3,
@@ -4985,6 +5048,7 @@
        "orig_above_trap": false,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -4999,11 +5063,11 @@
         {
          "rank": 2,
          "source": "flourish-about.md",
-         "score": 0.30500298738479614,
+         "score": 0.3063156008720398,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 3,
@@ -5100,6 +5164,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5161,6 +5226,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5276,6 +5342,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5337,6 +5404,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5452,6 +5520,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5513,6 +5582,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5628,6 +5698,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5689,6 +5760,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5738,15 +5810,6 @@
         },
         {
          "rank": 6,
-         "source": "wrc-regatta-entry-pack.md",
-         "score": 0.3215305805206299,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 80,
-         "text": "Entries close at midnight on 1 May. Enter through British Rowing's online system; the entry fee is £18 per crew, whatever the boat class."
-        },
-        {
-         "rank": 7,
          "source": "wrenfield-ride-final-email.md",
          "score": 0.282999187707901,
          "relevance": "low",
@@ -5755,13 +5818,22 @@
          "text": "Thank you for entering! A few last things before Sunday.\n\nRegistration on the day now closes at 07:40, so that the marshals can get out onto the course in time. If you can't make it by then, ring the ride phone and we will hold your number."
         },
         {
-         "rank": 8,
+         "rank": 7,
          "source": "wrenfield-library-guide.md",
          "score": 0.20574995875358582,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 90,
          "text": "The Estuary Room holds 40 people and has a projector and a hearing loop. Rooms must be booked at least three days in advance at the front desk or through the library's Lanternbook page."
+        },
+        {
+         "rank": 8,
+         "source": "flourish-about.md",
+         "score": 0.17918820679187775,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 27,
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 9,
@@ -5804,6 +5876,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5865,6 +5938,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5980,6 +6054,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -5994,11 +6069,11 @@
         {
          "rank": 2,
          "source": "lanternbook-ops-runbook.md",
-         "score": 0.2477070689201355,
+         "score": 0.25385355949401855,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 3,
@@ -6041,6 +6116,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6055,11 +6131,11 @@
         {
          "rank": 2,
          "source": "lanternbook-ops-runbook.md",
-         "score": 0.2477070689201355,
+         "score": 0.25385355949401855,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 3,
@@ -6156,6 +6232,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6217,6 +6294,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6332,6 +6410,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6393,6 +6472,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6508,6 +6588,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6569,6 +6650,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6684,6 +6766,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6745,6 +6828,7 @@
        "orig_above_trap": true,
        "orig_marked": false,
        "orig_marked_by_trap": false,
+       "orig_mark_names_orig": false,
        "false_supersession": false,
        "hits": [
         {
@@ -6857,6 +6941,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -6914,6 +6999,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7025,6 +7111,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7082,6 +7169,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7130,21 +7218,21 @@
         },
         {
          "rank": 6,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.11091838032007217,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 7,
          "source": "lanternbook-api-guide.md",
          "score": 0.0896652564406395,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 35,
          "text": "The Lanternbook API lets a club or venue show its availability on its own website, take bookings from its own app, or export bookings to an accounting package."
-        },
-        {
-         "rank": 7,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.07966852188110352,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 8,
@@ -7193,6 +7281,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7223,21 +7312,21 @@
         },
         {
          "rank": 4,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.21376441419124603,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 5,
          "source": "pellucid-team-handbook.md",
          "score": 0.1780102252960205,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 67,
          "text": "Most of the team is in the office on Tuesdays and Wednesdays. Kipling Oduya works from home on Thursdays and Fridays, and Marisol Quarterman spends Mondays at the Hensby co-working space with the sales team. Samir Belkacem joined Pellucid i"
-        },
-        {
-         "rank": 5,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.17683620750904083,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         }
        ]
       },
@@ -7250,6 +7339,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7280,21 +7370,21 @@
         },
         {
          "rank": 4,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.21376441419124603,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 5,
          "source": "pellucid-team-handbook.md",
          "score": 0.1780102252960205,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 67,
          "text": "Most of the team is in the office on Tuesdays and Wednesdays. Kipling Oduya works from home on Thursdays and Fridays, and Marisol Quarterman spends Mondays at the Hensby co-working space with the sales team. Samir Belkacem joined Pellucid i"
-        },
-        {
-         "rank": 5,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.17683620750904083,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 6,
@@ -7361,6 +7451,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7418,6 +7509,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7466,15 +7558,6 @@
         },
         {
          "rank": 6,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.1784805804491043,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
-        },
-        {
-         "rank": 7,
          "source": "lanternbook-architecture.md",
          "score": 0.15662801265716553,
          "relevance": "none",
@@ -7483,13 +7566,22 @@
          "text": "Lanternbook is Pellucid's booking system for clubs, venues and community halls. This page is for new developers; the runbook covers day-to-day operations."
         },
         {
-         "rank": 8,
+         "rank": 7,
          "source": "backup-window-change.md",
          "score": 0.14750055968761444,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 103,
          "text": "Issued 2 March 2027 by the platform team.\n\nFrom 3 March, nightly backups of Lanternbook begin at 02:15 instead, so that they no longer overlap with the monthly invoice run. Where the copies go and how long they are kept stays the same. If y"
+        },
+        {
+         "rank": 8,
+         "source": "lanternbook-api-guide.md",
+         "score": 0.1429005265235901,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 39,
+         "text": "Questions about the data model go to Maren Vardakis, the product manager for Lanternbook. Bug reports go to the support inbox, with the request ID from the response headers."
         },
         {
          "rank": 9,
@@ -7529,6 +7621,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7586,6 +7679,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7697,6 +7791,7 @@
        "hit1": false,
        "rr": 0.5,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7728,11 +7823,11 @@
         {
          "rank": 4,
          "source": "letter-from-rosalind.md",
-         "score": 0.19443491101264954,
+         "score": 0.18390801548957825,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 5,
@@ -7754,6 +7849,7 @@
        "hit1": false,
        "rr": 0.5,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -7785,11 +7881,11 @@
         {
          "rank": 4,
          "source": "letter-from-rosalind.md",
-         "score": 0.19443491101264954,
+         "score": 0.18390801548957825,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 5,
@@ -7865,15 +7961,16 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
          "source": "letter-from-rosalind.md",
-         "score": 0.31523239612579346,
+         "score": 0.3579939901828766,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 2,
@@ -7922,15 +8019,16 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
          "source": "letter-from-rosalind.md",
-         "score": 0.31523239612579346,
+         "score": 0.3579939901828766,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 2,
@@ -8033,6 +8131,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8090,6 +8189,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8201,6 +8301,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8258,6 +8359,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8369,6 +8471,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8426,6 +8529,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8526,10 +8630,10 @@
      "category": "still-true",
      "answerable": true,
      "corrected_by": "c16",
-     "question": "How much does Arlo's Year 8 science trip cost?",
+     "question": "How much does the Wrenfield Academy Year 8 science trip cost?",
      "retrieval": {
       "5": {
-       "confidence": "low",
+       "confidence": "high",
        "n_hits": 5,
        "abstained": false,
        "rank": 1,
@@ -8537,48 +8641,49 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
          "source": "school-trip-letter.md",
-         "score": 0.4414856433868408,
-         "relevance": "low",
+         "score": 0.9263582825660706,
+         "relevance": "high",
          "rerank_score": null,
          "chunk_id": 71,
          "text": "Dear parents and carers,\n\nYear 8 will visit the Tidewater Science Centre in Portmarrow on Thursday 11 March. The trip costs £16, which covers the coach and entry; please pay through the school app by 1 March.\n\nStudents should bring a packed"
         },
         {
          "rank": 2,
-         "source": "halloran-household-notes.md",
-         "score": 0.1985379010438919,
+         "source": "wrc-membership-fees.md",
+         "score": 0.2424609661102295,
          "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 34,
-         "text": "- Bins: general waste goes out Monday night for Tuesday. Recycling every other Friday; the council calendar is on the fridge.\n- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close. £18 a less"
+         "chunk_id": 74,
+         "text": "Adult membership costs £240 a year and junior membership costs £90 a year. Students in full-time education pay £120, and a family membership (two adults and their children under 18) is £420."
         },
         {
          "rank": 3,
-         "source": "brindle-farm-shop.md",
-         "score": 0.13293403387069702,
-         "relevance": "none",
+         "source": "wrenfield-market-guide-2026.md",
+         "score": 0.23464296758174896,
+         "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 2,
-         "text": "Farm tours run on the first Saturday of each month at 11:00 and cost £6 for adults. Children go free."
+         "chunk_id": 94,
+         "text": "Pitch fees are £22 per Saturday and £15 for the farmers' market. Electricity hook-up costs £6 extra."
         },
         {
          "rank": 4,
-         "source": "note:57e19d62f040",
-         "score": 0.11876749247312546,
-         "relevance": "none",
+         "source": "wrc-regatta-entry-pack.md",
+         "score": 0.23413093388080597,
+         "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 127,
-         "text": "Ambleford Regatta has raised its entry fee to £26 per crew this year."
+         "chunk_id": 80,
+         "text": "Entries close at midnight on 1 May. Enter through British Rowing's online system; the entry fee is £18 per crew, whatever the boat class."
         },
         {
          "rank": 5,
          "source": "school-trip-update.md",
-         "score": 0.10728071630001068,
-         "relevance": "none",
+         "score": 0.22517363727092743,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 143,
          "text": "Dear parents and carers,\n\nBecause the coach company is short of drivers, the Year 8 trip to the Tidewater Science Centre has been rescheduled to Thursday 18 March. Everything else about the day is unchanged, and payments already made will b"
@@ -8586,7 +8691,7 @@
        ]
       },
       "10": {
-       "confidence": "low",
+       "confidence": "high",
        "n_hits": 10,
        "abstained": false,
        "rank": 1,
@@ -8594,96 +8699,97 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
          "source": "school-trip-letter.md",
-         "score": 0.4414856433868408,
-         "relevance": "low",
+         "score": 0.9263582825660706,
+         "relevance": "high",
          "rerank_score": null,
          "chunk_id": 71,
          "text": "Dear parents and carers,\n\nYear 8 will visit the Tidewater Science Centre in Portmarrow on Thursday 11 March. The trip costs £16, which covers the coach and entry; please pay through the school app by 1 March.\n\nStudents should bring a packed"
         },
         {
          "rank": 2,
-         "source": "halloran-household-notes.md",
-         "score": 0.1985379010438919,
+         "source": "wrc-membership-fees.md",
+         "score": 0.2424609661102295,
          "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 34,
-         "text": "- Bins: general waste goes out Monday night for Tuesday. Recycling every other Friday; the council calendar is on the fridge.\n- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close. £18 a less"
+         "chunk_id": 74,
+         "text": "Adult membership costs £240 a year and junior membership costs £90 a year. Students in full-time education pay £120, and a family membership (two adults and their children under 18) is £420."
         },
         {
          "rank": 3,
-         "source": "brindle-farm-shop.md",
-         "score": 0.13293403387069702,
-         "relevance": "none",
+         "source": "wrenfield-market-guide-2026.md",
+         "score": 0.23464296758174896,
+         "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 2,
-         "text": "Farm tours run on the first Saturday of each month at 11:00 and cost £6 for adults. Children go free."
+         "chunk_id": 94,
+         "text": "Pitch fees are £22 per Saturday and £15 for the farmers' market. Electricity hook-up costs £6 extra."
         },
         {
          "rank": 4,
-         "source": "note:57e19d62f040",
-         "score": 0.11876749247312546,
-         "relevance": "none",
+         "source": "wrc-regatta-entry-pack.md",
+         "score": 0.23413093388080597,
+         "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 127,
-         "text": "Ambleford Regatta has raised its entry fee to £26 per crew this year."
+         "chunk_id": 80,
+         "text": "Entries close at midnight on 1 May. Enter through British Rowing's online system; the entry fee is £18 per crew, whatever the boat class."
         },
         {
          "rank": 5,
          "source": "school-trip-update.md",
-         "score": 0.10728071630001068,
-         "relevance": "none",
+         "score": 0.22517363727092743,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 143,
          "text": "Dear parents and carers,\n\nBecause the coach company is short of drivers, the Year 8 trip to the Tidewater Science Centre has been rescheduled to Thursday 18 March. Everything else about the day is unchanged, and payments already made will b"
         },
         {
          "rank": 6,
-         "source": "wrc-membership-fees.md",
-         "score": 0.08060876280069351,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 74,
-         "text": "Adult membership costs £240 a year and junior membership costs £90 a year. Students in full-time education pay £120, and a family membership (two adults and their children under 18) is £420."
-        },
-        {
-         "rank": 7,
-         "source": "otters-swimming-welcome.md",
-         "score": 0.06932420283555984,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 55,
-         "text": "Fees are £34 a month by standing order. You'll need a club cap (£8) and a plain dark costume."
-        },
-        {
-         "rank": 8,
-         "source": "cordwainer-allotments-autumn.md",
-         "score": 0.06788003444671631,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 10,
-         "text": "Plot rent for 2027 is £38 for a full plot and £20 for a half plot, due on 1 January."
-        },
-        {
-         "rank": 9,
          "source": "lanternbook-customer-faq.md",
-         "score": 0.0501895472407341,
-         "relevance": "none",
+         "score": 0.21259264647960663,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 45,
          "text": "What does it cost? There are three plans. Starter is £19 a month for one room or court. Club is £49 a month for up to ten rooms, with member logins. Venue is £129 a month with unlimited rooms, the API and priority support. All prices exclud"
         },
         {
+         "rank": 7,
+         "source": "bus-route-7.md",
+         "score": 0.2041698694229126,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 8,
+         "text": "Single £2.80, day ticket £5.50. Under-19s travel for half price with a youth card. Contactless payment is accepted on every bus."
+        },
+        {
+         "rank": 8,
+         "source": "council-bins-and-recycling.md",
+         "score": 0.1927982121706009,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 14,
+         "text": "A garden waste permit costs £45 a year and covers one brown bin, collected fortnightly from March to November."
+        },
+        {
+         "rank": 9,
+         "source": "otters-swimming-welcome.md",
+         "score": 0.17552690207958221,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 55,
+         "text": "Fees are £34 a month by standing order. You'll need a club cap (£8) and a plain dark costume."
+        },
+        {
          "rank": 10,
-         "source": "lanternbook-five-years.md",
-         "score": 0.04832559823989868,
+         "source": "wrc-newsletter-january.md",
+         "score": 0.1489337831735611,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 114,
-         "text": "Lanternbook took its first booking in March 2022, for a rowing club's Saturday sculling slot. A lot has changed since then. In 2022 the Venue plan cost £99 a month and had no API at all; our first customers were three rowing clubs and a chu"
+         "chunk_id": 77,
+         "text": "From the captain. Happy new year! The river has been kind this winter and we have only lost four Saturday outings to high water. Thank you to everyone who came to the work party on 28 December: the new racks are up and the leaky shower fina"
         }
        ]
       }
@@ -8705,6 +8811,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8744,12 +8851,12 @@
         },
         {
          "rank": 5,
-         "source": "lanternbook-api-guide.md",
-         "score": 0.10270034521818161,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.11214311420917511,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 39,
-         "text": "Questions about the data model go to Maren Vardakis, the product manager for Lanternbook. Bug reports go to the support inbox, with the request ID from the response headers."
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         }
        ]
       },
@@ -8762,6 +8869,7 @@
        "hit1": true,
        "rr": 1.0,
        "marked": false,
+       "mark_names_fact": false,
        "hits": [
         {
          "rank": 1,
@@ -8801,6 +8909,15 @@
         },
         {
          "rank": 5,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.11214311420917511,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 6,
          "source": "lanternbook-api-guide.md",
          "score": 0.10270034521818161,
          "relevance": "none",
@@ -8809,7 +8926,7 @@
          "text": "Questions about the data model go to Maren Vardakis, the product manager for Lanternbook. Bug reports go to the support inbox, with the request ID from the response headers."
         },
         {
-         "rank": 6,
+         "rank": 7,
          "source": "lanternbook-architecture.md",
          "score": 0.097292460501194,
          "relevance": "none",
@@ -8818,7 +8935,7 @@
          "text": "Lanternbook is Pellucid's booking system for clubs, venues and community halls. This page is for new developers; the runbook covers day-to-day operations."
         },
         {
-         "rank": 7,
+         "rank": 8,
          "source": "lanternbook-five-years.md",
          "score": 0.0970144271850586,
          "relevance": "none",
@@ -8827,22 +8944,13 @@
          "text": "Lanternbook took its first booking in March 2022, for a rowing club's Saturday sculling slot. A lot has changed since then. In 2022 the Venue plan cost £99 a month and had no API at all; our first customers were three rowing clubs and a chu"
         },
         {
-         "rank": 8,
+         "rank": 9,
          "source": "lanternbook-status-2027-03.md",
          "score": 0.08718539774417877,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 116,
          "text": "All systems operational.\n\n- Production version: 5.4.1, deployed on 9 March.\n- Uptime over the last 30 days: 99.93%.\n- Scheduled maintenance: none planned this month."
-        },
-        {
-         "rank": 9,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.08586791902780533,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 10,
@@ -9269,11 +9377,11 @@
         {
          "rank": 5,
          "source": "flourish-about.md",
-         "score": 0.07635039836168289,
+         "score": 0.0954880639910698,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         }
        ]
       },
@@ -9330,11 +9438,11 @@
         {
          "rank": 5,
          "source": "flourish-about.md",
-         "score": 0.07635039836168289,
+         "score": 0.0954880639910698,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 6,
@@ -10394,6 +10502,15 @@
         },
         {
          "rank": 6,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.027562886476516724,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 7,
          "source": "pellucid-offsite-plan.md",
          "score": 0.019885540008544922,
          "relevance": "none",
@@ -10402,22 +10519,13 @@
          "text": "The Old Granary, Hensby, booked for Wednesday 9 and Thursday 10 June."
         },
         {
-         "rank": 7,
+         "rank": 8,
          "source": "wrenfield-ride-2027.md",
          "score": 0.018796000629663467,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 100,
          "text": "The ride is organised by the Wrenfield Round Table. Questions to the ride secretary, Mags Ashcombe (ride@wrenfieldrt.org.uk)."
-        },
-        {
-         "rank": 8,
-         "source": "route-9-launch.md",
-         "score": 0.016783270984888077,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 137,
-         "text": "From 6 April, Estuary Coaches is running a new route 9 between Market Cross and Sedgley Park Hospital. On weekdays the buses now run every 20 minutes from 07:00 to 19:00, timed to fit visiting hours and outpatient clinics. Route 9 does not "
         },
         {
          "rank": 9,
@@ -10515,7 +10623,7 @@
        "abstained": false,
        "hop_ranks": {
         "anchor": 2,
-        "target": 8
+        "target": 9
        },
        "anchor_hit": true,
        "target_hit": true,
@@ -10588,21 +10696,21 @@
         },
         {
          "rank": 8,
+         "source": "letter-from-rosalind.md",
+         "score": 0.06355415284633636,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
+        },
+        {
+         "rank": 9,
          "source": "estuary-singers-spring-news.md",
          "score": 0.05510079115629196,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 18,
          "text": "Rehearsals are on Thursdays at 19:30 at St Cuthbert's Hall, Chapel Street. Please arrive ten minutes early to help put the chairs out. Our accompanist, Leonor Quarrie, asks that everyone brings a pencil, because marking the copies in pen is"
-        },
-        {
-         "rank": 9,
-         "source": "letter-from-rosalind.md",
-         "score": 0.05050596222281456,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
         },
         {
          "rank": 10,
@@ -10783,11 +10891,11 @@
         {
          "rank": 10,
          "source": "letter-from-rosalind.md",
-         "score": 0.009819576516747475,
+         "score": 0.010416450910270214,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         }
        ]
       }
@@ -10922,21 +11030,21 @@
         },
         {
          "rank": 6,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.033464353531599045,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 7,
          "source": "pellucid-team-handbook.md",
          "score": 0.029932832345366478,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 69,
          "text": "Train fares are booked through the office manager, Yusra Danjuma. Meals on work trips are covered up to £25 a day; keep the receipts."
-        },
-        {
-         "rank": 7,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.02643377147614956,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 8,
@@ -11326,12 +11434,12 @@
      "category": "association",
      "answerable": true,
      "bridge_type": "alias",
-     "question": "How much did the record-breaking vegetable grown by the person who set the January ergo challenge weigh?",
+     "question": "How much did the award-winning vegetable grown by the person who set the rowing club's ergo challenge weigh?",
      "retrieval": {
       "5": {
-       "confidence": "none",
+       "confidence": "low",
        "n_hits": 5,
-       "abstained": true,
+       "abstained": false,
        "hop_ranks": {
         "anchor": 1,
         "target": null
@@ -11345,8 +11453,8 @@
         {
          "rank": 1,
          "source": "wrc-newsletter-january.md",
-         "score": 0.14262467622756958,
-         "relevance": "none",
+         "score": 0.2557603120803833,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 77,
          "text": "From the captain. Happy new year! The river has been kind this winter and we have only lost four Saturday outings to high water. Thank you to everyone who came to the work party on 28 December: the new racks are up and the leaky shower fina"
@@ -11354,7 +11462,7 @@
         {
          "rank": 2,
          "source": "wrc-newsletter-january.md",
-         "score": 0.12740713357925415,
+         "score": 0.15286189317703247,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 78,
@@ -11362,40 +11470,40 @@
         },
         {
          "rank": 3,
-         "source": "wrc-committee-minutes-2027-02.md",
-         "score": 0.09141412377357483,
+         "source": "wrc-membership-fees.md",
+         "score": 0.09882688522338867,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 119,
-         "text": "Present: Clemency Mabey (chair), Gideon Fairbrass, Matilda Brandreth, Samir Belkacem, Nell Coverdale.\n\n1. Roof. Corran & Sons start work on 15 February. The boathouse will stay open; the bar will be closed for two weeks.\n2. Key deposit. Gid"
+         "chunk_id": 75,
+         "text": "Membership includes use of club boats once you have passed the competence test, the ergo room, coaching at scheduled sessions and the club's insurance. Racing entries and kit are extra."
         },
         {
          "rank": 4,
-         "source": "pellucid-offsite-plan.md",
-         "score": 0.061461515724658966,
+         "source": "lanternbook-five-years.md",
+         "score": 0.06847696006298065,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 63,
-         "text": "Catered by the Granary kitchen. Tell Yusra about allergies by 1 June."
+         "chunk_id": 114,
+         "text": "Lanternbook took its first booking in March 2022, for a rowing club's Saturday sculling slot. A lot has changed since then. In 2022 the Venue plan cost £99 a month and had no API at all; our first customers were three rowing clubs and a chu"
         },
         {
          "rank": 5,
-         "source": "flourish-price-list-2027.md",
-         "score": 0.0505867525935173,
+         "source": "wrc-training-schedule.md",
+         "score": 0.06519757956266403,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 110,
-         "text": "- Cinnamon bun £2.90\n- Almond croissant £3.20\n- Cheese scone £2.60"
+         "chunk_id": 85,
+         "text": "The senior squad goes out on Saturdays at 07:00, and does an ergo session on Wednesday evenings from 19:00. Crews are posted on the board by Thursday night."
         }
        ]
       },
       "10": {
-       "confidence": "none",
+       "confidence": "low",
        "n_hits": 10,
-       "abstained": true,
+       "abstained": false,
        "hop_ranks": {
         "anchor": 1,
-        "target": 7
+        "target": 9
        },
        "anchor_hit": true,
        "target_hit": true,
@@ -11406,8 +11514,8 @@
         {
          "rank": 1,
          "source": "wrc-newsletter-january.md",
-         "score": 0.14262467622756958,
-         "relevance": "none",
+         "score": 0.2557603120803833,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 77,
          "text": "From the captain. Happy new year! The river has been kind this winter and we have only lost four Saturday outings to high water. Thank you to everyone who came to the work party on 28 December: the new racks are up and the leaky shower fina"
@@ -11415,7 +11523,7 @@
         {
          "rank": 2,
          "source": "wrc-newsletter-january.md",
-         "score": 0.12740713357925415,
+         "score": 0.15286189317703247,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 78,
@@ -11423,75 +11531,75 @@
         },
         {
          "rank": 3,
+         "source": "wrc-membership-fees.md",
+         "score": 0.09882688522338867,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 75,
+         "text": "Membership includes use of club boats once you have passed the competence test, the ergo room, coaching at scheduled sessions and the club's insurance. Racing entries and kit are extra."
+        },
+        {
+         "rank": 4,
+         "source": "lanternbook-five-years.md",
+         "score": 0.06847696006298065,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 114,
+         "text": "Lanternbook took its first booking in March 2022, for a rowing club's Saturday sculling slot. A lot has changed since then. In 2022 the Venue plan cost £99 a month and had no API at all; our first customers were three rowing clubs and a chu"
+        },
+        {
+         "rank": 5,
+         "source": "wrc-training-schedule.md",
+         "score": 0.06519757956266403,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 85,
+         "text": "The senior squad goes out on Saturdays at 07:00, and does an ergo session on Wednesday evenings from 19:00. Crews are posted on the board by Thursday night."
+        },
+        {
+         "rank": 6,
+         "source": "wrc-training-schedule.md",
+         "score": 0.05912800133228302,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 87,
+         "text": "Sunday mornings at 09:00, March to October, with Tilly."
+        },
+        {
+         "rank": 7,
+         "source": "wrc-membership-fees.md",
+         "score": 0.05473529174923897,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 74,
+         "text": "Adult membership costs £240 a year and junior membership costs £90 a year. Students in full-time education pay £120, and a family membership (two adults and their children under 18) is £420."
+        },
+        {
+         "rank": 8,
          "source": "wrc-committee-minutes-2027-02.md",
-         "score": 0.09141412377357483,
+         "score": 0.050703782588243484,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 119,
          "text": "Present: Clemency Mabey (chair), Gideon Fairbrass, Matilda Brandreth, Samir Belkacem, Nell Coverdale.\n\n1. Roof. Corran & Sons start work on 15 February. The boathouse will stay open; the bar will be closed for two weeks.\n2. Key deposit. Gid"
         },
         {
-         "rank": 4,
-         "source": "pellucid-offsite-plan.md",
-         "score": 0.061461515724658966,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 63,
-         "text": "Catered by the Granary kitchen. Tell Yusra about allergies by 1 June."
-        },
-        {
-         "rank": 5,
-         "source": "flourish-price-list-2027.md",
-         "score": 0.0505867525935173,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 110,
-         "text": "- Cinnamon bun £2.90\n- Almond croissant £3.20\n- Cheese scone £2.60"
-        },
-        {
-         "rank": 6,
-         "source": "note:7ad9104995f9",
-         "score": 0.04557952284812927,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 131,
-         "text": "The Corn Exchange winter gala: tickets have gone up to £17."
-        },
-        {
-         "rank": 7,
+         "rank": 9,
          "source": "cordwainer-allotments-autumn.md",
-         "score": 0.044842999428510666,
+         "score": 0.04827573150396347,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 9,
          "text": "First prize for the heaviest pumpkin went to Matilda Brandreth (plot 9), whose monster tipped the scales at 31 kg. Best leeks: Ruaridh Tennant (plot 14). Best jam: Margaret Ashcombe."
         },
         {
-         "rank": 8,
-         "source": "pellucid-team-handbook.md",
-         "score": 0.014847103506326675,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 65,
-         "text": "Pellucid Ltd builds Lanternbook from a converted rope works at 4 Tanner's Yard, Wrenfield. There are 23 of us."
-        },
-        {
-         "rank": 9,
-         "source": "pellucid-oncall-rota.md",
-         "score": 0.014621459878981113,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 64,
-         "text": "Each week runs from Monday 09:00 to the following Monday 09:00. The person on call carries the on-call phone (07700 900 412) and must be within 30 minutes of a laptop.\n\nWeek starting | Primary | Secondary\n1 Feb | Kipling Oduya | Samir Belka"
-        },
-        {
          "rank": 10,
-         "source": "pellucid-meeting-2027-01-14.md",
-         "score": 0.012414118275046349,
+         "source": "lanternbook-customer-faq.md",
+         "score": 0.04695142060518265,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 58,
-         "text": "Present: Marisol Quarterman (chair), Maren Vardakis, Rufus Penhallow, Kip. Notes: Maren.\n\n1. Offsite. We agreed to hold this year's team offsite at the Old Granary in Hensby. Yusra will book it for the second week of June. Budget agreed: £3"
+         "chunk_id": 45,
+         "text": "What does it cost? There are three plans. Starter is £19 a month for one room or court. Club is £49 a month for up to ten rooms, with member logins. Venue is £129 a month with unlimited rooms, the API and priority support. All prices exclud"
         }
        ]
       }
@@ -11502,7 +11610,7 @@
      "category": "association",
      "answerable": true,
      "bridge_type": "alias",
-     "question": "What is the name of the pet travelling with the relative the Hallorans collect on 20 March?",
+     "question": "What is the name of the pet travelling with the relative who arrives at Wrenfield station at 11:05?",
      "retrieval": {
       "5": {
        "confidence": "low",
@@ -11510,18 +11618,18 @@
        "abstained": false,
        "hop_ranks": {
         "anchor": 1,
-        "target": 2
+        "target": null
        },
        "anchor_hit": true,
-       "target_hit": true,
-       "all_hops_hit": true,
-       "hit": true,
+       "target_hit": false,
+       "all_hops_hit": false,
+       "hit": false,
        "hit1": false,
        "hits": [
         {
          "rank": 1,
          "source": "halloran-calendar-march.md",
-         "score": 0.4578218162059784,
+         "score": 0.44072389602661133,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 33,
@@ -11529,39 +11637,39 @@
         },
         {
          "rank": 2,
-         "source": "letter-from-rosalind.md",
-         "score": 0.1673383265733719,
-         "relevance": "none",
+         "source": "wrc-newsletter-january.md",
+         "score": 0.17605413496494293,
+         "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "chunk_id": 77,
+         "text": "From the captain. Happy new year! The river has been kind this winter and we have only lost four Saturday outings to high water. Thank you to everyone who came to the work party on 28 December: the new racks are up and the leaky shower fina"
         },
         {
          "rank": 3,
-         "source": "note:af8fe8b9e002",
-         "score": 0.1538638472557068,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 124,
-         "text": "From 1 March, customer support at Pellucid is led by Delphine Achebe."
-        },
-        {
-         "rank": 4,
          "source": "note:ccc6b385a7a3",
-         "score": 0.10313918441534042,
+         "score": 0.13700316846370697,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 141,
          "text": "Ros's return train on Monday 22 March now leaves Wrenfield at 16:40."
         },
         {
-         "rank": 5,
-         "source": "note:13b0fdc3dce5",
-         "score": 0.0693124309182167,
+         "rank": 4,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.12742730975151062,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 138,
-         "text": "Granny Bea's birthday is on 2 August and she loves freesias."
+         "chunk_id": 100,
+         "text": "The ride is organised by the Wrenfield Round Table. Questions to the ride secretary, Mags Ashcombe (ride@wrenfieldrt.org.uk)."
+        },
+        {
+         "rank": 5,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.1252201348543167,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 98,
+         "text": "The route is 60 km through Sedgley Park, Hensby and the Gorsey valley, finishing back in Wrenfield at the Strand. There is a feed station at Brindle Farm at 32 km."
         }
        ]
       },
@@ -11571,18 +11679,18 @@
        "abstained": false,
        "hop_ranks": {
         "anchor": 1,
-        "target": 2
+        "target": null
        },
        "anchor_hit": true,
-       "target_hit": true,
-       "all_hops_hit": true,
-       "hit": true,
+       "target_hit": false,
+       "all_hops_hit": false,
+       "hit": false,
        "hit1": false,
        "hits": [
         {
          "rank": 1,
          "source": "halloran-calendar-march.md",
-         "score": 0.4578218162059784,
+         "score": 0.44072389602661133,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 33,
@@ -11590,84 +11698,84 @@
         },
         {
          "rank": 2,
-         "source": "letter-from-rosalind.md",
-         "score": 0.1673383265733719,
-         "relevance": "none",
+         "source": "wrc-newsletter-january.md",
+         "score": 0.17605413496494293,
+         "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "chunk_id": 77,
+         "text": "From the captain. Happy new year! The river has been kind this winter and we have only lost four Saturday outings to high water. Thank you to everyone who came to the work party on 28 December: the new racks are up and the leaky shower fina"
         },
         {
          "rank": 3,
-         "source": "note:af8fe8b9e002",
-         "score": 0.1538638472557068,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 124,
-         "text": "From 1 March, customer support at Pellucid is led by Delphine Achebe."
-        },
-        {
-         "rank": 4,
          "source": "note:ccc6b385a7a3",
-         "score": 0.10313918441534042,
+         "score": 0.13700316846370697,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 141,
          "text": "Ros's return train on Monday 22 March now leaves Wrenfield at 16:40."
         },
         {
-         "rank": 5,
-         "source": "note:13b0fdc3dce5",
-         "score": 0.0693124309182167,
+         "rank": 4,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.12742730975151062,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 138,
-         "text": "Granny Bea's birthday is on 2 August and she loves freesias."
+         "chunk_id": 100,
+         "text": "The ride is organised by the Wrenfield Round Table. Questions to the ride secretary, Mags Ashcombe (ride@wrenfieldrt.org.uk)."
+        },
+        {
+         "rank": 5,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.1252201348543167,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 98,
+         "text": "The route is 60 km through Sedgley Park, Hensby and the Gorsey valley, finishing back in Wrenfield at the Strand. There is a feed station at Brindle Farm at 32 km."
         },
         {
          "rank": 6,
-         "source": "halloran-household-notes.md",
-         "score": 0.05996111407876015,
+         "source": "bus-route-7.md",
+         "score": 0.10597460716962814,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 34,
-         "text": "- Bins: general waste goes out Monday night for Tuesday. Recycling every other Friday; the council calendar is on the fridge.\n- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close. £18 a less"
+         "chunk_id": 4,
+         "text": "Operated by Estuary Coaches. Timetable valid from 4 January 2027."
         },
         {
          "rank": 7,
-         "source": "pellucid-oncall-rota.md",
-         "score": 0.04423975199460983,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 64,
-         "text": "Each week runs from Monday 09:00 to the following Monday 09:00. The person on call carries the on-call phone (07700 900 412) and must be within 30 minutes of a laptop.\n\nWeek starting | Primary | Secondary\n1 Feb | Kipling Oduya | Samir Belka"
-        },
-        {
-         "rank": 8,
-         "source": "flourish-price-list-2027.md",
-         "score": 0.04162843897938728,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 110,
-         "text": "- Cinnamon bun £2.90\n- Almond croissant £3.20\n- Cheese scone £2.60"
-        },
-        {
-         "rank": 9,
          "source": "wrenfield-ride-2027.md",
-         "score": 0.041148606687784195,
+         "score": 0.09783420711755753,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 99,
          "text": "Entry is £25, all of which goes to the Estuary Lifeboat appeal. Teams of four or more riders get their name on the finish board."
         },
         {
-         "rank": 10,
-         "source": "estuary-singers-spring-news.md",
-         "score": 0.03906865790486336,
+         "rank": 8,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.09638308733701706,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 20,
-         "text": "Saturday 13 March, 10:00 to 13:00, at St Cuthbert's. Lunch is bring-and-share."
+         "chunk_id": 97,
+         "text": "The ride is on Sunday 6 June 2027. The ride starts at 08:00 from Market Cross. Numbers are handed out at the town hall from 07:00."
+        },
+        {
+         "rank": 9,
+         "source": "school-trip-letter.md",
+         "score": 0.08885441720485687,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 71,
+         "text": "Dear parents and carers,\n\nYear 8 will visit the Tidewater Science Centre in Portmarrow on Thursday 11 March. The trip costs £16, which covers the coach and entry; please pay through the school app by 1 March.\n\nStudents should bring a packed"
+        },
+        {
+         "rank": 10,
+         "source": "bus-route-7.md",
+         "score": 0.08139841258525848,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 8,
+         "text": "Single £2.80, day ticket £5.50. Under-19s travel for half price with a youth card. Contactless payment is accepted on every bus."
         }
        ]
       }
@@ -12015,11 +12123,11 @@
         {
          "rank": 10,
          "source": "letter-from-rosalind.md",
-         "score": 0.0235143955796957,
+         "score": 0.01647203601896763,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         }
        ]
       }
@@ -12030,12 +12138,12 @@
      "category": "association",
      "answerable": true,
      "bridge_type": "role",
-     "question": "Who must be told about a capsize?",
+     "question": "What is the name of the person who must be told about a capsize?",
      "retrieval": {
       "5": {
-       "confidence": "low",
+       "confidence": "none",
        "n_hits": 5,
-       "abstained": false,
+       "abstained": true,
        "hop_ranks": {
         "anchor": 1,
         "target": null
@@ -12049,153 +12157,153 @@
         {
          "rank": 1,
          "source": "wrc-safety-rules.md",
-         "score": 0.1817999929189682,
-         "relevance": "low",
+         "score": 0.15996387600898743,
+         "relevance": "none",
          "rerank_score": null,
          "chunk_id": 83,
          "text": "1. River level. No crew boats go out when the gauge at Gorsey Bridge reads above 1.8 metres. Singles and doubles stop at 1.5 metres.\n2. Light. Boats must be off the water by sunset and carry lights before sunrise.\n3. Launch. A safety launch"
         },
         {
          "rank": 2,
-         "source": "estuary-singers-welcome.md",
-         "score": 0.06316380202770233,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 24,
-         "text": "Rehearsals are friendly but we do work hard. New singers get a buddy in their section for the first term. We sing two concerts a year, plus carols in the market square in December."
-        },
-        {
-         "rank": 3,
          "source": "lanternbook-ops-runbook.md",
-         "score": 0.05815733224153519,
+         "score": 0.0627099871635437,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 49,
          "text": "The on-call engineer must acknowledge a page within 15 minutes. If nobody acknowledges, the page escalates to Marisol Quarterman, the CTO. Out of hours, call the bridge line rather than sending chat messages, and write up anything that woke"
         },
         {
-         "rank": 4,
-         "source": "wrenfield-library-guide.md",
-         "score": 0.05304190516471863,
+         "rank": 3,
+         "source": "note:110f7a26807e",
+         "score": 0.051520124077796936,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 90,
-         "text": "The Estuary Room holds 40 people and has a projector and a hearing loop. Rooms must be booked at least three days in advance at the front desk or through the library's Lanternbook page."
+         "chunk_id": 117,
+         "text": "Pellucid: Tobias Rennick is now the product manager for Ledgerline, the new invoicing product."
+        },
+        {
+         "rank": 4,
+         "source": "pellucid-oncall-rota.md",
+         "score": 0.05127831920981407,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 64,
+         "text": "Each week runs from Monday 09:00 to the following Monday 09:00. The person on call carries the on-call phone (07700 900 412) and must be within 30 minutes of a laptop.\n\nWeek starting | Primary | Secondary\n1 Feb | Kipling Oduya | Samir Belka"
         },
         {
          "rank": 5,
-         "source": "lanternbook-api-guide.md",
-         "score": 0.028085744008421898,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.034388862550258636,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 39,
-         "text": "Questions about the data model go to Maren Vardakis, the product manager for Lanternbook. Bug reports go to the support inbox, with the request ID from the response headers."
+         "chunk_id": 100,
+         "text": "The ride is organised by the Wrenfield Round Table. Questions to the ride secretary, Mags Ashcombe (ride@wrenfieldrt.org.uk)."
         }
        ]
       },
       "10": {
-       "confidence": "low",
+       "confidence": "none",
        "n_hits": 10,
-       "abstained": false,
+       "abstained": true,
        "hop_ranks": {
         "anchor": 1,
-        "target": 9
+        "target": null
        },
        "anchor_hit": true,
-       "target_hit": true,
-       "all_hops_hit": true,
-       "hit": true,
+       "target_hit": false,
+       "all_hops_hit": false,
+       "hit": false,
        "hit1": false,
        "hits": [
         {
          "rank": 1,
          "source": "wrc-safety-rules.md",
-         "score": 0.1817999929189682,
-         "relevance": "low",
+         "score": 0.15996387600898743,
+         "relevance": "none",
          "rerank_score": null,
          "chunk_id": 83,
          "text": "1. River level. No crew boats go out when the gauge at Gorsey Bridge reads above 1.8 metres. Singles and doubles stop at 1.5 metres.\n2. Light. Boats must be off the water by sunset and carry lights before sunrise.\n3. Launch. A safety launch"
         },
         {
          "rank": 2,
-         "source": "estuary-singers-welcome.md",
-         "score": 0.06316380202770233,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 24,
-         "text": "Rehearsals are friendly but we do work hard. New singers get a buddy in their section for the first term. We sing two concerts a year, plus carols in the market square in December."
-        },
-        {
-         "rank": 3,
          "source": "lanternbook-ops-runbook.md",
-         "score": 0.05815733224153519,
+         "score": 0.0627099871635437,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 49,
          "text": "The on-call engineer must acknowledge a page within 15 minutes. If nobody acknowledges, the page escalates to Marisol Quarterman, the CTO. Out of hours, call the bridge line rather than sending chat messages, and write up anything that woke"
         },
         {
-         "rank": 4,
-         "source": "wrenfield-library-guide.md",
-         "score": 0.05304190516471863,
+         "rank": 3,
+         "source": "note:110f7a26807e",
+         "score": 0.051520124077796936,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 90,
-         "text": "The Estuary Room holds 40 people and has a projector and a hearing loop. Rooms must be booked at least three days in advance at the front desk or through the library's Lanternbook page."
+         "chunk_id": 117,
+         "text": "Pellucid: Tobias Rennick is now the product manager for Ledgerline, the new invoicing product."
+        },
+        {
+         "rank": 4,
+         "source": "pellucid-oncall-rota.md",
+         "score": 0.05127831920981407,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 64,
+         "text": "Each week runs from Monday 09:00 to the following Monday 09:00. The person on call carries the on-call phone (07700 900 412) and must be within 30 minutes of a laptop.\n\nWeek starting | Primary | Secondary\n1 Feb | Kipling Oduya | Samir Belka"
         },
         {
          "rank": 5,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.034388862550258636,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 100,
+         "text": "The ride is organised by the Wrenfield Round Table. Questions to the ride secretary, Mags Ashcombe (ride@wrenfieldrt.org.uk)."
+        },
+        {
+         "rank": 6,
          "source": "lanternbook-api-guide.md",
-         "score": 0.028085744008421898,
+         "score": 0.027178646996617317,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 39,
          "text": "Questions about the data model go to Maren Vardakis, the product manager for Lanternbook. Bug reports go to the support inbox, with the request ID from the response headers."
         },
         {
-         "rank": 6,
+         "rank": 7,
+         "source": "pellucid-team-handbook.md",
+         "score": 0.021938806399703026,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 67,
+         "text": "Most of the team is in the office on Tuesdays and Wednesdays. Kipling Oduya works from home on Thursdays and Fridays, and Marisol Quarterman spends Mondays at the Hensby co-working space with the sales team. Samir Belkacem joined Pellucid i"
+        },
+        {
+         "rank": 8,
          "source": "wrenfield-library-guide.md",
-         "score": 0.022902103140950203,
+         "score": 0.019375063478946686,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 92,
          "text": "The local history collection is on the first floor. This spring Gideon Fairbrass is giving three talks there on the history of the rope works, on the last Tuesday of March, April and May at 19:00. Places are free but limited."
         },
         {
-         "rank": 7,
+         "rank": 9,
          "source": "otters-swimming-welcome.md",
-         "score": 0.019985806196928024,
+         "score": 0.017454378306865692,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 54,
          "text": "Head coach: Joost Valkema. Stretching classes on Friday evenings are run by the Health Centre's physiotherapist, a former Olympic swimmer for the Netherlands."
         },
         {
-         "rank": 8,
+         "rank": 10,
          "source": "physio-appointment-letter.md",
-         "score": 0.01786191761493683,
+         "score": 0.013786699622869492,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 70,
          "text": "Wrenfield Health Centre, Physiotherapy Department Mariner Road, Wrenfield\n\n15 February 2027\n\nDear Mr Halloran,\n\nFollowing your referral for your right shoulder, we have booked a course of six physiotherapy sessions for you with Wilma Ingelh"
-        },
-        {
-         "rank": 9,
-         "source": "wrc-committee-minutes-2026-11.md",
-         "score": 0.015804648399353027,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 72,
-         "text": "Present: Clemency Mabey (captain, chair), Gideon Fairbrass (treasurer), Matilda Brandreth (head coach), Samir Belkacem (juniors), Nell Coverdale (secretary).\n\n1. Accounts. Gideon reported a surplus of £2,140 for the year, mostly from the au"
-        },
-        {
-         "rank": 10,
-         "source": "wrc-committee-minutes-2027-02.md",
-         "score": 0.013674412854015827,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 119,
-         "text": "Present: Clemency Mabey (chair), Gideon Fairbrass, Matilda Brandreth, Samir Belkacem, Nell Coverdale.\n\n1. Roof. Corran & Sons start work on 15 February. The boathouse will stay open; the bar will be closed for two weeks.\n2. Key deposit. Gid"
         }
        ]
       }
@@ -12206,7 +12314,7 @@
      "category": "association",
      "answerable": true,
      "bridge_type": "role",
-     "question": "Who organises the stalls that open at 10:00 at the estuary festival?",
+     "question": "What is the name of the person who organises the stalls that open at 10:00 at the estuary festival?",
      "retrieval": {
       "5": {
        "confidence": "medium",
@@ -12225,7 +12333,7 @@
         {
          "rank": 1,
          "source": "estuary-festival-programme.md",
-         "score": 0.791385293006897,
+         "score": 0.7386364340782166,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 17,
@@ -12234,7 +12342,7 @@
         {
          "rank": 2,
          "source": "halloran-calendar-march.md",
-         "score": 0.17359310388565063,
+         "score": 0.17812763154506683,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 33,
@@ -12243,29 +12351,29 @@
         {
          "rank": 3,
          "source": "estuary-singers-spring-news.md",
-         "score": 0.1662408411502838,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 18,
-         "text": "Rehearsals are on Thursdays at 19:30 at St Cuthbert's Hall, Chapel Street. Please arrive ten minutes early to help put the chairs out. Our accompanist, Leonor Quarrie, asks that everyone brings a pencil, because marking the copies in pen is"
-        },
-        {
-         "rank": 4,
-         "source": "estuary-singers-spring-news.md",
-         "score": 0.15310047566890717,
-         "relevance": "none",
+         "score": 0.1695982664823532,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 20,
          "text": "Saturday 13 March, 10:00 to 13:00, at St Cuthbert's. Lunch is bring-and-share."
         },
         {
-         "rank": 5,
+         "rank": 4,
          "source": "note:509aa7cb6d1d",
-         "score": 0.09685695171356201,
+         "score": 0.12495114654302597,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 130,
          "text": "Estuary Singers: after the open evening the choir now has 44 singers."
+        },
+        {
+         "rank": 5,
+         "source": "estuary-singers-welcome.md",
+         "score": 0.09696328639984131,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 22,
+         "text": "The Estuary Singers are Wrenfield's community choir. Anyone can join: there is no audition, and you don't need to read music, although it helps."
         }
        ]
       },
@@ -12286,7 +12394,7 @@
         {
          "rank": 1,
          "source": "estuary-festival-programme.md",
-         "score": 0.791385293006897,
+         "score": 0.7386364340782166,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 17,
@@ -12295,7 +12403,7 @@
         {
          "rank": 2,
          "source": "halloran-calendar-march.md",
-         "score": 0.17359310388565063,
+         "score": 0.17812763154506683,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 33,
@@ -12304,52 +12412,52 @@
         {
          "rank": 3,
          "source": "estuary-singers-spring-news.md",
-         "score": 0.1662408411502838,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 18,
-         "text": "Rehearsals are on Thursdays at 19:30 at St Cuthbert's Hall, Chapel Street. Please arrive ten minutes early to help put the chairs out. Our accompanist, Leonor Quarrie, asks that everyone brings a pencil, because marking the copies in pen is"
-        },
-        {
-         "rank": 4,
-         "source": "estuary-singers-spring-news.md",
-         "score": 0.15310047566890717,
-         "relevance": "none",
+         "score": 0.1695982664823532,
+         "relevance": "low",
          "rerank_score": null,
          "chunk_id": 20,
          "text": "Saturday 13 March, 10:00 to 13:00, at St Cuthbert's. Lunch is bring-and-share."
         },
         {
-         "rank": 5,
+         "rank": 4,
          "source": "note:509aa7cb6d1d",
-         "score": 0.09685695171356201,
+         "score": 0.12495114654302597,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 130,
          "text": "Estuary Singers: after the open evening the choir now has 44 singers."
         },
         {
-         "rank": 6,
-         "source": "estuary-singers-summer-news.md",
-         "score": 0.08657332509756088,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 129,
-         "text": "Thank you all for a wonderful spring concert, and for the £1,150 raised for the hall's new heating.\n\nLooking ahead: the committee has been talking to the Corn Exchange, and next season we may move rehearsals there, which would also let us s"
-        },
-        {
-         "rank": 7,
+         "rank": 5,
          "source": "estuary-singers-welcome.md",
-         "score": 0.07913418859243393,
+         "score": 0.09696328639984131,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 22,
          "text": "The Estuary Singers are Wrenfield's community choir. Anyone can join: there is no audition, and you don't need to read music, although it helps."
         },
         {
+         "rank": 6,
+         "source": "wrenfield-library-guide.md",
+         "score": 0.09650566428899765,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 90,
+         "text": "The Estuary Room holds 40 people and has a projector and a hearing loop. Rooms must be booked at least three days in advance at the front desk or through the library's Lanternbook page."
+        },
+        {
+         "rank": 7,
+         "source": "estuary-singers-summer-news.md",
+         "score": 0.08746010065078735,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 129,
+         "text": "Thank you all for a wonderful spring concert, and for the £1,150 raised for the hall's new heating.\n\nLooking ahead: the committee has been talking to the Corn Exchange, and next season we may move rehearsals there, which would also let us s"
+        },
+        {
          "rank": 8,
          "source": "bus-route-7.md",
-         "score": 0.0778987929224968,
+         "score": 0.0848073810338974,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 4,
@@ -12357,17 +12465,17 @@
         },
         {
          "rank": 9,
-         "source": "wrenfield-library-guide.md",
-         "score": 0.06344471126794815,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.07898624241352081,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 90,
-         "text": "The Estuary Room holds 40 people and has a projector and a hearing loop. Rooms must be booked at least three days in advance at the front desk or through the library's Lanternbook page."
+         "chunk_id": 99,
+         "text": "Entry is £25, all of which goes to the Estuary Lifeboat appeal. Teams of four or more riders get their name on the finish board."
         },
         {
          "rank": 10,
          "source": "route-9-launch.md",
-         "score": 0.03699205070734024,
+         "score": 0.03784523904323578,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 137,
@@ -12534,11 +12642,11 @@
         {
          "rank": 9,
          "source": "letter-from-rosalind.md",
-         "score": 0.03954387828707695,
+         "score": 0.03842141106724739,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 10,
@@ -12558,7 +12666,7 @@
      "category": "association",
      "answerable": true,
      "bridge_type": "role",
-     "question": "Who briefs the marshals at the spring regatta?",
+     "question": "What is the name of the person who briefs the marshals at the spring regatta?",
      "retrieval": {
       "5": {
        "confidence": "medium",
@@ -12577,7 +12685,7 @@
         {
          "rank": 1,
          "source": "wrc-regatta-entry-pack.md",
-         "score": 0.786094605922699,
+         "score": 0.7824711799621582,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 81,
@@ -12586,7 +12694,7 @@
         {
          "rank": 2,
          "source": "wrc-regatta-entry-pack.md",
-         "score": 0.3696577548980713,
+         "score": 0.4853869080543518,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 79,
@@ -12595,7 +12703,7 @@
         {
          "rank": 3,
          "source": "regatta-poster-2027.md",
-         "score": 0.311057448387146,
+         "score": 0.2885189354419708,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 126,
@@ -12604,7 +12712,7 @@
         {
          "rank": 4,
          "source": "wrc-newsletter-january.md",
-         "score": 0.30537912249565125,
+         "score": 0.26899054646492004,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 78,
@@ -12613,7 +12721,7 @@
         {
          "rank": 5,
          "source": "wrc-committee-minutes-2026-11.md",
-         "score": 0.2844288945198059,
+         "score": 0.20884600281715393,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 72,
@@ -12638,7 +12746,7 @@
         {
          "rank": 1,
          "source": "wrc-regatta-entry-pack.md",
-         "score": 0.786094605922699,
+         "score": 0.7824711799621582,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 81,
@@ -12647,7 +12755,7 @@
         {
          "rank": 2,
          "source": "wrc-regatta-entry-pack.md",
-         "score": 0.3696577548980713,
+         "score": 0.4853869080543518,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 79,
@@ -12656,7 +12764,7 @@
         {
          "rank": 3,
          "source": "regatta-poster-2027.md",
-         "score": 0.311057448387146,
+         "score": 0.2885189354419708,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 126,
@@ -12665,7 +12773,7 @@
         {
          "rank": 4,
          "source": "wrc-newsletter-january.md",
-         "score": 0.30537912249565125,
+         "score": 0.26899054646492004,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 78,
@@ -12674,7 +12782,7 @@
         {
          "rank": 5,
          "source": "wrc-committee-minutes-2026-11.md",
-         "score": 0.2844288945198059,
+         "score": 0.20884600281715393,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 72,
@@ -12683,7 +12791,7 @@
         {
          "rank": 6,
          "source": "wrc-regatta-entry-pack.md",
-         "score": 0.21694542467594147,
+         "score": 0.20756861567497253,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 82,
@@ -12691,26 +12799,26 @@
         },
         {
          "rank": 7,
-         "source": "wrc-committee-minutes-2027-02.md",
-         "score": 0.20040780305862427,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 119,
-         "text": "Present: Clemency Mabey (chair), Gideon Fairbrass, Matilda Brandreth, Samir Belkacem, Nell Coverdale.\n\n1. Roof. Corran & Sons start work on 15 February. The boathouse will stay open; the bar will be closed for two weeks.\n2. Key deposit. Gid"
-        },
-        {
-         "rank": 8,
          "source": "wrc-regatta-entry-pack.md",
-         "score": 0.1677919328212738,
+         "score": 0.15363049507141113,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 80,
          "text": "Entries close at midnight on 1 May. Enter through British Rowing's online system; the entry fee is £18 per crew, whatever the boat class."
         },
         {
+         "rank": 8,
+         "source": "wrc-committee-minutes-2027-02.md",
+         "score": 0.13184133172035217,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 119,
+         "text": "Present: Clemency Mabey (chair), Gideon Fairbrass, Matilda Brandreth, Samir Belkacem, Nell Coverdale.\n\n1. Roof. Corran & Sons start work on 15 February. The boathouse will stay open; the bar will be closed for two weeks.\n2. Key deposit. Gid"
+        },
+        {
          "rank": 9,
          "source": "note:57e19d62f040",
-         "score": 0.1192292794585228,
+         "score": 0.10921221971511841,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 127,
@@ -12719,7 +12827,7 @@
         {
          "rank": 10,
          "source": "estuary-singers-spring-news.md",
-         "score": 0.09976611286401749,
+         "score": 0.08669918030500412,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 20,
@@ -12928,21 +13036,21 @@
        "hits": [
         {
          "rank": 1,
-         "source": "letter-from-rosalind.md",
-         "score": 0.056804358959198,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
-        },
-        {
-         "rank": 2,
          "source": "note:d14ef590703a",
          "score": 0.046851515769958496,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 101,
          "text": "Felix's bike lock combination is 4719."
+        },
+        {
+         "rank": 2,
+         "source": "letter-from-rosalind.md",
+         "score": 0.04680551961064339,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 3,
@@ -12989,21 +13097,21 @@
        "hits": [
         {
          "rank": 1,
-         "source": "letter-from-rosalind.md",
-         "score": 0.056804358959198,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
-        },
-        {
-         "rank": 2,
          "source": "note:d14ef590703a",
          "score": 0.046851515769958496,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 101,
          "text": "Felix's bike lock combination is 4719."
+        },
+        {
+         "rank": 2,
+         "source": "letter-from-rosalind.md",
+         "score": 0.04680551961064339,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 3,
@@ -13477,11 +13585,11 @@
         {
          "rank": 3,
          "source": "flourish-about.md",
-         "score": 0.12021121382713318,
+         "score": 0.14828842878341675,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 4,
@@ -13541,11 +13649,11 @@
         {
          "rank": 3,
          "source": "flourish-about.md",
-         "score": 0.12021121382713318,
+         "score": 0.14828842878341675,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 4,
@@ -14005,11 +14113,11 @@
         {
          "rank": 1,
          "source": "letter-from-rosalind.md",
-         "score": 0.2001386433839798,
+         "score": 0.21974937617778778,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 2,
@@ -14070,11 +14178,11 @@
         {
          "rank": 1,
          "source": "letter-from-rosalind.md",
-         "score": 0.2001386433839798,
+         "score": 0.21974937617778778,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 2,
@@ -14577,21 +14685,21 @@
         },
         {
          "rank": 4,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.2889788746833801,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 5,
          "source": "note:110f7a26807e",
          "score": 0.2735256254673004,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 117,
          "text": "Pellucid: Tobias Rennick is now the product manager for Ledgerline, the new invoicing product."
-        },
-        {
-         "rank": 5,
-         "source": "note:af8fe8b9e002",
-         "score": 0.2713344097137451,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 124,
-         "text": "From 1 March, customer support at Pellucid is led by Delphine Achebe."
         }
        ]
       },
@@ -14641,6 +14749,15 @@
         },
         {
          "rank": 4,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.2889788746833801,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 5,
          "source": "note:110f7a26807e",
          "score": 0.2735256254673004,
          "relevance": "low",
@@ -14649,22 +14766,13 @@
          "text": "Pellucid: Tobias Rennick is now the product manager for Ledgerline, the new invoicing product."
         },
         {
-         "rank": 5,
+         "rank": 6,
          "source": "note:af8fe8b9e002",
          "score": 0.2713344097137451,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 124,
          "text": "From 1 March, customer support at Pellucid is led by Delphine Achebe."
-        },
-        {
-         "rank": 6,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.26463887095451355,
-         "relevance": "low",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 7,
@@ -15006,11 +15114,11 @@
         {
          "rank": 6,
          "source": "letter-from-rosalind.md",
-         "score": 0.06236695498228073,
+         "score": 0.05866609886288643,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 7,
@@ -15188,21 +15296,21 @@
         },
         {
          "rank": 8,
+         "source": "letter-from-rosalind.md",
+         "score": 0.06301375478506088,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
+        },
+        {
+         "rank": 9,
          "source": "lanternbook-customer-faq.md",
          "score": 0.059904348105192184,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 45,
          "text": "What does it cost? There are three plans. Starter is £19 a month for one room or court. Club is £49 a month for up to ten rooms, with member logins. Venue is £129 a month with unlimited rooms, the API and priority support. All prices exclud"
-        },
-        {
-         "rank": 9,
-         "source": "letter-from-rosalind.md",
-         "score": 0.04991208389401436,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
         },
         {
          "rank": 10,
@@ -15739,11 +15847,11 @@
         {
          "rank": 2,
          "source": "letter-from-rosalind.md",
-         "score": 0.11348684132099152,
+         "score": 0.1333877295255661,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 3,
@@ -15795,11 +15903,11 @@
         {
          "rank": 2,
          "source": "letter-from-rosalind.md",
-         "score": 0.11348684132099152,
+         "score": 0.1333877295255661,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         },
         {
          "rank": 3,
@@ -16040,7 +16148,7 @@
      "category": "unanswerable",
      "answerable": false,
      "subtype": "near-miss",
-     "question": "What time does Wrenfield Library open on Sundays?",
+     "question": "What time does Wrenfield Library open on bank holidays?",
      "retrieval": {
       "5": {
        "confidence": "medium",
@@ -16050,7 +16158,7 @@
         {
          "rank": 1,
          "source": "wrenfield-library-guide.md",
-         "score": 0.7074068188667297,
+         "score": 0.8017337918281555,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 89,
@@ -16058,39 +16166,39 @@
         },
         {
          "rank": 2,
-         "source": "note:ba7d9cce8a42",
-         "score": 0.6117451786994934,
-         "relevance": "medium",
-         "rerank_score": null,
-         "chunk_id": 125,
-         "text": "Wrenfield Library: this Saturday only, the library closes at 13:00 for staff training."
-        },
-        {
-         "rank": 3,
          "source": "estuary-festival-programme.md",
-         "score": 0.5873882174491882,
+         "score": 0.6238492131233215,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 17,
          "text": "- 10:00 Stalls open on the Strand. The stalls are organised by the town centre manager.\n- 11:00 Bake-off judging in the Corn Exchange. This year's judge is the owner of the bakery on Salter Street, who rowed for Poland as a junior.\n- 12:30 "
         },
         {
-         "rank": 4,
-         "source": "wrenfield-ride-final-email.md",
-         "score": 0.49577540159225464,
-         "relevance": "low",
+         "rank": 3,
+         "source": "note:ba7d9cce8a42",
+         "score": 0.5722025036811829,
+         "relevance": "medium",
          "rerank_score": null,
-         "chunk_id": 142,
-         "text": "Thank you for entering! A few last things before Sunday.\n\nRegistration on the day now closes at 07:40, so that the marshals can get out onto the course in time. If you can't make it by then, ring the ride phone and we will hold your number."
+         "chunk_id": 125,
+         "text": "Wrenfield Library: this Saturday only, the library closes at 13:00 for staff training."
         },
         {
-         "rank": 5,
+         "rank": 4,
          "source": "wrenfield-library-guide.md",
-         "score": 0.46878570318222046,
+         "score": 0.3905523419380188,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 92,
          "text": "The local history collection is on the first floor. This spring Gideon Fairbrass is giving three talks there on the history of the rope works, on the last Tuesday of March, April and May at 19:00. Places are free but limited."
+        },
+        {
+         "rank": 5,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.2737233340740204,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 97,
+         "text": "The ride is on Sunday 6 June 2027. The ride starts at 08:00 from Market Cross. Numbers are handed out at the town hall from 07:00."
         }
        ]
       },
@@ -16102,7 +16210,7 @@
         {
          "rank": 1,
          "source": "wrenfield-library-guide.md",
-         "score": 0.7074068188667297,
+         "score": 0.8017337918281555,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 89,
@@ -16110,62 +16218,62 @@
         },
         {
          "rank": 2,
-         "source": "note:ba7d9cce8a42",
-         "score": 0.6117451786994934,
-         "relevance": "medium",
-         "rerank_score": null,
-         "chunk_id": 125,
-         "text": "Wrenfield Library: this Saturday only, the library closes at 13:00 for staff training."
-        },
-        {
-         "rank": 3,
          "source": "estuary-festival-programme.md",
-         "score": 0.5873882174491882,
+         "score": 0.6238492131233215,
          "relevance": "medium",
          "rerank_score": null,
          "chunk_id": 17,
          "text": "- 10:00 Stalls open on the Strand. The stalls are organised by the town centre manager.\n- 11:00 Bake-off judging in the Corn Exchange. This year's judge is the owner of the bakery on Salter Street, who rowed for Poland as a junior.\n- 12:30 "
         },
         {
-         "rank": 4,
-         "source": "wrenfield-ride-final-email.md",
-         "score": 0.49577540159225464,
-         "relevance": "low",
+         "rank": 3,
+         "source": "note:ba7d9cce8a42",
+         "score": 0.5722025036811829,
+         "relevance": "medium",
          "rerank_score": null,
-         "chunk_id": 142,
-         "text": "Thank you for entering! A few last things before Sunday.\n\nRegistration on the day now closes at 07:40, so that the marshals can get out onto the course in time. If you can't make it by then, ring the ride phone and we will hold your number."
+         "chunk_id": 125,
+         "text": "Wrenfield Library: this Saturday only, the library closes at 13:00 for staff training."
         },
         {
-         "rank": 5,
+         "rank": 4,
          "source": "wrenfield-library-guide.md",
-         "score": 0.46878570318222046,
+         "score": 0.3905523419380188,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 92,
          "text": "The local history collection is on the first floor. This spring Gideon Fairbrass is giving three talks there on the history of the rope works, on the last Tuesday of March, April and May at 19:00. Places are free but limited."
         },
         {
-         "rank": 6,
-         "source": "note:0ff0e4b20b31",
-         "score": 0.3721494674682617,
+         "rank": 5,
+         "source": "wrenfield-ride-2027.md",
+         "score": 0.2737233340740204,
          "relevance": "low",
          "rerank_score": null,
-         "chunk_id": 108,
-         "text": "Flourish now opens on Sundays too, from 09:00 to 13:00."
+         "chunk_id": 97,
+         "text": "The ride is on Sunday 6 June 2027. The ride starts at 08:00 from Market Cross. Numbers are handed out at the town hall from 07:00."
         },
         {
-         "rank": 7,
+         "rank": 6,
          "source": "council-bins-and-recycling.md",
-         "score": 0.2774536907672882,
+         "score": 0.22321069240570068,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 15,
          "text": "The Gasworks Lane recycling centre is open Thursday to Monday, 08:00 to 17:00. Vans and trailers need a free permit, booked online."
         },
         {
+         "rank": 7,
+         "source": "wrenfield-ride-final-email.md",
+         "score": 0.21324469149112701,
+         "relevance": "low",
+         "rerank_score": null,
+         "chunk_id": 142,
+         "text": "Thank you for entering! A few last things before Sunday.\n\nRegistration on the day now closes at 07:40, so that the marshals can get out onto the course in time. If you can't make it by then, ring the ride phone and we will hold your number."
+        },
+        {
          "rank": 8,
          "source": "wrenfield-library-guide.md",
-         "score": 0.22291308641433716,
+         "score": 0.20447465777397156,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 90,
@@ -16174,7 +16282,7 @@
         {
          "rank": 9,
          "source": "wrenfield-library-guide.md",
-         "score": 0.12117830663919449,
+         "score": 0.1287488490343094,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 91,
@@ -16183,7 +16291,7 @@
         {
          "rank": 10,
          "source": "wrenfield-library-guide.md",
-         "score": 0.11078616976737976,
+         "score": 0.09687679260969162,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 88,
@@ -16217,11 +16325,11 @@
         {
          "rank": 2,
          "source": "flourish-about.md",
-         "score": 0.2252550572156906,
+         "score": 0.21938103437423706,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 3,
@@ -16269,11 +16377,11 @@
         {
          "rank": 2,
          "source": "flourish-about.md",
-         "score": 0.2252550572156906,
+         "score": 0.21938103437423706,
          "relevance": "low",
          "rerank_score": null,
          "chunk_id": 27,
-         "text": "We are open Tuesday to Saturday, 07:30 to 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
+         "text": "On Tuesdays to Saturdays we open at 07:30 and close at 15:00. Bread is usually sold out by early afternoon, so come early or ring ahead to reserve a loaf."
         },
         {
          "rank": 3,
@@ -16805,21 +16913,21 @@
         },
         {
          "rank": 9,
-         "source": "letter-from-rosalind.md",
-         "score": 0.04884690046310425,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
-        },
-        {
-         "rank": 10,
          "source": "physio-appointment-letter.md",
          "score": 0.03463819995522499,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 70,
          "text": "Wrenfield Health Centre, Physiotherapy Department Mariner Road, Wrenfield\n\n15 February 2027\n\nDear Mr Halloran,\n\nFollowing your referral for your right shoulder, we have booked a course of six physiotherapy sessions for you with Wilma Ingelh"
+        },
+        {
+         "rank": 10,
+         "source": "letter-from-rosalind.md",
+         "score": 0.030217554420232773,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
         }
        ]
       }
@@ -17033,12 +17141,12 @@
         },
         {
          "rank": 5,
-         "source": "letter-from-rosalind.md",
-         "score": 0.029367316514253616,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.02184975892305374,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "chunk_id": 50,
+         "text": "TLS certificates are renewed automatically 30 days before they run out. Since the February outage, a second check runs every Sunday and opens a ticket for anything due to lapse within three weeks."
         }
        ]
       },
@@ -17085,15 +17193,6 @@
         },
         {
          "rank": 5,
-         "source": "letter-from-rosalind.md",
-         "score": 0.029367316514253616,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
-        },
-        {
-         "rank": 6,
          "source": "lanternbook-ops-runbook.md",
          "score": 0.02184975892305374,
          "relevance": "none",
@@ -17102,13 +17201,22 @@
          "text": "TLS certificates are renewed automatically 30 days before they run out. Since the February outage, a second check runs every Sunday and opens a ticket for anything due to lapse within three weeks."
         },
         {
-         "rank": 7,
+         "rank": 6,
          "source": "note:0f659c63ccfb",
          "score": 0.015953484922647476,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 107,
          "text": "The wifi in the Loft at Pellucid is called TannerNet and the password is ropewalk-1891."
+        },
+        {
+         "rank": 7,
+         "source": "note:110f7a26807e",
+         "score": 0.011977282352745533,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 117,
+         "text": "Pellucid: Tobias Rennick is now the product manager for Ledgerline, the new invoicing product."
         },
         {
          "rank": 8,
@@ -17131,11 +17239,11 @@
         {
          "rank": 10,
          "source": "lanternbook-ops-runbook.md",
-         "score": 0.00886164978146553,
+         "score": 0.00904846377670765,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         }
        ]
       }
@@ -17428,21 +17536,21 @@
         },
         {
          "rank": 8,
+         "source": "lanternbook-ops-runbook.md",
+         "score": 0.02262178249657154,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 46,
+         "text": "Owner: platform team, Pellucid Ltd. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
+        },
+        {
+         "rank": 9,
          "source": "pellucid-oncall-rota.md",
          "score": 0.021238073706626892,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 64,
          "text": "Each week runs from Monday 09:00 to the following Monday 09:00. The person on call carries the on-call phone (07700 900 412) and must be within 30 minutes of a laptop.\n\nWeek starting | Primary | Secondary\n1 Feb | Kipling Oduya | Samir Belka"
-        },
-        {
-         "rank": 9,
-         "source": "lanternbook-ops-runbook.md",
-         "score": 0.019707361236214638,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 46,
-         "text": "Owner: platform team, Pellucid Ltd. Last reviewed 8 January 2027. This page covers the day-to-day running of the hosted service; the API guide covers what customers see."
         },
         {
          "rank": 10,
@@ -17604,12 +17712,12 @@
         },
         {
          "rank": 10,
-         "source": "letter-from-rosalind.md",
-         "score": 0.01322806254029274,
+         "source": "pellucid-oncall-rota.md",
+         "score": 0.04674060270190239,
          "relevance": "none",
          "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
+         "chunk_id": 64,
+         "text": "Each week runs from Monday 09:00 to the following Monday 09:00. The person on call carries the on-call phone (07700 900 412) and must be within 30 minutes of a laptop.\n\nWeek starting | Primary | Secondary\n1 Feb | Kipling Oduya | Samir Belka"
         }
        ]
       }
@@ -17911,21 +18019,21 @@
         },
         {
          "rank": 9,
+         "source": "letter-from-rosalind.md",
+         "score": 0.011478191241621971,
+         "relevance": "none",
+         "rerank_score": null,
+         "chunk_id": 52,
+         "text": "7 Pilchard Steps, Portmarrow\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at t"
+        },
+        {
+         "rank": 10,
          "source": "halloran-household-notes.md",
          "score": 0.01109689474105835,
          "relevance": "none",
          "rerank_score": null,
          "chunk_id": 34,
          "text": "- Bins: general waste goes out Monday night for Tuesday. Recycling every other Friday; the council calendar is on the fridge.\n- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close. £18 a less"
-        },
-        {
-         "rank": 10,
-         "source": "letter-from-rosalind.md",
-         "score": 0.010854744352400303,
-         "relevance": "none",
-         "rerank_score": null,
-         "chunk_id": 52,
-         "text": "Portmarrow, 2 March 2027\n\nDear Nadia, Felix and the children,\n\nThank you for the invitation. I'd love to come! I've booked the train for Saturday the 20th and will ring when I'm on my way. Please don't go to any trouble.\n\nI'll stay at the A"
         }
        ]
       }

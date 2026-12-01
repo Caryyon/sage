@@ -138,3 +138,14 @@ still-true annotation. Nothing was changed to make a system pass. The pre-audit 
 were read, and they showed the a19/a20/a22 scoring defect (a correct role answer scored wrong) and
 the s11 abstention; every change follows from the item's text, and the A0 and CORR5 arms are
 affected alike.
+
+## 2026-12-01: dev baselines re-run after the audit
+
+Same binary (v0.8 from 769bb56), harness at 60c1259, sandboxes `/tmp/sage-r4a-eval2-*`; A0, CORR5
+(reference A0) and A0 with qwen2.5:7b answers (GPU, fully in VRAM), plus a repeat of the answer arm.
+Details in `results/baseline-v0.8.md`. Retrieval hit lists were identical in the three A0 runs. The
+CORR5-vs-A0 differences are the same questions as before the audit: win@5 +2/−0 and win@10 +3/−0;
+false supersessions x01 and x14; still-true lost rank 1 on s02, s08 and s09; none significant. The
+edits moved the arms together: c16 is now won by both arms, and a16 and a19 lost their targets. The new
+`updates` diagnostic shows 2 of the 3 right-passage marks naming the right sentence (c02's does
+not). The two answer runs differ on 6 of 99 scores with identical retrieval.
