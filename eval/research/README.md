@@ -249,12 +249,13 @@ python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-
     --config eval/research/corrections-on.toml --out on.json
 python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin $SAGE \
     --config eval/research/corrections-off.toml --out off.json
-python3 eval/research/frozen_corrections_check.py --ref eval/research/results/cube-A5-rd-CORR5-pin.json --new on.json
-python3 eval/research/frozen_corrections_check.py --ref eval/research/results/cube-A5-rd-A0-pin.json --new off.json
+python3 eval/research/frozen_corrections_check.py --ref eval/research/results/frozen/cube-A5-rd-CORR5-pin.json --new on.json
+python3 eval/research/frozen_corrections_check.py --ref eval/research/results/frozen/cube-A5-rd-A0-pin.json --new off.json
 ```
 
 (and the same with `eval/run_eval.py --split-dir eval/dev` against `cube-A5-v7-CORR5.json` and
-`cube-A5-v7-A0.json`; the result files are git-ignored, kept where the A5 runs wrote them).
+`cube-A5-v7-A0.json`). These four reference runs are committed in `eval/research/results/frozen/`
+(dev splits only; `meta.split_dir` made relative); other result JSON stays git-ignored.
 
 ### Metrics
 
