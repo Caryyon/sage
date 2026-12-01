@@ -172,6 +172,8 @@ fn record(store: &KnowledgeStore, old: u64, new: u64, status: Status) -> Record 
         detector: 2,
         cosine: Some(0.9),
         cue_pos: Some(correct::CuePos::Sentence),
+        slots: vec![],
+        new_write: 0,
     }
 }
 
@@ -507,7 +509,7 @@ fn the_dream_is_deterministic_idempotent_and_never_deletes() {
     assert!(!off_lines.iter().any(|l| l.contains("search ranks")), "candidates don't affect search: {off_lines:#?}");
     let last = off_lines.last().unwrap();
     assert!(
-        last.starts_with("Corrections are off (experimental): ")
+        last.starts_with("Corrections are off: ")
             && last.contains("don't affect search until you set [memory] corrections = true in ")
             && last.ends_with(&format!("{}.", config.display())),
         "{last}"

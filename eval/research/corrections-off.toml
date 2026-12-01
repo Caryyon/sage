@@ -1,6 +1,6 @@
-# v0.7's plain path (A0) on a v0.8 binary, pinned: corrections are off by default since v0.8
-# made them experimental and opt-in, and research arms (A0, and every --cube arm, whose plain
-# learn would otherwise also maintain the product's cube.index.bin) keep this file so they don't
-# depend on the default. See eval/research/README.md.
+# v0.7's plain path (A0) on a v0.8 binary, pinned: corrections are on by default since amendment
+# A8 (detector v4), and research arms (A0, and every --cube arm, whose plain learn would otherwise
+# also maintain the product's cube.index.bin) keep this file so they don't depend on the default.
+# See eval/research/README.md.
 [memory]
 corrections = false

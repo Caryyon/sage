@@ -1,0 +1,51 @@
+// ── A6 dev diagnostic (scratch copy only, never committed) ─────────────────────────────────
+#[test]
+#[ignore]
+fn diag_pairs_from_env() {
+    let store = KnowledgeStore::open(Path::new(&std::env::var("DIAG_STORE").unwrap())).unwrap();
+    let idx = ConceptIndex::build(&store);
+    let emb = crate::embed::embedder_for_id(store.embedder_id()).unwrap();
+    let pairs = std::fs::read_to_string(std::env::var("DIAG_PAIRS").unwrap()).unwrap();
+    for line in pairs.lines().filter(|l| !l.trim().is_empty()) {
+        let f: Vec<&str> = line.split('\t').collect();
+        let (label, s, t) = (f[0], f[1], f[2]);
+        let rows = |needle: &str| -> Vec<usize> {
+            store.chunks().iter().enumerate().filter(|(_, c)| c.text.contains(needle)).map(|(i, _)| i).collect()
+        };
+        let (rs, rt) = (rows(s), rows(t));
+        if rs.is_empty() || rt.is_empty() {
+            println!("DIAG {label}: chunk not found (s rows {rs:?}, t rows {rt:?})");
+            continue;
+        }
+        for &r1 in &rs {
+            for &r2 in &rt {
+                let (c1, c2) = (&store.chunks()[r1], &store.chunks()[r2]);
+                let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    testing::pair_by_text(&store, &idx, r1, s, r2, t)
+                }));
+                let txt = |c: &crate::knowledge::store::StoredChunk, needle: &str| -> Option<(usize, usize)> {
+                    let spans = v3::chunk_sentence_spans(&c.text);
+                    spans.iter().find(|(a, l)| c.text[*a as usize..(*a + *l) as usize].contains(needle)).map(|(a, l)| (*a as usize, *l as usize))
+                };
+                let cos = match (txt(c1, s), txt(c2, t)) {
+                    (Some((a1, l1)), Some((a2, l2))) => {
+                        let p = [v3::passage(&store, r1, a1, l1), v3::passage(&store, r2, a2, l2)];
+                        let v = emb.embed_documents(&[p[0].as_str(), p[1].as_str()]).unwrap();
+                        let n = |x: &[f32]| x.iter().map(|y| y * y).sum::<f32>().sqrt();
+                        let d: f32 = v[0].iter().zip(&v[1]).map(|(a, b)| a * b).sum::<f32>() / (n(&v[0]) * n(&v[1]));
+                        Some(d)
+                    }
+                    _ => None,
+                };
+                let out = match res {
+                    Ok(Ok(p)) => format!("PASS(a-h, no veto) vtype={:?} {}->{} shared={:?} evidence={:?} single={}",
+                                         p.vtype, p.old_value, p.new_value, p.shared, p.evidence, p.single_statement),
+                    Ok(Err(e)) => format!("FAIL {e:?}"),
+                    Err(_) => "not a value sentence (no analysed sentence holds the text)".to_string(),
+                };
+                println!("DIAG {label}: new {} ({}) old {} ({} {:?}) -> {out}; cos {:?}", c1.id, c1.source, c2.id, c2.source,
+                         c2.heading_path, cos);
+            }
+        }
+    }
+}

@@ -33,7 +33,7 @@ pub mod specialist;
 
 /// Corrections win: newer information that corrects older memories ranks above them, and
 /// `sage dream` (the concept index and the supersession records; CORR5 of the Memory Cube
-/// research track, frozen). `[memory] corrections`: experimental, off by default.
+/// research track; detector v4, CORR8, by default). `[memory] corrections`: on by default.
 pub mod corrections;
 
 // ── Memory Cube research track (`--features cube`) ──────────────────────────

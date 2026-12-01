@@ -1,7 +1,8 @@
-//! Corrections through the real `sage` binary (v0.8): experimental and off by default (no index
-//! written by `learn`, search output byte for byte the plain run's, `sage dream` reporting
-//! candidates, the status line), and with `[memory] corrections = true`: learning a correction,
-//! the notes in `search` and `ask`, `status`, and `sage dream` (exactly one JSON object, offline,
+//! Corrections through the real `sage` binary: on by default with detector v4 (CORR8, amendment
+//! A8), and turned off with `[memory] corrections = false` (no index written by `learn`, search
+//! output byte for byte the plain run's, `sage dream` reporting candidates, the status line).
+//! v0.8's detector v2 (CORR5, `corrections_detector = "v2"`): learning a correction, the notes in
+//! `search` and `ask`, `status`, and `sage dream` (exactly one JSON object, offline,
 //! deterministic, idempotent, `knowledge.bin` untouched). Same sandbox discipline as
 //! `cli_learn_ask.rs`: `HOME` = `SAGE_HOME` = a temp dir with `.sage -> .`, the hash:v1 embedder,
 //! `[llm] provider = "none"`, Ollama at a closed port.
@@ -31,8 +32,12 @@ fn dream(json: bool) -> Vec<&'static str> {
 const GATEWAY: &str = "# Kestrel gateway\n\n## Access\n\nThe Kestrel gateway listens on port 8443 behind the north proxy for the admin console.\n";
 const UPDATE: &str = "# Kestrel gateway\n\n## Access\n\nThe Kestrel gateway now listens on port 9443 behind the north proxy for the admin console.\n";
 const QUERY: &str = "Which port does the Kestrel gateway admin console listen on?";
-/// The config section that turns corrections on (they are off by default).
-const ON: &str = "\n[memory]\ncorrections = true\n";
+/// The config section that turns v0.8's corrections on (CORR5, detector v2).
+const ON: &str = "\n[memory]\ncorrections = true\ncorrections_detector = \"v2\"\n";
+/// The config section that turns corrections off (they are on by default).
+const OFF: &str = "\n[memory]\ncorrections = false\n";
+/// Corrections off, with v0.8's detector named, which `sage dream` then runs.
+const OFF_V2: &str = "\n[memory]\ncorrections = false\ncorrections_detector = \"v2\"\n";
 
 impl Sandbox {
     fn new(config: &str) -> Self {
@@ -160,7 +165,7 @@ fn a_learned_correction_is_marked_in_search_ask_and_status() {
     }
 
     let st = sb.ok(&["status"]);
-    assert!(st.contains("Corrections:      on (experimental) — 1 supersession recorded"), "{st}");
+    assert!(st.contains("Corrections:      on — 1 supersession recorded"), "{st}");
     let sj = sb.json(&["status", "--json"]);
     assert_eq!(sj["corrections"]["supersessions"], 1);
     assert_eq!(sj["corrections"]["params_hash"], "f19d411e95325ef6");
@@ -208,9 +213,9 @@ fn search_outputs(sb: &Sandbox) -> (String, Value) {
 }
 
 #[test]
-fn by_default_corrections_are_off_learn_writes_no_index_and_search_is_the_plain_runs() {
-    // No [memory] section: corrections are experimental and off.
-    let sb = Sandbox::new("");
+fn with_corrections_off_learn_writes_no_index_and_search_is_the_plain_runs() {
+    // corrections = false (v0.8's detector named, for the dream).
+    let sb = Sandbox::new(OFF_V2);
     let report = sb.learn_with_correction();
     assert!(report.get("corrections").is_none(), "no corrections work when learning: {report:#}");
     assert!(!sb.path("cube.index.bin").exists() && !sb.path("cube.bin").exists(), "learn builds no index");
@@ -228,7 +233,7 @@ fn by_default_corrections_are_off_learn_writes_no_index_and_search_is_the_plain_
     let config = sb.path("config.toml");
     let st = sb.ok(&["status"]);
     let off_line = format!(
-        "Corrections:      off (experimental) — enable with [memory] corrections = true in {}\n",
+        "Corrections:      off — enable with [memory] corrections = true in {}\n",
         config.display()
     );
     assert!(st.contains(&off_line), "{st}");
@@ -248,7 +253,7 @@ fn by_default_corrections_are_off_learn_writes_no_index_and_search_is_the_plain_
     );
     assert!(
         human.ends_with(&format!(
-            "Corrections are off (experimental): this candidate doesn't affect search until you set [memory] corrections = true in {}.\n",
+            "Corrections are off: this candidate doesn't affect search until you set [memory] corrections = true in {}.\n",
             config.display()
         )),
         "{human}"
@@ -274,15 +279,35 @@ fn by_default_corrections_are_off_learn_writes_no_index_and_search_is_the_plain_
     assert_ne!(on_json, plain_json);
     assert!(on_json["hits"].as_array().unwrap().iter().any(|h| h.get("superseded_by").is_some()), "{on_json:#}");
     assert!(on_human.contains("↳ newer information in ["), "{on_human}");
-    assert!(sb.ok(&["status"]).contains("Corrections:      on (experimental) — 1 supersession recorded"));
+    assert!(sb.ok(&["status"]).contains("Corrections:      on — 1 supersession recorded"));
     // And off again: the plain run once more.
-    sb.set_config("\n[memory]\ncorrections = false\n");
+    sb.set_config(OFF_V2);
     assert_eq!(search_outputs(&sb), (plain_human, plain_json));
 }
 
 #[test]
-fn the_grid_dream_is_research_only() {
+fn by_default_corrections_are_on_with_detector_v4() {
+    // No [memory] section: corrections on, detector v4, the query-aware application.
     let sb = Sandbox::new("");
+    let report = sb.learn_with_correction();
+    assert_eq!((report["corrections"]["detector"].as_u64(), report["corrections"]["new_confirmed"].as_u64()), (Some(4), Some(1)), "{report:#}");
+    assert!(sb.path("cube.index.bin").exists());
+    let v = sb.json(&["search", QUERY, "--json"]);
+    let hits = v["hits"].as_array().unwrap();
+    let new = hits.iter().position(|h| h["text"].as_str().unwrap().contains("9443")).unwrap();
+    let old = hits.iter().position(|h| h["text"].as_str().unwrap().contains("8443")).unwrap();
+    assert!(new < old, "{v:#}");
+    assert!(hits[old]["superseded_by"]["statement"].as_str().unwrap().contains("now listens on port 9443"), "{v:#}");
+    let st = sb.ok(&["status"]);
+    assert!(st.contains("Corrections:      on — 1 supersession recorded"), "{st}");
+    let sj = sb.json(&["status", "--json"]);
+    assert_eq!((sj["corrections"]["detector"].as_u64(), sj["corrections"]["application"].as_str()), (Some(4), Some("query-aware")));
+    assert_eq!(sj["corrections"]["params_hash"], "c66b924fc88f790d");
+}
+
+#[test]
+fn the_grid_dream_is_research_only() {
+    let sb = Sandbox::new(OFF);
     let out = sb.run(&["dream", "--grid"]);
     if cfg!(feature = "research") {
         return;

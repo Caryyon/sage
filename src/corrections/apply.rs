@@ -23,6 +23,11 @@ pub struct Applied {
     pub moved: Vec<(u64, u64, usize, usize)>,
     /// Annotations, in the order of the hits before any move: (hit's chunk, newer chunk).
     pub superseded: Vec<(u64, u64)>,
+    /// Detector v3 ([`super::target`]): records whose older chunk was returned, and the slot each
+    /// acted with (older chunk, newer chunk, slot); and those whose slots the query didn't target
+    /// (they did nothing). Empty for detector v2.
+    pub targeted: Vec<(u64, u64, usize)>,
+    pub untargeted: Vec<(u64, u64)>,
 }
 
 /// `Confirmed` records whose two chunks are live, in application order (newer source's
@@ -38,6 +43,12 @@ pub fn confirmed_live<'a>(store: &KnowledgeStore, records: &'a [Record]) -> Vec<
 /// The annotation for a hit superseded by `r`: the newer passage, where it is from, and the two
 /// sentences of the record.
 pub fn superseded_by(store: &KnowledgeStore, r: &Record) -> SupersededBy {
+    superseded_by_spans(store, r, r.new_span, r.old_span)
+}
+
+/// [`superseded_by`] with the given sentences of the newer and the older chunk (a detector-v3
+/// record's targeted slot).
+pub fn superseded_by_spans(store: &KnowledgeStore, r: &Record, new_span: (u32, u32), old_span: (u32, u32)) -> SupersededBy {
     let span = |id: u64, (start, len): (u32, u32)| -> String {
         store
             .chunk(id)
@@ -58,8 +69,8 @@ pub fn superseded_by(store: &KnowledgeStore, r: &Record) -> SupersededBy {
         source,
         title,
         learned_at,
-        statement: span(r.new, r.new_span),
-        updates: span(r.old, r.old_span),
+        statement: span(r.new, new_span),
+        updates: span(r.old, old_span),
     }
 }
 

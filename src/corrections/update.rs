@@ -39,6 +39,7 @@ use super::concepts::ConceptIndex;
 use super::correct::{self, Check, Detector, Record, Status};
 use super::format::CubeFileError;
 use super::index::{self, IndexFile};
+use super::v3;
 use crate::embed::{EmbedError, Embedder};
 use crate::knowledge::{KnowledgeStore, RetrieveError, RetrieveOptions, Retriever};
 
@@ -73,6 +74,13 @@ pub struct CorrectionsReport {
     /// sentence passages embedded for V2(d).
     pub plain_routes: usize,
     pub sentences_embedded: usize,
+    /// Detector v3: chunks whose candidates were looked for in the concept route and the stored
+    /// vectors (no retrieval, no query embedding; `plain_routes` is 0), and the write this update
+    /// recorded in `WSEQ` (`[start, end)` chunk ids). Absent for detector v2.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stored_routes: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub write: Option<(u64, u64)>,
 }
 
 /// Wall time of an update's phases, in milliseconds.
@@ -193,6 +201,21 @@ pub fn update_index(
     embedder: Option<&dyn Embedder>,
     scope: Scope,
 ) -> Result<CorrectionsReport, UpdateError> {
+    update_index_with(home, store, embedder, scope, Detector::V2)
+}
+
+/// [`update_index`] with the detector `[memory] corrections_detector` selects: v2 (CORR5, the
+/// default, unchanged), v3 (CORR6) or v4 (CORR8; both [`update_index_v3`]).
+pub fn update_index_with(
+    home: &Path,
+    store: &KnowledgeStore,
+    embedder: Option<&dyn Embedder>,
+    scope: Scope,
+    detector: Detector,
+) -> Result<CorrectionsReport, UpdateError> {
+    if detector.is_slotted() {
+        return update_index_v3(home, store, embedder, scope, detector);
+    }
     let t = Instant::now();
     let mut tm = Timings::default();
     let lap = |since: &mut Instant| -> u64 {
@@ -201,7 +224,9 @@ pub fn update_index(
         ms
     };
     let mut since = Instant::now();
-    let prev = previous_index(home, store)?;
+    // A detector-v3 or -v4 file (format 3, which v0.8 rejects) holds derived state of another
+    // detector: start over.
+    let prev = previous_index(home, store)?.filter(|p| !p.detector.is_slotted());
     tm.read = lap(&mut since);
     let idx = ConceptIndex::build(store);
     tm.index = lap(&mut since);
@@ -263,6 +288,118 @@ pub fn update_index(
         timings_ms: tm,
         plain_routes: stats.plain_routes,
         sentences_embedded: stats.sentences_embedded,
+        stored_routes: None,
+        write: None,
+    })
+}
+
+/// The chunks an update checks: every unchecked chunk (`All`), none (`Forgot`), or this write's
+/// and, when there are at most `backlog_limit`, the older unchecked ones (`Learned`).
+fn rows_to_check(store: &KnowledgeStore, unchecked: &[usize], scope: Scope) -> Vec<usize> {
+    match scope {
+        Scope::All => unchecked.to_vec(),
+        Scope::Forgot => vec![],
+        Scope::Learned { new_from, backlog_limit } => {
+            let backlog = unchecked.iter().filter(|&&r| store.chunks()[r].id < new_from).count();
+            if backlog <= backlog_limit {
+                unchecked.to_vec()
+            } else {
+                unchecked.iter().copied().filter(|&r| store.chunks()[r].id >= new_from).collect()
+            }
+        }
+    }
+}
+
+/// [`update_index`] with detector v3 (CORR6, design §21) or v4 (CORR8, §22: the same, with v4's
+/// pair tests): the same concept index, scopes and backlog rule, and in addition
+///
+/// - a `learn` or `remember` (`Scope::Learned`) records its write, the chunk ids it added
+///   (`[new_from, next_id)`), in `WSEQ` (§21.3); `forget` and `sage dream` record none;
+/// - the online check is [`v3::online_check`]: candidates of earlier writes from the concept route
+///   and the stored vectors, nothing embedded as a query, `Confirmed` records only;
+/// - `SVEC` keeps the statement vectors of the live `Confirmed` records.
+///
+/// A file written by another detector holds derived state: it is checked again from the start
+/// (its records dropped, every chunk unchecked; it has no `WSEQ`, so earlier chunks are ordered
+/// by their `learned_at` seconds).
+pub fn update_index_v3(
+    home: &Path,
+    store: &KnowledgeStore,
+    embedder: Option<&dyn Embedder>,
+    scope: Scope,
+    detector: Detector,
+) -> Result<CorrectionsReport, UpdateError> {
+    let t = Instant::now();
+    let mut tm = Timings::default();
+    let lap = |since: &mut Instant| -> u64 {
+        let ms = since.elapsed().as_millis() as u64;
+        *since = Instant::now();
+        ms
+    };
+    let mut since = Instant::now();
+    let prev = previous_index(home, store)?.filter(|p| p.detector == detector);
+    tm.read = lap(&mut since);
+    let idx = ConceptIndex::build(store);
+    tm.index = lap(&mut since);
+    let mut wseq: Vec<(u64, u64)> = prev.as_ref().map(|p| p.wseq.clone()).unwrap_or_default();
+    let mut write = None;
+    if let Scope::Learned { new_from, .. } = scope {
+        let end = store.header().next_id;
+        if end > new_from && !wseq.iter().any(|&(a, _)| a == new_from) {
+            wseq.push((new_from, end));
+            write = Some((new_from, end));
+        }
+    }
+    wseq.sort_unstable();
+    let unchecked: Vec<usize> = match &prev {
+        Some(p) => p.lag_rows(store),
+        None => (0..store.len()).collect(),
+    };
+    let rows = rows_to_check(store, &unchecked, scope);
+    let live = |id: u64| store.row_of(id).is_some();
+    let mut supp: Vec<Record> =
+        prev.as_ref().map(|p| p.supp.clone()).unwrap_or_default().into_iter().filter(|r| live(r.old) && live(r.new)).collect();
+    let mut since = Instant::now();
+    let fresh = match embedder {
+        Some(e) if !rows.is_empty() => v3::online_check(store, &idx, &rows, &wseq, detector, e).map_err(UpdateError::Embed)?,
+        None if !rows.is_empty() => return Err(UpdateError::Embed(EmbedError::Failed("no embedder to check new chunks with".into()))),
+        _ => v3::CheckOut::default(),
+    };
+    tm.check = lap(&mut since);
+    tm.embed_sentences = fresh.embed_ms;
+    let new_records = fresh.records.len();
+    let new_confirmed = fresh.records.iter().filter(|r| r.status == Status::Confirmed).count();
+    for r in &fresh.records {
+        if !supp.iter().any(|x| x.old == r.old && x.new == r.new) {
+            supp.push(r.clone());
+        }
+    }
+    supp.sort_by_key(|r| (r.new, r.old));
+    let empty = v3::SentVecs::default();
+    let svec = v3::merge_svec(store, &supp, &[prev.as_ref().map(|p| &p.svec).unwrap_or(&empty), &fresh.svec]);
+    let checked: HashSet<usize> = rows.iter().copied().collect();
+    let unchecked_after: HashSet<usize> = unchecked.iter().copied().filter(|r| !checked.contains(r)).collect();
+    let covered: Vec<u64> =
+        store.chunks().iter().enumerate().filter(|(r, _)| !unchecked_after.contains(r)).map(|(_, c)| c.id).collect();
+    let bytes = index::write_index_v3(home, store, &idx, &supp, covered, &wseq, &svec, detector)?;
+    tm.write = lap(&mut since);
+    Ok(CorrectionsReport {
+        chunks: store.len(),
+        concepts: idx.concepts.len(),
+        checked: rows.len(),
+        unchecked: unchecked_after.len(),
+        new_records,
+        new_confirmed,
+        records: supp.len(),
+        confirmed: supp.iter().filter(|r| r.status == Status::Confirmed).count(),
+        detector: detector.version(),
+        bytes,
+        elapsed_ms: t.elapsed().as_millis() as u64,
+        timings_ms: tm,
+        plain_routes: 0,
+        sentences_embedded: fresh.sentences_embedded,
+        stored_routes: Some(fresh.candidate_routes),
+        write,
     })
 }
 

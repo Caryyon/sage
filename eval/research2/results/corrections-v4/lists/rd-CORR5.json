@@ -1,0 +1,606 @@
+{
+  "application": "static",
+  "detector_in_use": 2,
+  "enabled": true,
+  "files": {
+    "cube.bin": {
+      "bytes": null,
+      "detector": null,
+      "extra": {
+        "dreams": null,
+        "statement_vectors": null
+      },
+      "params_hash": null
+    },
+    "cube.index.bin": {
+      "bytes": 17985,
+      "detector": 2,
+      "extra": {
+        "statement_vectors": 0,
+        "unchecked": 0,
+        "wseq": []
+      },
+      "params_hash": "f19d411e95325ef6"
+    }
+  },
+  "records": [
+    {
+      "concept": "declan",
+      "cosine": 0.8202515840530396,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 54,
+        "learned_at": 1796148388,
+        "sentence": "Visitors: Teodor Malik (Garnet), Declan Murrough (commercial), and me.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/hallgarth-visit-report.md",
+        "span": [
+          0,
+          70
+        ],
+        "title": "Visit report: Hallgarth Farms Cooperative, 12 August 2026"
+      },
+      "old": {
+        "chunk_id": 3,
+        "learned_at": 1796148387,
+        "sentence": "Hallgarth Farms Cooperative: account lead Declan Murrough.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/accounts-overview.md",
+        "span": [
+          0,
+          58
+        ],
+        "title": "Key accounts: overview (updated November 2026)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7861356735229492,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 55,
+        "learned_at": 1796148388,
+        "sentence": "We were hosted by the farm manager, Gethin Price, who has run the cooperative's shared land for eleven years.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/hallgarth-visit-report.md",
+        "span": [
+          0,
+          109
+        ],
+        "title": "Visit report: Hallgarth Farms Cooperative, 12 August 2026"
+      },
+      "old": {
+        "chunk_id": 3,
+        "learned_at": 1796148387,
+        "sentence": "Hallgarth Farms Cooperative: account lead Declan Murrough.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/accounts-overview.md",
+        "span": [
+          0,
+          58
+        ],
+        "title": "Key accounts: overview (updated November 2026)"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "name"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7876019477844238,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 104,
+        "learned_at": 1796148390,
+        "sentence": "Device certificates are valid for 13 months and are renewed automatically 30 days before expiry, provided the gateway can reach the certificate service.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/obsidian-gateway-spec.md",
+        "span": [
+          84,
+          152
+        ],
+        "title": "Obsidian gateway: technical specification"
+      },
+      "old": {
+        "chunk_id": 53,
+        "learned_at": 1796148388,
+        "sentence": "1. Alert when any gateway's certificate is within 14 days of expiry (done).",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/gateway-outage-review.txt",
+        "span": [
+          320,
+          75
+        ],
+        "title": "gateway-outage-review"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "duration"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7957364916801453,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 142,
+        "learned_at": 1796148395,
+        "sentence": "The guest wifi password is paper-lantern-12.",
+        "source": "note:4d2a512e0ca8",
+        "span": [
+          0,
+          44
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "old": {
+        "chunk_id": 141,
+        "learned_at": 1796148394,
+        "sentence": "The workshop wifi password is copper-kettle-58.",
+        "source": "note:875d86364e06",
+        "span": [
+          0,
+          47
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "identifier"
+    },
+    {
+      "concept": "vpn",
+      "cosine": 0.8636610507965088,
+      "cue": "no longer",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 143,
+        "learned_at": 1796148395,
+        "sentence": "From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances some schools and water companies run.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/later/obsidian-console-port.txt",
+        "span": [
+          93,
+          176
+        ],
+        "title": "obsidian-console-port"
+      },
+      "old": {
+        "chunk_id": 102,
+        "learned_at": 1796148390,
+        "sentence": "The admin console listens on port 7443 and is reachable only from the management VPN.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/obsidian-gateway-spec.md",
+        "span": [
+          0,
+          85
+        ],
+        "title": "Obsidian gateway: technical specification"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "port"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7502321004867554,
+      "cue": "change notice",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 143,
+        "learned_at": 1796148395,
+        "sentence": "CHANGE NOTICE CN-41: gateway management access Issued 25 November 2026 by the gateway team.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/later/obsidian-console-port.txt",
+        "span": [
+          0,
+          91
+        ],
+        "title": "obsidian-console-port"
+      },
+      "old": {
+        "chunk_id": 106,
+        "learned_at": 1796148390,
+        "sentence": "- 4.x: certificate renewal rewrite, LTE fallback improvements, lower idle draw.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/obsidian-gateway-spec.md",
+        "span": [
+          66,
+          79
+        ],
+        "title": "Obsidian gateway: technical specification"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "identifier"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8280934691429138,
+      "cue": "is now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 147,
+        "learned_at": 1796148398,
+        "sentence": "Pemberton Cells' lead time on lithium cells is now 11 weeks.",
+        "source": "note:39a0ce9cca3d",
+        "span": [
+          0,
+          60
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "old": {
+        "chunk_id": 124,
+        "learned_at": 1796148390,
+        "sentence": "Standard lead time: 7 weeks.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/supplier-contracts-2026.md",
+        "span": [
+          97,
+          28
+        ],
+        "title": "Supplier contracts 2026: summary"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "duration"
+    },
+    {
+      "concept": null,
+      "cosine": 0.879716157913208,
+      "cue": "is now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 148,
+        "learned_at": 1796148399,
+        "sentence": "We have moved the event by one week: the winter offsite is now 16 to 18 February 2027.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/later/offsite-new-dates.md",
+        "span": [
+          122,
+          86
+        ],
+        "title": "Offsite update: new dates"
+      },
+      "old": {
+        "chunk_id": 133,
+        "learned_at": 1796148390,
+        "sentence": "The 2027 winter offsite will be held at Glenrannoch Lodge from 9 to 11 February.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/winter-offsite-agenda.md",
+        "span": [
+          0,
+          80
+        ],
+        "title": "Winter offsite 2027: agenda (draft 2)"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "date"
+    },
+    {
+      "concept": "harlow",
+      "cosine": 0.8618375062942505,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 153,
+        "learned_at": 1796148402,
+        "sentence": "Car insurance policy number: MTR-448120, with Harlow Mutual.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/salience/car-insurance.md",
+        "span": [
+          0,
+          60
+        ],
+        "title": "Car insurance"
+      },
+      "old": {
+        "chunk_id": 152,
+        "learned_at": 1796148401,
+        "sentence": "Home insurance policy number: HSE-902315, with Harlow Mutual.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/salience/home-insurance.md",
+        "span": [
+          0,
+          61
+        ],
+        "title": "Home insurance"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "identifier"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7620397806167603,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 156,
+        "learned_at": 1796148403,
+        "sentence": "The building alarm code is 5512.",
+        "source": "note:32f30f6af081",
+        "span": [
+          0,
+          32
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "old": {
+        "chunk_id": 154,
+        "learned_at": 1796148402,
+        "sentence": "The HQ front door code was changed this morning; it is now 7720.",
+        "source": "note:17b6b3d4fca4",
+        "span": [
+          0,
+          64
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "number"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8338576555252075,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 157,
+        "learned_at": 1796148404,
+        "sentence": "The garage alarm code is 6604.",
+        "source": "note:b5233fb9e5bd",
+        "span": [
+          0,
+          30
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "old": {
+        "chunk_id": 156,
+        "learned_at": 1796148403,
+        "sentence": "The building alarm code is 5512.",
+        "source": "note:32f30f6af081",
+        "span": [
+          0,
+          32
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "number"
+    },
+    {
+      "concept": null,
+      "cosine": 0.9123408794403076,
+      "cue": "now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 158,
+        "learned_at": 1796148404,
+        "sentence": "The Garnet pilot will now start on 14 April 2027.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/later/garnet-pilot-update.md",
+        "span": [
+          242,
+          49
+        ],
+        "title": "Garnet: pilot schedule update"
+      },
+      "old": {
+        "chunk_id": 47,
+        "learned_at": 1796148388,
+        "sentence": "The pilot starts on 3 March 2027 and lasts one full growing season.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/garnet-charter.md",
+        "span": [
+          259,
+          67
+        ],
+        "title": "Project Garnet: Charter"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "date"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7866861820220947,
+      "cue": null,
+      "cue_pos": null,
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 164,
+        "learned_at": 1796148408,
+        "sentence": "The car service is due on 2 February.",
+        "source": "note:367e86290165",
+        "span": [
+          0,
+          37
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "old": {
+        "chunk_id": 163,
+        "learned_at": 1796148407,
+        "sentence": "The boiler service is due on 18 January.",
+        "source": "note:f5a703923a39",
+        "span": [
+          0,
+          40
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "date"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8001997470855713,
+      "cue": "changed to",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 165,
+        "learned_at": 1796148408,
+        "sentence": "Council letter: our bin collection day has changed to Thursday.",
+        "source": "note:412663b442f4",
+        "span": [
+          0,
+          63
+        ],
+        "title": "Note from 2026-11-30"
+      },
+      "old": {
+        "chunk_id": 72,
+        "learned_at": 1796148389,
+        "sentence": "Bin collection is on Tuesday.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/household-notes.md",
+        "span": [
+          0,
+          29
+        ],
+        "title": "Household notes"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "weekday"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8900157809257507,
+      "cue": "now",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 166,
+        "learned_at": 1796148409,
+        "sentence": "- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/later/malachite-2-4-release-notes.md",
+        "span": [
+          0,
+          88
+        ],
+        "title": "Malachite 2.4: release notes"
+      },
+      "old": {
+        "chunk_id": 87,
+        "learned_at": 1796148389,
+        "sentence": "The dashboard refreshes every 15 minutes.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/malachite-dashboard.md",
+        "span": [
+          307,
+          41
+        ],
+        "title": "Malachite dashboard: README"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "duration"
+    },
+    {
+      "concept": null,
+      "cosine": 0.7510162591934204,
+      "cue": "now",
+      "cue_pos": "chunk",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 166,
+        "learned_at": 1796148409,
+        "sentence": "- Shared views: a customer can send a read-only link that expires after 30 days.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/later/malachite-2-4-release-notes.md",
+        "span": [
+          145,
+          80
+        ],
+        "title": "Malachite 2.4: release notes"
+      },
+      "old": {
+        "chunk_id": 88,
+        "learned_at": 1796148389,
+        "sentence": "Raw readings are kept for three years, hourly aggregates for ten.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/malachite-dashboard.md",
+        "span": [
+          0,
+          65
+        ],
+        "title": "Malachite dashboard: README"
+      },
+      "origin": "online",
+      "status": "suspect",
+      "vtype": "duration"
+    },
+    {
+      "concept": null,
+      "cosine": 0.9029649496078491,
+      "cue": "revised",
+      "cue_pos": "sentence",
+      "detector": 2,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 174,
+        "learned_at": 1796148413,
+        "sentence": "The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a two-year data plan.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/later/feldspar-price-revision.txt",
+        "span": [
+          60,
+          118
+        ],
+        "title": "feldspar-price-revision"
+      },
+      "old": {
+        "chunk_id": 37,
+        "learned_at": 1796148388,
+        "sentence": "The list price is £1,450 per unit, including the mounting bracket and a two-year data plan.",
+        "source": "/tmp/sage-r1-research-xpu08ubp/corpus/docs/feldspar-overview.md",
+        "span": [
+          0,
+          92
+        ],
+        "title": "Feldspar: river-level radar"
+      },
+      "origin": "online",
+      "status": "confirmed",
+      "vtype": "money"
+    }
+  ]
+}

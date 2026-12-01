@@ -725,7 +725,7 @@ impl Sage {
     /// Learn files and directories: discover → read → skip unchanged → chunk → embed → upsert,
     /// then save once. See [`LearnOptions`] and [`LearnReport`].
     ///
-    /// With `[memory] corrections` on (experimental; off by default), the same write then checks
+    /// With `[memory] corrections` on (the default), the same write then checks
     /// what was learned for corrections of older memories and updates `cube.index.bin`
     /// ([`LearnReport::corrections`]). Off, it does no corrections work at all.
     pub fn learn(&mut self, paths: &[PathBuf], opts: &LearnOptions) -> Result<LearnReport, AppError> {
@@ -1099,13 +1099,20 @@ impl Sage {
             retriever = retriever.with_reranker(r);
         }
         let ro = RetrieveOptions { top_k: opts.limit, ..RetrieveOptions::default() };
-        let mut result = retriever.retrieve(query, &ro).map_err(|e| match e {
+        let map_err = |e| match e {
             RetrieveError::Embed(error) => embedder_error(store.embedder_id(), error),
             other => AppError::Retrieve(other),
-        })?;
+        };
+        // Detector v3's query-aware corrections read the query's dense vector as this retrieval
+        // computed it (the same retrieval; the query is embedded once).
+        let (mut result, qvec) = if self.corrections_need_query_vector() {
+            retriever.retrieve_with_query_vector(query, &ro).map_err(map_err)?
+        } else {
+            (retriever.retrieve(query, &ro).map_err(map_err)?, None)
+        };
         // Corrections: reorder inside the returned hits and mark superseded ones (the set of
         // hits and the confidence stay the plain ones).
-        self.apply_corrections(store, &mut result);
+        self.apply_corrections(store, &mut result, qvec.as_deref());
         Ok(result)
     }
 

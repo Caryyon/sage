@@ -19,9 +19,9 @@
 //! `cube.bin.lock` and `cube.dreams.jsonl`.
 //!
 //! A dream does the same work, and writes the same files, whether `[memory] corrections` is on
-//! or off ([`Applies`]); only its report differs. With corrections off (the default: the feature
-//! is experimental), what it finds are *candidates*: search doesn't use them until corrections
-//! are turned on.
+//! or off ([`Applies`]); only its report differs. With corrections off (`[memory] corrections =
+//! false`; on is the default), what it finds are *candidates*: search doesn't use them until
+//! corrections are turned on.
 
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
@@ -35,8 +35,9 @@ use serde_json::{json, Value};
 use super::concepts::{ConceptIndex, EXTRACTOR_VERSION};
 use super::correct::{self, Check, Detector, Origin, Record, Status};
 use super::format::{self, Binding, CubeFile, CubeFileError, Tag, CDET, CUBE_FILE, CUBE_MAGIC, DREAMS_LOG};
-use super::index::IndexFile;
-use super::params::product_params_hash;
+use super::index::{IndexFile, SVEC};
+use super::params::{detector_params_hash, product_params_hash};
+use super::v3::{self, SentVecs};
 use crate::embed::Embedder;
 use crate::knowledge::{KnowledgeStore, WriteLock};
 
@@ -71,6 +72,8 @@ pub struct DreamFile {
     pub detector: Detector,
     pub cont: Vec<Record>,
     pub seen: Vec<u64>,
+    /// `SVEC` (detector v3): statement vectors of the dream's `Confirmed` records.
+    pub svec: SentVecs,
     pub bytes: u64,
 }
 
@@ -96,7 +99,11 @@ pub fn read_dream_file(home: &Path, store: &KnowledgeStore) -> Result<Option<Dre
         Some(b) => format::dec(&path, "SEEN", b)?,
         None => vec![],
     };
-    Ok(Some(DreamFile { header: f.header, version: f.version, detector, cont, seen, bytes: f.bytes }))
+    let svec: SentVecs = match f.section(&SVEC) {
+        Some(b) => format::dec(&path, "SVEC", b)?,
+        None => SentVecs::default(),
+    };
+    Ok(Some(DreamFile { header: f.header, version: f.version, detector, cont, seen, svec, bytes: f.bytes }))
 }
 
 /// The 1, 5 and 15-minute load average (`null` where `/proc/loadavg` isn't there).
@@ -167,7 +174,7 @@ impl From<CubeFileError> for DreamError {
 pub enum Applies<'a> {
     /// Corrections on: search ranks each newer passage above the one it updates.
     Yes,
-    /// Corrections off (the default; experimental): the findings are candidates, reported but not
+    /// Corrections off (`[memory] corrections = false`): the findings are candidates, reported but not
     /// used by search. `config` is the file whose `[memory] corrections = true` turns them on.
     No { config: &'a Path },
 }
@@ -191,11 +198,27 @@ pub struct IndexPhase {
 /// current (covers exactly the store's chunks, every chunk checked, and equal to a rebuild,
 /// whose result is returned in `equal`).
 pub fn index_needs_update(prev: Option<&IndexFile>, store: &KnowledgeStore, rebuilt: &ConceptIndex) -> (Option<&'static str>, Option<bool>) {
+    index_needs_update_for(prev, store, rebuilt, Detector::V2)
+}
+
+/// [`index_needs_update`] for the detector the store's corrections run (`[memory]
+/// corrections_detector`): an index written by another detector needs an update.
+pub fn index_needs_update_for(
+    prev: Option<&IndexFile>,
+    store: &KnowledgeStore,
+    rebuilt: &ConceptIndex,
+    detector: Detector,
+) -> (Option<&'static str>, Option<bool>) {
     let Some(f) = prev else { return (Some("missing"), None) };
+    if detector.is_slotted() && f.detector != detector {
+        // Detectors v3 and v4 check a store whose index another detector wrote again from the
+        // start.
+        return (Some("another detector"), None);
+    }
     if !f.lag_rows(store).is_empty() {
         return (Some("unchecked chunks"), None);
     }
-    if f.detector != Detector::V2 {
+    if f.detector != detector {
         // A research build's detector-v1 index: the product's records are detector v2's.
         return (Some("another detector"), None);
     }
@@ -223,6 +246,25 @@ pub fn dream(
     index_phase: &IndexPhase,
     started: Instant,
     applies: Applies<'_>,
+) -> Result<Value, DreamError> {
+    dream_with(home, store, idx, supp, embedder, index_phase, started, applies, Detector::V2, &[])
+}
+
+/// [`dream`] with the detector the store's corrections run: v2 (CORR5, unchanged), or v3 (CORR6)
+/// or v4 (CORR8): D9 with [`v3::dream_pass`], ordered by the write sequence `wseq` of
+/// `cube.index.bin`; the statement vectors of its `Confirmed` records go to `SVEC`; format 3.
+#[allow(clippy::too_many_arguments)]
+pub fn dream_with(
+    home: &Path,
+    store: &KnowledgeStore,
+    idx: &ConceptIndex,
+    supp: &[Record],
+    embedder: &dyn Embedder,
+    index_phase: &IndexPhase,
+    started: Instant,
+    applies: Applies<'_>,
+    detector: Detector,
+    wseq: &[(u64, u64)],
 ) -> Result<Value, DreamError> {
     let load_avg = loadavg();
     let cube_path = home.join(CUBE_FILE);
@@ -253,21 +295,30 @@ pub fn dream(
     // D9: supersessions through the concept route; pairs with an online record are not repeated.
     let t_corr = Instant::now();
     let known: HashSet<(u64, u64)> = supp.iter().map(|r| (r.old, r.new)).collect();
-    let (cont, sentences_embedded) = correct::dream_pass(store, idx, &known, Check::V2(embedder))
-        .map_err(|e| DreamError::Embed(format!("could not embed the sentences the supersession pass compares: {e}")))?;
+    let embed_err = |e: crate::embed::EmbedError| DreamError::Embed(format!("could not embed the sentences the supersession pass compares: {e}"));
+    let (cont, sentences_embedded, svec) = if detector.is_slotted() {
+        let out = v3::dream_pass(store, idx, wseq, &known, detector, embedder).map_err(embed_err)?;
+        (out.records, out.sentences_embedded, Some(out.svec))
+    } else {
+        let (cont, n) = correct::dream_pass(store, idx, &known, Check::V2(embedder)).map_err(embed_err)?;
+        (cont, n, None)
+    };
     let corr_ms = t_corr.elapsed().as_millis() as u64;
 
     // D11: save.
     let t_save = Instant::now();
-    let version = correct::records_file_version(Detector::V2, &cont);
-    let sections: Vec<(Tag, Vec<u8>)> = vec![
+    let version = correct::records_file_version(detector, &cont);
+    let mut sections: Vec<(Tag, Vec<u8>)> = vec![
         (CONT, correct::encode_records(&cont, version)),
         (SEEN, format::enc(&seen_now)),
-        (CDET, format::enc(&Detector::V2.version())),
+        (CDET, format::enc(&detector.version())),
     ];
+    if let Some(sv) = &svec {
+        sections.push((SVEC, format::enc(sv)));
+    }
     let now = now_secs();
     let dreams = prev.as_ref().map(|p| p.header.dreams).unwrap_or(0) + 1;
-    let ph = product_params_hash();
+    let ph = if detector.is_slotted() { detector_params_hash(detector) } else { product_params_hash() };
     let header = CubeHeader {
         binding: Binding::of(store),
         dreams,
@@ -324,7 +375,7 @@ pub fn dream(
             "online": supp.iter().filter(live).count(),
             "found_by_dream": cont.len(),
             "new_since_last": new_since_last,
-            "detector": Detector::V2.version(),
+            "detector": detector.version(),
             "sentences_embedded": sentences_embedded,
             "records": records,
         },
@@ -363,7 +414,7 @@ pub fn record_json(store: &KnowledgeStore, r: &Record) -> Value {
             None => json!({"chunk_id": id}),
         }
     };
-    json!({
+    let mut v = json!({
         "status": r.status,
         "origin": r.origin,
         "detector": r.detector,
@@ -374,7 +425,40 @@ pub fn record_json(store: &KnowledgeStore, r: &Record) -> Value {
         "cue": r.cue,
         "cue_pos": r.cue_pos,
         "cosine": r.cosine,
-    })
+    });
+    if r.detector >= 3 {
+        // Detectors v3 and v4: the write of the newer chunk and every slot (the fields above are
+        // the first slot's).
+        let sentence = |id: u64, (a, n): (u32, u32)| -> Option<String> {
+            store.chunk(id).and_then(|c| c.text.get(a as usize..(a + n) as usize)).map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        };
+        let slots: Vec<Value> = r
+            .slots
+            .iter()
+            .map(|sl| {
+                json!({
+                    "vtype": sl.vtype.as_str(),
+                    "old_value": sl.old_value,
+                    "new_value": sl.new_value,
+                    "old_sentence": sentence(r.old, sl.old_span),
+                    "new_sentence": sentence(r.new, sl.new_span),
+                    "old_span": [sl.old_span.0, sl.old_span.1],
+                    "new_span": [sl.new_span.0, sl.new_span.1],
+                    "shared": sl.shared,
+                    "cosine": sl.cosine,
+                    "cue": sl.cue,
+                    "cue_pos": sl.cue_pos,
+                    "explicit_old": sl.explicit_old,
+                    "old_window": sl.old_window,
+                    "rival_windows": sl.rival_windows,
+                    "single_statement": sl.single_statement,
+                })
+            })
+            .collect();
+        v["new_write"] = json!(r.new_write);
+        v["slots"] = json!(slots);
+    }
+    v
 }
 
 fn quote(s: &str, max: usize) -> String {
@@ -482,7 +566,7 @@ fn digest_lines(
     }
     if let Some(config) = off {
         lines.push(format!(
-            "Corrections are off (experimental): {} search until you set [memory] corrections = true in {}.",
+            "Corrections are off: {} search until you set [memory] corrections = true in {}.",
             match confirmed {
                 0 => "what a dream notices doesn't affect",
                 1 => "this candidate doesn't affect",

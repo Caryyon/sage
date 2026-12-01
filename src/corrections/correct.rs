@@ -84,35 +84,52 @@ pub const SENT_BATCH: usize = 32;
 pub const STEM_SUFFIXES: [&str; 4] = ["ing", "ed", "es", "s"];
 pub const STEM_MIN_CHARS: usize = 3;
 
-/// Which corrections detector runs: v1 is A3's (§18.3, A4), v2 is A5's (§20.3, `--cube-corr a5`).
+/// Which corrections detector runs: v1 is A3's (§18.3, A4), v2 is A5's (§20.3, `--cube-corr a5`;
+/// v0.8's CORR5), v3 is A6's (§21, CORR6: [`super::v3`], selected in the product by
+/// `[memory] corrections_detector = "v3"`), v4 is A8's (§22, CORR8: detector v3 with (d) on
+/// windows that names don't partition and the qualifier test (q); `corrections_detector = "v4"`).
+/// The research build never runs v3 or v4.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Detector {
     #[default]
     V1,
     V2,
+    V3,
+    V4,
 }
 
 impl Detector {
-    /// The version a record and a cube file carry (1 or 2).
+    /// The version a record and a cube file carry (1, 2, 3 or 4).
     pub fn version(self) -> u32 {
         match self {
             Detector::V1 => 1,
             Detector::V2 => 2,
+            Detector::V3 => 3,
+            Detector::V4 => 4,
         }
     }
     pub fn from_version(v: u32) -> Option<Detector> {
         match v {
             1 => Some(Detector::V1),
             2 => Some(Detector::V2),
+            3 => Some(Detector::V3),
+            4 => Some(Detector::V4),
             _ => None,
         }
     }
-    /// The `--cube-corr` value: `a3` (v1) or `a5` (v2).
+    /// The `--cube-corr` value: `a3` (v1) or `a5` (v2); `a6` names detector v3, `a8` detector v4.
     pub fn as_str(self) -> &'static str {
         match self {
             Detector::V1 => "a3",
             Detector::V2 => "a5",
+            Detector::V3 => "a6",
+            Detector::V4 => "a8",
         }
+    }
+    /// Detectors v3 and v4: records with slots, the write sequence, `SVEC` and format 3
+    /// ([`super::v3`]).
+    pub fn is_slotted(self) -> bool {
+        matches!(self, Detector::V3 | Detector::V4)
     }
 }
 
@@ -231,6 +248,62 @@ pub struct Record {
     pub cosine: Option<f32>,
     /// Where V3 found the cue (detector 2 only).
     pub cue_pos: Option<CuePos>,
+    /// Detector v3 (§21.2): the record's slots, in the order of their newer sentence. The fields
+    /// above repeat the first slot's (spans, type, cue, cosine), so code that reads one statement
+    /// per record reads the first slot. Empty for detectors 1 and 2.
+    pub slots: Vec<Slot>,
+    /// Detector v3 (§21.3): the write of the newer chunk (the smallest chunk id of that write);
+    /// records apply in the order (`new_write`, `new`, `old`). 0 for detectors 1 and 2.
+    pub new_write: u64,
+}
+
+/// One slot of a detector-v3 record (§21.2, §21.5): a sentence s of the newer chunk, a sentence t
+/// of the older one, the value that changed, and what the query-aware application needs to decide
+/// whether a query asks about it (without the concept index).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Slot {
+    /// Byte ranges of s (in the newer chunk) and t (in the older chunk).
+    pub new_span: (u32, u32),
+    pub old_span: (u32, u32),
+    /// The differing pair's type and values (normalised as V1 normalises them; a name value is
+    /// its concept's normalised form).
+    pub vtype: VType,
+    pub old_value: String,
+    pub new_value: String,
+    /// W(v_s) ∩ W(v_t), light-stemmed and sorted ((d), (k)).
+    pub shared: Vec<String>,
+    /// cos(E(s), E(t)) ((j)).
+    pub cosine: f32,
+    /// The change evidence ((i)): the first cue of the v3 list and where it was, and whether s
+    /// holds v_t at an explicit old-value position. A `Suspect` slot has neither.
+    pub cue: Option<String>,
+    pub cue_pos: Option<CuePos>,
+    pub explicit_old: bool,
+    /// W(v_t), light-stemmed and sorted (Q3).
+    pub old_window: Vec<String>,
+    /// The windows of t's other value tokens of `vtype`, in sentence order (Q3).
+    pub rival_windows: Vec<Vec<String>>,
+    /// t holds exactly one value token and none of the separators of §21.5 (Q1).
+    pub single_statement: bool,
+}
+
+/// v0.8's on-disk record (cube files of format version 2): [`Record`] without the detector-v3
+/// fields. Version-2 files are written byte for byte as v0.8 wrote them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct RecordV2 {
+    old: u64,
+    new: u64,
+    concept: Option<String>,
+    old_span: (u32, u32),
+    new_span: (u32, u32),
+    vtype: VType,
+    cue: Option<String>,
+    status: Status,
+    origin: Origin,
+    new_learned_at: u64,
+    detector: u32,
+    cosine: Option<f32>,
+    cue_pos: Option<CuePos>,
 }
 
 /// A3's on-disk record (cube files of format version 1): [`Record`] without the detector-v2
@@ -250,12 +323,15 @@ struct RecordV1 {
 }
 
 /// The cube-file format version that holds `records` written by `writer`: 1 (A3's layout) when
-/// the writer is detector v1 and every record is a detector-1 record, else 2.
+/// the writer is detector v1 and every record is a detector-1 record; 3 (A6's) when the writer is
+/// detector v3 or v4, or a record is a detector-3 or detector-4 record; else 2 (v0.8's).
 pub fn records_file_version(writer: Detector, records: &[Record]) -> u32 {
-    if writer == Detector::V1 && records.iter().all(|r| r.detector == 1) {
+    if writer.is_slotted() || records.iter().any(|r| r.detector >= 3) {
+        format::FORMAT_VERSION
+    } else if writer == Detector::V1 && records.iter().all(|r| r.detector == 1) {
         format::FORMAT_V1
     } else {
-        format::FORMAT_VERSION
+        format::FORMAT_V2
     }
 }
 
@@ -281,6 +357,29 @@ pub fn encode_records(records: &[Record], version: u32) -> Vec<u8> {
             })
             .collect();
         format::enc(&v1)
+    } else if version == format::FORMAT_V2 {
+        let v2: Vec<RecordV2> = records
+            .iter()
+            .map(|r| {
+                debug_assert!(r.detector <= 2 && r.slots.is_empty(), "a format-2 file holds detector-1 and -2 records only");
+                RecordV2 {
+                    old: r.old,
+                    new: r.new,
+                    concept: r.concept.clone(),
+                    old_span: r.old_span,
+                    new_span: r.new_span,
+                    vtype: r.vtype,
+                    cue: r.cue.clone(),
+                    status: r.status,
+                    origin: r.origin,
+                    new_learned_at: r.new_learned_at,
+                    detector: r.detector,
+                    cosine: r.cosine,
+                    cue_pos: r.cue_pos,
+                }
+            })
+            .collect();
+        format::enc(&v2)
     } else {
         format::enc(&records.to_vec())
     }
@@ -306,6 +405,30 @@ pub fn decode_records(path: &Path, what: &str, bytes: &[u8], version: u32) -> Re
                 detector: 1,
                 cosine: None,
                 cue_pos: None,
+                slots: vec![],
+                new_write: 0,
+            })
+            .collect())
+    } else if version == format::FORMAT_V2 {
+        let v2: Vec<RecordV2> = format::dec(path, what, bytes)?;
+        Ok(v2
+            .into_iter()
+            .map(|r| Record {
+                old: r.old,
+                new: r.new,
+                concept: r.concept,
+                old_span: r.old_span,
+                new_span: r.new_span,
+                vtype: r.vtype,
+                cue: r.cue,
+                status: r.status,
+                origin: r.origin,
+                new_learned_at: r.new_learned_at,
+                detector: r.detector,
+                cosine: r.cosine,
+                cue_pos: r.cue_pos,
+                slots: vec![],
+                new_write: 0,
             })
             .collect())
     } else {
@@ -348,7 +471,7 @@ const MONTHS: [(&str, &str); 23] = [
     ("nov", "november"),
 ];
 
-fn month(t: &str) -> Option<&'static str> {
+pub(crate) fn month(t: &str) -> Option<&'static str> {
     let l = t.to_lowercase();
     if l == "dec" {
         return Some("december");
@@ -495,7 +618,7 @@ fn merge_thousands(s: &str, spans: &[(usize, usize)]) -> Vec<(usize, usize)> {
 }
 
 /// V1 (§20.3), weekday: Monday to Sunday and their plurals, normalised to the singular.
-fn weekday(l: &str) -> Option<&'static str> {
+pub(crate) fn weekday(l: &str) -> Option<&'static str> {
     const DAYS: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
     let base = if DAYS.contains(&l) { l } else { l.strip_suffix('s').unwrap_or("") };
     DAYS.iter().copied().find(|d| *d == base)
@@ -509,7 +632,7 @@ fn is_plain_number(t: &str) -> bool {
     }
 }
 
-const ID_KEYWORDS: [&str; 8] = ["version", "batch", "step", "room", "route", "chapter", "platform", "firmware"];
+pub(crate) const ID_KEYWORDS: [&str; 8] = ["version", "batch", "step", "room", "route", "chapter", "platform", "firmware"];
 
 /// The value tokens of a sentence, in order, and its identifier numbers, for detector `det`.
 /// With `Detector::V1` this is A3's scanner exactly.
@@ -1181,6 +1304,8 @@ pub fn check_pair(
                     detector: 1,
                     cosine: None,
                     cue_pos: None,
+                    slots: vec![],
+                    new_write: 0,
                 });
             }
         }
@@ -1439,6 +1564,8 @@ fn check_pairs_v2(
                 detector: 2,
                 cosine: Some(cos),
                 cue_pos,
+                slots: vec![],
+                new_write: 0,
             });
             break;
         }

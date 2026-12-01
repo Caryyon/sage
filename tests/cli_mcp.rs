@@ -799,7 +799,7 @@ fn stdin_closed_with_requests_queued_still_answers_them() {
 #[test]
 fn search_and_recall_carry_superseded_by_for_a_corrected_passage() {
     let sb = Sandbox::learned("");
-    // Corrections are experimental and off by default: turn them on for the correction's learn.
+    // Corrections are on by default (detector v4); the [memory] section below names it explicitly.
     let config = sb.path("config.toml");
     let mut text = std::fs::read_to_string(&config).unwrap();
     text.push_str("\n[memory]\ncorrections = true\n");

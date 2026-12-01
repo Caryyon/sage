@@ -4,9 +4,8 @@ SAGE is a private learning memory: it learns your files, answers questions from 
 citations, and says "I haven't learned anything about that yet." when they don't contain the
 answer. Everything runs on your machine; no LLM, account or API key is needed.
 
-This guide is for v0.8 (`0.8.0-dev`), which is v0.7 plus corrections, an experimental feature
-that is off unless you turn it on (the README's
-[Corrections](../README.md#corrections-experimental-opt-in)). The install script on
+This guide is for v0.8 (`0.8.0-dev`), which is v0.7 plus corrections, on by default (the
+README's [Corrections](../README.md#corrections)). The install script on
 whatssage.ai installs the latest published release, v0.6, which worked differently (see the
 README's [Upgrading from v0.6](../README.md#upgrading-from-v06)).
 

@@ -20,7 +20,11 @@
 //! - [`apply`]: what a record does to a search result (a reorder inside the returned hits and an
 //!   annotation; never an insertion or deletion);
 //! - [`format`]: the file container both files use; [`text`]: tokenisation helpers;
-//! - [`params`]: the registered parameters and `params_hash`.
+//! - [`params`]: the registered parameters and `params_hash`;
+//! - [`v3`] and [`target`]: amendment A6's detector v3 and its query-aware application (CORR6,
+//!   design §21), selected by `[memory] corrections_detector = "v3"`, and amendment A8's detector
+//!   v4 (CORR8, §22: v3 with (d) on windows names don't partition and the qualifier test (q)),
+//!   `corrections_detector = "v4"`; research, not the default.
 //!
 //! What it does not do: it never changes which passages a search returns or the search's
 //! confidence; it never deletes, inserts or rewrites a memory; it never writes `knowledge.bin`.
@@ -34,13 +38,19 @@ pub mod dream;
 pub mod format;
 pub mod index;
 pub mod params;
+pub mod target;
 pub mod text;
 pub mod update;
+pub mod v3;
 
 #[cfg(test)]
 mod perf;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_v3;
+#[cfg(test)]
+mod tests_v4;
 
 pub use apply::{apply_records, Applied};
 pub use correct::{Detector, Record, Status};

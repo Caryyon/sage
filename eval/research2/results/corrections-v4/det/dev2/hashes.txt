@@ -1,0 +1,24 @@
+source:
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  knowledge.bin
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  cube.index.bin
+A dream 1 rc=0
+A after dream 1:
+6c267007606afe950e3cb07266b60b5dbce4adcd9965303c5a6f3538644dedf2  ./config.toml
+98c3dd64dc3a850c8aae28a3cda0d8ff25d77027754447a2f175ec36bad88df3  ./cube.bin
+2a4cb3b65d995122c3fd801e47fc2d208820c8898b78f4390ff65e0c539753ff  ./cube.dreams.jsonl
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  ./cube.index.bin
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  ./knowledge.bin
+A dream 2 rc=0
+A after dream 2:
+6c267007606afe950e3cb07266b60b5dbce4adcd9965303c5a6f3538644dedf2  ./config.toml
+db19a2d2cbd869cebcc86ad95a308b9ac68a8f79ed1f9d8e374cef9467f937e5  ./cube.bin
+c729ba4d14707bd808b69c601f24521b38a60f374a9997185304411429f4cd78  ./cube.dreams.jsonl
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  ./cube.index.bin
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  ./knowledge.bin
+B dream 1 (no network) rc=0
+B after dream 1:
+6c267007606afe950e3cb07266b60b5dbce4adcd9965303c5a6f3538644dedf2  ./config.toml
+d0fae79a45d7c3117a5456075dc65215c73cb48b64a5a0ad36ac29db275dbed4  ./cube.bin
+3e007b0d70d07ae6b258052686b371d566bde6661857f53edce3a7cd3cdbcb35  ./cube.dreams.jsonl
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  ./cube.index.bin
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  ./knowledge.bin

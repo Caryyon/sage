@@ -1,4 +1,4 @@
-//! Corrections in the application layer (`[memory] corrections`: experimental, default off; see
+//! Corrections in the application layer (`[memory] corrections`: on by default, detector v4; see
 //! `crate::corrections`).
 //!
 //! With corrections on:
@@ -26,12 +26,16 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use super::{embedder_error, AppError, Sage};
+use crate::config::{CorrectionsApplication, CorrectionsDetector};
 use crate::corrections::concepts::ConceptIndex;
 use crate::corrections::dream::{self, IndexPhase};
 use crate::corrections::format::{CubeFileError, CUBE_FILE, INDEX_FILE};
 use crate::corrections::index;
+use crate::corrections::params::detector_params_hash;
+use crate::corrections::target::{apply_records_v3, Application};
 use crate::corrections::update::{self, CorrectionsReport, Scope, UpdateError, LEARN_BACKLOG_LIMIT};
-use crate::corrections::{apply_records, product_params_hash, Record, Status};
+use crate::corrections::v3::SentVecs;
+use crate::corrections::{apply_records, Detector, Record, Status};
 use crate::knowledge::{KnowledgeStore, RetrievalResult};
 
 /// `sage status`'s view of corrections (read-only: it reads the two files, never writes them).
@@ -55,17 +59,53 @@ pub struct CorrectionsStatus {
     /// Sizes of `cube.index.bin` and `cube.bin`, when present.
     pub index_bytes: Option<u64>,
     pub dream_bytes: Option<u64>,
-    /// The hash of the frozen parameters (CORR5's: `f19d411e95325ef6`).
+    /// The hash of the frozen parameters of the detector in use (CORR5's: `f19d411e95325ef6`).
     pub params_hash: String,
+    /// The detector in use (`[memory] corrections_detector`: 2, CORR5, the default; 3, CORR6;
+    /// or 4, CORR8), and how its records act on a search (`static`: every record, as v0.8;
+    /// `query-aware`: the default of detectors v3 and v4).
+    pub detector: u32,
+    pub application: &'static str,
     /// A file that can't be read; search then runs without corrections until `sage dream`
     /// rebuilds it.
     pub problem: Option<String>,
 }
 
 impl Sage {
-    /// `[memory] corrections` (default off: the feature is experimental, opt-in).
+    /// `[memory] corrections` (default on, since amendment A8 passed its sealed test).
     pub fn corrections_enabled(&self) -> bool {
         self.config.memory.corrections
+    }
+
+    /// `[memory] corrections_detector`: detector v4 (CORR8, the default), v3 (CORR6) or v2
+    /// (CORR5, v0.8's opt-in detector).
+    pub fn corrections_detector(&self) -> Detector {
+        match self.config.memory.corrections_detector {
+            CorrectionsDetector::V2 => Detector::V2,
+            CorrectionsDetector::V3 => Detector::V3,
+            CorrectionsDetector::V4 => Detector::V4,
+        }
+    }
+
+    /// How detector-v3 and -v4 records act on a search (`[memory] corrections_application`;
+    /// query-aware unless `static`). Detector v2 always applies statically.
+    pub fn corrections_application(&self) -> Application {
+        match (self.corrections_detector(), self.config.memory.corrections_application) {
+            (Detector::V3 | Detector::V4, Some(CorrectionsApplication::Static)) | (Detector::V1 | Detector::V2, _) => Application::Static,
+            (Detector::V3 | Detector::V4, _) => Application::QueryAware,
+        }
+    }
+
+    /// Whether a record belongs to the detector in use: detectors v3 and v4 use only their own
+    /// records; detector v2 uses every record but v3's and v4's (as v0.8, which also read A3's
+    /// research records).
+    fn record_in_use(&self, r: &Record) -> bool {
+        let d = self.corrections_detector();
+        if d.is_slotted() {
+            r.detector == d.version()
+        } else {
+            r.detector < 3
+        }
     }
 
     /// After a write that saved `store` (the caller still holds the write lock): bring
@@ -87,7 +127,7 @@ impl Sage {
                 }
             },
         };
-        match update::update_index(&self.home, store, embedder.as_deref(), scope) {
+        match update::update_index_with(&self.home, store, embedder.as_deref(), scope, self.corrections_detector()) {
             Ok(r) => {
                 if r.unchecked > 0 && matches!(scope, Scope::Learned { .. }) {
                     self.notice(&format!(
@@ -110,18 +150,27 @@ impl Sage {
         }
     }
 
-    /// Every supersession record of this store: the online ones (`cube.index.bin`) and the
-    /// dream's (`cube.bin`). Read-only. A file that can't be read is reported once and skipped.
-    pub(super) fn correction_records(&self, store: &KnowledgeStore) -> Vec<Record> {
+    /// Every supersession record of this store that the detector in use applies, the online ones
+    /// (`cube.index.bin`) and the dream's (`cube.bin`), and the statement vectors stored with them
+    /// (each file's `SVEC`, detector v3; none otherwise). Read-only. A file that can't be read is reported
+    /// once and skipped.
+    pub(super) fn correction_state(&self, store: &KnowledgeStore) -> (Vec<Record>, Vec<SentVecs>) {
         let mut out = vec![];
+        let mut vecs: Vec<SentVecs> = vec![];
         let mut problem: Option<CubeFileError> = None;
         match index::read_index(&self.home, store) {
-            Ok(Some(f)) => out.extend(f.supp),
+            Ok(Some(f)) => {
+                out.extend(f.supp);
+                vecs.push(f.svec);
+            }
             Ok(None) => {}
             Err(e) => problem = Some(e),
         }
         match dream::read_dream_file(&self.home, store) {
-            Ok(Some(f)) => out.extend(f.cont),
+            Ok(Some(f)) => {
+                out.extend(f.cont);
+                vecs.push(f.svec);
+            }
             Ok(None) => {}
             Err(e) => {
                 problem.get_or_insert(e);
@@ -132,18 +181,73 @@ impl Sage {
                 self.notice(&format!("warning: {e}; search runs without corrections from that file until then"));
             }
         }
-        out
+        out.retain(|r| self.record_in_use(r));
+        if !self.corrections_detector().is_slotted() {
+            vecs.clear();
+        }
+        (out, vecs)
     }
 
-    /// Apply this store's supersession records to a search result (see `crate::corrections::apply`).
-    pub(super) fn apply_corrections(&self, store: &KnowledgeStore, result: &mut RetrievalResult) {
+    /// Apply this store's supersession records to a search result (see `crate::corrections::apply`;
+    /// detector v3: `crate::corrections::target`, which reads the query's dense vector `qvec` as the
+    /// search computed it, `None` for a lexical-only search).
+    pub(super) fn apply_corrections(&self, store: &KnowledgeStore, result: &mut RetrievalResult, qvec: Option<&[f32]>) {
         if !self.corrections_enabled() || result.hits.is_empty() {
             return;
         }
-        let records = self.correction_records(store);
-        if !records.is_empty() {
+        let (records, svec) = self.correction_state(store);
+        if records.is_empty() {
+            return;
+        }
+        if self.corrections_detector().is_slotted() {
+            apply_records_v3(store, &records, &svec, result, qvec, self.corrections_application());
+        } else {
             apply_records(store, &records, result);
         }
+    }
+
+    /// Whether a search needs the query's dense vector for the corrections step (detector v3 or
+    /// v4, query-aware, corrections on).
+    pub(super) fn corrections_need_query_vector(&self) -> bool {
+        self.corrections_enabled()
+            && self.corrections_detector().is_slotted()
+            && self.corrections_application() == Application::QueryAware
+    }
+
+    /// Every record in this store's corrections files, of any detector, as `sage dream --list`
+    /// prints them (read-only: reads `cube.index.bin` and `cube.bin`, writes nothing, takes no
+    /// lock). A file that can't be read is an error.
+    pub fn list_corrections(&self) -> Result<Value, AppError> {
+        let Some(store) = self.store()? else { return Ok(json!({"records": [], "files": {}})) };
+        let err = |e: CubeFileError| AppError::InvalidInput(e.to_string());
+        let idx = index::read_index(&self.home, store).map_err(err)?;
+        let cube = dream::read_dream_file(&self.home, store).map_err(err)?;
+        let live = |r: &Record| store.row_of(r.old).is_some() && store.row_of(r.new).is_some();
+        let mut records = vec![];
+        for (file, recs) in [(INDEX_FILE, idx.as_ref().map(|f| &f.supp)), (CUBE_FILE, cube.as_ref().map(|f| &f.cont))] {
+            for r in recs.into_iter().flatten() {
+                let mut v = dream::record_json(store, r);
+                v["file"] = json!(file);
+                v["live"] = json!(live(r));
+                records.push(v);
+            }
+        }
+        let file = |detector: Option<Detector>, ph: Option<u64>, bytes: Option<u64>, extra: Value| {
+            json!({"detector": detector.map(Detector::version), "params_hash": ph.map(|h| format!("{h:016x}")), "bytes": bytes, "extra": extra})
+        };
+        Ok(json!({
+            "detector_in_use": self.corrections_detector().version(),
+            "application": self.corrections_application().as_str(),
+            "enabled": self.corrections_enabled(),
+            "files": {
+                INDEX_FILE: file(idx.as_ref().map(|f| f.detector), idx.as_ref().map(|f| f.header.params_hash), idx.as_ref().map(|f| f.bytes),
+                    json!({"unchecked": idx.as_ref().map(|f| f.lag_rows(store).len()), "wseq": idx.as_ref().map(|f| f.wseq.clone()),
+                           "statement_vectors": idx.as_ref().map(|f| f.svec.len())})),
+                CUBE_FILE: file(cube.as_ref().map(|f| f.detector), cube.as_ref().map(|f| f.header.params_hash), cube.as_ref().map(|f| f.bytes),
+                    json!({"dreams": cube.as_ref().map(|f| f.header.dreams), "statement_vectors": cube.as_ref().map(|f| f.svec.len())})),
+            },
+            "records": records,
+        }))
     }
 
     /// Corrections in `sage status`. Reads `cube.index.bin` and `cube.bin`; writes nothing.
@@ -159,7 +263,9 @@ impl Sage {
             last_dream_at: None,
             index_bytes: size(INDEX_FILE),
             dream_bytes: size(CUBE_FILE),
-            params_hash: format!("{:016x}", product_params_hash()),
+            params_hash: format!("{:016x}", detector_params_hash(self.corrections_detector())),
+            detector: self.corrections_detector().version(),
+            application: self.corrections_application().as_str(),
             problem: None,
         };
         let Ok(Some(store)) = self.store() else { return st };
@@ -187,7 +293,7 @@ impl Sage {
                 st.problem.get_or_insert(e.to_string());
             }
         }
-        let live = |r: &&Record| store.row_of(r.old).is_some() && store.row_of(r.new).is_some();
+        let live = |r: &&Record| store.row_of(r.old).is_some() && store.row_of(r.new).is_some() && self.record_in_use(r);
         let live: Vec<&Record> = records.iter().filter(live).collect();
         st.supersessions = live.iter().filter(|r| r.status == Status::Confirmed).count();
         st.possible_conflicts = live.len() - st.supersessions;
@@ -220,7 +326,7 @@ impl Sage {
             }
             let prev = update::previous_index(&self.home, store).map_err(|e| AppError::InvalidInput(e.to_string()))?;
             let rebuilt = ConceptIndex::build(store);
-            let (reason, equal) = dream::index_needs_update(prev.as_ref(), store, &rebuilt);
+            let (reason, equal) = dream::index_needs_update_for(prev.as_ref(), store, &rebuilt, self.corrections_detector());
             // `previous_index` reads a damaged or foreign file as no file: say which it was.
             let reason = if prev.is_none() && self.home.join(INDEX_FILE).exists() { Some("unreadable") } else { reason };
             (reason, equal, rebuilt)
@@ -234,7 +340,8 @@ impl Sage {
                 return Ok(empty(0));
             };
             let embedder = self.embedder(loaded.store.embedder_id())?;
-            let r = update::update_index(&self.home, &loaded.store, Some(embedder.as_ref()), Scope::All).map_err(|e| match e {
+            let r = update::update_index_with(&self.home, &loaded.store, Some(embedder.as_ref()), Scope::All, self.corrections_detector())
+                .map_err(|e| match e {
                 UpdateError::Embed(error) => embedder_error(loaded.store.embedder_id(), error),
                 other => AppError::InvalidInput(other.to_string()),
             });
@@ -249,10 +356,12 @@ impl Sage {
         phase.ms = t_index.elapsed().as_millis() as u64;
         let store = self.store()?.expect("the store was read above");
         let idx_file = index::read_index(&self.home, store).map_err(|e| AppError::InvalidInput(e.to_string()))?;
+        let wseq: Vec<(u64, u64)> = idx_file.as_ref().map(|f| f.wseq.clone()).unwrap_or_default();
         let supp: Vec<Record> = idx_file.map(|f| f.supp).unwrap_or_default();
         let idx = if phase.updated { ConceptIndex::build(store) } else { rebuilt };
         let embedder = self.embedder(store.embedder_id())?;
-        dream::dream(&self.home, store, &idx, &supp, embedder.as_ref(), &phase, started, applies).map_err(|e| match e {
+        let detector = self.corrections_detector();
+        dream::dream_with(&self.home, store, &idx, &supp, embedder.as_ref(), &phase, started, applies, detector, &wseq).map_err(|e| match e {
             dream::DreamError::Embed(m) => embedder_error(store.embedder_id(), crate::embed::EmbedError::Failed(m)),
             other => AppError::InvalidInput(other.to_string()),
         })
