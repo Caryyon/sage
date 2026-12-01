@@ -260,6 +260,28 @@ fn q_names_two_distinct_names_of_one_kind() {
     assert!(v3::distinct_names("willow room", "cedar room"));
     assert!(!v3::distinct_names("kestrel bay harbour regatta", "harbour regatta"), "one entity");
     assert!(!v3::distinct_names("juno", "wagtail close"), "other kinds");
+    // §22.3's own examples.
+    assert!(v3::distinct_names("quiet room", "estuary room"));
+    assert!(v3::distinct_names("ambleford regatta", "wrenfield spring regatta"));
+    assert!(!v3::distinct_names("wrenfield spring regatta", "spring regatta"), "one entity");
+}
+
+#[test]
+fn q_skips_a_qualifier_word_inside_a_located_name() {
+    // "Spring" in the located name "Wrenfield Spring Regatta" is the name's, not an edition: t's
+    // Q(edition) is empty, so an s with no season passes.
+    let store = two(
+        ("/docs/regatta.md", "Harbour events", &[], "The Wrenfield Spring Regatta starts at 10:00 by the harbour wall."),
+        ("/docs/regatta2.md", "Harbour events", &[], "The regatta now starts at 10:30 by the harbour wall."),
+    );
+    assert!(v4p(&store, "10:30", "10:00").is_ok());
+    // The same word outside a name is a qualifier: "the spring regatta" against "the regatta".
+    let store = two(
+        ("/docs/regatta.md", "Harbour events", &[], "The spring regatta starts at 10:00 by the harbour wall."),
+        ("/docs/regatta2.md", "Harbour events", &[], "The regatta now starts at 10:30 by the harbour wall."),
+    );
+    assert!(v3p(&store, "10:30", "10:00").is_ok());
+    assert_eq!(v4p(&store, "10:30", "10:00"), Err(Fail::Q("edition")));
 }
 
 // ── Files, hash, dream, ferry ───────────────────────────────────────────────────────────────
