@@ -3870,3 +3870,485 @@ fixture and not a dev split, to check learn, remember, search, dream, `--list` a
 end. It recorded the four true supersessions (the fare, the Sunday tours, the booking notice and
 the departure time) and not the booking-against-crossing one, and "How long does the crossing
 take?" kept the timetable at rank 1. No reading or parameter was chosen or changed after it.
+
+## 22. Amendment A8 (2026-12-01, after A6's dev result, before any A8 code or number): corrections detector v4 (CORR8)
+
+**Corrections v4: the pre-registration.**
+
+This amendment is committed alone, on branch `research/corrections-v3` at `19a2dd4`, before any code
+for its mechanism exists and before any of its numbers. It opens a new round. A6's round ended with
+its dev result (`eval/research2/results/corrections-v3-dev.md`): CORR6 failed the dev bar on items
+(i) and (iv), and that result stands. Nothing in §21 or in that note changes. (Amendment A7, LLM
+dreaming, is registered in its own file on branch `research/llm-dream`,
+`docs/research/amendment-A7-llm-dream.md`; A8 doesn't depend on it.)
+
+- **Yardstick:** unchanged from A6 (§21). DEV2 (`eval/research2/dev`, 99 questions), with research
+  dev (`eval/research/dev`) and v0.7 dev (`eval/dev`) as regression splits, and the fresh sealed
+  split `~/sage-eval-sealed/research2-test` (**sealed2**), which no track has opened. The spent
+  sealed splits (`~/sage-eval-sealed/test`, `~/sage-eval-sealed/research-test`) are never read.
+- **One mechanism, CORR8:** detector v4, which is detector v3 (§21.2) with exactly two changes:
+  - (d) is computed on windows that name values don't partition (§22.2);
+  - a new test **(q), qualifiers**, runs after (h) (§22.3).
+
+  Everything else of CORR6 is kept as §21 and §21.13 registered it: the still-true protection (the
+  query-aware application, Q1–Q3, §21.5), the order by write sequence (§21.3), the candidates from
+  stored embeddings (§21.4), the tests (a)–(c), (e)–(k), τ = 0.75, the cues, the vetoes, `SVEC`, the
+  dream (D9) and every parameter of §21.7.
+- **The question it decides:** the one A6 asked. Do corrections become **on by default**? CORR8 goes
+  on by default only if it passes the dev bar and then, once, the sealed2 bar (§22.7).
+
+**A8 is post hoc, and dev can't confirm it.** It was written after reading A6's dev note: its two
+failures, the texts of their sentences, CORR6's records on DEV2 and research dev, and the
+diagnostic `diag.txt` (A6's code, which first test rejected which pair). Both changes are aimed at
+exactly those two failures:
+
+- **x01**: a staging note superseded the production statement, and a second record chained the
+  admin-dashboard note on top;
+- **rd-c03**: (d) rejected the Pemberton Cells lead-time correction, which CORR5 wins.
+
+The hand readings of §22.6 were made against the same texts. A dev pass would show only that the
+two changes do what they were written to do, without undoing what CORR6 got right. **sealed2, run
+once with frozen parameters, is the judge**, and the write-up says so whatever dev shows. sealed2 is
+a different town built from DEV2's plan, so a rule shaped on DEV2's shapes may transfer to it more
+easily than to real notes (`eval/research2/README.md`, "Known limitations").
+
+§21.10 rule 2 says no amendment that changes the mechanism follows *in A6's round*. A8 doesn't
+reopen that round or its result. It is a new mechanism, CORR8, with its own registration, and CORR6
+keeps its dev fail.
+
+No A8 code exists. Nothing has been computed under an A8 rule: no window, record, rank or cosine.
+The rd-c03 window reading in §22.2 is read by hand from A6's code (§21.13 reading 3) and the
+sentence's tokens; it was not printed. Where §22 and §21 disagree for CORR8, §22 wins. CORR5 and
+CORR6 run exactly as registered (v0.8's detector v2; A6's detector v3, unchanged in the A8 binary).
+Every parameter below is fixed, with no tuning grid. Any reading the code needs is appended as a
+dated readings note (§22.10) before the first A8 number; a reading can't change a parameter or a
+rule registered here.
+
+### 22.1 The failures A8 addresses
+
+| | failure | evidence (A6 dev note) |
+|---|---|---|
+| G1 | **A qualifier of the subject away from the shared window.** (g) compares only the word directly before each shared window term. A qualifier elsewhere in the sentence, or on another word, is never compared. | DEV2 x01. "Lanternbook staging: the staging API now listens on port 9443." was recorded as updating "The production API listens on port 8443 behind the load balancer." The shared window is {listen, port}. "staging" and "production" modify "API", which isn't in it. A second record (0.779) then made the admin-dashboard note ("port 9090 is retired for the admin dashboard; it is served on port 9191 from today") update the staging note: one side about the staging API, the other about no environment at all. x01 is a false supersession and a lost question at K = 5 and 10. u01's list is reordered by the same two records. |
+| G2 | **A subject name takes the attribute's words.** W(v) partitions the content words among all of a sentence's value tokens, name values included. In "Pemberton Cells' lead time on lithium cells is now 11 weeks", "lead" and "time" are nearer to the name value "Pemberton Cells" than to "11 weeks", so they fall in the name's window, not the value's. | Research dev rd-c03: (d) is the first test that fails (`diag.txt`); CORR5 wins rd-c03 and CORR6 makes no record, so CORR6 is 8/10 against CORR5's 9/10. The A6 note gave this reading as "one explanation that fits", not established. §22.2 reads it by hand. |
+
+### 22.2 (d) under v4: windows that name values don't partition
+
+**The rule.** For a value token v of a sentence x in a pair, **W⁺(v)** is the content words of x
+(§21.2's definition, unchanged) at most **8** word positions from v that are not nearer to another
+**V1 value** of x than to v (equally near: they belong to both). The V1 values are the pair's V1
+value tokens of x: for s, without its explicit old values, which aren't value tokens. **Name values
+don't partition W⁺.** A name value's own W⁺ is computed the same way: only V1 values compete with
+it.
+
+- **(d) under v4:** W⁺(v_s) ∩ W⁺(v_t) ≠ ∅.
+- **(k)'s first key** ("the most shared terms in (d)") counts |W⁺(v_s) ∩ W⁺(v_t)|. That is what
+  §21.2 already says: (k) is defined by (d)'s count.
+- The record's `shared` field holds W⁺(v_s) ∩ W⁺(v_t).
+
+**What doesn't change.** W itself (§21.2, §21.13 reading 3) is unchanged, and so is every other
+rule that reads it:
+
+- (b)'s alignment of several values of one type;
+- (g), which still iterates over W(v_s) ∩ W(v_t);
+- the record's `old_window` and `rival_windows`;
+- Q3.
+
+So (b), (g) and the application compute exactly what they compute in CORR6. W⁺(v) ⊇ W(v) for every
+value token (its competitors are a subset of W's), so every pair that passes A6's (d) passes (d⁺):
+the change only adds pairs.
+
+**Why this is principled, not just a patch for rd-c03.**
+
+- §21.2 (d) already says what a name is in a pair: "Names don't count here; they are the subject
+  ((e), (f))." The words between a subject and its value predicate the value ("Pemberton Cells'
+  lead time … is 11 weeks"). Giving them to the subject's name contradicts that reading.
+- The nearest-value partition was registered to keep the qualifiers of co-ordinate values apart
+  ("Adult membership costs £240 a year and junior membership costs £90 a year": W(£240) = {adult,
+  membership, cost, year}, W(£90) = {junior, membership, cost, year}). Two V1 values are
+  co-ordinate statements of one sentence; a name and a V1 value are not. W⁺ keeps that partition
+  between V1 values exactly as A6 registered it.
+- Where the differing pair is itself a name pair (a person in a role), its names still have
+  windows, and V1 values still bound them.
+
+**rd-c03, read by hand.** The tokens of s are:
+
+> Pemberton(0) Cells(1) lead(2) time(3) on(4) lithium(5) cells(6) is(7) now(8) 11(9) weeks(10)
+
+"Pemberton Cells" is a Phrase located at tokens 0–1 that t doesn't contain, so it is a name value
+of s. "11 weeks" is the V1 duration at tokens 9–10. "on" and "is" are stopwords, and "now" is a cue.
+
+- **A6's W:**
+  - "lead" (1 from the name, 7 from the value) and "time" (2 against 6) go to the name;
+  - "lithium" (4 against 4) goes to both;
+  - "cells" (5 against 3) goes to the value.
+  - So W(11 weeks) = {lithium, cell}.
+- In t, "Standard lead time: 7 weeks.", W(7 weeks) = {standard, lead, time}. The intersection is ∅,
+  and (d) fails. That agrees with `diag.txt`.
+- **Under v4:** W⁺(11 weeks) = {lead, time, lithium, cell}, and W⁺(11 weeks) ∩ W⁺(7 weeks) = {lead,
+  time}, so (d⁺) passes.
+
+The tests after (d) then pass by hand:
+
+| test | rd-c03 |
+|---|---|
+| (e) | the subject terms share {lead, time} |
+| (f) | "Pemberton Cells" is O's heading path (`diag.txt`: heading `["Pemberton Cells"]`) |
+| (g) | W(v_s) ∩ W(v_t) = ∅, so nothing is compared. Even over {lead, time}, the token before "lead" in s is inside the name, so it isn't a content word. |
+| (h) | no days |
+| (q) | no qualifier on either side; t has no name |
+| (i) | "is now" in the sentence, and no veto |
+| (j) | cosine 0.828 (`diag.txt`) ≥ 0.75 |
+| (k) | O's other duration sentence ("… a retained sample of ten cells from each batch for two years") shares at most {cell} |
+
+So the expected slot is (s, "Standard lead time: 7 weeks."), 7 weeks → 11 weeks.
+
+Whether the record acts is then the query-aware application's, unchanged:
+
+- Q1: "How long …" gives {duration};
+- Q3: t holds one duration;
+- **Q2 is the risk §21.9 named.** "How long do Pemberton Cells take to deliver?" must be at least
+  as close to t or s as to every other sentence of O. The nearest rivals are "Pemberton Cells supply
+  our lithium … cells; their plant is in Castleford." and "Every delivery comes with a batch
+  certificate, …". A8 doesn't touch Q2.
+
+No other rule is reopened to accept rd-c03.
+
+### 22.3 (q) Qualifiers
+
+**The rule.** A supersession requires that the two statements don't differ in a **qualifier** of
+their subject, anywhere in the sentence. (g) compares one modifier per shared window term; (q)
+compares the whole sentences, by closed classes of qualifiers.
+
+**Lexical classes.**
+
+- **Which tokens are scanned.** The word tokens of a sentence (`text::token_spans`), lower-cased,
+  that overlap none of these:
+  - a V1 value of the sentence (for s, explicit old values included);
+  - a located Name or Phrase occurrence (any, shared or not; names are the last class's business).
+- **How entries match.** A multi-word entry matches consecutive tokens, the longest entry first at
+  each position. A hyphenated entry matches one token, since `token_spans` joins "off-peak" into a
+  single token. Q_k(x) is the set of class k's normal forms found in sentence x. The title and the
+  heading path are not read, except by the day class.
+
+| class k | entries (→ normal form) |
+|---|---|
+| `env` (deployment environment) | production, prod → production; staging; preprod, pre-production → preprod; development, dev → dev; test, testing → test; qa; uat; sandbox |
+| `day` (day scope) | **D(x) exactly as (h) computes it** (§21.2 (h), §21.13 reading 10): the sentence and its chunk's heading path; for s, without explicit old values; when `vtype` is weekday, without the differing pair's own values |
+| `cond` (conditions) | if; unless; holiday, holidays → holiday; term time, term-time → term-time; half term, half-term → half-term; off peak, off-peak → off-peak; peak |
+| `edition` (seasonal editions and periods) | spring; summer; autumn; winter |
+| `audience` (whom a statement is for) | adult, adults → adult; junior, juniors → junior; child, children, kid, kids → child; senior, seniors → senior; student, students → student; concession, concessions → concession; a token `under-N` or `under-Ns` → under-N, and `over-N`, `over-Ns` → over-N (N digits) |
+| `leg` (journey legs and directions) | outward; return; inbound; outbound; northbound; southbound; eastbound; westbound |
+
+**"Differ", for a lexical class.** With A = Q_k(s) and B = Q_k(t), the pair **fails (q)** when:
+
+- **A ⊄ B**: s names a qualifier t lacks ("the staging API" against "The production API", or
+  against "The API"); or
+- **A = ∅ and B ≠ ∅**: t's statement is restricted and s's isn't. "The admin dashboard … port
+  9191" against "the staging API … port 9443": s may be about another thing than t's restricted
+  one.
+
+It passes when A = B = ∅, or when ∅ ≠ A ⊆ B. The second case lets s correct one qualified item of
+a t that lists several ("The staging API now listens on 9444" against "The production API listens on
+8443 and the staging API on 9443"). Which of t's values it updates stays (b)'s alignment.
+
+For `day`, (h) already fails A ≠ ∅ with A ≠ B. So (q) adds only A = ∅ ≠ B, and the two together
+require D(s) = D(t).
+
+**Distinct named entities (`names`).**
+
+- **Names of a sentence x:** the Name and Phrase concepts with a located occurrence in x (§21.13
+  reading 2) that lies outside V1 values and outside cue spans, other than the differing pair's own
+  name values.
+- **Head of a name:** the light stem of the last word of its normalised form.
+- **The test.** Let N_s be the names of s whose concept doesn't occur in t, and N_t the names of t
+  whose concept doesn't occur in s. The pair **fails (q)** when some a ∈ N_s and b ∈ N_t have the
+  same head and neither normalised form contains the other (word-bounded). Examples: "the Quiet
+  Room" against "the Estuary Room"; "Ambleford Regatta" against "the Wrenfield Spring Regatta". By
+  contrast, "Wrenfield Spring Regatta" against "Spring Regatta" is one entity.
+- **Why two-sided.** A name on one side only is not a contrast. Sentences name places and people
+  freely: c07's t names "Wagtail Close", and its s doesn't. (f) already requires every name of s to
+  be anchored in t or in O's title or heading path. `names` adds the case (f) can't see: s's name is
+  anchored through O's title or heading, while t itself names another thing of the same kind.
+
+**Where it runs, and its status.** (q) runs after (h) and before (i): a pair that fails it costs no
+embedding. D9's `Suspect` records need (a)–(h), (q) and (j). The failing class is reported (`Q(env)`,
+`Q(day)`, …, `Q(names)`).
+
+**What was left out, and why** (the lists were written with the dev texts known; this says what
+was considered):
+
+- **Years.** A year in a sentence names either an edition of a recurring thing or the period from
+  which a new value holds ("has gone up to £52 for 2027", DEV2 c15, a CORR6 win). DEV2's own
+  taxonomy counts a newer edition of a document as a correction (c05, c12). The past veto already
+  covers "in 2022 …". A year-edition rule would have removed c15's record; that was known when it
+  was left out.
+- **"standard", "normal", "usual"**: they mean the default, not a variant ("Standard lead time: 7
+  weeks", rd-c03's t). Leaving them out was decided knowing rd-c03.
+- **"first", "last", "only"**: ordinals and "only" qualify too many statements in passing ("the
+  first rise in four years", c15's s; "only reachable over the office VPN", c13's t).
+- **"member(s)"**: it names who belongs to a body more often than whom a price or rule is for.
+- **Parts of the day ("morning", "evening")**: they mark when a change happened in DEV2's notes
+  ("this morning", c01; "the open evening", c10).
+- **"customer", "season"**: they occur in rd-c01's s ("customer VPN appliances") and rd-c05's t
+  ("one full growing season") without restricting the statement.
+
+Each of those words would have removed a record CORR6 gets right on dev. Leaving them out is
+therefore fitted to dev, and only sealed2 can say whether the lists hold.
+
+### 22.4 What stays the same, the files and the parameters
+
+- **Unchanged from CORR6:**
+  - `Confirmed` needs a later write and change evidence; I3, I4 and I5′(a′); nothing is inserted or
+    deleted; neither the check nor a dream writes `knowledge.bin`;
+  - with corrections off, `learn`, `remember` and `forget` do no corrections work, and search is
+    plain;
+  - the online check's candidates (C1 and C2), backlog and batches;
+  - `SVEC`, `WSEQ` and the format-3 record layout;
+  - the query-aware application and CORR6s's static switch (`corrections_application`).
+- **Detector v4 is a detector of its own.** Its records carry detector 4 in `CDET`. As §21.13
+  reading 16 says for v3, it starts over on an index another detector wrote, and search uses only
+  its own records. The selector key and value, and the `params_hash` string (v3's string plus every
+  A8 parameter), are named by the readings note.
+- **Detector v3 stays in the binary, unchanged.** CORR6 from the A8 binary must reproduce A6's lists
+  and records (rule 1(g)).
+
+| parameter | CORR6 (A6) | CORR8 (A8) | why |
+|---|---|---|---|
+| (d) | W(v_s) ∩ W(v_t) ≠ ∅, W partitioned among all value tokens | W⁺(v_s) ∩ W⁺(v_t) ≠ ∅, W⁺ partitioned among V1 values only | G2 (rd-c03) |
+| (k) first key | \|W ∩ W\| | \|W⁺ ∩ W⁺\| (follows (d)) | – |
+| (q) | – | 5 lexical classes (`env`, `cond`, `edition`, `audience`, `leg`; A ⊆ B, and A = ∅ ⇒ B = ∅) + `day` (D(s) = D(t) with (h)) + `names` (distinct same-head names) | G1 (x01) |
+| everything else | §21.7 | unchanged | – |
+
+There are no new numbers. The window stays 8, and the lists of §22.3 are closed.
+
+### 22.5 Arms, runs and metrics
+
+One binary for every arm: `CARGO_TARGET_DIR=/tmp/sage-build-r4c cargo build --release --locked
+--features bundled-models --bin sage-cli` on this branch, with the real `HOME` for cargo and one
+cargo command at a time.
+
+| arm | how | role |
+|---|---|---|
+| **A0** | `eval/research/corrections-off.toml` | the reference |
+| **CORR5** | `eval/research/corrections-on.toml` | v0.8's corrections; its `win@5` is item (i)'s bar |
+| CORR6 | `eval/research2/corrections-v3.toml` | A6 as registered: integrity (rule 1(g)) and a reference, decides nothing |
+| **CORR8** | `eval/research2/corrections-v4.toml` (corrections on, detector v4, query-aware application by default), committed with the code | the arm under test |
+| v0.7 | `/tmp/sage-r4c-eval/bin/sage-cli-v07`, sha256 `b304006da2997bbee3be49cc7b14f776013735527a67aa866b8fab05b51a0ff8` (checked before use; rebuilt from `git archive cda022b` as §21.8 says if it doesn't match) | bulk-learning reference only |
+
+There is no static-application diagnostic arm: CORR6s showed what the query-aware application
+removes, and A8 doesn't change the application.
+
+**Runs on dev**, one at a time, with `uptime` (and `nvidia-smi`) before and after each:
+
+- **DEV2:** `eval/research2/run_eval2.py --split-dir eval/research2/dev` (K = 5 and 10, the default
+  2 s pause, `--sandbox-prefix sage-r5c-eval2-`). In order:
+  - A0 r1;
+  - then CORR8 r1, CORR5 and CORR6, each with `--reference` A0 r1;
+  - CORR8 r2;
+  - A0 r2;
+  - CORR8 with `--pause 0`.
+
+  The latency pairs are A0 r1 → CORR8 r1 and CORR8 r2 → A0 r2.
+- **Research dev:** `eval/research/run_research_eval.py`: A0, CORR5, CORR6, CORR8.
+- **v0.7 dev:** `eval/run_eval.py`: A0, CORR5, CORR8.
+- **Note dates.** `sage remember` titles a note with the local date, and the title is embedded (A6's
+  reading). Research dev and v0.7 dev are run with the local date of their frozen references,
+  2026-11-30 (`TZ='XXX+20'` while the real date is 2026-12-01). DEV2 is run with the local date of
+  the v0.8 baselines, 2026-12-01: the real date while it lasts, otherwise a `TZ` that gives it. The
+  date and `TZ` of every run are logged. All arms of a split share one date.
+- **Records:** after every CORR8 and CORR6 run, `sage dream --list --json` on the kept sandbox
+  (read-only), kept with the results.
+- **Determinism:** A6's `det.sh` procedure on a kept CORR8 store of DEV2 and of research dev. Two
+  dreams in copy A, one in copy B with no network; every file and `cube.bin` section is hashed.
+- **Bulk learning:** A6's `bulk.py`, in fresh sandboxes `/tmp/sage-r5c-bulk-<name>`: research
+  dev's corpus in one `learn`, its 38 timeline steps, then the 20 books (copied from
+  `~/.sage/corpus/*.txt`) in one `learn --json`, timed as that process's wall clock.
+  - Order: v0.7, CORR8, CORR8, v0.7. The ratio is the sum of CORR8's two times over the sum of
+    v0.7's two.
+  - A0 and CORR5 aren't timed again: their code paths are A6's, and A6's times are cited.
+- **Latency** (reported): `search -n 5` p50 and p95, A0 and CORR8, from the two latency pairs.
+- **LLM:** none is used in the dev stage. If an answer run is added, it is reported only, records
+  `meta.llm_device` (GPU or CPU), and decides nothing.
+
+**Definitions:** as §21.8. That covers:
+
+- a lost question: per category at K = 5 and 10 against A0, the same binary; research dev and v0.7
+  dev by §18.8;
+- a false supersession: the harness's `false_supersession@K` with `--reference` A0;
+- the record classes (true, right-sentence, false);
+- the statistics: paired wins and losses with ids (dev only), the exact two-sided McNemar p, and
+  the harnesses' percentile bootstrap CIs (2,000 resamples, fixed seed), with
+  `eval/research2/compare.py` on DEV2 and sealed2.
+
+### 22.6 What dev can show (read by hand from the texts, before any code)
+
+These readings are not runs. They are the basis of §22.8's predictions.
+
+- **x01.** Both of CORR6's records fail (q) `env`:
+  - staging → production: A = {staging}, B = {production};
+  - dashboard → staging: A = ∅, B = {staging}.
+
+  x01 returns to A0's order (production 1, staging 2), with no mark: no false supersession and no
+  lost question. u01's list returns to A0's.
+- **CORR6's true records stay**, checked by hand against (q):
+  - DEV2: c01, c05, c07, c10, c11's time slot, c13, c15;
+  - research dev: rd-c01, rd-c05, rd-c07, rd-c08, rd-c10;
+  - none of their sentences holds an `env`, `cond`, `edition`, `audience` or `leg` entry;
+  - `day` is ∅ on both sides in each (c07 and rd-c07 are weekday slots, whose own values are left
+    out);
+  - no pair has two distinct names of one head (c01: s names Lanternbook and Redis, t names Redis;
+    c13: t's "VPN" is an acronym, not a name).
+
+  (d⁺) passes wherever (d) passed. (k) can change a slot's t only where another sentence of the same
+  older source now shares more W⁺ terms; none of these sources has such a sentence by hand. So DEV2
+  correction-true `win@5` is expected at CORR6's 8: A0's five, plus c01, c13 and c15.
+- **rd-c03**, as §22.2: a record is expected. The win depends on Q2. With it, research dev `win@5`
+  is 9/10; without it, 8/10 and the bar fails again. rd-d03 ("Where …": a name) stays untargeted.
+- **New records from (d⁺).** These are pairs A6 rejected at (d) only because a name value took the
+  attribute's words.
+  - c02's 04:00 pair still fails (d⁺). W⁺(02:15) = {begin, overlap} ("nightly" and "backups" are
+    nearer to the "from 3 March" date). W⁺(04:00) = {backup, finish, rais, warn, op, channel}.
+  - rd-c02 (offsite dates; an A0 win at 1/4) may gain a record. It would mark the stale passage at
+    rank 4 and move nothing.
+  - Others can't be ruled out by hand. Each is subject to (e)–(j) and (q), and a false one must
+    also be targeted by a question to move a list.
+- **Traps.** x02–x16 stay as in CORR6, with no records. (q) adds a second guard to:
+  - x04 (`audience`: "senior" in t; `day`: Saturdays against Sunday mornings);
+  - x09 and x15 (`names`/`edition`: "winter" in x15's s);
+  - x13 (`leg`: "return" in s).
+- **Still-true:** the application is unchanged, so 11/12 as CORR6, with 0 marked.
+- **v0.7 dev:** CORR6 made no record; (d⁺) can add some, but (q) and the cue requirement make one
+  unlikely.
+
+### 22.7 Decision rules, in this order
+
+1. **Integrity.** Each of these is a bug, fixed before any claim, after which every A8 run is
+   repeated; fixing a bug doesn't change a registered parameter:
+   - (a) A0 of the A8 binary doesn't reproduce, in every hit field
+     (`eval/research/frozen_corrections_check.py`):
+     - `eval/research2/results/baseline-v0.8/dev-A0.json` (198 lists);
+     - `eval/research/results/frozen/cube-A5-rd-A0-pin.json` (182);
+     - `cube-A5-v7-A0.json` (77);
+   - (b) CORR5 of the A8 binary doesn't reproduce `dev-CORR5.json`, `cube-A5-rd-CORR5-pin.json` and
+     `cube-A5-v7-CORR5.json`;
+   - (c) a CORR8 list isn't a reorder of A0's (other hits or another confidence, I3), or a list with
+     confidence `none` differs from A0's (I4);
+   - (d) CORR8 r1, r2 and `--pause 0` on DEV2 differ in any list or in any record (timestamps and
+     sandbox paths aside);
+   - (e) two `sage dream`s from one CORR8 store write different files, a second dream changes them,
+     or a dream changes `knowledge.bin` or `cube.index.bin`;
+   - (f) a hermetic test fails (`scripts/check-hermetic.sh`, §22.9);
+   - (g) CORR6 of the A8 binary doesn't reproduce A6's CORR6 lists, in every hit field, and records:
+     - `eval/research2/results/corrections-v3/dev2-CORR6-r1.json` and `lists/dev2-CORR6-r1.json`;
+     - `rd-CORR6.json` and `lists/rd-CORR6.json` (with A6's note date).
+2. **The dev bar.** All of:
+   - (i) correction-true `win@5` of CORR8 ≥ CORR5's, on DEV2 (7 of 16) **and** on research dev (9 of
+     10), both from the A8 binary;
+   - (ii) DEV2 traps: false supersessions on at most 1 trap question at K = 5, and at most 1 at
+     K = 10; and no trap question whose `orig_above_trap@K` goes 1 → 0 against A0;
+   - (iii) DEV2 still-true `hit@1` of CORR8 ≥ A0's (11 of 12);
+   - (iv) no lost question in any category of DEV2, research dev or v0.7 dev (§21.8);
+   - (v) bulk learning on the 20-book store: CORR8 ≤ **1.30×** v0.7.
+
+   If any fails, CORR8 stops: the dev note says which item failed and by how much, with the
+   per-question lists; corrections stay opt-in as v0.8 ships them; nothing is retuned; sealed2 isn't
+   opened.
+3. **Freeze.** The dev note carries a dated freeze record: the configuration file, the v4
+   `params_hash`, the binary's sha256 and the sealed-stage commands. It is committed, with the
+   sealed-stage analysis script, before `~/sage-eval-sealed/research2-test` is opened.
+4. **Sealed2, once.** The frozen binary runs, quiet and one at a time, on
+   `~/sage-eval-sealed/research2-test`:
+   - A0;
+   - then CORR8 with `--reference` A0;
+   - then CORR5 with `--reference` A0, reported only.
+
+   Note dates are the real date of the run, the same for all three. **CORR8 passes** if and only if
+   all of:
+   - correction-true `win@5`, wins − losses against A0, **≥ +3**;
+   - false supersessions on at most 1 trap question at K = 5, and at most 1 at K = 10;
+   - no lost question in any category (DEV2's definition, at K = 5 and 10).
+
+   Only aggregates are reported: no question, span, text, hit or answer of sealed2 enters the repo,
+   and its result JSON stays under `/tmp`.
+5. **Then.**
+   - **A pass** means **corrections become on by default** with CORR8, in a product commit after the
+     sealed note:
+     - `[memory] corrections` defaults to `true`, with detector v4 and the query-aware application;
+     - the README, `config.example.toml` and the CHANGELOG say so;
+     - the eval configurations keep their meaning: `corrections-on.toml` names detector v2
+       explicitly (CORR5), and A0's file keeps corrections off. The frozen check on the dev splits
+       must still reproduce A0 and CORR5.
+     - If dev's CORR8 `search -n 5` p50 was more than 50 ms above A0's, the default waits for an
+       engineering fix that changes no record and no list.
+   - **A fail** means no claim: corrections stay opt-in, with no retuning, and the sealed note says
+     so plainly.
+   - Either way, sealed2 is spent for corrections.
+
+### 22.8 Predictions, registered before any code
+
+From A6's published numbers and §22.6's hand readings only; no A8 number exists.
+
+| # | prediction |
+|---|---|
+| P58 | Rule 1 is clean the first time (about 70%). The likeliest failure is (g): a shared code change that moves a CORR6 record. |
+| P59 | DEV2 CORR8 `Confirmed` slots: CORR6's 7 true ones, with the same sentences; 0 false (x01's two gone); 0–2 new records from (d⁺). |
+| P60 | DEV2 correction-true `win@5` **8 of 16** (range 8–9); `win@10` 8–9. (i) holds on DEV2: about 90%. |
+| P61 | DEV2 traps: false supersessions on **0** trap questions at each K (range 0–1), with no `orig_above_trap` flip. (ii) holds: about 90%. |
+| P62 | DEV2 still-true: `hit@1` 11 of 12, retention 11 of 11, 0–1 passages marked. (iii) holds: about 90%. |
+| P63 | Association, topic summaries, one-shot and abstention: no question changes on DEV2 (about 95%). u01's list equals A0's. |
+| P64 | Research dev: `Confirmed` slots 6–7, all true (CORR6's 5, rd-c03, perhaps rd-c02), 0 false; `win@5` **9 of 10**; no lost question. (i) holds on research dev: about 65%, the risk being Q2 on rd-c03. |
+| P65 | v0.7 dev: 0 `Confirmed` records, and all 77 lists equal A0's (about 85%). |
+| P66 | Bulk learning: CORR8 / v0.7 between 0.45 and 0.80 (point 0.6). (v) holds: about 95%. |
+| P67 | `search -n 5` p50, CORR8 − A0: between −5 and +15 ms. |
+| P68 | **Chance the dev bar passes: about 55%.** The likeliest failures: rd-c03 untargeted by Q2 (about 30%), then a new (d⁺) record that loses a question (about 10%). |
+| P69 | Sealed2, given a dev pass: `win@5` net ≥ +3, about 45%; at most 1 false supersession at each K, about 75%; no lost question, about 65%. **All three (corrections on by default): about 30%.** |
+| P70 | Sealed2, CORR5 (reported): as P56. `win@5` net +1 to +3, false supersessions on 1–3 traps, 1–4 still-true questions losing rank 1. |
+
+### 22.9 Order of work and run discipline
+
+1. This amendment, committed alone.
+2. **The code, with hermetic tests that use their own sentences** (not DEV2's, research dev's or
+   sealed2's; the README's ferry example is allowed):
+   - **(d⁺).** A subject name before the attribute ("Harrow Mills' delivery time on copper wire is
+     now 9 weeks" against "Standard delivery time: 6 weeks") passes (d⁺), where (d) fails. Two
+     co-ordinate V1 values keep their partition (adult against junior).
+   - **(q), by class:**
+     - "the test API now listens on port 7001" against "The live API listens on port 7000 …" fails
+       `env`, and so does an unqualified s against a "staging" t; a "staging" s against a t that
+       lists production and staging passes;
+     - a "Sundays" t against a day-less s fails `day`;
+     - an "if" t fails `cond`;
+     - a "winter" s against a season-less t fails `edition`;
+     - "juniors" against "adults" fails `audience`;
+     - "the return coach" against "the coach" fails `leg`;
+     - "the Willow Room" against "the Cedar Room" fails `names`, while "Wrenfield Spring Regatta"
+       against "Spring Regatta" doesn't;
+   - CORR6's v3 tests unchanged, and the v4 `params_hash` pinned.
+
+   Any reading the code needs that §22 doesn't give is appended as **§22.10, readings note**, dated
+   and committed before the first A8 number. It names the selector, the listing and the v4
+   `params_hash` string.
+3. **The dev runs**, in §22.7's order, and the note `eval/research2/results/corrections-v4-dev.md`.
+   It has the commands, the per-question lists, every record, the tests, and a held / didn't hold
+   line for each prediction. Dev JSON goes under `eval/research2/results/corrections-v4/`.
+4. **Only after a dev pass:** the freeze and the sealed analysis script, committed; then sealed2
+   once; then the note `eval/research2/results/corrections-v4-sealed.md` (aggregates only).
+5. **Only after a sealed pass:** the default-on product commit (§22.7 rule 5).
+
+**Run discipline.**
+
+- Sandboxes are `HOME = SAGE_HOME = /tmp/sage-r5c-<x>` with a `.sage -> .` symlink.
+  `run_eval2.py` uses `--sandbox-prefix sage-r5c-eval2-`; the two older harnesses keep their own
+  sandbox names.
+- Results and logs go under `/tmp/sage-r5c-eval/`.
+- Cargo:
+  - `CARGO_TARGET_DIR` is `/tmp/sage-build-r4c`;
+  - cargo runs with the real `HOME`, one cargo command at a time;
+  - the hermetic suite runs with `SAGE_HOME` pointing at an empty `/tmp` directory, as in A6.
+- Harness runs go one at a time on a shared machine, with `uptime` recorded.
+- `~/.sage` is never opened; only `~/.sage/corpus/*.txt` is copied, for the bulk runs.
+- The spent sealed splits are never read. `~/sage-eval-sealed/research2-test` is read only by rule 4,
+  once, after the freeze commit, and only aggregates from it enter the repo.
+- Every LLM run records its device.
+- The work happens in the worktree `/home/cwolff/Code/sage-r4-wt/corrections-v3` on
+  `research/corrections-v3`. It is never reset or rewritten, and nothing is pushed.
