@@ -4,7 +4,8 @@
 //! ```text
 //! offset  size     field
 //! 0       6        magic  b"SAGECI" (cube.index.bin) | b"SAGECB" (cube.bin)
-//! 6       4        format_version u32 LE (1: A3's records; 2: A5's detector-v2 records)
+//! 6       4        format_version u32 LE (1: A3's records; 2: A5's detector-v2 records; 3: A6's
+//!                  detector-v3 records with slots, `WSEQ` and `SVEC`)
 //! 10      8        header_len u64 LE
 //! 18      …        bincode(Header)                      [bincode DefaultOptions, as the store]
 //! …       4        n_sections u32 LE
@@ -37,10 +38,16 @@ pub const CUBE_MAGIC: [u8; 6] = *b"SAGECB";
 /// only in the layout of supersession records (`SUPP`, `CONT`): they carry the detector, the
 /// sentence cosine and the cue's position. A file whose records are all A3's (detector v1),
 /// written by detector v1, is still written as version 1, byte for byte as the A3 build wrote it.
-pub const FORMAT_VERSION: u32 = 2;
+/// Version 3 (amendment A6, detector v3) adds slots to the records and the sections `WSEQ` (the
+/// write sequence) and `SVEC` (stored statement vectors); it is written only by detector v3, so a
+/// detector-v2 writer still writes version 2, byte for byte as v0.8 did. v0.8 rejects version 3
+/// ("upgrade SAGE").
+pub const FORMAT_VERSION: u32 = 3;
 /// A3's format.
 pub const FORMAT_V1: u32 = 1;
-/// `CDET` (format 2): the corrections detector of the file's writer (u32: 1 or 2).
+/// A5's format (detector-v2 records; v0.8's files).
+pub const FORMAT_V2: u32 = 2;
+/// `CDET` (format 2 and later): the corrections detector of the file's writer (u32: 1, 2 or 3).
 pub const CDET: Tag = *b"CDET";
 
 pub const INDEX_FILE: &str = "cube.index.bin";
@@ -166,7 +173,7 @@ pub fn checksum(b: &[u8]) -> u64 {
     c.finish()
 }
 
-/// The bytes of a cube file of format `version` (1 or 2).
+/// The bytes of a cube file of format `version` (1, 2 or 3).
 pub fn encode_file<H: Serialize>(magic: [u8; 6], version: u32, header: &H, sections: &[(Tag, Vec<u8>)]) -> Vec<u8> {
     debug_assert!((FORMAT_V1..=FORMAT_VERSION).contains(&version));
     let hb = enc(header);
@@ -225,7 +232,7 @@ pub fn save_atomic(path: &Path, bytes: &[u8]) -> Result<u64, CubeFileError> {
 
 /// A decoded cube file: its header and sections by tag.
 pub struct CubeFile<H> {
-    /// The format version (1 or 2).
+    /// The format version (1, 2 or 3).
     pub version: u32,
     pub header: H,
     pub sections: BTreeMap<Tag, Vec<u8>>,
@@ -317,7 +324,7 @@ mod tests {
         assert_eq!(f.section(b"AAAA"), Some(&[1u8, 2, 3][..]));
         // Format 2 (A5) reads too, and reports its version.
         let p2 = dir.path().join("cube2.bin");
-        save_atomic(&p2, &encode_file(CUBE_MAGIC, FORMAT_VERSION, &h, &[(*b"AAAA", vec![9])])).unwrap();
+        save_atomic(&p2, &encode_file(CUBE_MAGIC, FORMAT_V2, &h, &[(*b"AAAA", vec![9])])).unwrap();
         assert_eq!(read_file::<H>(&p2, CUBE_MAGIC).unwrap().unwrap().version, 2);
         assert_eq!(bytes_to_f32s(&p, f.section(b"BBBB").unwrap()).unwrap(), vec![1.5, -2.0]);
         assert!(f.section(b"CCCC").is_none());
@@ -329,11 +336,15 @@ mod tests {
         bad[mid] ^= 0xFF;
         fs::write(&p, &bad).unwrap();
         assert!(matches!(read_file::<H>(&p, CUBE_MAGIC), Err(CubeFileError::Corrupt { .. })));
+        // Format 3 (A6) reads too.
+        let p3 = dir.path().join("cube3.bin");
+        save_atomic(&p3, &encode_file(CUBE_MAGIC, 3, &h, &[(*b"AAAA", vec![9])])).unwrap();
+        assert_eq!(read_file::<H>(&p3, CUBE_MAGIC).unwrap().unwrap().version, 3);
         let mut newer = bytes.clone();
-        newer[6..10].copy_from_slice(&3u32.to_le_bytes());
+        newer[6..10].copy_from_slice(&4u32.to_le_bytes());
         fs::write(&p, &newer).unwrap();
         let e = read_file::<H>(&p, CUBE_MAGIC).err().unwrap();
-        assert!(matches!(e, CubeFileError::Newer { found: 3, .. }) && e.to_string().contains("upgrade SAGE"), "{e}");
+        assert!(matches!(e, CubeFileError::Newer { found: 4, .. }) && e.to_string().contains("upgrade SAGE"), "{e}");
         fs::write(&p, b"short").unwrap();
         assert!(matches!(read_file::<H>(&p, CUBE_MAGIC), Err(CubeFileError::NotACubeFile { .. })));
     }

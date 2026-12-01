@@ -293,6 +293,24 @@ impl<'a> Retriever<'a> {
         self.run(query, qemb.as_deref(), opts, start)
     }
 
+    /// [`Self::retrieve`], also returning the query's dense vector as this retrieval computed
+    /// and used it (`None` when it ran lexical-only): the same result, from the same code path.
+    /// Corrections' query-aware application (detector v3) compares it with stored statement
+    /// vectors, so the query is not embedded twice.
+    pub fn retrieve_with_query_vector(
+        &self,
+        query: &str,
+        opts: &RetrieveOptions,
+    ) -> Result<(RetrievalResult, Option<Vec<f32>>), RetrieveError> {
+        let start = Instant::now();
+        let qemb = match self.embedder {
+            Some(e) if !query.trim().is_empty() => Some(e.embed_query(query)?),
+            _ => None,
+        };
+        let t = self.run(query, qemb.as_deref(), opts, start)?;
+        Ok((t.result, qemb))
+    }
+
     /// Retrieve with a query embedding computed by the caller (from the store's embedder's
     /// `embed_query`), e.g. to batch query embedding. `None` = lexical only.
     pub fn retrieve_embedded(

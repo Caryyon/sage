@@ -1835,7 +1835,8 @@ plainly. That prediction is P10.
 it affects. The S0 note (`eval/research/results/cube-S0.md`) lists them. A3, which registers new
 mechanisms after K0, has its own section (§18); A4, the readings its code needed, is §19. A5,
 registered after R3's dev results, is §20; the readings its code needed are §20.9. A6, which
-opens a new round (corrections detector v3, decided on the research evaluation v2), is §21.
+opens a new round (corrections detector v3, decided on the research evaluation v2), is §21; the
+readings its code needed are §21.13.
 
 ### A1 (2026-11-30, before any S0 number): how the S0 oracle reads the open points
 
@@ -3672,3 +3673,200 @@ read. `~/sage-eval-sealed/research2-test` is read only by the sealed stage (rule
 it but aggregates enters the repo. Every LLM run records the device it used. The work happens in this
 track's worktree on `research/corrections-v3`, never in the main checkout, and the branch is never
 rewritten.
+
+### 21.13 Readings note (2026-12-01, with the A6 code, before any A6 number)
+
+§21.12 asks for every reading the A6 code needs that §21 doesn't give to be appended here, dated,
+before the first A6 number. These are those readings. None changes a parameter or a rule
+registered in §21, and none was chosen after seeing an A6 number: none exists. No DEV2,
+research-dev or sealed2 sentence was read or scored to make them; the hermetic tests use their own
+sentences and the README's ferry example. The code is `src/corrections/v3.rs` (detector v3, the
+write sequence, the candidates, the D9 pass, `SVEC`), `src/corrections/target.rs` (the
+query-aware application), `src/corrections/{correct,index,dream,update,params,apply,format}.rs`,
+`src/app/corrections.rs`, `src/app.rs` (search), `src/knowledge/retrieve.rs`, `src/config.rs` and
+`src/bin/sage.rs`; the tests are `src/corrections/tests_v3.rs`, the unit tests of `target.rs` and
+`config.rs`, and the detector-v3 tests at the end of `src/app/corrections/tests.rs`.
+
+**What the next stage needs.**
+
+- *Selecting CORR6:* `[memory] corrections_detector = "v3"` (default `"v2"`: CORR5, as v0.8 ships
+  it), committed as `eval/research2/corrections-v3.toml`. CORR6s adds
+  `corrections_application = "static"` (`eval/research2/corrections-v3-static.toml`); with
+  detector v3 the default is `"query-aware"`. A0 and CORR5 keep
+  `eval/research/corrections-off.toml` and `eval/research/corrections-on.toml`, unchanged.
+- *The record listing:* `sage dream --list --json` (the default build). It prints every record of
+  `cube.index.bin` and `cube.bin`, of any detector, with its file, whether both chunks are live
+  and both sentences. A detector-3 record also carries `new_write` and every slot: type, old and
+  new value, both sentences and spans, the shared window terms, cosine, cue, `cue_pos`,
+  `explicit_old`, `old_window`, `rival_windows` and `single_statement`. For each file it gives
+  the detector, `params_hash`, size, `WSEQ` and the number of stored statement vectors. It is
+  read-only: no dream runs, no lock is taken, nothing is written. Without `--json` it prints one
+  line per record.
+- *`params_hash`:* CORR5's stays `f19d411e95325ef6`. Detector v3's is **`087aed84bd9cfaed`**,
+  pinned by `tests_v3::the_params_hashes_are_pinned`. It is the 64-bit FNV-1a of the string below:
+  A5's string with `detector=3`, followed by `;a6;` and every A6 parameter and reading. It is
+  recorded in `cube.index.bin`, `cube.bin`, the dream digest and `sage status --json`
+  (`corrections.params_hash`, next to the new `corrections.detector` and
+  `corrections.application`). Whether a search applies the records query-aware or statically is
+  not in the hash: the files don't depend on it.
+
+```text
+a3;extractor=2;case_ratio=0.8;hub=64;generic=32;number_df=8;concepts_per_seed=12;values=1..3;plain_candidates=10;frame_j=0.6;frame_shared=3;reconcile=20;dream_cos=0.75;keyword_window=3;cues=changed to|has changed|is now|are now|now|no longer|moved to|is moving to|will now|instead of|updated to|revised|rescheduled|corrected|correction|change notice|replaces|supersedes;group_idf=2.3025851;group_df=64;mention_terms=4;near_dup=0.7;per_group=32;max_keys=20000;half_tokens=48;embed_batch=32;key_top=20;fusion_w=0.7;seeds=3;l_seed=-1.6;n_judged=4;floor=-1.6;delta_b=0.5;a5;gate=registered;margin_ref=displaced;free_place=-inf;no_logit=+inf;keys_tried=decreasing_r;order=floor,slot,margin;detector=3;value_types=port,version,date,time,money,duration,number_with_unit,number_word,weekday,identifier,number,name;thousands=1;date_ranges=1;slots=both_filled;tau=0.75;sent_tokens=48;sent_batch=32;stem=ing|ed|es|s;stem_min=3;cue_pos=sentence|title|heading;a6;values=1..6;window=8;nearest_value=ties_both;id_shape=lower,digit_runs_0;keyed_ids=version|batch|step|room|route|chapter|platform|firmware;align=one_each|window_overlap>=1,unique_row_col;differing=exactly_one_aligned;exclusive=explicit_old_allowed;attribute=shared_window_term;subject=v2c;names=anchored_in_t|title|heading;modifiers=prev_token_content,absent_other_chunk;days=weekday|weekend|daily,ranges,heading_path;cues=changed to|has changed|is now|are now|now|no longer|moved to|is moving to|will now|instead of|updated to|revised|rescheduled|corrected|correction|change notice|replaces|supersedes|instead|moved|gone up|gone down|increased to|reduced to|decreased to|raised to|lowered to|cut to|risen to|rose to|dropped to|fallen to|postponed|brought forward|retired|after all|from today|from now on|as of|with effect from|effective from|onwards;from_date=1;now_idioms=up to now|until now|till now|by now|now and then|now and again|now that|just now;explicit_after=instead of|rather than|in place of|no longer|not|previously|formerly|replaces|replacing|replaced;explicit_before=is retired|has been retired|was retired|retired|is withdrawn|no longer applies;explicit_reach=2;from_x_to_y=after_cue;explicit_of=v1_values;veto_modal=may|might|could|would|if|unless|whether|perhaps|maybe|possibly|propose|proposes|proposed|proposing|proposal|suggest|suggests|suggested|suggestion|considering|plan to|plans to|planning to|hope to|hopes to|hoping to|rejected|voted down|not approved;veto_addition=as well|too|in addition|additionally|extra;veto_exception=today only|tonight only|for one day|for one week|temporarily|temporary|for now|except|exceptionally|on this occasion|just this|this time;this_only=week|weekend|month|morning|afternoon|evening|time+weekday+month;veto_past=used to|originally|back in|at launch|in the past|years ago;veto_scope=outside_v1_values_and_names;year_range=1900..2099;years=token,iso,dmy;names_on_v1_values=values_not_names;tau=0.75;select=shared,cos,old_id,t;suspect=dream_only;order=write_seq,second_groups;candidates=concept+stored_top10;svec=old_sentences+new_slots;svec_missing=untargeted;wh=what|which|when|where|who|whom|whose|how;type_noun_window=4;single_statement=;| and | but | while | whereas |, which|, so ;q2_lexical=union;q3=strictly_more;answer_types=how:much=money+number_with_unit,many=number+number_word+number_with_unit,long=duration,often=duration+weekday+number+number_word,early=time+date,late=time+date,soon=time+date,old=number+duration,far=number_with_unit+number;nouns:port=port,ports=port,version=version,versions=version,release=version,firmware=version,date=date,dates=date,day=weekday+date,days=weekday+date,weekday=weekday+date,time=time,times=time,hour=time,hours=time,price=money,prices=money,cost=money,costs=money,fee=money,fees=money,fare=money,fares=money,charge=money,charges=money,deposit=money,subs=money,rent=money,code=number+identifier+number_with_unit,codes=number+identifier+number_with_unit,pin=number+identifier+number_with_unit,number=number+identifier+number_with_unit,combination=number+identifier+number_with_unit,name=name,person=name,year=number+date,month=date;wh:when=date+time+weekday,where=name,who=name,whom=name,whose=name,what=,which=
+```
+
+**Readings: detector v3 (§21.2).**
+
+1. *Sentences and value tokens.* A sentence's word tokens are `text::token_spans`; a V1 value
+   covers the word tokens its byte span overlaps. A sentence is analysed when it has a V1 value or
+   a standalone Name or Phrase occurrence, and at most 6 V1 values outside explicit old-value
+   positions. The registered count (1 to 6 value tokens: V1 values plus name values) is checked per
+   pair, for s without its explicit old values and for t with all of its values.
+2. *Names and V1's type order.* A Name or Phrase occurrence is located in the sentence by matching
+   its concept's normalised words against consecutive lower-cased word tokens. An occurrence that
+   overlaps a V1 value is that value, not a name (V1: a token takes the first type that matches,
+   and name is last). Example: "Sundays" is the weekday value sunday, although the extractor makes it a
+   Name concept, because only singular weekday names are on its stoplist. A concept with a standalone
+   occurrence is a name value unless every located occurrence overlaps a V1 value. A concept the
+   text doesn't show (no token match) is a name value without a position: it partitions no window,
+   and its own window is empty. Detector v2's code didn't apply the type order to names; detector
+   v2 is unchanged.
+3. *Content words and windows.* A word token is a content word when `lexical::for_each_term` gives
+   it at least one term and it overlaps no V1 value (explicit old values included), no v3 cue span
+   ("from <date>" included) and no located Name or Phrase occurrence, shared or not. Its terms are
+   all of `for_each_term`'s terms of the token, light-stemmed. W(v) holds the terms of the content
+   words at most 8 tokens from v whose distance to v is the smallest among that sentence's value
+   tokens in the pair (ties: all of them). (d) and (k) count W(v_s) ∩ W(v_t) on these terms.
+4. *(a), keyed identifiers.* An all-digit token directly after (only whitespace between) one of
+   the 8 keywords, case-insensitive, in s, in C's title or in a heading of C's heading path (likewise
+   t with O). For each keyword with a number on both sides, the two sets of numbers must be equal.
+5. *(b), alignment.* With more than one value of a type on a side, s's value a and t's value b are
+   aligned when |W(a) ∩ W(b)| ≥ 1 and is strictly greater than a's overlap with every other value
+   of t of that type and than b's overlap with every other value of s of that type. "No other
+   value of t, or of s, ties it" is read as a strict maximum both ways, so that no value is aligned
+   twice. Values compare in V1's normalised form, name values by their concept's normalised form. An
+   aligned, differing identifier pair whose shapes differ fails (b).
+6. *(c)* compares values within the differing type: a port 9090 and a number 9090 are different
+   values.
+7. *Explicit old-value positions* apply to s's V1 values. "Within 2 word tokens after" a marker:
+   the value's first token is the first or second token after the marker's last token. "Within 2
+   before": the value's last token is the first or second token before the marker's first token.
+   Markers match as lower-cased consecutive word tokens. "from X to Y": "from" is the token directly
+   before X, "to" the token directly after X, a V1 value starts at the token after "to", and a v3
+   cue span ends before "from". Name values are never at explicit positions: an old name repeated
+   in s is a concept the two sentences share, so it is not a name value (A4.11).
+8. *(f).* A name of s needs anchoring unless it is the differing pair's own name value, or every
+   located occurrence of it lies inside a cue span or overlaps a V1 value. It is anchored when it
+   occurs in t (any occurrence), or when its normalised form occurs word-bounded in O's source title
+   or in a heading of O's heading path (both lower-cased, whitespace collapsed).
+9. *(g).* h's occurrence is the content-word token of the sentence with stem h nearest the
+   differing value (ties: the earlier). The modifier is the token directly before it when only
+   whitespace separates them. "Their stems differ" means no common stem. "Occurs nowhere in O" means
+   none of its stems is a light-stemmed term of O's text, title or heading path (C likewise).
+10. *(h).* D(x) is read from word tokens:
+    - the 7 weekday names and their plurals;
+    - "weekday(s)" as `weekday`, "weekend(s)" as `weekend`, "daily" and "every day" as `daily`;
+    - a range "X to Y", "X - Y", "X – Y" or one token "X-Y" of weekdays is expanded cyclically,
+      except Monday to Friday, which is `weekday`.
+
+    D(s) leaves out weekday values at explicit old-value positions, which are not value tokens of
+    s. The heading path is the chunk's headings, not its title.
+11. *Cues.* The v3 list matches as A3 reading 4, the longest phrase first at each position: "moved
+    to" is one cue span, and "propose" doesn't hide "proposed". The recorded cue is the first of the
+    list (A2's 18, then the 24) among the spans found, or else "from <date>". "from <date>" is the
+    token "from" directly (whitespace only) before a date value that is not a range. A range's
+    normalised form contains "-" and doesn't start with a 4-digit year. In the title and heading
+    path the same rules apply, with V1's values of that text. A "now" span inside one of the 8
+    idioms is dropped.
+12. *Vetoes.*
+    - The phrase vetoes match (as the cues) on s with its V1 values and every located Name or
+      Phrase occurrence blanked. Names count as value tokens here whether or not the pair shares
+      them.
+    - "this X only": three consecutive word tokens. X is one of week, weekend, month, morning,
+      afternoon, evening and time, a weekday name or plural, or a month name or V1 abbreviation.
+      "this" and "only" lie outside V1 values.
+    - "previously" and "formerly" veto unless a V1 value starts within 2 tokens after them.
+    - "in"/"during": the next token, with only whitespace between, is a 4-digit year from 1900 to
+      2099. The years written in O's source are every 4-digit token in that range, and the year of
+      each ISO `yyyy-mm-dd` or `d/m/yyyy` token, in the source's title and in the text of all its
+      chunks.
+13. *Single-statement.* t holds exactly one of the pair's value tokens. With its V1 values and
+    located names blanked, whitespace collapsed, lower-cased and a space added at both ends, it
+    contains none of the 7 separators.
+14. *Status, D9 and (k).*
+    - The online check records `Confirmed` slots only.
+    - In D9, two chunks of one write are oriented by id. Each of their sentence pairs that passes
+      (a)–(h) and (j) without a veto is `Suspect`, whatever its evidence. Across writes, a pair with
+      no evidence and no veto is `Suspect`.
+    - (k) runs within each status separately. A record holds its chunk pair's `Confirmed` slots if
+      it has any, else its `Suspect` ones.
+    - A record's own fields (spans, type, cue, cosine) repeat its first slot's. Its `concept` is the
+      first slot's first shared concept, in normalised order.
+
+**Readings: order, candidates and files (§21.3, §21.4, §21.6).**
+
+15. *`WSEQ`.*
+    - A `learn` or `remember` with corrections on records `[next_id before the write, next_id
+      after)` when it added chunks. A `forget` and a dream record nothing.
+    - A write whose index update fails records nothing. Its chunks then fall back to second groups,
+      and stay unchecked until the next learn or dream.
+    - A recorded write is keyed by the start of its range. A group of unrecorded chunks with one
+      `learned_at` second is keyed by its smallest live chunk id. Records store `new_write`.
+16. *Another detector's file, and which records apply.*
+    - Detector v3 starts over on an index another detector wrote: its records are dropped, every
+      chunk is unchecked, and it has no `WSEQ`. `sage dream` reports this as "another detector".
+    - A detector-v2 writer also starts over on a format-3 file, which v0.8 rejects as newer. On
+      files of formats 1 and 2 it behaves as v0.8 does.
+    - Search, status and the dream use the detector `corrections_detector` names, with corrections
+      on or off. Search and status use only that detector's records: detector v3 only detector-3
+      records, detector v2 every record except detector-3 ones.
+17. *Candidates.* C1 takes the concepts of those sentences of C that have at least one value token
+    (V1 values outside explicit positions, plus standalone names) and at most 6 V1 values. C1 and C2
+    both keep only chunks of earlier writes. C2 scans the stored vector of every chunk of an earlier
+    write. New chunks are analysed 2,048 at a time; this bounds memory and changes no record.
+18. *`SVEC`.* After (k), the passages `SVEC` needs are embedded in first-use order, in batches of
+    32, reusing (j)'s vectors. They are each `Confirmed` record's older-chunk sentences in order,
+    then its slots' newer sentences. A passage's vector doesn't depend on its batch, so this equals
+    embedding them with (j). Keys are (chunk id, sentence start, sentence length). `cube.index.bin`
+    keeps the vectors of its live `Confirmed` records, `cube.bin` those of its dream's.
+19. *Format 3* is written only by detector v3: records with slots and `new_write`, `CDET` 3, `WSEQ`
+    and `SVEC`. A detector-v2 writer still writes format 2, byte for byte as v0.8, through a record
+    struct of its own.
+
+**Readings: the application (§21.5).**
+
+20. *A(q).* Words are maximal runs of letters, digits and apostrophes (’ read as '), with outer
+    apostrophes trimmed and a final "'s" dropped. The first wh-word anywhere in q decides; "how" as
+    the last word gives an undefined A(q). Type nouns match exactly, in lower case, among the 4 words
+    after the wh-word.
+21. *Q2* uses the query's dense vector as the search's own retrieval computed it.
+    `Retriever::retrieve_with_query_vector` runs the same retrieval as `retrieve`, with the same
+    result, and also returns the vector it embedded. The vector is requested only when it is needed
+    (corrections on, detector v3, query-aware); every other search calls `retrieve` as before. A
+    statement vector missing from both files leaves the slot untargeted. For a lexical-only search,
+    "terms shared with t or s" is |T(q) ∩ (T(t) ∪ T(s))|, where T is the light-stemmed
+    `for_each_term` terms; it must be at least |T(q) ∩ T(u)| for every other sentence u.
+22. *Q3:* the query shares strictly more terms with W(v_t) than with every rival window.
+23. Only records whose older chunk is among the returned hits are evaluated. A record acts with its
+    first targeted slot, in slot order. The first acting record in application order annotates.
+    CORR6s acts with every record's first slot.
+
+**Reporting.** A detector-v3 `learn --json` / `remember --json` corrections report adds
+`stored_routes` and `write`, and `plain_routes` is 0. The dream digest's `corrections.detector`
+is 3. Dream and listing records add `new_write` and `slots`.
+
+**What changes outside detector v3.** CORR5's path computes what v0.8's did: same `params_hash`,
+and v0.8's tests pass. The other changes:
+
+- `FORMAT_VERSION` is 3, and the format test's "newer" version is now 4.
+- `CDET` is written for format 2 and later, as before.
+- The v2 record layout is a struct of its own, with the same bytes.
+- Reading 16's start-over on a format-3 file.
+
+The research build (`--features cube`) never runs detector v3 and errors if asked to.
+
+**A smoke run, not a number.** After the tests passed, the release binary was run once in a
+sandbox (`HOME = SAGE_HOME = /tmp/sage-r4c-smoke`) on the README's ferry example, a hermetic-test
+fixture and not a dev split, to check learn, remember, search, dream, `--list` and status end to
+end. It recorded the four true supersessions (the fare, the Sunday tours, the booking notice and
+the departure time) and not the booking-against-crossing one, and "How long does the crossing
+take?" kept the timetable at rank 1. No reading or parameter was chosen or changed after it.

@@ -44,7 +44,7 @@ impl Env {
 fn sage(corrections: bool) -> (Sage, Arc<Mutex<Vec<String>>>) {
     let notices = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&notices);
-    let cfg = SageConfig { llm: LlmConfig::none(), memory: MemoryConfig { corrections }, ..SageConfig::default() };
+    let cfg = SageConfig { llm: LlmConfig::none(), memory: MemoryConfig { corrections, ..MemoryConfig::default() }, ..SageConfig::default() };
     let s = Sage::open().unwrap().with_config(cfg).with_notice_sink(move |m| sink.lock().unwrap().push(m.to_string()));
     (s, notices)
 }
@@ -319,4 +319,121 @@ fn a_damaged_index_never_breaks_search_and_the_dream_rebuilds_it() {
     assert_eq!(d["corrections"]["confirmed"], 1);
     let v: Value = serde_json::to_value(s.status()).unwrap();
     assert_eq!(v["corrections"]["supersessions"], 1);
+}
+
+// ── Detector v3 (CORR6, design §21; `[memory] corrections_detector = "v3"`) ─────────────────
+
+fn sage_v3(application: Option<crate::config::CorrectionsApplication>) -> (Sage, Arc<Mutex<Vec<String>>>) {
+    let notices = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&notices);
+    let memory = MemoryConfig {
+        corrections: true,
+        corrections_detector: crate::config::CorrectionsDetector::V3,
+        corrections_application: application,
+    };
+    let cfg = SageConfig { llm: LlmConfig::none(), memory, ..SageConfig::default() };
+    let s = Sage::open().unwrap().with_config(cfg).with_notice_sink(move |m| sink.lock().unwrap().push(m.to_string()));
+    (s, notices)
+}
+
+#[test]
+fn detector_v3_records_a_correction_remembered_in_the_same_second_and_applies_it_only_when_asked() {
+    let env = Env::new();
+    // A store of the hash embedder with garden notes only (no model is loaded).
+    {
+        let e = HashEmbedder::new();
+        let mut store = KnowledgeStore::new(e.id(), e.dim());
+        for i in 0..8 {
+            let d = doc(
+                &format!("/docs/garden-{i}.md"),
+                &format!("Garden diary {i}"),
+                &[(&[][..], &format!("Tomatoes and compost in bed {i} need water before the frost arrives this season."))],
+            );
+            let chunks = chunk_document(&d, e.max_tokens());
+            let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+            let embs = e.embed_documents(&texts).unwrap();
+            store.upsert_document_at(&d, chunks, embs, 100).unwrap();
+        }
+        store.save(&env.data().join("knowledge.bin")).unwrap();
+    }
+    let (mut s, notices) = sage_v3(None);
+    // Two remembers, one after the other (usually in the same second): two writes.
+    let a = s.remember("The Kestrel gateway admin console listens on port 8443 behind the north proxy.", false).unwrap();
+    let b = s.remember("The Kestrel gateway admin console now listens on port 9443 behind the north proxy.", false).unwrap();
+    let (ca, cb) = (a.corrections.unwrap(), b.corrections.unwrap());
+    assert_eq!((ca.detector, cb.detector, cb.new_confirmed, cb.plain_routes), (3, 3, 1, 0), "{cb:?}");
+    assert!(cb.write.is_some());
+    assert!(notices.lock().unwrap().is_empty(), "{:?}", notices.lock().unwrap());
+    let st = s.status().corrections;
+    assert_eq!((st.detector, st.application, st.supersessions), (3, "query-aware", 1), "{st:?}");
+    assert_eq!(st.params_hash, format!("{:016x}", crate::corrections::params::detector_params_hash(crate::corrections::Detector::V3)));
+
+    // A question about the port: the newer passage first, the older one marked.
+    let r = s.search(QUERY, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    let new = r.hits.iter().position(|h| h.text.contains("9443")).unwrap();
+    let old = r.hits.iter().position(|h| h.text.contains("8443")).unwrap();
+    assert!(new < old);
+    let sb = r.hits[old].superseded_by.as_ref().expect("marked");
+    assert!(sb.statement.contains("now listens on port 9443") && sb.updates.contains("port 8443"), "{sb:?}");
+    // The same with a lexical-only search.
+    let r = s.search(QUERY, &SearchOptions { limit: 5, lexical_only: true }).unwrap();
+    assert!(r.hits.iter().any(|h| h.superseded_by.is_some()));
+    // A question that asks for no port (when: a date, time or weekday): plain order, no mark.
+    let q = "When does the Kestrel gateway admin console listen behind the north proxy?";
+    let r = s.search(q, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    let (plain, _) = sage(false);
+    let p = plain.search(q, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    assert_eq!(ids(&r), ids(&p), "untargeted: the plain order");
+    assert!(r.hits.iter().all(|h| h.superseded_by.is_none()));
+    // CORR6s (static): every record acts.
+    let (st_sage, _) = sage_v3(Some(crate::config::CorrectionsApplication::Static));
+    let r = st_sage.search(q, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    assert!(r.hits.iter().any(|h| h.superseded_by.is_some()));
+    // Detector v2's configuration doesn't apply detector-v3 records.
+    let (v2, _) = sage(true);
+    let r = v2.search(QUERY, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    assert!(r.hits.iter().all(|h| h.superseded_by.is_none()));
+    assert_eq!(v2.status().corrections.supersessions, 0);
+
+    // The read-only listing: every record with its slots; nothing written.
+    let before = fs::read(env.data().join(INDEX_FILE)).unwrap();
+    let l = s.list_corrections().unwrap();
+    assert_eq!(l["detector_in_use"], 3);
+    let recs = l["records"].as_array().unwrap();
+    assert_eq!(recs.len(), 1, "{l:#}");
+    assert_eq!((recs[0]["file"].as_str(), recs[0]["detector"].as_u64(), recs[0]["live"].as_bool()), (Some(INDEX_FILE), Some(3), Some(true)));
+    let slot = &recs[0]["slots"][0];
+    assert_eq!((slot["vtype"].as_str(), slot["old_value"].as_str(), slot["new_value"].as_str()), (Some("port"), Some("8443"), Some("9443")));
+    assert_eq!(l["files"][INDEX_FILE]["extra"]["wseq"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), before);
+    assert!(!env.data().join(CUBE_FILE).exists());
+}
+
+#[test]
+fn detector_v3_dreams_deterministically_and_rechecks_a_detector_v2_store() {
+    let env = Env::new();
+    old_store(&env);
+    // Learned with detector v2 first (CORR5's index, format 2).
+    {
+        let (mut s, _) = sage(true);
+        s.learn(&[env.write("kestrel-update.md", CORRECTION)], &LearnOptions::default()).unwrap();
+    }
+    let kb = fs::read(env.data().join("knowledge.bin")).unwrap();
+    let (mut s, _) = sage_v3(None);
+    // Its records are another detector's: not applied until the store is checked again.
+    assert_eq!(s.status().corrections.supersessions, 0);
+    let d1 = s.dream().unwrap();
+    assert_eq!((d1["index"]["updated"].as_bool(), d1["index"]["reason"].as_str()), (Some(true), Some("another detector")), "{d1:#}");
+    assert_eq!(d1["corrections"]["detector"], 3);
+    assert_eq!(d1["params_hash"], format!("{:016x}", crate::corrections::params::detector_params_hash(crate::corrections::Detector::V3)));
+    assert_eq!(d1["corrections"]["confirmed"], 1, "{d1:#}");
+    let index_bytes = fs::read(env.data().join(INDEX_FILE)).unwrap();
+    let cont = section(&env, b"CONT");
+    let d2 = s.dream().unwrap();
+    assert_eq!(d2["index"]["updated"], false);
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), index_bytes);
+    assert_eq!(section(&env, b"CONT"), cont, "idempotent");
+    assert_eq!(fs::read(env.data().join("knowledge.bin")).unwrap(), kb, "the dream never writes knowledge.bin");
+    let r = s.search(QUERY, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
+    assert!(r.hits.iter().any(|h| h.superseded_by.is_some()));
 }

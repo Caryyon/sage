@@ -368,10 +368,62 @@ pub struct McpConfig {
 /// newer passage about another value of the same kind, at a cosine just over the threshold,
 /// moves above a passage that is still right and marks it) and because it about doubles the
 /// time of a bulk import. See the README, "Corrections (experimental, opt-in)".
+///
+/// Two research selectors (amendment A6, `docs/research/memory-cube-design.md` §21; not in
+/// `config.example.toml`, they are for the evaluation until its sealed stage decides):
+///
+/// ```toml
+/// [memory]
+/// corrections = true
+/// corrections_detector = "v3"            # "v2" (the default: CORR5, as v0.8 ships) or "v3" (CORR6)
+/// corrections_application = "static"     # detector v3 only: "query-aware" (the default) or "static"
+/// ```
+///
+/// `corrections_detector = "v3"` runs detector v3 when learning and dreaming (records with
+/// slots, ordered by the write sequence; format-3 cube files) and, by default, applies a record
+/// to a search only when the query asks about the statement it corrects. `corrections_application
+/// = "static"` applies every record instead (the diagnostic arm CORR6s). With detector v2 the
+/// application is v0.8's (every record), and `corrections_application = "query-aware"` is
+/// reported as a warning and ignored.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MemoryConfig {
     pub corrections: bool,
+    pub corrections_detector: CorrectionsDetector,
+    pub corrections_application: Option<CorrectionsApplication>,
+}
+
+/// `[memory] corrections_detector`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CorrectionsDetector {
+    /// CORR5 (amendment A5's detector v2), as v0.8 ships it.
+    #[default]
+    V2,
+    /// CORR6 (amendment A6's detector v3).
+    V3,
+}
+
+/// `[memory] corrections_application` (detector v3 only).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CorrectionsApplication {
+    /// A record acts only on a query that asks about the statement it corrects (§21.5).
+    QueryAware,
+    /// Every `Confirmed` record acts (CORR6s, diagnostic).
+    Static,
+}
+
+impl MemoryConfig {
+    /// A warning for a setting that has no effect: `corrections_application = "query-aware"`
+    /// with detector v2.
+    pub fn warnings(&self) -> Vec<String> {
+        if self.corrections_detector == CorrectionsDetector::V2 && self.corrections_application == Some(CorrectionsApplication::QueryAware) {
+            vec!["[memory] corrections_application = \"query-aware\" needs corrections_detector = \"v3\"; detector v2 applies every record (ignored)".into()]
+        } else {
+            vec![]
+        }
+    }
 }
 
 #[cfg(test)]
@@ -390,6 +442,20 @@ mod memory_config_tests {
         let cfg: SageConfig = toml::from_str("[memory]\ncorrections = false\n").unwrap();
         assert!(!cfg.memory.corrections);
         assert!(toml::from_str::<SageConfig>("[memory]\ncorrections = \"yes\"\n").is_err());
+        // A6's research selectors: detector v2 (CORR5) unless v3 is named.
+        assert_eq!(SageConfig::default().memory.corrections_detector, CorrectionsDetector::V2);
+        let cfg: SageConfig = toml::from_str("[memory]\ncorrections = true\ncorrections_detector = \"v3\"\n").unwrap();
+        assert_eq!((cfg.memory.corrections_detector, cfg.memory.corrections_application), (CorrectionsDetector::V3, None));
+        let cfg: SageConfig =
+            toml::from_str("[memory]\ncorrections = true\ncorrections_detector = \"v3\"\ncorrections_application = \"static\"\n").unwrap();
+        assert_eq!(cfg.memory.corrections_application, Some(CorrectionsApplication::Static));
+        assert!(toml::from_str::<SageConfig>("[memory]\ncorrections_detector = \"v4\"\n").is_err());
+        let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorrections_application = \"query-aware\"\n"));
+        assert!(warnings.iter().any(|w| w.contains("needs corrections_detector")), "{warnings:?}");
+        let (_, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research2/corrections-v3.toml")));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let (cfg, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research2/corrections-v3-static.toml")));
+        assert!(warnings.is_empty() && cfg.memory.corrections_application == Some(CorrectionsApplication::Static), "{warnings:?}");
         let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorections = true\n"));
         assert!(warnings.iter().any(|w| w.contains("corections") && w.contains("[memory]")), "{warnings:?}");
     }
@@ -453,6 +519,7 @@ pub fn parse_config_text(path: &str, contents: Option<&str>) -> (SageConfig, Vec
                 cfg.grid.size = 256;
             }
             warnings.extend(cfg.llm.sanitize());
+            warnings.extend(cfg.memory.warnings());
             warnings.extend(unknown_keys(contents));
             (cfg, warnings)
         }
@@ -483,7 +550,7 @@ fn unknown_keys(contents: &str) -> Vec<String> {
         "allow_insecure_http", "api_key",
     ];
     const MCP: &[&str] = &["learn_roots", "allow_forget"];
-    const MEMORY: &[&str] = &["corrections"];
+    const MEMORY: &[&str] = &["corrections", "corrections_detector", "corrections_application"];
     let Ok(table) = contents.parse::<toml::Table>() else { return Vec::new() };
     let mut out = Vec::new();
     for (section, known) in [("llm", LLM), ("mcp", MCP), ("memory", MEMORY)] {

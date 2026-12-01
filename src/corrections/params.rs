@@ -10,6 +10,7 @@
 use super::concepts;
 use super::correct::{self, Detector};
 use super::text;
+use super::{target, v3};
 
 // ── Bridge memories (A3 §18.5; research only, recorded in the hash) ─────────────────────────
 
@@ -65,7 +66,20 @@ pub const REGISTERED_GATE: GateParams = GateParams { name: "registered", floor: 
 /// and the detector. Detector v2 with the registered gate is CORR5's frozen hash,
 /// `f19d411e95325ef6`.
 pub fn params_hash(gate: &GateParams, detector: Detector) -> u64 {
-    let p = format!(
+    let p = a3_string(gate);
+    if !gate.a5 && detector == Detector::V1 {
+        return text::fnv64(p.as_bytes());
+    }
+    let a5 = a5_string(&p, gate, detector);
+    if detector == Detector::V3 {
+        return text::fnv64(v3_string(&a5).as_bytes());
+    }
+    text::fnv64(a5.as_bytes())
+}
+
+/// A3's string: every A3 parameter and the gate's floor and δ_B.
+fn a3_string(gate: &GateParams) -> String {
+    format!(
         "a3;extractor={};case_ratio={};hub={};generic={};number_df={};concepts_per_seed={};\
          values={}..{};plain_candidates={};frame_j={};frame_shared={};reconcile={};dream_cos={};keyword_window={};cues={};\
          group_idf={};group_df={};mention_terms={};near_dup={};per_group={};max_keys={};half_tokens={};embed_batch={};\
@@ -100,11 +114,12 @@ pub fn params_hash(gate: &GateParams, detector: Detector) -> u64 {
         N_JUDGED,
         gate.floor,
         gate.delta,
-    );
-    if !gate.a5 && detector == Detector::V1 {
-        return text::fnv64(p.as_bytes());
-    }
-    let a5 = format!(
+    )
+}
+
+/// A5's string: A3's followed by every A5 parameter, the gate and the detector.
+fn a5_string(p: &str, gate: &GateParams, detector: Detector) -> String {
+    format!(
         "{p};a5;gate={};margin_ref=displaced;free_place=-inf;no_logit=+inf;keys_tried=decreasing_r;order=floor,slot,margin;\
          detector={};value_types=port,version,date,time,money,duration,number_with_unit,number_word,weekday,identifier,number,name;\
          thousands=1;date_ranges=1;slots=both_filled;tau={};sent_tokens={};sent_batch={};stem={};stem_min={};cue_pos=sentence|title|heading",
@@ -115,13 +130,67 @@ pub fn params_hash(gate: &GateParams, detector: Detector) -> u64 {
         correct::SENT_BATCH,
         correct::STEM_SUFFIXES.join("|"),
         correct::STEM_MIN_CHARS,
-    );
-    text::fnv64(a5.as_bytes())
+    )
+}
+
+/// The A6 string (detector v3, design §21; spelled out in the readings note §21.13): A5's string
+/// with `detector=3`, followed by every parameter §21 registers. It covers what the records and
+/// the stored vectors depend on, and the query-aware application's tables; whether a search
+/// applies the records query-aware or statically (`[memory] corrections_application`) is not in
+/// it, because the files don't depend on it.
+pub fn v3_string(a5: &str) -> String {
+    format!(
+        "{a5};a6;values={}..{};window={};nearest_value=ties_both;id_shape=lower,digit_runs_0;keyed_ids={};\
+         align=one_each|window_overlap>=1,unique_row_col;differing=exactly_one_aligned;exclusive=explicit_old_allowed;\
+         attribute=shared_window_term;subject=v2c;names=anchored_in_t|title|heading;modifiers=prev_token_content,absent_other_chunk;\
+         days=weekday|weekend|daily,ranges,heading_path;cues={};from_date=1;now_idioms={};explicit_after={};explicit_before={};\
+         explicit_reach={};from_x_to_y=after_cue;explicit_of=v1_values;veto_modal={};veto_addition={};veto_exception={};\
+         this_only={}+weekday+month;veto_past={};veto_scope=outside_v1_values_and_names;year_range={}..{};years=token,iso,dmy;\
+         names_on_v1_values=values_not_names;tau={};select=shared,cos,old_id,t;suspect=dream_only;order=write_seq,second_groups;\
+         candidates=concept+stored_top{};svec=old_sentences+new_slots;svec_missing=untargeted;wh={};type_noun_window={};\
+         single_statement={};q2_lexical=union;q3=strictly_more;answer_types={}",
+        v3::MIN_VALUES,
+        v3::MAX_VALUES,
+        v3::WINDOW,
+        correct::ID_KEYWORDS.join("|"),
+        v3::v3_cues().collect::<Vec<_>>().join("|"),
+        v3::NOW_IDIOMS.join("|"),
+        v3::EXPLICIT_AFTER.join("|"),
+        v3::EXPLICIT_BEFORE.join("|"),
+        v3::EXPLICIT_REACH,
+        v3::VETO_MODAL.join("|"),
+        v3::VETO_ADDITION.join("|"),
+        v3::VETO_EXCEPTION.join("|"),
+        v3::THIS_ONLY_WORDS.join("|"),
+        v3::VETO_PAST.join("|"),
+        v3::YEAR_MIN,
+        v3::YEAR_MAX,
+        correct::TAU,
+        v3::STORED_CANDIDATES,
+        target::WH_WORDS.join("|"),
+        target::TYPE_NOUN_WINDOW,
+        v3::SEPARATORS.join("|"),
+        target::tables_string(),
+    )
 }
 
 /// The hash the product records: detector v2 (CORR5) with the registered gate.
 pub fn product_params_hash() -> u64 {
     params_hash(&REGISTERED_GATE, Detector::V2)
+}
+
+/// The full v3 string of the registered gate (the readings note §21.13 quotes it).
+#[cfg(test)]
+pub fn v3_string_for_registered() -> String {
+    let g = REGISTERED_GATE;
+    let p = a3_string(&g);
+    v3_string(&a5_string(&p, &g, Detector::V3))
+}
+
+/// The hash a store's corrections files record with `detector` (v2: CORR5's frozen hash; v3:
+/// A6's, pinned by a test and named in the readings note §21.13).
+pub fn detector_params_hash(detector: Detector) -> u64 {
+    params_hash(&REGISTERED_GATE, detector)
 }
 
 #[cfg(test)]

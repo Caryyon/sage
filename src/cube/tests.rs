@@ -166,6 +166,8 @@ fn record(old: u64, new: u64, t: u64) -> Record {
         detector: 1,
         cosine: None,
         cue_pos: None,
+        slots: vec![],
+        new_write: 0,
     }
 }
 

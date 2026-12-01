@@ -95,6 +95,9 @@ impl Sage {
         let check = match detector {
             Detector::V1 => Check::V1,
             Detector::V2 => Check::V2(embedder.as_ref()),
+            // A6's detector v3 is the product's (`[memory] corrections_detector`); `--cube-corr`
+            // selects A3's or A5's only.
+            Detector::V3 => return Err(AppError::InvalidInput("detector v3 runs with [memory] corrections, not --cube".into())),
         };
         let recs = correct::online_check(store, idx, rows, &mut plain, check);
         if let Some(e) = failure {

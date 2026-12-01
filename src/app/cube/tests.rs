@@ -26,7 +26,7 @@ impl Reranker for ScriptedRr {
 
 fn sage_with(rr: Option<ScriptedRr>) -> Sage {
     // Research arms run with the product's corrections off, so plain output is v0.7's (A0).
-    let cfg = SageConfig { llm: config::LlmConfig::none(), memory: config::MemoryConfig { corrections: false }, ..SageConfig::default() };
+    let cfg = SageConfig { llm: config::LlmConfig::none(), memory: config::MemoryConfig { corrections: false, ..config::MemoryConfig::default() }, ..SageConfig::default() };
     let mut s = Sage::open().unwrap().with_config(cfg);
     if let Some(rr) = rr {
         s.reranker = OnceLock::from(Some(Arc::new(rr) as Arc<dyn Reranker>));

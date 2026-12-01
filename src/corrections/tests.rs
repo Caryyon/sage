@@ -172,6 +172,8 @@ fn record(store: &KnowledgeStore, old: u64, new: u64, status: Status) -> Record 
         detector: 2,
         cosine: Some(0.9),
         cue_pos: Some(correct::CuePos::Sentence),
+        slots: vec![],
+        new_write: 0,
     }
 }
 
