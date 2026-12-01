@@ -1,0 +1,33 @@
+2026-12-01T17:17:59-06:00 start dev2-A0-r1
+2026-12-01T17:22:04-06:00 end dev2-A0-r1 rc=0
+2026-12-01T17:22:04-06:00 start dev2-CORR8-r1
+2026-12-01T17:26:17-06:00 end dev2-CORR8-r1 rc=0
+2026-12-01T17:26:17-06:00 start dev2-CORR5
+2026-12-01T17:30:06-06:00 end dev2-CORR5 rc=0
+2026-12-01T17:30:06-06:00 start rd-A0
+2026-12-01T17:32:26-06:00 end rd-A0 rc=0
+2026-12-01T17:32:26-06:00 start rd-CORR8
+2026-12-01T17:34:44-06:00 end rd-CORR8 rc=0
+2026-12-01T17:34:44-06:00 start rd-CORR5
+2026-12-01T17:37:01-06:00 end rd-CORR5 rc=0
+2026-12-01T17:37:01-06:00 start v7-A0
+2026-12-01T17:37:53-06:00 end v7-A0 rc=0
+2026-12-01T17:37:53-06:00 start v7-CORR8
+2026-12-01T17:38:45-06:00 end v7-CORR8 rc=0
+2026-12-01T17:38:45-06:00 start v7-CORR5
+2026-12-01T17:39:39-06:00 end v7-CORR5 rc=0
+2026-12-01T17:39:39-06:00 start dev2-CORR8-v4cfg
+2026-12-01T17:43:20-06:00 end dev2-CORR8-v4cfg rc=0
+dev2-CORR8-r1: /tmp/sage-r5i-eval2-w_w8__zj
+store unchanged by the listing
+dev2-CORR5: /tmp/sage-r5i-eval2-u3tm0eiz
+store unchanged by the listing
+rd-CORR8: /tmp/sage-r5i-rd-34uqufnq
+store unchanged by the listing
+rd-CORR5: /tmp/sage-r5i-rd-kg_1pzre
+store unchanged by the listing
+v7-CORR8: /tmp/sage-r5i-v7-ftnr_5je
+store unchanged by the listing
+dev2-CORR8-v4cfg: /tmp/sage-r5i-eval2-prm9ex0q
+store unchanged by the listing
+all done 2026-12-01T17:43:20-06:00

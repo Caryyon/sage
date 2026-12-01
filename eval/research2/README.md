@@ -275,6 +275,10 @@ answers were seen to change between runs; it was not pre-registered and measures
   source that a note corrects carries a date, but two dev trap originals do (x02's timetable and
   x13's calendar; the sealed split was audited the same way, see its own log), which can only make
   those traps easier for a reader who compares dates. Answers that cite "the note from 2026-12-01" depend on the run date.
+  Up to the A8 runs (and every run before 6f83a01), that date was also embedded and indexed with the
+  note, and read by the corrections detector, so lists depended on the day. Since the note fix
+  (merged with CORR8 at 1b41dea) it is only shown (hit titles, `superseded_by.title`): retrieval and
+  corrections don't depend on it (`results/corrections-v4-combined.md`).
 - **LLM answers are not deterministic.** Two A0 answer runs with identical retrieval (all 198 hit
   lists equal) gave different text for 26 of 99 answers and different scores for 6; correction-true
   `answer_new_only` was 8/16 in one and 9/16 in the other. Treat answer differences of one to three
