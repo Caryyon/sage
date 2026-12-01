@@ -134,6 +134,13 @@ fn learning_a_correction_ranks_it_above_the_older_passage_and_marks_the_older_on
     let note = super::superseded_note(&r, old).unwrap();
     assert!(note.starts_with(&format!("newer information in [{}] Kestrel gateway, learned ", new + 1)), "{note}");
     assert!(note.contains("“The Kestrel gateway now listens on port 9443"), "{note}");
+    // When the newer passage isn't among the results, JSON keeps superseded_by (rank null) but
+    // there is no human note: the changed statement may be unrelated to the question.
+    let mut only_old = r.clone();
+    only_old.hits.retain(|h| h.chunk_id != r.hits[new].chunk_id);
+    let i = only_old.hits.iter().position(|h| h.text.contains("8443")).unwrap();
+    assert!(super::superseded_note(&only_old, i).is_none());
+    assert_eq!(search_json(&only_old)["hits"][i]["superseded_by"]["rank"], Value::Null);
 
     // The grounded prompt says which numbered source is newer, once; the plain prompt doesn't.
     let msgs = grounded_messages_with(QUERY, &r, &[], &AnswerOptions::default());
@@ -233,7 +240,7 @@ fn forgetting_the_correction_drops_its_record_and_unmarks_the_older_passage() {
     old_store(&env);
     let (mut s, _) = sage(true);
     let p = env.write("kestrel-update.md", CORRECTION);
-    s.learn(&[p.clone()], &LearnOptions::default()).unwrap();
+    s.learn(std::slice::from_ref(&p), &LearnOptions::default()).unwrap();
     let f = s.forget(&p.to_string_lossy()).unwrap();
     let c = f.corrections.expect("the index was updated");
     assert_eq!((c.checked, c.records, c.confirmed), (0, 0, 0), "{c:?}");

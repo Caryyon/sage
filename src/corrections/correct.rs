@@ -1338,10 +1338,10 @@ fn check_pairs_v2(
     let mut per_pair: Vec<Vec<Cand>> = Vec::with_capacity(pairs.len());
     for &(n, o, _) in pairs {
         for r in [n, o] {
-            if !pre.contains_key(&r) {
+            if let std::collections::hash_map::Entry::Vacant(slot) = pre.entry(r) {
                 let ss = sents.entry(r).or_insert_with(|| chunk_sentences_for(store, idx, r, Detector::V2));
                 let h = header_subject(store, r);
-                pre.insert(r, ss.iter().map(|x| PairPre::of(idx, x, &h)).collect());
+                slot.insert(ss.iter().map(|x| PairPre::of(idx, x, &h)).collect());
             }
         }
         let (sn, so) = (&sents[&n], &sents[&o]);

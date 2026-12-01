@@ -267,35 +267,38 @@ fn quoted(s: &str, max: usize) -> String {
     format!("“{}…”", cut.trim_end())
 }
 
-/// The human line for a superseded hit (search, ask, chat): which newer passage updates it and
-/// its sentence, e.g. `newer information in [1] Console port (learned 2026-11-30) updates this:
-/// “Console access is now on port 7643.”`. The older passage is still shown; this only says
-/// which statement changed. `None` for a hit nothing supersedes.
+/// The human line for a superseded hit (search, ask, chat), when the passage that supersedes it
+/// is among the same results: which one it is, when it was learned, and its sentence, e.g.
+/// `newer information in [1] Console port, learned 2026-11-30, updates this: “Console access is
+/// now on port 7643.”`. The older passage is still shown; this only says which statement
+/// changed. `None` for a hit nothing supersedes, and for one whose newer passage the search
+/// didn't return: a supersession marks a whole passage, so the changed statement may have
+/// nothing to do with the question, and a wrong supersession (see the README's caveats) would
+/// otherwise be shown out of context. JSON still carries `superseded_by` (with `rank` null).
 pub fn superseded_note(result: &RetrievalResult, i: usize) -> Option<String> {
     let s = result.hits.get(i)?.superseded_by.as_ref()?;
+    let n = crate::corrections::apply::newer_rank(result, i)?;
     let title = if s.title.trim().is_empty() { s.source.as_str() } else { s.title.trim() };
-    let place = match crate::corrections::apply::newer_rank(result, i) {
-        Some(n) => format!("[{n}] {title}"),
-        None => format!("{title} (not among these results)"),
-    };
     Some(format!(
-        "newer information in {place}, learned {}, updates this: {}",
+        "newer information in [{n}] {title}, learned {}, updates this: {}",
         learned_date(s.learned_at),
         quoted(&s.statement, 140)
     ))
 }
 
-/// [`superseded_note`] for a cited passage of an answer (ask, chat): the newer passage is
-/// numbered as a citation when the answer cites it too, else named by title ("retrieved, not
-/// cited", or "not among these results").
+/// [`superseded_note`] for a cited passage of an answer (ask, chat), when the newer passage was
+/// retrieved too: numbered as a citation when the answer cites it, else named by title
+/// ("retrieved, not cited").
 pub fn cited_superseded_note(answer: &crate::answer::Answer, retrieval: &RetrievalResult, chunk_id: u64) -> Option<String> {
     let h = retrieval.hits.iter().find(|h| h.chunk_id == chunk_id)?;
     let s = h.superseded_by.as_ref()?;
+    if !retrieval.hits.iter().any(|x| x.chunk_id == s.chunk_id) {
+        return None;
+    }
     let title = if s.title.trim().is_empty() { s.source.as_str() } else { s.title.trim() };
     let place = match answer.citations.iter().find(|c| c.chunk_id == s.chunk_id) {
         Some(c) => format!("[{}] {title}", c.n),
-        None if retrieval.hits.iter().any(|x| x.chunk_id == s.chunk_id) => format!("{title} (retrieved, not cited)"),
-        None => format!("{title} (not among these results)"),
+        None => format!("{title} (retrieved, not cited)"),
     };
     Some(format!(
         "newer information in {place}, learned {}, updates this: {}",
