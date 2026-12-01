@@ -708,7 +708,8 @@ fn json_matches_the_eval_contract() {
     let hits = j["hits"].as_array().unwrap();
     assert!(!hits.is_empty() && hits.len() <= 2);
     for (i, h) in hits.iter().enumerate() {
-        assert_eq!(keys(h), ["heading_path", "rank", "relevance", "score", "source", "text", "title"]);
+        assert_eq!(keys(h), ["chunk_id", "heading_path", "rank", "relevance", "score", "source", "text", "title"]);
+        assert_eq!(h["chunk_id"], r.hits[i].chunk_id);
         assert_eq!(h["rank"], i + 1);
         assert_eq!(h["text"], r.hits[i].text, "the whole chunk");
     }

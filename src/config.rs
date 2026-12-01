@@ -14,6 +14,8 @@ pub struct SageConfig {
     pub llm: LlmConfig,
     /// `[mcp]`: what `sage mcp` lets AI clients do beyond reading memory.
     pub mcp: McpConfig,
+    /// `[memory]`: how SAGE keeps what it learned (corrections).
+    pub memory: MemoryConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -55,6 +57,7 @@ impl Default for SageConfig {
             grid: GridConfig::default(),
             llm: LlmConfig::default(),
             mcp: McpConfig::default(),
+            memory: MemoryConfig::default(),
         }
     }
 }
@@ -347,6 +350,49 @@ pub struct McpConfig {
     pub allow_forget: bool,
 }
 
+/// `[memory]` section of `config.toml`.
+///
+/// ```toml
+/// [memory]
+/// corrections = true   # newer information that corrects older memories ranks above them
+/// ```
+///
+/// `corrections` (default `true`): when something learned corrects an older memory ("the
+/// console moved to port 7643"), search ranks the newer passage directly above the older one
+/// and marks the older one as updated, without hiding or deleting it. `learn`, `remember` and
+/// `forget` keep the concept index and the supersession records up to date (`cube.index.bin`),
+/// and `sage dream` runs the store-wide check (`cube.bin`). With `false`, none of that runs,
+/// search is v0.7's plain retrieval, and the files are left as they are. See the README,
+/// "Corrections".
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct MemoryConfig {
+    pub corrections: bool,
+}
+
+impl Default for MemoryConfig {
+    fn default() -> Self {
+        MemoryConfig { corrections: true }
+    }
+}
+
+#[cfg(test)]
+mod memory_config_tests {
+    use super::*;
+
+    #[test]
+    fn corrections_default_on_and_can_be_turned_off() {
+        assert!(SageConfig::default().memory.corrections);
+        let cfg: SageConfig = toml::from_str("[llm]\nprovider = \"none\"\n").unwrap();
+        assert!(cfg.memory.corrections, "a file without [memory] keeps corrections on");
+        let cfg: SageConfig = toml::from_str("[memory]\ncorrections = false\n").unwrap();
+        assert!(!cfg.memory.corrections);
+        assert!(toml::from_str::<SageConfig>("[memory]\ncorrections = \"no\"\n").is_err());
+        let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorections = false\n"));
+        assert!(warnings.iter().any(|w| w.contains("corections") && w.contains("[memory]")), "{warnings:?}");
+    }
+}
+
 #[cfg(test)]
 mod mcp_config_tests {
     use super::*;
@@ -427,16 +473,18 @@ pub fn parse_config_text(path: &str, contents: Option<&str>) -> (SageConfig, Vec
     }
 }
 
-/// Keys of `[llm]` and `[mcp]` that SAGE doesn't know (typos like `modle`), as warnings.
+/// Keys of `[llm]`, `[mcp]` and `[memory]` that SAGE doesn't know (typos like `modle`), as
+/// warnings.
 fn unknown_keys(contents: &str) -> Vec<String> {
     const LLM: &[&str] = &[
         "provider", "base_url", "model", "api_key_env", "temperature", "max_tokens", "timeout_secs",
         "allow_insecure_http", "api_key",
     ];
     const MCP: &[&str] = &["learn_roots", "allow_forget"];
+    const MEMORY: &[&str] = &["corrections"];
     let Ok(table) = contents.parse::<toml::Table>() else { return Vec::new() };
     let mut out = Vec::new();
-    for (section, known) in [("llm", LLM), ("mcp", MCP)] {
+    for (section, known) in [("llm", LLM), ("mcp", MCP), ("memory", MEMORY)] {
         if let Some(t) = table.get(section).and_then(|v| v.as_table()) {
             for k in t.keys().filter(|k| !known.contains(&k.as_str())) {
                 out.push(format!("unknown key '{k}' in [{section}] is ignored (known: {})", known.join(", ")));

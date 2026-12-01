@@ -1,0 +1,336 @@
+//! Keeping `cube.index.bin` up to date: the concept index rebuild and CORR5's online
+//! supersession check for the chunks it hasn't checked yet.
+//!
+//! This is the research build's `learn --cube --cube-corr a5` (`Sage::cube_index_update` with
+//! detector v2), unchanged in what it computes: the same concept index, the same candidates, the
+//! same records in the same order, written in the same format with the same `params_hash`. What
+//! differs is only how it gets there:
+//!
+//! - The online check's plain candidate route ("the new chunk's top 10 plain hits for its own
+//!   text", A4.14) runs without the cross-encoder. With `top_k` = 10 and the reranker's 10
+//!   candidates, the reranker only reorders the same 10 distinct candidates
+//!   (`Retriever::run`: the head is chosen before reranking and all of it is returned), and the
+//!   check uses them as a set. So the candidates, and every record, are the same; the reranker's
+//!   model is not even loaded.
+//! - The plain route is skipped for a chunk when no chunk of a strictly older source exists: the
+//!   check keeps only candidates of strictly older sources, so it could add none.
+//! - It runs inside the write that learned the chunks, on the store in memory, instead of
+//!   reading `knowledge.bin` again.
+//! - A store that predates the index (or was learned with `[memory] corrections = false`) has a
+//!   backlog of unchecked chunks. A `learn` checks the backlog with its own chunks when it is at
+//!   most [`LEARN_BACKLOG_LIMIT`] chunks; otherwise it checks only its own chunks and leaves the
+//!   backlog to `sage dream`, which checks every unchecked chunk.
+
+use std::cell::OnceCell;
+use std::collections::HashSet;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
+
+use serde::Serialize;
+
+use super::concepts::ConceptIndex;
+use super::correct::{self, Check, Detector, Record, Status};
+use super::format::CubeFileError;
+use super::index::{self, IndexFile};
+use crate::embed::{EmbedError, Embedder};
+use crate::knowledge::{KnowledgeStore, RetrieveError, RetrieveOptions, Retriever};
+
+/// A `learn` or `remember` checks unchecked chunks that predate it (a store learned before the
+/// index existed, or with corrections off) only when there are at most this many; more are left
+/// to `sage dream`, so a small learn into a large old store stays quick.
+pub const LEARN_BACKLOG_LIMIT: usize = 2_000;
+
+/// What an update did to `cube.index.bin`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct CorrectionsReport {
+    /// Chunks in the store, and concepts in the rebuilt index.
+    pub chunks: usize,
+    pub concepts: usize,
+    /// Chunks the online check ran for in this update.
+    pub checked: usize,
+    /// Chunks whose online check hasn't run yet (left for `sage dream`).
+    pub unchecked: usize,
+    /// Records the check found in this update (and how many of them are supersessions), and
+    /// every live record in the file now.
+    pub new_records: usize,
+    pub new_confirmed: usize,
+    pub records: usize,
+    pub confirmed: usize,
+    /// The detector that ran (2: CORR5's detector v2).
+    pub detector: u32,
+    pub bytes: u64,
+    pub elapsed_ms: u64,
+    /// Where the time went, and how much embedding the check needed.
+    pub timings_ms: Timings,
+    /// Plain candidate retrievals run (chunks with value sentences and an older source), and
+    /// sentence passages embedded for V2(d).
+    pub plain_routes: usize,
+    pub sentences_embedded: usize,
+}
+
+/// Wall time of an update's phases, in milliseconds.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Timings {
+    /// Reading the previous `cube.index.bin`.
+    pub read: u64,
+    /// Rebuilding the concept index.
+    pub index: u64,
+    /// The online check, and inside it: the plain candidate route (query embedding and
+    /// retrieval, the lexical index included) and the sentence passages' embedding (V2(d)).
+    pub check: u64,
+    pub plain: u64,
+    pub embed_sentences: u64,
+    /// Writing `cube.index.bin`.
+    pub write: u64,
+}
+
+/// The store's embedder, timing the sentence passages it embeds for V2(d) (documents) and the
+/// queries of the plain route. Results are the inner embedder's, unchanged.
+struct Timed<'a> {
+    inner: &'a dyn Embedder,
+    doc_nanos: AtomicU64,
+    docs: AtomicU64,
+}
+
+impl Embedder for Timed<'_> {
+    fn id(&self) -> &str {
+        self.inner.id()
+    }
+    fn dim(&self) -> usize {
+        self.inner.dim()
+    }
+    fn max_tokens(&self) -> usize {
+        self.inner.max_tokens()
+    }
+    fn embed_documents(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let t = Instant::now();
+        let out = self.inner.embed_documents(texts);
+        self.doc_nanos.fetch_add(t.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        self.docs.fetch_add(texts.len() as u64, Ordering::Relaxed);
+        out
+    }
+    fn embed_query(&self, text: &str) -> Result<Vec<f32>, EmbedError> {
+        self.inner.embed_query(text)
+    }
+    fn remote_host(&self) -> Option<String> {
+        self.inner.remote_host()
+    }
+}
+
+/// What [`online_check_timed`] measured.
+#[derive(Clone, Debug, Default)]
+pub struct CheckStats {
+    pub plain_routes: usize,
+    pub plain_ms: u64,
+    pub sentences_embedded: usize,
+    pub embed_sentences_ms: u64,
+}
+
+/// Which unchecked chunks an update checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scope {
+    /// After `learn`/`remember`: chunks with id ≥ `new_from` were added by this write and are
+    /// always checked; older unchecked chunks only when there are at most `backlog_limit`.
+    Learned { new_from: u64, backlog_limit: usize },
+    /// After `forget`: no check (nothing new); records of forgotten chunks are dropped.
+    Forgot,
+    /// `sage dream`: every unchecked chunk.
+    All,
+}
+
+#[derive(Debug)]
+pub enum UpdateError {
+    File(CubeFileError),
+    Embed(EmbedError),
+    Retrieve(RetrieveError),
+}
+
+impl std::fmt::Display for UpdateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            UpdateError::File(e) => write!(f, "{e}"),
+            UpdateError::Embed(e) => write!(f, "{e}"),
+            UpdateError::Retrieve(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for UpdateError {}
+
+impl From<CubeFileError> for UpdateError {
+    fn from(e: CubeFileError) -> Self {
+        UpdateError::File(e)
+    }
+}
+
+/// The index file to update from. A missing, damaged or foreign file (a store deleted and
+/// rebuilt since) is derived state: start over. A file written by a newer SAGE is an error, so
+/// it is not overwritten.
+pub fn previous_index(home: &Path, store: &KnowledgeStore) -> Result<Option<IndexFile>, CubeFileError> {
+    match index::read_index(home, store) {
+        Ok(f) => Ok(f),
+        Err(e @ CubeFileError::Newer { .. }) => Err(e),
+        Err(e @ CubeFileError::Io { .. }) => Err(e),
+        Err(_) => Ok(None),
+    }
+}
+
+/// Rebuild the concept index, run the online check (detector v2) for the chunks `scope` names,
+/// keep the earlier records whose chunks are still live, and save `cube.index.bin` atomically.
+/// The caller holds the store's write lock. `embedder` is the store's; it is needed only when a
+/// chunk is checked.
+pub fn update_index(
+    home: &Path,
+    store: &KnowledgeStore,
+    embedder: Option<&dyn Embedder>,
+    scope: Scope,
+) -> Result<CorrectionsReport, UpdateError> {
+    let t = Instant::now();
+    let mut tm = Timings::default();
+    let lap = |since: &mut Instant| -> u64 {
+        let ms = since.elapsed().as_millis() as u64;
+        *since = Instant::now();
+        ms
+    };
+    let mut since = Instant::now();
+    let prev = previous_index(home, store)?;
+    tm.read = lap(&mut since);
+    let idx = ConceptIndex::build(store);
+    tm.index = lap(&mut since);
+    let unchecked: Vec<usize> = match &prev {
+        Some(p) => p.lag_rows(store),
+        None => (0..store.len()).collect(),
+    };
+    let rows: Vec<usize> = match scope {
+        Scope::All => unchecked.clone(),
+        Scope::Forgot => vec![],
+        Scope::Learned { new_from, backlog_limit } => {
+            let backlog = unchecked.iter().filter(|&&r| store.chunks()[r].id < new_from).count();
+            if backlog <= backlog_limit {
+                unchecked.clone()
+            } else {
+                unchecked.iter().copied().filter(|&r| store.chunks()[r].id >= new_from).collect()
+            }
+        }
+    };
+    let live = |id: u64| store.row_of(id).is_some();
+    let mut supp: Vec<Record> =
+        prev.as_ref().map(|p| p.supp.clone()).unwrap_or_default().into_iter().filter(|r| live(r.old) && live(r.new)).collect();
+    let mut since = Instant::now();
+    let (fresh, stats) = match embedder {
+        Some(e) if !rows.is_empty() => online_check_timed(store, &idx, &rows, e)?,
+        None if !rows.is_empty() => return Err(UpdateError::Embed(EmbedError::Failed("no embedder to check new chunks with".into()))),
+        _ => (vec![], CheckStats::default()),
+    };
+    tm.check = lap(&mut since);
+    tm.plain = stats.plain_ms;
+    tm.embed_sentences = stats.embed_sentences_ms;
+    let new_records = fresh.len();
+    let new_confirmed = fresh.iter().filter(|r| r.status == Status::Confirmed).count();
+    for r in fresh {
+        if !supp.iter().any(|x| x.old == r.old && x.new == r.new) {
+            supp.push(r);
+        }
+    }
+    supp.sort_by_key(|r| (r.new, r.old));
+    // Covered: what was covered and is still live, plus what was checked now.
+    let checked: HashSet<usize> = rows.iter().copied().collect();
+    let unchecked_after: HashSet<usize> = unchecked.iter().copied().filter(|r| !checked.contains(r)).collect();
+    let covered: Vec<u64> =
+        store.chunks().iter().enumerate().filter(|(r, _)| !unchecked_after.contains(r)).map(|(_, c)| c.id).collect();
+    let bytes = index::write_index_covering(home, store, &idx, &supp, Detector::V2, covered)?;
+    tm.write = lap(&mut since);
+    Ok(CorrectionsReport {
+        chunks: store.len(),
+        concepts: idx.concepts.len(),
+        checked: rows.len(),
+        unchecked: unchecked_after.len(),
+        new_records,
+        new_confirmed,
+        records: supp.len(),
+        confirmed: supp.iter().filter(|r| r.status == Status::Confirmed).count(),
+        detector: Detector::V2.version(),
+        bytes,
+        elapsed_ms: t.elapsed().as_millis() as u64,
+        timings_ms: tm,
+        plain_routes: stats.plain_routes,
+        sentences_embedded: stats.sentences_embedded,
+    })
+}
+
+/// CORR5's online check (detector v2) for `rows`, with the plain candidate route run without the
+/// reranker (the same candidate set; see the module docs).
+pub fn online_check(
+    store: &KnowledgeStore,
+    idx: &ConceptIndex,
+    rows: &[usize],
+    embedder: &dyn Embedder,
+) -> Result<Vec<Record>, UpdateError> {
+    online_check_timed(store, idx, rows, embedder).map(|(r, _)| r)
+}
+
+/// [`online_check`], also returning where its time went.
+pub fn online_check_timed(
+    store: &KnowledgeStore,
+    idx: &ConceptIndex,
+    rows: &[usize],
+    embedder: &dyn Embedder,
+) -> Result<(Vec<Record>, CheckStats), UpdateError> {
+    if rows.is_empty() || store.is_empty() {
+        return Ok((vec![], CheckStats::default()));
+    }
+    let timed = Timed { inner: embedder, doc_nanos: AtomicU64::new(0), docs: AtomicU64::new(0) };
+    let mut stats = CheckStats::default();
+    let mut plain_nanos: u128 = 0;
+    // Built on first use: a check whose chunks have no older source to compare with needs no
+    // lexical index and no query embedding.
+    let retriever: OnceCell<Result<Retriever, RetrieveError>> = OnceCell::new();
+    let ro = RetrieveOptions { top_k: correct::PLAIN_CANDIDATES, ..RetrieveOptions::default() };
+    let oldest: Option<u64> = store.sources().iter().map(|s| s.learned_at).min();
+    let mut failure: Option<RetrieveError> = None;
+    let mut plain = |row: usize| -> Vec<u64> {
+        let c = &store.chunks()[row];
+        let t_new = store.source(&c.source).map(|r| r.learned_at).unwrap_or(c.meta.learned_at);
+        // Only chunks of strictly older sources become candidates.
+        if oldest.is_none_or(|o| o >= t_new) {
+            return vec![];
+        }
+        let t0 = Instant::now();
+        stats.plain_routes += 1;
+        let r = match retriever.get_or_init(|| Retriever::new(store, Some(embedder))) {
+            Ok(r) => r,
+            Err(e) => {
+                failure.get_or_insert(clone_retrieve_error(e));
+                return vec![];
+            }
+        };
+        let out = match r.retrieve(&c.text, &ro) {
+            Ok(res) => res.hits.iter().map(|h| h.chunk_id).collect(),
+            Err(e) => {
+                failure.get_or_insert(e);
+                vec![]
+            }
+        };
+        plain_nanos += t0.elapsed().as_nanos();
+        out
+    };
+    let recs = correct::online_check(store, idx, rows, &mut plain, Check::V2(&timed));
+    if let Some(e) = failure {
+        return Err(UpdateError::Retrieve(e));
+    }
+    stats.plain_ms = (plain_nanos / 1_000_000) as u64;
+    stats.sentences_embedded = timed.docs.load(Ordering::Relaxed) as usize;
+    stats.embed_sentences_ms = timed.doc_nanos.load(Ordering::Relaxed) / 1_000_000;
+    recs.map(|r| (r, stats)).map_err(UpdateError::Embed)
+}
+
+fn clone_retrieve_error(e: &RetrieveError) -> RetrieveError {
+    match e {
+        RetrieveError::EmbedderMismatch { store, embedder } => {
+            RetrieveError::EmbedderMismatch { store: store.clone(), embedder: embedder.clone() }
+        }
+        RetrieveError::DimMismatch { store, query } => RetrieveError::DimMismatch { store: *store, query: *query },
+        other => RetrieveError::Embed(EmbedError::Failed(other.to_string())),
+    }
+}

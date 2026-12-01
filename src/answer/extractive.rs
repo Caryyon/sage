@@ -1368,6 +1368,7 @@ mod tests {
             rerank_score: None,
             score: 1.0,
             relevance: Confidence::Medium,
+            superseded_by: None,
         }
     }
 

@@ -522,6 +522,7 @@ impl<'a> Retriever<'a> {
                         None => c.fused,
                     },
                     relevance: features[pos].relevance,
+                    superseded_by: None,
                 }
             })
             .collect();

@@ -21,24 +21,18 @@ use serde_json::{json, Value};
 
 use super::bridges::{key_text, BridgeMemory, Key};
 use super::concepts::ConceptIndex;
-use super::correct::{Record, Status};
+use super::correct::Record;
 use super::text::{jaccard, term_set};
+use crate::corrections::apply::{apply_records, confirmed_live};
 use crate::embed::Reranker;
 use crate::knowledge::calibration::{Calibration, Thresholds};
 use crate::knowledge::lexical::LexicalIndex;
 use crate::knowledge::vecmath::dot;
 use crate::knowledge::{Confidence, Hit, KnowledgeStore, RetrievalResult, RetrieveOptions};
 
-/// Seeds for `slot()` (§6.2): the top 3 hits with logit ≥ the calibrated `low` boundary.
-pub const N_SEEDS: usize = 3;
-pub const L_SEED: f32 = -1.6;
-/// GB2–GB5.
-pub const N_JUDGED: usize = 4;
-pub const FLOOR: f32 = -1.6;
-pub const DELTA_B: f32 = 0.5;
-/// K13's single tightening step (registered in A3).
-pub const TIGHT_FLOOR: f32 = 0.0;
-pub const TIGHT_DELTA_B: f32 = 1.5;
+// The registered gate parameters (A3 §18.6, A5 §20.2) live with the other registered
+// parameters, which the product records in `params_hash`.
+pub use crate::corrections::params::{DELTA_B, FLOOR, L_SEED, N_JUDGED, N_SEEDS, TIGHT_DELTA_B, TIGHT_FLOOR};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Arm {
@@ -95,6 +89,11 @@ impl Gate {
     /// GB5′ (A5) rather than GB5 (A3).
     pub fn is_a5(self) -> bool {
         matches!(self, Gate::A5 | Gate::A5Tight)
+    }
+    /// What `params_hash` records of the gate.
+    pub fn params(self) -> crate::corrections::params::GateParams {
+        let (floor, delta) = self.values();
+        crate::corrections::params::GateParams { name: self.as_str(), floor, delta, a5: self.is_a5() }
     }
 }
 
@@ -199,52 +198,34 @@ fn rerank_thresholds(rr: &dyn Reranker) -> Thresholds {
         .unwrap_or(Thresholds { high: 2.0, medium: 0.0, low: -1.6 })
 }
 
-/// Confirmed records in application order (new chunk's `learned_at`, then its id).
-pub fn confirmed(records: &[Record]) -> Vec<&Record> {
-    let mut v: Vec<&Record> = records.iter().filter(|r| r.status == Status::Confirmed).collect();
-    v.sort_by_key(|r| (r.new_learned_at, r.new, r.old));
-    v
-}
-
 /// Run the arm on a plain result.
 pub fn recall(inp: &Inputs, plain: RetrievalResult, opts: &CubeOptions) -> Recalled {
     let t0 = Instant::now();
     let conf = plain.confidence;
-    let mut hits: Vec<(Hit, HitCube)> = plain.hits.iter().cloned().map(|h| (h, HitCube::default())).collect();
     let mut info = json!({"arm": opts.arm.as_str(), "gate": opts.gate.as_str()});
     let store = inp.store;
-    let live = |id: u64| store.row_of(id).is_some();
-    let conf_records: Vec<&Record> = confirmed(inp.records).into_iter().filter(|r| live(r.old) && live(r.new)).collect();
+    let conf_records: Vec<&Record> = confirmed_live(store, inp.records);
 
-    // 1. Corrections (§18.3): only with corrections on and confidence other than `none`.
+    // 1. Corrections (§18.3): only with corrections on and confidence other than `none`. Since
+    // v0.8 this is the product's step (`crate::corrections::apply`), unchanged.
+    let mut plain = plain;
     if opts.arm.corrections() {
-        let mut applied = vec![];
-        let mut superseded = vec![];
-        if conf != Confidence::None {
-            for (h, c) in hits.iter_mut() {
-                if let Some(r) = conf_records.iter().find(|r| r.old == h.chunk_id) {
-                    c.superseded_by = Some(r.new);
-                    superseded.push(json!({"chunk_id": h.chunk_id, "by": r.new}));
-                }
-            }
-            for r in &conf_records {
-                let po = hits.iter().position(|(h, _)| h.chunk_id == r.old);
-                let pn = hits.iter().position(|(h, _)| h.chunk_id == r.new);
-                if let (Some(po), Some(pn)) = (po, pn) {
-                    if pn > po {
-                        let x = hits.remove(pn);
-                        hits.insert(po, x);
-                        applied.push(json!({"old": r.old, "new": r.new, "from_rank": pn + 1, "to_rank": po + 1}));
-                    }
-                }
-            }
-        }
+        let a = apply_records(store, inp.records, &mut plain);
         info["corrections"] = json!({
-            "records": conf_records.len(),
-            "applied": applied,
-            "superseded": superseded,
+            "records": a.records,
+            "applied": a.moved.iter().map(|&(old, new, from, to)| json!({"old": old, "new": new, "from_rank": from, "to_rank": to})).collect::<Vec<_>>(),
+            "superseded": a.superseded.iter().map(|&(id, by)| json!({"chunk_id": id, "by": by})).collect::<Vec<_>>(),
         });
     }
+    let mut hits: Vec<(Hit, HitCube)> = plain
+        .hits
+        .iter()
+        .cloned()
+        .map(|h| {
+            let by = h.superseded_by.as_ref().map(|s| s.chunk_id);
+            (h, HitCube { via: None, superseded_by: by })
+        })
+        .collect();
 
     // 2. Bridges (§18.6).
     if opts.arm.bridges() {
@@ -542,6 +523,7 @@ fn insert(inp: &Inputs, rr: &dyn Reranker, qn: &[f32], mem: &BridgeMemory, bkey:
             rerank_score: None,
             score: sigmoid(r).min(above),
             relevance: level,
+            superseded_by: None,
         };
         let via = json!({"kind": "bridge", "key": bkey, "concept": group.display, "partner": partner, "key_logit": r});
         p.working.push((hit, HitCube { via: Some(via), superseded_by: None }));

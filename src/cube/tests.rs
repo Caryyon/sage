@@ -142,6 +142,7 @@ fn hit(store: &KnowledgeStore, needle: &str, logit: f32, rel: Confidence) -> Hit
         rerank_score: Some(logit),
         score: 1.0 / (1.0 + (-logit).exp()),
         relevance: rel,
+        superseded_by: None,
     }
 }
 

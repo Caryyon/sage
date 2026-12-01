@@ -25,7 +25,9 @@ impl Reranker for ScriptedRr {
 }
 
 fn sage_with(rr: Option<ScriptedRr>) -> Sage {
-    let mut s = Sage::open().unwrap().with_config(SageConfig { llm: config::LlmConfig::none(), ..SageConfig::default() });
+    // Research arms run with the product's corrections off, so plain output is v0.7's (A0).
+    let cfg = SageConfig { llm: config::LlmConfig::none(), memory: config::MemoryConfig { corrections: false }, ..SageConfig::default() };
+    let mut s = Sage::open().unwrap().with_config(cfg);
     if let Some(rr) = rr {
         s.reranker = OnceLock::from(Some(Arc::new(rr) as Arc<dyn Reranker>));
     }
@@ -119,7 +121,7 @@ fn plain_output_is_unchanged_by_cube_files_and_a_dream_and_the_dream_leaves_the_
     let i = sage.cube_index_update(None).unwrap();
     assert!(i.concepts > 0 && i.chunks > 30, "{i:?}");
     let sage = sage_with(None);
-    let d = sage.dream(&DreamOptions::default()).unwrap();
+    let d = sage.dream_cube(&DreamOptions::default()).unwrap();
     assert_eq!(d["dream"], 1);
     assert_eq!(d["extractor"]["index_check"]["equal"], true);
     assert_eq!(fs::read(home.join("knowledge.bin")).unwrap(), kb, "I1: knowledge.bin is byte-identical");
@@ -128,7 +130,7 @@ fn plain_output_is_unchanged_by_cube_files_and_a_dream_and_the_dream_leaves_the_
     assert_eq!(before, after, "I2: plain output is the same with cube files and after a dream");
     // Idempotence: a second dream rebuilds the same bridge set, and --cube output is the same.
     let c1 = sage.search_cube(QUERY, &SearchOptions::default(), &CubeOptions::default()).unwrap();
-    let d2 = sage.dream(&DreamOptions::default()).unwrap();
+    let d2 = sage.dream_cube(&DreamOptions::default()).unwrap();
     assert_eq!(d2["dream"], 2);
     assert_eq!(d2["bridges"]["set_hash"], d["bridges"]["set_hash"]);
     assert_eq!((d2["bridges"]["new"].as_u64(), d2["bridges"]["removed"].as_u64()), (Some(0), Some(0)));
@@ -161,7 +163,7 @@ fn a_bridge_is_inserted_end_to_end_and_rank_one_never_changes() {
     let plain = sage.search(QUERY, &k3).unwrap();
     let texts: Vec<&str> = plain.hits.iter().map(|h| h.text.as_str()).collect();
     assert!(texts[0].contains("signed the annual budget") && texts[2].contains("booked through"), "{texts:?}");
-    let d = sage.dream(&DreamOptions::default()).unwrap();
+    let d = sage.dream_cube(&DreamOptions::default()).unwrap();
     assert!(d["bridges"]["made"].as_u64().unwrap() >= 1, "{d}");
     let mut sage = sage_with(None);
     sage.reranker = OnceLock::from(Some(Arc::new(KeyRr) as Arc<dyn Reranker>));
@@ -181,7 +183,7 @@ fn a_bridge_is_inserted_end_to_end_and_rank_one_never_changes() {
     let t = sage.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Bridge, gate: Gate::Tight, trace: false }).unwrap();
     assert_eq!(t.info["bridge"]["decision"], "inserted");
     // The NULL arm: a dream without bridges changes nothing.
-    let d0 = sage.dream(&DreamOptions { bridges: false, ..DreamOptions::default() }).unwrap();
+    let d0 = sage.dream_cube(&DreamOptions { bridges: false, ..DreamOptions::default() }).unwrap();
     assert_eq!(d0["bridges"]["made"], 0);
     let n = sage.search_cube(QUERY, &k3, &CubeOptions { arm: Arm::Bridge, ..CubeOptions::default() }).unwrap();
     assert_eq!(ids(&n.result), ids(&plain));
@@ -228,7 +230,7 @@ fn empty_homes_and_damaged_cube_files() {
     let home = dir.path().join("data");
     let _g = paths::HomeGuard::new(&home);
     let sage = sage_with(None);
-    let d = sage.dream(&DreamOptions::default()).unwrap();
+    let d = sage.dream_cube(&DreamOptions::default()).unwrap();
     assert!(d["dream"].is_null(), "nothing learned: nothing to do, not an error");
     let r = sage.search_cube("anything", &SearchOptions::default(), &CubeOptions::default()).unwrap();
     assert!(r.result.hits.is_empty());
@@ -239,7 +241,7 @@ fn empty_homes_and_damaged_cube_files() {
     let sage = sage_with(None);
     let e = sage.search_cube("compost", &SearchOptions::default(), &CubeOptions::default()).expect_err("damaged cube.bin");
     assert!(e.to_string().contains("cube"), "{e}");
-    assert!(sage.dream(&DreamOptions::default()).is_err(), "a damaged cube.bin is an error, never silently replaced");
+    assert!(sage.dream_cube(&DreamOptions::default()).is_err(), "a damaged cube.bin is an error, never silently replaced");
     // Plain search never opens it (I10).
     assert!(!sage.search("compost", &SearchOptions::default()).unwrap().hits.is_empty());
 }
@@ -272,7 +274,7 @@ fn the_a5_gate_inserts_a_key_that_beats_the_hit_it_displaces_end_to_end() {
     sage.learn(&files, &hash_learn()).unwrap();
     let k3 = SearchOptions { limit: 3, lexical_only: false };
     let plain = sage.search(QUERY, &k3).unwrap();
-    sage.dream(&DreamOptions::default()).unwrap();
+    sage.dream_cube(&DreamOptions::default()).unwrap();
     let mut sage = sage_with(None);
     // r = 0.2: under A3's gate 0.2 < ℓ_max (0.5) + 0.5; under GB5′ the insertion removes the
     // travel chunk (−1.0), and 0.2 ≥ −1.0 + 0.5.

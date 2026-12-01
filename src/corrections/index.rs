@@ -1,11 +1,12 @@
-//! `cube.index.bin`, the persisted fast layer (§4.2): the concept index (`CIDX`), the chunk ids
-//! it covers (`COVR`) and the online supersession records (`SUPP`).
+//! `cube.index.bin`, the persisted fast layer (design §4.2): the concept index (`CIDX`), the chunk
+//! ids whose online supersession check has run (`COVR`) and the records it found (`SUPP`).
 //!
-//! It is written only by `learn/remember/forget --cube`, under the store's write lock, by a
-//! full rebuild of the concept index (so it always equals a rebuild, I11). The dream and
-//! `--cube` queries only read it. When the store has moved on since (chunks learned without
-//! `--cube`), the in-memory fast layer is rebuilt and the online check runs for at most 20 of
-//! the chunks it hasn't seen (reconciliation, §5.2–5.3); nothing is written then.
+//! The product writes it after every `learn`, `remember` and `forget` with `[memory]
+//! corrections` on, and in `sage dream` when it is missing or behind the store, always under the
+//! store's write lock and always with a full rebuild of the concept index, so the persisted index
+//! equals a rebuild (I11) by construction ([`super::update`]). Searches only read it; nothing
+//! builds or writes it on a read-only command. The research build (`--features cube`) also writes
+//! it from `learn/remember/forget --cube`.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -90,8 +91,9 @@ pub fn read_index(home: &Path, store: &KnowledgeStore) -> Result<Option<IndexFil
     Ok(Some(IndexFile { header: f.header, detector, supp, covered, cidx, path, bytes: f.bytes }))
 }
 
-/// Write `cube.index.bin` for `store` (the caller holds the store's write lock). `detector` is
-/// the writer's: a detector-v1 writer with A3's records only writes A3's format 1, byte for byte.
+/// Write `cube.index.bin` for `store`, covering every chunk (the caller holds the store's write
+/// lock). `detector` is the writer's: a detector-v1 writer with A3's records only writes A3's
+/// format 1, byte for byte.
 pub fn write_index(
     home: &Path,
     store: &KnowledgeStore,
@@ -99,12 +101,26 @@ pub fn write_index(
     supp: &[Record],
     detector: Detector,
 ) -> Result<u64, CubeFileError> {
-    let mut covered: Vec<u64> = store.chunks().iter().map(|c| c.id).collect();
+    let covered: Vec<u64> = store.chunks().iter().map(|c| c.id).collect();
+    write_index_covering(home, store, idx, supp, detector, covered)
+}
+
+/// [`write_index`] with the chunk ids whose online check has run (`COVR`); the others stay
+/// unchecked for a later `learn` or `sage dream`.
+pub fn write_index_covering(
+    home: &Path,
+    store: &KnowledgeStore,
+    idx: &ConceptIndex,
+    supp: &[Record],
+    detector: Detector,
+    mut covered: Vec<u64>,
+) -> Result<u64, CubeFileError> {
     covered.sort_unstable();
+    covered.dedup();
     let header = IndexHeader {
         binding: Binding::of(store),
         extractor_version: EXTRACTOR_VERSION,
-        params_hash: super::params_hash(super::recall::Gate::Registered, detector),
+        params_hash: super::params::params_hash(&super::params::REGISTERED_GATE, detector),
         n_live: store.len() as u64,
     };
     let version = correct::records_file_version(detector, supp);

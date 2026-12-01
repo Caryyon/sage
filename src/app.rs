@@ -58,6 +58,7 @@ use serde_json::{json, Value};
 
 use crate::answer::{self, Answer, AnswerError, AnswerOptions};
 use crate::config::{self, LlmProvider, SageConfig};
+use crate::corrections::update::{Scope as CorrectionScope, LEARN_BACKLOG_LIMIT};
 use crate::embed::{self, EmbedError, Embedder, Reranker};
 use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
@@ -298,6 +299,10 @@ pub struct LearnReport {
     pub upgraded_legacy: Option<usize>,
     /// Whether `knowledge.bin` was written.
     pub saved: bool,
+    /// What the corrections check did (`[memory] corrections` on, and the store was written or
+    /// had no concept index yet).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<CorrectionsReport>,
     pub elapsed_ms: u64,
 }
 
@@ -311,6 +316,9 @@ pub struct RememberReport {
     pub chunks: usize,
     pub importance: f32,
     pub upgraded_legacy: Option<usize>,
+    /// What the corrections check did (`[memory] corrections` on and the note was added).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<CorrectionsReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -319,6 +327,9 @@ pub struct ForgetReport {
     pub sources: Vec<(String, usize)>,
     pub removed: usize,
     pub upgraded_legacy: Option<usize>,
+    /// What the corrections update did (records of forgotten passages are dropped).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<CorrectionsReport>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -442,6 +453,8 @@ pub struct Status {
     pub old_layout: Option<PathBuf>,
     /// Access records waiting to be folded into the store.
     pub pending_access_records: usize,
+    /// Corrections: whether they are on and active, and how many supersessions are recorded.
+    pub corrections: CorrectionsStatus,
 }
 
 // ── Sage ─────────────────────────────────────────────────────────────────────────────────────
@@ -471,6 +484,8 @@ pub struct Sage {
     lock_wait: std::time::Duration,
     /// The remote-embedder notice goes out once.
     warned_embedder: std::sync::atomic::AtomicBool,
+    /// The "a corrections file can't be read" notice goes out once.
+    warned_corrections: std::sync::atomic::AtomicBool,
 }
 
 impl fmt::Debug for Sage {
@@ -503,6 +518,7 @@ impl Sage {
             warned_layout: std::sync::atomic::AtomicBool::new(false),
             lock_wait: std::time::Duration::ZERO,
             warned_embedder: std::sync::atomic::AtomicBool::new(false),
+            warned_corrections: std::sync::atomic::AtomicBool::new(false),
         };
         Ok(sage)
     }
@@ -636,7 +652,18 @@ impl Sage {
 
     /// Fold pending access records in, save, and make `loaded` the current view. Returns the
     /// number of legacy memories upgraded by this save, if it was the upgrade.
-    fn commit(&mut self, lock: WriteLock, mut loaded: Loaded) -> Result<Option<usize>, AppError> {
+    fn commit(&mut self, lock: WriteLock, loaded: Loaded) -> Result<Option<usize>, AppError> {
+        self.commit_with(lock, loaded, None).map(|(u, _)| u)
+    }
+
+    /// [`Sage::commit`], then (with `[memory] corrections` on and `corrections` given) bring
+    /// `cube.index.bin` up to date for the saved store while the lock is still held.
+    fn commit_with(
+        &mut self,
+        lock: WriteLock,
+        mut loaded: Loaded,
+        corrections: Option<CorrectionScope>,
+    ) -> Result<(Option<usize>, Option<CorrectionsReport>), AppError> {
         let folding = self.take_access_log();
         if let Some(text) = &folding {
             fold_access_log(&mut loaded.store, text);
@@ -659,9 +686,10 @@ impl Sage {
             Origin::Opened => None,
         };
         loaded.origin = Origin::Opened;
+        let report = corrections.and_then(|scope| self.update_corrections(&loaded.store, scope));
         self.store = OnceLock::from(Ok(Some(loaded)));
         drop(lock);
-        Ok(upgraded)
+        Ok((upgraded, report))
     }
 
     /// Move the access log aside for folding and return everything pending (including a
@@ -692,7 +720,17 @@ impl Sage {
 
     /// Learn files and directories: discover → read → skip unchanged → chunk → embed → upsert,
     /// then save once. See [`LearnOptions`] and [`LearnReport`].
+    ///
+    /// With `[memory] corrections` on (the default), the same write then checks what was
+    /// learned for corrections of older memories and updates `cube.index.bin`
+    /// ([`LearnReport::corrections`]).
     pub fn learn(&mut self, paths: &[PathBuf], opts: &LearnOptions) -> Result<LearnReport, AppError> {
+        let corrections = self.corrections_enabled();
+        self.learn_with(paths, opts, corrections)
+    }
+
+    /// [`Sage::learn`], with or without the corrections update.
+    fn learn_with(&mut self, paths: &[PathBuf], opts: &LearnOptions, corrections: bool) -> Result<LearnReport, AppError> {
         let start = Instant::now();
         if paths.is_empty() {
             return Err(AppError::InvalidInput("nothing to learn: give one or more files or directories".into()));
@@ -753,6 +791,8 @@ impl Sage {
             }
         };
         let embedder_id = loaded.store.embedder_id().to_string();
+        // Chunks with ids from here on are this call's (the corrections check always covers them).
+        let new_from = loaded.store.header().next_id;
         let mut dirty = false;
 
         // Read what changed. Unchanged files are recognised by their bytes' hash, unparsed.
@@ -881,21 +921,30 @@ impl Sage {
         bar.finish_and_clear();
 
         let store = StoreSummary { sources: loaded.store.sources().len(), chunks: loaded.store.len() };
-        let (saved, upgraded_legacy) = if dirty {
-            (true, self.commit(lock, loaded)?)
+        if let Some(e) = embedder {
+            // Keep the loaded model for searches through this Sage (and the corrections check).
+            *self.embedder.lock().unwrap_or_else(|p| p.into_inner()) = Some(e);
+        }
+        let scope = corrections.then_some(CorrectionScope::Learned { new_from, backlog_limit: LEARN_BACKLOG_LIMIT });
+        let (saved, upgraded_legacy, corrections) = if dirty {
+            let (upgraded, report) = self.commit_with(lock, loaded, scope)?;
+            (true, upgraded, report)
         } else {
+            // Nothing changed. A store from before corrections gets its index on this learn.
+            let report = match scope {
+                Some(scope) if from_disk && !loaded.store.is_empty() && !self.home.join(crate::corrections::format::INDEX_FILE).exists() => {
+                    self.update_corrections(&loaded.store, scope)
+                }
+                _ => None,
+            };
             drop(lock);
             // Keep what was read; a store that exists only in memory (nothing could be
             // learned into a new one) is not kept: there is still nothing on disk.
             if from_disk {
                 self.store = OnceLock::from(Ok(Some(loaded)));
             }
-            (false, None)
+            (false, None, report)
         };
-        if let Some(e) = embedder {
-            // Keep the loaded model for searches through this Sage.
-            *self.embedder.lock().unwrap_or_else(|p| p.into_inner()) = Some(e);
-        }
 
         let count = |f: fn(&FileOutcome) -> bool| files.iter().filter(|r| f(&r.outcome)).count();
         Ok(LearnReport {
@@ -924,6 +973,7 @@ impl Sage {
             store,
             upgraded_legacy,
             saved,
+            corrections,
             elapsed_ms: start.elapsed().as_millis() as u64,
         })
     }
@@ -943,6 +993,18 @@ impl Sage {
     /// written by claude-code") goes into the note's title, so `sage sources` and every search
     /// hit show where it came from.
     pub fn remember_from(&mut self, text: &str, important: bool, origin: Option<&str>) -> Result<RememberReport, AppError> {
+        let corrections = self.corrections_enabled();
+        self.remember_with(text, important, origin, corrections)
+    }
+
+    /// [`Sage::remember_from`], with or without the corrections update.
+    fn remember_with(
+        &mut self,
+        text: &str,
+        important: bool,
+        origin: Option<&str>,
+        corrections: bool,
+    ) -> Result<RememberReport, AppError> {
         let cleaned = ingest::clean_chars(text);
         let text = cleaned.trim();
         if text.is_empty() {
@@ -973,8 +1035,17 @@ impl Sage {
                 self.store = OnceLock::from(Ok(Some(loaded)));
                 None
             };
-            return Ok(RememberReport { source, title, outcome: "unchanged".into(), chunks, importance, upgraded_legacy });
+            return Ok(RememberReport {
+                source,
+                title,
+                outcome: "unchanged".into(),
+                chunks,
+                importance,
+                upgraded_legacy,
+                corrections: None,
+            });
         }
+        let new_from = loaded.store.header().next_id;
         let e = self.embedder(loaded.store.embedder_id())?;
         let date = chrono::Local::now().format("%Y-%m-%d");
         let title = match origin.map(crate::ingest::clean_chars).filter(|o| !o.trim().is_empty()) {
@@ -994,14 +1065,17 @@ impl Sage {
         let n = chunks.len();
         loaded.store.upsert_document(&doc, chunks, vectors)?;
         loaded.store.set_source_importance(&source, Some(importance));
-        let upgraded_legacy = self.commit(lock, loaded)?;
-        Ok(RememberReport { source, title, outcome: "added".into(), chunks: n, importance, upgraded_legacy })
+        let scope = corrections.then_some(CorrectionScope::Learned { new_from, backlog_limit: LEARN_BACKLOG_LIMIT });
+        let (upgraded_legacy, corrections) = self.commit_with(lock, loaded, scope)?;
+        Ok(RememberReport { source, title, outcome: "added".into(), chunks: n, importance, upgraded_legacy, corrections })
     }
 
     // ── search / ask ─────────────────────────────────────────────────────────────────────
 
     /// Hybrid retrieval over the knowledge store (BM25 only with `lexical_only`). With nothing
-    /// learned, an empty result with `Confidence::None`. Never consults the NCA grid.
+    /// learned, an empty result with `Confidence::None`. Never consults the NCA grid. With
+    /// `[memory] corrections` on, a returned passage that a newer returned passage corrects ranks
+    /// below it and carries [`crate::knowledge::Hit::superseded_by`].
     pub fn search(&self, query: &str, opts: &SearchOptions) -> Result<RetrievalResult, AppError> {
         if opts.limit == 0 {
             return Err(AppError::InvalidInput("the number of passages to return must be at least 1".into()));
@@ -1017,10 +1091,14 @@ impl Sage {
             retriever = retriever.with_reranker(r);
         }
         let ro = RetrieveOptions { top_k: opts.limit, ..RetrieveOptions::default() };
-        retriever.retrieve(query, &ro).map_err(|e| match e {
+        let mut result = retriever.retrieve(query, &ro).map_err(|e| match e {
             RetrieveError::Embed(error) => embedder_error(store.embedder_id(), error),
             other => AppError::Retrieve(other),
-        })
+        })?;
+        // Corrections: reorder inside the returned hits and mark superseded ones (the set of
+        // hits and the confidence stay the plain ones).
+        self.apply_corrections(store, &mut result);
+        Ok(result)
     }
 
     /// Retrieve, then answer: with the LLM `[llm]` selects (unless `no_llm`), else
@@ -1141,6 +1219,12 @@ impl Sage {
 
     /// Forget what [`Sage::resolve_sources`] finds for `arg`. Returns the chunks removed.
     pub fn forget(&mut self, arg: &str) -> Result<ForgetReport, AppError> {
+        let corrections = self.corrections_enabled();
+        self.forget_with(arg, corrections)
+    }
+
+    /// [`Sage::forget`], with or without the corrections update.
+    fn forget_with(&mut self, arg: &str, corrections: bool) -> Result<ForgetReport, AppError> {
         let targets: Vec<String> = self.resolve_sources(arg)?.into_iter().map(|s| s.source).collect();
         let (lock, loaded) = self.begin_write()?;
         let Some(mut loaded) = loaded else { return Err(AppError::UnknownSource(arg.to_string())) };
@@ -1155,8 +1239,9 @@ impl Sage {
             return Err(AppError::UnknownSource(arg.to_string()));
         }
         let removed = sources.iter().map(|(_, n)| n).sum();
-        let upgraded_legacy = self.commit(lock, loaded)?;
-        Ok(ForgetReport { sources, removed, upgraded_legacy })
+        let scope = corrections.then_some(CorrectionScope::Forgot);
+        let (upgraded_legacy, corrections) = self.commit_with(lock, loaded, scope)?;
+        Ok(ForgetReport { sources, removed, upgraded_legacy, corrections })
     }
 
     /// Re-embed every chunk with `embedder_id` (title and headings in front, as when learned)
@@ -1247,6 +1332,7 @@ impl Sage {
                 .filter_map(|p| fs::read_to_string(p).ok())
                 .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count())
                 .sum(),
+            corrections: self.corrections_status(),
         }
     }
 
@@ -1596,22 +1682,28 @@ pub fn display_title(title: &str, heading_path: &[String]) -> String {
 
 /// The `sage search --json` object (eval/README.md, "CLI contracts", v0.7):
 /// `{query, confidence, hits: [{rank, source, title, heading_path, text, score, relevance}],
-/// elapsed_ms}`. `rank` is 1-based; `text` is the whole chunk.
+/// elapsed_ms}`. `rank` is 1-based; `text` is the whole chunk. Since v0.8 every hit also has its
+/// `chunk_id`, and a hit a newer passage corrects has `superseded_by` ([`superseded_json`]).
 pub fn search_json(r: &RetrievalResult) -> Value {
     let hits: Vec<Value> = r
         .hits
         .iter()
         .enumerate()
         .map(|(i, h)| {
-            json!({
+            let mut v = json!({
                 "rank": i + 1,
+                "chunk_id": h.chunk_id,
                 "source": h.source,
                 "title": h.title,
                 "heading_path": h.heading_path,
                 "text": h.text,
                 "score": h.score,
                 "relevance": h.relevance,
-            })
+            });
+            if let Some(s) = superseded_json(r, i) {
+                v["superseded_by"] = s;
+            }
+            v
         })
         .collect();
     json!({ "query": r.query, "confidence": r.confidence, "hits": hits, "elapsed_ms": r.elapsed_ms })
@@ -1764,6 +1856,10 @@ pub fn snippet(text: &str, query: &str, max_chars: usize) -> String {
 mod tests;
 
 // Memory Cube research build (`--features cube`, docs/research/memory-cube-design.md §18).
+mod corrections;
+pub use crate::corrections::update::CorrectionsReport;
+pub use corrections::{cited_superseded_note, learned_date, superseded_json, superseded_note, CorrectionsStatus};
+
 #[cfg(feature = "cube")]
 mod cube;
 #[cfg(feature = "cube")]

@@ -107,7 +107,11 @@ pub struct CubeDreamArgs {
     /// Corrections detector of the dream's supersession pass (D9): a3 (default) or a5 (detector v2)
     #[arg(long, value_enum, value_name = "DETECTOR")]
     pub cube_corr: Option<CubeCorrArg>,
-    /// Run the v0.6 NCA-grid dream (brain.bin) instead
+    /// Run the product's dream instead (what `sage dream` runs in a default build: the concept
+    /// index and corrections with detector v2, no bridges)
+    #[arg(long, conflicts_with_all = ["no_bridges", "llm", "cube_corr", "grid"])]
+    pub product: bool,
+    /// Run the v0.6 NCA-grid dream (brain.bin) instead (needs --features research)
     #[arg(long)]
     pub grid: bool,
     /// With --grid: show the last dream summaries instead of running a new dream
@@ -300,7 +304,7 @@ pub fn run_dream(a: &CubeDreamArgs) {
         detector: CubeCorrArg::detector(a.cube_corr),
     };
     let sage = open_sage();
-    let v = sage.dream(&opts).unwrap_or_else(|e| fail(e));
+    let v = sage.dream_cube(&opts).unwrap_or_else(|e| fail(e));
     let lines: Vec<String> =
         v["digest"].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
     if a.json {

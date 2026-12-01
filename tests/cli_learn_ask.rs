@@ -121,7 +121,9 @@ fn assert_search_contract(v: &Value) {
     assert!(["high", "medium", "low", "none"].contains(&v["confidence"].as_str().unwrap()), "{v}");
     assert!(v["elapsed_ms"].is_u64());
     for (i, h) in v["hits"].as_array().unwrap().iter().enumerate() {
-        assert_eq!(keys(h), ["heading_path", "rank", "relevance", "score", "source", "text", "title"], "{h}");
+        let mut k = keys(h);
+        k.retain(|x| x != "superseded_by");
+        assert_eq!(k, ["chunk_id", "heading_path", "rank", "relevance", "score", "source", "text", "title"], "{h}");
         assert_eq!(h["rank"].as_u64(), Some(i as u64 + 1), "ranks are 1..n in order");
         assert!(h["heading_path"].is_array() && h["score"].is_number());
         assert!(["high", "medium", "low", "none"].contains(&h["relevance"].as_str().unwrap()));

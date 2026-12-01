@@ -9,18 +9,15 @@
 //! `cube.bin`, `cube.bin.lock` and `cube.dreams.jsonl`.
 
 use std::collections::{BTreeSet, HashSet};
-use std::fs;
-use std::io::Write;
 use std::path::Path;
 use std::time::Instant;
 
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::bridges::{self, BridgeMemory, Built, GroupRec, Key, KeyLex, Verdict};
 use super::concepts::{ConceptIndex, EXTRACTOR_VERSION};
 use super::correct::{self, Check, Detector, Record, Status};
-use super::format::{self, Binding, CubeFile, CubeFileError, Tag, CDET, CUBE_FILE, CUBE_MAGIC, DREAMS_LOG};
+use super::format::{self, Binding, CubeFile, CubeFileError, Tag, CDET, CUBE_FILE, CUBE_MAGIC};
 use super::index::{self, IndexFile};
 use super::params_hash;
 use crate::embed::Embedder;
@@ -33,25 +30,10 @@ pub const BRDG: Tag = *b"BRDG";
 pub const BKEM: Tag = *b"BKEM";
 pub const BKLX: Tag = *b"BKLX";
 pub const BGRP: Tag = *b"BGRP";
-pub const CONT: Tag = *b"CONT";
-/// The chunk ids the dream covered (for "new/removed since the last dream").
-pub const SEEN: Tag = *b"SEEN";
-
-/// Lines kept in `cube.dreams.jsonl`.
-const DREAM_LOG_LINES: usize = 100;
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct CubeHeader {
-    pub binding: Binding,
-    pub dreams: u32,
-    pub params_hash: u64,
-    pub seed: u64,
-    pub created_at: u64,
-    pub updated_at: u64,
-    pub extractor_version: u32,
-    pub n_keys: u32,
-    pub bridges_enabled: bool,
-}
+// `cube.bin`'s header, the dream's records and what it covered are the product's
+// (`crate::corrections::dream`); the research dream adds the bridge sections.
+pub use crate::corrections::dream::{CubeHeader, CONT, SEEN};
+use crate::corrections::dream::{append_log, loadavg, now_secs};
 
 #[derive(Clone, Debug)]
 pub struct DreamOptions {
@@ -173,20 +155,6 @@ pub fn load_cube(home: &Path, store: &KnowledgeStore) -> Result<Option<Cube>, Cu
         brdg_bytes,
         bytes: f.bytes,
     }))
-}
-
-fn loadavg() -> Value {
-    let s = fs::read_to_string("/proc/loadavg").unwrap_or_default();
-    let v: Vec<f64> = s.split_whitespace().take(3).filter_map(|x| x.parse().ok()).collect();
-    if v.len() == 3 {
-        json!(v)
-    } else {
-        Value::Null
-    }
-}
-
-fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Parse the exploratory arm's answer: YES/NO first, then quoted words from each passage.
@@ -469,17 +437,4 @@ pub fn dream(
     append_log(home, &digest);
     drop(lock);
     Ok(digest)
-}
-
-/// Append one line to `cube.dreams.jsonl`, keeping the last 100.
-fn append_log(home: &Path, v: &Value) {
-    let p = home.join(DREAMS_LOG);
-    let mut lines: Vec<String> = fs::read_to_string(&p).map(|t| t.lines().map(str::to_string).collect()).unwrap_or_default();
-    lines.push(v.to_string());
-    if lines.len() > DREAM_LOG_LINES {
-        lines.drain(..lines.len() - DREAM_LOG_LINES);
-    }
-    if let Ok(mut f) = fs::File::create(&p) {
-        let _ = f.write_all((lines.join("\n") + "\n").as_bytes());
-    }
 }

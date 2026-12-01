@@ -19,24 +19,12 @@ use crate::knowledge::lexical::{for_each_term, LexicalIndex, BM25_B, BM25_K1};
 use crate::knowledge::vecmath::dot;
 use crate::knowledge::KnowledgeStore;
 
-/// The IDF threshold for a group: idf(G) ≥ ln 10.
-pub const GROUP_IDF_MIN: f32 = std::f32::consts::LN_10;
-/// HUB applied to the group.
-pub const GROUP_DF_MAX: u32 = 64;
-/// A mention sentence has at least 4 lexical terms.
-pub const MIN_MENTION_TERMS: usize = 4;
-/// Near duplicates: token Jaccard > 0.7.
-pub const NEAR_DUP: f32 = 0.7;
-/// At most 32 keys per group and 20,000 per dream.
-pub const KEYS_PER_GROUP: usize = 32;
-pub const MAX_KEYS: usize = 20_000;
-/// Each half's sentence is cut to at most 48 tokens.
-pub const HALF_TOKENS: usize = 48;
-/// Keys are embedded in fixed batches of 32, in key order.
-pub const EMBED_BATCH: usize = 32;
-/// Key retrieval: the best 20 by cosine and the best 20 by BM25, fused with w = 0.7.
-pub const KEY_TOP: usize = 20;
-pub const KEY_FUSION_W: f32 = 0.7;
+// The registered bridge parameters (A3 §18.5) live with the other registered parameters, which
+// the product records in `params_hash`.
+pub use crate::corrections::params::{
+    EMBED_BATCH, GROUP_DF_MAX, GROUP_IDF_MIN, HALF_TOKENS, KEYS_PER_GROUP, KEY_FUSION_W, KEY_TOP, MAX_KEYS, MIN_MENTION_TERMS,
+    NEAR_DUP,
+};
 
 /// A sentence of a chunk: `(chunk id, byte offset, byte length)` in the chunk's text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

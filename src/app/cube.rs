@@ -160,21 +160,21 @@ impl Sage {
         opts: &LearnOptions,
         detector: Detector,
     ) -> Result<(LearnReport, IndexReport), AppError> {
-        let r = self.learn(paths, opts)?;
+        let r = self.learn_with(paths, opts, false)?;
         let i = self.cube_index_update(Some(detector))?;
         Ok((r, i))
     }
 
     /// `sage remember --cube [--cube-corr a3|a5]`.
     pub fn remember_cube(&mut self, text: &str, important: bool, detector: Detector) -> Result<(RememberReport, IndexReport), AppError> {
-        let r = self.remember(text, important)?;
+        let r = self.remember_with(text, important, None, false)?;
         let i = self.cube_index_update(Some(detector))?;
         Ok((r, i))
     }
 
     /// `sage forget --cube` (the detector recorded in `cube.index.bin`).
     pub fn forget_cube(&mut self, arg: &str) -> Result<(ForgetReport, IndexReport), AppError> {
-        let r = self.forget(arg)?;
+        let r = self.forget_with(arg, false)?;
         let i = self.cube_index_update(None)?;
         Ok((r, i))
     }
@@ -307,7 +307,7 @@ impl Sage {
 
     /// `sage dream` (A3, §18.4). Never takes the store's write lock; leaves `knowledge.bin`
     /// untouched. An empty data directory is "nothing to do", not an error.
-    pub fn dream(&self, o: &DreamOptions) -> Result<Value, AppError> {
+    pub fn dream_cube(&self, o: &DreamOptions) -> Result<Value, AppError> {
         let Some(store) = self.store()? else {
             return Ok(json!({"dream": null, "store": {"chunks": 0, "sources": 0},
                              "digest": ["Nothing learned yet: nothing to dream about."]}));

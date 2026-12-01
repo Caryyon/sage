@@ -443,7 +443,7 @@ fn search_recall_remember_sources_and_status() {
     assert_ne!(v["confidence"], "none", "{v:#}");
     assert!(hits(&v).len() <= 3 && !hits(&v).is_empty());
     let top = &hits(&v)[0];
-    assert_eq!(keys(top), ["heading_path", "rank", "relevance", "source", "text", "title"]);
+    assert_eq!(keys(top), ["chunk_id", "heading_path", "rank", "relevance", "source", "text", "title"]);
     assert_eq!(top["rank"], 1);
     assert!(top["source"].as_str().unwrap().ends_with(HERON), "{v:#}");
     assert_eq!(top["title"], "Heron Deployment Guide");

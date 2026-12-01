@@ -31,9 +31,15 @@ pub mod paths;
 pub mod query_router_intelligent;
 pub mod specialist;
 
+/// Corrections win: newer information that corrects older memories ranks above them, and
+/// `sage dream` (the concept index and the supersession records; CORR5 of the Memory Cube
+/// research track, frozen). `[memory] corrections`, on by default.
+pub mod corrections;
+
 // ── Memory Cube research track (`--features cube`) ──────────────────────────
-/// The Memory Cube (docs/research/memory-cube-design.md, amendment A3): fast concept index,
-/// corrections, bridge memories and `sage dream`. Not in the default build.
+/// The Memory Cube (docs/research/memory-cube-design.md, amendments A3–A5): bridge memories,
+/// the bridge gate, the research dream and the `--cube*` flags, on top of `crate::corrections`.
+/// Not in the default build.
 #[cfg(feature = "cube")]
 pub mod cube;
 
