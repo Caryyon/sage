@@ -57,9 +57,9 @@ enum Commands {
                       every pair of passages from different sources that share a name or identifier for a correction: \
                       a newer passage that states a different value for the same thing, with a correction cue (\"now\", \
                       \"changed to\", \"moved to\", ...).\n\n\
-                      Corrections are experimental and off by default: the dream then reports what it found as \
-                      candidates, and search doesn't use them. With [memory] corrections = true in config.toml, search \
-                      ranks each newer passage above the one it updates and marks the older one.\n\n\
+                      With corrections on (the default), search ranks each newer passage above the one it updates and \
+                      marks the older one, when the question asks about what changed. With [memory] corrections = false \
+                      in config.toml, the dream reports what it found as candidates, and search doesn't use them.\n\n\
                       Offline (no network, no LLM), deterministic and idempotent: dreaming twice with nothing new finds \
                       the same. It never changes or deletes what was learned (knowledge.bin); it writes cube.index.bin, \
                       cube.bin and cube.dreams.jsonl in the data directory."
@@ -3643,22 +3643,22 @@ fn corrections_status_line(st: &sage::app::Status) -> String {
     use sage::app::StoreState;
     let c = &st.corrections;
     if !c.enabled {
-        return format!("off (experimental) — enable with [memory] corrections = true in {}", st.home.join("config.toml").display());
+        return format!("off — enable with [memory] corrections = true in {}", st.home.join("config.toml").display());
     }
     let learned = matches!(st.store, StoreState::Ready { .. } | StoreState::Legacy { .. });
     if !learned {
-        return "on (experimental: newer information that corrects older memories ranks above them)".to_string();
+        return "on (newer information that corrects older memories ranks above them)".to_string();
     }
     if let Some(p) = &c.problem {
-        return format!("on (experimental), not applied: {p}");
+        return format!("on, not applied: {p}");
     }
     if !c.active {
-        return "on (experimental), not active yet: this store has no concept index; the next `sage learn` or `sage dream` \
+        return "on, not active yet: this store has no concept index; the next `sage learn` or `sage dream` \
                 builds it"
             .to_string();
     }
     let mut s = format!(
-        "on (experimental) — {} supersession{} recorded (newer passages ranked above the ones they update)",
+        "on — {} supersession{} recorded (newer passages ranked above the ones they update)",
         c.supersessions,
         plural(c.supersessions)
     );

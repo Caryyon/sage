@@ -2,6 +2,28 @@
 
 ## [0.8.0-dev] - unreleased
 
+Corrections are **on by default**, with detector v4 (CORR8, amendment A8 of the Memory Cube
+research track, `docs/research/memory-cube-design.md` §22).
+
+- **What changed.** Detector v4 is a stricter detector than v0.8's first, opt-in one (CORR5,
+  detector v2).
+  - A supersession now needs the two sentences to agree on their qualifiers: environment, days,
+    conditions, seasons, audiences, journey legs, and named things of one kind.
+  - A correction acts on a search only when the question asks about the changed statement.
+  - Writes are ordered by a write sequence.
+  - Candidates come from the stored embeddings, so a bulk import costs a few seconds of
+    corrections work instead of doubling its time.
+- **The test.** It passed a pre-registered dev bar (`eval/research2/results/corrections-v4-dev.md`)
+  and, once, the sealed split of the research evaluation v2
+  (`eval/research2/results/corrections-v4-sealed.md`): corrections won rose from 2 to 6 of 16 (4
+  gained, 0 lost), with 0 of 16 traps wrongly superseded and no question of any kind lost.
+- **How to turn it off.** `[memory] corrections = false`. The research configurations pin their
+  arms: `eval/research/corrections-on.toml` now names `corrections_detector = "v2"` (CORR5).
+- **Status and digests.** The status line and the dream's digest no longer call corrections
+  experimental.
+
+The entries below describe v0.8's first, opt-in corrections (detector v2), as they shipped.
+
 Corrections, experimental and opt-in: with `[memory] corrections = true`, when SAGE learns
 something that corrects what it learned earlier, search ranks the newer passage above the older
 one and marks the older one as updated, without hiding or deleting it. This is the Memory Cube

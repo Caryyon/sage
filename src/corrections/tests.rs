@@ -509,7 +509,7 @@ fn the_dream_is_deterministic_idempotent_and_never_deletes() {
     assert!(!off_lines.iter().any(|l| l.contains("search ranks")), "candidates don't affect search: {off_lines:#?}");
     let last = off_lines.last().unwrap();
     assert!(
-        last.starts_with("Corrections are off (experimental): ")
+        last.starts_with("Corrections are off: ")
             && last.contains("don't affect search until you set [memory] corrections = true in ")
             && last.ends_with(&format!("{}.", config.display())),
         "{last}"

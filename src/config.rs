@@ -14,7 +14,7 @@ pub struct SageConfig {
     pub llm: LlmConfig,
     /// `[mcp]`: what `sage mcp` lets AI clients do beyond reading memory.
     pub mcp: McpConfig,
-    /// `[memory]`: how SAGE keeps what it learned (corrections: experimental, off by default).
+    /// `[memory]`: how SAGE keeps what it learned (corrections: on by default, detector v4).
     pub memory: MemoryConfig,
 }
 
@@ -354,28 +354,27 @@ pub struct McpConfig {
 ///
 /// ```toml
 /// [memory]
-/// corrections = true   # experimental: newer information that corrects older memories ranks above them
+/// corrections = false   # the default is true: newer information that corrects older memories ranks above them
 /// ```
 ///
-/// `corrections` (default `false`; experimental, opt-in): when something learned corrects an
-/// older memory ("the console moved to port 7643"), search ranks the newer passage directly above
-/// the older one and marks the older one as updated, without hiding or deleting it. `learn`,
-/// `remember` and `forget` then keep the concept index and the supersession records up to date
-/// (`cube.index.bin`). With `false` (the default), `learn`, `remember` and `forget` do none of
-/// that work, search is v0.7's plain retrieval, and the files are left as they are; `sage dream`
-/// still runs the store-wide check and reports what it finds as candidates, which search uses
-/// only once this is `true`. It is opt-in because a wrong supersession is easy to trigger (a
-/// newer passage about another value of the same kind, at a cosine just over the threshold,
-/// moves above a passage that is still right and marks it) and because it about doubles the
-/// time of a bulk import. See the README, "Corrections (experimental, opt-in)".
+/// `corrections` (default `true` since amendment A8 passed its sealed test,
+/// `eval/research2/results/corrections-v4-sealed.md`): when something learned corrects an older
+/// memory ("the console moved to port 7643"), search ranks the newer passage directly above the
+/// older one and marks the older one as updated, without hiding or deleting it, when the question
+/// asks about the statement that changed. `learn`, `remember` and `forget` keep the concept index
+/// and the supersession records up to date (`cube.index.bin`). With `false`, `learn`, `remember`
+/// and `forget` do none of that work, search is v0.7's plain retrieval, and the files are left as
+/// they are; `sage dream` still runs the store-wide check and reports what it finds as candidates,
+/// which search uses only once this is `true`. See the README, "Corrections".
 ///
 /// Two research selectors (amendments A6 and A8, `docs/research/memory-cube-design.md` §21–§22;
-/// not in `config.example.toml`, they are for the evaluation until its sealed stage decides):
+/// not in `config.example.toml`: the default, detector v4 with the query-aware application, is
+/// what passed; the others are kept for the evaluation's reference arms):
 ///
 /// ```toml
 /// [memory]
 /// corrections = true
-/// corrections_detector = "v4"            # "v2" (the default: CORR5, as v0.8 ships), "v3" (CORR6) or "v4" (CORR8)
+/// corrections_detector = "v2"            # "v4" (the default: CORR8), "v3" (CORR6) or "v2" (CORR5, v0.8's opt-in detector)
 /// corrections_application = "static"     # detectors v3 and v4 only: "query-aware" (the default) or "static"
 /// ```
 ///
@@ -385,7 +384,7 @@ pub struct McpConfig {
 /// detector v4's pair tests (§22). `corrections_application = "static"` applies every record
 /// instead (the diagnostic arm CORR6s). With detector v2 the application is v0.8's (every
 /// record), and `corrections_application = "query-aware"` is reported as a warning and ignored.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MemoryConfig {
     pub corrections: bool,
@@ -393,16 +392,24 @@ pub struct MemoryConfig {
     pub corrections_application: Option<CorrectionsApplication>,
 }
 
+impl Default for MemoryConfig {
+    /// Corrections on, with detector v4 and the query-aware application (amendment A8, §22.7
+    /// rule 5).
+    fn default() -> Self {
+        MemoryConfig { corrections: true, corrections_detector: CorrectionsDetector::default(), corrections_application: None }
+    }
+}
+
 /// `[memory] corrections_detector`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CorrectionsDetector {
-    /// CORR5 (amendment A5's detector v2), as v0.8 ships it.
-    #[default]
+    /// CORR5 (amendment A5's detector v2), v0.8's opt-in detector.
     V2,
     /// CORR6 (amendment A6's detector v3).
     V3,
-    /// CORR8 (amendment A8's detector v4).
+    /// CORR8 (amendment A8's detector v4), the default.
+    #[default]
     V4,
 }
 
@@ -433,19 +440,24 @@ mod memory_config_tests {
     use super::*;
 
     #[test]
-    fn corrections_default_off_and_can_be_turned_on() {
-        assert!(!SageConfig::default().memory.corrections, "experimental: opt-in");
+    fn corrections_default_on_and_can_be_turned_off() {
+        assert!(SageConfig::default().memory.corrections, "on by default (A8)");
         let cfg: SageConfig = toml::from_str("[llm]\nprovider = \"none\"\n").unwrap();
-        assert!(!cfg.memory.corrections, "a file without [memory] keeps corrections off");
+        assert!(cfg.memory.corrections, "a file without [memory] keeps corrections on");
+        assert_eq!(cfg.memory.corrections_detector, CorrectionsDetector::V4);
         let cfg: SageConfig = toml::from_str("[memory]\n").unwrap();
-        assert!(!cfg.memory.corrections, "an empty [memory] keeps corrections off");
+        assert!(cfg.memory.corrections, "an empty [memory] keeps corrections on");
         let cfg: SageConfig = toml::from_str("[memory]\ncorrections = true\n").unwrap();
         assert!(cfg.memory.corrections);
         let cfg: SageConfig = toml::from_str("[memory]\ncorrections = false\n").unwrap();
         assert!(!cfg.memory.corrections);
         assert!(toml::from_str::<SageConfig>("[memory]\ncorrections = \"yes\"\n").is_err());
-        // A6's research selectors: detector v2 (CORR5) unless v3 is named.
-        assert_eq!(SageConfig::default().memory.corrections_detector, CorrectionsDetector::V2);
+        // The research selectors: detector v4 (CORR8) unless another is named.
+        assert_eq!(SageConfig::default().memory.corrections_detector, CorrectionsDetector::V4);
+        let (cfg, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research/corrections-on.toml")));
+        assert!(warnings.is_empty() && cfg.memory.corrections && cfg.memory.corrections_detector == CorrectionsDetector::V2, "CORR5's file");
+        let (cfg, _) = parse_config_text("config.toml", Some(include_str!("../eval/research/corrections-off.toml")));
+        assert!(!cfg.memory.corrections, "A0's file");
         let cfg: SageConfig = toml::from_str("[memory]\ncorrections = true\ncorrections_detector = \"v3\"\n").unwrap();
         assert_eq!((cfg.memory.corrections_detector, cfg.memory.corrections_application), (CorrectionsDetector::V3, None));
         let cfg: SageConfig =
@@ -454,8 +466,11 @@ mod memory_config_tests {
         let cfg: SageConfig = toml::from_str("[memory]\ncorrections = true\ncorrections_detector = \"v4\"\n").unwrap();
         assert_eq!((cfg.memory.corrections_detector, cfg.memory.corrections_application), (CorrectionsDetector::V4, None));
         assert!(toml::from_str::<SageConfig>("[memory]\ncorrections_detector = \"v5\"\n").is_err());
-        let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorrections_application = \"query-aware\"\n"));
+        let (_, warnings) =
+            parse_config_text("config.toml", Some("[memory]\ncorrections_detector = \"v2\"\ncorrections_application = \"query-aware\"\n"));
         assert!(warnings.iter().any(|w| w.contains("needs corrections_detector")), "{warnings:?}");
+        let (_, warnings) = parse_config_text("config.toml", Some("[memory]\ncorrections_application = \"query-aware\"\n"));
+        assert!(warnings.is_empty(), "query-aware is detector v4's default: {warnings:?}");
         let (_, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research2/corrections-v3.toml")));
         assert!(warnings.is_empty(), "{warnings:?}");
         let (cfg, warnings) = parse_config_text("config.toml", Some(include_str!("../eval/research2/corrections-v4.toml")));

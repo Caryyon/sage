@@ -1,4 +1,4 @@
-//! Corrections in the application layer (`[memory] corrections`: experimental, default off; see
+//! Corrections in the application layer (`[memory] corrections`: on by default, detector v4; see
 //! `crate::corrections`).
 //!
 //! With corrections on:
@@ -72,13 +72,13 @@ pub struct CorrectionsStatus {
 }
 
 impl Sage {
-    /// `[memory] corrections` (default off: the feature is experimental, opt-in).
+    /// `[memory] corrections` (default on, since amendment A8 passed its sealed test).
     pub fn corrections_enabled(&self) -> bool {
         self.config.memory.corrections
     }
 
-    /// `[memory] corrections_detector`: detector v2 (CORR5, the default), v3 (CORR6) or v4
-    /// (CORR8).
+    /// `[memory] corrections_detector`: detector v4 (CORR8, the default), v3 (CORR6) or v2
+    /// (CORR5, v0.8's opt-in detector).
     pub fn corrections_detector(&self) -> Detector {
         match self.config.memory.corrections_detector {
             CorrectionsDetector::V2 => Detector::V2,

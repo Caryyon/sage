@@ -721,7 +721,7 @@ impl Sage {
     /// Learn files and directories: discover → read → skip unchanged → chunk → embed → upsert,
     /// then save once. See [`LearnOptions`] and [`LearnReport`].
     ///
-    /// With `[memory] corrections` on (experimental; off by default), the same write then checks
+    /// With `[memory] corrections` on (the default), the same write then checks
     /// what was learned for corrections of older memories and updates `cube.index.bin`
     /// ([`LearnReport::corrections`]). Off, it does no corrections work at all.
     pub fn learn(&mut self, paths: &[PathBuf], opts: &LearnOptions) -> Result<LearnReport, AppError> {

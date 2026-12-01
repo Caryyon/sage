@@ -126,3 +126,52 @@ The limits, plainly:
 application). That is the product commit after this note. The eval configurations keep their
 meaning, and the frozen check on the dev splits must still reproduce A0 and CORR5. sealed2 is spent
 for corrections, and nothing is retuned.
+
+## After the pass: the default-on product commit (§22.7 rule 5)
+
+The commit that follows this note makes corrections on by default with CORR8.
+
+**The code.**
+
+- `[memory] corrections` defaults to `true`, and `corrections_detector` to `"v4"` (the query-aware
+  application is v4's default). `corrections = false` turns them off.
+- `eval/research/corrections-on.toml` now names `corrections_detector = "v2"`, so the CORR5 arm
+  keeps its meaning. `corrections-off.toml` is unchanged apart from its comment.
+- The status line and the dream digest no longer say "experimental".
+- The README's Corrections section, `config.example.toml`, the CHANGELOG, `docs/mcp.md`,
+  `docs/GETTING_STARTED.md`, `eval/README.md` and `eval/research2/README.md` say corrections are
+  on by default.
+- The v0.8 tests that test detector v2 name it explicitly. A new CLI test checks the default
+  (detector 4, query-aware, `params_hash` `c66b924fc88f790d`).
+- The hermetic suite passes: **854 passed, 0 failed**, 18 ignored. It ran in a loopback-only
+  namespace and wrote nothing under the temporary HOME.
+
+**The frozen check on the dev splits,** from that commit's release binary (sha256
+`95bc43a805f5d58f1320b07a211628a473ec57648b6fd88cc765594f9da57460`; the docs don't enter the
+binary). Every hit field was compared (`results/corrections-v4/default-check/`):
+
+| run | reference | lists that differ |
+|---|---|---|
+| DEV2 A0 (`corrections-off.toml`) | `baseline-v0.8/dev-A0.json` | 0 of 198 |
+| DEV2 CORR5 (`corrections-on.toml`) | `baseline-v0.8/dev-CORR5.json` | 0 of 198 |
+| DEV2 **default** (no config) | A8's `dev2-CORR8-r1.json` | 0 of 198 |
+| research dev A0 | `frozen/cube-A5-rd-A0-pin.json` | 0 of 182 |
+| research dev CORR5 | `frozen/cube-A5-rd-CORR5-pin.json` | 0 of 182 |
+| research dev **default** | A8's `rd-CORR8.json` | 0 of 182 |
+| v0.7 dev A0 | `frozen/cube-A5-v7-A0.json` | 0 of 77 |
+| v0.7 dev CORR5 | `frozen/cube-A5-v7-CORR5.json` | 0 of 77 |
+| v0.7 dev **default** | A8's `v7-CORR8.json` | 0 of 77 |
+
+So A0 and CORR5 reproduce their frozen lists, and the default is exactly CORR8.
+
+**A finding about note dates.** These runs came after 14:00 CST, when `TZ='XXX+20'` no longer
+gives the frozen references' local date, 2026-11-30.
+
+- The first research-dev attempt used `TZ='XXX+24'`, the dev note's fallback. glibc accepts it,
+  but SAGE's time library (chrono) panics on it ("No such local time"). So every `sage remember`
+  of the timeline failed, and 78–123 of 182 lists differed.
+- The research-dev runs were repeated with `TZ='XXX+23'` (local date 2026-11-30 until 17:00 CST),
+  which chrono accepts, and reproduce exactly. The first attempt's log is kept with the others.
+- The v0.7 dev split has no `remember` steps, and its runs reproduced under `XXX+24`.
+- The A8 dev runs used `XXX+20` before 14:00 CST; the fallback was never used there.
+

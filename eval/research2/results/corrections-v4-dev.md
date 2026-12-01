@@ -86,7 +86,8 @@ p < 0.05:
 - **Note dates** (§22.5).
   - Research dev and v0.7 dev ran with `TZ='XXX+20'`, which gives the local date 2026-11-30, the
     date of their frozen references. Every run started before 14:00 CST, when that zone's date turns
-    over; the driver would have switched to `XXX+24` otherwise.
+    over. The driver's fallback, `XXX+24`, was never used here. It would not have worked: chrono
+    rejects it (see the sealed note's last section).
   - DEV2 ran with the real date, 2026-12-01, the date of the v0.8 baselines.
   - Every log records its `TZ` and local date.
 

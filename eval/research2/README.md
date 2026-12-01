@@ -2,9 +2,10 @@
 
 `eval/research/` asked whether the Memory Cube earns its place; its correction category had 10
 questions per split, all of them true corrections, almost all announced with a cue word. v0.8
-ships the frozen CORR5 corrections as an experimental, opt-in feature, and the README's
-"Known failure modes" say why it is opt-in: wrong supersessions are easy to trigger, a mark
-demotes a whole passage, and real changes without a cue are missed. This evaluation measures
+first shipped the frozen CORR5 corrections as an experimental, opt-in feature, because wrong
+supersessions were easy to trigger, a mark demoted a whole passage, and real changes without a
+cue were missed. (Since amendment A8, detector v4 is on by default: it passed this evaluation's
+dev bar and, once, its sealed split; see `results/corrections-v4-sealed.md`.) This evaluation measures
 exactly those three things, from the user's side and independently of any implementation
 (written without reading `src/` or the research design docs), plus association across
 documents, topic summaries, one-shot recall and abstention:

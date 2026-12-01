@@ -19,9 +19,9 @@
 //! `cube.bin.lock` and `cube.dreams.jsonl`.
 //!
 //! A dream does the same work, and writes the same files, whether `[memory] corrections` is on
-//! or off ([`Applies`]); only its report differs. With corrections off (the default: the feature
-//! is experimental), what it finds are *candidates*: search doesn't use them until corrections
-//! are turned on.
+//! or off ([`Applies`]); only its report differs. With corrections off (`[memory] corrections =
+//! false`; on is the default), what it finds are *candidates*: search doesn't use them until
+//! corrections are turned on.
 
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
@@ -174,7 +174,7 @@ impl From<CubeFileError> for DreamError {
 pub enum Applies<'a> {
     /// Corrections on: search ranks each newer passage above the one it updates.
     Yes,
-    /// Corrections off (the default; experimental): the findings are candidates, reported but not
+    /// Corrections off (`[memory] corrections = false`): the findings are candidates, reported but not
     /// used by search. `config` is the file whose `[memory] corrections = true` turns them on.
     No { config: &'a Path },
 }
@@ -566,7 +566,7 @@ fn digest_lines(
     }
     if let Some(config) = off {
         lines.push(format!(
-            "Corrections are off (experimental): {} search until you set [memory] corrections = true in {}.",
+            "Corrections are off: {} search until you set [memory] corrections = true in {}.",
             match confirmed {
                 0 => "what a dream notices doesn't affect",
                 1 => "this candidate doesn't affect",
