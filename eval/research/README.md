@@ -236,14 +236,17 @@ ask) merged with `--variant-map FILE.json`, whose entries may set flags for `lea
 `remember`, `search`, `ask` and `dream`. `--learn-arg`, `--search-arg`, `--ask-arg` and
 `--dream-arg` add flags without a map.
 
-**Since v0.8 corrections are a product feature, on by default** (`[memory] corrections`, the
-frozen CORR5). A plain run of a v0.8 binary is therefore CORR5, not A0. Research arms that need
-v0.7's plain path (A0, and every `--cube` arm, whose plain learn would otherwise also maintain
-the product's `cube.index.bin`) run with `--config eval/research/corrections-off.toml`. The
+**Since v0.8 corrections are a product feature: experimental, off by default**
+(`[memory] corrections`, the frozen CORR5). A plain run of a v0.8 binary is therefore A0 (v0.7's
+plain path); the product's CORR5 arm runs with `--config eval/research/corrections-on.toml`.
+Research arms that need v0.7's plain path (A0, and every `--cube` arm, whose plain learn would
+otherwise also maintain the product's `cube.index.bin`) pin it with
+`--config eval/research/corrections-off.toml`, so they don't depend on the default. The
 frozen-behaviour check of the product compares its lists with the frozen ones:
 
 ```bash
-python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin $SAGE --out on.json
+python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin $SAGE \
+    --config eval/research/corrections-on.toml --out on.json
 python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin $SAGE \
     --config eval/research/corrections-off.toml --out off.json
 python3 eval/research/frozen_corrections_check.py --ref eval/research/results/cube-A5-rd-CORR5-pin.json --new on.json

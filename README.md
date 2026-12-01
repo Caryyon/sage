@@ -6,7 +6,8 @@
 those files and cites them, and when they don't contain the answer it says so instead of
 guessing. It runs on your machine and needs no LLM, no account and no API key.
 
-> **Status:** v0.8 is in development (`0.8.0-dev`): v0.7 plus [corrections](#corrections).
+> **Status:** v0.8 is in development (`0.8.0-dev`): v0.7 plus
+> [corrections](#corrections-experimental-opt-in), experimental and off by default.
 > The latest published release is v0.6, which worked differently; see
 > [Upgrading from v0.6](#upgrading-from-v06).
 
@@ -22,9 +23,11 @@ guessing. It runs on your machine and needs no LLM, no account and no API key.
   retrieved passages only. Either way you see numbered sources.
 - **It says when it doesn't know.** If nothing it has learned is relevant, you get
   "I haven't learned anything about that yet.", and no LLM is asked to make something up.
-- **It notices corrections.** When something you teach it later says a value changed ("the
-  console is now on port 7643"), search puts the newer passage first and marks the older one
-  as updated. Nothing is deleted or hidden. See [Corrections](#corrections).
+- **It can notice corrections (experimental, opt-in).** With `[memory] corrections = true`,
+  when something you teach it later says a value changed ("the console is now on port 7643"),
+  search puts the newer passage first and marks the older one as updated. Nothing is deleted or
+  hidden. It is off by default because it still makes mistakes that are easy to run into. See
+  [Corrections](#corrections-experimental-opt-in).
 - **It works with whatever AI you have, or none.** No LLM at all; your own LLM (Ollama, LM
   Studio, llama.cpp, vLLM, a hosted API); or as the memory of another AI tool through
   `sage mcp`.
@@ -88,7 +91,7 @@ download once); to build that yourself, see [Builds](#builds).
 | `sage forget <source>` | Forget a file, a folder, a title or a note. |
 | `sage reindex [--embedder ID]` | Re-embed everything with another embedder, for example to move a v0.6 store to the default one. |
 | `sage status` | Data directory, knowledge store, embedder, reranker, answer engine and corrections. Never downloads anything. `--json`. |
-| `sage dream` | Offline consolidation: checks everything learned for corrections and reports what it found. Never changes what was learned. `--json`. See [`sage dream`](#sage-dream). |
+| `sage dream` | Offline consolidation: checks everything learned for corrections and reports what it found (as candidates while corrections are off, the default). Never changes what was learned. `--json`. See [`sage dream`](#sage-dream). |
 | `sage chat` | Chat in the terminal (also plain `sage`): every question is answered like `ask`, with citations or "I don't know". See [docs/chat.md](docs/chat.md). |
 | `sage mcp` | Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) over stdio. See [docs/mcp.md](docs/mcp.md). |
 | `sage specialist list\|hire\|ask\|info\|fire` | Ready-made knowledge packs of curated facts about one field (accounting, software-engineer, ...), built on your machine and answered like `ask`. See [docs/specialists.md](docs/specialists.md). |
@@ -142,11 +145,28 @@ requires a model of its own.
    only with `[mcp] allow_forget = true`) and does the reasoning itself. SAGE runs no LLM
    there. See [docs/mcp.md](docs/mcp.md).
 
-## Corrections
+## Corrections (experimental, opt-in)
 
-Information changes: a meeting moves, a port is reassigned, a price is revised. When you teach
-SAGE something that corrects what it learned earlier, it keeps both and tells you which is
-newer.
+Information changes: a meeting moves, a port is reassigned, a price is revised. With corrections
+on, when you teach SAGE something that corrects what it learned earlier, it keeps both and tells
+you which is newer. **Corrections are experimental and off by default in v0.8.** They helped on
+the evaluation (below), but a wrong correction is easy to run into in ordinary use (see
+[known failure modes](#known-failure-modes)), and they about double the time of a bulk import.
+To try them, add this to `config.toml` in the data directory (`sage config --path` prints
+where):
+
+```toml
+[memory]
+corrections = true    # experimental; the default is false
+```
+
+`sage status` shows which it is:
+
+```console
+  Corrections:      off (experimental) — enable with [memory] corrections = true in /home/you/.sage/config.toml
+```
+
+With corrections on:
 
 ```console
 $ sage learn docs/obsidian-gateway-spec.md
@@ -163,24 +183,24 @@ $ sage search "Which port is the Obsidian admin console on?" -n 2
     ↳ newer information in [1] obsidian-console-port, learned 2026-11-30, updates this: “From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances…”
 ```
 
-(Without corrections the older passage came first: the plain search ranks it higher, 0.8731
+(Without corrections the older passage comes first: the plain search ranks it higher, 0.8731
 against 0.8299. Scores stay the plain ones; only the order changes.)
 
-**What it does.** Each time you `learn` or `remember` something, SAGE checks the new passages
-against everything it learned earlier, offline and without an LLM. It records a *supersession*
-when a newer sentence and an older one state different values of the same kind (a port, a
-date, a time, a price, a duration, a weekday, a number, a name, …) about the same thing (they
-share a subject term and mean nearly the same, cosine ≥ 0.75), and the newer sentence carries a
-correction cue ("now", "changed to", "no longer", "moved to", "revised", "rescheduled",
-"instead of", …). Then, whenever both passages are among a search's results, the newer one is
-ranked directly above the older one, and the older one is marked:
+**What it does.** With corrections on, each time you `learn` or `remember` something, SAGE
+checks the new passages against everything it learned earlier, offline and without an LLM. It
+records a *supersession* when a newer sentence and an older one state different values of the
+same kind (a port, a date, a time, a price, a duration, a weekday, a number, a name, …) about
+the same thing (they share a subject term and mean nearly the same, cosine ≥ 0.75), and the
+newer sentence carries a correction cue ("now", "changed to", "no longer", "moved to",
+"revised", "rescheduled", "instead of", …). Then, whenever both passages are among a search's
+results, the newer one is ranked directly above the older one, and the older one is marked:
 
 - `sage search` and `sage ask` print "↳ newer information in [n] … updates this: “…”" under
   the older passage, quoting the newer sentence, when the newer passage is among the results
   too (and "↑ newer: updates [n]" on the newer one);
 - `--json` hits carry `superseded_by` (`chunk_id`, `source`, `title`, `learned_at`, the newer
   hit's `rank` when it is returned, the newer sentence `statement` and the older sentence
-  `updates`), and every hit now has its `chunk_id`;
+  `updates`); every hit has its `chunk_id`, with corrections on or off;
 - when an LLM writes the answer, the prompt says which numbered source is newer and that it
   updates the older one ("Source [1] (learned 2026-11-30) is newer than source [2] and updates
   it; where they disagree, use [1].");
@@ -191,57 +211,121 @@ ranked directly above the older one, and the older one is marked:
 into the results, and never changes which passages a search returns or how confident it is:
 only the order inside the results changes, and only when both passages are returned. It only
 compares values of the kinds above: a change from something that isn't a value ("in the
-canteen" → "in the back room of the Railway Arms") isn't recognised. A correction needs a cue: two passages that just
-disagree (a guest and a workshop wifi password) are never treated as one replacing the other.
+canteen" → "in the back room of the Railway Arms") isn't recognised. A correction needs a cue:
+two passages that just disagree (a guest and a workshop wifi password) are never treated as one
+replacing the other.
 
-**Evidence, and its limits.** This is the "corrections win" mechanism of the Memory Cube
-research track (CORR5, detector v2), frozen and moved into the product unchanged. On the
-research development split, the newer fact ranked above the stale one in the top 5 for 9 of 10
-correction questions (5 of 10 without it). It was then run once, with its parameters frozen
-beforehand, on a sealed test split nothing had been tuned on: 9 of 10 instead of 6 of 10 (3
-gained, 0 lost), and not one question of any other kind lost on either sealed split
+**With corrections off (the default)** `learn`, `remember` and `forget` do no corrections work
+at all (no concept index, no check, nothing written: learning takes v0.7's time), and search is
+v0.7's plain retrieval: the same passages in the same order, no notes, no `superseded_by`.
+`sage dream` still checks everything and reports what it finds as *candidates*, so you can see
+what corrections would do on your own files before turning them on; search doesn't change:
+
+```console
+$ sage dream
+Dream 1: 0.4 s over 7 passages from 5 sources (7 new since the last dream).
+Concept index: rebuilt (missing; 5 concepts); checked 7 passages for corrections now.
+SAGE noticed 3 places where newer information may update older information:
+  - Note from 2026-11-30 (learned 2026-11-30) may update Skerra Island ferry: operations guide: “Harbourline notice: because of the new tide tables, the Skerra Island ferry now leaves Harbourline…” (earlier: “The Skerra Island ferry leaves Harbourline quay at 07:45 on weekdays.”)
+  - Skerra ferry: vehicle booking change (learned 2026-11-30) may update Skerra Island ferry: operations guide: “Vehicle bookings must now be made at least 48 hours in advance by phone.” (earlier: “Vehicle bookings must be made at least 24 hours in advance by phone.”)
+  - Skerra ferry: vehicle booking change (learned 2026-11-30) may update Skerra Island ferry: operations guide: “Vehicle bookings must now be made at least 48 hours in advance by phone.” (earlier: “The crossing takes 40 minutes in calm weather, and the return sailing leaves th…”)
+Corrections are off (experimental): these candidates don't affect search until you set [memory] corrections = true in /home/you/.sage/config.toml.
+```
+
+(The third candidate is wrong; see the ferry example below.)
+
+**Evidence.** This is the "corrections win" mechanism of the Memory Cube research track (CORR5,
+detector v2), frozen and moved into the product unchanged. On the research development split,
+the newer fact ranked above the stale one in the top 5 for 9 of 10 correction questions (5 of 10
+without it). It was then run once, with its parameters frozen beforehand, on a sealed test
+split nothing had been tuned on: 9 of 10 instead of 6 of 10 (3 gained, 0 lost), and not one
+question of any other kind lost on either sealed split (the research test split and v0.7's)
 ([eval/research/results/cube-A5-sealed.md](eval/research/results/cube-A5-sealed.md)). That is
-a pre-registered decision rule, not a statistical proof: 3–0 has a McNemar p of 0.25. The
-caveats, measured there:
+a pre-registered decision rule passed on ten correction questions, not a statistical proof: 3–0
+has a McNemar p of 0.25. And those test splits were written to contain corrections; ordinary
+notes produce false ones more easily, as below.
 
-- A supersession marks a whole passage although only one statement in it changed. On the
-  sealed split, 4 of 11 supersessions were wrong (cosine 0.756–0.789, just over the 0.75
-  threshold): they marked still-true passages of the same old document, in 15 of 91
-  questions' results. None of them changed an outcome; the note quotes the newer sentence so
-  you can judge. Learning 20 novels as distractors added one more, between two of them (the
-  "now" of "Up to now I never quite knew…" in *Dracula* taken as a cue against a line of *The
-  Picture of Dorian Gray*); it shows only when both passages are returned.
-- Because the newer passage moves above the older one, a question about a fact that did *not*
-  change, in a passage that also holds one that did, can lose its top spot (one direct
-  question on the sealed split, d03 on dev).
-- Learning does more work: SAGE checks each new passage against the older ones. On research
-  dev that is about 1.3× v0.7's learning time; a bulk import of 20 long books takes 2×. See
-  [performance](#corrections-performance) below.
+#### Known failure modes
+
+These are why corrections are opt-in:
+
+- **Wrong supersessions, easy to trigger.** The check accepts two values of the same kind about
+  different things when the sentences share a subject term, mean nearly the same (cosine ≥ 0.75)
+  and the newer one has a cue. Seven passages about a ferry (an operations guide with a timetable, tickets and vehicles; a lighthouse page;
+  and three later notices: a fare revision, a vehicle-booking change and a new departure time):
+  the booking change ("Vehicle bookings must now be made at least 48 hours in advance") is
+  recorded as updating the crossing time ("The crossing takes 40 minutes in calm weather"), at
+  cosine 0.754: two durations, a shared subject term, the cue "now". Asked "How long does the
+  crossing take?", plain search ranks the timetable passage, the right answer, first; with
+  corrections it is ranked third, under a note that names the booking change as newer
+  information that updates it:
+
+  ```console
+  $ sage search "How long does the crossing take?" -n 5      # corrections on
+   1. Skerra ferry: vehicle booking change    [relevance: none, score 0.1082]
+      later/vehicle-booking-change.md
+      Vehicle bookings must now be made at least 48 hours in advance by phone.
+      ↑ newer: updates [3], [4] and is ranked above them
+
+   2. Note from 2026-11-30    [relevance: low, score 0.1699]
+      note:cfa1ee6b0bd0
+      Harbourline notice: because of the new tide tables, the Skerra Island ferry now leaves Harbourline quay at 08:15 on weekdays.
+
+   3. Skerra Island ferry: operations guide › Timetable    [relevance: low, score 0.2561]
+      docs/skerra-ferry.md
+      The Skerra Island ferry leaves Harbourline quay at 07:45 on weekdays. The crossing takes 40 minutes in calm weather, and the return sailing leaves the island at 17:10.
+      ↳ newer information in [1] Skerra ferry: vehicle booking change, learned 2026-11-30, updates this: “Vehicle bookings must now be made at least 48 hours in advance by phone.”
+   …
+  ```
+
+  On the sealed split, 4 of 11 supersessions were wrong (cosine 0.756–0.789, just over the
+  0.75 threshold): they marked still-true passages of the same old document, in
+  15 of 91 questions' results, without changing an outcome there. Learning 20 novels as
+  distractors added one more (the "now" of "Up to now I never quite knew…" in *Dracula* taken as
+  a cue against a line of *The Picture of Dorian Gray*).
+- **A supersession marks a whole passage** although only one statement in it changed. In the
+  ferry example the departure-time notice is a right supersession of the timetable passage (07:45
+  became 08:15), and it too moves above the crossing time, which didn't change. A question about
+  a fact that did *not* change, in a passage that also holds one that did, can lose its top spot
+  (one direct question on the sealed split, d03 on dev).
+- **Misses.** Some real changes are not recorded, so search doesn't change for them. In the
+  ferry example, the fare revision ("a return ticket now costs £16 for adults and £7 for
+  children under 12" against "£14 for adults and £7 for children under 12") is not: the check
+  wants the changed kind of value to have nothing in common between the two sentences, and both
+  name £7 (with £8 for children it is recorded). Nor is a note added to it that the lighthouse
+  tours "run on Sundays instead of Saturdays" (against "Guided tours … run on Saturdays from
+  April to October"), in any of five wordings tried, including the old sentence with only the
+  day changed and "now" added.
+- **Learning costs more.** SAGE checks each new passage against the older ones: on research dev
+  that is about 1.3× v0.7's learning time, and a bulk import of 20 long books takes 2× (see
+  [performance](#corrections-performance)).
 - A newer passage only counts as newer if it was learned in a later second (learning times have
   a resolution of one second), so a correction learned within the same second as what it
   corrects isn't found. Possible conflicts without a cue are recorded but never used.
 
-**Settings and files.** On by default; turn it off with
+A stricter detector, aimed at the wrong supersessions above, is research in progress.
 
-```toml
-[memory]
-corrections = false    # search is then v0.7's plain retrieval, and nothing below is written
-```
-
-The check's results live next to the store: `cube.index.bin` (the concept index and the
-supersessions found while learning) and `cube.bin` (those `sage dream` found). Both are derived
-from `knowledge.bin`: deleting them loses nothing that `sage dream` can't rebuild. `sage status`
-says whether corrections are active and how many supersessions are recorded. A store learned
-before v0.8 gets its index on the next `learn` (stores of up to 2,000 passages are checked
-whole then) or on `sage dream` (any size). Search, ask, chat and MCP never build it.
+**Settings and files.** `[memory] corrections = true` turns corrections on, `false` (the
+default) off. Each command reads it when it starts (restart a running `sage mcp` or `sage chat`
+to change it there). The check's results live next to the store: `cube.index.bin` (the concept
+index and the supersessions found while learning) and `cube.bin` (those `sage dream` found).
+Both are derived from `knowledge.bin`: deleting them loses nothing that `sage dream` can't
+rebuild. With corrections off they are neither written by `learn`, `remember` or `forget` nor
+read by search; only `sage dream` writes them and `sage status` reads them. `sage status` says
+whether corrections are on and, when they are, how many supersessions are recorded. A store
+learned before v0.8, or with corrections off, is brought up to date by the next `learn` or
+`remember` with corrections on (when at most 2,000 passages are unchecked) or by `sage dream`
+(any size). Search, ask, chat and MCP never build the index.
 
 ### `sage dream`
 
-`sage dream` is SAGE's offline consolidation. It rebuilds the concept index and checks the saved
-one against it, brings it up to date if the store was learned before SAGE kept one (checking
-every passage not yet checked), then compares every pair of passages from different sources
-that name the same thing (a name, an identifier) and mean nearly the same, to find corrections
-that learning one document at a time can miss. It prints what it found:
+`sage dream` is SAGE's offline consolidation; it works with corrections on or off and does the
+same work either way. It rebuilds the concept index and checks the saved one against it, brings
+it up to date if the store was learned before SAGE kept one or with corrections off (checking
+every passage not yet checked), then compares every pair of passages from different sources that
+name the same thing (a name, an identifier) and mean nearly the same, to find corrections that
+learning one document at a time can miss. With corrections off it reports them as candidates
+(above); with corrections on, search uses them, and it prints:
 
 ```console
 $ sage dream
@@ -260,21 +344,26 @@ console port, matched to an unrelated line of the old specification. The digest 
 sentences so you can see that.)
 
 `--json` prints one JSON object with the same digest and every record (both passages, their
-sentences, the value type, the cue, the cosine). A dream is offline (no network, no LLM),
-deterministic (the same store gives the same records, byte for byte) and idempotent (dreaming
-again with nothing new finds the same). It never changes or deletes what you learned
-(`knowledge.bin` is not written); it writes `cube.index.bin` (only when it was missing or
-behind), `cube.bin` and `cube.dreams.jsonl`. The research build's dream also links sentences
-across documents ("bridges"); that is not in the product, because it didn't pass its
-evaluation.
+sentences, the value type, the cue, the cosine); `corrections.enabled` says whether search uses
+them. A dream is offline (no network, no LLM), deterministic (the same store gives the same
+records, byte for byte) and idempotent (dreaming again with nothing new finds the same). It
+never changes or deletes what you learned (`knowledge.bin` is not written); it writes
+`cube.index.bin` (only when it was missing or behind), `cube.bin` and `cube.dreams.jsonl`. The
+research build's dream also links sentences across documents ("bridges"); that is not in the
+product, because it didn't pass its evaluation.
 
 ### Corrections performance
 
-Search costs little: it reads the records and reorders at most the returned hits (a
-`sage search` on the 17,456-passage store below took 0.72–0.76 s with corrections, 0.69–0.71 s
-without, process start included; on research dev the research build measured p50 within
-±10 ms). Learning does more work, because each new passage is compared with older
-ones: SAGE retrieves the passages most like it (one more embedding of its text, as a query)
+With corrections off (the default) learning and search do no corrections work. Learning
+research dev (the first row below) took 15.4–16.0 s with v0.8 and corrections off, against
+15.7–16.5 s with v0.7, in four interleaved runs each on the same machine (1-minute load 9 to
+17); one run with corrections on took 19.4 s.
+
+With corrections on, search costs little: it reads the records and reorders at most the
+returned hits (a `sage search` on the 17,456-passage store below took 0.72–0.76 s with
+corrections, 0.69–0.71 s without, process start included; on research dev the research build
+measured p50 within ±10 ms). Learning does more work, because each new passage is compared with
+older ones: SAGE retrieves the passages most like it (one more embedding of its text, as a query)
 and embeds the sentences it compares (V2(d)). Measured on the research build's machine (Intel
 i7-13700KF, 24 threads, shared with other jobs: 1-minute load 8 to 37 during these runs),
 release builds with the bundled models:
@@ -300,10 +389,11 @@ checking them 610 s, of which 382 s went to retrieving each new passage's most s
 which supersessions are found, which the sealed test didn't measure. A learn into a large
 store also rebuilds the concept index (0.3 s at 17,000 passages, about 1.1 s at 85,000). A
 `sage dream` of the 17,455-passage store took 24 s.
-`sage learn --json` reports where the time went (`corrections.timings_ms`). To defer the cost of
-a large import, learn it with `[memory] corrections = false`: its passages stay unchecked
-(`sage status` counts them) until `sage dream` checks them, which does the same work later
-(comparing them with the store as it is then).
+`sage learn --json` reports where the time went (`corrections.timings_ms`). With corrections on,
+to defer the cost of a large import, learn it with `[memory] corrections = false` for that
+command: its passages stay unchecked (`sage status` counts them once corrections are back on)
+until `sage dream` checks them, which does the same work later (comparing them with the store
+as it is then).
 
 ## Supported files
 
@@ -325,9 +415,9 @@ Everything is in one directory: `$SAGE_HOME` if set, else `~/.sage`.
 |---|---|
 | `knowledge.bin` | The knowledge store: every passage, its source and heading, its vector. |
 | `knowledge.access.jsonl` | Which passages answers cited; folded into the store on the next write. |
-| `cube.index.bin` | Corrections: the concept index and the supersessions found while learning. Derived from `knowledge.bin`; `sage dream` rebuilds it. |
+| `cube.index.bin` | Corrections: the concept index and the supersessions found while learning (with corrections on) or by `sage dream`. Derived from `knowledge.bin`; `sage dream` rebuilds it. Not written by `learn` with corrections off. |
 | `cube.bin`, `cube.dreams.jsonl` | Corrections `sage dream` found, and the last 100 dream digests. Derived; safe to delete. |
-| `config.toml` | Settings, including `[llm]`. |
+| `config.toml` | Settings, including `[llm]` and `[memory]` (corrections). |
 | `models/` | Models downloaded by source builds (the embedder; nothing else unless you opt in). |
 | `specialists/` | Knowledge packs of the specialists you hired (`sage specialist hire`). |
 | `hdc_store.bin` | A v0.6 store, if you had one: read in place, kept as a backup after the upgrade. |
@@ -466,11 +556,14 @@ beats plain retrieval on new evaluation categories without making the existing o
 The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md) and
 [docs/research/memory-cube-design.md](docs/research/memory-cube-design.md).
 
-So far one part has: [corrections](#corrections) passed the research dev split and, once, a
-sealed test split, and are in the product since v0.8, frozen. Linking ideas across documents
+So far one part has: [corrections](#corrections-experimental-opt-in) passed the research dev
+split and, once, a sealed test split, and are in the product since v0.8, frozen, as an
+experimental opt-in (`[memory] corrections = true`) because of the wrong supersessions ordinary
+use runs into; a stricter detector is research in progress. Linking ideas across documents
 ("bridges") did not pass its evaluation and stays in the research build
 (`cargo build --features cube`), as do the map and the research dream. Research runs of a v0.8
-binary use `--config eval/research/corrections-off.toml` for v0.7's plain arm.
+binary use `--config eval/research/corrections-on.toml` for the product's corrections arm and
+`--config eval/research/corrections-off.toml` to pin v0.7's plain arm (now also the default).
 
 ## Contributing
 

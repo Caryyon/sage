@@ -2,57 +2,89 @@
 
 ## [0.8.0-dev] - unreleased
 
-Corrections win: when SAGE learns something that corrects what it learned earlier, search ranks
-the newer passage above the older one and marks the older one as updated, without hiding or
-deleting it. This is the Memory Cube research track's CORR5 mechanism (corrections detector v2),
-moved into the product with its parameters frozen after it passed the research dev split and,
-once, the sealed test split (correction win@5 6/10 → 9/10, no question of any kind lost):
-`eval/research/results/cube-A5.md`, `cube-A5-sealed.md`. See the README, "Corrections".
+Corrections, experimental and opt-in: with `[memory] corrections = true`, when SAGE learns
+something that corrects what it learned earlier, search ranks the newer passage above the older
+one and marks the older one as updated, without hiding or deleting it. This is the Memory Cube
+research track's CORR5 mechanism (corrections detector v2), moved into the product with its
+parameters frozen after it passed the research dev split (correction win@5 5/10 → 9/10) and,
+once, the sealed test split (6/10 → 9/10, no question of any kind lost):
+`eval/research/results/cube-A5.md`, `cube-A5-sealed.md`. It ships off by default because wrong
+supersessions are easy to trigger in ordinary use (in a seven-passage ferry example, a booking
+rule was taken as updating the crossing time at cosine 0.754, moving the right answer from rank
+1 to rank 3 under a misleading "newer information" note), and because it about doubles the time
+of a bulk import. With corrections off, v0.8 learns and searches exactly as v0.7 did. See the
+README, "Corrections (experimental, opt-in)".
 
 ### Added
-- Corrections, on by default (`[memory] corrections = true`). `learn`, `remember` and `forget`
-  keep a concept index and the supersession records (`cube.index.bin`) up to date; `search`
-  (and with it `ask`, `chat`, MCP `search` and `recall`) moves a newer passage directly above
-  an older one it corrects when both are returned and marks the older one. Nothing is inserted,
-  deleted or hidden, and a search's set of passages and confidence never change.
-- `superseded_by` on search hits (`--json`, MCP): the newer passage's `chunk_id`, `source`,
-  `title`, `learned_at`, its `rank` when returned, its sentence (`statement`) and the older
-  sentence it updates (`updates`). Every hit now also carries its `chunk_id`.
-- Human output: "↳ newer information in [n] … updates this: “…”" under a superseded passage in
-  `search`, under a cited source in `ask` and `chat`, when the newer passage was retrieved too;
-  "↑ newer: updates [n]" on the newer one; a Corrections line in `status`.
-- LLM answers: when the sources include a superseded pair, the grounded prompt says which
-  numbered source is newer and that it updates the other (one line per pair; the prompt is
-  unchanged otherwise).
-- `sage dream`: offline consolidation of the knowledge store. Rebuilds and checks the concept
-  index (bringing a store from before v0.8 up to date), runs the store-wide supersession pass,
-  and reports what it found (`--json`: one object with every record). Offline, deterministic,
-  idempotent; never writes `knowledge.bin`.
+- Corrections, experimental and off by default (`[memory] corrections = true` turns them on;
+  documented in `config.example.toml`). On: `learn`, `remember` and `forget` keep a concept
+  index and the supersession records (`cube.index.bin`) up to date; `search` (and with it `ask`,
+  `chat`, MCP `search` and `recall`) moves a newer passage directly above an older one it
+  corrects when both are returned and marks the older one. Nothing is inserted, deleted or
+  hidden, and a search's set of passages and confidence never change. Off: none of that runs
+  (no index, no check, nothing written), and search is v0.7's plain retrieval.
+- `superseded_by` on search hits with corrections on (`--json`, MCP): the newer passage's
+  `chunk_id`, `source`, `title`, `learned_at`, its `rank` when returned, its sentence
+  (`statement`) and the older sentence it updates (`updates`). Every hit now also carries its
+  `chunk_id`, with corrections on or off.
+- Human output with corrections on: "↳ newer information in [n] … updates this: “…”" under a
+  superseded passage in `search`, under a cited source in `ask` and `chat`, when the newer
+  passage was retrieved too; "↑ newer: updates [n]" on the newer one.
+- A Corrections line in `status`: "off (experimental) — enable with [memory] corrections = true
+  in <config path>", or on, with the supersessions recorded, the passages not checked yet and
+  the dreams.
+- LLM answers with corrections on: when the sources include a superseded pair, the grounded
+  prompt says which numbered source is newer and that it updates the other (one line per pair;
+  the prompt is unchanged otherwise).
+- `sage dream`: offline consolidation of the knowledge store, with corrections on or off (the
+  same work and files either way). Rebuilds and checks the concept index (bringing a store
+  learned before v0.8, or with corrections off, up to date), runs the store-wide supersession
+  pass, and reports what it found (`--json`: one object with every record and
+  `corrections.enabled`). With corrections off the findings are candidates: "SAGE noticed N
+  places where newer information may update older information", with both sentences of each
+  pair, and a line saying they don't affect search until `[memory] corrections = true` is set.
+  Offline, deterministic, idempotent; never writes `knowledge.bin`.
 - `eval/research/frozen_corrections_check.py`: compares a product run's search lists with the
-  frozen research runs, hit by hit.
+  frozen research runs, hit by hit. `eval/research/corrections-on.toml`: the product's
+  corrections arm for research runs.
 
 ### Changed
 - The v0.6 NCA-grid dream moved behind `--features research` (`sage dream --grid`).
 - The concept index, detectors and supersession records moved from the research-only `cube`
   feature to `src/corrections`; bridges, the bridge gate, the research dream and the `--cube*`
-  flags stay research-only. Research arms now run with `[memory] corrections = false` so their
-  plain arm is v0.7's.
+  flags stay research-only. A plain run of a v0.8 binary is v0.7's plain arm (A0); research
+  runs use `eval/research/corrections-on.toml` for CORR5 and keep pinning A0 with
+  `corrections-off.toml`.
 - The online correction check's plain candidate route runs without the reranker (the same
   candidates: the reranker only reorders the 10 it is given) and is skipped when no older
   source exists; retrievals and sentence-embedding batches run several at a time; V2's pair test
   reuses per-sentence work. Embedding runs go several at a time everywhere (bit-identical
-  vectors). Learning research dev takes about 1.3× v0.7's time with corrections (the research
-  build: 4×); a bulk import of 20 Gutenberg books 2.0× (the check embeds each new passage once
-  more as a query, and the sentences it compares); one small note into a 17,456-passage store
-  +0.4 s. See the README, "Corrections performance".
+  vectors). With corrections on, learning research dev takes about 1.3× v0.7's time (the
+  research build: 4×), a bulk import of 20 Gutenberg books 2.0× (the check embeds each new
+  passage once more as a query, and the sentences it compares), one small note into a
+  17,456-passage store +0.4 s. With corrections off, learning research dev takes v0.7's time
+  (15.4–16.0 s against 15.7–16.5 s, interleaved runs). See the README, "Corrections
+  performance".
+
+### Known problems (corrections, experimental)
+- Wrong supersessions: two values of the same kind about different things, in passages that
+  share a subject term, at a cosine just over the 0.75 threshold, with a cue such as "now". The
+  ferry example above; 4 of 11 supersessions on the sealed split (cosine 0.756–0.789); one more
+  among 20 novels learned as distractors. A supersession marks a whole passage, so a fact in it
+  that didn't change loses rank too (one direct question on the sealed split).
+- Misses: a correction whose values overlap the old ones (fares "£16 for adults and £7 for
+  children" against "£14 … and £7 …") is not recorded, and neither is a weekday change of the
+  lighthouse tours ("on Sundays instead of Saturdays") in any of five wordings tried.
+- Learning costs about 1.3× (research dev) to 2× (bulk import) v0.7's time with corrections on.
+- A stricter detector is research in progress.
 
 ### Frozen behaviour
 - With corrections on, the release build's search lists equal the frozen CORR5 lists on
   research dev (182 of 182) and v0.7 dev (77 of 77), and its confirmed supersessions equal A5's
   field for field (8 on research dev, 0 on v0.7 dev; `params_hash` `f19d411e95325ef6`). The
   `Suspect` records (never used) vary with learning speed, as they did between A5's own runs:
-  a source is "older" only if it was learned in an earlier second. With
-  `[memory] corrections = false` the lists equal v0.7's (A0).
+  a source is "older" only if it was learned in an earlier second. With corrections off (the
+  default) the lists equal v0.7's (A0): research dev 182 of 182, v0.7 dev 77 of 77.
 
 ## [0.7.0-dev] - unreleased
 

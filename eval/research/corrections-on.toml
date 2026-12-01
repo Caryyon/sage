@@ -1,0 +1,4 @@
+# The product's corrections (the frozen CORR5) on a v0.8 binary, where they are experimental and
+# off by default: the "on" arm of the frozen-behaviour check. See eval/research/README.md.
+[memory]
+corrections = true
