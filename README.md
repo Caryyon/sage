@@ -270,8 +270,10 @@ evaluation.
 
 ### Corrections performance
 
-Search costs nothing measurable: the records are read from a small file and applied to at most
-the returned hits. Learning does more work, because each new passage is compared with older
+Search costs little: it reads the records and reorders at most the returned hits (a
+`sage search` on the 17,456-passage store below took 0.72–0.76 s with corrections, 0.69–0.71 s
+without, process start included; on research dev the research build measured p50 within
+±10 ms). Learning does more work, because each new passage is compared with older
 ones: SAGE retrieves the passages most like it (one more embedding of its text, as a query)
 and embeds the sentences it compares (V2(d)). Measured on the research build's machine (Intel
 i7-13700KF, 24 threads, shared with other jobs: 1-minute load 8 to 37 during these runs),
