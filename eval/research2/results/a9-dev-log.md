@@ -422,6 +422,8 @@ and v0.7 dev question in copies of the shared A0 sandboxes (`eval/research2/a9_l
     a18, a19, a20, a26; one research-dev unanswerable with a false insert (u10, r2 −0.32); u05 and u06 no longer get
     a search. v0.7 dev: 4 false inserts (dev-004, dev-021, dev-035, dev-040). Three of the four replies had an
     empty `entity` and a query that repeats the question's own name.
+  - 13 of P1's searches (the 9 research-dev and 4 v0.7 dev insertions) were repeated at 14:39 with the same
+    configuration to record the logits tried (`P1r`; the same decisions and queries).
   - Read against `a5-tight` (floor 0.0, δ 1.5; from the logged r2 and ℓ_ref, so approximate: the trial order can
     differ): the four gold insertions pass (r2 0.42 to 1.08, margins 1.83 to 3.39); u10 and three of the four v0.7
     dev false inserts don't (dev-035 does, r2 1.20).
@@ -437,4 +439,88 @@ and v0.7 dev question in copies of the shared A0 sandboxes (`eval/research2/a9_l
 
 Choice for I3: `a9-p2` × qwen3:14b with the gate `a5-tight` (the LLMQ2 reading above; DREAM2 runs with the same
 configuration).
+
+## I3: `a9-p2` × qwen3:14b (`think: false`), gate `a5-tight` (full iteration)
+
+2026-12-01 14:44–15:22. Prompt set `a9-p2` (sha256 `c96605c0…4417b58`, committed in `f1003fc` before the run).
+What changed from I2: the prompt set (`a9-p1` → `a9-p2`, see P1) and the gate (`a5` → `a5-tight`: floor 0.0, δ 1.5),
+both from P1's LLMQ2 reading. Every record shows qwen3:14b fully in VRAM; `think: false` in every request; no
+thinking content; no `llm_error`; no run crossed midnight.
+
+- `I3-rd-DREAM2`: 14:44–15:06, 21.9 min, load 15→22, model devices ['gpu', 'gpu'] (valid True), crossed midnight False
+- `I3-rd-LLMQ2`: 15:06–15:11, 4.5 min, load 22→22, model devices ['gpu', 'gpu'] (valid True), crossed midnight False
+- `I3-v7-DREAM2`: 15:11–15:20, 9.3 min, load 22→9, model devices ['gpu', 'gpu'] (valid True), crossed midnight False
+- `I3-v7-LLMQ2`: 15:20–15:22, 1.9 min, load 9→10, model devices ['gpu', 'gpu'] (valid True), crossed midnight False
+
+**DREAM2** (meets the gate: **False**)
+- research dev association all_hops@5: wins [], losses [], net **0** (McNemar p 1.0); @10: wins [], losses [], net 0
+- lost questions: research dev none; v0.7 dev none
+- false inserts: research-dev unanswerables []; v0.7 dev ['dev-051']
+- rd K=5: inserted 6 ['rd-a16', 'rd-c01', 'rd-c08', 'rd-c10', 'rd-d04', 'rd-d07']; noted 15; strict false inserts ['rd-a16', 'rd-c01', 'rd-c08', 'rd-c10', 'rd-d04', 'rd-d07']; inference {'below_floor': 32, 'gated': 29, 'noted': 15, 'inserted': 6, 'none_eligible': 8, 'no_slot': 1}; llmq {}; follow-ups 0 of 0 calls; llm errors []
+- rd K=10: inserted 5 ['rd-a16', 'rd-d01', 'rd-d04', 'rd-d07', 'rd-d08']; noted 17; strict false inserts ['rd-a16', 'rd-d01', 'rd-d04', 'rd-d07', 'rd-d08']; inference {'below_floor': 34, 'gated': 29, 'noted': 17, 'inserted': 5, 'none_eligible': 6}; llmq {}; follow-ups 0 of 0 calls; llm errors []
+- rd dream: candidates 573, calls {'cached_pairs': 0, 'generate': 573, 'pairs_read': 573, 'total': 822, 'verify': 249}, outcomes {'c3_fail': 11, 'c4_fail': 28, 'kept': 227, 'no_statement': 23, 'none': 261, 'rejected': 22, 'unparsed': 1, 'verify_unparsed': 0}, tokens {'generated': 26467, 'prompt': 1109846}, seconds {'embed': 3.283, 'llm': 981.954, 'total': 996.911179156}, device first/last gpu/gpu
+- v7 K=5: inserted 4 ['dev-007', 'dev-024', 'dev-051', 'dev-054']; noted 3; strict false inserts ['dev-007', 'dev-024', 'dev-051', 'dev-054']; inference {'below_floor': 23, 'none_eligible': 38, 'inserted': 4, 'no_slot': 2, 'below_margin': 2, 'noted': 3, 'gated': 5}; llmq {}; follow-ups 0 of 0 calls; llm errors []
+- v7 dream: candidates 373, calls {'cached_pairs': 0, 'generate': 373, 'pairs_read': 373, 'total': 460, 'verify': 87}, outcomes {'c3_fail': 5, 'c4_fail': 36, 'kept': 77, 'no_statement': 25, 'none': 220, 'rejected': 10, 'unparsed': 0, 'verify_unparsed': 0}, tokens {'generated': 14377, 'prompt': 655917}, seconds {'embed': 0.341, 'llm': 497.137, 'total': 501.581642164}, device first/last gpu/gpu
+- K14: research dev 'before' vs A0: 0 lists differ of 182
+- research dev kept 227; precision {"audited": 40, "S": 36, "precision": 0.9, "labels": {"S": 36, "U-fact": 4}, "flags": {"X": 1, "T": 1}}
+
+**LLMQ2** (meets the gate: **True**)
+- research dev association all_hops@5: wins ['rd-a18', 'rd-a19', 'rd-a20', 'rd-a26'], losses [], net **4** (McNemar p 0.125); @10: wins ['rd-a18', 'rd-a19', 'rd-a26'], losses [], net 3
+- lost questions: research dev none; v0.7 dev none
+- false inserts: research-dev unanswerables []; v0.7 dev ['dev-035']
+- rd K=5: inserted 4 ['rd-a18', 'rd-a19', 'rd-a20', 'rd-a26']; noted 0; strict false inserts []; inference {}; llmq {'none': 36, 'gated': 29, 'below_floor': 21, 'inserted': 4, 'q2_none': 1}; follow-ups 26 of 62 calls; llm errors []
+- rd K=10: inserted 4 ['rd-a18', 'rd-a19', 'rd-a20', 'rd-a26']; noted 0; strict false inserts []; inference {}; llmq {'none': 36, 'gated': 29, 'below_floor': 19, 'inserted': 4, 'no_new_hits': 2, 'q2_none': 1}; follow-ups 26 of 62 calls; llm errors []
+- rd LLMQ costs: {"5": {"calls": 62, "ms_p50": 561, "ms_p95": 921, "ms_total": 38823, "prompt_tokens": 72386, "generated_tokens": 702}, "10": {"calls": 62, "ms_p50": 383, "ms_p95": 735, "ms_total": 28836, "prompt_tokens": 72386, "generated_tokens": 702}}
+- v7 K=5: inserted 1 ['dev-035']; noted 0; strict false inserts ['dev-035']; inference {}; llmq {'none': 48, 'below_floor': 12, 'below_margin': 1, 'q2_none': 3, 'no_new_hits': 7, 'inserted': 1, 'gated': 5}; follow-ups 24 of 72 calls; llm errors []
+- v7 LLMQ costs: {"5": {"calls": 72, "ms_p50": 521, "ms_p95": 922, "ms_total": 42966, "prompt_tokens": 92524, "generated_tokens": 730}}
+
+Research-dev gold-pair funnel (association):
+
+| q | bridge | gold pair read: outcome | decision (DREAM2) | all_hops@5 (DREAM2) | LLMQ2 q2 | decision | target in q2's candidates | all_hops@5 (LLMQ2) |
+|---|---|---|---|---|---|---|---|---|
+| rd-a01 | alias | not a candidate | below_floor | False | none | none | [] | False |
+| rd-a02 | same-name | [30, 36] concept: kept | gated | False | None | gated | [] | False |
+| rd-a03 | partial | not a candidate | gated | False | None | gated | [] | False |
+| rd-a04 | same-name | [130, 133] concept: kept | below_floor | False | none | none | [] | False |
+| rd-a05 | same-name | [17, 115] concept: kept | gated | False | None | gated | [] | False |
+| rd-a06 | alias | not a candidate | gated | False | None | gated | [] | False |
+| rd-a07 | same-name | [41, 124] concept: kept | noted | False | none | none | [] | False |
+| rd-a08 | same-name | [7, 62] concept: kept | gated | False | None | gated | [] | False |
+| rd-a09 | same-name | [39, 86] concept: rejected | gated | False | None | gated | [] | False |
+| rd-a10 | alias | not a candidate | gated | False | None | gated | [] | False |
+| rd-a11 | same-name | not a candidate | below_floor | False | Project Garnet cabinet 4 contents | below_floor | [] | False |
+| rd-a12 | partial | not a candidate | below_floor | False | none | none | [] | False |
+| rd-a13 | role | not a candidate | below_floor | False | QA lead name | below_floor | [] | False |
+| rd-a14 | same-name | [14, 41] concept: kept | below_floor | False | Galena project budget | below_floor | [3] | False |
+| rd-a15 | same-name | [23, 127] concept: kept | noted | True | Casimir Wodehouse hourly rate | below_floor | [] | True |
+| rd-a16 | partial | not a candidate | inserted | False | Northmere Schools Trust number of sites affected by October gateway outage | below_floor | [5] | False |
+| rd-a17 | same-name | not a candidate | below_floor | True | Feldspar accuracy goal | below_floor | [] | True |
+| rd-a18 | same-name | [1, 35] concept: kept | below_floor | False | Vale of Tarrow Water Board agreement renewal date | inserted | [1] | True |
+| rd-a19 | same-name | [2, 17] concept: kept | below_floor | False | Northmere Schools Trust salesperson | inserted | [1] | True |
+| rd-a20 | same-name | not a candidate | below_floor | False | Teodor Malik test equipment | inserted | [1, 4] | True |
+| rd-a21 | same-name | not a candidate | gated | False | None | gated | [] | False |
+| rd-a22 | same-name | [77, 131] concept: kept | none_eligible | False | none | none | [] | False |
+| rd-a23 | same-name | [14, 95] concept: kept | below_floor | False | Hugo Brannigan instrument | below_floor | [3] | False |
+| rd-a24 | partial | [27, 129] concept: c3_fail | below_floor | False | Roz Achterberg flew to | below_floor | [3] | False |
+| rd-a25 | same-name | [14, 78] concept: kept | below_floor | False | none | none | [] | False |
+| rd-a26 | same-name | [8, 29] concept: kept | below_floor | False | Tallinn office entrance code | inserted | [1] | True |
+
+Research-dev precision audit (40 of 227 kept, seed 20261201; `eval/research2/results/a9-dev-audit-I3-rd.jsonl`,
+labelled before the retrieval results were read): **36 S, 4 U-fact → 0.90** (flags: X 1, T 1). The errors: Mei-Lin
+"leads the data team of five"; the Basalt team "includes Priya's firmware group with two embedded engineers" (two
+engineers to hire); KR 1.2's 99.5% target stated as the quarter's uptime; buffering "as happened during the 14
+October outage" (the links were not down).
+
+LLMQ2's insertions (K = 5): research dev a18 ("Vale of Tarrow Water Board agreement renewal date", r2 0.42), a19
+("Northmere Schools Trust salesperson", 0.70), a20 ("Teodor Malik test equipment", 0.50), a26 ("Tallinn office
+entrance code", 1.08): each inserts the gold target and wins; v0.7 dev dev-035 ("Saltmarsh Traders game ending",
+1.20), a false insert. LLMQ2 costs: 62 calls per K on research dev (p50 561 ms at K = 5), 72 on v0.7 dev (p50 521
+ms), about 1,170 prompt tokens and 11 generated tokens per call.
+
+**I3 decision: LLMQ2 meets the development gate** (research-dev net **+4**, McNemar p 0.125; no lost question on
+research dev at K = 5 or 10 or on v0.7 dev; false inserts 0 of 15 and 1 of 77). **DREAM2 doesn't** (net 0 at the
+tight gate: 32 memories below the 0.0 floor at K = 5; precision 0.90; false inserts 0 of 15 and 1 of 77).
+
+Development continues for DREAM2 (§A9.2 allows ending now, since one arm has met the gate; the budget leaves three
+full iterations and 18 probe configurations). LLMQ2's selection is made over every iteration run, at the end.
 
