@@ -47,6 +47,7 @@ appointments parish council minutes officers treasurer passage passages voluntee
 staff secretary newsletter book plots tenants association chair meetings park permits parking bins general village
 band concerts garden roses bread search statement spring concert works row street lane surgery flu trip fill reply hosts
 treat use two prove prune roast policy saturday spare
+availability garage key library over paper school supplier team van visits
 """.split())
 
 

@@ -112,8 +112,7 @@ def main():
     ap.add_argument("--keep-sandbox", action="store_true")
     ap.add_argument("--dream-timeout", type=int, default=28800)
     ap.add_argument("--reference", help="DEV2 only: the A0 run for --reference")
-    ap.add_argument("extra", nargs=argparse.REMAINDER, help="-- extra harness arguments")
-    a = ap.parse_args()
+    a, extra = ap.parse_known_args()
     for p in (a.prompts, a.config, a.sage_bin, a.out_dir, a.reference):
         if p and os.path.realpath(p).startswith(SEALED):
             raise SystemExit("A9's wrapper never runs on ~/sage-eval-sealed")
@@ -138,7 +137,7 @@ def main():
     cmd += [f"--dream-arg={x}" for x in (dream or [])]
     if a.keep_sandbox:
         cmd.append("--keep-sandbox")
-    cmd += [x for x in a.extra if x != "--"]
+    cmd += [x for x in extra if x != "--"]
     days = (datetime.date.today() - PIN_DATE).days
     env = dict(os.environ)
     env["LD_PRELOAD"] = shim(os.path.join(os.path.dirname(os.path.realpath(a.sage_bin)), "shift_clock.so"))

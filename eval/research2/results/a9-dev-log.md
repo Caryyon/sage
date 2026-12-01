@@ -204,3 +204,108 @@ Ambrose Tullidge. "Hosts" was added to the common words.
 - **S2** 2026-12-01 12:20, qwen3:14b (`think: false` in every request), `a9-p1`, same store: 2
   pairs, 4 calls, 1 kept and 1 rejected, no reply with thinking content; GPU (10.80 GB, all in
   VRAM); 87 s (load 84 s); `rebuild` 4 of 4 byte for byte.
+
+## The shared A0 (binary `ffed9dbc…f05e4`, code `9062517`; no LLM call)
+
+- `rd-A0` 12:26–12:29 (research dev, K = 5 and 10, sandbox kept: `/tmp/sage-r5d-rd-fact4pxb`): its 182 lists equal
+  A7's research-dev A0 (`488d4aba…aa1a`, learned 2026-12-01) in sources, chunk ids, order, scores, relevance and text.
+  Association `all_hops@5` 2 of 26 (a15, a17); 8 association questions have plain confidence `none` (gated).
+- `v7-A0` 12:29–12:30 (v0.7 dev, K = 5, sandbox kept): 77 of 77 lists equal A5's reference
+  (`dev-v07-20261129-204505.json`) in sources, text and scores.
+- Every run below is compared with these two.
+
+## D0 (diagnostic, outside the budget, never frozen)
+
+- **D0-1** 2026-12-01 12:31–12:39 (`2026-12-01 12:30:52` → `2026-12-01 12:38:59`), qwen2.5:14b, **A7's registered prompt set** (sha256
+  `b6b2005a…3fb7c`, no `--infer-prompts`), one research-dev dream with `--infer-no-store` in a copy of the research-dev
+  A0 sandbox (`/tmp/sage-r5d-d0-D0-qwen2.5-14b`). GPU at the first and the last call (10.86 GB, all in VRAM);
+  `knowledge.bin` unchanged. 573 pairs, 809 calls (573 + 236 verifications),
+  417,347 prompt / 11,642 generated tokens, 7.9 min of LLM time.
+  - Outcomes: none 307, **kept 219**, c4_fail 20, rejected 17, c3_fail 9, unparsed 1.
+    `NONE` on 307 of 573 pairs (54%); A7's qwen2.5:7b answered `NONE` to 573 of 573 here.
+  - Research-dev gold pairs among the candidates (14): kept 10 (a02, a05, a07, a08, a09, a15, a22, a23, a24, a26;
+    a22's is a garbled sentence about another booking), c3_fail a04, c4_fail a18, rejected a14 and a19, `NONE` a25.
+  - Reading: with A7's own prompts the 14B model writes statements for 46% of the pairs; the 7B model's 0% was mostly
+    the model. (P9.1 predicted the opposite.)
+
+## I1: `a9-p1` × qwen2.5:14b, gate `a5` (full iteration)
+
+2026-12-01 12:39–13:42. Prompt set `a9-p1` (sha256 `26069dcd…5f60b57`), committed with the code (`9062517`) before
+the run. What changed: nothing (the registered first iteration). Every record shows qwen2.5:14b fully in VRAM
+(10.86 GB); no run crossed midnight; no `llm_error`.
+
+- `I1-rd-DREAM2`: 12:39–13:12, 33.0 min, load 25→54, model devices ['gpu'] (valid True), crossed midnight False
+- `I1-rd-LLMQ2`: 13:12–13:27, 15.1 min, load 54→44, model devices ['gpu'] (valid True), crossed midnight False
+- `I1-v7-DREAM2`: 13:27–13:39, 12.5 min, load 44→25, model devices ['gpu', 'gpu'] (valid True), crossed midnight False
+- `I1-v7-LLMQ2`: 13:39–13:41, 2.2 min, load 25→13, model devices ['gpu', 'gpu'] (valid True), crossed midnight False
+
+**DREAM2** (meets the gate: **False**)
+- research dev association all_hops@5: wins ['rd-a26'], losses [], net **1** (McNemar p 1.0); @10: wins ['rd-a04', 'rd-a14', 'rd-a25', 'rd-a26'], losses [], net 4
+- lost questions: research dev none; v0.7 dev none
+- false inserts: research-dev unanswerables ['rd-u09']; v0.7 dev ['dev-027']
+- rd K=5: inserted 14 ['rd-a01', 'rd-a11', 'rd-a12', 'rd-a16', 'rd-a19', 'rd-a20', 'rd-a23', 'rd-a26', 'rd-c06', 'rd-c10', 'rd-d04', 'rd-d07', 'rd-d10', 'rd-u09']; noted 20; strict false inserts ['rd-a01', 'rd-a11', 'rd-a12', 'rd-a16', 'rd-a19', 'rd-a20', 'rd-a23', 'rd-c06', 'rd-c10', 'rd-d04', 'rd-d07', 'rd-d10', 'rd-u09']; inference {'inserted': 14, 'gated': 29, 'below_margin': 1, 'noted': 20, 'below_floor': 9, 'no_slot': 9, 'none_eligible': 9}; llmq {}; follow-ups 0 of 0 calls; llm errors []
+- rd K=10: inserted 16 ['rd-a04', 'rd-a11', 'rd-a12', 'rd-a14', 'rd-a16', 'rd-a18', 'rd-a25', 'rd-a26', 'rd-c06', 'rd-p10', 'rd-d03', 'rd-d04', 'rd-d07', 'rd-d10', 'rd-u03', 'rd-u09']; noted 28; strict false inserts ['rd-a11', 'rd-a12', 'rd-a16', 'rd-a18', 'rd-c06', 'rd-p10', 'rd-d03', 'rd-d04', 'rd-d07', 'rd-d10', 'rd-u03', 'rd-u09']; inference {'noted': 28, 'gated': 29, 'inserted': 16, 'below_floor': 11, 'none_eligible': 5, 'no_slot': 2}; llmq {}; follow-ups 0 of 0 calls; llm errors []
+- rd dream: candidates 573, calls {'cached_pairs': 0, 'generate': 573, 'pairs_read': 573, 'total': 772, 'verify': 199}, outcomes {'c3_fail': 15, 'c4_fail': 6, 'kept': 181, 'no_statement': 17, 'none': 335, 'rejected': 18, 'unparsed': 1, 'verify_unparsed': 0}, tokens {'generated': 22291, 'prompt': 973015}, seconds {'embed': 9.477, 'llm': 1298.318, 'total': 1360.74211773}, device first/last gpu/gpu
+- v7 K=5: inserted 6 ['dev-013', 'dev-027', 'dev-042', 'dev-043', 'dev-053', 'dev-054']; noted 7; strict false inserts ['dev-013', 'dev-027', 'dev-042', 'dev-043', 'dev-053', 'dev-054']; inference {'below_margin': 7, 'none_eligible': 42, 'below_floor': 5, 'inserted': 6, 'noted': 7, 'no_slot': 5, 'gated': 5}; llmq {}; follow-ups 0 of 0 calls; llm errors []
+- v7 dream: candidates 373, calls {'cached_pairs': 0, 'generate': 373, 'pairs_read': 373, 'total': 437, 'verify': 64}, outcomes {'c3_fail': 1, 'c4_fail': 7, 'kept': 62, 'no_statement': 14, 'none': 287, 'rejected': 2, 'unparsed': 0, 'verify_unparsed': 0}, tokens {'generated': 10449, 'prompt': 591951}, seconds {'embed': 3.541, 'llm': 626.288, 'total': 649.961315105}, device first/last gpu/gpu
+- K14: research dev 'before' vs A0: 0 lists differ of 182
+- research dev kept 181; precision {"audited": 40, "S": 35, "precision": 0.875, "labels": {"S": 35, "U-other": 3, "U-fact": 2}, "flags": {"T": 2, "X": 1}}
+
+**LLMQ2** (meets the gate: **False**)
+- research dev association all_hops@5: wins ['rd-a07', 'rd-a20'], losses [], net **2** (McNemar p 0.5); @10: wins ['rd-a14'], losses [], net 1
+- lost questions: research dev none; v0.7 dev none
+- false inserts: research-dev unanswerables ['rd-u05', 'rd-u06', 'rd-u10']; v0.7 dev ['dev-010', 'dev-021', 'dev-028', 'dev-034', 'dev-040', 'dev-049', 'dev-062', 'dev-066', 'dev-070', 'dev-071']
+- rd K=5: inserted 14 ['rd-a01', 'rd-a07', 'rd-a11', 'rd-a12', 'rd-a15', 'rd-a19', 'rd-a20', 'rd-a23', 'rd-c01', 'rd-c10', 'rd-d04', 'rd-u05', 'rd-u06', 'rd-u10']; noted 0; strict false inserts ['rd-a01', 'rd-a11', 'rd-a12', 'rd-a15', 'rd-a19', 'rd-a23', 'rd-c01', 'rd-c10', 'rd-d04', 'rd-u05', 'rd-u06', 'rd-u10']; inference {}; llmq {'inserted': 14, 'gated': 29, 'none': 18, 'below_floor': 19, 'no_slot': 5, 'no_new_hits': 2, 'q2_none': 3, 'below_margin': 1}; follow-ups 44 of 62 calls; llm errors []
+- rd K=10: inserted 14 ['rd-a01', 'rd-a11', 'rd-a12', 'rd-a14', 'rd-a15', 'rd-a17', 'rd-a19', 'rd-a20', 'rd-a24', 'rd-c10', 'rd-d04', 'rd-d08', 'rd-u06', 'rd-u10']; noted 0; strict false inserts ['rd-a01', 'rd-a11', 'rd-a12', 'rd-a15', 'rd-a17', 'rd-a19', 'rd-a24', 'rd-c10', 'rd-d04', 'rd-d08', 'rd-u06', 'rd-u10']; inference {}; llmq {'inserted': 14, 'gated': 29, 'none': 18, 'below_floor': 23, 'q2_none': 3, 'no_new_hits': 4}; follow-ups 44 of 62 calls; llm errors []
+- rd LLMQ costs: {"5": {"calls": 62, "ms_p50": 1304, "ms_p95": 2204, "ms_total": 88618, "prompt_tokens": 61062, "generated_tokens": 894}, "10": {"calls": 62, "ms_p50": 1097, "ms_p95": 1892, "ms_total": 72751, "prompt_tokens": 61062, "generated_tokens": 886}}
+- v7 K=5: inserted 10 ['dev-010', 'dev-021', 'dev-028', 'dev-034', 'dev-040', 'dev-049', 'dev-062', 'dev-066', 'dev-070', 'dev-071']; noted 0; strict false inserts ['dev-010', 'dev-021', 'dev-028', 'dev-034', 'dev-040', 'dev-049', 'dev-062', 'dev-066', 'dev-070', 'dev-071']; inference {}; llmq {'none': 30, 'no_new_hits': 13, 'below_floor': 13, 'inserted': 10, 'no_slot': 1, 'below_margin': 5, 'gated': 5}; follow-ups 42 of 72 calls; llm errors []
+- v7 LLMQ costs: {"5": {"calls": 72, "ms_p50": 851, "ms_p95": 1286, "ms_total": 58916, "prompt_tokens": 79420, "generated_tokens": 963}}
+
+Research-dev gold-pair funnel (association):
+
+| q | bridge | gold pair read: outcome | decision (DREAM2) | all_hops@5 (DREAM2) | LLMQ2 q2 | decision | target in q2's candidates | all_hops@5 (LLMQ2) |
+|---|---|---|---|---|---|---|---|---|
+| rd-a01 | alias | not a candidate | inserted | False | Teodor Malik relocation | inserted | [] | False |
+| rd-a02 | same-name | [30, 36] concept: kept | gated | False | None | gated | [] | False |
+| rd-a03 | partial | not a candidate | gated | False | None | gated | [] | False |
+| rd-a04 | same-name | [130, 133] concept: kept | below_margin | False | none | none | [] | False |
+| rd-a05 | same-name | [17, 115] concept: kept | gated | False | None | gated | [] | False |
+| rd-a06 | alias | not a candidate | gated | False | None | gated | [] | False |
+| rd-a07 | same-name | [41, 124] concept: kept | noted | False | Pemberton Cells town location | inserted | [1] | True |
+| rd-a08 | same-name | [7, 62] concept: c4_fail | gated | False | None | gated | [] | False |
+| rd-a09 | same-name | [39, 86] concept: kept | gated | False | None | gated | [] | False |
+| rd-a10 | alias | not a candidate | gated | False | None | gated | [] | False |
+| rd-a11 | same-name | not a candidate | inserted | False | Project Garnet cabinet 4 contents | inserted | [] | False |
+| rd-a12 | partial | not a candidate | inserted | False | Hallgarth Farms Cooperative cattle breed | inserted | [] | False |
+| rd-a13 | role | not a candidate | below_floor | False | QA lead name | below_floor | [] | False |
+| rd-a14 | same-name | [14, 41] concept: kept | noted | False | Galena project budget | no_slot | [3] | False |
+| rd-a15 | same-name | [23, 127] concept: kept | noted | True | Casimir Wodehouse hourly rate | inserted | [] | True |
+| rd-a16 | partial | not a candidate | inserted | False | October gateway outage sites | no_new_hits | [] | False |
+| rd-a17 | same-name | not a candidate | noted | True | Feldspar accuracy goal | no_slot | [] | True |
+| rd-a18 | same-name | [1, 35] concept: kept | no_slot | False | Project Feldspar's launch customer agreement renewal date | below_floor | [] | False |
+| rd-a19 | same-name | [2, 17] concept: kept | inserted | False | Casimir Wodehouse contact details | inserted | [] | False |
+| rd-a20 | same-name | not a candidate | inserted | False | Teodor Malik borrowed test equipment | inserted | [1, 5] | True |
+| rd-a21 | same-name | not a candidate | gated | False | None | gated | [] | False |
+| rd-a22 | same-name | [77, 131] concept: none | none_eligible | False | none | none | [] | False |
+| rd-a23 | same-name | [14, 95] concept: kept | inserted | False | Hugo Brannigan instrument | inserted | [3] | False |
+| rd-a24 | partial | [27, 129] concept: kept | no_slot | False | Roz Achterberg flight destination | no_slot | [1] | False |
+| rd-a25 | same-name | [14, 78] concept: kept | no_slot | False | CTO lent me book | q2_none | [] | False |
+| rd-a26 | same-name | [8, 29] concept: kept | inserted | True | Basalt developers building entrance code | below_floor | [] | False |
+
+
+Research-dev precision audit (40 of 181 kept statements, drawn with seed 20261201; labels in
+`eval/research2/results/a9-dev-audit-I1-rd.jsonl`, written from the dream's side file before the retrieval results
+were read): **35 S, 2 U-fact, 3 U-other → 0.875** (flags: T 2, X 1). The errors: "the Northmere Schools Trust, led
+by Ines Carvalho" (she is our account lead for it); "redesign … by mid-November" (the request was for a concept by
+then); a dashboard "which refreshes every 15 minutes … now refreshes every 5 minutes" (both values as current); a
+town that "has a network engineer role open … at the company"; and a statement without a main verb.
+
+**I1 decision: neither arm meets the gate.** DREAM2: research-dev net +1 (< +2) and precision 0.875 (< 0.90).
+LLMQ2: net +2, but 3 of 15 research-dev unanswerables (u05, u06, u10) and 10 of 77 v0.7 dev questions carry a
+false insert. Observations that motivate `a9-p2`: (1) the precision errors are changed relations, a stale value
+stated next to the newer one, and garbled sentences; (2) many long statements per entity compete in recall (a07's
+gold memory was kept but a non-gold memory about Galena acted as a note first); (3) LLMQ2 proposed a search for
+44 of 62 research-dev searches past the gates, most of them the question's own words (u05 "Hallgarth Farms
+Cooperative sheep breed", u06 "Project Malachite funding approved"), which repeat the first search; its two wins
+(a07, a20) came from indirect mentions resolved to a name ("Pemberton Cells town location", "Teodor Malik
+borrowed test equipment").
