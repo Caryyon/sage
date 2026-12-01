@@ -75,7 +75,7 @@ stdio.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `search` | `query`, `limit` (1–20, default 5) | Ranked passages: `title`, `heading_path`, `source`, `relevance`, `text`, plus an overall `confidence` (`high`, `medium`, `low`, `none`). Passages judged unrelated (`relevance: none`) are left out, so an off-topic question sends the client's model nothing. |
+| `search` | `query`, `limit` (1–20, default 5) | Ranked passages: `chunk_id`, `title`, `heading_path`, `source`, `relevance`, `text`, plus an overall `confidence` (`high`, `medium`, `low`, `none`). Passages judged unrelated (`relevance: none`) are left out, so an off-topic question sends the client's model nothing. A passage that a newer one corrects has `superseded_by` (the newer passage's `chunk_id`, `title`, `source`, `learned_at`, its `rank` among the hits when it is one, its sentence `statement` and the sentence it `updates`), and the guidance then asks the client to prefer the newer passage (see the README, "Corrections"). |
 | `recall` | `question`, `limit` | The same retrieval plus SAGE's extractive answer (a quoted sentence with numbered citations) or an abstention ("I haven't learned anything about that yet."). No LLM. |
 | `remember` | `text`, `important` | Stores a note as its own source (`note:<id>`), like `sage remember`. Remembering the same text twice is a no-op. |
 | `learn` | `paths` (absolute or `~/...`), `recursive` | Learns files (Markdown, text, HTML, PDF) **only inside `[mcp] learn_roots`**. Off by default. |

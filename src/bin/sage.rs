@@ -3299,6 +3299,19 @@ fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool) {
         );
         println!("    {}", sage::app::terminal_safe(&h.source));
         println!("    {}", sage::app::terminal_safe(&snippet(&h.text, query, 240)));
+        // A newer passage that a correction ranks above an older returned one: say so, since its
+        // score (the plain one) may be lower than the older passage's.
+        let updates: Vec<String> = result
+            .hits
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.superseded_by.as_ref().is_some_and(|s| s.chunk_id == h.chunk_id))
+            .map(|(j, _)| format!("[{}]", j + 1))
+            .collect();
+        if !updates.is_empty() {
+            let it = if updates.len() == 1 { "it" } else { "them" };
+            println!("    ↑ newer: updates {} and is ranked above {it}", updates.join(", "));
+        }
         if let Some(note) = sage::app::superseded_note(&result, i) {
             println!("    ↳ {}", sage::app::terminal_safe(&note));
         }
