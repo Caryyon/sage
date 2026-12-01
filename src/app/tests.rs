@@ -256,6 +256,32 @@ fn remember_stores_a_note_and_ask_finds_it() {
     assert!(matches!(s.remember("   ", false), Err(AppError::InvalidInput(_))));
 }
 
+// ── newer editions ───────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_newer_edition_learned_later_is_what_search_returns() {
+    let e = env();
+    let (mut s, _) = sage();
+    let list = |year: u32, sourdough: &str| {
+        format!(
+            "# Flourish price list {year}\n\nSourdough loaf £{sourdough}. Rye loaf £4.80. Cinnamon bun £2.90. Seeded batch \
+             loaf £3.70. Almond croissant £2.60. Orders open every weekday morning at the Salter Street counter.\n"
+        )
+    };
+    s.learn(&[e.write("prices-2026.md", &list(2026, "4.20"))], &hash_learn()).unwrap();
+    s.learn(&[e.write("prices-2027.md", &list(2027, "4.60"))], &hash_learn()).unwrap();
+    for lexical_only in [true, false] {
+        let res = s.search("How much is a sourdough loaf at Flourish?", &SearchOptions { limit: 5, lexical_only }).unwrap();
+        assert!(res.hits[0].text.contains("£4.60") && res.hits[0].source.ends_with("prices-2027.md"), "{res:?}");
+        assert!(res.hits.iter().all(|h| !h.text.contains("£4.20")), "the older edition is the suppressed copy: {res:?}");
+    }
+    // Re-learning the older file (changed by a blank line) makes it the more recently learned source.
+    let r = s.learn(&[e.write("prices-2026.md", &format!("{}\n", list(2026, "4.20")))], &hash_learn()).unwrap();
+    assert_eq!(r.replaced, 1);
+    let res = s.search("How much is a sourdough loaf at Flourish?", &SearchOptions { limit: 5, lexical_only: true }).unwrap();
+    assert!(res.hits[0].source.ends_with("prices-2026.md"), "{res:?}");
+}
+
 #[test]
 fn unrelated_questions_abstain() {
     let e = env();

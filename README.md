@@ -15,7 +15,9 @@ guessing. It runs on your machine and needs no LLM, no account and no API key.
 
 - **It learns your files.** Markdown, plain text, HTML and PDF. Documents are split along
   their headings, embedded on your machine and kept in one file. Learning an unchanged file
-  again does nothing; a changed file replaces its old version.
+  again does nothing; a changed file replaces its old version. When two different files hold
+  nearly the same passage (a newer edition of a price list or a guide), search shows the
+  passage of the file learned more recently, not the older copy.
 - **It answers with citations.** Search combines meaning (embeddings) with exact keywords, so
   names, IDs, ports and version numbers match; a reranker then reorders the best candidates
   (when its model is in the build, see below). An answer is either the sentence from your
