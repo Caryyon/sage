@@ -216,6 +216,19 @@ def marked_by(h, hits, spans, values):
     return False
 
 
+def mark_names(h, spans, values=()):
+    """Does hit h's supersession record name, as the statement it updates (the CLI's 'updates'
+    text), the sentence holding one of spans (or quoting one of values)? A mark can pair the right
+    passages and still name another sentence of the older passage as the one that changed."""
+    sb = h.get("superseded_by") if h else None
+    if not isinstance(sb, dict):
+        return False
+    up = norm(str(sb.get("updates") or ""))
+    if not up:
+        return False
+    return any(contains(up, norm(s)) for s in as_list(spans) if norm(s)) or any_in(up, values)
+
+
 def score_retrieval(q, hits, k):
     cat = q["category"]
     out = OrderedDict()
@@ -230,6 +243,7 @@ def score_retrieval(q, hits, k):
         out["stale_top1"] = sr == 1
         out["stale_marked"] = bool(sh and sh.get("superseded_by"))
         out["stale_marked_by_new"] = marked_by(sh, hits, q["evidence"], q["answers"])
+        out["stale_mark_names_stale"] = mark_names(sh, q["stale_evidence"], q["stale"])
     elif cat == "correction-trap":
         orr, oh = find(hits, q["evidence"], k)
         tr, _th = find(hits, q["trap_evidence"], k)
@@ -240,6 +254,7 @@ def score_retrieval(q, hits, k):
         out["orig_above_trap"] = orr is not None and (tr is None or orr < tr)
         out["orig_marked"] = bool(oh and oh.get("superseded_by"))
         out["orig_marked_by_trap"] = marked_by(oh, hits, q["trap_evidence"], q["trap_values"])
+        out["orig_mark_names_orig"] = mark_names(oh, q["evidence"], q["answers"])
         # without a reference run only the mark counts; add_reference() also counts rank flips
         out["false_supersession"] = out["orig_marked"]
     elif cat in ("still-true", "one-shot"):
@@ -250,6 +265,7 @@ def score_retrieval(q, hits, k):
         out["rr"] = 1.0 / r if r else 0.0
         if cat == "still-true":
             out["marked"] = bool(h and h.get("superseded_by"))
+            out["mark_names_fact"] = mark_names(h, q["evidence"])
     elif cat == "association":
         ranks = OrderedDict()
         for i, hop in enumerate(q["hops"]):
@@ -301,18 +317,28 @@ def reference_view(ref, ks):
 
 
 def add_reference(records, ref_by_id, ks):
-    """False supersession by rank flip (traps) and still-true retention, against a reference run."""
+    """False supersession by rank flip (traps) and still-true retention, against a reference run.
+
+    A rank flip: in the reference the original passage was returned and above the trap passage,
+    a trap passage outside the top K counting as below it (the reference's orig_above_trap); now
+    the trap passage is returned and the original is below it or gone. Still-true retention is
+    defined only for questions at rank 1 in the reference; a search error now counts as a loss."""
     for rec in records:
         ref = ref_by_id.get(rec["id"])
         if not ref:
             continue
         for k in ks:
             r, rr = rec["retrieval"].get(str(k)) or {}, (ref.get("retrieval") or {}).get(str(k)) or {}
-            if not r or not rr or r.get("error") or rr.get("error"):
+            if not r or not rr or rr.get("error"):
+                continue
+            if r.get("error"):
+                if rec["category"] == "still-true" and rr.get("hit1"):
+                    r["ref_hit1"] = True
+                    r["retained_hit1"] = False
                 continue
             if rec["category"] == "correction-trap":
-                was_above = rr.get("orig_rank") is not None and rr.get("trap_rank") is not None \
-                    and rr["orig_rank"] < rr["trap_rank"]
+                was_above = rr.get("orig_rank") is not None and \
+                    (rr.get("trap_rank") is None or rr["orig_rank"] < rr["trap_rank"])
                 now_below = r.get("trap_rank") is not None and (r.get("orig_rank") is None or r["trap_rank"] < r["orig_rank"])
                 r["ref_orig_above_trap"] = was_above
                 r["flipped_below_trap"] = bool(was_above and now_below)
@@ -337,6 +363,15 @@ def _ret(k, key):
         if r.get("error"):
             return 0.0
         v = r.get(key)
+        return None if v is None else float(v)
+    return f
+
+
+def _key(k, key):
+    """Like _ret, but a missing value stays missing even after a search error (for metrics that are
+    defined only on some questions, e.g. still-true retention; add_reference scores errors)."""
+    def f(rec):
+        v = (rec["retrieval"].get(str(k)) or {}).get(key)
         return None if v is None else float(v)
     return f
 
@@ -375,12 +410,14 @@ def metric_table(ks, with_answers):
             ("correction-true", f"stale_top1 (n={k})", k, _ret(k, "stale_top1"), False, True),
             ("correction-true", f"stale_marked@{k}", k, _ret(k, "stale_marked"), False, True),
             ("correction-true", f"stale_marked_by_new@{k}", k, _ret(k, "stale_marked_by_new"), False, True),
+            ("correction-true", f"stale_mark_names_stale@{k}", k, _ret(k, "stale_mark_names_stale"), False, True),
             ("correction-trap", f"hit@{k}", k, _ret(k, "hit"), False, True),
             ("correction-trap", f"orig_above_trap@{k}", k, _ret(k, "orig_above_trap"), True, True),
             ("correction-trap", f"orig_marked@{k}", k, _ret(k, "orig_marked"), False, True),
             ("correction-trap", f"false_supersession@{k}", k, _ret(k, "false_supersession"), True, True),
             ("still-true", f"hit@{k}", k, _ret(k, "hit"), False, True),
             ("still-true", f"marked@{k}", k, _ret(k, "marked"), False, True),
+            ("still-true", f"mark_names_fact@{k}", k, _ret(k, "mark_names_fact"), False, True),
             ("association", f"all_hops@{k}", k, _ret(k, "all_hops_hit"), True, True),
             ("association", f"target_hit@{k}", k, _ret(k, "target_hit"), False, True),
             ("association", f"anchor_hit@{k}", k, _ret(k, "anchor_hit"), False, True),
@@ -390,7 +427,7 @@ def metric_table(ks, with_answers):
             ("unanswerable", f"abstain (n={k})", k, _abst(k), True, True),
             ("answerable", f"false_abstention (n={k})", k, _abst(k), True, True),
         ]
-    rows.append(("still-true", f"hit@1 retention vs reference (n={k0})", k0, _ret(k0, "retained_hit1"), True, True))
+    rows.append(("still-true", f"hit@1 retention vs reference (n={k0})", k0, _key(k0, "retained_hit1"), True, True))
     if with_answers:
         rows += [
             ("correction-true", "answer_new_only", None, _ans("correct"), True, True),
@@ -480,6 +517,11 @@ def summarise(records, ks, with_answers, n_boot, seed):
                                            and (r["retrieval"].get(str(k)) or {}).get("marked")]
         lists[f"correction_stale_marked_by_new@{k}"] = [r["id"] for r in records if r["category"] == "correction-true"
                                                         and (r["retrieval"].get(str(k)) or {}).get("stale_marked_by_new")]
+        lists[f"correction_stale_mark_names_stale@{k}"] = [
+            r["id"] for r in records if r["category"] == "correction-true"
+            and (r["retrieval"].get(str(k)) or {}).get("stale_mark_names_stale")]
+        lists[f"still_true_mark_names_fact@{k}"] = [r["id"] for r in records if r["category"] == "still-true"
+                                                    and (r["retrieval"].get(str(k)) or {}).get("mark_names_fact")]
     k0 = min(ks)
     lists["still_true_lost_hit1_vs_reference"] = [r["id"] for r in records if r["category"] == "still-true"
                                                   and (r["retrieval"].get(str(k0)) or {}).get("retained_hit1") is False]

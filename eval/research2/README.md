@@ -154,9 +154,11 @@ statement as a fact; a one-shot not from a note; an out-of-domain term present i
 Warnings (reviewed by hand, `AUDIT.md`): a stale value elsewhere, short spans, single-source
 shortcuts, near-miss probe co-occurrence, one-shot paraphrases sharing more than one word.
 
-Current state (2026-12-01): both splits 0 errors. Association questions sharing a distinctive term
-with the target source: 0 of 26 on each split; shared content terms per question: dev mean 0.81
-(max 2), sealed mean 0.69 (max 2); the rarest shared term is in 6 or more sources on both.
+Current state (2026-12-01, after the audit in `AUDIT.md`): both splits 0 errors. Association
+questions sharing a distinctive term with the target source: 0 of 26 on each split; shared content
+terms per question: dev mean 0.73 (max 2), sealed mean 0.65 (max 2); the rarest shared term is in 6
+or more sources on both. An independent BM25 ranking of all sources by the question puts the
+target source at median rank 16 (dev) and 22 (sealed), never first.
 
 ## Harness
 
@@ -202,9 +204,9 @@ search would hide any reordering that needs both passages returned. A search err
 
 | category | headline | also |
 |---|---|---|
-| correction-true | `win@K`: the new span is in the top K and above the stale span (or the stale one is absent) | `hit@1/@5/@10` (new span), `stale_top1`, `stale_marked` (the stale hit carries `superseded_by`), `stale_marked_by_new` (the mark points at the new passage: its `rank` holds the new span, or its `statement` quotes it or the new value); by wording and by note/file |
-| correction-trap | `false_supersession@K`: the original passage carries a `superseded_by` mark, **or** (with `--reference`) it was above the trap passage in the reference run and is now below it (or gone); `orig_above_trap@K` | `hit@1/@5/@10` (original span), `orig_marked`, `orig_marked_by_trap`, by trap type; the lists of ids |
-| still-true | `hit@1` and, with `--reference`, **`hit@1 retention`**: of the questions at rank 1 in the reference, the fraction still at rank 1 | `hit@5/@10`, `marked`; the ids that lost rank 1 |
+| correction-true | `win@K`: the new span is in the top K and above the stale span (or the stale one is absent) | `hit@1/@5/@10` (new span), `stale_top1`, `stale_marked` (the stale hit carries `superseded_by`), `stale_marked_by_new` (the mark points at the new passage: its `rank` holds the new span, or its `statement` quotes it or the new value), `stale_mark_names_stale` (the sentence the mark says it updates, its `updates` text, holds the stale span or value: right passages *and* right sentence); by wording and by note/file |
+| correction-trap | `false_supersession@K`: the original passage carries a `superseded_by` mark (by any passage), **or** (with `--reference`) a rank flip: in the reference run the original was returned above the trap passage (a trap outside the top K counts as below it) and now the trap passage is returned above it, or the original is gone | `orig_above_trap@K`, `hit@1/@5/@10` (original span), `orig_marked`, `orig_marked_by_trap`, `orig_mark_names_orig`, by trap type; the lists of ids |
+| still-true | `hit@1` and, with `--reference`, **`hit@1 retention`**: of the questions at rank 1 in the reference, the fraction still at rank 1 (a search error now counts as a loss; questions not at rank 1 in the reference are left out) | `hit@5/@10`, `marked`, `mark_names_fact` (the mark's `updates` sentence holds the unchanged fact); the ids that lost rank 1 |
 | association | `all_hops@5`, `all_hops@10` (every hop's span, or an alternative, in the top K) | `target_hit`, `anchor_hit`, by bridge type |
 | topic-summary | `fact_coverage@K` | `full_coverage@K` |
 | one-shot | `hit@K` | `hit@1` |
@@ -258,3 +260,19 @@ They describe v0.8; nothing is decided on them. Results: `results/baseline-v0.8.
   Sunday time is correct and is counted as such.
 - **Distinctiveness is lexical**; an embedding model can still find a target through meaning.
 - Out-of-domain questions measure abstention only; an LLM may answer them from general knowledge.
+- **Same-sentence still-true facts.** 9 of 12 still-true facts per split are in the same sentence as
+  the corrected statement (each item's `notes` says which). A sentence-level supersession can't keep
+  those apart either; only the other 3 separate passage-level from sentence-level marking.
+- **Meaning reaches some association targets directly.** Lexical overlap with the target is low
+  (above), but dense retrieval still returns some targets for the question alone (dev A0: 8 of 26 in
+  the top 5), and when the target holds the only candidate an answer can be guessed without the
+  bridge. The bridge is still needed to *know* the answer.
+- **Notes carry the run date.** `sage remember` stamps a note "Note from <run date>"
+  (2026-12-01 for the baselines), while the world is set in 2027. After the audit no stale
+  source that a note corrects carries a date, but two dev trap originals do (x02's timetable and
+  x13's calendar; the sealed split was audited the same way, see its own log), which can only make
+  those traps easier for a reader who compares dates. Answers that cite "the note from 2026-12-01" depend on the run date.
+- **LLM answers are not deterministic.** Two A0 answer runs with identical retrieval (all 198 hit
+  lists equal) gave different text for 26 of 99 answers and different scores for 6; correction-true
+  `answer_new_only` was 8/16 in one and 9/16 in the other. Treat answer differences of one to three
+  questions as noise unless they repeat (see `results/baseline-v0.8.md`).

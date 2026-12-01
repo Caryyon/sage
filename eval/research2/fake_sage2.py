@@ -69,7 +69,7 @@ def search(st, q, n):
                     hits.remove(newer)
                     hits.insert(hits.index(older), newer)
                     older["superseded_by"] = {"chunk_id": newer["id"], "source": newer["source"],
-                                              "statement": newer["text"][:120]}
+                                              "statement": newer["text"][:120], "updates": older["text"][:120]}
                     break
     for i, h in enumerate(hits, 1):
         h["rank"] = i
