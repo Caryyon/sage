@@ -66,6 +66,63 @@ README, "Corrections (experimental, opt-in)".
   (15.4–16.0 s against 15.7–16.5 s, interleaved runs). See the README, "Corrections
   performance".
 
+### Fixed
+- A newer edition of a document is no longer hidden behind the older one. Near-duplicate
+  suppression kept whichever copy ranked first, so a newer edition that repeats most of the
+  older one (a price list with one price changed) lost its changed passage to the older copy.
+  Of near duplicates from different sources, search now returns the one from the most recently
+  learned source (later `learned_at`, then learning order), in the place of the best ranked
+  copy. Within one source the best ranked copy stays, and which candidates count as duplicates
+  is unchanged.
+- Notes no longer make search depend on the calendar date. `sage remember` put "Note from
+  <today>" in the title, which is embedded and indexed with the note (and read by the reranker
+  and by corrections), so the same notes searched differently on another day: the unchanged
+  build's research-dev lists differ from the frozen references of the day before in 74 of 182,
+  every one through a note hit. A note's stored title is now "Note" (or "Note (<origin>)") and is
+  shown as "Note from <date>", the date taken from when it was learned; no note date is embedded
+  or indexed. Existing stores are not re-embedded on read (their lexical index, reranker input and
+  corrections leave the date out at once); `sage status` counts the notes still embedded with
+  their date, and `sage reindex` with the store's own embedder re-embeds only those, without it.
+
+Evaluation of both fixes (dev splits only; release builds with `--features bundled-models`: before
+= 769bb56, fix 1 alone = 1c6e451, after = 6f83a01; all run on 2026-12-01; paired by question;
+search lists):
+
+- Eval v2 dev (`eval/research2`, 99 questions; on the research/r4 branch). Fix 1: c05 (sourdough
+  loaf £4.20 → £4.60) and c12 (Saturday pitch fee £22 → £24), the two newer-edition corrections,
+  now return the newer passage at rank 1 and the older one not at all, in both arms:
+  correction-true win@5 5/16 → 7/16 with corrections off and 7/16 → 9/16 on (+2/−0, exact
+  McNemar p = 0.5, 95% CI of the difference [0, 0.31]); nothing else moved (14 of 198 lists
+  changed, each swapping 2026-edition passages for the same passages of the 2027 edition).
+  Fix 2 changed 66 of 198 lists in A0 (38 questions), 65 of them through a note hit and one
+  through the lexical statistics (the notes' date terms left the index), and three questions in
+  both arms, all losses: o05 (one-shot) lost rank 1 (the gold note from 1 to 4, all five hits at relevance "none", the search
+  abstains either way); a24 (association) lost its anchor from the top 5 (rank 5 → 6, search
+  abstains either way); u06 (unanswerable) is no longer abstained on (a note's reranker score
+  0.163 → 0.202, over the "low" threshold). With corrections on, also c10's correct supersession
+  is no longer recorded (it was found at cosine 0.772, 0.02 over the 0.75 threshold, with "Note
+  from 2026-12-01" in the note's sentence passage; without the date the pair no longer passes
+  the detector), so c10's mark is gone (c10 is won by retrieval either way) and s08, the
+  unchanged fact in that passage, is back at rank 1.
+- Research dev (91 questions): fix 1 changes nothing (182 of 182 lists equal, hit for hit). Fix 2
+  changes 44 lists (25 questions, each through a note hit) and three questions, all gains, in
+  both arms: rd-a24 (association, all hops in the top 5), rd-o06 (one-shot, rank 2 → 1) and
+  rd-u13 (unanswerable, now abstained). The 8 confirmed supersessions with corrections on are
+  unchanged.
+- v0.7 dev (77 questions): 77 of 77 lists equal in both arms, hit for hit (no notes, no
+  duplicates across sources).
+- Fix 2 over both splits: +3/−3 questions (one-shot, association and unanswerable each +1/−1;
+  exact McNemar p = 1.0), plus s08 +1 and c10's mark −1 with corrections on. Every one of them
+  is a note whose score moved near a rank or threshold when the date words left its text. It
+  ships, because the old scores were themselves a function of the day: the unchanged build run
+  with the date 2026-12-02 (`TZ=Pacific/Kiritimati`) changes 30 of 198 eval v2 lists (A0) and
+  loses o05's rank 1 as well (a24, u06 and c10 stay as on 2026-12-01: those three follow from
+  removing the date, not from which date), and 6 of 182 research-dev lists; against the
+  references run on 2026-11-30 it differs in 74 of 182 research-dev lists and one outcome
+  (rd-p09, salience). The fixed build gives the same lists, hit for hit, on 2026-12-01
+  and 2026-12-02 (eval v2 and research dev, both arms; only the shown date and `learned_at` of a
+  note named in `superseded_by` differ).
+
 ### Known problems (corrections, experimental)
 - Wrong supersessions: two values of the same kind about different things, in passages that
   share a subject term, at a cosine just over the 0.75 threshold, with a cue such as "now". The
@@ -85,6 +142,12 @@ README, "Corrections (experimental, opt-in)".
   `Suspect` records (never used) vary with learning speed, as they did between A5's own runs:
   a source is "older" only if it was learned in an earlier second. With corrections off (the
   default) the lists equal v0.7's (A0): research dev 182 of 182, v0.7 dev 77 of 77.
+- That held on the day the references were run (2026-11-30): their notes are titled and
+  embedded with that date. On 2026-12-01 the same build differs from them in 74 of 182 research
+  dev lists, each through a note hit. Since the note fix above no note date is embedded or
+  indexed: the research-dev lists differ from the references in 76 of 182 (both arms), no longer
+  depend on the day, and keep the same 8 confirmed supersessions; v0.7 dev (no notes) still
+  equals them, 77 of 77.
 
 ## [0.7.0-dev] - unreleased
 

@@ -257,6 +257,14 @@ python3 eval/research/frozen_corrections_check.py --ref eval/research/results/fr
 `cube-A5-v7-A0.json`). These four reference runs are committed in `eval/research/results/frozen/`
 (dev splits only; `meta.split_dir` made relative); other result JSON stays git-ignored.
 
+The research-dev references hold notes that `sage remember` titled, embedded and indexed with the
+day they were run, 2026-11-30, so a build up to 769bb56 reproduces them only on that day (on
+2026-12-01: 74 of 182 lists differ, each through a note hit). Since 6f83a01 no note date is
+embedded or indexed: the product's research-dev lists differ from the references in 76 of 182
+(both arms, every one through a note), keep the same 8 confirmed supersessions and are the same on
+any day. Compare a product change against a product run of the parent commit, not against these
+references, wherever a note is involved; v0.7 dev has no notes and still matches 77 of 77.
+
 ### Metrics
 
 Retrieval metrics are scored on the top K hits of `search -n K`; a hit "contains" a span
