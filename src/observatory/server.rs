@@ -47,7 +47,7 @@ use super::layout::{MapLayout, SyncOutcome};
 use super::ratelimit::{client_key, RateLimiter};
 use super::{assets, background, learner, log, now_secs, ObserveConfig};
 use crate::knowledge::KnowledgeStore;
-use crate::app::{display_title, snippet, AskOptions, Sage};
+use crate::app::{display_title, snippet, Sage};
 use crate::config::{LlmConfig, SageConfig};
 use crate::knowledge::Confidence;
 
@@ -797,10 +797,7 @@ async fn search(
     let started = Instant::now();
     // Background embedding waits while this runs.
     let _in_flight = s.searches.enter();
-    let result = tokio::task::spawn_blocking(move || {
-        let opts = AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
-        reader.ask(&question, &opts).map(|(a, r)| (a, r, reader))
-    })
+    let result = tokio::task::spawn_blocking(move || super::curate::recall(&reader, &question).map(|(a, r)| (a, r, reader)))
     .await;
     let (answer, retrieval, reader) = match result {
         Ok(Ok(x)) => x,

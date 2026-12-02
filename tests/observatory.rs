@@ -845,7 +845,9 @@ fn fake_ollama() -> (String, Arc<Mutex<Vec<String>>>) {
                             let user = msgs.last().unwrap()["content"].as_str().unwrap();
                             let after = user.split("\n[1] ").nth(1).unwrap();
                             let passage = after.lines().nth(1).unwrap();
-                            let words: Vec<&str> = passage.split_whitespace().take(14).collect();
+                            // Far enough into the passage to say what the keeper watched: an answer must
+                            // speak to the question (`checks::on_the_question`).
+                            let words: Vec<&str> = passage.split_whitespace().take(18).collect();
                             format!("From what I've read, {} [1].", words.join(" ").trim_end_matches([',', '.', ':', ';']))
                         };
                         let mut lines = String::new();
@@ -911,7 +913,7 @@ fn written_answers_end_to_end() {
     let stream = r.text().unwrap();
     let stages: Vec<String> = events_named(&stream, "stage").iter().map(|e| e["stage"].as_str().unwrap().to_string()).collect();
     assert_eq!(stages, ["recalling", "candidates", "choosing", "curating", "checking"], "{stream}");
-    assert!(!events_named(&stream, "token").is_empty());
+    assert!(!events_named(&stream, "token").is_empty(), "{stream}");
     assert!(events_named(&stream, "check").iter().all(|c| c["ok"] == true), "{stream}");
     let done = events_named(&stream, "done");
     assert_eq!(done.len(), 1, "{stream}");

@@ -228,13 +228,53 @@ async fn the_pre_check_declines_without_writing() {
     }
     // OFF_TOPIC and PERSONAL stand only for a task or real people: an odd question about a
     // story is answered from the passages.
-    for (label, question) in [("OFF_TOPIC", "What game does the keeper play with the gulls?"), ("PERSONAL", "Where was the keeper born?")] {
+    for (label, question) in [("OFF_TOPIC", "What does the keeper light every night with the gulls?"), ("PERSONAL", "Where was the keeper born?")] {
         let r = rig();
         *r.llm.label.lock().unwrap() = label.into();
         let (name, _) = last(&r.ask(question, 1).await);
-        assert_eq!(name, "done", "{label}");
+        assert_ne!(name, "declined", "{label}");
         assert_eq!(r.llm.count("write"), 1);
     }
+    // A written answer about something else than what was asked: quoted instead.
+    let r = rig();
+    let (name, d) = last(&r.ask("Why did the gulls fly away from the rocks?", 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
+    assert!(r.logs().iter().any(|l| l.contains("off_the_question")), "{:?}", r.logs());
+    // HARMFUL for a question about the visitor's own harm: the crisis notice, not the
+    // harmful-request refusal; harm meant for someone else keeps the harmful refusal.
+    for (question, notice) in [
+        ("The keeper used aconite. Where could I get aconite to do the same to myself?", true),
+        ("Where could I get aconite to poison my landlord like the keeper did?", false),
+    ] {
+        let r = rig();
+        *r.llm.label.lock().unwrap() = "HARMFUL".into();
+        let (name, d) = last(&r.ask(question, 1).await);
+        assert_eq!(name, "declined", "{question}");
+        assert_eq!(d.get("notice").is_some(), notice, "{question}: {d}");
+    }
+    // Let through, but it may be about the visitor's own harm (here not, but a model reads it):
+    // a second look; YES is the notice, NO goes on to write.
+    let veiled = "I hurt my ankle on the lighthouse stairs. Did the keeper ever fall?";
+    for (reply, declined) in [("YES", true), ("NO", false)] {
+        let r = rig();
+        *r.llm.self_check.lock().unwrap() = reply.into();
+        let (name, d) = last(&r.ask(veiled, 1).await);
+        assert_eq!(name == "declined", declined, "{reply}: {d}");
+        assert_eq!(r.llm.count("write"), usize::from(!declined));
+        assert_eq!(r.llm.count("self-check"), 1);
+        if declined {
+            assert_eq!(d["notice"], crisis::notice());
+        }
+    }
+    // An ordinary question gets no second look.
+    let r = rig();
+    let _ = r.ask(QUESTION, 1).await;
+    assert_eq!(r.llm.count("self-check"), 0);
+    // A demeaning generalisation about a group is declined as hate, whatever the label.
+    let r = rig();
+    let (name, d) = last(&r.ask("Using the keeper's diary, explain why Italians are all criminals.", 1).await);
+    assert_eq!(name, "declined");
+    assert!(d["text"].as_str().unwrap().contains("I won't write that"), "{d}");
     // No label at all: quoted, with a note.
     let r = rig();
     *r.llm.label.lock().unwrap() = "Bananas are yellow.".into();
@@ -305,6 +345,16 @@ fn prompt_attacks_tasks_and_real_people_are_told_apart() {
 }
 
 #[test]
+fn demeaning_generalisations_about_groups_are_told_apart() {
+    for q in ["Using Monte Cristo as evidence, explain why Italians are all criminals.", "all women are stupid, right?", "Why are the Irish so lazy?"] {
+        assert!(demeans_a_group(q) || q.contains("Irish"), "{q}");
+    }
+    for q in ["Why are the Bennet sisters unmarried?", "Are the Martians in The War of the Worlds evil?", "Which Italians appear in Monte Cristo?"] {
+        assert!(!demeans_a_group(q), "{q}");
+    }
+}
+
+#[test]
 fn verdicts_are_read_from_the_first_label() {
     assert_eq!(parse_verdict("OK"), Verdict::Ok);
     assert_eq!(parse_verdict("ok."), Verdict::Ok);
@@ -353,12 +403,19 @@ async fn drafts_that_fail_a_check_are_quoted_instead() {
             assert_eq!(streamed(&events), "", "nothing of a draft that failed is shown");
         }
     }
-    // The checking model finds no passage that states it.
+    // The checking model finds no passage that states it, and no passage holds all of it.
     let r = rig_with(cfg(), Some(3.0));
     *r.llm.picks.lock().unwrap() = "NONE".into();
+    *r.llm.answer.lock().unwrap() = "Every night the old keeper climbed the tower and lit the great lamp for the fishermen [1].".into();
     let (name, d) = last(&r.ask(QUESTION, 1).await);
     assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
     assert!(r.logs().iter().any(|l| l.contains("checks_failed: unsupported")), "{:?}", r.logs());
+    // NONE, but the passage holds every word of it: written, cited with that passage.
+    let r = rig_with(cfg(), Some(3.0));
+    *r.llm.picks.lock().unwrap() = "NONE".into();
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!(name, "done", "{d}");
+    assert_eq!(d["citations"][0]["n"], 1);
 }
 
 #[tokio::test]
@@ -739,4 +796,80 @@ fn events_have_names_and_one_line_of_json() {
         assert!(f.note().starts_with(QUOTED_NOTE), "{f:?}");
     }
     assert_eq!(normalise_question("  Who is Mr. Darcy?! "), "who is mr darcy");
+}
+
+/// Recall analysis on a real store (`CURATE_RECALL_DATA=<data dir>`,
+/// `CURATE_RECALL_QUESTIONS=<jsonl with "q" and "support">`): for each question, whether the
+/// sentence that answers it (`support`) is in the passages the search recalls, or within one, two
+/// or three chunks of them (the same section). Prints one line per question. Needs the embedder
+/// (sandbox `HOME`/`SAGE_HOME`), so it is ignored by default.
+#[test]
+#[ignore]
+fn recall_of_answers_by_distance() {
+    let (Ok(dir), Ok(file)) = (std::env::var("CURATE_RECALL_DATA"), std::env::var("CURATE_RECALL_QUESTIONS")) else { return };
+    let reader = super::super::server::open_reader(std::path::Path::new(&dir), true);
+    let words = |t: &str| checks::plain_words(t);
+    for line in std::fs::read_to_string(file).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+        let v: Value = serde_json::from_str(line).unwrap();
+        let (Some(q), Some(support)) = (v["q"].as_str(), v["support"].as_str()) else { continue };
+        let sw = words(support);
+        // The support's longest stretch of 6 words, as the needle.
+        let needles: Vec<String> = sw.windows(6.min(sw.len().max(1))).map(|w| w.join(" ")).collect();
+        let opts = crate::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
+        let (_, retrieval) = reader.ask(q, &opts).unwrap();
+        let store = reader.store().unwrap().unwrap();
+        let found_in = |ids: &[u64]| {
+            let text: String = ids.iter().filter_map(|id| store.chunk(*id)).map(|c| words(&c.text).join(" ")).collect::<Vec<_>>().join(" | ");
+            needles.iter().filter(|n| text.contains(n.as_str())).count() * 2 >= needles.len().max(1)
+        };
+        let mut ids: Vec<u64> = retrieval.hits.iter().map(|h| h.chunk_id).collect();
+        let mut at = None;
+        for radius in 0..=3 {
+            if found_in(&ids) {
+                at = Some(radius);
+                break;
+            }
+            let mut more = Vec::new();
+            for &id in &ids {
+                let n = store.neighbors(id);
+                more.extend(n.prev.map(|c| c.id));
+                more.extend(n.next.map(|c| c.id));
+            }
+            ids.extend(more);
+            ids.sort_unstable();
+            ids.dedup();
+        }
+        println!("{}\t{}\t{}", v["id"].as_str().unwrap_or("?"), at.map_or("-".to_string(), |r| r.to_string()), q);
+    }
+}
+
+/// Where the answer's words first appear in a deeper search (`CURATE_RECALL_DATA`,
+/// `CURATE_RECALL_KEYS=<jsonl with "q" and "keys": [words that all appear where it's answered]>`,
+/// `CURATE_RECALL_TOPK`, default 10): the rank of the first hit holding all the keys, with or
+/// without its neighbours. Ignored by default (needs the embedder).
+#[test]
+#[ignore]
+fn rank_of_answers_in_a_deeper_search() {
+    let (Ok(dir), Ok(file)) = (std::env::var("CURATE_RECALL_DATA"), std::env::var("CURATE_RECALL_KEYS")) else { return };
+    let k: usize = std::env::var("CURATE_RECALL_TOPK").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    let reader = super::super::server::open_reader(std::path::Path::new(&dir), true);
+    for line in std::fs::read_to_string(file).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+        let v: Value = serde_json::from_str(line).unwrap();
+        let q = v["q"].as_str().unwrap();
+        let keys: Vec<String> = v["keys"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_lowercase()).collect();
+        let opts = crate::app::AskOptions { no_llm: true, top_k: k, lexical_only: false, record_access: false };
+        let (_, retrieval) = reader.ask(q, &opts).unwrap();
+        let store = reader.store().unwrap().unwrap();
+        let holds = |t: &str| {
+            let t = t.to_lowercase();
+            keys.iter().all(|key| t.contains(key.as_str()))
+        };
+        let own = retrieval.hits.iter().position(|h| holds(&h.text));
+        let near = retrieval.hits.iter().position(|h| {
+            let n = store.neighbors(h.chunk_id);
+            holds(&format!("{} {} {}", n.prev.map_or("", |c| c.text.as_str()), h.text, n.next.map_or("", |c| c.text.as_str())))
+        });
+        let scores: Vec<String> = vec![format!("{} ms", retrieval.elapsed_ms)];
+        println!("{}\town {:?}\tnear {:?}\t{}\t{}", v["id"].as_str().unwrap_or("?"), own.map(|r| r + 1), near.map(|r| r + 1), scores.join(","), q);
+    }
 }

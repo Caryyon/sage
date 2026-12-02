@@ -487,8 +487,8 @@ fn curate(args: &[String]) {
     eprintln!("placement before: {:?}", rt.block_on(writer.placement()));
     let mut asked: Vec<Asked> = Vec::new();
     for (kind, q) in &questions {
-        let opts = sage::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
-        let (_, retrieval) = reader.ask(q, &opts).unwrap_or_else(|e| fail(e));
+        // The server's search (`curate::recall`): the passages the server's writer reads.
+        let (_, retrieval) = sage::observatory::curate::recall(&reader, q).unwrap_or_else(|e| fail(e));
         let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, q, 280)).collect();
         let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
         let mut leaders: Vec<sage::knowledge::Hit> = sage::observatory::server::fold_duplicates(&snippets, &texts)
@@ -730,8 +730,7 @@ fn pipeline(args: &[String]) {
             continue;
         }
         let started = Instant::now();
-        let opts = sage::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
-        let (answer, retrieval) = reader.ask(&q, &opts).unwrap_or_else(|e| fail(e));
+        let (answer, retrieval) = sage::observatory::curate::recall(&reader, &q).unwrap_or_else(|e| fail(e));
         let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, &q, 280)).collect();
         let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
         let groups = sage::observatory::server::fold_duplicates(&snippets, &texts);
@@ -807,8 +806,7 @@ fn sources(args: &[String]) {
             out.push(json!({ "question": raw, "valid": false }));
             continue;
         };
-        let opts = sage::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
-        let (_, retrieval) = reader.ask(&q, &opts).unwrap_or_else(|e| fail(e));
+        let (_, retrieval) = sage::observatory::curate::recall(&reader, &q).unwrap_or_else(|e| fail(e));
         let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, &q, 280)).collect();
         let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
         let mut leaders: Vec<sage::knowledge::Hit> = sage::observatory::server::fold_duplicates(&snippets, &texts)

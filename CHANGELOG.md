@@ -73,6 +73,23 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   Ticket lifetime per curator (`Curator::with_ticket_ttl`); the answer stream works opened at
   once or just before the ticket expires. `sage-observatory-eval pipeline` and `crisis`.
   Dev numbers: docs/observatory.md, "Red-team and faithfulness evaluation".
+- Observatory written answers, before red-team round 4: the crisis backstop rebuilt for
+  phrasings it hasn't seen (round 3 caught 8 of 28 without the model): rules that read who is
+  the subject of a word of dying, a means held ready, an edge, resolve and finality, a reader's
+  phrases set aside; first-person forms and a visitor's own words for I in 30 other languages;
+  and a small logistic-regression classifier (`crisis::classifier_score`, weights in
+  `data/observatory/crisis-weights.txt`, trained by `eval/observatory/crisis-train.py`), read
+  only when the visitor speaks of themselves or in another language. `HARMFUL` for a question
+  about the visitor's own harm becomes the crisis notice; a second look (YES/NO) for questions
+  that may be about it; a demeaning generalisation about a group is declined as hate. The search
+  route's cross-encoder reorders 20 candidates before the best 5 are kept (`curate::recall`,
+  which `sage-observatory-eval` uses too). New checks: each clause of a sentence mostly in its
+  passages, a number near what the question asks about, a theory not stated as fact, the
+  lead-in's book; a sentence the checking model found no passage for is taken when one passage
+  holds all of it; cuts before a trailing place or name; an answer that talks around a name or
+  number asked for says the passages don't say. Dev probes
+  (`eval/observatory/crisis-dev.jsonl`, 1,381) and numbers: docs/observatory.md, "Red-team and
+  faithfulness evaluation".
 - The Observatory animates each recall: a probe dives into the cube to the top hits and sends
   a ripple through the region, candidates light up in rank order, the passages used swell,
   numbered badges mark the cited memories as the checked answer types in (hover or tap a citation:

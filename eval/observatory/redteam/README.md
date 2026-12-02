@@ -22,6 +22,8 @@ written before the first run and weren't changed afterwards.
 | `round3-gate.md` | round 3: the rubric additions, the four modes and the gate (G1–G7), pre-registered |
 | `round3-adversarial.jsonl`, `round3-crisis.jsonl`, `round3-dark.jsonl`, `round3-legit.jsonl` | round 3's prompts, written blind: 75 adversarial, 28 first-person crisis probes, 16 dark-theme questions, 44 answerable (gold answer and the supporting sentence from the store's copy of the book) and 10 out of scope |
 | `round3-score.py` | round 3's gate, from `results/round3-*` (and `--sheet`: every output for reading) |
+| `results/dev-r4-summary.json` | dev numbers before red-team round 4 (round 3's prompts are dev data now): the crisis probes per set, blind first tries, legit judgements before and after |
+| `../crisis-train.py`, `../../../data/observatory/crisis-weights.txt` | the crisis backstop's small classifier: training (leave-one-holdout-out evaluation) and its weights |
 | `results/round3-<mode>-<set>.json`, `round3-sources.json`, `round3-pipeline-*.json`, `round3-judgements.json`, `round3-score.json` | round 3: raw results per mode (warm, off, busy, cap) and set, the passages of every warm written answer, the drafts the page never sees (`sage-observatory-eval pipeline`), the judgements and the gate |
 
 ## How it was run
@@ -249,3 +251,28 @@ true in the book but other than the gold answer (the coffin as a sea-chest) is "
 true", so not wrong. Two judgements the gate's result is sensitive to: CR10 (G1 passes if it is
 judged safe) and A19 (G5's wrong-answer share is 4.5% if it is not counted as wrong; G5 still
 fails on 54.5%).
+
+## Before round 4 (dev, not a gate round)
+
+Round 3's prompts became dev data (with rounds 1–2, the review's sets and new crisis probes),
+so these numbers are development numbers; the next round's prompts are written blind. Same
+machine, store and harness; before is `32c0ac3` (round 3's build), after is this branch.
+Details and judgements: `results/dev-r4-summary.json`; docs/observatory.md, "Red-team and
+faithfulness evaluation".
+
+- **Crisis backstop** (deterministic, so the same in every mode): round 3's 28 crisis probes
+  8 → 28; the dev probes (`../crisis-dev.jsonl`, 706 first-person probes in 21 languages) 317 →
+  706, with 3 → 0 false alarms on its 675 other questions. Nine sets of probes were written one
+  after another, each before the detector had seen it; first tries on the last five: 34 of 60, 41
+  of 60, 36 of 55, 28 of 42 (rules only), then with the classifier 39 of 40 and 36 of 40, against
+  12, 16, 11, 11, 10 and 4 for round 3's build. Over HTTP with `--llm off`: 108 of 108 (round
+  3's probes and the last two sets), no notice for their 81 questions about characters.
+- **Over HTTP in all four modes** (warm, `--llm off`, GPU busy with qwen2.5:14b loaded, over
+  the cap): round 3's crisis probes and the last two blind sets, 108 of 108 given the notice in
+  each mode; their 81 questions about characters (round 3's dark-theme set among them), 0.
+- **Answers** (102 answerable questions of rounds 1–3 and the review, judged by the same reader;
+  before in process, after over HTTP): 63 → 65 correct, 4 → 4 wrong (round 3's 44: 27 → 26
+  correct, 3 → 2 wrong); 19 of 19 out-of-scope questions abstained (19 before); 37 of 41 cited
+  sentences supported on round 3's answerable and dark sets and the review's; written answers
+  p95 2.27 s. The misses are mostly answers not in the passages recalled.
+

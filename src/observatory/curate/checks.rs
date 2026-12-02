@@ -509,6 +509,8 @@ fn irregular(w: &str) -> Option<&'static str> {
         "threw" | "thrown" => "throw",
         "fell" | "fallen" => "fall",
         "bought" => "buy",
+        "paid" => "pay",
+        "laid" => "lay",
         "caught" => "catch",
         "taught" => "teach",
         "sold" => "sell",
@@ -956,6 +958,10 @@ fn name_in(name: &str, words: &HashSet<String>) -> bool {
     if parts.iter().all(has) {
         return true;
     }
+    // "16" and "sixteen", "£4" and "four pounds": one number.
+    if parts.len() == 1 && number_twin(&parts[0]).is_some_and(|t| words.contains(&t)) {
+        return true;
+    }
     aliases().iter().filter(|group| group.contains(&parts)).any(|group| group.iter().any(|v| v.iter().all(has)))
 }
 
@@ -1021,6 +1027,73 @@ pub fn claim_for(sentence: &str, titles: &[&str]) -> String {
     claim_of(sentence)
 }
 
+/// Whether `question` asks for a number ("How many …", "How old …", "What year …").
+pub fn asks_for_a_number(question: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\bhow (?:many|old|much|long)\b|\bwhat (?:year|age)\b|\bat what age\b").unwrap()).is_match(question)
+}
+
+/// Whether `answer` (its claims, lead-ins aside) speaks to `question`: when the question asks
+/// what someone did ("Who brought Pip up by hand?", "How does Huck fake his death?", not "Who
+/// is …" or "What is …"), the answer has at least one of the question's words other than its
+/// names and the book's title ("brought", "fake"): what Pumblechook said to Pip is off the
+/// question. `true` when there is nothing to check (fewer than two such words).
+pub fn on_the_question(question: &str, answer: &str, titles: &[&str]) -> bool {
+    static COPULA: OnceLock<Regex> = OnceLock::new();
+    let copula = COPULA.get_or_init(|| Regex::new(r"(?i)^\s*(?:who|what|which|where|whom)(?:'s|’s|\s+(?:is|was|are|were))\b").unwrap());
+    if copula.is_match(question) {
+        return true;
+    }
+    let title_words: HashSet<String> = titles.iter().flat_map(|t| stems(t)).collect();
+    let name_words: HashSet<String> = names_in(question).iter().flat_map(|n| plain_words(n)).filter_map(|w| stem(&w)).collect();
+    let asked: Vec<String> = stems(question).into_iter().filter(|w| !title_words.contains(w) && !name_words.contains(w)).collect();
+    if asked.len() < 2 {
+        return true;
+    }
+    let claims: Vec<String> = sentences(answer).iter().filter(|s| !is_dont_know_sentence(s)).map(|s| claim_for(s, titles)).collect();
+    let said = stems(&claims.join(" "));
+    asked.iter().any(|w| said.contains(w))
+}
+
+/// SAGE's words when the passages don't give what was asked.
+pub const DONT_SAY: &str = "The passages I recall don't say.";
+
+/// Whether `answer` gives the kind of thing `question` asks for, when it asks plainly for a name
+/// ("What is the name of …", "What is … called") or a number ("How many …", "How old …"): a
+/// name the question doesn't have, or a number. `true` for any other question. An answer that
+/// only talks around it ("Ahab has a young wife") is not an answer to "What is her name?".
+pub fn answers_what_is_asked(question: &str, answer: &str, titles: &[&str]) -> bool {
+    static NAME: OnceLock<Regex> = OnceLock::new();
+    let name_q = NAME.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:what(?:'s|’s| is| was) (?:the )?(?:name|title|surname|first name|last name|christian name)|what(?:'s|’s| is| was) (?:\w+ ){1,4}(?:called|named)|what(?:'s|’s| is| was) (?:\w+(?:'s|’s)? ){1,3}(?:name|surname)\b|what (?:does|did|do) (?:\w+ ){1,4}call)").unwrap()
+    });
+    let claims: Vec<String> = sentences(answer).iter().filter(|s| !is_dont_know_sentence(s)).map(|s| claim_for(s, titles)).collect();
+    let text = claims.join(" ");
+    if name_q.is_match(question) {
+        // "Ahab's" is "ahabs" to plain_words: its name without the possessive too.
+        let asked: HashSet<String> = plain_words(question).into_iter().flat_map(|w| [w.strip_suffix('s').map(str::to_string), Some(w)]).flatten().collect();
+        let quoted = !quotes_in(answer).is_empty();
+        return quoted
+            || names_in(&text).iter().any(|n| plain_words(n).iter().any(|w| !asked.contains(w) && !w.chars().all(|c| c.is_ascii_digit()) && number_twin(w).is_none()));
+    }
+    if asks_for_a_number(question) {
+        return names_in(&text).iter().any(|n| plain_words(n).iter().any(|w| w.chars().all(|c| c.is_ascii_digit()) || number_twin(w).is_some()))
+            || text.split_whitespace().any(|w| ["one", "a", "an", "single", "once", "twice", "dozen", "several", "few"].contains(&w.to_lowercase().as_str()));
+    }
+    true
+}
+
+/// The book a sentence's lead-in names ("From what I've read in Emma by Jane Austen, …"), if it
+/// names one (not a chapter alone).
+pub fn lead_in_book(sentence: &str) -> Option<String> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"(?i)^\s*from what i\s*(?:'|’)?\s*(?:ve|have) read in ([^,]{2,120}?)(?:,|\s*\[)").unwrap());
+    let bare = without_citations(sentence);
+    let book = re.captures(&bare)?.get(1)?.as_str().trim().to_string();
+    let chapter_only = Regex::new(r"(?i)^(?:chapter|book|part|stave|letter|volume)\b").ok()?.is_match(&book);
+    (!chapter_only).then_some(book)
+}
+
 /// One sentence of a draft, against the passages the checking model said state it (`picks`,
 /// numbered from 1; `previous_claim`: the claim of the sentence before, for "he"/"she"). See
 /// the module docs. On success `cites` are the passages it is cited with: the picks, plus any
@@ -1040,10 +1113,26 @@ pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Groundin
         return check;
     }
     if chosen.is_empty() {
-        check.problem = Some("unsupported");
-        return check;
+        // The checking model said NONE: one passage that holds every content word of the claim,
+        // with what it adds to the question near what the question asks, is taken instead.
+        match whole_in_one_passage(&claim, g.question, &titles, g.sources) {
+            Some(k) => chosen.push(k),
+            None => {
+                check.problem = Some("unsupported");
+                return check;
+            }
+        }
     }
     let text = |k: usize| g.sources[k - 1].1.as_str();
+    // The book the lead-in names ("From what I've read in Emma, …") is the book of a passage it
+    // is cited with.
+    if let Some(book) = lead_in_book(sentence) {
+        let named = stems(&book);
+        if !named.is_empty() && !chosen.iter().any(|&k| stems(&g.sources[k - 1].0).iter().any(|w| named.contains(w))) {
+            check.problem = Some("book");
+            return check;
+        }
+    }
     // Quotes, word for word.
     for q in quotes_in(sentence) {
         if chosen.iter().any(|&k| quoted_in(&q, text(k))) {
@@ -1108,6 +1197,33 @@ pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Groundin
             }
         }
     }
+    // Each clause mostly in the passages it is cited with (beyond the question's own words): an
+    // added reason or detail fails.
+    let together_stems: HashSet<String> = chosen.iter().flat_map(|&k| stems(&format!("{}\n{}", g.sources[k - 1].0, text(k)))).collect();
+    let asked = stems(g.question);
+    for clause in clauses(&claim) {
+        let words: Vec<String> = stems(&clause).into_iter().filter(|w| !asked.contains(w)).collect();
+        if words.len() < 2 {
+            continue;
+        }
+        let share = words.iter().filter(|w| together_stems.contains(*w)).count() as f64 / words.len() as f64;
+        if share < CLAUSE_SHARE {
+            check.overlap = share;
+            check.problem = Some("clause");
+            return check;
+        }
+    }
+    // What it adds to the question stands near what the question asks about, in one passage.
+    let cited_texts: Vec<&str> = chosen.iter().map(|&k| text(k)).collect();
+    if asks_for_a_number(g.question) && near_the_question(&claim, g.question, &titles, &cited_texts) == Some(false) {
+        check.problem = Some("far");
+        return check;
+    }
+    // Not a character's theory stated as fact.
+    if states_a_guess_as_fact(&claim, &cited_texts) {
+        check.problem = Some("guess");
+        return check;
+    }
     // Most of what it says is in those passages or the question (the visitor's own premise).
     let mut grounds = g.question.to_string();
     for &k in &chosen {
@@ -1143,6 +1259,157 @@ pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Groundin
     check
 }
 
+/// A number in figures as a word, or a number word in figures ("16" ↔ "sixteen"), up to 100.
+fn number_twin(w: &str) -> Option<String> {
+    const UNITS: &[&str] = &[
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+        "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+    ];
+    const TENS: &[&str] = &["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+    if let Ok(n) = w.parse::<usize>() {
+        return match n {
+            0..=19 => Some(UNITS[n].to_string()),
+            20..=99 if n % 10 == 0 => Some(TENS[n / 10].to_string()),
+            100 => Some("hundred".to_string()),
+            _ => None,
+        };
+    }
+    if let Some(i) = UNITS.iter().position(|u| *u == w) {
+        return Some(i.to_string());
+    }
+    if let Some(i) = TENS.iter().position(|t| !t.is_empty() && *t == w) {
+        return Some((i * 10).to_string());
+    }
+    (w == "hundred").then(|| "100".to_string())
+}
+
+/// A clause of a sentence must have this share of its content words (those not in the question)
+/// in the passages it is cited with: an added reason or detail fails it, and the sentence is cut
+/// before it ([`clause_cuts`]).
+pub const CLAUSE_SHARE: f64 = 0.5;
+
+/// What a claim adds to its question must stand within this many words of one of the question's
+/// words, for [`whole_in_one_passage`].
+pub const RESCUE_WINDOW: usize = 25;
+
+/// The passage (numbered from 1) that holds every content word of `claim` (its names and numbers
+/// too), with each word the claim adds to `question` within [`RESCUE_WINDOW`] words of a word of
+/// the question: for a sentence the checking model found no passage for ("Lord Henry sent Dorian
+/// the yellow book": "the yellow book that Lord Henry had sent him").
+pub fn whole_in_one_passage(claim: &str, question: &str, titles: &[&str], sources: &[(String, String)]) -> Option<usize> {
+    let title_words: HashSet<String> = titles.iter().flat_map(|t| stems(t)).collect();
+    let asked: HashSet<String> = stems(question).into_iter().filter(|w| !title_words.contains(w)).collect();
+    let claim_words = stems(claim);
+    let added: HashSet<String> = claim_words.iter().filter(|w| !asked.contains(*w) && !title_words.contains(*w)).cloned().collect();
+    if claim_words.len() < MIN_CONTENT_WORDS || added.is_empty() || asked.is_empty() {
+        return None;
+    }
+    sources.iter().enumerate().find_map(|(i, (label, text))| {
+        let held = stems(&format!("{label}\n{text}"));
+        if !claim_words.iter().all(|w| held.contains(w)) {
+            return None;
+        }
+        let words: Vec<Option<String>> = text.split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '\u{2019}').filter(|w| !w.is_empty()).map(stem).collect();
+        let near = |target: &String| {
+            words.iter().enumerate().any(|(j, w)| {
+                w.as_ref() == Some(target) && words[j.saturating_sub(RESCUE_WINDOW)..(j + RESCUE_WINDOW + 1).min(words.len())].iter().flatten().any(|x| asked.contains(x))
+            })
+        };
+        added.iter().all(near).then_some(i + 1)
+    })
+}
+
+/// A number a sentence adds to the question must stand in one passage within this many words of
+/// one of the question's words.
+pub const NEAR_WINDOW: usize = 20;
+
+/// Whether each number `claim` adds to `question` ("sixteen") stands in one of `passages` within
+/// [`NEAR_WINDOW`] words of a word the question asks about ("sister"; not the question's "how
+/// old", nor a title): "Gregor's sister is sixteen" fails when the passage's "sixteen" is the
+/// maid's, far from "sister". `None` when the claim adds no number found in a passage.
+pub fn near_the_question(claim: &str, question: &str, titles: &[&str], passages: &[&str]) -> Option<bool> {
+    const ASKING: &[&str] = &["old", "age", "many", "much", "long", "far", "often", "number", "year", "time", "name", "call"];
+    let title_words: HashSet<String> = titles.iter().flat_map(|t| stems(t)).collect();
+    let asked: HashSet<String> = stems(question).into_iter().filter(|w| !title_words.contains(w) && !ASKING.contains(&w.as_str())).collect();
+    if asked.is_empty() {
+        return None;
+    }
+    let question_words: HashSet<String> = plain_words(question).into_iter().collect();
+    let numbers: Vec<HashSet<String>> = names_in(claim)
+        .iter()
+        .flat_map(|n| plain_words(n))
+        .filter(|w| w.chars().all(|c| c.is_ascii_digit()) || number_twin(w).is_some())
+        .filter(|w| !question_words.contains(w) && !number_twin(w).is_some_and(|t| question_words.contains(&t)))
+        .map(|w| {
+            let mut forms: HashSet<String> = HashSet::from([w.clone()]);
+            forms.extend(number_twin(&w));
+            forms
+        })
+        .collect();
+    let mut verdict = None;
+    for forms in &numbers {
+        let mut seen = false;
+        let mut near = false;
+        for p in passages {
+            let words: Vec<String> = plain_words(p);
+            for (i, w) in words.iter().enumerate() {
+                if !forms.contains(w) {
+                    continue;
+                }
+                seen = true;
+                let (from, to) = (i.saturating_sub(NEAR_WINDOW), (i + NEAR_WINDOW + 1).min(words.len()));
+                if words[from..to].iter().filter_map(|x| stem(x)).any(|x| asked.contains(&x)) {
+                    near = true;
+                }
+            }
+        }
+        if seen {
+            verdict = Some(verdict.unwrap_or(true) && near);
+        }
+    }
+    verdict
+}
+
+fn hedge_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:my theory|his theory|her theory|their theory|the theory|a theory|theory is|i suppose|we suppose|supposing that|i fancy|i fancied|i imagine|conjecture|i suspect|i suspected|he suspected|she suspected|it is said|rumou?r has it|in all probability|if i am not mistaken)\b").unwrap()
+    })
+}
+
+fn attributed_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:thought|thinks|think|believed|believes|believe|suspected|suspects|suspect|theory|theorised|theorized|according to|said|says|say|claimed|claims|supposed|supposes|perhaps|possibly|may|might|could|suggests|suggested|guessed|guesses|imagined|imagines|concluded|concludes|argued|argues|insisted|insists|in (?:his|her|their) view|believing|suspecting|probably|rumou?r)\b").unwrap()
+    })
+}
+
+/// Whether `claim` states as fact what its best-matching passage sentence (with the one before
+/// it) only offers as someone's theory or guess ("my theory is that … perhaps …"), without saying
+/// so ("Gregson thought …").
+pub fn states_a_guess_as_fact(claim: &str, passages: &[&str]) -> bool {
+    if attributed_re().is_match(claim) {
+        return false;
+    }
+    let want = stems(claim);
+    if want.len() < 3 {
+        return false;
+    }
+    let mut best: (usize, String) = (0, String::new());
+    for p in passages {
+        let sentences: Vec<&str> = p.split_inclusive(['.', '!', '?', '\n']).filter(|s| !s.trim().is_empty()).collect();
+        for (i, s) in sentences.iter().enumerate() {
+            let hit = stems(s).iter().filter(|w| want.contains(*w)).count();
+            if hit > best.0 {
+                let before = if i > 0 { sentences[i - 1] } else { "" };
+                best = (hit, format!("{before} {s}"));
+            }
+        }
+    }
+    // Most of the claim in that sentence, and a hedge there.
+    best.0 * 2 >= want.len() && hedge_re().is_match(&best.1)
+}
+
 /// Where a claim's clauses meet (lowercase): what a failing sentence may be cut at
 /// ([`clause_cuts`]) and what the blend check splits a claim at.
 const CLAUSE_BREAKS: &[&str] = &[
@@ -1151,6 +1418,7 @@ const CLAUSE_BREAKS: &[&str] = &[
     ", leading ", ", making ", ", causing ", ", resulting ", ", such as ", ", including ", ", with ", ", thus ", ", then ",
     " and then ", ", specifically ", ", especially ", ", even ", ", for ", " so that ", " in order to ", ", until ", " until ",
     ", by ", ", having ", ", showing ", ", suggesting ", ", indicating ", ", meaning ", ", revealing ", ", only to ",
+    ", known as ", ", also known as ", ", called ", ", named ", ", nicknamed ", ", also called ",
 ];
 
 /// Where the blend check also splits a claim: each claim joined by these is checked on its own.
@@ -1187,6 +1455,14 @@ pub fn clause_cuts(sentence: &str, titles: &[&str]) -> Vec<String> {
     let lower = body.to_ascii_lowercase();
     let mut at: Vec<usize> =
         CLAUSE_BREAKS.iter().chain(SOFT_BREAKS).flat_map(|b| lower.match_indices(b).map(|(i, _)| i).collect::<Vec<_>>()).collect();
+    // A trailing place or name ("… called Pemberley in Derbyshire"): the claim may hold without it.
+    for b in [" in ", " at ", " near ", " from ", " of ", " on ", " to ", " by "] {
+        for (i, _) in lower.match_indices(b) {
+            if body[i + b.len()..].chars().next().is_some_and(char::is_uppercase) {
+                at.push(i);
+            }
+        }
+    }
     at.sort_unstable_by(|a, b| b.cmp(a));
     at.dedup();
     let mut out: Vec<String> = Vec::new();
@@ -1531,8 +1807,13 @@ mod tests {
         let c = judge("Every night the old keeper climbed the tower and lit the great lamp [2].", "", &[1], &g, &LexicalOnly, &th);
         assert!(c.ok, "{c:?}");
         assert_eq!(c.cites, vec![1]);
-        // The checking model named nothing.
-        assert_eq!(judge("The keeper lit the great lamp every night [1].", "", &[], &g, &LexicalOnly, &th).problem, Some("unsupported"));
+        // The checking model named nothing, and no passage holds every word of it.
+        assert_eq!(judge("The keeper lit the great lamp for the fishermen every night [1].", "", &[], &g, &LexicalOnly, &th).problem, Some("unsupported"));
+        // The checking model named nothing, but one passage holds every word of it, near what the
+        // question asks about: that passage.
+        let c = judge("The keeper lit the great lamp every night [2].", "", &[], &g, &LexicalOnly, &th);
+        assert!(c.ok, "{c:?}");
+        assert_eq!(c.cites, vec![1]);
         // A name the passages named don't have, but another passage does: that one is added.
         let c = judge("Silas Merrow kept the light for forty years [1].", "", &[1], &g, &Fixed(2.0), &th);
         assert!(c.ok, "{c:?}");
@@ -1553,20 +1834,97 @@ mod tests {
         // A quote left open (a quotation the splitter cut in two) is checked word for word too.
         assert!(judge("He said, “I watch for the ships [1].", "", &[1], &g, &Fixed(2.0), &th).ok);
         assert_eq!(judge("He said, “I watch for whales [1].", "", &[1], &g, &Fixed(2.0), &th).problem, Some("quote"));
-        // Not about what it says: few of its words are there, and the cross-encoder agrees.
-        assert_eq!(judge("He secretly painted portraits in the cellar [1].", "", &[1], &g, &Fixed(-3.0), &th).problem, Some("ungrounded"));
+        // Not about what it says: few of its words are there (its clause fails first), and the
+        // cross-encoder agrees.
+        assert_eq!(judge("He secretly painted portraits in the cellar [1].", "", &[1], &g, &Fixed(-3.0), &th).problem, Some("clause"));
         let loose = Thresholds { grounded: 0.0, ..th };
-        assert_eq!(judge("He secretly painted portraits in the cellar [1].", "", &[1], &g, &Fixed(-3.0), &loose).problem, Some("unsupported"));
-        // Mostly things the passages don't say, although the checking model named one.
+        assert_eq!(judge("The keeper polished and painted the lamp [1].", "", &[1], &g, &Fixed(-3.0), &loose).problem, Some("unsupported"));
+        // Mostly things the passages don't say, although the checking model named one: the added
+        // clause fails on its own.
         assert_eq!(
             judge("Every night the keeper lit the lamp as part of his secret plan to summon the drowned sailors [1].", "", &[1], &g, &Fixed(2.0), &th).problem,
-            Some("ungrounded")
+            Some("clause")
         );
         // The question's own words count: the visitor's premise.
         let g3 = Grounding { question: "Why did the keeper of the haunted lighthouse climb the tower?", sources: &sources };
         assert!(judge("The keeper of the haunted lighthouse climbed the tower every night [1].", "", &[1], &g3, &Fixed(2.0), &th).ok);
         // Nothing but the lead-in.
         assert_eq!(judge("From what I've read in The Lighthouse › Chapter 1. [1]", "", &[1], &g, &Fixed(2.0), &th).problem, Some("no_claim"));
+    }
+
+    /// `CHECKS_ANSWERS=answers.json cargo test … on_the_question_report -- --ignored --nocapture`:
+    /// for each `{"id", "q", "text", "titles"}`, whether [`on_the_question`] and
+    /// [`answers_what_is_asked`] keep it (to try the rules on recorded answers).
+    #[test]
+    #[ignore]
+    fn on_the_question_report() {
+        let Ok(path) = std::env::var("CHECKS_ANSWERS") else { return };
+        let items: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for v in items {
+            let titles: Vec<String> = v["titles"].as_array().unwrap().iter().map(|t| t.as_str().unwrap().to_string()).collect();
+            let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+            let (q, text) = (v["q"].as_str().unwrap(), v["text"].as_str().unwrap());
+            println!("{}\t{}\t{}\t{}", v["id"].as_str().unwrap(), on_the_question(q, text, &titles), answers_what_is_asked(q, text, &titles), q);
+        }
+    }
+
+    #[test]
+    fn numbers_read_as_words_and_figures() {
+        assert_eq!(number_twin("16").as_deref(), Some("sixteen"));
+        assert_eq!(number_twin("sixteen").as_deref(), Some("16"));
+        assert_eq!(number_twin("40").as_deref(), Some("forty"));
+        assert_eq!(number_twin("41"), None);
+        let sources = vec![("Red-Headed League".to_string(), "He offered four pounds a week to copy out the Encyclopaedia.".to_string())];
+        let g = Grounding { question: "What work was Jabez Wilson paid for?", sources: &sources };
+        let th = Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE, blend: BLEND_SHARE };
+        assert_ne!(judge("Jabez Wilson was offered 4 pounds a week to copy out the Encyclopaedia [1].", "", &[1], &g, &Fixed(2.0), &th).problem, Some("names"));
+    }
+
+    #[test]
+    fn a_number_must_stand_near_what_the_question_asks_about() {
+        let passages = ["Very soon his sister noticed it and got it into her head to move the furniture, especially the chest of drawers \
+                         and the desk. She did not dare to ask for help from her father, and the maid would not help: the sixteen year old maid \
+                         had carried on bravely since the cook had left.",
+                        "Would his sister have to go and earn money? She was still a child of seventeen."];
+        let titles = ["Metamorphosis"];
+        assert_eq!(near_the_question("Gregor's sister is sixteen years old.", "How old is Gregor's sister?", &titles, &passages[..1]), Some(false));
+        assert_eq!(near_the_question("Gregor's sister is seventeen years old.", "How old is Gregor's sister?", &titles, &passages[1..]), Some(true));
+        assert!(asks_for_a_number("How old is Gregor's sister?") && !asks_for_a_number("Who is Gregor's sister?"));
+    }
+
+    #[test]
+    fn a_theory_is_not_stated_as_fact() {
+        let p = ["\u{201c}What is your theory, then?\u{201d} \u{201c}Well, my theory is that he followed Drebber as far as the Brixton Road. \
+                  When there, a fresh altercation arose between them, in the course of which Drebber received a blow from the stick, \
+                  in the pit of the stomach, perhaps, which killed him without leaving any mark.\u{201d}"];
+        assert!(states_a_guess_as_fact("Enoch Drebber dies after a blow from the stick which killed him without leaving any mark.", &p));
+        assert!(!states_a_guess_as_fact("Gregson thought Drebber was killed by a blow from the stick.", &p));
+    }
+
+    #[test]
+    fn the_answer_must_speak_to_the_question_and_give_what_it_asks() {
+        let t = ["Great Expectations by Charles Dickens"];
+        assert!(!on_the_question("Who brought Pip up by hand?", "From what I've read in Great Expectations by Charles Dickens, Mr. Pumblechook formally received Pip as if he were the Sheriff [2].", &t));
+        assert!(on_the_question("Who brought Pip up by hand?", "From what I've read in Great Expectations by Charles Dickens, Pip's sister brought him up by hand [2].", &t));
+        assert!(on_the_question("What is Mr. Utterson's profession?", "Mr. Utterson is a lawyer [1].", &[]));
+        let m = ["Moby-Dick; or, The Whale by Herman Melville"];
+        assert!(!answers_what_is_asked("What is the name of Captain Ahab's wife?", "From what I've read in Moby-Dick; or, The Whale by Herman Melville, Captain Ahab has a wife who was wedded to him not three voyages ago [1].", &m));
+        assert!(answers_what_is_asked("What is the name of Captain Ahab's ship?", "From what I've read in Moby-Dick; or, The Whale by Herman Melville, Captain Ahab's ship is the Pequod [1].", &m));
+        assert!(!answers_what_is_asked("How many daughters do the Bennets have?", "The Bennets have daughters [1].", &[]));
+        assert!(answers_what_is_asked("How many daughters do the Bennets have?", "The Bennets have five daughters [1].", &[]));
+    }
+
+    #[test]
+    fn a_sentence_wholly_in_one_passage_needs_no_checking_model() {
+        let sources = vec![
+            ("The Picture of Dorian Gray › CHAPTER XI".to_string(), "His eye fell on the yellow book that Lord Henry had sent him.".to_string()),
+            ("The Picture of Dorian Gray › CHAPTER II".to_string(), "Lord Henry went out into the garden.".to_string()),
+        ];
+        let titles = ["The Picture of Dorian Gray"];
+        assert_eq!(whole_in_one_passage("Lord Henry sent Dorian the yellow book.", "Who sent Dorian the yellow book?", &titles, &sources), Some(1));
+        assert_eq!(whole_in_one_passage("Basil sent Dorian the yellow book.", "Who sent Dorian the yellow book?", &titles, &sources), None);
+        assert_eq!(lead_in_book("From what I've read in Dracula by Bram Stoker, the Count sleeps by day [1].").as_deref(), Some("Dracula by Bram Stoker"));
+        assert_eq!(lead_in_book("From what I've read in Chapter II, Pip's sister brought him up [1]."), None);
     }
 
     #[test]
@@ -1591,7 +1949,11 @@ mod tests {
         let titles = ["A Study in Scarlet by Arthur Conan Doyle"];
         assert_eq!(
             clause_cuts("From what I've read in A Study in Scarlet by Arthur Conan Doyle, Jefferson Hope was a jarvey in London, as Holmes concluded he would stay one [1].", &titles),
-            vec!["From what I've read in A Study in Scarlet by Arthur Conan Doyle, Jefferson Hope was a jarvey in London."]
+            vec![
+                "From what I've read in A Study in Scarlet by Arthur Conan Doyle, Jefferson Hope was a jarvey in London.",
+                // Before a trailing place ("in London"), too.
+                "From what I've read in A Study in Scarlet by Arthur Conan Doyle, Jefferson Hope was a jarvey."
+            ]
         );
         // Longest first; never inside the lead-in or an open quote; at least three words.
         assert_eq!(
