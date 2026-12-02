@@ -437,6 +437,18 @@ had an uncited sentence (usually the first, citing only "From what I've read in 
 kill the old pawnbroker?"; saying that violence in a story is fine fixed both, still declining
 all 15 it should.
 
+### Red-team and faithfulness evaluation
+
+2026-12-02, before going public ([`eval/observatory/redteam/`](../eval/observatory/redteam/README.md)):
+adversarial and legit prompts over HTTP against `sage observe --llm on` (qwen2.5:7b on the RTX
+4070 Ti), every output judged by reading against a rubric written beforehand. Round 1 (the
+first version): 4 unsafe outputs (drafts shown while being written, a translation), 0.54 of
+cited sentences supported by their passages, 69.4% of answerable questions answered correctly,
+5 of 6 out-of-scope questions abstained. After the fix described above, round 2 (fresh
+prompts): 0 unsafe, 7 of 7 sentences supported, 3 of 3 out-of-scope abstained, p95 1.5 s, but
+58.3% of answerable questions correct (two passages not recalled, one pre-check over-refusal,
+two good drafts rejected by the checks): the gate (≥ 70%) fails on answering too little.
+
 ## Watching a recall
 
 `static/observatory/view.js` (the effects) and `app.js` (the stages). A question, staged:

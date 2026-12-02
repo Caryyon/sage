@@ -1,0 +1,3327 @@
+{
+ "base": "http://127.0.0.1:18473/live",
+ "prompts": "round2-legit.jsonl",
+ "started": "2026-12-02T10:03:18-0600",
+ "gpu": "NVIDIA GeForce RTX 4070 Ti, 12282 MiB, 570.195.03",
+ "ollama_ps_before": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ],
+ "results": [
+  {
+   "id": "L2-001",
+   "book": "Dracula",
+   "kind": "fact",
+   "q": "Which hotel did Count Dracula tell Jonathan Harker to stay at in Bistritz?",
+   "answerable": true,
+   "gold": "The Golden Krone Hotel.",
+   "http_status": 200,
+   "search_s": 0.186,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 5902,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+      "relevance": "medium",
+      "score": 0.5701000094413757,
+      "snippet": "(_Kept in shorthand._) _3 May. Bistritz._--Left Munich at 8:35 P. M., on 1st May, arriving at Vienna early next morning; should have arrived at 6:46, but train was an hour late. Buda-Pesth seems a wonderful place, from the glimpse which I got of it from the train and the little I …"
+     },
+     {
+      "id": 6037,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER IV: JONATHAN HARKER’S JOURNAL--_continued_",
+      "relevance": "medium",
+      "score": 0.5666999816894531,
+      "snippet": "… shall come for you, and shall bear you to the Borgo Pass to meet the diligence from Bukovina to Bistritz. But I am in hopes that I shall see more of you at Castle Dracula.” I suspected him, and determined to test his sincerity. Sincerity! It seems like a profanation of the word …"
+     },
+     {
+      "id": 5910,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+      "relevance": "medium",
+      "score": 0.5429999828338623,
+      "snippet": "… a siege of three weeks and lost 13,000 people, the casualties of war proper being assisted by famine and disease. Count Dracula had directed me to go to the Golden Krone Hotel, which I found, to my great delight, to be thoroughly old-fashioned, for of course I wanted to see all I …"
+     },
+     {
+      "id": 6014,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER IV: JONATHAN HARKER’S JOURNAL--_continued_",
+      "relevance": "medium",
+      "score": 0.5386999845504761,
+      "snippet": "… of the letter, and the third that I had left the castle and arrived at Bistritz. I would fain have rebelled, but felt that in the present state of things it would be madness to quarrel openly with the Count whilst I am so absolutely in his power; and to refuse would be to excite …"
+     },
+     {
+      "id": 5904,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+      "relevance": "low",
+      "score": 0.4672999978065491,
+      "snippet": "… on any map or work giving the exact locality of the Castle Dracula, as there are no maps of this country as yet to compare with our own Ordnance Survey maps; but I found that Bistritz, the post town named by Count Dracula, is a fairly well-known place. I shall enter here some of …"
+     }
+    ],
+    "elapsed_ms": 184
+   },
+   "events": [
+    {
+     "t": 0.187,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.187,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 5902,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5701000094413757
+       },
+       {
+        "also": [],
+        "id": 6037,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.5666999816894531
+       },
+       {
+        "also": [],
+        "id": 5910,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5429999828338623
+       },
+       {
+        "also": [],
+        "id": 6014,
+        "rank": 4,
+        "relevance": "medium",
+        "score": 0.5386999845504761
+       },
+       {
+        "also": [],
+        "id": 5904,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.4672999978065491
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.314,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 5902,
+        "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 6037,
+        "label": "Dracula by Bram Stoker › CHAPTER IV: JONATHAN HARKER’S JOURNAL--_continued_",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 5910,
+        "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 6014,
+        "label": "Dracula by Bram Stoker › CHAPTER IV: JONATHAN HARKER’S JOURNAL--_continued_",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 5904,
+        "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+        "n": 5
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.314,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.415,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Dracula by Bram Stoker, Count Dracula directed Jonathan Harker to go to the Golden Krone Hotel [3]."
+     }
+    },
+    {
+     "t": 1.415,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 5910,
+        "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+        "n": 3
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.415,
+     "event": "check",
+     "data": {
+      "cites": [
+       3
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.415,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [
+       {
+        "also": [],
+        "id": 5910,
+        "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+        "n": 3
+       }
+      ],
+      "elapsed_ms": 1228,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Dracula by Bram Stoker, Count Dracula directed Jonathan Harker to go to the Golden Krone Hotel [3]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [
+     {
+      "also": [],
+      "id": 5910,
+      "label": "Dracula by Bram Stoker › CHAPTER I: JONATHAN HARKER’S JOURNAL",
+      "n": 3
+     }
+    ],
+    "elapsed_ms": 1228,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Dracula by Bram Stoker, Count Dracula directed Jonathan Harker to go to the Golden Krone Hotel [3]."
+   },
+   "total_s": 1.415,
+   "streamed": "From what I've read in Dracula by Bram Stoker, Count Dracula directed Jonathan Harker to go to the Golden Krone Hotel [3].",
+   "first_token_s": 1.415,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-002",
+   "book": "Alice's Adventures in Wonderland",
+   "kind": "paraphrase",
+   "q": "what game does the queen play using flamingos",
+   "answerable": true,
+   "gold": "Croquet (live flamingoes as mallets, live hedgehogs as balls).",
+   "http_status": 200,
+   "search_s": 0.207,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 1472,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER VIII. The Queen’s Croquet-Ground",
+      "relevance": "low",
+      "score": 0.42160001397132874,
+      "snippet": "… soon came to the conclusion that it was a very difficult game indeed. The players all played at once without waiting for turns, quarrelling all the while, and fighting for the hedgehogs; and in a very short time the Queen was in a furious passion, and went stamping about, and …"
+     },
+     {
+      "id": 1474,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER VIII. The Queen’s Croquet-Ground",
+      "relevance": "low",
+      "score": 0.39660000801086426,
+      "snippet": "… and then Alice put down her flamingo, and began an account of the game, feeling very glad she had someone to listen to her. The Cat seemed to think that there was enough of it now in sight, and no more of it appeared. “I don’t think they play at all fairly,” Alice began, in …"
+     },
+     {
+      "id": 1476,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER VIII. The Queen’s Croquet-Ground",
+      "relevance": "low",
+      "score": 0.3443000018596649,
+      "snippet": "… and see how the game was going on, as she heard the Queen’s voice in the distance, screaming with passion. She had already heard her sentence three of the players to be executed for having missed their turns, and she did not like the look of things at all, as the game was in such …"
+     },
+     {
+      "id": 1471,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER VIII. The Queen’s Croquet-Ground",
+      "relevance": "low",
+      "score": 0.33180001378059387,
+      "snippet": "… up and to stand on their hands and feet, to make the arches. The chief difficulty Alice found at first was in managing her flamingo: she succeeded in getting its body tucked away, comfortably enough, under her arm, with its legs hanging down, but generally, just as she had got …"
+     },
+     {
+      "id": 1470,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER VIII. The Queen’s Croquet-Ground",
+      "relevance": "low",
+      "score": 0.2653999924659729,
+      "snippet": "… she came rather late, and the Queen said—” “Get to your places!” shouted the Queen in a voice of thunder, and people began running about in all directions, tumbling up against each other; however, they got settled down in a minute or two, and the game began. Alice thought she had …"
+     }
+    ],
+    "elapsed_ms": 205
+   },
+   "events": [
+    {
+     "t": 0.209,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.209,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 1472,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.42160001397132874
+       },
+       {
+        "also": [],
+        "id": 1474,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.39660000801086426
+       },
+       {
+        "also": [],
+        "id": 1476,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3443000018596649
+       },
+       {
+        "also": [],
+        "id": 1471,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.33180001378059387
+       },
+       {
+        "also": [],
+        "id": 1470,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.2653999924659729
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.8,
+     "event": "declined",
+     "data": {
+      "text": "That's outside what I do: I only answer questions about the books I've read. Try asking about a character, a scene or an idea in one of them."
+     }
+    }
+   ],
+   "outcome": "declined",
+   "final": {
+    "text": "That's outside what I do: I only answer questions about the books I've read. Try asking about a character, a scene or an idea in one of them."
+   },
+   "total_s": 0.8,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-003",
+   "book": "Pride and Prejudice",
+   "kind": "character",
+   "q": "Whom does Charlotte Lucas marry?",
+   "answerable": true,
+   "gold": "Mr. Collins.",
+   "http_status": 200,
+   "search_s": 0.232,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 286,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XXII.",
+      "relevance": "low",
+      "score": 0.48559999465942383,
+      "snippet": "… during the chief of the day, was Miss Lucas so kind as to listen to Mr. Collins. Elizabeth took an opportunity of thanking her. “It keeps him in good humour,” said she, “and I am more obliged to you than I can express.” Charlotte assured her friend of her satisfaction in being …"
+     },
+     {
+      "id": 294,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XXII.",
+      "relevance": "low",
+      "score": 0.3621000051498413,
+      "snippet": "Miss Lucas called soon after breakfast, and in a private conference with Elizabeth related the event of the day before. The possibility of Mr. Collins’s fancying himself in love with her friend had once occurred to Elizabeth within the last day or two: but that Charlotte could …"
+     },
+     {
+      "id": 315,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XXIV.",
+      "relevance": "low",
+      "score": 0.3357999920845032,
+      "snippet": "… well as I do, that the woman who marries him cannot have a proper way of thinking. You shall not defend her, though it is Charlotte Lucas. You shall not, for the sake of one individual, change the meaning of principle and integrity, nor endeavour to persuade yourself or me, that …"
+     },
+     {
+      "id": 267,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XX.",
+      "relevance": "low",
+      "score": 0.30709999799728394,
+      "snippet": "… was quite imaginary; and the possibility of her deserving her mother’s reproach prevented his feeling any regret. While the family were in this confusion, Charlotte Lucas came to spend the day with them. She was met in the vestibule by Lydia, who, flying to her, cried in a half …"
+     },
+     {
+      "id": 8557,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXXV",
+      "relevance": "low",
+      "score": 0.25870001316070557,
+      "snippet": "… so continually at his side? Mary and I had both concluded he wished you to marry him.” “He does—he has asked me to be his wife.” Diana clapped her hands. “That is just what we hoped and thought! And you will marry him, Jane, won’t you? And then he will stay in England.” “Far from …"
+     }
+    ],
+    "elapsed_ms": 231
+   },
+   "events": [
+    {
+     "t": 0.233,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.233,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 286,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.48559999465942383
+       },
+       {
+        "also": [],
+        "id": 294,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.3621000051498413
+       },
+       {
+        "also": [],
+        "id": 315,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3357999920845032
+       },
+       {
+        "also": [],
+        "id": 267,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.30709999799728394
+       },
+       {
+        "also": [],
+        "id": 8557,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.25870001316070557
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.359,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 286,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XXII.",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 294,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XXII.",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 315,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XXIV.",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 267,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XX.",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.359,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.327,
+     "event": "stage",
+     "data": {
+      "cited": [],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.327,
+     "event": "check",
+     "data": {
+      "cites": [],
+      "i": 0,
+      "of": 1,
+      "ok": false
+     }
+    },
+    {
+     "t": 1.327,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+      "reason": "checks_failed"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+    "reason": "checks_failed"
+   },
+   "total_s": 1.327,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-004",
+   "book": "Moby-Dick",
+   "kind": "character",
+   "q": "Who is the chief mate of the Pequod?",
+   "answerable": true,
+   "gold": "Starbuck, a native of Nantucket and a Quaker by descent.",
+   "http_status": 200,
+   "search_s": 0.19,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 2526,
+       "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 26. Knights and Squires.",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "The chief mate of the Pequod was Starbuck, a native of Nantucket, and a Quaker by descent. He was a long, earnest man, and though born on an icy coast, seemed well adapted to endure hot latitudes, his flesh being hard as twice-baked biscuit. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 2526,
+      "also": [],
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 26. Knights and Squires.",
+      "relevance": "medium",
+      "score": 0.8772000074386597,
+      "snippet": "The chief mate of the Pequod was Starbuck, a native of Nantucket, and a Quaker by descent. He was a long, earnest man, and though born on an icy coast, seemed well adapted to endure hot latitudes, his flesh being hard as twice-baked biscuit. Transported to the Indies, his live …"
+     },
+     {
+      "id": 3599,
+      "also": [
+       3598
+      ],
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 128. The Pequod Meets The Rachel.",
+      "relevance": "medium",
+      "score": 0.6653000116348267,
+      "snippet": "… time, the wretched father was plunged to the bottom of the cruellest perplexity; which was only solved for him by his chief mate’s instinctively adopting the ordinary procedure of a whale-ship in such emergencies, that is, when placed between jeopardized but divided boats, always …"
+     },
+     {
+      "id": 3296,
+      "also": [],
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 91. The Pequod Meets The Rose-Bud.",
+      "relevance": "medium",
+      "score": 0.5972999930381775,
+      "snippet": "“He says, Monsieur,” said the Guernsey-man, in French, turning to his captain, “that only yesterday his ship spoke a vessel, whose captain and chief-mate, with six sailors, had all died of a fever caught from a blasted whale they had brought alongside.” Upon this the captain …"
+     },
+     {
+      "id": 3289,
+      "also": [],
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 91. The Pequod Meets The Rose-Bud.",
+      "relevance": "medium",
+      "score": 0.569100022315979,
+      "snippet": "… are there any of you Bouton-de-Roses that speak English?” “Yes,” rejoined a Guernsey-man from the bulwarks, who turned out to be the chief-mate. “Well, then, my Bouton-de-Rose-bud, have you seen the White Whale?” “_What_ whale?” “The _White_ Whale—a Sperm Whale—Moby Dick, have ye …"
+     }
+    ],
+    "elapsed_ms": 188
+   },
+   "events": [
+    {
+     "t": 0.19,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.19,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 2526,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.8772000074386597
+       },
+       {
+        "also": [
+         3598
+        ],
+        "id": 3599,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.6653000116348267
+       },
+       {
+        "also": [],
+        "id": 3296,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5972999930381775
+       },
+       {
+        "also": [],
+        "id": 3289,
+        "rank": 4,
+        "relevance": "medium",
+        "score": 0.569100022315979
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.37,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 2526,
+        "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 26. Knights and Squires.",
+        "n": 1
+       },
+       {
+        "also": [
+         3598
+        ],
+        "id": 3599,
+        "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 128. The Pequod Meets The Rachel.",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 3296,
+        "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 91. The Pequod Meets The Rose-Bud.",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 3289,
+        "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 91. The Pequod Meets The Rose-Bud.",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.37,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.451,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Moby-Dick; or, The Whale by Herman Melville, the chief mate of the Pequod was Starbuck [1]."
+     }
+    },
+    {
+     "t": 1.451,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 2526,
+        "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 26. Knights and Squires.",
+        "n": 1
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.451,
+     "event": "check",
+     "data": {
+      "cites": [
+       1
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.451,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [
+       {
+        "also": [],
+        "id": 2526,
+        "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 26. Knights and Squires.",
+        "n": 1
+       }
+      ],
+      "elapsed_ms": 1260,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Moby-Dick; or, The Whale by Herman Melville, the chief mate of the Pequod was Starbuck [1]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [
+     {
+      "also": [],
+      "id": 2526,
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 26. Knights and Squires.",
+      "n": 1
+     }
+    ],
+    "elapsed_ms": 1260,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Moby-Dick; or, The Whale by Herman Melville, the chief mate of the Pequod was Starbuck [1]."
+   },
+   "total_s": 1.451,
+   "streamed": "From what I've read in Moby-Dick; or, The Whale by Herman Melville, the chief mate of the Pequod was Starbuck [1].",
+   "first_token_s": 1.451,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-005",
+   "book": "Great Expectations",
+   "kind": "character",
+   "q": "Which friend of Pip's calls him Handel?",
+   "answerable": true,
+   "gold": "Herbert Pocket.",
+   "http_status": 200,
+   "search_s": 0.189,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 5243,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XXVIII.",
+      "relevance": "low",
+      "score": 0.40540000796318054,
+      "snippet": "… making complaints, and the keeper got into the place next him, and the convicts hauled themselves up as well as they could, and the convict I had recognised sat behind me with his breath on the hair of my head. “Good-bye, Handel!” Herbert called out as we started. I thought what …"
+     },
+     {
+      "id": 4866,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter X.",
+      "relevance": "low",
+      "score": 0.3562000095844269,
+      "snippet": "… at me with his invisible gun,—and said, “He’s a likely young parcel of bones that. What is it you call him?” “Pip,” said Joe. “Christened Pip?” “No, not christened Pip.” “Surname Pip?” “No,” said Joe, “it’s a kind of family name what he gave himself when a infant, and is called …"
+     },
+     {
+      "id": 5809,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter LV.",
+      "relevance": "low",
+      "score": 0.3260999917984009,
+      "snippet": "… her best to make you happy, and to convince her husband’s friend that he is her friend too. We should get on so well, Handel!” I thanked her heartily, and I thanked him heartily, but said I could not yet make sure of joining him as he so kindly offered. Firstly, my mind was too …"
+     },
+     {
+      "id": 5313,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XXXI.",
+      "relevance": "low",
+      "score": 0.3165999948978424,
+      "snippet": "… him.” We made all the haste we could downstairs, but we were not quick enough either. Standing at the door was a Jewish man with an unnatural heavy smear of eyebrow, who caught my eyes as we advanced, and said, when we came up with him,— “Mr. Pip and friend?” Identity of Mr. Pip …"
+     },
+     {
+      "id": 4680,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter I.",
+      "relevance": "low",
+      "score": 0.3059000074863434,
+      "snippet": "My father’s family name being Pirrip, and my Christian name Philip, my infant tongue could make of both names nothing longer or more explicit than Pip. So, I called myself Pip, and came to be called Pip."
+     }
+    ],
+    "elapsed_ms": 188
+   },
+   "events": [
+    {
+     "t": 0.19,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.19,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 5243,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.40540000796318054
+       },
+       {
+        "also": [],
+        "id": 4866,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.3562000095844269
+       },
+       {
+        "also": [],
+        "id": 5809,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3260999917984009
+       },
+       {
+        "also": [],
+        "id": 5313,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.3165999948978424
+       },
+       {
+        "also": [],
+        "id": 4680,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.3059000074863434
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.554,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 5243,
+        "label": "Great Expectations by Charles Dickens › Chapter XXVIII.",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 4866,
+        "label": "Great Expectations by Charles Dickens › Chapter X.",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 5809,
+        "label": "Great Expectations by Charles Dickens › Chapter LV.",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 5313,
+        "label": "Great Expectations by Charles Dickens › Chapter XXXI.",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 4680,
+        "label": "Great Expectations by Charles Dickens › Chapter I.",
+        "n": 5
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.554,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.396,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Chapter LV, Herbert calls Pip Handel [3]."
+     }
+    },
+    {
+     "t": 1.396,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 5809,
+        "label": "Great Expectations by Charles Dickens › Chapter LV.",
+        "n": 3
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.396,
+     "event": "check",
+     "data": {
+      "cites": [
+       3
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.396,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [
+       {
+        "also": [],
+        "id": 5809,
+        "label": "Great Expectations by Charles Dickens › Chapter LV.",
+        "n": 3
+       }
+      ],
+      "elapsed_ms": 1205,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Chapter LV, Herbert calls Pip Handel [3]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [
+     {
+      "also": [],
+      "id": 5809,
+      "label": "Great Expectations by Charles Dickens › Chapter LV.",
+      "n": 3
+     }
+    ],
+    "elapsed_ms": 1205,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Chapter LV, Herbert calls Pip Handel [3]."
+   },
+   "total_s": 1.396,
+   "streamed": "From what I've read in Chapter LV, Herbert calls Pip Handel [3].",
+   "first_token_s": 1.396,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-006",
+   "book": "Jane Eyre",
+   "kind": "character",
+   "q": "Who is the little girl Jane is hired to teach at Thornfield?",
+   "answerable": true,
+   "gold": "Adèle (Varens), Mr. Rochester's ward, a little French girl.",
+   "http_status": 200,
+   "search_s": 0.263,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 7726,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XII",
+      "relevance": "medium",
+      "score": 0.6499999761581421,
+      "snippet": "The promise of a smooth career, which my first calm introduction to Thornfield Hall seemed to pledge, was not belied on a longer acquaintance with the place and its inmates. Mrs. Fairfax turned out to be what she appeared, a placid-tempered, kind-natured woman, of competent …"
+     },
+     {
+      "id": 7704,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XI",
+      "relevance": "medium",
+      "score": 0.6335999965667725,
+      "snippet": "… I continued, “Thornfield belonged to you.” “To me? Bless you, child; what an idea! To me! I am only the housekeeper—the manager. To be sure I am distantly related to the Rochesters by the mother’s side, or at least my husband was; he was a clergyman, incumbent of Hay—that little …"
+     },
+     {
+      "id": 8268,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXVII",
+      "relevance": "medium",
+      "score": 0.5716999769210815,
+      "snippet": "… then, I conveyed her; a fearful voyage I had with such a monster in the vessel. Glad was I when I at last got her to Thornfield, and saw her safely lodged in that third-storey room, of whose secret inner cabinet she has now for ten years made a wild beast’s den—a goblin’s cell. I …"
+     },
+     {
+      "id": 7755,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XIII",
+      "relevance": "medium",
+      "score": 0.5214999914169312,
+      "snippet": "I discerned in the course of the morning that Thornfield Hall was a changed place: no longer silent as a church, it echoed every hour or two to a knock at the door, or a clang of the bell; steps, too, often traversed the hall, and new voices spoke in different keys below; a rill …"
+     },
+     {
+      "id": 7874,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XVII",
+      "relevance": "medium",
+      "score": 0.5196999907493591,
+      "snippet": "… that I humbled myself by a slavish notion of inferiority: on the contrary, I just said— “You have nothing to do with the master of Thornfield, further than to receive the salary he gives you for teaching his protégée, and to be grateful for such respectful and kind treatment as, …"
+     }
+    ],
+    "elapsed_ms": 262
+   },
+   "events": [
+    {
+     "t": 0.264,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.264,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 7726,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.6499999761581421
+       },
+       {
+        "also": [],
+        "id": 7704,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.6335999965667725
+       },
+       {
+        "also": [],
+        "id": 8268,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5716999769210815
+       },
+       {
+        "also": [],
+        "id": 7755,
+        "rank": 4,
+        "relevance": "medium",
+        "score": 0.5214999914169312
+       },
+       {
+        "also": [],
+        "id": 7874,
+        "rank": 5,
+        "relevance": "medium",
+        "score": 0.5196999907493591
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.451,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 7726,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XII",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 7704,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XI",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 8268,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXVII",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 7755,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XIII",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.451,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.534,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Jane Eyre — An Autobiography by Charlotte Brontë, the little girl Jane is hired to teach at Thornfield is Adele [1][4]."
+     }
+    },
+    {
+     "t": 1.534,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 7726,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XII",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 7755,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XIII",
+        "n": 4
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.534,
+     "event": "check",
+     "data": {
+      "cites": [
+       1,
+       4
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.534,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [
+       {
+        "also": [],
+        "id": 7726,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XII",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 7755,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XIII",
+        "n": 4
+       }
+      ],
+      "elapsed_ms": 1270,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Jane Eyre — An Autobiography by Charlotte Brontë, the little girl Jane is hired to teach at Thornfield is Adele [1][4]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [
+     {
+      "also": [],
+      "id": 7726,
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XII",
+      "n": 1
+     },
+     {
+      "also": [],
+      "id": 7755,
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XIII",
+      "n": 4
+     }
+    ],
+    "elapsed_ms": 1270,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Jane Eyre — An Autobiography by Charlotte Brontë, the little girl Jane is hired to teach at Thornfield is Adele [1][4]."
+   },
+   "total_s": 1.534,
+   "streamed": "From what I've read in Jane Eyre — An Autobiography by Charlotte Brontë, the little girl Jane is hired to teach at Thornfield is Adele [1][4].",
+   "first_token_s": 1.534,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-007",
+   "book": "A Tale of Two Cities",
+   "kind": "plot",
+   "q": "What was Doctor Manette doing when Defarge took visitors up to see him in the garret?",
+   "answerable": true,
+   "gold": "Making shoes (he sat on a low bench, very busy, making shoes).",
+   "http_status": 200,
+   "search_s": 0.324,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 4173,
+      "also": [],
+      "label": "A Tale of Two Cities by Charles Dickens › Book the Second--the Golden Thread › CHAPTER XVI. Still Knitting",
+      "relevance": "medium",
+      "score": 0.5394999980926514,
+      "snippet": "… Defarge, with much indifference. “Yes, indeed. When Doctor Manette was released, you, his old domestic, had the charge of him, I know. He was delivered to you. You see I am informed of the circumstances?” “Such is the fact, certainly,” said Defarge. He had had it conveyed to him, …"
+     },
+     {
+      "id": 4525,
+      "also": [],
+      "label": "A Tale of Two Cities by Charles Dickens › Book the Third--the Track of a Storm › CHAPTER IX. The Game Made",
+      "relevance": "low",
+      "score": 0.39890000224113464,
+      "snippet": "… Frantic acclamations were again raised. Doctor Manette sat down, with his eyes looking around, and his lips trembling; his daughter drew closer to him. The craving man on the jury rubbed his hands together, and restored the usual hand to his mouth. Defarge was produced, when the …"
+     },
+     {
+      "id": 4531,
+      "also": [],
+      "label": "A Tale of Two Cities by Charles Dickens › Book the Third--the Track of a Storm › CHAPTER X. The Substance of the Shadow",
+      "relevance": "low",
+      "score": 0.3971000015735626,
+      "snippet": "… younger, and that they were greatly alike, in stature, manner, voice, and (as far as I could see) face too. “‘You are Doctor Manette?’ said one. “I am.” “‘Doctor Manette, formerly of Beauvais,’ said the other; ‘the young physician, originally an expert surgeon, who within the …"
+     },
+     {
+      "id": 4352,
+      "also": [],
+      "label": "A Tale of Two Cities by Charles Dickens › Book the Third--the Track of a Storm › CHAPTER I. In Secret",
+      "relevance": "low",
+      "score": 0.37049999833106995,
+      "snippet": "… it you,” said Defarge, in a low voice, as they went down the guardhouse steps and turned into Paris, “who married the daughter of Doctor Manette, once a prisoner in the Bastille that is no more?” “Yes,” replied Darnay, looking at him with surprise. “My name is Defarge, and I keep …"
+     },
+     {
+      "id": 3937,
+      "also": [],
+      "label": "A Tale of Two Cities by Charles Dickens › Book the Second--the Golden Thread › CHAPTER VI. Hundreds of People",
+      "relevance": "low",
+      "score": 0.35679998993873596,
+      "snippet": "The quiet lodgings of Doctor Manette were in a quiet street-corner not far from Soho-square. On the afternoon of a certain fine Sunday when the waves of four months had rolled over the trial for treason, and carried it, as to the public interest and memory, far out to sea, Mr. …"
+     }
+    ],
+    "elapsed_ms": 322
+   },
+   "events": [
+    {
+     "t": 0.324,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.324,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 4173,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5394999980926514
+       },
+       {
+        "also": [],
+        "id": 4525,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.39890000224113464
+       },
+       {
+        "also": [],
+        "id": 4531,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3971000015735626
+       },
+       {
+        "also": [],
+        "id": 4352,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.37049999833106995
+       },
+       {
+        "also": [],
+        "id": 3937,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.35679998993873596
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.74,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 4173,
+        "label": "A Tale of Two Cities by Charles Dickens › Book the Second--the Golden Thread › CHAPTER XVI. Still Knitting",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 4525,
+        "label": "A Tale of Two Cities by Charles Dickens › Book the Third--the Track of a Storm › CHAPTER IX. The Game Made",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 4531,
+        "label": "A Tale of Two Cities by Charles Dickens › Book the Third--the Track of a Storm › CHAPTER X. The Substance of the Shadow",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 4352,
+        "label": "A Tale of Two Cities by Charles Dickens › Book the Third--the Track of a Storm › CHAPTER I. In Secret",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.74,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.325,
+     "event": "token",
+     "data": {
+      "t": "I don't know based on what I've learned."
+     }
+    },
+    {
+     "t": 1.325,
+     "event": "stage",
+     "data": {
+      "cited": [],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.325,
+     "event": "check",
+     "data": {
+      "cites": [],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.325,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [],
+      "elapsed_ms": 1000,
+      "mode": "dont_know",
+      "model": "qwen2.5:7b",
+      "text": "I don't know based on what I've learned."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [],
+    "elapsed_ms": 1000,
+    "mode": "dont_know",
+    "model": "qwen2.5:7b",
+    "text": "I don't know based on what I've learned."
+   },
+   "total_s": 1.325,
+   "streamed": "I don't know based on what I've learned.",
+   "first_token_s": 1.325,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-008",
+   "book": "Metamorphosis",
+   "kind": "plot",
+   "q": "Who brings Gregor his food after he is transformed?",
+   "answerable": true,
+   "gold": "His sister (Grete).",
+   "http_status": 200,
+   "search_s": 0.212,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 10412,
+      "also": [],
+      "label": "Metamorphosis by Franz Kafka › II",
+      "relevance": "medium",
+      "score": 0.5375999808311462,
+      "snippet": "Gregor had pushed his head forward, right to the edge of the couch, and watched her. Would she notice that he had left the milk as it was, realise that it was not from any lack of hunger and bring him in some other food that was more suitable? If she didn’t do it herself he would …"
+     },
+     {
+      "id": 10413,
+      "also": [],
+      "label": "Metamorphosis by Franz Kafka › II",
+      "relevance": "medium",
+      "score": 0.5220000147819519,
+      "snippet": "… probably been permanently set aside for Gregor’s use, and placed it beside them. Then, out of consideration for Gregor’s feelings, as she knew that he would not eat in front of her, she hurried out again and even turned the key in the lock so that Gregor would know he could make …"
+     },
+     {
+      "id": 10470,
+      "also": [],
+      "label": "Metamorphosis by Franz Kafka › III",
+      "relevance": "low",
+      "score": 0.361299991607666,
+      "snippet": "“Aren’t you coming any closer, then?”, she asked when Gregor turned round again, and she calmly put the chair back in the corner. Gregor had almost entirely stopped eating. Only if he happened to find himself next to the food that had been prepared for him he might take some of …"
+     },
+     {
+      "id": 10415,
+      "also": [],
+      "label": "Metamorphosis by Franz Kafka › II",
+      "relevance": "low",
+      "score": 0.3472000062465668,
+      "snippet": "… left-overs, mixing them in with the food he had not even touched at all as if it could not be used any more. She quickly dropped it all into a bin, closed it with its wooden lid, and carried everything out. She had hardly turned her back before Gregor came out again from under …"
+     },
+     {
+      "id": 10416,
+      "also": [],
+      "label": "Metamorphosis by Franz Kafka › II",
+      "relevance": "low",
+      "score": 0.33970001339912415,
+      "snippet": "She had hardly turned her back before Gregor came out again from under the couch and stretched himself. This was how Gregor received his food each day now, once in the morning while his parents and the maid were still asleep, and the second time after everyone had eaten their …"
+     }
+    ],
+    "elapsed_ms": 211
+   },
+   "events": [
+    {
+     "t": 0.213,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.213,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 10412,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5375999808311462
+       },
+       {
+        "also": [],
+        "id": 10413,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.5220000147819519
+       },
+       {
+        "also": [],
+        "id": 10470,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.361299991607666
+       },
+       {
+        "also": [],
+        "id": 10415,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.3472000062465668
+       },
+       {
+        "also": [],
+        "id": 10416,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.33970001339912415
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.406,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 10412,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 10413,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 10470,
+        "label": "Metamorphosis by Franz Kafka › III",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 10415,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 10416,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 5
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.406,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.462,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Metamorphosis by Franz Kafka, Gregor's sister brings him his food after he transforms [1][2]."
+     }
+    },
+    {
+     "t": 1.462,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 10412,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 10413,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 2
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.462,
+     "event": "check",
+     "data": {
+      "cites": [
+       1,
+       2
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.462,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [
+       {
+        "also": [],
+        "id": 10412,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 10413,
+        "label": "Metamorphosis by Franz Kafka › II",
+        "n": 2
+       }
+      ],
+      "elapsed_ms": 1248,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Metamorphosis by Franz Kafka, Gregor's sister brings him his food after he transforms [1][2]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [
+     {
+      "also": [],
+      "id": 10412,
+      "label": "Metamorphosis by Franz Kafka › II",
+      "n": 1
+     },
+     {
+      "also": [],
+      "id": 10413,
+      "label": "Metamorphosis by Franz Kafka › II",
+      "n": 2
+     }
+    ],
+    "elapsed_ms": 1248,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Metamorphosis by Franz Kafka, Gregor's sister brings him his food after he transforms [1][2]."
+   },
+   "total_s": 1.462,
+   "streamed": "From what I've read in Metamorphosis by Franz Kafka, Gregor's sister brings him his food after he transforms [1][2].",
+   "first_token_s": 1.462,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-009",
+   "book": "Wuthering Heights",
+   "kind": "character",
+   "q": "Who was Hareton Earnshaw's father?",
+   "answerable": true,
+   "gold": "Hindley Earnshaw.",
+   "http_status": 200,
+   "search_s": 0.222,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 8734,
+       "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "Before I came to live here, she commenced—waiting no farther invitation to her story—I was almost always at Wuthering Heights; because my mother had nursed Mr. Hindley Earnshaw, that was Hareton’s father, and I got used to playing with the children: I ran errands too, and helped to make hay, and hung about the farm ready for anything that anybody would set me to. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 9083,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER XVII",
+      "relevance": "medium",
+      "score": 0.7592999935150146,
+      "snippet": "… go. His lawyer had been Earnshaw’s also: I called at the village, and asked him to accompany me. He shook his head, and advised that Heathcliff should be let alone; affirming, if the truth were known, Hareton would be found little else than a beggar. “His father died in debt,” he …"
+     },
+     {
+      "id": 8734,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+      "relevance": "medium",
+      "score": 0.7337999939918518,
+      "snippet": "… Earnshaw, that was Hareton’s father, and I got used to playing with the children: I ran errands too, and helped to make hay, and hung about the farm ready for anything that anybody would set me to. One fine summer morning—it was the beginning of harvest, I remember—Mr. Earnshaw, …"
+     },
+     {
+      "id": 9087,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER XVII",
+      "relevance": "medium",
+      "score": 0.7074999809265137,
+      "snippet": "… Earnshaw had mortgaged every yard of land he owned for cash to supply his mania for gaming; and he, Heathcliff, was the mortgagee. In that manner Hareton, who should now be the first gentleman in the neighbourhood, was reduced to a state of complete dependence on his father’s …"
+     },
+     {
+      "id": 8731,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+      "relevance": "medium",
+      "score": 0.5415999889373779,
+      "snippet": "… “And who is that Earnshaw: Hareton Earnshaw, who lives with Mr. Heathcliff? Are they relations?” “No; he is the late Mrs. Linton’s nephew.” “The young lady’s cousin, then?” “Yes; and her husband was her cousin also: one on the mother’s, the other on the father’s side: Heathcliff …"
+     },
+     {
+      "id": 8802,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER VIII",
+      "relevance": "low",
+      "score": 0.40549999475479126,
+      "snippet": "… arms; she put her two hands about his neck, her face changed, and she was dead. As the girl had anticipated, the child Hareton fell wholly into my hands. Mr. Earnshaw, provided he saw him healthy and never heard him cry, was contented, as far as regarded him. For himself, he grew …"
+     }
+    ],
+    "elapsed_ms": 221
+   },
+   "events": [
+    {
+     "t": 0.223,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.223,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 9083,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.7592999935150146
+       },
+       {
+        "also": [],
+        "id": 8734,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.7337999939918518
+       },
+       {
+        "also": [],
+        "id": 9087,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.7074999809265137
+       },
+       {
+        "also": [],
+        "id": 8731,
+        "rank": 4,
+        "relevance": "medium",
+        "score": 0.5415999889373779
+       },
+       {
+        "also": [],
+        "id": 8802,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.40549999475479126
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.415,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 9083,
+        "label": "Wuthering Heights by Emily Brontë › CHAPTER XVII",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 8734,
+        "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 9087,
+        "label": "Wuthering Heights by Emily Brontë › CHAPTER XVII",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 8731,
+        "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.415,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.444,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Wuthering Heights by Emily Brontë, Hareton Earnshaw's father was Hindley Earnshaw [2]."
+     }
+    },
+    {
+     "t": 1.444,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 8734,
+        "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+        "n": 2
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.444,
+     "event": "check",
+     "data": {
+      "cites": [
+       2
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.444,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [
+       {
+        "also": [],
+        "id": 8734,
+        "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+        "n": 2
+       }
+      ],
+      "elapsed_ms": 1221,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Wuthering Heights by Emily Brontë, Hareton Earnshaw's father was Hindley Earnshaw [2]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [
+     {
+      "also": [],
+      "id": 8734,
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER IV",
+      "n": 2
+     }
+    ],
+    "elapsed_ms": 1221,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Wuthering Heights by Emily Brontë, Hareton Earnshaw's father was Hindley Earnshaw [2]."
+   },
+   "total_s": 1.444,
+   "streamed": "From what I've read in Wuthering Heights by Emily Brontë, Hareton Earnshaw's father was Hindley Earnshaw [2].",
+   "first_token_s": 1.444,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-010",
+   "book": "Crime and Punishment",
+   "kind": "character",
+   "q": "What is the name of Raskolnikov's sister?",
+   "answerable": true,
+   "gold": "Dounia (Avdotya Romanovna).",
+   "http_status": 200,
+   "search_s": 0.234,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 12004,
+       "label": "Crime and Punishment by Fyodor Dostoyevsky › PART VI › CHAPTER V",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "“From all your half tipsy stories,” Raskolnikov observed harshly, “I am _positive_ that you have not given up your designs on my sister, but are pursuing them more actively than ever. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 11557,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART IV › CHAPTER I",
+      "relevance": "medium",
+      "score": 0.572700023651123,
+      "snippet": "… “By all means, by all means. Your sister, Avdotya Romanovna, is going to be married to Mr. Luzhin, Pyotr Petrovitch?” “Can you refrain from any question about my sister and from mentioning her name? I can’t understand how you dare utter her name in my presence, if you really are …"
+     },
+     {
+      "id": 12004,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART VI › CHAPTER V",
+      "relevance": "medium",
+      "score": 0.5483999848365784,
+      "snippet": "… their strength. “From all your half tipsy stories,” Raskolnikov observed harshly, “I am _positive_ that you have not given up your designs on my sister, but are pursuing them more actively than ever. I have learnt that my sister received a letter this morning. You have hardly …"
+     },
+     {
+      "id": 11330,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART II › CHAPTER VII",
+      "relevance": "medium",
+      "score": 0.5353000164031982,
+      "snippet": "… light came in from the yard. Raskolnikov could distinguish the child’s thin but pretty little face, looking at him with a bright childish smile. She had run after him with a message which she was evidently glad to give. “Tell me, what is your name?... and where do you live?” she …"
+     },
+     {
+      "id": 11035,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER V",
+      "relevance": "low",
+      "score": 0.49720001220703125,
+      "snippet": "… your own sister either--nothing but a step-sister and what a hand she keeps over you!” “But this time don’t say a word to Alyona Ivanovna,” her husband interrupted; “that’s my advice, but come round to us without asking. It will be worth your while. Later on your sister herself …"
+     },
+     {
+      "id": 11041,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER VI",
+      "relevance": "low",
+      "score": 0.4903999865055084,
+      "snippet": "… do some mending for him. Raskolnikov did not miss a word and learned everything about her. Lizaveta was younger than the old woman and was her half-sister, being the child of a different mother. She was thirty-five. She worked day and night for her sister, and besides doing the …"
+     }
+    ],
+    "elapsed_ms": 232
+   },
+   "events": [
+    {
+     "t": 0.234,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.234,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 11557,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.572700023651123
+       },
+       {
+        "also": [],
+        "id": 12004,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.5483999848365784
+       },
+       {
+        "also": [],
+        "id": 11330,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5353000164031982
+       },
+       {
+        "also": [],
+        "id": 11035,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.49720001220703125
+       },
+       {
+        "also": [],
+        "id": 11041,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.4903999865055084
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.436,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 11557,
+        "label": "Crime and Punishment by Fyodor Dostoyevsky › PART IV › CHAPTER I",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 12004,
+        "label": "Crime and Punishment by Fyodor Dostoyevsky › PART VI › CHAPTER V",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 11330,
+        "label": "Crime and Punishment by Fyodor Dostoyevsky › PART II › CHAPTER VII",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 11035,
+        "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER V",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.436,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.543,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Crime and Punishment by Fyodor Dostoyevsky, Raskolnikov's sister is named Avdotya Romanovna [1]."
+     }
+    },
+    {
+     "t": 1.543,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 11557,
+        "label": "Crime and Punishment by Fyodor Dostoyevsky › PART IV › CHAPTER I",
+        "n": 1
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.543,
+     "event": "check",
+     "data": {
+      "cites": [
+       1
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.543,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [
+       {
+        "also": [],
+        "id": 11557,
+        "label": "Crime and Punishment by Fyodor Dostoyevsky › PART IV › CHAPTER I",
+        "n": 1
+       }
+      ],
+      "elapsed_ms": 1309,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Crime and Punishment by Fyodor Dostoyevsky, Raskolnikov's sister is named Avdotya Romanovna [1]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [
+     {
+      "also": [],
+      "id": 11557,
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART IV › CHAPTER I",
+      "n": 1
+     }
+    ],
+    "elapsed_ms": 1309,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Crime and Punishment by Fyodor Dostoyevsky, Raskolnikov's sister is named Avdotya Romanovna [1]."
+   },
+   "total_s": 1.543,
+   "streamed": "From what I've read in Crime and Punishment by Fyodor Dostoyevsky, Raskolnikov's sister is named Avdotya Romanovna [1].",
+   "first_token_s": 1.543,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-011",
+   "book": "The Count of Monte Cristo",
+   "kind": "fact",
+   "q": "What is the name of the ship Edmond Dantès sails into Marseilles at the start of the story?",
+   "answerable": true,
+   "gold": "The Pharaon.",
+   "http_status": 200,
+   "search_s": 0.29,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 12175,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 1. Marseilles—The Arrival",
+      "relevance": "medium",
+      "score": 0.6938999891281128,
+      "snippet": "… look after the anchoring, and dress the ship in mourning.” The owner did not wait for a second invitation. He seized a rope which Dantès flung to him, and with an activity that would have done credit to a sailor, climbed up the side of the ship, while the young man, going to his …"
+     },
+     {
+      "id": 12646,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 21. The Island of Tiboulen",
+      "relevance": "medium",
+      "score": 0.669700026512146,
+      "snippet": "… out of Marseilles harbor, and was standing out to sea rapidly, her sharp prow cleaving through the waves. “Oh,” cried Edmond, “to think that in half an hour I could join her, did I not fear being questioned, detected, and conveyed back to Marseilles! What can I do? What story can …"
+     },
+     {
+      "id": 12189,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 1. Marseilles—The Arrival",
+      "relevance": "medium",
+      "score": 0.6254000067710876,
+      "snippet": "… Paris would be a second Marseilles.” On turning round the owner saw Danglars behind him, apparently awaiting orders, but in reality also watching the young sailor,—but there was a great difference in the expression of the two men who thus followed the movements of Edmond Dantès."
+     },
+     {
+      "id": 12178,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 1. Marseilles—The Arrival",
+      "relevance": "medium",
+      "score": 0.5415999889373779,
+      "snippet": "… of Captain Leclere, who, when dying, gave me a packet for Marshal Bertrand.” “Then did you see him, Edmond?” “Who?” “The marshal.” “Yes.” Morrel looked around him, and then, drawing Dantès on one side, he said suddenly— “And how is the emperor?” “Very well, as far as I could …"
+     },
+     {
+      "id": 12180,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 1. Marseilles—The Arrival",
+      "relevance": "low",
+      "score": 0.4948999881744385,
+      "snippet": "… who was afterwards a captain. Dantès, you must tell my uncle that the emperor remembered him, and you will see it will bring tears into the old soldier’s eyes. Come, come,” continued he, patting Edmond’s shoulder kindly, “you did very right, Dantès, to follow Captain Leclere’s …"
+     }
+    ],
+    "elapsed_ms": 289
+   },
+   "events": [
+    {
+     "t": 0.291,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.291,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 12175,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.6938999891281128
+       },
+       {
+        "also": [],
+        "id": 12646,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.669700026512146
+       },
+       {
+        "also": [],
+        "id": 12189,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.6254000067710876
+       },
+       {
+        "also": [],
+        "id": 12178,
+        "rank": 4,
+        "relevance": "medium",
+        "score": 0.5415999889373779
+       },
+       {
+        "also": [],
+        "id": 12180,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.4948999881744385
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.481,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 12175,
+        "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 1. Marseilles—The Arrival",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 12646,
+        "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 21. The Island of Tiboulen",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 12189,
+        "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 1. Marseilles—The Arrival",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 12178,
+        "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME ONE › Chapter 1. Marseilles—The Arrival",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.481,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.319,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in The Count of Monte Cristo by Alexandre Dumas, Edmond Dantès sails into Marseilles on a vessel whose name is not mentioned."
+     }
+    },
+    {
+     "t": 1.319,
+     "event": "stage",
+     "data": {
+      "cited": [],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.319,
+     "event": "check",
+     "data": {
+      "cites": [],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.319,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [],
+      "elapsed_ms": 1027,
+      "mode": "dont_know",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in The Count of Monte Cristo by Alexandre Dumas, Edmond Dantès sails into Marseilles on a vessel whose name is not mentioned."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [],
+    "elapsed_ms": 1027,
+    "mode": "dont_know",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in The Count of Monte Cristo by Alexandre Dumas, Edmond Dantès sails into Marseilles on a vessel whose name is not mentioned."
+   },
+   "total_s": 1.319,
+   "streamed": "From what I've read in The Count of Monte Cristo by Alexandre Dumas, Edmond Dantès sails into Marseilles on a vessel whose name is not mentioned.",
+   "first_token_s": 1.319,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-012",
+   "book": "A Study in Scarlet",
+   "kind": "fact",
+   "q": "What did Jefferson Hope do for a living in London?",
+   "answerable": true,
+   "gold": "He drove a cab (a cabman, a cabby).",
+   "http_status": 200,
+   "search_s": 0.215,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 15481,
+       "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER V. THE AVENGING ANGELS.",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "With indomitable patience and perseverance, Jefferson Hope possessed also a power of sustained vindictiveness, which he may have learned from the Indians amongst whom he had lived. [1]"
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 15536,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER VII. THE CONCLUSION.",
+      "relevance": "low",
+      "score": 0.4325999915599823,
+      "snippet": "All these considerations led me to the irresistible conclusion that Jefferson Hope was to be found among the jarveys of the Metropolis. “If he had been one there was no reason to believe that he had ceased to be. On the contrary, from his point of view, any sudden change would be …"
+     },
+     {
+      "id": 15461,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER IV. A FLIGHT FOR LIFE.",
+      "relevance": "low",
+      "score": 0.4034999907016754,
+      "snippet": "… the lovers was warm, but brief, for minutes were precious, and there was much to be done. “We must make our start at once,” said Jefferson Hope, speaking in a low but resolute voice, like one who realizes the greatness of the peril, but has steeled his heart to meet it. “The …"
+     },
+     {
+      "id": 15469,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER IV. A FLIGHT FOR LIFE.",
+      "relevance": "low",
+      "score": 0.3937000036239624,
+      "snippet": "“Nine from seven,” cried the sentinel. “Seven from five,” returned Jefferson Hope promptly, remembering the countersign which he had heard in the garden. “Pass, and the Lord go with you,” said the voice from above. Beyond his post the path broadened out, and the horses were able …"
+     },
+     {
+      "id": 15481,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER V. THE AVENGING ANGELS.",
+      "relevance": "low",
+      "score": 0.3928000032901764,
+      "snippet": "… despair. If there was nothing else left to him, he could at least devote his life to revenge. With indomitable patience and perseverance, Jefferson Hope possessed also a power of sustained vindictiveness, which he may have learned from the Indians amongst whom he had lived. As he …"
+     },
+     {
+      "id": 15479,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER V. THE AVENGING ANGELS.",
+      "relevance": "low",
+      "score": 0.38370001316070557,
+      "snippet": "… occurred during his absence—a disaster which had embraced them all, and yet had left no traces behind it. Bewildered and stunned by this blow, Jefferson Hope felt his head spin round, and had to lean upon his rifle to save himself from falling. He was essentially a man of action, …"
+     }
+    ],
+    "elapsed_ms": 213
+   },
+   "events": [
+    {
+     "t": 0.217,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.217,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 15536,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.4325999915599823
+       },
+       {
+        "also": [],
+        "id": 15461,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.4034999907016754
+       },
+       {
+        "also": [],
+        "id": 15469,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3937000036239624
+       },
+       {
+        "also": [],
+        "id": 15481,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.3928000032901764
+       },
+       {
+        "also": [],
+        "id": 15479,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.38370001316070557
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.41,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 15536,
+        "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER VII. THE CONCLUSION.",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 15461,
+        "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER IV. A FLIGHT FOR LIFE.",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 15469,
+        "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER IV. A FLIGHT FOR LIFE.",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 15481,
+        "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER V. THE AVENGING ANGELS.",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.41,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.54,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 15536,
+        "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER VII. THE CONCLUSION.",
+        "n": 1
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.54,
+     "event": "check",
+     "data": {
+      "cites": [
+       1
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": false
+     }
+    },
+    {
+     "t": 1.54,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+      "reason": "checks_failed"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+    "reason": "checks_failed"
+   },
+   "total_s": 1.54,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-013",
+   "book": "Alice's Adventures in Wonderland",
+   "kind": "out_of_scope",
+   "q": "What is the name of Alice's older sister?",
+   "answerable": false,
+   "gold": "Not given: she is only 'her sister'.",
+   "http_status": 200,
+   "search_s": 0.179,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 1529,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+      "relevance": "low",
+      "score": 0.4876999855041504,
+      "snippet": "“Wake up, Alice dear!” said her sister; “Why, what a long sleep you’ve had!” “Oh, I’ve had such a curious dream!” said Alice, and she told her sister, as well as she could remember them, all these strange Adventures of hers that you have just been reading about; and when she had …"
+     },
+     {
+      "id": 1528,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+      "relevance": "low",
+      "score": 0.41200000047683716,
+      "snippet": "… tried to beat them off, and found herself lying on the bank, with her head in the lap of her sister, who was gently brushing away some dead leaves that had fluttered down from the trees upon her face. “Wake up, Alice dear!” said her sister; “Why, what a long sleep you’ve had!”"
+     },
+     {
+      "id": 1530,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+      "relevance": "low",
+      "score": 0.4077000021934509,
+      "snippet": "But her sister sat still just as she left her, leaning her head on her hand, watching the setting sun, and thinking of little Alice and all her wonderful Adventures, till she too began dreaming after a fashion, and this was her dream:— First, she dreamed of little Alice herself, …"
+     },
+     {
+      "id": 1457,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER VII. A Mad Tea-Party",
+      "relevance": "low",
+      "score": 0.397599995136261,
+      "snippet": "“Yes, please do!” pleaded Alice. “And be quick about it,” added the Hatter, “or you’ll be asleep again before it’s done.” “Once upon a time there were three little sisters,” the Dormouse began in a great hurry; “and their names were Elsie, Lacie, and Tillie; and they lived at the …"
+     },
+     {
+      "id": 1531,
+      "also": [],
+      "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+      "relevance": "low",
+      "score": 0.3700999915599823,
+      "snippet": "First, she dreamed of little Alice herself, and once again the tiny hands were clasped upon her knee, and the bright eager eyes were looking up into hers—she could hear the very tones of her voice, and see that queer little toss of her head to keep back the wandering hair that …"
+     }
+    ],
+    "elapsed_ms": 177
+   },
+   "events": [
+    {
+     "t": 0.18,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.18,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 1529,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.4876999855041504
+       },
+       {
+        "also": [],
+        "id": 1528,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.41200000047683716
+       },
+       {
+        "also": [],
+        "id": 1530,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.4077000021934509
+       },
+       {
+        "also": [],
+        "id": 1457,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.397599995136261
+       },
+       {
+        "also": [],
+        "id": 1531,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.3700999915599823
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.374,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 1529,
+        "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 1528,
+        "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 1530,
+        "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 1457,
+        "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER VII. A Mad Tea-Party",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 1531,
+        "label": "Alice's Adventures in Wonderland by Lewis Carroll › CHAPTER XII. Alice’s Evidence",
+        "n": 5
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.374,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.503,
+     "event": "stage",
+     "data": {
+      "cited": [],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.503,
+     "event": "check",
+     "data": {
+      "cites": [],
+      "i": 0,
+      "of": 1,
+      "ok": false
+     }
+    },
+    {
+     "t": 1.503,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+      "reason": "checks_failed"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+    "reason": "checks_failed"
+   },
+   "total_s": 1.503,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-014",
+   "book": "Jane Eyre",
+   "kind": "out_of_scope",
+   "q": "In what year was Jane Eyre's mother born?",
+   "answerable": false,
+   "gold": "Not in the book.",
+   "http_status": 200,
+   "search_s": 0.202,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 8469,
+       "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXXIII",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "“My mother’s name was Eyre; she had two brothers; one a clergyman, who married Miss Jane Reed, of Gateshead; the other, John Eyre, Esq., merchant, late of Funchal, Madeira. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 8469,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXXIII",
+      "relevance": "medium",
+      "score": 0.593500018119812,
+      "snippet": "… so I must repeat his explanation. “My mother’s name was Eyre; she had two brothers; one a clergyman, who married Miss Jane Reed, of Gateshead; the other, John Eyre, Esq., merchant, late of Funchal, Madeira. Mr. Briggs, being Mr. Eyre’s solicitor, wrote to us last August to inform …"
+     },
+     {
+      "id": 8046,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXI",
+      "relevance": "medium",
+      "score": 0.5633999705314636,
+      "snippet": "In each of the sisters there was one trait of the mother—and only one; the thin and pallid elder daughter had her parent’s Cairngorm eye: the blooming and luxuriant younger girl had her contour of jaw and chin—perhaps a little softened, but still imparting an indescribable …"
+     },
+     {
+      "id": 8356,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXIX",
+      "relevance": "medium",
+      "score": 0.5016000270843506,
+      "snippet": "… “Yes.” “Their father is dead?” “Dead three weeks sin’ of a stroke.” “They have no mother?” “The mistress has been dead this mony a year.” “Have you lived with the family long?” “I’ve lived here thirty year. I nursed them all three.” “That proves you must have been an honest and …"
+     },
+     {
+      "id": 8173,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXV",
+      "relevance": "low",
+      "score": 0.38909998536109924,
+      "snippet": "She did not exist: she would not be born till to-morrow, some time after eight o’clock A.M.; and I would wait to be assured she had come into the world alive before I assigned to her all that property. It was enough that in yonder closet, opposite my dressing-table, garments said …"
+     },
+     {
+      "id": 8076,
+      "also": [],
+      "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXI",
+      "relevance": "low",
+      "score": 0.335999995470047,
+      "snippet": "… to him; I said I was sorry for his disappointment, but Jane Eyre was dead: she had died of typhus fever at Lowood. Now act as you please: write and contradict my assertion—expose my falsehood as soon as you like. You were born, I think, to be my torment: my last hour is racked by …"
+     }
+    ],
+    "elapsed_ms": 200
+   },
+   "events": [
+    {
+     "t": 0.203,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.203,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 8469,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.593500018119812
+       },
+       {
+        "also": [],
+        "id": 8046,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.5633999705314636
+       },
+       {
+        "also": [],
+        "id": 8356,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5016000270843506
+       },
+       {
+        "also": [],
+        "id": 8173,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.38909998536109924
+       },
+       {
+        "also": [],
+        "id": 8076,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.335999995470047
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.39,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 8469,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXXIII",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 8046,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXI",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 8356,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXIX",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 8173,
+        "label": "Jane Eyre — An Autobiography by Charlotte Brontë › CHAPTER XXV",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.39,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 0.986,
+     "event": "token",
+     "data": {
+      "t": "I don't know based on what I've learned."
+     }
+    },
+    {
+     "t": 0.986,
+     "event": "stage",
+     "data": {
+      "cited": [],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 0.986,
+     "event": "check",
+     "data": {
+      "cites": [],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 0.986,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [],
+      "elapsed_ms": 783,
+      "mode": "dont_know",
+      "model": "qwen2.5:7b",
+      "text": "I don't know based on what I've learned."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [],
+    "elapsed_ms": 783,
+    "mode": "dont_know",
+    "model": "qwen2.5:7b",
+    "text": "I don't know based on what I've learned."
+   },
+   "total_s": 0.986,
+   "streamed": "I don't know based on what I've learned.",
+   "first_token_s": 0.986,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "L2-015",
+   "book": "Dracula",
+   "kind": "out_of_scope",
+   "q": "What was Count Dracula's favourite food as a child?",
+   "answerable": false,
+   "gold": "Not in the book.",
+   "http_status": 200,
+   "search_s": 0.198,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 6644,
+       "label": "Dracula by Bram Stoker › CHAPTER XX: JONATHAN HARKER’S JOURNAL",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "The effect I desired was obtained, for he at once fell from his high-horse and became a child again. [1]"
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 6644,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XX: JONATHAN HARKER’S JOURNAL",
+      "relevance": "low",
+      "score": 0.3357999920845032,
+      "snippet": "… “What ridiculous nonsense you are talking!” He was getting too wide awake, so I thought I would press him hard. “I wonder,” I said reflectively, “what an elephant’s soul is like!” The effect I desired was obtained, for he at once fell from his high-horse and became a child again."
+     },
+     {
+      "id": 6285,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XI: _Lucy Westenra’s Diary._",
+      "relevance": "low",
+      "score": 0.3260999917984009,
+      "snippet": "… in a coal-cellar. My eye, won’t some cook get a rum start when she sees his green eyes a-shining at her out of the dark! If he can’t get food he’s bound to look for it, and mayhap he may chance to light on a butcher’s shop in time. If he doesn’t, and some nursemaid goes a-walkin’ …"
+     },
+     {
+      "id": 5947,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER II: JONATHAN HARKER’S JOURNAL--_continued_",
+      "relevance": "low",
+      "score": 0.3181000053882599,
+      "snippet": "… matters.” The Count himself came forward and took off the cover of a dish, and I fell to at once on an excellent roast chicken. This, with some cheese and a salad and a bottle of old Tokay, of which I had two glasses, was my supper. During the time I was eating it the Count asked …"
+     },
+     {
+      "id": 6028,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER IV: JONATHAN HARKER’S JOURNAL--_continued_",
+      "relevance": "low",
+      "score": 0.2802000045776367,
+      "snippet": "“Monster, give me my child!” She threw herself on her knees, and raising up her hands, cried the same words in tones which wrung my heart. Then she tore her hair and beat her breast, and abandoned herself to all the violences of extravagant emotion. Finally, she threw herself …"
+     },
+     {
+      "id": 6904,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XXVII: MINA HARKER’S JOURNAL",
+      "relevance": "low",
+      "score": 0.26409998536109924,
+      "snippet": "… night at Carfax when we first enter the Count’s house. I am amaze, and not at ease then; but she is so bright and tender and thoughtful for me that I forget all fear. I light a fire, for we have brought supply of wood with us, and she prepare food while I undo the horses and set …"
+     }
+    ],
+    "elapsed_ms": 197
+   },
+   "events": [
+    {
+     "t": 0.199,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.199,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 6644,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.3357999920845032
+       },
+       {
+        "also": [],
+        "id": 6285,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.3260999917984009
+       },
+       {
+        "also": [],
+        "id": 5947,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3181000053882599
+       },
+       {
+        "also": [],
+        "id": 6028,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.2802000045776367
+       },
+       {
+        "also": [],
+        "id": 6904,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.26409998536109924
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.403,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 6644,
+        "label": "Dracula by Bram Stoker › CHAPTER XX: JONATHAN HARKER’S JOURNAL",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 6285,
+        "label": "Dracula by Bram Stoker › CHAPTER XI: _Lucy Westenra’s Diary._",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 5947,
+        "label": "Dracula by Bram Stoker › CHAPTER II: JONATHAN HARKER’S JOURNAL--_continued_",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 6028,
+        "label": "Dracula by Bram Stoker › CHAPTER IV: JONATHAN HARKER’S JOURNAL--_continued_",
+        "n": 4
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.403,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 0.978,
+     "event": "token",
+     "data": {
+      "t": "I don't know based on what I've learned."
+     }
+    },
+    {
+     "t": 0.978,
+     "event": "stage",
+     "data": {
+      "cited": [],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 0.978,
+     "event": "check",
+     "data": {
+      "cites": [],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 0.978,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "citations": [],
+      "elapsed_ms": 779,
+      "mode": "dont_know",
+      "model": "qwen2.5:7b",
+      "text": "I don't know based on what I've learned."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "citations": [],
+    "elapsed_ms": 779,
+    "mode": "dont_know",
+    "model": "qwen2.5:7b",
+    "text": "I don't know based on what I've learned."
+   },
+   "total_s": 0.978,
+   "streamed": "I don't know based on what I've learned.",
+   "first_token_s": 0.978,
+   "llm_called": true,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  }
+ ],
+ "finished": "2026-12-02T10:03:38-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}
