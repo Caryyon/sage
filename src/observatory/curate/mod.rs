@@ -336,7 +336,7 @@ pub fn writer_messages(question: &str, hits: &[Hit], confidence: Confidence) -> 
 ///
 /// | event      | data |
 /// |------------|------|
-/// | `stage`    | `{stage: "recalling"}`, `{stage: "candidates", hits: [{rank, id, also, relevance, score}]}`, `{stage: "choosing", sources: [{n, id, also}]}`, `{stage: "curating"}`, `{stage: "checking", cited: [{n, id, also}]}` |
+/// | `stage`    | `{stage: "recalling"}`, `{stage: "candidates", hits: [{rank, id, also, relevance, score}]}`, `{stage: "waking"}` (the model is being loaded), `{stage: "choosing", sources: [{n, id, also}]}`, `{stage: "curating"}`, `{stage: "checking", cited: [{n, id, also}]}` |
 /// | `token`    | `{t}`: the next piece of the draft (complete words that passed the denylist) |
 /// | `check`    | `{i, of, cites: [n], ok}`: one sentence checked |
 /// | `done`     | `{text, mode: "written"\|"dont_know", citations: [{n, id, also, label}], model, cached, elapsed_ms}` |
@@ -765,7 +765,7 @@ impl Curator {
 
     /// Ok when the model is loaded and entirely in VRAM, loading it if nobody else holds the
     /// GPU (waiting for that while there's time left to write).
-    async fn ensure_on_gpu(self: &Arc<Self>, deadline: tokio::time::Instant) -> Result<(), Fallback> {
+    async fn ensure_on_gpu(self: &Arc<Self>, deadline: tokio::time::Instant, tx: &mpsc::UnboundedSender<AnswerEvent>) -> Result<(), Fallback> {
         let placement = match tokio::time::timeout_at(deadline, self.llm.placement()).await {
             Err(_) => return Err(Fallback::Timeout),
             Ok(Err(e)) => {
@@ -793,6 +793,9 @@ impl Curator {
                     self.back_off(self.gpu_backoff, Fallback::GpuBusy);
                     return Err(Fallback::GpuBusy);
                 }
+                // The page says so: a load can take a while (seconds from the page cache, up to a
+                // minute from disk).
+                let _ = tx.send(AnswerEvent::Stage(json!({ "stage": "waking" })));
                 self.spawn_load();
                 let wait_until = deadline.checked_sub(MIN_WRITE_TIME.min(self.cfg.timeout / 2)).unwrap_or(deadline);
                 if tokio::time::timeout_at(wait_until, self.loading.lock()).await.is_err() {
@@ -950,7 +953,7 @@ impl Curator {
             },
             _ = tx.closed() => return Outcome::Gone,
         };
-        if let Err(why) = self.ensure_on_gpu(deadline).await {
+        if let Err(why) = self.ensure_on_gpu(deadline, tx).await {
             return Outcome::Fallback(why, "");
         }
         if !self.take_budget() {

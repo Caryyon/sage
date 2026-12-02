@@ -355,7 +355,7 @@ always shows the passages. The red-team and faithfulness evaluation
 
 | event | data |
 |---|---|
-| `stage` | `{stage: "recalling"}`, `{stage: "candidates", hits: [{rank, id, also, relevance, score}]}`, `{stage: "choosing", sources: [{n, id, also, label}]}`, `{stage: "curating"}`, `{stage: "checking", cited: [{n, id, also, label}]}` |
+| `stage` | `{stage: "recalling"}`, `{stage: "candidates", hits: [{rank, id, also, relevance, score}]}`, `{stage: "waking"}` (the model isn't loaded and nothing else holds the GPU: it is being loaded; the page says "Waking up my writing model…"), `{stage: "choosing", sources: [{n, id, also, label}]}`, `{stage: "curating"}`, `{stage: "checking", cited: [{n, id, also, label}]}` |
 | `token` | `{t}`: the answer's text, once it has passed its checks (never an unchecked draft) |
 | `check` | `{i, of, cites: [n], ok}`: one sentence's verdict (sent after the checks, for the animation; the last may have failed, and its sentence isn't in the text) |
 | `done` | `{text, mode: "written"\|"dont_know", citations: [{n, id, also, label}], model, cached, elapsed_ms}` |

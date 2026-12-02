@@ -766,7 +766,10 @@ async function streamAnswer(j, seq) {
     await readEvents(
       res.body,
       async (name, d) => {
-        if (name === 'stage' && d.stage === 'choosing') {
+        if (name === 'stage' && d.stage === 'waking') {
+          // The model was resting (unloaded): loading it takes seconds, up to a minute from disk.
+          setStatus('Waking up my writing model…');
+        } else if (name === 'stage' && d.stage === 'choosing') {
           await atLeast(500);
           sources = new Map(d.sources.map((x) => [x.n, [x.id, ...(x.also || [])]]));
           view?.choose([...sources.values()].flat(), allIds);

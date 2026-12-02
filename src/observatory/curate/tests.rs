@@ -501,7 +501,9 @@ async fn nothing_runs_unless_the_whole_model_is_in_vram() {
     let r = rig_with(CurateConfig { timeout: Duration::from_millis(800), ..cfg() }, Some(-5.0));
     *r.llm.placement.lock().unwrap() = Ok(Placement::NotLoaded { others: vec![] });
     *r.llm.load_delay.lock().unwrap() = Duration::from_millis(1200);
-    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    let events = r.ask(QUESTION, 1).await;
+    assert_eq!(stages(&events), ["recalling", "candidates", "waking", "fallback"], "the page can say the model is waking up");
+    let (name, d) = last(&events);
     assert_eq!((name, d["reason"].as_str()), ("fallback", Some("warming_up")));
     assert_eq!(d["note"], "I've quoted the passage instead of writing an answer: my writing model is waking up. Ask again in a minute.");
     tokio::time::sleep(Duration::from_millis(1000)).await;
