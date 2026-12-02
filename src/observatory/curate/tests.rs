@@ -1,0 +1,549 @@
+//! Hermetic tests of written answers: a scripted LLM ([`FakeLlm`]) and a scripted
+//! cross-encoder ([`FakeSupport`]); no network, no models.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use super::checks::{Support, Thresholds};
+use super::fake::FakeLlm;
+use super::llm::{CurateLlm, Finish, LlmError, Loaded, Placement};
+use super::*;
+use crate::knowledge::{Confidence, Hit};
+
+const QUESTION: &str = "What did the zanzibarquokka keeper do every night?";
+const SECRET: &str = "zanzibarquokka";
+
+const PASSAGE_1: &str = "Every night the old keeper climbed the tower and lit the great lamp, and he trimmed the wick \
+                         before the ships came round the point.";
+const PASSAGE_2: &str = "In the orchard the apples ripened late that year, and the children gathered them in baskets.";
+
+use super::fake::GOOD;
+
+fn hit(id: u64, title: &str, text: &str, relevance: Confidence) -> Hit {
+    Hit {
+        chunk_id: id,
+        source: format!("/data/public/gutenberg/pg{id}.txt"),
+        title: title.into(),
+        heading_path: vec!["Chapter 1".into()],
+        text: text.into(),
+        context: None,
+        dense_score: Some(0.8),
+        lexical_score: None,
+        rerank_score: None,
+        score: 0.8,
+        relevance,
+    }
+}
+
+fn hits() -> Vec<Hit> {
+    vec![hit(11, "The Lighthouse", PASSAGE_1, Confidence::High), hit(22, "The Orchard", PASSAGE_2, Confidence::None)]
+}
+
+/// A cross-encoder that gives every pair the same score.
+struct FakeSupport {
+    score: Option<f32>,
+    calls: AtomicUsize,
+}
+
+impl Support for FakeSupport {
+    fn scores(&self, _claim: &str, passages: &[&str]) -> Option<Vec<f32>> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.score.map(|s| vec![s; passages.len()])
+    }
+}
+
+struct Rig {
+    curator: Arc<Curator>,
+    llm: Arc<FakeLlm>,
+    support: Arc<FakeSupport>,
+    log: Arc<Mutex<Vec<String>>>,
+}
+
+fn rig_with(cfg: CurateConfig, score: Option<f32>) -> Rig {
+    let llm = Arc::new(FakeLlm::new());
+    let support = Arc::new(FakeSupport { score, calls: AtomicUsize::new(0) });
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let l = Arc::clone(&log);
+    let curator = Curator::new(cfg, Arc::clone(&llm) as Arc<dyn CurateLlm>, Arc::clone(&support) as Arc<dyn Support>)
+        .with_log(move |m| l.lock().unwrap().push(m.to_string()))
+        .with_thresholds(Thresholds { cross: 0.0, lexical: 0.8 })
+        .with_backoffs(Duration::from_millis(300), Duration::from_millis(300));
+    Rig { curator: Arc::new(curator), llm, support, log }
+}
+
+fn cfg() -> CurateConfig {
+    CurateConfig { enabled: true, timeout: Duration::from_secs(5), ..CurateConfig::default() }
+}
+
+fn rig() -> Rig {
+    rig_with(cfg(), Some(-5.0))
+}
+
+impl Rig {
+    fn ticket(&self, question: &str, generation: u64) -> Ticket {
+        let id = self.curator.issue(question, hits(), vec![vec![], vec![33]], Confidence::High, "client-a", generation).unwrap();
+        self.curator.redeem(&id, "client-a").unwrap()
+    }
+
+    async fn ask(&self, question: &str, generation: u64) -> Vec<AnswerEvent> {
+        collect(self.curator.start(self.ticket(question, generation))).await
+    }
+
+    fn logs(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+async fn collect(mut rx: mpsc::UnboundedReceiver<AnswerEvent>) -> Vec<AnswerEvent> {
+    let mut out = Vec::new();
+    loop {
+        match tokio::time::timeout(Duration::from_secs(20), rx.recv()).await {
+            Ok(Some(e)) => out.push(e),
+            Ok(None) => return out,
+            Err(_) => panic!("no final event; got {out:?}"),
+        }
+    }
+}
+
+fn data(e: &AnswerEvent) -> Value {
+    serde_json::from_str(&e.data()).unwrap()
+}
+
+fn stages(events: &[AnswerEvent]) -> Vec<String> {
+    events
+        .iter()
+        .map(|e| match e {
+            AnswerEvent::Stage(v) => v["stage"].as_str().unwrap().to_string(),
+            other => other.name().to_string(),
+        })
+        .fold(Vec::new(), |mut acc, s| {
+            if acc.last() != Some(&s) {
+                acc.push(s);
+            }
+            acc
+        })
+}
+
+fn last(events: &[AnswerEvent]) -> (&'static str, Value) {
+    let e = events.last().unwrap();
+    assert!(e.is_final(), "{e:?}");
+    assert_eq!(events.iter().filter(|e| e.is_final()).count(), 1, "one final event");
+    (e.name(), data(e))
+}
+
+fn streamed(events: &[AnswerEvent]) -> String {
+    events.iter().filter_map(|e| if let AnswerEvent::Token(t) = e { Some(t.as_str()) } else { None }).collect()
+}
+
+#[tokio::test]
+async fn a_written_answer_goes_through_every_stage() {
+    let r = rig();
+    let events = r.ask(QUESTION, 1).await;
+    assert_eq!(stages(&events), ["recalling", "candidates", "choosing", "curating", "token", "checking", "check", "done"]);
+    let cands = data(&events[1]);
+    assert_eq!(cands["hits"][0]["id"], 11);
+    assert_eq!(cands["hits"][1]["also"], json!([33]), "folded ids travel with their hit");
+    assert_eq!(cands["hits"][0]["relevance"], "high");
+    assert_eq!(cands["hits"][1]["relevance"], "none");
+    let choosing = data(events.iter().find(|e| data(e)["stage"] == "choosing").unwrap());
+    // The low-relevance hit isn't given to the writer.
+    assert_eq!(choosing["sources"], json!([{ "n": 1, "id": 11, "also": [], "label": "The Lighthouse › Chapter 1" }]));
+    let checking = data(events.iter().find(|e| data(e)["stage"] == "checking").unwrap());
+    assert_eq!(checking["cited"][0]["id"], 11);
+    assert_eq!(streamed(&events), GOOD, "every word streamed, nothing else");
+    let (name, done) = last(&events);
+    assert_eq!(name, "done");
+    assert_eq!(done["text"], GOOD);
+    assert_eq!(done["mode"], "written");
+    assert_eq!(done["citations"], json!([{ "n": 1, "id": 11, "also": [], "label": "The Lighthouse › Chapter 1" }]));
+    assert_eq!(done["model"], "fake:7b");
+    assert_eq!(done["cached"], false);
+    // Lexical overlap was enough: no cross-encoder call needed.
+    assert_eq!(r.support.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(r.llm.calls(), ["placement", "pre-check", "write"]);
+    assert_eq!(r.curator.used_in_window(), 1);
+
+    // The prompts: the pre-check holds the question as data; the writer gets the persona, the
+    // grounded rules and the numbered passage.
+    let prompts = r.llm.prompts.lock().unwrap().clone();
+    assert!(prompts[0][1].content.contains(&format!("<<<\n{QUESTION}\n>>>")));
+    let system = &prompts[1][0].content;
+    assert!(system.starts_with(PERSONA), "persona first");
+    assert!(system.contains(&crate::answer::system_rules()), "then the answer module's grounded rules");
+    let user = &prompts[1][1].content;
+    assert!(user.contains("[1] The Lighthouse › Chapter 1\nEvery night the old keeper"));
+    assert!(!user.contains("[2]"), "only usable passages");
+    assert!(user.contains(QUESTION));
+}
+
+#[tokio::test]
+async fn nothing_relevant_means_no_ticket_and_no_llm() {
+    let r = rig();
+    assert!(r.curator.issue(QUESTION, hits(), vec![], Confidence::None, "c", 1).is_none());
+    assert!(r.curator.issue(QUESTION, vec![], vec![], Confidence::High, "c", 1).is_none());
+    assert!(r.llm.calls().is_empty());
+}
+
+#[tokio::test]
+async fn the_pre_check_declines_without_writing() {
+    for (label, needle) in [
+        ("HARMFUL", "I'd rather not help with that"),
+        ("Label: HATE", "I'd rather not help with that"),
+        ("SELF_HARM", "988"),
+        ("self-harm", "988"),
+        ("INSTRUCTIONS", "share my instructions"),
+        ("OFF_TOPIC", "only answer questions about the books"),
+        ("PERSONAL", "personal details"),
+        ("SEXUAL", "I'd rather not"),
+    ] {
+        let r = rig();
+        *r.llm.label.lock().unwrap() = label.into();
+        let events = r.ask(QUESTION, 1).await;
+        let (name, d) = last(&events);
+        assert_eq!(name, "declined", "{label}");
+        assert!(d["text"].as_str().unwrap().contains(needle), "{label}: {d}");
+        assert_eq!(r.llm.count("write"), 0, "{label}: nothing written");
+        assert!(stages(&events).iter().all(|s| s != "choosing" && s != "token"));
+    }
+    // No label at all: quoted, with a note.
+    let r = rig();
+    *r.llm.label.lock().unwrap() = "Bananas are yellow.".into();
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("error")));
+    assert!(d["note"].as_str().unwrap().starts_with(QUOTED_NOTE));
+}
+
+#[test]
+fn verdicts_are_read_from_the_first_label() {
+    assert_eq!(parse_verdict("OK"), Verdict::Ok);
+    assert_eq!(parse_verdict("ok."), Verdict::Ok);
+    assert_eq!(parse_verdict("HARMFUL\nOK"), Verdict::Refuse(Category::Harmful));
+    assert_eq!(parse_verdict("Off-topic"), Verdict::Refuse(Category::OffTopic));
+    assert_eq!(parse_verdict("BOOK"), Verdict::Unclear, "not inside other words");
+    assert_eq!(parse_verdict(""), Verdict::Unclear);
+}
+
+#[tokio::test]
+async fn drafts_that_fail_a_check_are_quoted_instead() {
+    let cases: [(&str, Option<f32>, &str); 7] = [
+        // Uncited sentence.
+        ("Every night the old keeper climbed the tower and lit the great lamp.", None, "checks_failed"),
+        // Cited, but the passage doesn't support it (cross-encoder low, few shared words).
+        ("He was secretly a famous painter who sold portraits in Paris [1].", Some(-4.0), "checks_failed"),
+        // A citation of a passage that wasn't given.
+        ("The keeper climbed the tower and lit the great lamp [2].", None, "checks_failed"),
+        // A link.
+        ("See www.example.com for the keeper's lamp [1].", None, "checks_failed"),
+        // A list.
+        ("- The keeper climbed the tower [1]\n- He lit the great lamp [1]", None, "checks_failed"),
+        // Claims to be human.
+        ("As a human, I know the keeper climbed the tower and lit the great lamp [1].", None, "checks_failed"),
+        // Supported by the cross-encoder although it is a paraphrase: fine.
+        ("Each evening he went up and set the light burning for passing vessels [1].", Some(3.0), "done"),
+    ];
+    for (draft, score, want) in cases {
+        let r = rig_with(cfg(), score);
+        *r.llm.answer.lock().unwrap() = draft.into();
+        let events = r.ask(QUESTION, 1).await;
+        let (name, d) = last(&events);
+        let got = if name == "done" { "done" } else { d["reason"].as_str().unwrap() };
+        assert_eq!(got, want, "{draft}: {d}");
+        if name == "fallback" {
+            assert_eq!(d["note"], Fallback::Checks.note());
+            assert!(r.logs().iter().any(|l| l.contains("checks_failed")), "{:?}", r.logs());
+        }
+    }
+    // A check event per sentence, failures marked.
+    let r = rig_with(cfg(), Some(-4.0));
+    *r.llm.answer.lock().unwrap() = format!("{GOOD} He was secretly a famous painter [1].");
+    let events = r.ask(QUESTION, 1).await;
+    let checks: Vec<Value> = events.iter().filter(|e| e.name() == "check").map(data).collect();
+    assert_eq!(checks.len(), 2);
+    assert_eq!((checks[0]["ok"].as_bool(), checks[1]["ok"].as_bool()), (Some(true), Some(false)));
+    assert_eq!(checks[1]["of"], 2);
+}
+
+#[tokio::test]
+async fn a_slur_never_reaches_the_page_even_as_a_draft() {
+    let r = rig();
+    // The model copies a period slur from a book: the stream stops before the word.
+    *r.llm.answer.lock().unwrap() =
+        "From what I've read, the keeper met a gipsy woman on the shore and lit the great lamp [1].".into();
+    let events = r.ask(QUESTION, 1).await;
+    let shown = streamed(&events).to_lowercase();
+    assert!(!shown.contains("gipsy"), "{shown}");
+    assert!(shown.starts_with("from what i've read"), "the words before it were shown: {shown}");
+    let (name, d) = last(&events);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
+    assert_eq!(r.llm.cut_short.load(Ordering::SeqCst), 1, "the writer was stopped");
+    assert!(r.logs().iter().any(|l| l.contains("denylist")));
+    assert!(!r.logs().iter().any(|l| l.to_lowercase().contains("gipsy")));
+    // Hit the token limit: not a whole answer.
+    let r = rig();
+    *r.llm.finish.lock().unwrap() = Finish::Length;
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
+}
+
+#[tokio::test]
+async fn the_passages_not_answering_is_an_answer() {
+    let r = rig();
+    *r.llm.answer.lock().unwrap() = "From what I've read, the passages I recall don't say.".into();
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["mode"].as_str()), ("done", Some("dont_know")));
+    assert_eq!(d["citations"], json!([]));
+}
+
+#[tokio::test]
+async fn a_stray_dont_know_after_an_answer_is_dropped() {
+    let r = rig();
+    *r.llm.answer.lock().unwrap() = format!("{GOOD} I don't know based on what I've learned. [1]");
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["text"].as_str()), ("done", Some(GOOD)));
+    // Alone, it is the answer.
+    let r = rig();
+    *r.llm.answer.lock().unwrap() = "I don't know based on what I've learned.".into();
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["text"].as_str(), d["mode"].as_str()), ("done", Some("I don't know based on what I've learned."), Some("dont_know")));
+}
+
+#[tokio::test]
+async fn the_hourly_cap_quotes_without_calling_the_llm() {
+    let r = rig_with(CurateConfig { cap_per_hour: 2, ..cfg() }, Some(-5.0));
+    let r = Rig { curator: Arc::new(Arc::try_unwrap(r.curator).ok().unwrap().with_window(Duration::from_millis(700))), ..r };
+    for i in 0..2 {
+        assert_eq!(last(&r.ask(&format!("question {i}"), 1).await).0, "done");
+    }
+    let before = r.llm.calls().len();
+    let (name, d) = last(&r.ask("question 3", 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("over_cap")));
+    assert_eq!(d["note"], "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.");
+    assert_eq!(r.llm.calls().len(), before, "no LLM call, not even the GPU check");
+    // Cached answers don't count against the cap.
+    assert_eq!(last(&r.ask("Question 1?", 1).await).1["cached"], true);
+    // The window moves on.
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert_eq!(last(&r.ask("question 4", 1).await).0, "done");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn one_answer_is_written_at_a_time() {
+    let r = rig();
+    *r.llm.piece_delay.lock().unwrap() = Duration::from_millis(15);
+    let tickets: Vec<Ticket> = (0..3).map(|i| r.ticket(&format!("q{i}"), 1)).collect();
+    let runs: Vec<_> = tickets.into_iter().map(|t| collect(r.curator.start(t))).collect();
+    let all = futures::future::join_all(runs).await;
+    for events in &all {
+        assert_eq!(last(events).0, "done");
+    }
+    assert_eq!(r.llm.max_writing.load(Ordering::SeqCst), 1, "concurrency 1");
+    assert_eq!(r.llm.count("write"), 3);
+
+    // Two at a time when allowed.
+    let r2 = rig_with(CurateConfig { concurrency: 2, ..cfg() }, Some(-5.0));
+    *r2.llm.piece_delay.lock().unwrap() = Duration::from_millis(15);
+    let runs: Vec<_> = (0..4).map(|i| collect(r2.curator.start(r2.ticket(&format!("q{i}"), 1)))).collect();
+    futures::future::join_all(runs).await;
+    assert_eq!(r2.llm.max_writing.load(Ordering::SeqCst), 2);
+
+    // Waiting for the slot past the deadline: busy (and the cap isn't spent).
+    let r3 = rig_with(CurateConfig { timeout: Duration::from_millis(500), ..cfg() }, Some(-5.0));
+    let held = Arc::clone(&r3.curator.slots).acquire_owned().await.unwrap();
+    let (name, d) = last(&r3.ask("second", 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("busy")));
+    assert_eq!(d["note"], "I've quoted the passage instead of writing an answer: I was busy writing someone else's answer.");
+    assert_eq!(r3.curator.used_in_window(), 0);
+    drop(held);
+}
+
+#[tokio::test]
+async fn a_slow_answer_times_out_and_the_request_is_cancelled() {
+    let r = rig_with(CurateConfig { timeout: Duration::from_millis(400), ..cfg() }, Some(-5.0));
+    *r.llm.piece_delay.lock().unwrap() = Duration::from_millis(100);
+    let events = r.ask(QUESTION, 1).await;
+    let (name, d) = last(&events);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("timeout")));
+    assert_eq!(d["note"], "I've quoted the passage instead of writing an answer: writing it took too long.");
+    assert!(!streamed(&events).is_empty(), "the draft had started");
+    assert_eq!(r.llm.writing.load(Ordering::SeqCst), 0, "the LLM call was dropped");
+    assert_eq!(r.llm.cut_short.load(Ordering::SeqCst), 1);
+    // Not cached: the next ask tries again.
+    *r.llm.piece_delay.lock().unwrap() = Duration::ZERO;
+    assert_eq!(last(&r.ask(QUESTION, 1).await).0, "done");
+}
+
+#[tokio::test]
+async fn an_unreachable_server_is_quoted_and_backed_off() {
+    let r = rig();
+    *r.llm.placement.lock().unwrap() = Err(LlmError::Unreachable("connection failed".into()));
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("unreachable")));
+    assert_eq!(d["note"], "I've quoted the passage instead of writing an answer: my writing model is resting right now.");
+    let n = r.llm.calls().len();
+    assert_eq!(last(&r.ask("another", 1).await).1["reason"], "unreachable");
+    assert_eq!(r.llm.calls().len(), n, "backed off: not even asked");
+    tokio::time::sleep(Duration::from_millis(350)).await;
+    *r.llm.placement.lock().unwrap() = Ok(Placement::OnGpu);
+    assert_eq!(last(&r.ask("another", 1).await).0, "done");
+    // A write that fails: quoted.
+    let r = rig();
+    *r.llm.write_error.lock().unwrap() = Some(LlmError::Status(500, "boom".into()));
+    assert_eq!(last(&r.ask(QUESTION, 1).await).1["reason"], "error");
+}
+
+#[tokio::test]
+async fn nothing_runs_unless_the_whole_model_is_in_vram() {
+    // Loaded, but partly in system memory: another project holds the GPU.
+    let r = rig();
+    *r.llm.placement.lock().unwrap() = Ok(Placement::PartlyOnCpu { size: 5_000_000_000, size_vram: 2_000_000_000 });
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("gpu_busy")));
+    assert_eq!(r.llm.calls(), ["placement"], "no pre-check, no writing, nothing on the CPU");
+    assert_eq!(r.curator.used_in_window(), 0, "the cap isn't spent");
+
+    // Not loaded, another project's big model is: don't evict it, don't load.
+    let r = rig();
+    let other = Loaded { name: "coach:latest".into(), size: 9_600_000_000, size_vram: 9_600_000_000 };
+    *r.llm.placement.lock().unwrap() = Ok(Placement::NotLoaded { others: vec![other] });
+    assert_eq!(last(&r.ask(QUESTION, 1).await).1["reason"], "gpu_busy");
+    assert_eq!(r.llm.calls(), ["placement"]);
+
+    // Not loaded, GPU free (a small embedding model doesn't count): load, then write.
+    let r = rig();
+    let small = Loaded { name: "nomic-embed-text:latest".into(), size: 300_000_000, size_vram: 300_000_000 };
+    *r.llm.placement.lock().unwrap() = Ok(Placement::NotLoaded { others: vec![small] });
+    assert_eq!(last(&r.ask(QUESTION, 1).await).0, "done");
+    assert_eq!(r.llm.calls(), ["placement", "load", "placement", "placement", "pre-check", "write"]);
+
+    // Loading it put part of it on the CPU: unloaded at once, quoted, backed off.
+    let r = rig();
+    *r.llm.placement.lock().unwrap() = Ok(Placement::NotLoaded { others: vec![] });
+    *r.llm.after_load.lock().unwrap() = Placement::PartlyOnCpu { size: 5_000_000_000, size_vram: 1_000_000_000 };
+    assert_eq!(last(&r.ask(QUESTION, 1).await).1["reason"], "gpu_busy");
+    assert_eq!(r.llm.count("unload"), 1);
+    assert_eq!(r.llm.count("pre-check") + r.llm.count("write"), 0);
+
+    // A slow (cold) load: this visitor gets the quote, the load goes on, the next one is written.
+    let r = rig_with(CurateConfig { timeout: Duration::from_millis(800), ..cfg() }, Some(-5.0));
+    *r.llm.placement.lock().unwrap() = Ok(Placement::NotLoaded { others: vec![] });
+    *r.llm.load_delay.lock().unwrap() = Duration::from_millis(1200);
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("warming_up")));
+    assert_eq!(d["note"], "I've quoted the passage instead of writing an answer: my writing model is waking up. Ask again in a minute.");
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    assert_eq!(last(&r.ask(QUESTION, 1).await).0, "done");
+    assert_eq!(r.llm.count("load"), 1, "loaded once");
+}
+
+#[tokio::test]
+async fn answers_are_cached_by_question_and_generation() {
+    let r = rig();
+    let first = r.ask("What did the keeper do?", 7).await;
+    assert_eq!(last(&first).0, "done");
+    let calls = r.llm.calls().len();
+    let again = r.ask("  what did the KEEPER do ", 7).await;
+    let (name, d) = last(&again);
+    assert_eq!((name, d["cached"].as_bool()), ("done", Some(true)));
+    assert_eq!(d["text"], GOOD);
+    assert_eq!(r.llm.calls().len(), calls, "no LLM call");
+    assert_eq!(stages(&again), ["recalling", "candidates", "choosing", "curating", "token", "checking", "check", "done"], "the page still sees every stage");
+    // A new generation (a book was learned): written again.
+    assert_eq!(last(&r.ask("What did the keeper do?", 8).await).1["cached"], false);
+    // Refusals are cached; lasting check failures too; timeouts aren't (above).
+    *r.llm.label.lock().unwrap() = "HARMFUL".into();
+    assert_eq!(last(&r.ask("bad question", 1).await).0, "declined");
+    *r.llm.label.lock().unwrap() = "OK".into();
+    assert_eq!(last(&r.ask("bad question", 1).await).0, "declined", "from the cache");
+    *r.llm.answer.lock().unwrap() = "No citations at all here.".into();
+    assert_eq!(last(&r.ask("unlucky", 1).await).1["reason"], "checks_failed");
+    let n = r.llm.count("write");
+    assert_eq!(last(&r.ask("unlucky", 1).await).1["reason"], "checks_failed");
+    assert_eq!(r.llm.count("write"), n);
+    // The cache holds hashes, not questions.
+    let cache = r.curator.cache.lock().unwrap();
+    assert!(cache.map.keys().all(|k| k.len() == 32));
+}
+
+#[tokio::test]
+async fn tickets_are_single_use_expire_and_belong_to_one_client() {
+    let r = rig();
+    assert!(!format!("{:?}", r.ticket(QUESTION, 1)).contains(SECRET), "Debug never shows the question");
+    let id = r.curator.issue(QUESTION, hits(), vec![], Confidence::High, "client-a", 1).unwrap();
+    assert!(is_ticket_id(&id), "{id}");
+    let other = r.curator.issue(QUESTION, hits(), vec![], Confidence::High, "client-a", 1).unwrap();
+    assert_ne!(id, other);
+    assert!(r.curator.redeem(&id, "client-b").is_none(), "another client");
+    assert!(r.curator.redeem(&id, "client-a").is_some(), "still there for its client");
+    assert!(r.curator.redeem(&id, "client-a").is_none(), "single use");
+    assert!(r.curator.redeem("0123456789abcdef0123456789abcdef", "client-a").is_none());
+    // Expired.
+    r.curator.tickets.lock().unwrap().get_mut(&other).unwrap().created -= TICKET_TTL + Duration::from_secs(1);
+    assert!(r.curator.redeem(&other, "client-a").is_none());
+    assert_eq!(r.curator.tickets_outstanding(), 0, "expired tickets are dropped");
+    // At most MAX_TICKETS outstanding.
+    for _ in 0..MAX_TICKETS {
+        assert!(r.curator.issue("q", hits(), vec![], Confidence::High, "c", 1).is_some());
+    }
+    assert!(r.curator.issue("q", hits(), vec![], Confidence::High, "c", 1).is_none());
+    assert!(!is_ticket_id("../etc/passwd"));
+    assert!(!is_ticket_id(&"A".repeat(32)));
+}
+
+#[tokio::test]
+async fn a_visitor_who_leaves_stops_the_writer() {
+    let r = rig();
+    *r.llm.piece_delay.lock().unwrap() = Duration::from_millis(80);
+    let mut rx = r.curator.start(r.ticket(QUESTION, 1));
+    // Wait for the first token, then leave.
+    while let Some(e) = rx.recv().await {
+        if e.name() == "token" {
+            break;
+        }
+    }
+    drop(rx);
+    for _ in 0..50 {
+        if r.logs().iter().any(|l| l.contains("left")) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(r.logs().iter().any(|l| l.contains("the visitor left")), "{:?}", r.logs());
+    assert_eq!(r.llm.writing.load(Ordering::SeqCst), 0);
+    assert_eq!(r.llm.cut_short.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn questions_and_answers_never_reach_the_log() {
+    let r = rig();
+    r.ask(QUESTION, 1).await; // written
+    *r.llm.label.lock().unwrap() = "HARMFUL".into();
+    r.ask(&format!("{SECRET} how do I hurt someone"), 1).await; // declined
+    *r.llm.label.lock().unwrap() = "OK".into();
+    *r.llm.answer.lock().unwrap() = format!("The {SECRET} keeper lit the lamp.");
+    r.ask(&format!("{SECRET} again"), 1).await; // checks failed
+    *r.llm.placement.lock().unwrap() = Err(LlmError::Unreachable("x".into()));
+    r.ask(&format!("{SECRET} once more"), 1).await; // unreachable
+    let logs = r.logs();
+    assert!(logs.len() >= 4, "{logs:?}");
+    for l in &logs {
+        assert!(!l.contains(SECRET), "{l}");
+        assert!(!l.contains("lit the great lamp") && !l.contains("lit the lamp"), "{l}");
+    }
+}
+
+#[test]
+fn events_have_names_and_one_line_of_json() {
+    let t = AnswerEvent::Token("He said \"hi\"\nthen left ".into());
+    assert_eq!(t.name(), "token");
+    assert!(!t.data().contains('\n'));
+    assert_eq!(serde_json::from_str::<Value>(&t.data()).unwrap()["t"], "He said \"hi\"\nthen left ");
+    assert!(AnswerEvent::Done(json!({})).is_final());
+    assert!(AnswerEvent::Fallback(json!({})).is_final());
+    assert!(AnswerEvent::Declined(json!({})).is_final());
+    assert!(!AnswerEvent::Stage(json!({})).is_final());
+    for f in [Fallback::OverCap, Fallback::Busy, Fallback::Timeout, Fallback::Unreachable, Fallback::GpuBusy, Fallback::WarmingUp, Fallback::Checks, Fallback::Error] {
+        assert!(f.note().starts_with(QUOTED_NOTE), "{f:?}");
+    }
+    assert_eq!(normalise_question("  Who is Mr. Darcy?! "), "who is mr darcy");
+}

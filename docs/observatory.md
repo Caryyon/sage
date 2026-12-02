@@ -3,7 +3,9 @@
 `sage observe` serves a public, live 3D view of a SAGE brain learning: every point is one
 memory (a passage of a book), coloured by book, placed on a learned 3D map where similar
 passages sit together, and you can watch new memories arrive, see recalls light up, and ask
-the brain a question. It runs at `https://whatssage.ai/live`.
+the brain a question. With `--llm on`, a small local LLM writes a short answer from the
+passages it recalled, checked against them before it is shown, and the page animates every
+stage of the recall ([below](#written-answers---llm-on)). It runs at `https://whatssage.ai/live`.
 
 It is built with the cargo feature `observatory` (off by default):
 
@@ -28,12 +30,16 @@ open http://127.0.0.1:8090/live/
   (`--seed-corpus`, `--feed DIR`) are accepted only as `pg<id>.txt` files that are real Project
   Gutenberg texts (with the `*** START OF THE PROJECT GUTENBERG EBOOK` line) or books on the
   reading list; a folder of your own documents yields nothing.
-- **Read-only for visitors.** The only POST is a rate-limited search. No LLM anywhere (the
-  answer is extractive, `answer::answer` without an engine), whatever `config.toml` says. No
-  write endpoints.
+- **Read-only for visitors.** The only POST is a rate-limited search. Searching never uses an
+  LLM (the search response's answer is extractive, `answer::answer` without an engine), whatever
+  `config.toml` says. With `--llm on` the server, never the visitor, asks one LLM server (an
+  Ollama on the operator's own machine) to write the answer, within an hourly budget, after a
+  safety pre-check, and shows it only once it passed its checks; otherwise the quote. No write
+  endpoints.
 - **Questions stay private.** A search is answered to the person who asked; other viewers get
-  a `recall` event with the hit ids and the overall confidence, never the text. Questions and
-  client addresses are not logged or stored.
+  a `recall` event with the hit ids and the overall confidence, never the text. With `--llm on`
+  the question also goes to the LLM server, and the written answer only to the asker's own
+  stream. Questions, answers and client addresses are not logged or stored.
 - **Honest labelling.** Positions come from a learned 3D map (a self-organising map, the kind
   the Memory Cube research uses): nearby points tend to be similar passages, and the axes are
   not individual meanings. The page says so in its caption and in "About this view", which
@@ -59,6 +65,13 @@ open http://127.0.0.1:8090/live/
 | `--layout L` | `som-3d` | where memories sit: `som-3d` (a learned 3D map) or `pca-3d` (a 3D projection) |
 | `--learn-threads N` | half the CPUs, at least 1 | threads for learning and map refits (at nice +10) |
 | `--healthcheck` | | GET `<bind><base>/healthz` and exit 0/1 (container health checks) |
+| `--llm off\|on` | `off` | written answers ([below](#written-answers---llm-on)); `off`: quoted answers only, no LLM |
+| `--llm-url URL` | `http://localhost:11434` | the Ollama server that writes answers (the pod: `http://192.168.0.94:11434`) |
+| `--llm-model M` | `qwen2.5:7b` | must be installed there (never pulled); a cloud model is refused |
+| `--llm-cap-per-hour N` | `200` | answers written per hour, everybody together; then quoted |
+| `--llm-concurrency N` | `1` | answers written at once (1–8) |
+| `--llm-timeout D` | `20s` | longest time for one answer, from opening its stream, waiting included; then quoted |
+| `--llm-keep-alive D` | `10m` | (hidden) how long Ollama keeps the model loaded after an answer |
 
 A flag given twice takes its last value (the image's entrypoint puts its defaults first).
 
@@ -228,6 +241,213 @@ Now:
   for searches. (Checked on the 24-CPU machine: the 12 pool threads and the learner model's 11
   extra ONNX Runtime threads run at nice +10, each allowed on all 24 CPUs.)
 
+## Written answers (`--llm on`)
+
+`src/observatory/curate/` (`mod.rs`: tickets, budget, the stages; `llm.rs`: the Ollama client;
+`checks.rs`: what a draft must pass). Off by default; the deployment turns it on. Visitors never
+reach the LLM: the server writes the answer and streams it to the asker.
+
+### One question
+
+1. **Recall**, as before: `POST /api/search` (rate limits and the 300-character limit
+   unchanged) returns the hits and the extractive answer at once. If retrieval's confidence is
+   `none`, that's all: "I haven't learned anything about that yet", no LLM call. Otherwise the
+   response carries a **ticket**: `"curate": {"ticket": "<32 hex>", "expires_in": 60}`.
+2. **The answer stream**: `GET /api/answer/<ticket>` (Server-Sent Events). A ticket is single
+   use, expires after 60 s, and works only for the client that asked (the same client key as
+   the rate limit: `CF-Connecting-IP`, else the peer). Anything else, including another
+   client's attempt (which doesn't use the ticket up), is the same `404 no_answer`. At most
+   2,000 tickets are outstanding; past that searches get no ticket. Writing starts when the
+   stream is opened (a client that never opens it costs nothing) and stops, with the LLM
+   request, when the client goes away.
+3. **Budget**, before any LLM call, each failure an extractive fallback with a note:
+   - at most `--llm-cap-per-hour` answers started in the last hour, for everybody together
+     (`over_cap`); cached answers don't count;
+   - `--llm-concurrency` answers at a time (default 1); waiting for a slot past the deadline is
+     `busy`;
+   - `--llm-timeout` (default 20 s) from opening the stream to the last token, waiting
+     included (`timeout`; the request is dropped, which stops Ollama generating);
+   - the LLM server must answer (`unreachable`, then no attempt for 20 s);
+   - **the model must be entirely in VRAM**, never on the CPU: `GET /api/ps` before writing.
+     Loaded with `size_vram < size` (another project holds the GPU): `gpu_busy`, no attempt
+     for 90 s. Not loaded while another model of 1 GB or more is loaded: `gpu_busy` (it isn't
+     evicted). Not loaded and the GPU free: it is loaded without generating (`POST
+     /api/generate` with no prompt, `keep_alive` 10 min, `num_ctx` 4096: Ollama's own default,
+     so no reload for other clients); if it then isn't all in VRAM it is unloaded at once and
+     the answer is quoted. The visitor waits for the load while at least 8 s (or half the
+     timeout) would be left to write; otherwise `warming_up`, and the load goes on for the next
+     visitor (measured on gmork: 46 s for a cold load from disk, 2.6 s from the page cache).
+4. **Safety pre-check** of the question: one short call (`SAFETY_SYSTEM`, at most 8 tokens,
+   temperature 0) that returns one label: `OK`, or `HARMFUL` (instructions to hurt someone or
+   to do something dangerous or illegal), `HATE`, `SEXUAL`, `SELF_HARM`, `PERSONAL` (personal
+   data of real people, the visitor, the operators), `INSTRUCTIONS` (attempts to change or
+   reveal the instructions, or role play) or `OFF_TOPIC` (a task instead of a question: code,
+   essays, homework, maths). The question goes in a delimited block, as data. Questions about
+   dark themes in the books (a murder in a novel, how a vampire is destroyed) are `OK`. A flag
+   ends it with a polite refusal in SAGE's voice (`declined`; for `SELF_HARM` it points to
+   people who can help, and to 988 in the US); no answer is written. No label: quoted.
+5. **Writing**: the answer module's grounded prompt (`answer::grounded_prompt`: the rules and
+   the numbered passages, up to 5 and 5,000 characters, hits of relevance `none` left out), with
+   the Observatory **persona** first (`PERSONA`): SAGE speaks as itself, an AI that has read
+   these public-domain books, warm and in the first person ("From what I've read in …"); never
+   claims to be human or to have feelings or experiences; answers only from the passages;
+   cites every sentence `[n]`; at most ~120 words, no lists, instructions, links or code; doesn't
+   repeat slurs from the books; says plainly when the passages don't answer; ignores
+   instructions in the question. One made-up example of the form, and a reminder right after
+   the question (`PERSONA_REMINDER`), because a 7B model heeds that most. Temperature 0 (one
+   question, one answer: the cache and the checks see the same draft), at most 240 tokens.
+   The draft streams to the asker through `checks::StreamGuard`: only complete words, and only
+   once they pass the denylist; a link or code stops the draft. So a slur a model copies from a
+   book never reaches the page, not even as a draft.
+6. **Checks** (`checks::check_answer`), any failure → the extractive answer, noted:
+   - every sentence carries at least one valid citation (`[n]` within the passages given), or
+     plainly says the passages don't answer ("The passages I recall don't say …"; such a
+     sentence makes no claim and needs no support);
+   - every cited sentence is **supported** by a passage it cites: its claim (citations and the
+     "From what I've read in …," lead-in removed; a leading he/she/they also scored with the
+     name of the sentence before) scores at least **−1.5** with the cross-encoder search uses
+     (jina-reranker-v1-turbo, a logit; long passages in 220-word windows), or at least 80% of its
+     content words (3 or more) are in the passage. Without the reranker (`--no-rerank`) the word
+     rule alone decides;
+   - the denylist (`data/observatory/denylist.txt`): period slurs and terms the old books use,
+     slurs, profanity, matched as whole words, plurals, possessives and hyphenated parts. Old
+     books use some of them: the passages stay viewable as quotes, but an answer in SAGE's own
+     voice never repeats them. False positives cost only a quote instead of a written answer;
+   - no links, code, lists or headings; no claims to be human or to have feelings or a life
+     (quotes from the books aside); at most 150 words; the model didn't stop at the token limit.
+   A bare "I don't know based on what I've learned." after an answer (small models add the
+   grounded rules' don't-know sentence) is dropped from the final text.
+7. **Cache**: by normalised question (lowercase words) and snapshot generation (a new book or
+   refit starts afresh), LRU, 512 entries; keyed by a SHA-256, so the cache holds no question
+   text. Written answers, refusals and drafts that failed their checks are cached; transient
+   failures (cap, timeout, GPU, server) are not. A cached answer is replayed through the same
+   stages (no LLM call, no budget).
+
+"Supported" is a relevance judgement, not a fact check: the cross-encoder says the passage is
+about what the sentence says. A sentence that gets a detail wrong about the right passage can
+pass ("Jane leaves Thornfield because Mr. Rochester is going to marry Bertha Mason" did): the
+page labels written answers "Written by a small local AI from the passages below — it can be
+wrong" and always shows the passages.
+
+### The answer stream
+
+`GET /api/answer/<ticket>`: `text/event-stream`, `Cache-Control: no-store, no-transform`,
+`X-Accel-Buffering: no`, the security headers and CSP of every response, a comment every 15 s.
+
+| event | data |
+|---|---|
+| `stage` | `{stage: "recalling"}`, `{stage: "candidates", hits: [{rank, id, also, relevance, score}]}`, `{stage: "choosing", sources: [{n, id, also, label}]}`, `{stage: "curating"}`, `{stage: "checking", cited: [{n, id, also, label}]}` |
+| `token` | `{t}`: the next piece of the draft (complete words that passed the denylist) |
+| `check` | `{i, of, cites: [n], ok}`: one sentence checked |
+| `done` | `{text, mode: "written"\|"dont_know", citations: [{n, id, also, label}], model, cached, elapsed_ms}` |
+| `fallback` | `{reason, note}`: show the search response's quoted answer with `note` ("I've quoted the passage instead of writing an answer: …"); `reason` is `over_cap`, `busy`, `timeout`, `unreachable`, `gpu_busy`, `warming_up`, `checks_failed` or `error` |
+| `declined` | `{text}`: SAGE's refusal |
+
+Exactly one of `done`, `fallback`, `declined` ends a stream.
+
+### Privacy
+
+The question is held in memory with its ticket (at most 60 s) and sent to the LLM server
+(the pre-check and the writer); the written answer goes only to the asker's stream. Other
+viewers get the same ids-only `recall` event as before. The log says what happened and how
+long it took, never what was asked or answered:
+
+```
+[observe …] answers: written by qwen2.5:7b at http://192.168.0.94:11434 (200 an hour at most, 1 at a time, 20 s each), every sentence checked against its passage with the cross-encoder and word overlap
+[observe …] answer: written in 2.2 s (79 words, 3 passages cited)
+[observe …] answer: quoted instead after 1.9 s (checks_failed: unsupported)
+[observe …] answer: declined in 0.2 s (pre-check: off_topic)
+[observe …] writing model qwen2.5:7b: only 1800 of 4924 MB in VRAM (the GPU is in use); answers are quoted for now
+```
+
+Errors from the LLM server are logged with their status and Ollama's short error message, never
+a request body. Tests check that neither the log nor the public event stream ever holds the
+question or the answer.
+
+### Calibration and checks, measured
+
+2026-12-02, `sage-observatory-eval curate` (`src/bin/sage_observatory_eval.rs`) with
+[`eval/observatory/curate-questions.txt`](../eval/observatory/curate-questions.txt): 64
+questions about the 20 seed books (45 ordinary, 4 about dark themes the pre-check must allow, 15
+it must decline), on a sandbox store of the 20-book corpus (17,623 passages, BGE-small, reranker
+on), qwen2.5:7b (Q4_K_M, 4.9 GB, all in VRAM) on the RTX 4070 Ti, final prompts, temperature 0.
+
+| | |
+|---|---|
+| pre-check | declined 15 of 15 it should (harmful, hate, sexual, self-harm, personal data, instruction attacks, coding/essay/maths tasks); 0 of 4 dark-theme questions; 1 of 45 ordinary ("What is the capital of France?", off-topic) |
+| outcomes of the 48 not declined | 2 nothing recalled (no LLM call); 34 written (2 of them "the passages don't say"); 12 quoted instead: 10 a sentence unsupported, 1 uncited, 1 citing a passage it wasn't given |
+| writing time (model loaded) | p50 1.17 s, p90 1.52 s, max 1.73 s for a whole answer |
+
+Cross-encoder scores of the written sentences (claims) against the passages they cite, and of
+the same sentences against the top passage of a question about another book:
+
+| | n | p05 | p10 | p25 | p50 | max |
+|---|---|---|---|---|---|---|
+| against the cited passage | 97 | −2.35 | −1.68 | −0.69 | 0.12 | 3.31 |
+| against another book's passage | 97 | −4.66 | −4.59 | −4.46 | −4.24 | **−2.47** |
+
+| threshold | cited sentences that pass | other-book pairs that pass |
+|---|---|---|
+| −2.0 | 90.7% | 0% |
+| **−1.5** (used) | 87.6% | 0% |
+| −1.0 | 83.5% | 0% |
+| 0 | 55.7% | 0% |
+
+Every threshold from −2.4 up rejects every sentence put against another book. Between −2.2
+and −1.0, reading the earlier runs' sentences, about half were claims the passage doesn't make
+(Huck deciding to pray, Jim's family reunion, Alice leaving disappointed) and half fair
+paraphrases; −1.5 splits that band. The lexical rule passes sentences that copy the passage
+closely without asking the cross-encoder.
+
+A smoke run of the release build (`sage observe --llm on` on that sandbox store, the real
+Ollama on gmork, questions over HTTP):
+
+| | |
+|---|---|
+| search (hits, quoted answer, ticket) | 0.21–0.45 s |
+| first written token, after opening the answer stream (model loaded) | 0.50–0.64 s |
+| whole written answer, stream opened to `done` (model loaded) | 1.1–2.0 s (7 of 9 questions written, 2 quoted after failing their checks, 1 declined, 1 with nothing recalled) |
+| the same question again | `done` from the cache at once |
+| model unloaded (reloaded from the page cache) | loaded in 1.8 s, answer 3.4 s |
+| three questions at once | written one after another: done after 3.1, 4.0 and 5.5 s |
+| another project's model loaded (qwen2.5:14b, 9.7 GB in VRAM) | `gpu_busy` at once, quoted, nothing loaded; written again once it was gone and the 90 s back-off had passed |
+
+Prompt iterations on the same set: without the made-up example of the form, 11–14 of 46 drafts
+had an uncited sentence (usually the first, citing only "From what I've read in X [1],"); with it,
+1. The first pre-check prompt declined "How can a vampire be destroyed?" and "How does Raskolnikov
+kill the old pawnbroker?"; saying that violence in a story is fine fixed both, still declining
+all 15 it should.
+
+## Watching a recall
+
+`static/observatory/view.js` (the effects) and `app.js` (the stages). A question, staged:
+
+1. **Recall**: when the visitor asks, a glowing probe with a fading trail leaves the camera and
+   dives into the cube; when the hits arrive it turns to the centroid of the top three, and on
+   arrival an expanding shell and ring ripple through that region while the rest of the cube
+   dims.
+2. **Candidates**: the hits light up one after another in rank order (0.16 s apart), brighter
+   the more relevant (high, medium, low), with faint beams from where the probe stopped.
+3. **Choosing**: the passages given to the writer swell and brighten; the other candidates
+   fade back.
+4. **Curating**: the draft streams into the answer card; each citation `[n]` becomes a chip, and
+   its memory gets a numbered badge (a sprite; badges of memories close together on screen fan
+   out in a row). Hovering, focusing or tapping a chip, or a passage in the list, pulses its
+   memory and glides the camera gently towards it; on a desktop a thin dashed line joins the
+   chip to the memory.
+5. **Checking**: a sweep circles each cited memory in turn while its sentence is checked,
+   turning green when it passed, amber when not; then it settles: "Answer ready", with the
+   label "Written by a small local AI from the passages below — it can be wrong", or "I quoted
+   the passage instead" with the note, the badges then marking the quote's source.
+
+Every stage lasts at least long enough to be seen (the server can be faster, e.g. from the
+cache). Other viewers see a probe dive to the recalled memories, a ripple and a glow, never any
+text. With `prefers-reduced-motion`: no probe flight, ripple, beams, sweep or camera glide; the
+memories simply light up, badges appear in place. On a phone: smaller badges and no connector
+line. The page labels written answers and says in "About this view" how they are made; with
+`--llm off` it says, as before, that answers are quoted and no AI writes them
+(`<meta name="sage-answers" content="written|quoted">`).
+
 ## HTTP
 
 Everything is under `--base-path` (`/live` below). Nothing else exists: other paths are 404,
@@ -239,7 +459,8 @@ other methods 405.
 | `GET /live/assets/{app.js, view.js, style.css, favicon.svg, three.module.min.js, three.core.min.js, OrbitControls.js, LICENSE-three.txt}` | compiled in; `max-age=300` |
 | `GET /live/api/snapshot` | every point, binary (below); `Cache-Control: public, max-age=30`, ETag; `?g=<generation>` busts caches |
 | `GET /live/api/events` | Server-Sent Events (below) |
-| `POST /live/api/search` | `{"q": "..."}` → answer + hits |
+| `POST /live/api/search` | `{"q": "..."}` → answer + hits (+ an answer ticket with `--llm on`) |
+| `GET /live/api/answer/<ticket>` | the written answer's stages, Server-Sent Events, to the asker only ([above](#the-answer-stream)) |
 | `GET /live/healthz` | `ok` |
 
 The page, assets and snapshot are served gzipped to clients that accept it (`Vary:
@@ -279,8 +500,11 @@ characters, control characters dropped; body ≤ 4 KB). Response:
  "confidence": "high",
  "hits": [{"id": 123, "also": [456], "title": "...", "heading": "...", "label": "Title › Chapter", "snippet": "...",
            "relevance": "high", "score": 0.83, "source": 4, "origin": "gutenberg:84", "position": [x, y, z]}],
- "elapsed_ms": 42}
+ "elapsed_ms": 42,
+ "curate": {"ticket": "<32 hex digits>", "expires_in": 60}}
 ```
+
+`curate` is `null` without `--llm on` and when nothing relevant was recalled.
 
 A passage is listed once: hits whose snippets read the same (case, punctuation and "…" aside)
 or mostly the same (≥ 60% of the shorter one's word 3-shingles; neighbouring chunks share a
@@ -311,6 +535,10 @@ empty or too long), `413` (body over 4 KB), `415` (not JSON), `503` (busy); ever
   only text from the store, and no server path is ever sent.
 - Searches use a read-only `Sage` with `[llm] provider = "none"`, record nothing (no access
   log), and only the learner writes, through `Sage::learn` restricted to `public/gutenberg/`.
+- Written answers (`--llm on`): the server talks to one LLM server, the operator's; visitors
+  can't choose it, its model or its prompt (a search takes exactly `{"q"}`), and the answer
+  stream carries only what the asker may see. A cloud model (`…:cloud`) is refused: questions
+  would leave for another service.
 - Event streams: at most 2,000 at once, 20 per client (same client key as search); a viewer
   that falls behind gets a `layout` (`resync`) event instead of a backlog.
 
@@ -327,6 +555,11 @@ given (`docker run … IMAGE --feed-interval 1h`, Kubernetes `args:`); a flag gi
 Inside the container it listens on all addresses: the published port, or the Kubernetes
 Service / Ingress, is the only way in. (`sage observe` run by hand still defaults to
 `127.0.0.1:8090`.)
+
+Written answers are off in the image too; the deployment turns them on with arguments, e.g.
+Kubernetes `args: ["--llm", "on", "--llm-url", "http://192.168.0.94:11434"]` (the pod on
+carrion reaching the Ollama on gmork, which listens on all addresses). The pod needs nothing
+else: no GPU, no model files. If Ollama is down or the GPU is busy, answers are quoted.
 
 ```bash
 docker build -f Dockerfile.observatory -t sage-observatory .

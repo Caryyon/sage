@@ -9,6 +9,10 @@ const $ = (id) => document.getElementById(id);
 const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt = new Intl.NumberFormat();
+// "written": a small local LLM writes answers from the recalled passages (sage observe --llm on);
+// "quoted": the best sentence is quoted.
+const answers = document.querySelector('meta[name="sage-answers"]')?.content === 'written' ? 'written' : 'quoted';
+for (const el of document.querySelectorAll('[data-answers]')) el.hidden = el.dataset.answers !== answers;
 
 let view = null;
 try {
@@ -316,7 +320,6 @@ function tickRecall(e, mine) {
 }
 
 function onRecall(e) {
-  view?.pulse(e.hits);
   // The server announces a recall before it answers the one who asked: hold recalls that
   // arrive while our own search is in flight, to tell ours from others'.
   if (state.searching) {
@@ -325,11 +328,17 @@ function onRecall(e) {
   }
   const mine = state.myRecall && Date.now() - state.myRecall.at < 5000 && state.myRecall.key === recallKey(e.hits);
   if (mine) state.myRecall = null;
+  // Someone else's question: a probe dives to the memories it recalled (never any text).
+  else view?.recallFlight(e.hits);
   tickRecall(e, mine);
 }
 
 function flushRecalls(myKey) {
-  for (const e of state.stashedRecalls) tickRecall(e, myKey !== null && recallKey(e.hits) === myKey);
+  for (const e of state.stashedRecalls) {
+    const mine = myKey !== null && recallKey(e.hits) === myKey;
+    if (!mine) view?.recallFlight(e.hits);
+    tickRecall(e, mine);
+  }
   state.stashedRecalls = [];
 }
 
@@ -390,21 +399,143 @@ function connect() {
 }
 
 // ── Search ───────────────────────────────────────────────────────────────────────────────
+//
+// A question, staged (the view animates each stage):
+//   1 recalling   the probe dives into the cube while the server searches, then turns to the
+//                 top hits and sends a ripple through that region;
+//   2 candidates  the hits light up in rank order, brighter the more relevant;
+//   3 choosing    (written answers) the passages the writer reads swell, the rest fade back;
+//   4 curating    the answer streams in; each citation [n] gets a numbered badge on its memory;
+//   5 checking    a sweep passes over each cited memory while its sentence is checked;
+//   then it settles: "Answer ready", or "I quoted the passage instead".
 
-function renderAnswer(j) {
-  const box = $('answer');
-  box.hidden = false;
-  const text = $('answer-text');
-  text.textContent = j.answer.text;
-  text.classList.toggle('abstained', j.answer.mode === 'abstained');
-  const cited = new Map(j.answer.citations.map((c) => [c.id, c.n]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const now = () => performance.now();
+let askSeq = 0;
+let reader = null;
+
+function hitIds(h) {
+  return [h.id, ...(Array.isArray(h.also) ? h.also : [])];
+}
+
+function setStatus(text, kind = 'busy') {
+  const el = $('answer-status');
+  if (!text) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.className = `answer-status ${kind}`;
+  setText('answer-status-text', text);
+}
+
+// ── Citations: chips in the text, the connector line to their memory ──
+
+let connector = null;
+
+function showConnector(el, id) {
+  if (mobile || !view) return;
+  const svg = $('connector');
+  const line = $('connector-line');
+  const dot = $('connector-dot');
+  connector = el;
+  const step = () => {
+    if (connector !== el) return;
+    const p = el.isConnected ? view.screenPosition(id) : null;
+    if (!p) {
+      svg.toggleAttribute('hidden', true);
+    } else {
+      // From the edge of the answer panel, level with the citation, to the memory.
+      const r = el.getBoundingClientRect();
+      const box = $('answer').getBoundingClientRect();
+      const x1 = p.x < box.left ? box.left - 2 : p.x > box.right ? box.right + 2 : r.right + 2;
+      line.setAttribute('x1', String(x1));
+      line.setAttribute('y1', String(r.top + r.height / 2));
+      line.setAttribute('x2', String(p.x));
+      line.setAttribute('y2', String(p.y));
+      dot.setAttribute('cx', String(p.x));
+      dot.setAttribute('cy', String(p.y));
+      svg.toggleAttribute('hidden', false);
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function hideConnector() {
+  connector = null;
+  // (An <svg> has no `hidden` property: the attribute.)
+  $('connector').toggleAttribute('hidden', true);
+}
+
+/** Hover, focus or tap on `el`: memory `ids[0]` pulses, the camera glides towards it, and a
+ *  line joins them (desktop). */
+function bindMemory(el, ids) {
+  const on = () => {
+    if (!ids?.length) return;
+    view?.focusMemory(ids[0]);
+    showConnector(el, ids[0]);
+    el.classList.add('on');
+  };
+  const off = () => {
+    view?.unfocus();
+    hideConnector();
+    el.classList.remove('on');
+  };
+  if (!mobile) {
+    el.addEventListener('mouseenter', on);
+    el.addEventListener('mouseleave', off);
+  }
+  el.addEventListener('focus', on);
+  el.addEventListener('blur', off);
+}
+
+const CITE = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
+
+/** The citation numbers in `text`, in order of first appearance. */
+function citedNumbers(text) {
+  const seen = [];
+  for (const m of text.matchAll(CITE)) for (const n of m[1].split(',').map((x) => parseInt(x, 10))) if (!seen.includes(n)) seen.push(n);
+  return seen;
+}
+
+/** The answer text, its [n] citations as chips that point at their memories. */
+function renderText(text, sources, { draft = false, muted = false } = {}) {
+  const p = $('answer-text');
+  p.replaceChildren();
+  p.classList.toggle('draft', draft);
+  p.classList.toggle('abstained', muted);
+  let last = 0;
+  for (const m of text.matchAll(CITE)) {
+    p.append(document.createTextNode(text.slice(last, m.index)));
+    for (const n of m[1].split(',').map((x) => parseInt(x, 10))) {
+      const chip = document.createElement('span');
+      chip.className = 'cite';
+      chip.textContent = String(n);
+      const ids = sources.get(n);
+      if (ids) {
+        chip.tabIndex = 0;
+        chip.setAttribute('role', 'button');
+        chip.setAttribute('aria-label', `Source ${n}: show its memory`);
+        bindMemory(chip, ids);
+      }
+      p.append(chip);
+    }
+    last = m.index + m[0].length;
+  }
+  p.append(document.createTextNode(text.slice(last)));
+}
+
+/** The passages, best first; `cited`: id → citation numbers. */
+function renderHits(j, cited = new Map()) {
   const ol = $('hits');
   ol.replaceChildren();
   // The server lists a passage once; `also` are hits with the same passage (lit up too).
   for (const h of j.hits) {
     const ids = hitIds(h);
-    const ns = [...new Set(ids.map((id) => cited.get(id)).filter((n) => n != null))].sort((a, b) => a - b);
+    const ns = [...new Set(ids.flatMap((id) => cited.get(id) || []))].sort((a, b) => a - b);
     const li = document.createElement('li');
+    li.tabIndex = 0;
     const head = document.createElement('div');
     head.className = 'h';
     const sw = document.createElement('i');
@@ -421,31 +552,69 @@ function renderAnswer(j) {
     const p = document.createElement('p');
     p.textContent = h.snippet;
     li.append(head, p);
+    bindMemory(li, ids);
     li.addEventListener('click', () => view?.pulse(ids));
     ol.append(li);
   }
-  document.body.classList.add('answering');
-  updateFrame();
 }
 
-function hitIds(h) {
-  return [h.id, ...(Array.isArray(h.also) ? h.also : [])];
+/** The search response's own (quoted) answer, with `note` when it replaces a written one. */
+function showQuoted(j, note = '') {
+  const sources = new Map(j.answer.citations.map((c) => [c.n, idsOf(j, c.id)]));
+  renderText(j.answer.text, sources, { muted: j.answer.mode === 'abstained' });
+  $('answer-label').hidden = true;
+  $('answer-note').hidden = !note;
+  setText('answer-note', note);
+  const cited = new Map();
+  for (const c of j.answer.citations) for (const id of idsOf(j, c.id)) cited.set(id, [c.n]);
+  renderHits(j, cited);
+  view?.clearBadges();
+  for (const c of j.answer.citations) view?.badge(c.n, c.id);
+  view?.settle([...cited.keys()], j.hits.flatMap(hitIds));
+}
+
+/** A hit's id with the ids folded into it. */
+function idsOf(j, id) {
+  const h = j.hits.find((x) => hitIds(x).includes(id));
+  return h ? hitIds(h) : [id];
 }
 
 function clearAnswer() {
+  askSeq++;
+  reader?.cancel().catch(() => {});
+  reader = null;
   $('answer').hidden = true;
   $('hits').replaceChildren();
+  hideConnector();
   view?.clearHighlight();
+  view?.clearRecall();
   document.body.classList.remove('answering');
   updateFrame();
 }
 
+// ── Asking ──
+
 async function ask(q) {
+  const seq = ++askSeq;
+  const current = () => seq === askSeq;
+  reader?.cancel().catch(() => {});
+  reader = null;
   const btn = $('ask-btn');
   btn.disabled = true;
   btn.textContent = '…';
-  const text = $('answer-text');
+  hideConnector();
+  $('answer').hidden = false;
+  $('hits').replaceChildren();
+  renderText('', new Map());
+  $('answer-label').hidden = true;
+  $('answer-note').hidden = true;
+  document.body.classList.add('answering');
+  updateFrame();
+  setStatus('Recalling the memories that match…');
+  view?.clearHighlight();
+  view?.beginRecall();
   let myKey = null;
+  let j = null;
   state.searching = true;
   try {
     const res = await fetch(api('search'), {
@@ -453,28 +622,207 @@ async function ask(q) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ q }),
     });
-    const j = await res.json().catch(() => ({}));
+    const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      $('answer').hidden = false;
-      $('hits').replaceChildren();
-      text.classList.add('abstained');
-      text.textContent = j.message || `Something went wrong (HTTP ${res.status}).`;
+      setStatus('');
+      renderText(body.message || `Something went wrong (HTTP ${res.status}).`, new Map(), { muted: true });
+      view?.clearRecall();
       return;
     }
-    const ids = j.hits.flatMap(hitIds);
-    myKey = recallKey(ids);
+    j = body;
+    myKey = recallKey(j.hits.flatMap(hitIds));
     state.myRecall = { key: myKey, at: Date.now() };
-    renderAnswer(j);
-    view?.highlight(ids);
   } catch {
-    $('answer').hidden = false;
-    text.textContent = 'The Observatory is unreachable right now.';
+    setStatus('');
+    renderText('The Observatory is unreachable right now.', new Map(), { muted: true });
+    view?.clearRecall();
+    return;
   } finally {
     state.searching = false;
     flushRecalls(myKey);
     btn.disabled = false;
     btn.textContent = 'Ask';
   }
+  if (!current()) return;
+  renderHits(j);
+  if (!j.hits.length) {
+    view?.clearRecall();
+    setStatus('');
+    showQuoted(j);
+    return;
+  }
+  // 1–2: the probe reaches the top hits, then they light up in rank order.
+  setStatus(`Recalled ${j.hits.length} ${j.hits.length === 1 ? 'passage' : 'passages'}; lighting them up by relevance…`);
+  if (view) {
+    await view.recallArrive(j.hits.slice(0, 3).map((h) => h.id));
+    if (!current()) return;
+    const secs = view.candidates(j.hits.map((h) => ({ ids: hitIds(h), relevance: h.relevance })));
+    await sleep(secs * 1000 + 250);
+    if (!current()) return;
+  }
+  if (j.curate?.ticket) {
+    await streamAnswer(j, seq);
+  } else {
+    setStatus('');
+    showQuoted(j);
+  }
+}
+
+/** Parse Server-Sent Events from a fetch body, calling `on(name, data)` for each (awaited). */
+async function readEvents(body, on, current) {
+  reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done || !current()) return;
+    buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+    let cut;
+    while ((cut = buf.indexOf('\n\n')) >= 0) {
+      const block = buf.slice(0, cut);
+      buf = buf.slice(cut + 2);
+      let name = 'message';
+      let data = '';
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) name = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      if (!data) continue;
+      let parsed;
+      try {
+        parsed = JSON.parse(data);
+      } catch {
+        continue;
+      }
+      if ((await on(name, parsed)) === false || !current()) return;
+    }
+  }
+}
+
+/** Stages 3–5: the written answer, streamed (`GET /api/answer/<ticket>`). */
+async function streamAnswer(j, seq) {
+  const current = () => seq === askSeq;
+  const allIds = j.hits.flatMap(hitIds);
+  let sources = new Map();
+  let shown = '';
+  let draft = '';
+  let stageAt = now();
+  let sweepsEnd = now();
+  let sweepSlot = 0;
+  let finished = false;
+  setStatus('Choosing which passages to read…');
+
+  const quoteInstead = (note) => {
+    finished = true;
+    view?.clearBadges();
+    if (j.answer.mode === 'abstained') {
+      // No sentence of the passages answers it either: say so, and point at them.
+      showQuoted(j, "I couldn't write an answer that passed its checks from these passages; they're below.");
+      setStatus('See the passages below', 'quoted');
+      return;
+    }
+    showQuoted(j, note);
+    setStatus('I quoted the passage instead', 'quoted');
+  };
+  const typeTo = async (target) => {
+    if (reducedMotion) {
+      shown = target;
+    }
+    while (shown.length < target.length && current()) {
+      const step = Math.max(2, Math.ceil((target.length - shown.length) / 24));
+      shown = target.slice(0, shown.length + step);
+      renderText(shown, sources, { draft: true });
+      for (const n of citedNumbers(shown)) if (sources.has(n)) view?.badge(n, sources.get(n)[0]);
+      await sleep(28);
+    }
+    renderText(shown, sources, { draft: true });
+    for (const n of citedNumbers(shown)) if (sources.has(n)) view?.badge(n, sources.get(n)[0]);
+  };
+  const atLeast = async (ms) => {
+    const wait = stageAt + (reducedMotion ? 0 : ms) - now();
+    if (wait > 0) await sleep(wait);
+    stageAt = now();
+  };
+
+  let res = null;
+  try {
+    res = await fetch(api(`answer/${j.curate.ticket}`), { headers: { Accept: 'text/event-stream' } });
+  } catch {
+    res = null;
+  }
+  if (!current()) return;
+  if (!res || !res.ok || !res.body) {
+    quoteInstead("I've quoted the passage instead of writing an answer.");
+    return;
+  }
+  try {
+    await readEvents(
+      res.body,
+      async (name, d) => {
+        if (name === 'stage' && d.stage === 'choosing') {
+          await atLeast(500);
+          sources = new Map(d.sources.map((x) => [x.n, [x.id, ...(x.also || [])]]));
+          view?.choose([...sources.values()].flat(), allIds);
+          setStatus(`Reading the ${sources.size === 1 ? 'passage' : `${sources.size} passages`} it chose…`);
+        } else if (name === 'stage' && d.stage === 'curating') {
+          await atLeast(700);
+          setStatus('Writing an answer from them…');
+          renderText('', sources, { draft: true });
+        } else if (name === 'token') {
+          draft += d.t;
+          await typeTo(draft);
+        } else if (name === 'stage' && d.stage === 'checking') {
+          await typeTo(draft);
+          stageAt = now();
+          sweepsEnd = now();
+          setStatus('Checking each sentence against its passage…');
+        } else if (name === 'check') {
+          // A sweep over each memory the sentence cites, one after another.
+          for (const n of d.cites || []) {
+            const id = sources.get(n)?.[0];
+            if (id === undefined) continue;
+            view?.sweep(id, d.ok, sweepSlot * 0.5);
+            sweepSlot++;
+          }
+          sweepsEnd = Math.max(sweepsEnd, stageAt + (reducedMotion ? 0 : sweepSlot * 500 + 450));
+        } else if (name === 'done') {
+          const wait = sweepsEnd - now();
+          if (wait > 0) await sleep(wait);
+          finished = true;
+          const cites = new Map(d.citations.map((c) => [c.n, [c.id, ...(c.also || [])]]));
+          for (const [n, ids] of cites) sources.set(n, ids);
+          renderText(d.text, sources);
+          $('answer-label').hidden = false;
+          $('answer-note').hidden = true;
+          const cited = new Map();
+          for (const c of d.citations) for (const id of [c.id, ...(c.also || [])]) cited.set(id, [...(cited.get(id) || []), c.n]);
+          renderHits(j, cited);
+          for (const c of d.citations) view?.badge(c.n, c.id);
+          view?.settle([...cited.keys()], allIds);
+          setStatus('Answer ready', 'ok');
+          return false;
+        } else if (name === 'fallback') {
+          const wait = sweepsEnd - now();
+          if (wait > 0) await sleep(wait);
+          quoteInstead(d.note);
+          return false;
+        } else if (name === 'declined') {
+          finished = true;
+          view?.clearBadges();
+          renderText(d.text, new Map(), { muted: true });
+          $('answer-label').hidden = true;
+          $('answer-note').hidden = true;
+          setStatus('');
+          return false;
+        }
+        return true;
+      },
+      current,
+    );
+  } catch {
+    // The stream broke: fall through to the quote.
+  }
+  if (current() && !finished) quoteInstead("I've quoted the passage instead of writing an answer.");
 }
 
 $('ask-form').addEventListener('submit', (e) => {
@@ -563,6 +911,13 @@ window.addEventListener('resize', () => {
   clearTimeout(frameTimer);
   frameTimer = setTimeout(updateFrame, 120);
 });
+// The answer card grows as an answer streams in: keep the cube in the space it leaves.
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    clearTimeout(frameTimer);
+    frameTimer = setTimeout(updateFrame, 120);
+  }).observe($('answer'));
+}
 updateFrame();
 document.fonts?.ready.then(updateFrame);
 

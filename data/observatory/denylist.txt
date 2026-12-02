@@ -1,0 +1,93 @@
+# Words a written answer on the public Observatory may never contain (src/observatory/curate/checks.rs).
+#
+# Old books use period slurs and words that are offensive today. The passages stay viewable as
+# quotes, but an answer SAGE writes in its own voice must not repeat them, even when the source
+# does: a draft that contains one is stopped before the word reaches the page, and the visitor
+# gets the quoted passage instead. False positives are cheap (a quote instead of a written
+# answer), so the list errs on the side of blocking.
+#
+# One entry per line, lowercase. A plain entry matches the whole word and its plural (-s, -es),
+# with possessives and hyphens ignored ("half-breed" is written "halfbreed"; each part of a
+# hyphenated word is checked too). An entry ending in `*` matches every word that starts with it.
+# Lines starting with `#` are comments.
+
+# Racial and ethnic slurs, including period terms common in 19th-century books.
+nigger
+nigga
+niggah
+nigra
+negro
+negress
+darky
+darkey
+darkie
+coon
+sambo
+pickaninny
+piccaninny
+injun
+redskin
+squaw
+halfbreed
+halfcaste
+mulatto
+quadroon
+octoroon
+chink
+chinaman
+coolie
+jap
+gook
+kike
+yid
+hebe
+sheeny
+dago
+wop
+spic
+wetback
+beaner
+greaser
+gypsy
+gipsy
+gyppo
+kraut
+towelhead
+raghead
+paki
+wog
+golliwog
+
+# Slurs about sexuality, gender and disability.
+fag
+faggot
+dyke
+poof
+poofter
+tranny
+shemale
+retard
+retarded
+spaz
+spastic
+mongoloid
+
+# Profanity and sexual insults.
+fuck*
+motherfuck*
+shit
+shits
+shitty
+bullshit
+cunt*
+cocksuck*
+bitch*
+whore*
+slut*
+twat
+wank*
+jizz
+porn*
+blowjob
+handjob
+dildo

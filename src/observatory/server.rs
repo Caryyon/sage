@@ -6,7 +6,8 @@
 //! | `GET /live/assets/<file>` | its scripts, styles, icon and the vendored three.js (compiled in) |
 //! | `GET /live/api/snapshot`  | every point, binary ([`super::snapshot`]); `Cache-Control: public, max-age=30` |
 //! | `GET /live/api/events`    | Server-Sent Events ([`super::events`])                            |
-//! | `POST /live/api/search`   | `{"q": "..."}` → extractive answer + hits; rate-limited per client |
+//! | `POST /live/api/search`   | `{"q": "..."}` → extractive answer + hits (+ an answer ticket with `--llm on`); rate-limited per client |
+//! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
 //! | `GET /live/healthz`       | `ok`                                                              |
 //!
 //! Anything else is a 404 (a wrong method on a route: 405). Every response carries strict
@@ -14,8 +15,9 @@
 //! origin and no inline script or style, no framing, no referrer, no sniffing.
 //!
 //! Visitors can't write: search is the only POST, it never records anything, and the query
-//! text never leaves the request: other viewers see only which memories lit up ([`RecallEvent`]).
-//! Query text and client addresses are not logged.
+//! text never leaves the request (with `--llm on`, it also goes to the LLM server, which writes
+//! the answer only the asker sees): other viewers see only which memories lit up
+//! ([`RecallEvent`]). Query text, answers and client addresses are not logged.
 
 use std::convert::Infallible;
 use std::net::SocketAddr;
@@ -24,7 +26,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, DefaultBodyLimit, Query, Request, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -35,6 +37,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::{broadcast, watch, Semaphore};
 
+use super::curate::{is_ticket_id, Curator, TICKET_TTL};
 use super::events::{
     LastLearned, LearnEvent, LearnPhase, Learning, LayoutEvent, ObsEvent, RecallEvent, SourceRef, StatusEvent, SCHEMA,
 };
@@ -242,6 +245,8 @@ pub struct Shared {
     /// Set once on Ctrl-C / SIGTERM: open event streams end, so the graceful shutdown (which
     /// waits for every response to finish) doesn't wait forever on viewers.
     stopping: watch::Sender<bool>,
+    /// Writes answers (`--llm on`); unset: answers are quoted only.
+    curator: std::sync::OnceLock<Arc<Curator>>,
 }
 
 impl Shared {
@@ -274,7 +279,18 @@ impl Shared {
             clock_skew: AtomicU64::new(0),
             rerank,
             stopping: watch::Sender::new(false),
+            curator: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Write answers with this curator (before the router is built: the page says whether
+    /// answers are written).
+    pub fn set_curator(&self, c: Arc<Curator>) {
+        let _ = self.curator.set(c);
+    }
+
+    pub fn curator(&self) -> Option<&Arc<Curator>> {
+        self.curator.get()
     }
 
     /// Unix seconds, as the layout's refit policy sees them.
@@ -454,7 +470,8 @@ pub fn public_config() -> SageConfig {
 
 pub fn router(shared: Arc<Shared>, base: &str) -> Router {
     let version = env!("CARGO_PKG_VERSION");
-    let page = Arc::new(Encoded::new(assets::page(base), &format!("page-{version}")));
+    let answers = if shared.curator().is_some() { "written" } else { "quoted" };
+    let page = Arc::new(Encoded::new(assets::page(base, answers), &format!("page-{version}-{answers}")));
     let mut r = Router::new();
     let page_handler = move |headers: HeaderMap| {
         let page = Arc::clone(&page);
@@ -477,6 +494,7 @@ pub fn router(shared: Arc<Shared>, base: &str) -> Router {
     r.route(&format!("{base}/api/snapshot"), get(snapshot))
         .route(&format!("{base}/api/events"), get(events))
         .route(&format!("{base}/api/search"), post(search).layer(DefaultBodyLimit::max(MAX_SEARCH_BODY)))
+        .route(&format!("{base}/api/answer/:ticket"), get(answer_stream))
         .route(&format!("{base}/healthz"), get(healthz))
         .fallback(not_found)
         .layer(middleware::from_fn(security_headers))
@@ -771,10 +789,12 @@ async fn search(
     // them (`also`), and their points still light up.
     let snippets: Vec<String> = retrieval.hits.iter().map(|h| snippet(&h.text, &q, 280)).collect();
     let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
+    let groups = fold_duplicates(&snippets, &texts);
     let layout = s.layout.read().unwrap_or_else(|p| p.into_inner());
-    let hits: Vec<serde_json::Value> = fold_duplicates(&snippets, &texts)
-        .into_iter()
+    let hits: Vec<serde_json::Value> = groups
+        .iter()
         .map(|(i, folded)| {
+            let i = *i;
             let h = &retrieval.hits[i];
             json!({
                 "id": h.chunk_id,
@@ -797,6 +817,13 @@ async fn search(
         .iter()
         .map(|c| json!({ "n": c.n, "id": c.chunk_id, "label": display_title(&c.title, &c.heading_path) }))
         .collect();
+    // A written answer: the listed hits (each with the ids folded into it), for this client.
+    let ticket = s.curator().and_then(|c| {
+        let leaders = groups.iter().map(|(i, _)| retrieval.hits[*i].clone()).collect();
+        let also = groups.iter().map(|(_, f)| f.iter().map(|&j| retrieval.hits[j].chunk_id).collect()).collect();
+        let generation = s.generation.load(Ordering::SeqCst);
+        c.issue(&q, leaders, also, retrieval.confidence, &key, generation)
+    });
     if !retrieval.hits.is_empty() {
         s.emit(ObsEvent::Recall(RecallEvent {
             hits: retrieval.hits.iter().map(|h| h.chunk_id).collect(),
@@ -811,9 +838,48 @@ async fn search(
             "confidence": confidence_name(retrieval.confidence),
             "hits": hits,
             "elapsed_ms": started.elapsed().as_millis() as u64,
+            "curate": ticket.map(|t| json!({ "ticket": t, "expires_in": TICKET_TTL.as_secs() })),
         })),
     )
         .into_response()
+}
+
+// ── Written answers ─────────────────────────────────────────────────────────────────────────
+
+/// `GET /api/answer/<ticket>`: the written answer's stages ([`super::curate::AnswerEvent`]),
+/// to the client the ticket was issued to, once. Anything else is a 404 that says nothing
+/// about whether the ticket exists.
+async fn answer_stream(
+    State(s): State<Arc<Shared>>,
+    Path(ticket): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let gone = || {
+        json_error(
+            StatusCode::NOT_FOUND,
+            "no_answer",
+            "This answer isn't available: it expired, was already shown, or belongs to another visitor. Ask again.",
+        )
+    };
+    let Some(curator) = s.curator() else { return gone() };
+    if !is_ticket_id(&ticket) {
+        return gone();
+    }
+    let Some(t) = curator.redeem(&ticket, &client_key(&headers, peer)) else { return gone() };
+    let rx = curator.start(t);
+    let stream = futures::stream::unfold(rx, |mut rx| async move {
+        let e = rx.recv().await?;
+        Some((Ok::<Event, Infallible>(Event::default().event(e.name()).data(e.data())), rx))
+    });
+    let mut stopping = s.stopping.subscribe();
+    let stream = futures::StreamExt::take_until(stream, async move {
+        let _ = stopping.wait_for(|stop| *stop).await;
+    });
+    let mut res = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(15)).text("keep-alive")).into_response();
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store, no-transform"));
+    res.headers_mut().insert(HeaderName::from_static("x-accel-buffering"), HeaderValue::from_static("no"));
+    res
 }
 
 // ── Serve ───────────────────────────────────────────────────────────────────────────────────
@@ -824,6 +890,9 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     let policy = super::layout::RefitPolicy { min_interval: cfg.refit_interval.as_secs(), ..Default::default() };
     let layout = cfg.layout.open(&cfg.data_dir, policy);
     let shared = Shared::new(cfg.data_dir.clone(), cfg.search_per_minute, cfg.rerank, layout);
+    if cfg.curate.enabled {
+        shared.set_curator(super::curate::build(&cfg.curate, cfg.rerank, Arc::clone(&shared.searches)).await?);
+    }
     {
         // Nobody can search yet: fit (if needed) and place on every CPU.
         let s = Arc::clone(&shared);
@@ -1193,6 +1262,149 @@ mod tests {
         assert_eq!(big.headers()["cache-control"], "no-store");
         let j: serde_json::Value = big.json().await.unwrap();
         assert_eq!(j["error"], "too_large");
+    }
+
+    /// Read an SSE response until its end (or `max` events), as (name, data) pairs.
+    async fn read_sse(mut resp: reqwest::Response, max: usize) -> Vec<(String, serde_json::Value)> {
+        let mut text = String::new();
+        while text.matches("\n\n").count() < max {
+            match tokio::time::timeout(Duration::from_secs(20), resp.chunk()).await.expect("events in time").unwrap() {
+                Some(c) => text.push_str(&String::from_utf8_lossy(&c)),
+                None => break,
+            }
+        }
+        text.split("\n\n")
+            .filter(|m| m.contains("event:"))
+            .map(|m| {
+                let name = m.lines().find_map(|l| l.strip_prefix("event:")).unwrap().trim().to_string();
+                let data = m.lines().find_map(|l| l.strip_prefix("data:")).unwrap().trim();
+                (name, serde_json::from_str(data).unwrap())
+            })
+            .collect()
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn written_answers_stream_to_the_asker_only() {
+        use super::super::curate::checks::LexicalOnly;
+        use super::super::curate::fake::FakeLlm;
+        use super::super::curate::{CurateConfig, Curator};
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        let s = Shared::new(dir.path().to_path_buf(), 60, false, som(3600));
+        s.refresh_on(true);
+        let llm = Arc::new(FakeLlm::new());
+        *llm.answer.lock().unwrap() = "From what I've read, there is a lighthouse keeper and a lighthouse town [1].".into();
+        let cfg = CurateConfig { enabled: true, ..CurateConfig::default() };
+        s.set_curator(Arc::new(Curator::new(cfg, Arc::clone(&llm) as _, Arc::new(LexicalOnly)).with_log(|_| {})));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let client = reqwest::Client::new();
+        let base = format!("http://{addr}/live");
+
+        // The page says answers are written.
+        let page = client.get(format!("{base}/")).send().await.unwrap().text().await.unwrap();
+        assert!(page.contains(r#"<meta name="sage-answers" content="written">"#));
+        // Other viewers' event stream.
+        let public = client.get(format!("{base}/api/events")).send().await.unwrap();
+
+        const SECRET: &str = "zanzibarquokka";
+        let ask = |ip: &'static str| {
+            let client = client.clone();
+            let base = base.clone();
+            async move {
+                client
+                    .post(format!("{base}/api/search"))
+                    .header("CF-Connecting-IP", ip)
+                    .json(&json!({ "q": format!("Who was the lighthouse keeper of the {SECRET} town?") }))
+                    .send()
+                    .await
+                    .unwrap()
+                    .json::<serde_json::Value>()
+                    .await
+                    .unwrap()
+            }
+        };
+        let j = ask("198.51.100.1").await;
+        assert_ne!(j["confidence"], "none", "{j}");
+        assert_eq!(j["curate"]["expires_in"], TICKET_TTL.as_secs());
+        let ticket = j["curate"]["ticket"].as_str().unwrap().to_string();
+        assert!(is_ticket_id(&ticket));
+        assert!(j["answer"]["text"].is_string(), "the quoted answer comes at once, for the fallback");
+        let answer_url = format!("{base}/api/answer/{ticket}");
+
+        // Another client can't have it (and doesn't use it up).
+        let other = client.get(&answer_url).header("CF-Connecting-IP", "203.0.113.9").send().await.unwrap();
+        assert_eq!(other.status().as_u16(), 404);
+        assert_eq!(other.headers()["cache-control"], "no-store");
+        assert_eq!(other.headers()["content-security-policy"], CONTENT_SECURITY_POLICY);
+        assert_eq!(other.json::<serde_json::Value>().await.unwrap()["error"], "no_answer");
+
+        // The asker gets the stages, with the security headers.
+        let resp = client.get(&answer_url).header("CF-Connecting-IP", "198.51.100.1").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 200);
+        assert_eq!(resp.headers()["content-type"], "text/event-stream");
+        assert_eq!(resp.headers()["cache-control"], "no-store, no-transform");
+        assert_eq!(resp.headers()["x-accel-buffering"], "no");
+        for (k, v) in SECURITY_HEADERS {
+            assert_eq!(resp.headers()[*k], *v, "{k}");
+        }
+        let events = read_sse(resp, 1000).await;
+        let names: Vec<String> = events.iter().map(|(n, d)| if n == "stage" { d["stage"].as_str().unwrap().to_string() } else { n.clone() }).collect();
+        assert_eq!(names.first().map(String::as_str), Some("recalling"));
+        for stage in ["candidates", "choosing", "curating", "token", "checking", "check"] {
+            assert!(names.iter().any(|n| n == stage), "{stage} in {names:?}");
+        }
+        let (last, done) = events.last().unwrap();
+        assert_eq!(last, "done", "{events:?}");
+        assert_eq!(done["mode"], "written");
+        assert_eq!(done["citations"][0]["n"], 1);
+        let written = done["text"].as_str().unwrap().to_string();
+
+        // Single use; nonsense tickets are the same 404; only GET.
+        for url in [answer_url.clone(), format!("{base}/api/answer/not-a-ticket"), format!("{base}/api/answer/{}", "0".repeat(32))] {
+            let r = client.get(&url).header("CF-Connecting-IP", "198.51.100.1").send().await.unwrap();
+            assert_eq!(r.status().as_u16(), 404, "{url}");
+        }
+        assert_eq!(client.post(&answer_url).send().await.unwrap().status().as_u16(), 405);
+
+        // Other viewers saw a recall with ids only: no question, no answer.
+        let seen = read_sse(public, 2).await;
+        let mut public_text = String::new();
+        let mut public = client.get(format!("{base}/api/events")).send().await.unwrap();
+        // (A second question, so this fresh stream has a recall to read.)
+        let _ = ask("198.51.100.2").await;
+        while !public_text.contains("event: recall") {
+            let c = tokio::time::timeout(Duration::from_secs(10), public.chunk()).await.unwrap().unwrap().unwrap();
+            public_text.push_str(&String::from_utf8_lossy(&c));
+        }
+        assert!(!seen.is_empty());
+        assert!(!public_text.contains(SECRET), "{public_text}");
+        assert!(!public_text.contains(&written));
+        assert!(llm.prompts.lock().unwrap().iter().flatten().any(|m| m.content.contains(SECRET)), "only the LLM read the question");
+
+        // Without a curator: quoted answers, no ticket, no answer route.
+        let s2 = Shared::new(dir.path().to_path_buf(), 60, false, som(3600));
+        s2.refresh_on(true);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr2 = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s2), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let page = client.get(format!("http://{addr2}/live/")).send().await.unwrap().text().await.unwrap();
+        assert!(page.contains(r#"<meta name="sage-answers" content="quoted">"#));
+        let j: serde_json::Value = client
+            .post(format!("http://{addr2}/live/api/search"))
+            .json(&json!({ "q": "lighthouse keeper" }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(j["curate"].is_null(), "{j}");
+        let r = client.get(format!("http://{addr2}/live/api/answer/{ticket}")).send().await.unwrap();
+        assert_eq!(r.status().as_u16(), 404);
     }
 
     #[test]

@@ -4,7 +4,8 @@
 //! It serves a **dedicated public demo brain** that only ever learns public-domain books from
 //! Project Gutenberg ([`feed`]), never anyone's private memories ([`guard`]). Visitors can
 //! watch and run rate-limited searches; nothing they send is shown to anyone else, and there
-//! is no LLM and no way to write.
+//! is no way to write. With `--llm on`, a small local LLM writes short answers from the
+//! recalled passages, server side, checked before they are shown ([`curate`]).
 //!
 //! - [`layout`]: where memories sit in the cube ([`MapLayout`]): [`som`] (a learned 3D
 //!   self-organising map, the default) or a PCA projection.
@@ -14,12 +15,15 @@
 //! - [`events`]: `GET /api/events`, the live Server-Sent Events schema.
 //! - [`learner`]: seeds the brain and learns the next book every `--feed-interval`.
 //! - [`server`]: the HTTP routes, security headers and the search endpoint.
+//! - [`curate`]: written answers (`--llm on`): budget, safety pre-check, grounded writing,
+//!   checks, the answer stream.
 //!
 //! Knowledge goes through [`crate::app::Sage`] like every other front end: learning takes the
 //! store's write lock and saves atomically.
 
 mod assets;
 pub mod background;
+pub mod curate;
 pub mod events;
 pub mod feed;
 pub mod guard;
@@ -64,6 +68,8 @@ pub struct ObserveConfig {
     pub learn_threads: usize,
     /// A layout refit for growth waits at least this long after the last fit.
     pub refit_interval: Duration,
+    /// `--llm …`: written answers (off by default).
+    pub curate: curate::CurateConfig,
 }
 
 /// Normalise `--base-path`: `""`/`"/"` → `""`; otherwise `/segment[/segment…]` without a

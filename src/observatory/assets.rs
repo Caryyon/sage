@@ -28,9 +28,11 @@ pub static ASSETS: &[Asset] = &[
 const PAGE: &str = include_str!("../../static/observatory/index.html");
 
 /// The page with `{{BASE}}` (the base path, already restricted to URL-safe characters by
-/// [`super::normalise_base_path`]) and `{{VERSION}}` filled in.
-pub fn page(base: &str) -> String {
-    PAGE.replace("{{BASE}}", base).replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
+/// [`super::normalise_base_path`]), `{{VERSION}}` and `{{ANSWERS}}` (`written` with `--llm on`,
+/// else `quoted`: which texts the page shows) filled in.
+pub fn page(base: &str, answers: &str) -> String {
+    let answers = if answers == "written" { "written" } else { "quoted" };
+    PAGE.replace("{{BASE}}", base).replace("{{VERSION}}", env!("CARGO_PKG_VERSION")).replace("{{ANSWERS}}", answers)
 }
 
 #[cfg(test)]
@@ -39,7 +41,7 @@ mod tests {
 
     #[test]
     fn the_page_has_no_inline_script_or_style_and_no_third_party_urls() {
-        let html = page("/live");
+        let html = page("/live", "written");
         assert!(!html.contains("{{"), "every placeholder filled");
         let lower = html.to_ascii_lowercase();
         // Only external module scripts.
@@ -62,7 +64,7 @@ mod tests {
 
     #[test]
     fn the_page_preloads_its_modules_and_the_snapshot() {
-        let html = page("/live");
+        let html = page("/live", "written");
         let links: Vec<&str> = html.lines().map(str::trim).filter(|l| l.starts_with("<link") && l.contains("preload")).collect();
         let names: Vec<&str> = ASSETS.iter().map(|a| a.name).collect();
         let mut preloaded = Vec::new();

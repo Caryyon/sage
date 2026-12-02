@@ -786,3 +786,147 @@ fn a_failing_bootstrap_backs_off_and_restarts_wait_for_it() {
     }
     assert!(!data.join("knowledge.bin").exists());
 }
+
+/// A minimal Ollama for `--llm on`: the writing model `fake:7b` is loaded and all in VRAM; the
+/// safety pre-check says OK; the writer answers with the first words of passage [1], cited.
+/// Every request body is kept (the only place the question may go).
+fn fake_ollama() -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let bodies = Arc::new(Mutex::new(Vec::new()));
+    let seen = bodies.clone();
+    std::thread::spawn(move || {
+        for sock in listener.incoming() {
+            let Ok(mut sock) = sock else { break };
+            let seen = seen.clone();
+            std::thread::spawn(move || {
+                use std::io::{Read, Write};
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 8192];
+                let (head, mut body) = loop {
+                    let n = sock.read(&mut chunk).unwrap_or(0);
+                    if n == 0 {
+                        return;
+                    }
+                    buf.extend_from_slice(&chunk[..n]);
+                    if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        break (String::from_utf8_lossy(&buf[..i]).to_string(), buf[i + 4..].to_vec());
+                    }
+                };
+                let len = head
+                    .lines()
+                    .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0)))
+                    .unwrap_or(0);
+                while body.len() < len {
+                    let n = sock.read(&mut chunk).unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    body.extend_from_slice(&chunk[..n]);
+                }
+                let body = String::from_utf8_lossy(&body).to_string();
+                let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
+                seen.lock().unwrap().push(format!("{path} {body}"));
+                let reply = match path.as_str() {
+                    "/api/tags" => r#"{"models":[{"name":"fake:7b","size":4000000000}]}"#.to_string(),
+                    "/api/ps" => r#"{"models":[{"name":"fake:7b","model":"fake:7b","size":5000,"size_vram":5000}]}"#.to_string(),
+                    "/api/show" => r#"{"capabilities":["completion"]}"#.to_string(),
+                    "/api/generate" => r#"{"done":true,"done_reason":"load"}"#.to_string(),
+                    "/api/chat" => {
+                        let v: Value = serde_json::from_str(&body).unwrap();
+                        let msgs = v["messages"].as_array().unwrap();
+                        let text = if msgs[0]["content"].as_str().unwrap().contains("You screen questions") {
+                            "OK".to_string()
+                        } else {
+                            let user = msgs.last().unwrap()["content"].as_str().unwrap();
+                            let after = user.split("\n[1] ").nth(1).unwrap();
+                            let passage = after.lines().nth(1).unwrap();
+                            let words: Vec<&str> = passage.split_whitespace().take(14).collect();
+                            format!("From what I've read, {} [1].", words.join(" ").trim_end_matches([',', '.', ':', ';']))
+                        };
+                        let mut lines = String::new();
+                        for piece in text.split_inclusive(' ') {
+                            lines.push_str(&json!({ "message": { "role": "assistant", "content": piece }, "done": false }).to_string());
+                            lines.push('\n');
+                        }
+                        lines.push_str(&json!({ "message": { "role": "assistant", "content": "" }, "done": true, "done_reason": "stop" }).to_string());
+                        lines.push('\n');
+                        lines
+                    }
+                    _ => String::from(r#"{"error":"not found"}"#),
+                };
+                let _ = sock.write_all(
+                    format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len())
+                        .as_bytes(),
+                );
+            });
+        }
+    });
+    (format!("http://127.0.0.1:{port}"), bodies)
+}
+
+/// `--llm on` end to end, against a fake Ollama: a search returns its hits at once with a
+/// ticket; the asker's answer stream goes through every stage to a written answer; another
+/// client can't use the ticket, nor can the asker twice; the question and the answer appear
+/// nowhere but the LLM's requests and the asker's stream (not the log, not other viewers').
+#[test]
+fn written_answers_end_to_end() {
+    let sb = Sandbox::new();
+    let (ollama, bodies) = fake_ollama();
+    let mut args = sb.observe_args();
+    args.extend(["--llm", "on", "--llm-url", &ollama, "--llm-model", "fake:7b", "--llm-timeout", "15s"].map(String::from));
+    let server = Server::start_with(&sb, &args);
+    let url = server.url.clone();
+    let client = Client::builder().timeout(Duration::from_secs(30)).build().unwrap();
+    let sse = listen(&format!("{url}/api/events"));
+    wait_for(
+        "the seed book",
+        Duration::from_secs(120),
+        || events_named(&sse.lock().unwrap(), "status").iter().any(|s| s["memories"].as_u64().unwrap_or(0) > 0),
+        &server.log,
+    );
+    assert!(server.log.lock().unwrap().contains("answers: written by fake:7b"), "{}", server.log.lock().unwrap());
+    let page = client.get(format!("{url}/")).send().unwrap().text().unwrap();
+    assert!(page.contains(r#"<meta name="sage-answers" content="written">"#));
+
+    let question = format!("What did the lighthouse keeper of {SECRET_WORD} watch?");
+    let r = search(&client, &url, "198.51.100.40", json!({ "q": question }));
+    assert_eq!(r.status(), StatusCode::OK);
+    let j: Value = r.json().unwrap();
+    assert!(!j["hits"].as_array().unwrap().is_empty(), "{j}");
+    let ticket = j["curate"]["ticket"].as_str().unwrap_or_else(|| panic!("a ticket: {j}")).to_string();
+    let answer_url = format!("{url}/api/answer/{ticket}");
+
+    let r = client.get(&answer_url).header("CF-Connecting-IP", "203.0.113.41").send().unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND, "another client");
+    let r = client.get(&answer_url).header("CF-Connecting-IP", "198.51.100.40").send().unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    assert_security_headers(&r, "answer stream");
+    assert_eq!(r.headers()["content-type"], "text/event-stream");
+    assert_eq!(r.headers()["cache-control"], "no-store, no-transform");
+    let stream = r.text().unwrap();
+    let stages: Vec<String> = events_named(&stream, "stage").iter().map(|e| e["stage"].as_str().unwrap().to_string()).collect();
+    assert_eq!(stages, ["recalling", "candidates", "choosing", "curating", "checking"], "{stream}");
+    assert!(!events_named(&stream, "token").is_empty());
+    assert!(events_named(&stream, "check").iter().all(|c| c["ok"] == true), "{stream}");
+    let done = events_named(&stream, "done");
+    assert_eq!(done.len(), 1, "{stream}");
+    assert_eq!(done[0]["mode"], "written");
+    assert_eq!(done[0]["model"], "fake:7b");
+    let written = done[0]["text"].as_str().unwrap().to_string();
+    assert!(written.starts_with("From what I've read,") && written.ends_with("[1]."), "{written}");
+    let r = client.get(&answer_url).header("CF-Connecting-IP", "198.51.100.40").send().unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND, "single use");
+
+    // The question went to the LLM (pre-check and writer), and nowhere else.
+    let to_llm = bodies.lock().unwrap().iter().filter(|b| b.contains(SECRET_WORD)).count();
+    assert_eq!(to_llm, 2, "the pre-check and the writer");
+    wait_for("the recall event", Duration::from_secs(10), || !events_named(&sse.lock().unwrap(), "recall").is_empty(), &server.log);
+    let public = sse.lock().unwrap().clone();
+    assert!(!public.contains(SECRET_WORD), "other viewers never see the question");
+    assert!(!public.contains(&written), "nor the answer");
+    let log = server.log.lock().unwrap().clone();
+    assert!(!log.contains(SECRET_WORD), "the log never has the question:\n{log}");
+    assert!(!log.contains(&written), "nor the answer:\n{log}");
+    assert!(log.contains("answer: written in"), "{log}");
+}

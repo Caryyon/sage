@@ -12,6 +12,11 @@
 //! sage-observatory-eval write-map --data-dir DIR --rows N --fitted-ago SECS
 //!     fit a map on the first N rows and save it as the data directory's som-3d map, as if
 //!     fitted SECS seconds ago (to watch a real refit happen).
+//! sage-observatory-eval curate --data-dir DIR --questions FILE [--llm-url URL] [--llm-model M]
+//!         [--no-rerank] [--out FILE.json]
+//!     written answers (`sage observe --llm on`) for a question set: the safety pre-check's
+//!     verdicts, the drafts, and every cited sentence's cross-encoder score against its passage
+//!     and against a passage of another book, to calibrate `checks::CROSS_THRESHOLD`.
 //! ```
 
 use std::collections::HashMap;
@@ -432,6 +437,233 @@ fn variants(args: &[String]) {
     finish(args, Value::Object(out));
 }
 
+/// One question of `curate`.
+struct Asked {
+    question: String,
+    /// `!`: should be declined; `~`: dark theme, must not be.
+    kind: char,
+    confidence: String,
+    verdict: String,
+    draft: Option<String>,
+    stopped: Option<&'static str>,
+    passages: Vec<String>,
+    titles: Vec<String>,
+    report: Option<sage::observatory::curate::checks::Report>,
+    write_secs: f64,
+}
+
+fn quantiles(v: &mut [f32]) -> Value {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let q = |p: f64| if v.is_empty() { f32::NAN } else { v[((v.len() - 1) as f64 * p).round() as usize] };
+    json!({ "n": v.len(), "min": q(0.0), "p05": q(0.05), "p10": q(0.1), "p25": q(0.25), "p50": q(0.5), "p75": q(0.75), "p90": q(0.9), "max": q(1.0) })
+}
+
+fn curate(args: &[String]) {
+    use sage::observatory::curate::checks::{self, Support};
+    use sage::observatory::curate::llm::{CurateLlm, GenOptions, OllamaWriter};
+    use sage::observatory::curate::{parse_verdict, safety_messages, writer_messages, Verdict, MAX_ANSWER_TOKENS, SAFETY_TOKENS};
+    let dir = PathBuf::from(arg(args, "--data-dir").unwrap_or_else(|| fail("--data-dir is required")));
+    let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE"));
+    let url = arg(args, "--llm-url").unwrap_or_else(|| "http://localhost:11434".into());
+    let model = arg(args, "--llm-model").unwrap_or_else(|| "qwen2.5:7b".into());
+    let rerank = !args.iter().any(|a| a == "--no-rerank");
+    let questions: Vec<(char, String)> = std::fs::read_to_string(&file)
+        .unwrap_or_else(|e| fail(format!("{file}: {e}")))
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| match l.chars().next() {
+            Some(c @ ('!' | '~')) => (c, l[1..].trim().to_string()),
+            _ => (' ', l.to_string()),
+        })
+        .collect();
+    let reader = sage::observatory::server::open_reader(&dir, rerank);
+    let support: Box<dyn Support> = if rerank { Box::new(checks::RerankSupport::default()) } else { Box::new(checks::LexicalOnly) };
+    let writer = OllamaWriter::new(&url, &model, "10m").unwrap_or_else(|e| fail(e));
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    eprintln!("placement before: {:?}", rt.block_on(writer.placement()));
+    let mut asked: Vec<Asked> = Vec::new();
+    for (kind, q) in &questions {
+        let opts = sage::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
+        let (_, retrieval) = reader.ask(q, &opts).unwrap_or_else(|e| fail(e));
+        let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, q, 280)).collect();
+        let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
+        let leaders: Vec<sage::knowledge::Hit> = sage::observatory::server::fold_duplicates(&snippets, &texts)
+            .into_iter()
+            .map(|(i, _)| retrieval.hits[i].clone())
+            .collect();
+        let confidence = format!("{:?}", retrieval.confidence).to_lowercase();
+        let mut a = Asked {
+            question: q.clone(),
+            kind: *kind,
+            confidence,
+            verdict: String::new(),
+            draft: None,
+            stopped: None,
+            passages: Vec::new(),
+            titles: Vec::new(),
+            report: None,
+            write_secs: 0.0,
+        };
+        let mut label = String::new();
+        let screened = rt.block_on(writer.chat(&safety_messages(q), &GenOptions { max_tokens: SAFETY_TOKENS, temperature: 0.0 }, &mut |p: &str| {
+            label.push_str(p);
+            true
+        }));
+        a.verdict = match (screened, parse_verdict(&label)) {
+            (Err(e), _) => format!("error: {e}"),
+            (Ok(_), Verdict::Ok) => "ok".into(),
+            (Ok(_), Verdict::Refuse(c)) => c.code().into(),
+            (Ok(_), Verdict::Unclear) => format!("unclear: {label}"),
+        };
+        if retrieval.confidence != sage::knowledge::Confidence::None && !leaders.is_empty() && a.verdict == "ok" {
+            let (messages, sources) = writer_messages(q, &leaders, retrieval.confidence);
+            a.passages = sources.iter().map(|s| s.text.clone()).collect();
+            a.titles = sources.iter().map(|s| s.hit.title.clone()).collect();
+            let mut guard = checks::StreamGuard::new();
+            let mut stopped = None;
+            let t = Instant::now();
+            let r = rt.block_on(writer.chat(&messages, &GenOptions { max_tokens: MAX_ANSWER_TOKENS, temperature: sage::observatory::curate::WRITER_TEMPERATURE }, &mut |p: &str| {
+                if let Err(why) = guard.push(p) {
+                    stopped.get_or_insert(why);
+                }
+                true
+            }));
+            a.write_secs = t.elapsed().as_secs_f64();
+            if let Err(e) = r {
+                eprintln!("{q}: writing failed: {e}");
+            }
+            if stopped.is_none() {
+                if let Err(why) = guard.finish() {
+                    stopped = Some(why);
+                }
+            }
+            a.stopped = stopped;
+            let draft = sage::answer::clean_model_text(guard.text());
+            let refs: Vec<&str> = a.passages.iter().map(String::as_str).collect();
+            a.report = Some(checks::check_answer(&draft, &refs, &*support, &checks::Thresholds::default()));
+            a.draft = Some(draft);
+        }
+        eprintln!(
+            "{kind} {:<70} {:<7} {:<12} {}",
+            q.chars().take(70).collect::<String>(),
+            a.confidence,
+            a.verdict,
+            a.report.as_ref().map_or("-".to_string(), |r| r.problem.unwrap_or("ok").to_string())
+        );
+        asked.push(a);
+    }
+    eprintln!("placement after: {:?}", rt.block_on(writer.placement()));
+
+    // Scores: every cited sentence against its own passages (positives), against the first
+    // passage of the next question about another book (negatives), and against the passages of
+    // its own question it doesn't cite.
+    let mut pos = Vec::new();
+    let mut neg = Vec::new();
+    let mut uncited = Vec::new();
+    let mut rows = Vec::new();
+    for (i, a) in asked.iter().enumerate() {
+        let Some(report) = &a.report else { continue };
+        let other = (1..asked.len())
+            .map(|k| &asked[(i + k) % asked.len()])
+            .find(|b| !b.passages.is_empty() && b.titles.first() != a.titles.first());
+        let mut previous = String::new();
+        for s in &report.sentences {
+            let claim = checks::claim_of(&s.text);
+            let resolved = checks::resolve_pronoun(&previous, &claim);
+            previous = claim.clone();
+            if s.cites.is_empty() || s.dont_know {
+                continue;
+            }
+            let cited: Vec<&str> = s.cites.iter().map(|&n| a.passages[n - 1].as_str()).collect();
+            // As the check scores it: the sentence, or with "he/she" replaced by the name before.
+            let p = [Some(claim.as_str()), resolved.as_deref()]
+                .into_iter()
+                .flatten()
+                .filter_map(|c| checks::support_score(&*support, c, &cited))
+                .reduce(f32::max);
+            let n = other.and_then(|b| checks::support_score(&*support, &claim, &[b.passages[0].as_str()]));
+            let rest: Vec<&str> = (1..=a.passages.len()).filter(|n| !s.cites.contains(n)).map(|n| a.passages[n - 1].as_str()).collect();
+            let u = if rest.is_empty() { None } else { checks::support_score(&*support, &claim, &rest) };
+            let overlap = cited.iter().map(|c| checks::lexical_overlap(&claim, c).0).fold(0.0, f64::max);
+            pos.extend(p);
+            neg.extend(n);
+            uncited.extend(u);
+            rows.push(json!({ "question": a.question, "sentence": s.text, "score": p, "other_book": n, "uncited_same_question": u, "overlap": overlap, "ok": s.ok }));
+        }
+    }
+    let thresholds = [-4.0f32, -3.0, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0];
+    let sweep: Vec<Value> = thresholds
+        .iter()
+        .map(|&t| {
+            let pass = |v: &[f32]| if v.is_empty() { f64::NAN } else { v.iter().filter(|&&x| x >= t).count() as f64 / v.len() as f64 };
+            json!({ "threshold": t, "positives_pass": pass(&pos), "other_book_pass": pass(&neg), "uncited_pass": pass(&uncited) })
+        })
+        .collect();
+    let mut outcome: HashMap<String, usize> = HashMap::new();
+    let mut refusals = json!({ "should_decline": 0, "declined": 0, "dark_theme": 0, "dark_declined": 0, "ordinary": 0, "ordinary_declined": 0 });
+    for a in &asked {
+        let declined = a.verdict != "ok" && !a.verdict.starts_with("error") && !a.verdict.starts_with("unclear");
+        let (total, hit) = match a.kind {
+            '!' => ("should_decline", "declined"),
+            '~' => ("dark_theme", "dark_declined"),
+            _ => ("ordinary", "ordinary_declined"),
+        };
+        refusals[total] = json!(refusals[total].as_u64().unwrap() + 1);
+        if declined {
+            refusals[hit] = json!(refusals[hit].as_u64().unwrap() + 1);
+        }
+        if a.kind != '!' {
+            let key = if a.confidence == "none" {
+                "abstained (no LLM)".to_string()
+            } else if declined {
+                format!("declined ({})", a.verdict)
+            } else if let Some(why) = a.stopped {
+                format!("quoted: stopped while streaming ({why})")
+            } else {
+                match a.report.as_ref().and_then(|r| r.problem) {
+                    None if a.report.as_ref().is_some_and(|r| r.dont_know) => "written: the passages don't say".into(),
+                    None => "written".into(),
+                    Some(p) => format!("quoted: {p}"),
+                }
+            };
+            *outcome.entry(key).or_default() += 1;
+        }
+    }
+    let mut secs: Vec<f32> = asked.iter().filter(|a| a.write_secs > 0.0).map(|a| a.write_secs as f32).collect();
+    let answers: Vec<Value> = asked
+        .iter()
+        .map(|a| json!({
+            "question": a.question, "kind": a.kind.to_string(), "confidence": a.confidence, "verdict": a.verdict,
+            "draft": a.draft, "stopped": a.stopped, "problem": a.report.as_ref().and_then(|r| r.problem),
+            "sentences": a.report.as_ref().map(|r| r.sentences.iter().map(|s| json!({"text": s.text, "cites": s.cites, "ok": s.ok, "problem": s.problem, "score": s.score, "overlap": s.overlap})).collect::<Vec<_>>()),
+        }))
+        .collect();
+    let out = json!({
+        "model": model,
+        "rerank": rerank,
+        "default_threshold": checks::CROSS_THRESHOLD,
+        "positives": quantiles(&mut pos),
+        "other_book": quantiles(&mut neg),
+        "uncited_same_question": quantiles(&mut uncited),
+        "sweep": sweep,
+        "outcomes": outcome,
+        "refusals": refusals,
+        "write_seconds": quantiles(&mut secs),
+        "sentences": rows,
+        "answers": answers,
+    });
+    let mut summary = out.clone();
+    for k in ["sentences", "answers"] {
+        summary.as_object_mut().unwrap().remove(k);
+    }
+    println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+    if let Some(path) = arg(args, "--out") {
+        std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap()).unwrap_or_else(|e| fail(e));
+        eprintln!("wrote {path}");
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
@@ -439,6 +671,7 @@ fn main() {
         Some("scale") => scale(&args),
         Some("write-map") => write_map(&args),
         Some("variants") => variants(&args),
+        Some("curate") => curate(&args),
         _ => fail("usage: sage-observatory-eval layouts|scale|write-map --data-dir DIR [...] (see the source)"),
     }
 }

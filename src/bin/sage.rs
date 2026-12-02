@@ -248,7 +248,7 @@ enum Commands {
                       Example:\n  sage observe --data-dir /srv/sage-observatory --seed-corpus ~/books\n\
                       Then open http://127.0.0.1:8090/live/ (docs/observatory.md)."
     )]
-    Observe(ObserveArgs),
+    Observe(Box<ObserveArgs>),
     /// Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as an MCP server on stdio
     #[command(
         long_about = "Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as a Model Context \
@@ -608,7 +608,7 @@ fn main() {
         Some(Commands::Reindex { embedder, yes }) => {
             run_reindex(&embedder, yes);
         }
-        Some(Commands::Observe(args)) => run_observe(args),
+        Some(Commands::Observe(args)) => run_observe(*args),
         Some(Commands::Mcp) => {
             if let Err(e) = sage::mcp::serve_stdio(sage_home()) {
                 fail(format!("sage mcp: {e}"));
@@ -785,6 +785,28 @@ struct ObserveArgs {
     /// Check that an Observatory answers on --bind / --base-path, then exit 0 or 1 (container health checks)
     #[arg(long)]
     healthcheck: bool,
+    /// Written answers: "on" lets a local LLM (Ollama) write a short answer from the recalled passages,
+    /// checked against them before it is shown; "off" quotes the best passage (no LLM)
+    #[arg(long, value_name = "off|on", default_value = "off", value_parser = ["off", "on"])]
+    llm: String,
+    /// The Ollama server that writes answers
+    #[arg(long, value_name = "URL", default_value = "http://localhost:11434")]
+    llm_url: String,
+    /// The model that writes answers (installed on that server; never pulled)
+    #[arg(long, value_name = "MODEL", default_value = "qwen2.5:7b")]
+    llm_model: String,
+    /// Answers written per hour, for all visitors together (then answers are quoted)
+    #[arg(long, value_name = "N", default_value_t = 200)]
+    llm_cap_per_hour: u32,
+    /// Answers written at once
+    #[arg(long, value_name = "N", default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=8))]
+    llm_concurrency: u32,
+    /// Longest time for one answer, waiting included (then the answer is quoted)
+    #[arg(long, value_name = "DURATION", default_value = "20s")]
+    llm_timeout: String,
+    /// How long the LLM server keeps the model loaded after an answer (Ollama keep_alive)
+    #[arg(long, value_name = "DURATION", default_value = "10m", hide = true)]
+    llm_keep_alive: String,
 }
 
 /// `sage chat` options. The LLM flags override `[llm]` in config.toml for this session.
@@ -3017,6 +3039,18 @@ fn run_observe(args: ObserveArgs) {
         layout: sage::observatory::LayoutKind::parse(&args.layout).unwrap_or_else(|e| fail(e)),
         learn_threads: args.learn_threads,
         refit_interval: parse_refit_interval(&args.refit_interval),
+        curate: sage::observatory::curate::CurateConfig {
+            enabled: args.llm == "on",
+            url: args.llm_url,
+            model: args.llm_model,
+            cap_per_hour: args.llm_cap_per_hour,
+            concurrency: args.llm_concurrency as usize,
+            timeout: feed::parse_duration(&args.llm_timeout).unwrap_or_else(|e| fail(format!("--llm-timeout: {e}"))),
+            keep_alive: {
+                let d = feed::parse_duration(&args.llm_keep_alive).unwrap_or_else(|e| fail(format!("--llm-keep-alive: {e}")));
+                format!("{}s", d.as_secs())
+            },
+        },
     };
     if let Err(e) = sage::observatory::run(cfg) {
         fail(e);

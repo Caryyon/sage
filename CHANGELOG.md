@@ -32,6 +32,28 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   below searches (`--learn-threads`, nice +10, the learner's own embedding model). Binary snapshots,
   Server-Sent Events (a viewer who arrives mid-book gets the book replayed), strict CSP,
   vendored three.js, `Dockerfile.observatory`. docs/observatory.md.
+- Observatory written answers (`sage observe --llm on`, off by default): after a search, a
+  small local LLM on the operator's Ollama (`--llm-url`, `--llm-model`, default qwen2.5:7b)
+  writes a short answer from the recalled passages in SAGE's own voice, streamed to the asker
+  only (`POST /api/search` returns the hits at once with a single-use, client-bound ticket;
+  `GET /api/answer/<ticket>` streams the stages). A safety pre-check of the question declines
+  harmful, hateful, sexual, self-harm, personal-data, instruction-changing and off-topic
+  requests; every sentence must cite a passage that supports it (cross-encoder ≥ −1.5,
+  calibrated, or word overlap); a denylist keeps period slurs from the books out of answers,
+  even as drafts; any failure, the hourly cap (`--llm-cap-per-hour`, 200), one answer at a
+  time (`--llm-concurrency`), the timeout (`--llm-timeout`, 20 s), an unreachable server or a
+  GPU held by another project (the model must be entirely in VRAM; nothing runs on the CPU)
+  shows the quoted answer with a note. Answers are cached by question and store generation.
+  Questions and answers are never logged or broadcast. `sage-observatory-eval curate`
+  measures and calibrates it (docs/observatory.md, "Written answers").
+- The Observatory animates each recall: a probe dives into the cube to the top hits and sends
+  a ripple through the region, candidates light up in rank order, the passages used swell,
+  numbered badges mark the cited memories as the answer streams in (hover or tap a citation:
+  the memory pulses, the camera glides to it, a line joins them), and a sweep passes over each
+  cited memory while its sentence is checked. Other viewers see the probe and the glow, never
+  the text. Reduced motion and phones get a simpler version.
+- `answer::grounded_prompt`: the grounded messages and the numbered sources they contain;
+  `answer::clean_model_text` is public.
 - `LearnOptions::on_progress`: `Sage::learn` reports each file and embedding batch (with the
   chunk ids the store will give them) to a `ProgressSink`.
 - `Sage::use_embedder` and `embed::private_embedder_for_id`: a `Sage` can embed with a model

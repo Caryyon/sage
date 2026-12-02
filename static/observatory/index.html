@@ -9,6 +9,7 @@
 <title>SAGE Observatory · a public brain, learning live</title>
 <meta name="description" content="Watch a public SAGE brain read public-domain books, live. Every point is a memory, on a learned map where similar passages sit together. Ask it a question.">
 <meta name="sage-base" content="{{BASE}}">
+<meta name="sage-answers" content="{{ANSWERS}}">
 <link rel="icon" href="{{BASE}}/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{BASE}}/assets/style.css">
 <!-- Fetch the whole module graph and the first snapshot in parallel, not one import at a time.
@@ -64,22 +65,28 @@
 <div class="ticker" id="ticker" aria-label="Live events"></div>
 
 <section class="ask" id="ask" aria-label="Ask the public brain">
-  <div id="answer" class="answer" hidden aria-live="polite">
+  <div id="answer" class="answer" hidden>
     <div class="answer-head">
       <h2>From the books</h2>
       <button type="button" id="clear" class="link">Clear</button>
     </div>
-    <p id="answer-text" class="answer-text"></p>
+    <p id="answer-status" class="answer-status" role="status" hidden><i></i><span id="answer-status-text"></span></p>
+    <p id="answer-label" class="answer-label" hidden>Written by a small local AI from the passages below — it can be wrong</p>
+    <p id="answer-text" class="answer-text" aria-live="polite"></p>
+    <p id="answer-note" class="answer-note" hidden></p>
     <ol id="hits" class="hits"></ol>
   </div>
   <form id="ask-form" autocomplete="off">
     <input id="q" name="q" type="search" maxlength="300" placeholder="Ask the public brain…" aria-label="Ask the public brain" enterkeyhint="search" spellcheck="false">
     <button type="submit" id="ask-btn">Ask</button>
   </form>
-  <p class="fineprint">Answers are quoted from the books it has read; no AI writes them. Your question isn't shown to other viewers or stored.</p>
+  <p class="fineprint" data-answers="quoted">Answers are quoted from the books it has read; no AI writes them. Your question isn't shown to other viewers or stored.</p>
+  <p class="fineprint" data-answers="written" hidden>A small local AI writes answers from the passages it recalls, and each sentence is checked against them. Your question isn't shown to other viewers or stored.</p>
 </section>
 
 <div class="tip" id="tip" hidden></div>
+
+<svg id="connector" class="connector" aria-hidden="true" hidden><line id="connector-line" x1="0" y1="0" x2="0" y2="0"></line><circle id="connector-dot" cx="0" cy="0" r="5"></circle></svg>
 
 <dialog id="about" aria-labelledby="about-h">
   <div class="about-body">
@@ -94,11 +101,12 @@
       <li data-layout="som-3d">The map is kept while new books arrive, so points don't move: new passages are placed with the same map. When the brain has grown by half again, the map is retrained (at most once an hour, sooner if it has doubled), starting from the old one, and you can watch it reorganise as similar passages move closer together.</li>
       <li data-layout="pca-3d" hidden><strong>Position is a 3D projection of meaning.</strong> SAGE turns every passage into a list of <span class="dim">384</span> numbers (an embedding) that captures what it is about. This view takes the three directions in which those embeddings vary most (principal component analysis) and spreads each one evenly across the cube. Passages that sit close together tend to be related. The axes have no fixed human meaning, and squeezing <span class="dim">384</span> dimensions into 3 loses most of the detail, so treat it as a map, not a measurement.</li>
       <li data-layout="pca-3d" hidden>The projection is fitted once and kept, so points don't move as new books arrive. When the brain has grown by half again, it is refitted (at most once an hour, sooner if it has doubled) and the map re-arranges itself.</li>
-      <li><strong>Points flying in</strong> from the edge of the cube are passages being learned right now. <strong>Pulses</strong> are recalls: someone asked a question and those memories answered, with a ripple to their nearest neighbours in the view.</li>
+      <li><strong>Points flying in</strong> from the edge of the cube are passages being learned right now. <strong>A glowing probe diving into the cube</strong> is a recall: someone asked a question, and the memories that answered light up, with a ripple to their nearest neighbours in the view.</li>
       <li>This kind of map comes from SAGE's <strong>Memory Cube</strong> research. SAGE doesn't use it to answer questions: search compares the full embeddings. It is a picture of the memory.</li>
     </ul>
     <h3>Asking</h3>
-    <p>The search box asks this public brain. There is no LLM: the answer is a sentence quoted from the best matching passage, with the passages it came from. Other viewers see only which memories lit up, never your question, and questions aren't stored. You can ask a few questions a minute.</p>
+    <p data-answers="quoted">The search box asks this public brain. There is no LLM: the answer is a sentence quoted from the best matching passage, with the passages it came from. Other viewers see only which memories lit up, never your question, and questions aren't stored. You can ask a few questions a minute.</p>
+    <p data-answers="written" hidden>The search box asks this public brain. It recalls the passages that match your question best (you can watch them light up, in order of relevance), chooses the ones to read, and a small AI model running on SAGE's own hardware writes a short answer from those passages only, citing one for every sentence. Before the answer is shown as final, every sentence is checked against the passage it cites, and for words that shouldn't be said; if anything fails, or the AI is busy, you get a sentence quoted from the best passage instead. The AI only ever sees your question and the passages. It can still get things wrong, so the passages are always shown. Other viewers see only which memories lit up, never your question or the answer, and questions aren't stored. You can ask a few questions a minute.</p>
     <h3>Your memories stay yours</h3>
     <p>Your own SAGE runs on your machine, and your memories never leave it. Nothing from anyone's SAGE is in this brain, and it can't be: the Observatory refuses to serve anything that didn't come from its public reading list.</p>
     <p class="links"><a href="https://github.com/Caryyon/sage" rel="noopener">SAGE on GitHub</a> · <a href="https://whatssage.ai" rel="noopener">whatssage.ai</a> · <a href="{{BASE}}/assets/LICENSE-three.txt">three.js licence (MIT)</a> · v{{VERSION}}</p>

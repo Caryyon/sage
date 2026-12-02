@@ -31,13 +31,46 @@ use crate::inference::{ChatMessage, InferenceEngine};
 use crate::knowledge::{Confidence, Hit, RetrievalResult};
 
 pub use crate::config::{LlmConfig, LlmProvider};
-pub use citations::{is_dont_know, parse_citation_numbers};
+pub use citations::{clean_model_text, is_dont_know, parse_citation_numbers};
 pub use engine::{
     ignored_ollama_host, remote_notice, remote_notice_for, select_engine, OLLAMA_PREFERRED_FAMILIES,
     OLLAMA_PREFERRED_MODELS,
 };
 pub use extractive::ExtractiveParams;
 pub use prompt::{grounded_messages, grounded_messages_with, system_rules, MAX_HISTORY_MESSAGES};
+
+
+/// One numbered source of a grounded prompt ([`grounded_prompt`]): the hit and the text the
+/// LLM reads for it (the hit's wider `context` when that fit, else its own text, possibly cut).
+#[derive(Clone, Debug)]
+pub struct GroundedSource {
+    /// The number the prompt gives it (`[n]`), from 1.
+    pub n: usize,
+    pub hit: Hit,
+    pub text: String,
+}
+
+/// [`grounded_messages_with`], and the numbered sources it put in the prompt, so a caller can
+/// check a reply's `[n]` citations against what the LLM actually read.
+pub fn grounded_prompt(
+    question: &str,
+    retrieval: &RetrievalResult,
+    history: &[ChatMessage],
+    opts: &AnswerOptions,
+) -> (Vec<ChatMessage>, Vec<GroundedSource>) {
+    let sources = prompt::select_sources(retrieval, opts);
+    let messages = prompt::build_messages(question, &sources, history);
+    let numbered = sources
+        .iter()
+        .enumerate()
+        .map(|(i, s)| GroundedSource {
+            n: i + 1,
+            hit: s.hit.clone(),
+            text: s.block.split_once('\n').map_or("", |(_, body)| body).to_string(),
+        })
+        .collect();
+    (messages, numbered)
+}
 
 /// What SAGE says when retrieval found nothing relevant.
 pub const NOTHING_LEARNED: &str = "I haven't learned anything about that yet.";
