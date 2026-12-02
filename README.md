@@ -372,7 +372,8 @@ and, for the combination with the fixes,
   new one in the same command, and dreams again if there was a dream. Files of another embedder
   (moved with corrections off, or by an earlier build) or that don't name theirs (written before
   this was recorded) are out of date: search uses none of their supersessions, `sage status` says
-  so, and the next `learn` or `sage dream` rebuilds them.
+  so, and the next `learn`, `sage dream` or `sage reindex` to the store's own embedder rebuilds
+  them.
 
 ### `sage dream`
 

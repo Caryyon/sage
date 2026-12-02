@@ -305,6 +305,18 @@ fn by_default_corrections_are_on_with_detector_v4() {
     assert_eq!(sj["corrections"]["params_hash"], "c66b924fc88f790d");
 }
 
+/// Rewrite `cube.index.bin` as SAGE wrote it before it recorded the embedder its records and
+/// statement vectors were computed with (format 3, no `CEMB`).
+fn index_as_format_3(sb: &Sandbox) {
+    use sage::corrections::format;
+    let p = sb.path("cube.index.bin");
+    let f = format::read_file::<sage::corrections::index::IndexHeader>(&p, format::INDEX_MAGIC).unwrap().unwrap();
+    assert_eq!((f.version, f.section(&format::CEMB).is_some()), (4, true));
+    let sections: Vec<(format::Tag, Vec<u8>)> =
+        f.sections.iter().filter(|(t, _)| **t != format::CEMB).map(|(t, b)| (*t, b.clone())).collect();
+    std::fs::write(&p, format::encode_file(format::INDEX_MAGIC, format::FORMAT_V3, &f.header, &sections)).unwrap();
+}
+
 #[test]
 fn an_index_that_names_no_embedder_is_out_of_date_in_status_and_rebuilt_by_learn() {
     // The default (detector v4), with `cube.index.bin` as SAGE wrote it before it recorded the
@@ -315,15 +327,7 @@ fn an_index_that_names_no_embedder_is_out_of_date_in_status_and_rebuilt_by_learn
         sb.json(&["search", QUERY, "--json"])["hits"].as_array().unwrap().iter().any(|h| h.get("superseded_by").is_some())
     };
     assert!(marked(&sb));
-    {
-        use sage::corrections::format;
-        let p = sb.path("cube.index.bin");
-        let f = format::read_file::<sage::corrections::index::IndexHeader>(&p, format::INDEX_MAGIC).unwrap().unwrap();
-        assert_eq!((f.version, f.section(&format::CEMB).is_some()), (4, true));
-        let sections: Vec<(format::Tag, Vec<u8>)> =
-            f.sections.iter().filter(|(t, _)| **t != format::CEMB).map(|(t, b)| (*t, b.clone())).collect();
-        std::fs::write(&p, format::encode_file(format::INDEX_MAGIC, format::FORMAT_V3, &f.header, &sections)).unwrap();
-    }
+    index_as_format_3(&sb);
     let st = sb.ok(&["status"]);
     assert!(
         st.contains(
@@ -345,6 +349,33 @@ fn an_index_that_names_no_embedder_is_out_of_date_in_status_and_rebuilt_by_learn
     assert!(sb.ok(&["status"]).contains("Corrections:      on — 1 supersession recorded"));
     assert!(sb.json(&["status", "--json"])["corrections"].get("out_of_date").is_none());
     assert!(marked(&sb));
+}
+
+#[test]
+fn reindex_to_the_stores_own_embedder_rebuilds_an_out_of_date_index() {
+    let sb = Sandbox::new("");
+    sb.learn_with_correction();
+    let marked = |sb: &Sandbox| {
+        sb.json(&["search", QUERY, "--json"])["hits"].as_array().unwrap().iter().any(|h| h.get("superseded_by").is_some())
+    };
+    // A current index: nothing to do.
+    assert_eq!(sb.ok(&["reindex", "--embedder", "hash:v1"]), "The knowledge store already uses hash:v1; nothing to do.\n");
+    index_as_format_3(&sb);
+    assert!(!marked(&sb));
+    // Out of date: nothing to re-embed (and nothing to confirm), but the index is rebuilt.
+    let out = sb.ok(&["reindex", "--embedder", "hash:v1"]);
+    assert_eq!(
+        out,
+        "The knowledge store already uses hash:v1; nothing to re-embed.\n\
+         Corrections: the index was rebuilt with hash:v1: 10 passages checked again, 1 supersession recorded.\n",
+        "{out}"
+    );
+    assert!(sb.ok(&["status"]).contains("Corrections:      on — 1 supersession recorded"));
+    assert!(marked(&sb));
+    // With corrections off it stays out of date.
+    index_as_format_3(&sb);
+    sb.set_config(OFF);
+    assert_eq!(sb.ok(&["reindex", "--embedder", "hash:v1"]), "The knowledge store already uses hash:v1; nothing to do.\n");
 }
 
 #[test]

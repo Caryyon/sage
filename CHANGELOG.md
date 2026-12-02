@@ -63,8 +63,9 @@ research track, `docs/research/memory-cube-design.md` §22).
   vectors. Now `sage reindex` with corrections on checks the store again with the new embedder in
   the same write (and dreams again when there was a dream). Files of another embedder, or that
   don't name theirs (format 3), are out of date: search uses none of their records, `sage status`
-  says so, and the next `sage learn` or `sage dream` rebuilds them. Detector v2 still writes
-  format 2, which names the embedder in its header.
+  says so, and the next `sage learn` or `sage dream` rebuilds them, as does `sage reindex` to the
+  store's own embedder (which used to say "nothing to do"). Detector v2 still writes format 2,
+  which names the embedder in its header.
 - A newer edition of a document is no longer hidden behind the older one. Near-duplicate
   suppression kept whichever copy ranked first, so a newer edition that repeats most of the
   older one (a price list with one price changed) lost its changed passage to the older copy.

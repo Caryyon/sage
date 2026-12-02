@@ -3510,10 +3510,15 @@ fn run_reindex(target: &str, yes: bool) {
     let dated_notes = store.stats().notes_embedded_with_date;
     let same = store.embedder_id() == target;
     if same && dated_notes == 0 {
-        println!("The knowledge store already uses {target}; nothing to do.");
-        return;
+        // Nothing to re-embed; an out-of-date corrections index is still rebuilt with the store's
+        // embedder (below), as the next `sage learn` would.
+        let c = sage.corrections_status();
+        if !(c.enabled && c.out_of_date.is_some()) {
+            println!("The knowledge store already uses {target}; nothing to do.");
+            return;
+        }
     }
-    if !yes && same {
+    if !yes && same && dated_notes > 0 {
         eprintln!(
             "Re-embed {dated_notes} note{} remembered before SAGE 0.8 without the date in {} title, so that search \
              doesn't depend on the day {} remembered?",
@@ -3525,7 +3530,7 @@ fn run_reindex(target: &str, yes: bool) {
             eprintln!("Nothing was changed.");
             std::process::exit(1);
         }
-    } else if !yes {
+    } else if !yes && !same {
         let info = sage::embed::available_embedders().into_iter().find(|i| i.id == target);
         let download = info
             .filter(|i| i.approx_download_mb > 0 && !sage::embed::is_model_available_offline(target))
@@ -3545,7 +3550,9 @@ fn run_reindex(target: &str, yes: bool) {
     let r = sage
         .reindex(target, &ReindexOptions { progress: stderr_is_terminal() })
         .unwrap_or_else(|e| fail(e));
-    if r.from == r.to {
+    if r.already {
+        println!("The knowledge store already uses {}; nothing to re-embed.", r.to);
+    } else if r.from == r.to {
         println!(
             "Re-embedded {} note{} ({} chunk{}) without the date in {} title.",
             r.notes_undated,
@@ -3566,7 +3573,8 @@ fn run_reindex(target: &str, yes: bool) {
             c.confirmed,
             plural(c.confirmed),
             match r.dream {
-                Some(n) => format!("; dream {n} replaced the last dream's records, found with {}", r.from),
+                Some(n) if r.from != r.to => format!("; dream {n} replaced the last dream's records, found with {}", r.from),
+                Some(n) => format!("; dream {n} replaced the last dream's records"),
                 None => String::new(),
             }
         );

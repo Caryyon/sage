@@ -343,7 +343,8 @@ pub struct ReindexReport {
     pub to: String,
     /// Chunks re-embedded (with `already`: the chunks in the store).
     pub chunks: usize,
-    /// The store already used `to` and had no note embedded with its date; nothing was done.
+    /// The store already used `to` and had no note embedded with its date: nothing was
+    /// re-embedded (an out-of-date corrections index is still rebuilt, `corrections`).
     pub already: bool,
     /// Notes whose date was taken out of their embedding (remembered before 0.8.0). When `from`
     /// equals `to`, only their chunks were re-embedded.
@@ -1278,15 +1279,17 @@ impl Sage {
     /// learned) and save the store atomically under the new embedder. Ids, text and metadata are
     /// kept. When the store already uses `embedder_id`, only the notes still embedded with their
     /// date (remembered before 0.8.0, [`StoreStats::notes_embedded_with_date`]) are re-embedded,
-    /// without it; with none, nothing is done (`already`).
+    /// without it; with none, nothing is re-embedded (`already`).
     ///
     /// With `[memory] corrections` on and a corrections index (`cube.index.bin`), a move to
     /// another embedder rebuilds the index inside the same write, under the same lock: every
     /// passage is checked again with the new embedder, and the old embedder's records and
     /// statement vectors are dropped (as is an index that doesn't say which embedder found its
-    /// records). A `cube.bin` of the old embedder is then replaced by a dream (`sage dream`), so
-    /// that every corrections file is the new embedder's. A failure there never fails the reindex:
-    /// it is a notice, and the files stay out of date (unused) until `sage dream`.
+    /// records). So does a reindex to the store's own embedder when the index is out of date (a
+    /// store moved by an earlier SAGE, or with corrections off), even with nothing to re-embed. A
+    /// `cube.bin` of the old embedder is then replaced by a dream (`sage dream`), so that every
+    /// corrections file is the new embedder's. A failure there never fails the reindex: it is a
+    /// notice, and the files stay out of date (unused) until `sage dream`.
     pub fn reindex(&mut self, embedder_id: &str, opts: &ReindexOptions) -> Result<ReindexReport, AppError> {
         check_embedder_id(embedder_id)?;
         let (lock, loaded) = self.begin_write()?;
@@ -1300,8 +1303,14 @@ impl Sage {
         let notes_undated = loaded.store.stats().notes_embedded_with_date;
         if rows.is_empty() {
             let chunks = loaded.store.len();
+            // Nothing to re-embed. An out-of-date corrections index (its records found with another
+            // embedder than the store's, or with one it doesn't name) is still rebuilt with the
+            // store's, under the same lock, as the next `sage learn` would.
+            let corrections =
+                if rebuild_corrections { self.update_corrections(&loaded.store, CorrectionScope::All) } else { None };
             drop(lock);
             self.store = OnceLock::from(Ok(Some(loaded)));
+            let dream = if rebuild_corrections { self.redream_out_of_date() } else { None };
             return Ok(ReindexReport {
                 from,
                 to: embedder_id.into(),
@@ -1310,8 +1319,8 @@ impl Sage {
                 over_window: 0,
                 upgraded_legacy: None,
                 notes_undated: 0,
-                corrections: None,
-                dream: None,
+                corrections,
+                dream,
             });
         }
         let e = self.embedder(embedder_id)?;

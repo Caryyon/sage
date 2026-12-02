@@ -723,3 +723,43 @@ fn an_index_of_the_old_format_is_out_of_date_until_learn_or_dream_rebuild_it() {
     assert!(st.active && st.out_of_date.is_none() && st.supersessions == 1, "{st:?}");
     assert_eq!(searched(&s, false), (on_ids, marked));
 }
+
+#[test]
+fn reindex_to_the_stores_own_embedder_rebuilds_an_out_of_date_index() {
+    // `sage reindex` to the embedder the store already uses, with nothing to re-embed: an index of
+    // an unrecorded embedder (format 3) is rebuilt all the same, a current one left alone.
+    let env = Env::new();
+    let mut s = kestrel_v4(&env);
+    let crew = env.write("crew.md", "# Kestrel crew\n\nThe Kestrel crew meets on Tuesday in the north room.\n");
+    s.learn(std::slice::from_ref(&crew), &LearnOptions::default()).unwrap();
+    s.dream().unwrap();
+    let on = searched(&s, false);
+    assert_eq!(on.1.len(), 1);
+    index_as_format_3(&env);
+    let why = "written before SAGE recorded which embedder found its records; the store uses hash:v1";
+    let (mut s, notices) = sage_v4();
+    assert_eq!(s.status().corrections.out_of_date.as_deref(), Some(why));
+    let r = s.reindex(crate::embed::HASH_V1, &super::super::ReindexOptions::default()).unwrap();
+    assert!(r.already && r.notes_undated == 0, "{r:?}");
+    let c = r.corrections.as_ref().expect("the out-of-date index is rebuilt");
+    assert_eq!((c.out_of_date.as_deref(), c.checked, c.unchecked, c.confirmed), (Some(why), c.chunks, 0, 1), "{c:?}");
+    assert_eq!(r.dream, None, "cube.bin is the store's embedder's: no dream");
+    assert_eq!(file_embedder(&env, INDEX_FILE), (4, Some("hash:v1".into())));
+    let st = s.status().corrections;
+    assert!(st.active && st.out_of_date.is_none() && st.dream_out_of_date.is_none() && st.supersessions == 1, "{st:?}");
+    assert_eq!(searched(&s, false), on);
+    assert!(notices.lock().unwrap().is_empty(), "{:?}", notices.lock().unwrap());
+
+    // Current now: the next such reindex does nothing.
+    let index = fs::read(env.data().join(INDEX_FILE)).unwrap();
+    let r = s.reindex(crate::embed::HASH_V1, &super::super::ReindexOptions::default()).unwrap();
+    assert!(r.already && r.corrections.is_none() && r.dream.is_none(), "{r:?}");
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), index);
+
+    // With corrections off it leaves the out-of-date index alone.
+    index_as_format_3(&env);
+    let index = fs::read(env.data().join(INDEX_FILE)).unwrap();
+    let r = sage_v4_off().reindex(crate::embed::HASH_V1, &super::super::ReindexOptions::default()).unwrap();
+    assert!(r.already && r.corrections.is_none(), "{r:?}");
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), index);
+}
