@@ -532,6 +532,9 @@ helpers: the tree, the pull, the answer stream's buffer, the countdown). A quest
    shown. Clear, a new question or a refusal lets go at once (0.6 s). While memories are drawn
    away from their places, everything that points at them follows where they are drawn: the
    hover tooltip, citation badges, the check sweeps, the camera glide and the connector line.
+   A snapshot reload keeps the constellation only if all its memories are still in place (new
+   books arrived); if one is missing (a book still being read or one that failed, e.g. on a
+   reconnect) or moved (a refit), it is let go at once.
 
 **Nothing came together.** When the recall's overall confidence is `none`, or every hit is, the
 lines flicker in very faintly as the hits light up, nothing is drawn together, and within about

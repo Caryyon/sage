@@ -695,12 +695,23 @@ export class View {
         lit[3 * i] = l.from; lit[3 * i + 1] = l.to; lit[3 * i + 2] = l.t0;
       }
     }
-    // Memories drawn together stay so across a reload (same places: only new books arrived).
+    // Memories drawn together stay so across a reload that left them in place (only new books
+    // arrived). If one is missing (a book still being read: its points come back after the
+    // snapshot; or one that failed) or moved (a refit with reduced motion, or a resync after
+    // one), the constellation is let go: its lines would point at the wrong places.
     this.attr('aPull').array.fill(0, 0, 3 * n);
     if (this.con) {
-      for (const node of this.con.nodes) node.index = this.index.get(node.id);
-      this.con.nodes = this.con.nodes.filter((node) => node.index !== undefined);
-      this.writePull(false);
+      const kept = this.con.nodes.every((node) => {
+        const i = this.index.get(node.id);
+        // (Positions from events are rounded to 4 decimals.)
+        return i !== undefined && node.base.every((x, a) => Math.abs(pos[3 * i + a] - x) < 1e-3);
+      });
+      for (const node of this.con.nodes) {
+        node.index = kept ? this.index.get(node.id) : undefined;
+        if (kept) node.base = [pos[3 * node.index], pos[3 * node.index + 1], pos[3 * node.index + 2]];
+      }
+      if (kept) this.writePull(false);
+      else this.endConstellation();
     }
     this.material.uniforms.uSize.value = this.pointSize(n);
     this.geometry.setDrawRange(0, n);
