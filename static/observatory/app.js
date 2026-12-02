@@ -712,12 +712,19 @@ async function streamAnswer(j, seq) {
   let finished = false;
   setStatus('Choosing which passages to read…');
 
-  const quoteInstead = (note) => {
+  const quoteInstead = (note, reason = '') => {
     finished = true;
     view?.clearBadges();
     if (j.answer.mode === 'abstained') {
-      // No sentence of the passages answers it either: say so, and point at them.
-      showQuoted(j, "I couldn't write an answer that passed its checks from these passages; they're below.");
+      // No sentence of the passages answers it either: say why there's no written answer (a
+      // failed check only when that's what happened: the model may be resting, busy, or over
+      // its hourly budget), and point at them.
+      const cut = note.indexOf(': ');
+      const why =
+        reason === 'checks_failed'
+          ? "I couldn't write an answer that passed its checks from these passages"
+          : `I couldn't write an answer this time${cut >= 0 ? `: ${note.slice(cut + 2).replace(/\.$/, '')}` : ''}`;
+      showQuoted(j, `${why}. The passages are below.`);
       setStatus('See the passages below', 'quoted');
       return;
     }
@@ -804,7 +811,7 @@ async function streamAnswer(j, seq) {
         } else if (name === 'fallback') {
           const wait = sweepsEnd - now();
           if (wait > 0) await sleep(wait);
-          quoteInstead(d.note);
+          quoteInstead(d.note, d.reason);
           return false;
         } else if (name === 'declined') {
           finished = true;
