@@ -112,10 +112,11 @@ except `--feed-mirror`, which adds a mirror each time.
 ### Mirrors
 
 `src/observatory/feed.rs` (`fetch`). Project Gutenberg's official PGLAF mirrors serve the same
-files at the same paths as www.gutenberg.org (`pg74.txt`: 434,357 bytes, identical on all three).
-They matter: at the start of December 2026 www.gutenberg.org had answered every request with
-HTTP 503 "Maintenance" for more than two days, and the deployed Observatory (then with one
-server) learned nothing after its 20 seed books and backed off to 8 hours between attempts.
+files at the same paths as www.gutenberg.org (`pg74.txt`: 434,357 bytes, the same SHA-256 on
+gutenberg.pglaf.org and aleph.pglaf.org). They matter: at the start of December 2026
+www.gutenberg.org had answered every request with HTTP 503 "Maintenance" for more than two
+days, and the deployed Observatory, which only knew www.gutenberg.org, learned nothing after its
+20 seed books and backed off to 8 hours between attempts.
 
 - **One attempt, every mirror.** A book's attempt asks the mirrors in order, one request at a
   time, the same path on each. Whatever goes wrong on one moves on to the next at once: a
@@ -506,6 +507,19 @@ shown while the book was read exactly where the stored book's points are (larges
 5.0 × 10⁻⁵, the events' rounding to 4 decimals); after a restart all 17,623 positions were
 **bit-identical**. The integration test checks the same on its small books, including that a
 book that grows the store past half again within the hour doesn't refit.
+
+### Mirror fallback, checked live
+
+2026-12-02, while www.gutenberg.org answered every request with HTTP 503: a sandbox `sage
+observe` (release build with bundled models, the default mirrors, `--feed-interval 1m`) seeded
+the 20-book corpus (17,623 memories), and a minute later asked www.gutenberg.org for Tom Sawyer
+(#74), got a 503, took it from gutenberg.pglaf.org a second later (434,357 bytes, the SHA-256
+in the provenance file equal to aleph.pglaf.org's copy) and learned it: 477 memories in 21 s,
+every `learn` event and the next `status` naming `gutenberg.pglaf.org`. Restarted on a state
+file rewritten as the old version leaves it in that outage (no mirror hash, two failures in a
+row, the next attempt 8 h away, the next book in backoff), it logged "the download mirrors
+changed", tried 10 s after the start and learned The Yellow Wallpaper (#1952) from
+gutenberg.pglaf.org.
 
 ### Searching while it learns
 
