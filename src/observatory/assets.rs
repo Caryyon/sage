@@ -13,6 +13,7 @@ const JS: &str = "text/javascript; charset=utf-8";
 pub static ASSETS: &[Asset] = &[
     Asset { name: "app.js", content_type: JS, bytes: include_bytes!("../../static/observatory/app.js") },
     Asset { name: "view.js", content_type: JS, bytes: include_bytes!("../../static/observatory/view.js") },
+    Asset { name: "lib.js", content_type: JS, bytes: include_bytes!("../../static/observatory/lib.js") },
     Asset { name: "style.css", content_type: "text/css; charset=utf-8", bytes: include_bytes!("../../static/observatory/style.css") },
     Asset { name: "favicon.svg", content_type: "image/svg+xml", bytes: include_bytes!("../../static/observatory/favicon.svg") },
     Asset { name: "three.module.min.js", content_type: JS, bytes: include_bytes!("../../static/observatory/vendor/three.module.min.js") },
@@ -80,11 +81,67 @@ mod tests {
                 preloaded.push("snapshot");
             }
         }
-        for want in ["app.js", "view.js", "three.module.min.js", "three.core.min.js", "OrbitControls.js", "snapshot"] {
+        for want in ["app.js", "view.js", "lib.js", "three.module.min.js", "three.core.min.js", "OrbitControls.js", "snapshot"] {
             assert!(preloaded.contains(&want), "{want} is not preloaded: {links:?}");
         }
         let app = String::from_utf8_lossy(ASSETS.iter().find(|a| a.name == "app.js").unwrap().bytes);
         assert!(app.contains("fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'))"), "app.js's first snapshot fetch changed");
+    }
+
+    #[test]
+    fn the_page_has_a_status_pill_and_no_viewer_count() {
+        let html = page("/live", "quoted");
+        // The details open on demand from the pill, closed at first (nothing is remembered).
+        let pill = html.split("<button class=\"pill\"").nth(1).and_then(|r| r.split('>').next()).expect("the pill");
+        assert!(pill.contains("aria-expanded=\"false\"") && pill.contains("aria-controls=\"sheet\""), "{pill}");
+        let sheet = html.split("id=\"sheet\"").nth(1).and_then(|r| r.split('>').next()).expect("the details");
+        assert!(sheet.contains(" hidden"), "the details start closed: {sheet}");
+        assert!(html.contains("id=\"sheet-x\""), "the details can be closed");
+        for gone in ["<span>watching</span>", "stat-viewers", "panel-toggle"] {
+            assert!(!html.contains(gone), "the page still has {gone}");
+        }
+        // A notice can take the answer's place; its links are built by app.js (tel:, sms:, https: only).
+        assert!(html.contains("id=\"notice\"") && html.contains("id=\"notice-links\""));
+        let app = String::from_utf8_lossy(ASSETS.iter().find(|a| a.name == "app.js").unwrap().bytes);
+        assert!(app.contains("safeHref(l.href)"), "notice links go through safeHref");
+        assert!(!app.contains("innerHTML"), "server text goes in as text");
+    }
+
+    /// The page's pure helpers (`static/observatory/lib.js`: the next-book countdown, the
+    /// notice's link filter, the constellation's tree and pull, the answer stream's buffer) pass
+    /// their unit tests (`tests/observatory_js/`), run with node when it is installed (18 or
+    /// later; skipped otherwise).
+    #[test]
+    fn page_helpers_pass_their_node_tests() {
+        use std::process::Command;
+        let version = Command::new("node").arg("--version").output().ok().filter(|o| o.status.success());
+        let major = version.as_ref().and_then(|o| String::from_utf8_lossy(&o.stdout).trim().trim_start_matches('v').split('.').next()?.parse::<u32>().ok());
+        if major.is_none_or(|m| m < 18) {
+            eprintln!("node 18+ isn't installed: the page's JavaScript tests are skipped");
+            return;
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        // The same layout, with a package.json saying the .js files are ES modules (older node
+        // doesn't guess).
+        let dir = tempfile::tempdir().unwrap();
+        let tests = root.join("tests/observatory_js");
+        std::fs::create_dir_all(dir.path().join("static/observatory")).unwrap();
+        std::fs::create_dir_all(dir.path().join("tests/observatory_js")).unwrap();
+        std::fs::copy(root.join("static/observatory/lib.js"), dir.path().join("static/observatory/lib.js")).unwrap();
+        let mut n = 0;
+        for e in std::fs::read_dir(&tests).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().is_some_and(|x| x == "mjs") {
+                std::fs::copy(&p, dir.path().join("tests/observatory_js").join(p.file_name().unwrap())).unwrap();
+                n += 1;
+            }
+        }
+        assert!(n > 0, "no tests in {}", tests.display());
+        std::fs::write(dir.path().join("package.json"), "{\"type\": \"module\"}\n").unwrap();
+        let out = Command::new("node").args(["--test", "tests/observatory_js/"]).current_dir(dir.path()).output().unwrap();
+        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        assert!(out.status.success(), "node --test failed:\n{text}");
+        assert!(text.contains("# fail 0") || text.contains("fail 0"), "{text}");
     }
 
     #[test]

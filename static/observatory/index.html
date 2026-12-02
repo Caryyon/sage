@@ -16,6 +16,7 @@
      (The snapshot preload matches app.js's first fetch: same URL, CORS mode, credentials.) -->
 <link rel="modulepreload" href="{{BASE}}/assets/app.js">
 <link rel="modulepreload" href="{{BASE}}/assets/view.js">
+<link rel="modulepreload" href="{{BASE}}/assets/lib.js">
 <link rel="modulepreload" href="{{BASE}}/assets/three.module.min.js">
 <link rel="modulepreload" href="{{BASE}}/assets/three.core.min.js">
 <link rel="modulepreload" href="{{BASE}}/assets/OrbitControls.js">
@@ -38,26 +39,34 @@
   <strong>The 3D view needs WebGL</strong>, which this browser has turned off or doesn't support. The brain is still learning: the numbers, the live feed and the search box all work.
 </div>
 
-<aside class="panel" id="panel" aria-label="What the brain is doing">
+<!-- What the brain is doing: a small pill; its details open on demand. -->
+<button class="pill" id="pill" type="button" aria-expanded="false" aria-controls="sheet" aria-haspopup="dialog" aria-label="The public brain. Details">
+  <i class="pill-dot" aria-hidden="true"></i><span class="pill-text" id="pill-text">Connecting…</span><span class="pill-count" id="pill-count"></span>
+  <i class="pill-bar" id="pill-bar" aria-hidden="true"></i>
+</button>
+
+<aside class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheet-h" hidden>
+  <div class="sheet-head">
+    <h2 id="sheet-h">The public brain</h2>
+    <button type="button" id="sheet-x" class="x" aria-label="Close the details">×</button>
+  </div>
   <div class="stats">
     <div><b id="stat-memories">–</b><span>memories</span></div>
     <div><b id="stat-sources">–</b><span>books</span></div>
-    <div><b id="stat-viewers">–</b><span>watching</span></div>
   </div>
   <section class="now idle" id="now">
-    <h2>Reading now</h2>
+    <h3 id="now-h">Reading now</h3>
     <p id="now-title" class="title">–</p>
     <div class="bar" id="now-bar" role="progressbar" aria-labelledby="now-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="now-fill"></i></div>
     <p class="sub" id="now-sub"></p>
   </section>
   <section class="last">
-    <h2>Last learned</h2>
+    <h3>Last learned</h3>
     <p id="last-title" class="title">–</p>
     <p class="sub" id="last-sub"></p>
   </section>
-  <button class="panel-toggle" id="panel-toggle" type="button" aria-expanded="false" aria-controls="books-section">Books</button>
   <section class="books" id="books-section">
-    <h2>Books <span id="books-count"></span></h2>
+    <h3>Books <span id="books-count"></span></h3>
     <ul id="books" class="legend" aria-label="Books, newest first. Hover or select one to see only its memories."></ul>
   </section>
 </aside>
@@ -67,13 +76,17 @@
 <section class="ask" id="ask" aria-label="Ask the public brain">
   <div id="answer" class="answer" hidden>
     <div class="answer-head">
-      <h2>From the books</h2>
+      <h2 id="answer-h">From the books</h2>
       <button type="button" id="clear" class="link">Clear</button>
     </div>
     <p id="answer-status" class="answer-status" role="status" hidden><i></i><span id="answer-status-text"></span></p>
     <p id="answer-label" class="answer-label" hidden>Written by a small local AI from the passages below — it can be wrong</p>
     <p id="answer-text" class="answer-text" aria-live="polite"></p>
     <p id="answer-note" class="answer-note" hidden></p>
+    <div id="notice" class="notice-body" hidden>
+      <p id="notice-text" class="notice-text" aria-live="polite"></p>
+      <p id="notice-links" class="notice-links"></p>
+    </div>
     <ol id="hits" class="hits"></ol>
   </div>
   <form id="ask-form" autocomplete="off">
@@ -101,7 +114,7 @@
       <li data-layout="som-3d">The map is kept while new books arrive, so points don't move: new passages are placed with the same map. When the brain has grown by half again, the map is retrained (at most once an hour, sooner if it has doubled), starting from the old one, and you can watch it reorganise as similar passages move closer together.</li>
       <li data-layout="pca-3d" hidden><strong>Position is a 3D projection of meaning.</strong> SAGE turns every passage into a list of <span class="dim">384</span> numbers (an embedding) that captures what it is about. This view takes the three directions in which those embeddings vary most (principal component analysis) and spreads each one evenly across the cube. Passages that sit close together tend to be related. The axes have no fixed human meaning, and squeezing <span class="dim">384</span> dimensions into 3 loses most of the detail, so treat it as a map, not a measurement.</li>
       <li data-layout="pca-3d" hidden>The projection is fitted once and kept, so points don't move as new books arrive. When the brain has grown by half again, it is refitted (at most once an hour, sooner if it has doubled) and the map re-arranges itself.</li>
-      <li><strong>Points flying in</strong> from the edge of the cube are passages being learned right now. <strong>A glowing probe diving into the cube</strong> is a recall: someone asked a question, and the memories that answered light up, with a ripple to their nearest neighbours in the view.</li>
+      <li><strong>Points flying in</strong> from the edge of the cube are passages being learned right now. <strong>A glowing probe diving into the cube</strong> is a recall: someone asked a question, and the memories that answered light up, with a ripple to their nearest neighbours in the view. While SAGE recalls, the memories it is using are drawn together and linked by thin lines, and they return to their places afterwards; the lines picture what it is using, not how memories are stored.</li>
       <li>This kind of map comes from SAGE's <strong>Memory Cube</strong> research. SAGE doesn't use it to answer questions: search compares the full embeddings. It is a picture of the memory.</li>
     </ul>
     <h3>Asking</h3>

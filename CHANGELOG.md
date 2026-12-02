@@ -58,6 +58,22 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   the memory pulses, the camera glides to it, a line joins them), and a sweep passes over each
   cited memory while its sentence is checked. Other viewers see the probe and the glow, never
   the text. Reduced motion and phones get a simpler version.
+- The Observatory draws each recall as a constellation: thin glowing lines (a minimum spanning
+  tree over the hits, growing in rank order as they light up, tinted by their books, as strong
+  as the weaker end's relevance) join the recalled memories, and the ones being used are drawn
+  together toward their centroid for a few seconds, then let go (at once on Clear or a new
+  question); cited memories' lines brighten. When nothing came together the lines flicker
+  faintly and dissolve while the points drift apart and settle. Other viewers see the same,
+  never any text; reduced motion gets still lines.
+- The Observatory's stats panel is now a small status pill ("Reading <title> · 18,100
+  memories" with a progress line, or "18,100 memories · 21 books") whose details (books legend,
+  next book, last learned) open on demand, as a popover or a phone's bottom sheet; the viewer
+  count is gone from the page, and the next-book countdown no longer says "60 min".
+- The Observatory page shows a notice (`notice` in the search response, e.g. a crisis notice
+  with tel:/sms:/https: links only) instead of an answer, with no recall animation or passages;
+  hides the passages when an answer is declined; and opens the answer stream as soon as the
+  search response arrives, buffering its events. `static/observatory/lib.js` holds the page's
+  pure helpers, unit-tested with node (`tests/observatory_js/`).
 - `answer::grounded_prompt`: the grounded messages and the numbered sources they contain;
   `answer::clean_model_text` is public.
 - `sage observe --feed-mirror URL` (repeatable): the reading list is downloaded from the first

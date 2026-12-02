@@ -361,10 +361,14 @@ fn observatory_end_to_end() {
         let html = r.text().unwrap();
         assert!(html.contains("SAGE <span>Observatory</span>") && html.contains("/live/assets/app.js"));
         assert!(html.contains("learned 3D map") && html.contains("not individual meanings"), "the page says what positions are");
+        // What the brain is doing: a pill whose details open on demand; no viewer count.
+        assert!(html.contains("id=\"pill\"") && html.contains("aria-controls=\"sheet\"") && !html.contains("<span>watching</span>"));
+        assert!(html.contains("/live/assets/lib.js"), "the page preloads its helpers");
     }
     for (asset, ct) in [
         ("app.js", "text/javascript; charset=utf-8"),
         ("view.js", "text/javascript; charset=utf-8"),
+        ("lib.js", "text/javascript; charset=utf-8"),
         ("style.css", "text/css; charset=utf-8"),
         ("favicon.svg", "image/svg+xml"),
         ("three.module.min.js", "text/javascript; charset=utf-8"),

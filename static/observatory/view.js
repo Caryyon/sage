@@ -8,9 +8,17 @@
 // answer is written from swell; numbered badges mark the cited ones; a sweep passes over each
 // cited memory while its sentence is checked. Points carry a "lit" level (aLit: from, to,
 // start time) that the shader eases between.
+//
+// The constellation: as the hits light up, thin glowing lines join them (a minimum spanning
+// tree over their places, each line growing from a memory already lit to the new one). The
+// memories being used are then drawn together (each point's offset, aPull, scaled by one
+// uniform, uPullK), held while the answer settles, and let go: points never move for good.
+// When nothing came together the lines flicker faintly and dissolve, and the points drift
+// apart a little before settling.
 
 import * as THREE from './three.module.min.js';
 import { OrbitControls } from './OrbitControls.js';
+import { growthPlan, pullOffsets, recallKind } from './lib.js';
 
 const FLY_SECONDS = 2.4;
 // A refit: every point glides to its new place over MOVE_SECONDS, starting up to
@@ -25,9 +33,25 @@ const CELLS = Math.ceil(1 / CELL) + 1;
 const LIT_SECONDS = 0.45;
 const PROBE_SECONDS = 1.05;
 const RIPPLE_SECONDS = 1.5;
-const BEAM_SECONDS = 2.6;
 const SWEEP_SECONDS = 0.5;
 const GLIDE_SECONDS = 1.1;
+// The constellation's lines: opacity by the weaker end's relevance; a line grows over
+// EDGE_SECONDS. At most MAX_EDGES lines (a recall has a handful of hits).
+const LINE_LEVEL = { high: 0.85, medium: 0.6, low: 0.35, none: 0.15 };
+// When nothing came together, the lines' flicker peaks at this.
+const NONE_LEVEL = 0.3;
+const EDGE_SECONDS = 0.42;
+const MAX_EDGES = 48;
+// Drawn together: each used memory moves this share of the way to their centroid (low
+// confidence: less), never further than PULL_CAP (cube widths), over PULL_SECONDS; let go over
+// RELAX_SECONDS (RELAX_FAST on Clear or a new question). Nothing came together: they drift
+// apart by at most APART_CAP and settle back.
+const PULL_SHARE = { strong: 0.3, low: 0.14 };
+const PULL_CAP = 0.07;
+const APART_CAP = 0.012;
+const PULL_SECONDS = 1.0;
+const RELAX_SECONDS = 1.5;
+const RELAX_FAST = 0.6;
 
 export function webglAvailable() {
   try {
@@ -47,6 +71,7 @@ const VERTEX = /* glsl */ `
   uniform float uFocus;
   uniform float uMove0;
   uniform float uMoveDur;
+  uniform float uPullK;
   attribute vec3 aFrom;
   attribute vec3 aPrev;
   attribute vec3 aColor;
@@ -56,6 +81,7 @@ const VERTEX = /* glsl */ `
   attribute float aHi;
   attribute float aSrc;
   attribute vec3 aLit;
+  attribute vec3 aPull;
   varying vec3 vColor;
   varying float vAlpha;
   void main() {
@@ -67,6 +93,8 @@ const VERTEX = /* glsl */ `
     float stagger = fract(sin(dot(position, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * ${MOVE_STAGGER.toFixed(2)};
     float m = clamp((uTime - uMove0 - stagger) / uMoveDur, 0.0, 1.0);
     p = mix(aPrev, p, m * m * (3.0 - 2.0 * m));
+    // Drawn together with the other memories a recall is using (or apart), for a while.
+    p += aPull * uPullK;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     float fresh = age >= 0.0 ? exp(-age / 6.0) : 0.0;
     float pa = uTime - aPulse;
@@ -235,7 +263,79 @@ const RIPPLE_FRAGMENT = /* glsl */ `
   }
 `;
 
+// The constellation's lines: one quad per line, widened on the screen to a fixed width in
+// pixels (WebGL draws 1-pixel lines only), with a soft profile: a thin bright core and a faint
+// glow, tinted by the two memories' books. Each end stops just short of its memory; a line
+// still growing has a bright head.
+const LINE_VERTEX = /* glsl */ `
+  uniform vec2 uRes;
+  uniform float uHalf;
+  attribute vec3 aA;
+  attribute vec3 aB;
+  attribute vec2 aCorner;
+  attribute vec3 aColA;
+  attribute vec3 aColB;
+  attribute vec2 aStyle;
+  varying vec3 vColor;
+  varying float vAlpha;
+  varying float vTip;
+  varying vec2 vPx;
+  varying float vLen;
+  void main() {
+    vec4 ca = projectionMatrix * modelViewMatrix * vec4(aA, 1.0);
+    vec4 cb = projectionMatrix * modelViewMatrix * vec4(aB, 1.0);
+    vColor = mix(aColA, aColB, aCorner.x);
+    vAlpha = aStyle.x;
+    vTip = aStyle.y;
+    vPx = vec2(0.0);
+    vLen = 0.0;
+    if (ca.w < 0.02 || cb.w < 0.02 || aStyle.x <= 0.0) {
+      gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+      return;
+    }
+    vec2 sa = ca.xy / ca.w * 0.5 * uRes;
+    vec2 sb = cb.xy / cb.w * 0.5 * uRes;
+    vec2 d = sb - sa;
+    float len = length(d);
+    vec2 dir = len > 0.001 ? d / len : vec2(1.0, 0.0);
+    vec2 across = vec2(-dir.y, dir.x);
+    float end = aCorner.x * 2.0 - 1.0;
+    vec2 s = mix(sa, sb, aCorner.x) + across * aCorner.y * uHalf + dir * end * uHalf;
+    gl_Position = vec4(s / (0.5 * uRes), 0.0, 1.0);
+    vPx = vec2(aCorner.x * len + end * uHalf, aCorner.y * uHalf);
+    vLen = len;
+  }
+`;
+
+const LINE_FRAGMENT = /* glsl */ `
+  uniform float uCore;
+  uniform float uHalf;
+  uniform float uGap;
+  varying vec3 vColor;
+  varying float vAlpha;
+  varying float vTip;
+  varying vec2 vPx;
+  varying float vLen;
+  void main() {
+    if (vAlpha <= 0.0) discard;
+    float x = abs(vPx.y);
+    float core = exp(-(x * x) / (uCore * uCore));
+    float glow = exp(-(x * x) / (uHalf * uHalf * 0.12));
+    // Clear of the memory at each end (at the growing end only once it has arrived); short
+    // lines between memories close together keep most of their length.
+    float gap = min(uGap, vLen * 0.16);
+    float gapB = gap * (1.0 - vTip);
+    float ends = smoothstep(gap, gap * 2.2, vPx.x) * smoothstep(gapB, gapB + gap * 1.2, vLen - vPx.x);
+    float head = vTip * exp(-abs(vLen - vPx.x) / (uGap * 1.6));
+    float a = (core * 0.95 + glow * 0.3) * ends * vAlpha + head * (core + 0.4 * glow) * (0.25 + 0.6 * vAlpha);
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), 0.3 + 0.4 * core), clamp(a, 0.0, 1.0));
+  }
+`;
+
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+const easeOut = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(1 - k, 3));
+/** An eased value: `{from, to, t0, dur}` at time `t`. */
+const tween = (a, t) => (a ? a.from + (a.to - a.from) * ease((t - a.t0) / a.dur) : 0);
 
 export class View {
   constructor(container, { mobile = false, reducedMotion = false } = {}) {
@@ -329,6 +429,7 @@ export class View {
         uFocus: { value: -1 },
         uMove0: { value: -1e6 },
         uMoveDur: { value: this.reduced ? 0.001 : MOVE_SECONDS },
+        uPullK: { value: 0 },
       },
     });
     this.ensureCapacity(4096);
@@ -343,13 +444,21 @@ export class View {
     this.lit = new Map(); // id → { from, to, t0 }
     this.flights = [];
     this.ripples = [];
-    this.beams = [];
+    this.con = null; // the constellation (one at a time)
+    this.lines = this.makeLines();
     this.badges = new Map(); // n → { sprite, id, born }
     this.sweeps = [];
     this.glide = null;
     this.home = null;
     this.textures = { glow: glowTexture(), ring: ringTexture(), arc: ringTexture({ arc: true }) };
     this.rippleGeometry = new THREE.SphereGeometry(1, 32, 16);
+    // Compile the recall's shaders now rather than at the first question (a visible hitch).
+    {
+      const warm = new THREE.Scene();
+      this.rippleWarm = new THREE.ShaderMaterial({ vertexShader: RIPPLE_VERTEX, fragmentShader: RIPPLE_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0) } } });
+      warm.add(new THREE.Mesh(this.rippleGeometry, this.rippleWarm), this.lines.clone());
+      this.renderer.compile(warm, this.camera);
+    }
     this.clock = performance.now();
     this.resize();
     this.observer = new ResizeObserver(() => this.resize());
@@ -400,6 +509,13 @@ export class View {
     }
     const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.material.uniforms.uScale.value = buf.y / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    // Line widths in CSS pixels (a little stronger on a phone).
+    const pr = this.renderer.getPixelRatio();
+    const u = this.lines.material.uniforms;
+    u.uRes.value.set(buf.x, buf.y);
+    u.uCore.value = Math.max(0.9, (this.mobile ? 0.8 : 0.62) * pr);
+    u.uHalf.value = (this.mobile ? 5 : 4.5) * pr;
+    u.uGap.value = 3.5 * pr;
   }
 
   frame() {
@@ -408,6 +524,7 @@ export class View {
     this.animateGlide(t);
     this.controls.update();
     this.animateRecall(t);
+    this.animateConstellation(t);
     for (const l of this.links) l.line.material.opacity = Math.max(0, 0.7 * (1 - (t - l.born) / 6));
     const done = this.links.filter((l) => t - l.born > 6);
     for (const l of done) {
@@ -424,7 +541,7 @@ export class View {
   ensureCapacity(n) {
     if (n <= this.capacity) return;
     const cap = Math.max(n, this.capacity * 2, 4096);
-    const spec = { position: 3, aFrom: 3, aPrev: 3, aColor: 3, aBirth: 1, aPulse: 1, aRecency: 1, aHi: 1, aSrc: 1, aLit: 3 };
+    const spec = { position: 3, aFrom: 3, aPrev: 3, aColor: 3, aBirth: 1, aPulse: 1, aRecency: 1, aHi: 1, aSrc: 1, aLit: 3, aPull: 3 };
     for (const [name, size] of Object.entries(spec)) {
       const arr = new Float32Array(cap * size);
       const old = this.geometry.getAttribute(name);
@@ -498,6 +615,8 @@ export class View {
       }
     }
     const highlightIds = this.highlighted.map((i) => this.ids[i]);
+    // Every point moves in a refit: a constellation would point at old places.
+    if (glide) this.endConstellation();
     this.ensureCapacity(n);
     this.sources = snap.header.sources;
     const colors = snap.header.sources.map((s) => hexToRgb(s.color));
@@ -576,9 +695,16 @@ export class View {
         lit[3 * i] = l.from; lit[3 * i + 1] = l.to; lit[3 * i + 2] = l.t0;
       }
     }
+    // Memories drawn together stay so across a reload (same places: only new books arrived).
+    this.attr('aPull').array.fill(0, 0, 3 * n);
+    if (this.con) {
+      for (const node of this.con.nodes) node.index = this.index.get(node.id);
+      this.con.nodes = this.con.nodes.filter((node) => node.index !== undefined);
+      this.writePull(false);
+    }
     this.material.uniforms.uSize.value = this.pointSize(n);
     this.geometry.setDrawRange(0, n);
-    for (const name of ['position', 'aPrev', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc', 'aLit']) {
+    for (const name of ['position', 'aPrev', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc', 'aLit', 'aPull']) {
       const a = this.attr(name);
       a.clearUpdateRanges();
       a.needsUpdate = true;
@@ -628,6 +754,7 @@ export class View {
     const hi = this.attr('aHi').array;
     const src = this.attr('aSrc').array;
     const litArr = this.attr('aLit').array;
+    const pullArr = this.attr('aPull').array;
     const c = hexToRgb(color);
     const t = this.now();
     const start = this.count;
@@ -652,6 +779,7 @@ export class View {
       hi[i] = 0;
       src[i] = sourceIndex;
       litArr[3 * i] = 0; litArr[3 * i + 1] = 0; litArr[3 * i + 2] = -1e6;
+      pullArr[3 * i] = 0; pullArr[3 * i + 1] = 0; pullArr[3 * i + 2] = 0;
       this.ids[i] = ids[j];
       this.index.set(ids[j], i);
       this.addToGrid(i, x, y, z);
@@ -659,9 +787,10 @@ export class View {
     this.count = start + fresh.length;
     this.geometry.setDrawRange(0, this.count);
     this.material.uniforms.uSize.value = this.pointSize(this.count);
-    for (const name of ['position', 'aPrev', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc', 'aLit']) {
+    for (const name of ['position', 'aPrev', 'aFrom', 'aColor', 'aBirth', 'aPulse', 'aRecency', 'aHi', 'aSrc', 'aLit', 'aPull']) {
       const a = this.attr(name);
-      a.clearUpdateRanges();
+      // (A constellation's pending offsets go up with these.)
+      if (name !== 'aPull') a.clearUpdateRanges();
       a.addUpdateRange(start * a.itemSize, fresh.length * a.itemSize);
       a.needsUpdate = true;
     }
@@ -750,25 +879,48 @@ export class View {
   /** The book of the point under the pointer (desktop hover), or null. */
   pick(clientX, clientY) {
     if (!this.count) return null;
+    const src = this.attr('aSrc').array;
+    // Memories drawn away from their places are found where they are drawn.
+    const moved = new Set();
+    if (this.con && this.material.uniforms.uPullK.value) {
+      let best = null;
+      for (const node of this.con.nodes) {
+        if (!node.pull.some((x) => x)) continue;
+        moved.add(node.index);
+        const p = this.screenPosition(node.id);
+        const d = p ? Math.hypot(p.x - clientX, p.y - clientY) : Infinity;
+        if (d < 10 && (!best || d < best.d)) best = { d, node };
+      }
+      if (best) return { id: best.node.id, source: src[best.node.index] };
+    }
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.params.Points.threshold = this.material.uniforms.uSize.value * 0.6;
     ray.setFromCamera(ndc, this.camera);
-    const hit = ray.intersectObject(this.points, false)[0];
+    const hit = ray.intersectObject(this.points, false).find((h) => !moved.has(h.index));
     if (!hit) return null;
     const i = hit.index;
-    return { id: this.ids[i], source: this.attr('aSrc').array[i] };
+    return { id: this.ids[i], source: src[i] };
   }
 
   // ── Recall, staged ─────────────────────────────────────────────────────────────────────
 
-  /** Memory `id`'s place in world coordinates (the cube is centred on the origin), or null. */
+  /** Memory `id`'s place in world coordinates (the cube is centred on the origin), or null:
+   *  where it is drawn, so while memories are drawn together, where they are now. */
   worldOf(id) {
     const i = this.index.get(id);
     if (i === undefined) return null;
     const p = this.attr('position').array;
-    return new THREE.Vector3(p[3 * i] - 0.5, p[3 * i + 1] - 0.5, p[3 * i + 2] - 0.5);
+    const v = new THREE.Vector3(p[3 * i] - 0.5, p[3 * i + 1] - 0.5, p[3 * i + 2] - 0.5);
+    const k = this.material.uniforms.uPullK.value;
+    if (k) {
+      const q = this.attr('aPull').array;
+      v.x += q[3 * i] * k;
+      v.y += q[3 * i + 1] * k;
+      v.z += q[3 * i + 2] * k;
+    }
+    return v;
   }
 
   /** The centre of the first `k` of `ids` that are in the view. */
@@ -891,23 +1043,21 @@ export class View {
     this.ripples.push({ shell, ring, t0: this.now(), size });
   }
 
-  /** Faint lines from `center` to memory `id`, fading out. */
-  beam(center, id, strength) {
-    const w = this.worldOf(id);
-    if (!w) return;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([center.x, center.y, center.z, w.x, w.y, w.z], 3));
-    const s = 0.55 * strength;
-    g.setAttribute('color', new THREE.Float32BufferAttribute([0.85 * s, 0.9 * s, s, 0.4 * s, 0.5 * s, 0.75 * s], 3));
-    const line = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.scene.add(line);
-    this.beams.push({ line, t0: this.now() });
-  }
-
   /** Someone (else) recalled: a probe dives to the hits, a ripple, and they glow. */
-  recallFlight(ids) {
+  /** Someone else's recall (ids only, best first, and the overall confidence): a probe dives
+   *  to the hits, a ripple, they light up in rank order joined by the same lines the asker
+   *  sees, and are drawn together for a few seconds (unless a constellation is already
+   *  showing: one at a time). */
+  recallFlight(ids, { confidence = 'medium' } = {}) {
+    const kind = recallKind(confidence);
+    const hits = ids.map((id) => ({ ids: [id], relevance: confidence }));
     if (this.reduced || this.flights.length >= 4) {
       this.pulse(ids);
+      if (this.reduced && !this.con && kind !== 'none') {
+        // Still lines, for a few seconds.
+        const c = this.startConstellation(hits, { tag: 'others', kind, step: 0 });
+        this.later(5, () => this.con === c && this.endConstellation(), 'others');
+      }
       return;
     }
     const to = this.centroidOf(ids);
@@ -915,8 +1065,17 @@ export class View {
     this.launchProbe(to, () => {
       this.ripple(to, { color: 0x7fe8c0, size: 0.16 });
       this.pulse(ids);
-      this.setLit(ids, 0.7);
-      this.later(1.6, () => this.setLit(ids.filter((id) => !this.mine?.has(id)), 0), 'others');
+      const step = 0.12;
+      ids.forEach((id, rank) => this.later(rank * step, () => this.setLit([id], 0.7), 'others'));
+      let until = 1.6 + ids.length * step;
+      const c = this.con ? null : this.startConstellation(hits, { tag: 'others', kind, step });
+      if (c && kind !== 'none') {
+        const shown = ids.length * step + EDGE_SECONDS;
+        this.later(shown, () => this.gather(ids, { kind, con: c }), 'others');
+        this.release(shown + PULL_SECONDS + 2.2, { residual: 0, con: c });
+        until = shown + PULL_SECONDS + 2.2 + RELAX_SECONDS;
+      }
+      this.later(until, () => this.setLit(ids.filter((id) => !this.mine?.has(id)), 0), 'others');
     }, { tag: 'others' });
   }
 
@@ -934,7 +1093,6 @@ export class View {
   recallArrive(ids) {
     for (const id of ids) this.mine?.add(id);
     const to = this.centroidOf(ids);
-    this.recallCenter = to;
     return new Promise((resolve) => {
       const arrive = () => {
         if (to && !this.reduced) this.ripple(to);
@@ -955,19 +1113,272 @@ export class View {
     });
   }
 
-  /** Stage 2: candidates light up in rank order, brighter the more relevant, with faint
-   *  beams from where the probe stopped. `hits`: [{ ids, relevance }], best first. */
-  candidates(hits, { step = 0.16 } = {}) {
+  /** Stage 2: candidates light up in rank order, brighter the more relevant, and thin lines
+   *  join them as they do. `hits`: [{ ids, relevance }], best first; `kind`: "strong", "low"
+   *  or "none" (nothing came together: the lines flicker and dissolve). */
+  candidates(hits, { step = 0.16, kind = 'strong' } = {}) {
     const level = { high: 1, medium: 0.8, low: 0.6, none: 0.45 };
+    this.startConstellation(hits, { tag: 'mine', kind, step });
     hits.forEach((h, rank) => {
-      const go = () => {
-        this.setLit(h.ids, level[h.relevance] ?? 0.5);
-        if (!this.reduced && this.recallCenter) for (const id of h.ids.slice(0, 1)) this.beam(this.recallCenter, id, level[h.relevance] ?? 0.5);
-      };
+      const go = () => this.setLit(h.ids, level[h.relevance] ?? 0.5);
       if (this.reduced) go();
       else this.later(rank * step, go);
     });
     return this.reduced ? 0 : hits.length * step;
+  }
+
+  // ── The constellation ──────────────────────────────────────────────────────────────────
+
+  /** The lines' mesh: MAX_EDGES quads, filled in every frame from the constellation. */
+  makeLines() {
+    const g = new THREE.BufferGeometry();
+    const v = MAX_EDGES * 4;
+    const corner = new Float32Array(v * 2);
+    const index = [];
+    for (let q = 0; q < MAX_EDGES; q++) {
+      corner.set([0, -1, 0, 1, 1, -1, 1, 1], q * 8);
+      const b = q * 4;
+      index.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+    g.setIndex(index);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v * 3), 3));
+    g.setAttribute('aCorner', new THREE.BufferAttribute(corner, 2));
+    for (const [name, size] of [['aA', 3], ['aB', 3], ['aColA', 3], ['aColB', 3], ['aStyle', 2]]) {
+      g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(v * size), size).setUsage(THREE.DynamicDrawUsage));
+    }
+    g.setDrawRange(0, 0);
+    const material = new THREE.ShaderMaterial({
+      vertexShader: LINE_VERTEX,
+      fragmentShader: LINE_FRAGMENT,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uRes: { value: new THREE.Vector2(1, 1) }, uCore: { value: 1 }, uHalf: { value: 8 }, uGap: { value: 6 } },
+    });
+    const mesh = new THREE.Mesh(g, material);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 5;
+    // In the points' frame: positions in [0, 1]³.
+    mesh.position.copy(this.points.position);
+    this.scene.add(mesh);
+    return mesh;
+  }
+
+  /** A new constellation over `hits` ([{ ids, relevance }], best first), its lines growing as
+   *  hit `rank` lights up at `rank * step` s. Replaces any other. */
+  startConstellation(hits, { tag, kind = 'strong', step = 0.16 }) {
+    this.endConstellation();
+    const pos = this.attr('position').array;
+    const col = this.attr('aColor').array;
+    const nodes = [];
+    hits.forEach((h, rank) => {
+      for (const id of h.ids) {
+        const i = this.index.get(id);
+        if (i === undefined || nodes.some((n) => n.id === id)) continue;
+        nodes.push({
+          id,
+          index: i,
+          rank,
+          relevance: h.relevance,
+          base: [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]],
+          color: [col[3 * i], col[3 * i + 1], col[3 * i + 2]],
+          pull: [0, 0, 0],
+        });
+      }
+    });
+    const t = this.now();
+    const plan = growthPlan(nodes.map((n) => n.base)).slice(0, MAX_EDGES);
+    const edges = plan.map(({ from, to }, k) => ({
+      a: from,
+      b: to,
+      t0: this.reduced ? t - EDGE_SECONDS : t + nodes[to].rank * step,
+      level: Math.min(LINE_LEVEL[nodes[from].relevance] ?? 0.3, LINE_LEVEL[nodes[to].relevance] ?? 0.3),
+      cite: { from: 1, to: 1, t0: 0, dur: 0.6 },
+      seed: k * 1.7 + 0.3,
+    }));
+    const c = { tag, kind, nodes, edges, cited: new Set(), pull: null, fade: { from: 1, to: 1, t0: t, dur: 1 }, glow: null, dropAt: null };
+    this.con = c;
+    if (kind === 'none' && this.reduced) {
+      // Reduced motion: lines at their final strength, and these dissolve: none.
+      c.fade = { from: 0, to: 0, t0: t, dur: 1 };
+      c.dropAt = t;
+    } else if (kind === 'none' && nodes.length > 1) {
+      // Nothing came together: SAGE checks those memories and finds them unrelated. The lines
+      // flicker in faintly and dissolve; the points drift apart a little, then settle.
+      const shown = Math.max(0, ...edges.map((e) => e.t0 - t)) + EDGE_SECONDS;
+      const fadeAt = t + shown + 0.15;
+      c.fade = { from: 1, to: 0, t0: fadeAt, dur: this.reduced ? 0.001 : 1.0 };
+      c.dropAt = fadeAt + 1.0;
+      if (!this.reduced) {
+        const off = pullOffsets(nodes.map((n) => n.base), { fraction: -0.25, cap: APART_CAP });
+        nodes.forEach((n, j) => (n.pull = off[j]));
+        this.writePull();
+        const t1 = t + Math.min(shown, 0.5);
+        c.pull = { from: 0, to: 1, t0: t1, dur: 0.8 };
+        this.later(t1 + 0.8 - t, () => this.con === c && (c.pull = { from: 1, to: 0, t0: this.now(), dur: 1.1 }), tag);
+        c.dropAt = Math.max(c.dropAt, t1 + 0.8 + 1.1);
+      }
+    }
+    return c;
+  }
+
+  /** Stage 3: the memories being used (`ids`) are drawn toward their shared centroid, a share
+   *  of the way (less at low confidence), capped so they stay near home; a faint glow gathers
+   *  there. Once per constellation; never when nothing came together. */
+  gather(ids, { kind = 'strong', con = this.con } = {}) {
+    const c = this.con;
+    if (!c || c !== con || c.pull || c.kind === 'none' || c.dropAt !== null || this.reduced) return;
+    const want = new Set(ids);
+    const used = c.nodes.filter((n) => want.has(n.id));
+    if (used.length < 2) return;
+    const off = pullOffsets(used.map((n) => n.base), { fraction: PULL_SHARE[kind] ?? PULL_SHARE.strong, cap: PULL_CAP });
+    used.forEach((n, j) => (n.pull = off[j]));
+    this.writePull();
+    c.center = [0, 1, 2].map((a) => used.reduce((s, n) => s + n.base[a] + n.pull[a], 0) / used.length);
+    c.pull = { from: 0, to: 1, t0: this.now(), dur: PULL_SECONDS };
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.textures.glow, color: 0xc9d6ff, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }),
+    );
+    glow.renderOrder = 4;
+    glow.position.set(c.center[0] - 0.5, c.center[1] - 0.5, c.center[2] - 0.5);
+    glow.scale.setScalar(0.085);
+    this.scene.add(glow);
+    c.glow = glow;
+  }
+
+  /** Stage 4: the lines of cited memories (`ids`, added to those already cited) brighten, the
+   *  others fade. */
+  markCited(ids) {
+    const c = this.con;
+    if (!c) return;
+    let changed = false;
+    for (const id of ids) if (!c.cited.has(id)) c.cited.add(id), (changed = true);
+    if (changed) this.retarget(c);
+  }
+
+  /** No citations (a quote instead of the written answer): every line as it was. */
+  resetCited() {
+    const c = this.con;
+    if (!c || !c.cited.size) return;
+    c.cited.clear();
+    this.retarget(c);
+  }
+
+  retarget(c) {
+    const t = this.now();
+    for (const e of c.edges) {
+      const n = (c.cited.has(c.nodes[e.a].id) ? 1 : 0) + (c.cited.has(c.nodes[e.b].id) ? 1 : 0);
+      const to = !c.cited.size ? 1 : n === 2 ? 1.35 : n === 1 ? 0.6 : 0.25;
+      if (to !== e.cite.to) e.cite = { from: tween(e.cite, t), to, t0: t, dur: this.reduced ? 0.001 : 0.6 };
+    }
+  }
+
+  /** Hold, then let go: after `hold` s the memories return to their places over about 1.5 s and
+   *  the lines fade to `residual` of their strength (0: gone). */
+  release(hold, { residual = 0.5, con = this.con } = {}) {
+    const c = con;
+    if (!c) return;
+    const go = () => {
+      if (this.con !== c || c.dropAt !== null) return;
+      // Reduced motion: nothing moved; the lines stay as they are (or go).
+      if (this.reduced) return residual ? undefined : this.endConstellation();
+      const t = this.now();
+      const dur = this.reduced ? 0.001 : RELAX_SECONDS;
+      if (c.pull) c.pull = { from: tween(c.pull, t), to: 0, t0: t, dur };
+      c.fade = { from: tween(c.fade, t), to: residual, t0: t, dur };
+      if (!residual) c.dropAt = t + dur;
+    };
+    this.later(Math.max(0, hold), go, c.tag);
+  }
+
+  /** Let go at once (Clear, a new question, a refusal): back to their places quickly, lines out. */
+  dropConstellation() {
+    const c = this.con;
+    if (!c) return;
+    const t = this.now();
+    if (this.reduced) return this.endConstellation();
+    if (c.pull) c.pull = { from: tween(c.pull, t), to: 0, t0: t, dur: RELAX_FAST };
+    c.fade = { from: tween(c.fade, t), to: 0, t0: t, dur: 0.45 };
+    c.dropAt = t + RELAX_FAST;
+  }
+
+  /** Gone: offsets cleared, nothing drawn. */
+  endConstellation() {
+    const c = this.con;
+    if (!c) return;
+    for (const n of c.nodes) n.pull = [0, 0, 0];
+    this.writePull();
+    if (c.glow) {
+      this.scene.remove(c.glow);
+      c.glow.material.dispose();
+    }
+    this.con = null;
+    this.material.uniforms.uPullK.value = 0;
+    this.lines.geometry.setDrawRange(0, 0);
+  }
+
+  /** The constellation's offsets into aPull. */
+  writePull(ranges = true) {
+    const c = this.con;
+    if (!c) return;
+    const a = this.attr('aPull');
+    for (const n of c.nodes) {
+      if (n.index === undefined) continue;
+      a.array.set(n.pull, 3 * n.index);
+      if (ranges) a.addUpdateRange(3 * n.index, 3);
+    }
+    a.needsUpdate = true;
+  }
+
+  animateConstellation(t) {
+    const c = this.con;
+    if (!c) return;
+    if (c.dropAt !== null && t >= c.dropAt) {
+      this.endConstellation();
+      return;
+    }
+    const k = c.pull ? tween(c.pull, t) : 0;
+    this.material.uniforms.uPullK.value = k;
+    const fade = tween(c.fade, t);
+    const g = this.lines.geometry;
+    const A = g.getAttribute('aA').array;
+    const B = g.getAttribute('aB').array;
+    const CA = g.getAttribute('aColA').array;
+    const CB = g.getAttribute('aColB').array;
+    const S = g.getAttribute('aStyle').array;
+    const at = (n) => [n.base[0] + n.pull[0] * k, n.base[1] + n.pull[1] * k, n.base[2] + n.pull[2] * k];
+    let m = 0;
+    for (const e of c.edges) {
+      if (t < e.t0) continue;
+      const grow = easeOut((t - e.t0) / EDGE_SECONDS);
+      let alpha = (c.kind === 'none' ? NONE_LEVEL : e.level) * fade * tween(e.cite, t) * (this.mobile ? 1.2 : 1);
+      // Nothing came together: a faint, unsteady flicker.
+      if (c.kind === 'none' && !this.reduced) alpha *= 0.72 + 0.28 * Math.sin(t * 23 + e.seed) * Math.sin(t * 9.1 + 2.1 * e.seed);
+      alpha = Math.min(1, alpha);
+      if (alpha < 0.004) continue;
+      const na = c.nodes[e.a], nb = c.nodes[e.b];
+      const pa = at(na), pb0 = at(nb);
+      const pb = [0, 1, 2].map((x) => pa[x] + (pb0[x] - pa[x]) * grow);
+      const cb = [0, 1, 2].map((x) => na.color[x] + (nb.color[x] - na.color[x]) * grow);
+      const tip = grow < 1 && !this.reduced ? Math.sin(Math.PI * grow) : 0;
+      for (let v = 0; v < 4; v++) {
+        const o = m * 4 + v;
+        A.set(pa, 3 * o);
+        B.set(pb, 3 * o);
+        CA.set(na.color, 3 * o);
+        CB.set(cb, 3 * o);
+        S[2 * o] = alpha;
+        S[2 * o + 1] = tip;
+      }
+      m++;
+    }
+    for (const name of ['aA', 'aB', 'aColA', 'aColB', 'aStyle']) g.getAttribute(name).needsUpdate = true;
+    g.setDrawRange(0, m * 6);
+    if (c.glow) {
+      const breathe = 0.85 + 0.15 * Math.sin(t * 2.1);
+      c.glow.material.opacity = 0.16 * Math.max(0, k) * Math.min(1, fade) * breathe;
+    }
   }
 
   /** Stage 3: the memories used as sources swell; the other candidates fade back. */
@@ -1020,8 +1431,18 @@ export class View {
     this.badges.clear();
   }
 
-  /** Back to normal: nothing lit, no badges, beams or sweeps of ours; the camera goes home. */
+  /** Back to normal: nothing lit, no badges, lines or sweeps of ours, our probe gone; the
+   *  camera goes home. */
   clearRecall() {
+    this.dropConstellation();
+    const f = this.myFlight;
+    if (f && this.flights.includes(f) && !f.arrived) {
+      // Still searching (nothing was recalled, or a notice instead): it fades where it is.
+      f.onArrive = null;
+      f.arrived = true;
+      f.gone = this.now();
+    }
+    this.myFlight = null;
     this.clearBadges();
     for (const s of this.sweeps) {
       this.scene.remove(s.sprite);
@@ -1032,7 +1453,6 @@ export class View {
     if (this.lit.size) this.setLit([...this.lit.keys()], 0);
     if (!this.highlighted.length) this.material.uniforms.uHasHi.value = 0;
     this.mine = null;
-    this.recallCenter = null;
     this.unfocus();
   }
 
@@ -1169,15 +1589,6 @@ export class View {
       r.ring.material.dispose();
     }
     if (doneRipples.length) this.ripples = this.ripples.filter((r) => !doneRipples.includes(r));
-
-    for (const b of this.beams) b.line.material.opacity = Math.max(0, 1 - (t - b.t0) / BEAM_SECONDS);
-    const doneBeams = this.beams.filter((b) => t - b.t0 >= BEAM_SECONDS);
-    for (const b of doneBeams) {
-      this.scene.remove(b.line);
-      b.line.geometry.dispose();
-      b.line.material.dispose();
-    }
-    if (doneBeams.length) this.beams = this.beams.filter((b) => !doneBeams.includes(b));
 
     this.placeBadges(t);
 

@@ -1,7 +1,9 @@
-// SAGE Observatory: data, live events, search and the panels. The 3D view is in view.js.
+// SAGE Observatory: data, live events, search, the status pill and its details. The 3D view
+// is in view.js; small pure helpers (tested with node) in lib.js.
 // Everything shown from the server goes in with textContent (never as HTML).
 
 import { View, webglAvailable } from './view.js';
+import { agoText, EventQueue, pumpEvents, recallKind, safeHref, shortTitle, untilText } from './lib.js';
 
 const base = document.querySelector('meta[name="sage-base"]')?.content ?? '';
 const api = (p) => `${base}/api/${p}`;
@@ -43,6 +45,9 @@ const state = {
   searching: false,
   stashedRecalls: [],
   connectedOnce: false,
+  // The live counts (status and learn events are ahead of the snapshot while a book is read).
+  memories: null,
+  books: null,
 };
 
 // ── Snapshot ─────────────────────────────────────────────────────────────────────────────
@@ -130,8 +135,9 @@ async function loadSnapshot({ animate = false } = {}) {
       if (!performance.getEntriesByName('observatory:first-snapshot').length) performance.mark('observatory:first-snapshot');
       // While a book is being read the live count (status, learn events) is ahead of the
       // stored one in the snapshot.
-      if (!state.learning) setText('stat-memories', fmt.format(snap.header.stats.memories));
-      setText('stat-sources', fmt.format(snap.header.stats.sources));
+      if (!state.learning) state.memories = snap.header.stats.memories;
+      state.books = snap.header.stats.sources;
+      renderStats();
       renderBooks();
       showReading();
       if (snap.header.stats.dim > 1) for (const el of document.querySelectorAll('.dim')) el.textContent = String(snap.header.stats.dim);
@@ -146,28 +152,53 @@ async function loadSnapshot({ animate = false } = {}) {
   return state.snapshotBusy;
 }
 
-// ── Panels ───────────────────────────────────────────────────────────────────────────────
+// ── The status pill and its details ──────────────────────────────────────────────────────
 
 function setText(id, text) {
   const el = $(id);
   if (el && el.textContent !== text) el.textContent = text;
 }
 
-function ago(secs) {
-  const d = Math.max(0, Date.now() / 1000 - secs);
-  if (d < 60) return 'just now';
-  if (d < 3600) return `${Math.round(d / 60)} min ago`;
-  if (d < 86400) return `${Math.round(d / 3600)} h ago`;
-  return `${Math.round(d / 86400)} days ago`;
+const ago = (at) => agoText(Date.now() / 1000 - at);
+const until = (at) => untilText(at - Date.now() / 1000);
+const plural = (n, one, many) => `${fmt.format(n)} ${n === 1 ? one : many}`;
+
+/** The counts, in the details and in the pill. */
+function renderStats() {
+  if (state.memories != null) setText('stat-memories', fmt.format(state.memories));
+  if (state.books != null) setText('stat-sources', fmt.format(bookCount()));
+  renderPill();
 }
 
-function until(secs) {
-  const d = secs - Date.now() / 1000;
-  if (d < 60) return 'any minute now';
-  if (d < 3600) return `in about ${Math.round(d / 60)} min`;
-  const h = Math.floor(d / 3600);
-  const m = Math.round((d % 3600) / 60);
-  return m ? `in about ${h} h ${m} min` : `in about ${h} h`;
+/** Books, counting the one being read (as the memories count its passages so far). */
+function bookCount() {
+  return Math.max(state.books ?? 0, state.sources.filter(Boolean).length);
+}
+
+/** The pill: "Reading <title> · 18,100 memories" with a thin progress line while a book is
+ *  read; else "18,100 memories · 21 books". */
+function renderPill() {
+  const l = state.learning;
+  const pill = $('pill');
+  pill.classList.toggle('learning', !!l);
+  const mem = state.memories != null ? plural(state.memories, 'memory', 'memories') : '';
+  let label;
+  if (l) {
+    const title = `Reading ${shortTitle(l.title)}`;
+    setText('pill-text', title);
+    setText('pill-count', mem ? `· ${mem}` : '');
+    const pct = l.total ? Math.min(100, Math.round((100 * l.done) / l.total)) : 0;
+    $('pill-bar').style.setProperty('--p', `${pct}%`);
+    label = `${title}, ${pct}% read${mem ? `; ${mem}` : ''}`;
+  } else {
+    const books = state.books != null ? plural(bookCount(), 'book', 'books') : '';
+    label = [mem, books].filter(Boolean).join(', ') || 'Connecting';
+    setText('pill-text', [mem, books].filter(Boolean).join(' · ') || 'Connecting…');
+    setText('pill-count', '');
+    $('pill-bar').style.setProperty('--p', '0%');
+  }
+  const aria = `${label}. Details`;
+  if (pill.getAttribute('aria-label') !== aria) pill.setAttribute('aria-label', aria);
 }
 
 function renderBooks() {
@@ -204,13 +235,16 @@ function renderBooks() {
     ul.append(li);
   }
   setText('books-count', list.length ? `(${fmt.format(list.length)})` : '');
+  if (state.books != null) setText('stat-sources', fmt.format(bookCount()));
 }
 
 function renderLearning() {
   const l = state.learning;
   const now = $('now');
   now.classList.toggle('idle', !l);
+  renderPill();
   if (l) {
+    setText('now-h', 'Reading now');
     setText('now-title', l.title);
     const pct = l.total ? Math.round((100 * l.done) / l.total) : 0;
     $('now-fill').style.setProperty('--p', `${pct}%`);
@@ -218,19 +252,21 @@ function renderLearning() {
     // A downloaded book names the mirror that served it (gutenberg.org or a PGLAF mirror).
     setText('now-sub', `${fmt.format(l.done)} of ${fmt.format(l.total)} passages${l.mirror ? ` · via ${l.mirror}` : ''}`);
   } else {
-    setText('now-title', 'Resting between books');
+    setText('now-h', 'Resting between books');
+    const next = state.nextFeedAt ? `Next book ${until(state.nextFeedAt)}` : state.feedRemaining === 0 ? 'It has read everything on its reading list' : 'Waiting for the next book';
+    setText('now-title', next);
     $('now-fill').style.setProperty('--p', '0%');
     $('now-bar').setAttribute('aria-valuenow', '0');
-    const next = state.nextFeedAt ? `Next book ${until(state.nextFeedAt)}` : state.feedRemaining === 0 ? 'It has read everything on its reading list' : '';
-    setText('now-sub', next);
+    setText('now-sub', '');
   }
 }
 
 function onStatus(s) {
   if (!s.learning && state.reading && state.generation >= s.generation) state.reading = null;
-  setText('stat-memories', fmt.format(s.memories));
-  setText('stat-sources', fmt.format(s.sources));
-  setText('stat-viewers', fmt.format(s.viewers));
+  // (The status also counts viewers; the page doesn't show it.)
+  state.memories = s.memories;
+  state.books = s.sources;
+  renderStats();
   state.learning = s.learning ? { ...s.learning } : null;
   state.nextFeedAt = s.next_feed_at;
   state.feedRemaining = s.feed_remaining;
@@ -266,7 +302,10 @@ function tick(text, kind = '') {
 function onLearn(e) {
   const src = e.source;
   // The brain's memories, counting the book being read batch by batch.
-  if (typeof e.memories === 'number') setText('stat-memories', fmt.format(e.memories));
+  if (typeof e.memories === 'number') {
+    state.memories = e.memories;
+    renderStats();
+  }
   if (e.phase === 'start') {
     state.learning = { title: src.title, done: 0, total: e.total, mirror: src.mirror };
     if (!state.reading || state.reading.origin !== src.origin) {
@@ -331,15 +370,16 @@ function onRecall(e) {
   }
   const mine = state.myRecall && Date.now() - state.myRecall.at < 5000 && state.myRecall.key === recallKey(e.hits);
   if (mine) state.myRecall = null;
-  // Someone else's question: a probe dives to the memories it recalled (never any text).
-  else view?.recallFlight(e.hits);
+  // Someone else's question: a probe dives to the memories it recalled, the same lines join
+  // them and they are drawn together (never any text).
+  else view?.recallFlight(e.hits, { confidence: e.confidence });
   tickRecall(e, mine);
 }
 
 function flushRecalls(myKey) {
   for (const e of state.stashedRecalls) {
     const mine = myKey !== null && recallKey(e.hits) === myKey;
-    if (!mine) view?.recallFlight(e.hits);
+    if (!mine) view?.recallFlight(e.hits, { confidence: e.confidence });
     tickRecall(e, mine);
   }
   state.stashedRecalls = [];
@@ -415,7 +455,6 @@ function connect() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => performance.now();
 let askSeq = 0;
-let reader = null;
 
 function hitIds(h) {
   return [h.id, ...(Array.isArray(h.also) ? h.also : [])];
@@ -561,8 +600,9 @@ function renderHits(j, cited = new Map()) {
   }
 }
 
-/** The search response's own (quoted) answer, with `note` when it replaces a written one. */
-function showQuoted(j, note = '') {
+/** The search response's own (quoted) answer, with `note` when it replaces a written one;
+ *  `used`: the memories it came from, which stay lit with its sources (the rest faintly). */
+function showQuoted(j, note = '', used = []) {
   const sources = new Map(j.answer.citations.map((c) => [c.n, idsOf(j, c.id)]));
   renderText(j.answer.text, sources, { muted: j.answer.mode === 'abstained' });
   $('answer-label').hidden = true;
@@ -573,7 +613,7 @@ function showQuoted(j, note = '') {
   renderHits(j, cited);
   view?.clearBadges();
   for (const c of j.answer.citations) view?.badge(c.n, c.id);
-  view?.settle([...cited.keys()], j.hits.flatMap(hitIds));
+  view?.settle([...new Set([...cited.keys(), ...used])], j.hits.flatMap(hitIds));
 }
 
 /** A hit's id with the ids folded into it. */
@@ -584,8 +624,7 @@ function idsOf(j, id) {
 
 function clearAnswer() {
   askSeq++;
-  reader?.cancel().catch(() => {});
-  reader = null;
+  closeStream();
   $('answer').hidden = true;
   $('hits').replaceChildren();
   hideConnector();
@@ -595,22 +634,94 @@ function clearAnswer() {
   updateFrame();
 }
 
+/** The answer card as a question starts: an answer and its passages (not a notice). */
+function resetCard() {
+  $('answer').classList.remove('is-notice', 'compact');
+  delete $('answer').dataset.kind;
+  setText('answer-h', 'From the books');
+  $('notice').hidden = true;
+  $('notice-links').replaceChildren();
+  $('hits').hidden = false;
+  $('hits').replaceChildren();
+  renderText('', new Map());
+  $('answer-label').hidden = true;
+  $('answer-note').hidden = true;
+}
+
+/** A notice instead of an answer (`{kind, text, links}`; "crisis": someone may be in danger):
+ *  calm, with its links (tel:, sms: and https: only), no recall, no passages. */
+function showNotice(n) {
+  view?.clearRecall();
+  setStatus('');
+  $('answer').classList.add('is-notice', 'compact');
+  setText('answer-h', 'From SAGE');
+  $('answer').dataset.kind = typeof n.kind === 'string' ? n.kind.slice(0, 20) : '';
+  renderText('', new Map());
+  $('hits').replaceChildren();
+  $('hits').hidden = true;
+  setText('notice-text', typeof n.text === 'string' ? n.text : '');
+  const links = $('notice-links');
+  links.replaceChildren();
+  for (const l of (Array.isArray(n.links) ? n.links : []).slice(0, 6)) {
+    const label = typeof l?.label === 'string' ? l.label.trim().slice(0, 80) : '';
+    if (!label) continue;
+    const href = safeHref(l.href);
+    let el;
+    if (href) {
+      el = document.createElement('a');
+      el.href = href;
+      el.rel = 'noopener noreferrer';
+      if (href.startsWith('https:')) el.target = '_blank';
+    } else {
+      // Not a link the page renders: the words only.
+      el = document.createElement('span');
+    }
+    el.className = 'notice-link';
+    el.textContent = label;
+    links.append(el);
+  }
+  links.hidden = !links.children.length;
+  $('notice').hidden = false;
+}
+
+// ── The answer stream ──
+//
+// Opened as soon as the search response arrives (the server starts writing then; a ticket
+// is single use and expires after 60 s); its events wait in a queue and are played in step
+// with the animation. Closed on Clear or a new question.
+
+let stream = null;
+
+function openStream(ticket) {
+  closeStream();
+  const ctrl = new AbortController();
+  const queue = new EventQueue();
+  fetch(api(`answer/${encodeURIComponent(ticket)}`), { headers: { Accept: 'text/event-stream' }, signal: ctrl.signal, cache: 'no-store' })
+    .then((res) => (res.ok && res.body ? pumpEvents(res.body, queue) : queue.end()))
+    .catch(() => queue.end());
+  stream = { ctrl, queue };
+  return stream;
+}
+
+function closeStream() {
+  if (!stream) return;
+  stream.ctrl.abort();
+  stream.queue.end();
+  stream = null;
+}
+
 // ── Asking ──
 
 async function ask(q) {
   const seq = ++askSeq;
   const current = () => seq === askSeq;
-  reader?.cancel().catch(() => {});
-  reader = null;
+  closeStream();
   const btn = $('ask-btn');
   btn.disabled = true;
   btn.textContent = '…';
   hideConnector();
+  resetCard();
   $('answer').hidden = false;
-  $('hits').replaceChildren();
-  renderText('', new Map());
-  $('answer-label').hidden = true;
-  $('answer-note').hidden = true;
   document.body.classList.add('answering');
   updateFrame();
   setStatus('Recalling the memories that match…');
@@ -633,6 +744,7 @@ async function ask(q) {
       return;
     }
     j = body;
+    if (!Array.isArray(j.hits)) j.hits = [];
     myKey = recallKey(j.hits.flatMap(hitIds));
     state.myRecall = { key: myKey, at: Date.now() };
   } catch {
@@ -647,6 +759,10 @@ async function ask(q) {
     btn.textContent = 'Ask';
   }
   if (!current()) return;
+  if (j.notice && typeof j.notice === 'object') {
+    showNotice(j.notice);
+    return;
+  }
   renderHits(j);
   if (!j.hits.length) {
     view?.clearRecall();
@@ -654,56 +770,32 @@ async function ask(q) {
     showQuoted(j);
     return;
   }
-  // 1–2: the probe reaches the top hits, then they light up in rank order.
+  const written = j.curate?.ticket ? openStream(j.curate.ticket) : null;
+  // 1–2: the probe reaches the top hits, then they light up in rank order, joined by lines.
+  const kind = recallKind(j.confidence, j.hits.map((h) => h.relevance));
   setStatus(`Recalled ${j.hits.length} ${j.hits.length === 1 ? 'passage' : 'passages'}; lighting them up by relevance…`);
   if (view) {
     await view.recallArrive(j.hits.slice(0, 3).map((h) => h.id));
     if (!current()) return;
-    const secs = view.candidates(j.hits.map((h) => ({ ids: hitIds(h), relevance: h.relevance })));
+    const secs = view.candidates(j.hits.map((h) => ({ ids: hitIds(h), relevance: h.relevance })), { kind });
     await sleep(secs * 1000 + 250);
     if (!current()) return;
   }
-  if (j.curate?.ticket) {
-    await streamAnswer(j, seq);
+  if (written) {
+    await streamAnswer(j, seq, written.queue, kind);
   } else {
+    // The memories that answered (all but the unrelated ones) stay lit and are drawn together
+    // for a few seconds, then let go.
+    const used = kind === 'none' ? [] : j.hits.filter((h) => h.relevance !== 'none').flatMap(hitIds);
     setStatus('');
-    showQuoted(j);
+    showQuoted(j, '', used);
+    view?.gather(used, { kind });
+    view?.release(6);
   }
 }
 
-/** Parse Server-Sent Events from a fetch body, calling `on(name, data)` for each (awaited). */
-async function readEvents(body, on, current) {
-  reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done || !current()) return;
-    buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
-    let cut;
-    while ((cut = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, cut);
-      buf = buf.slice(cut + 2);
-      let name = 'message';
-      let data = '';
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) name = line.slice(6).trim();
-        else if (line.startsWith('data:')) data += line.slice(5).trim();
-      }
-      if (!data) continue;
-      let parsed;
-      try {
-        parsed = JSON.parse(data);
-      } catch {
-        continue;
-      }
-      if ((await on(name, parsed)) === false || !current()) return;
-    }
-  }
-}
-
-/** Stages 3–5: the written answer, streamed (`GET /api/answer/<ticket>`). */
-async function streamAnswer(j, seq) {
+/** Stages 3–5: the written answer, played from the stream's queue. */
+async function streamAnswer(j, seq, queue, kind) {
   const current = () => seq === askSeq;
   const allIds = j.hits.flatMap(hitIds);
   let sources = new Map();
@@ -713,11 +805,14 @@ async function streamAnswer(j, seq) {
   let sweepsEnd = now();
   let sweepSlot = 0;
   let finished = false;
+  let used = [];
   setStatus('Choosing which passages to read…');
 
   const quoteInstead = (note, reason = '') => {
     finished = true;
     view?.clearBadges();
+    view?.resetCited();
+    view?.release(3);
     if (j.answer.mode === 'abstained') {
       // No sentence of the passages answers it either: say why there's no written answer (a
       // failed check only when that's what happened: the model may be resting, busy, or over
@@ -727,12 +822,19 @@ async function streamAnswer(j, seq) {
         reason === 'checks_failed'
           ? "I couldn't write an answer that passed its checks from these passages"
           : `I couldn't write an answer this time${cut >= 0 ? `: ${note.slice(cut + 2).replace(/\.$/, '')}` : ''}`;
-      showQuoted(j, `${why}. The passages are below.`);
+      showQuoted(j, `${why}. The passages are below.`, used);
       setStatus('See the passages below', 'quoted');
       return;
     }
-    showQuoted(j, note);
+    showQuoted(j, note, used);
     setStatus('I quoted the passage instead', 'quoted');
+  };
+  const cite = () => {
+    for (const n of citedNumbers(shown)) {
+      if (!sources.has(n)) continue;
+      view?.badge(n, sources.get(n)[0]);
+      view?.markCited(sources.get(n));
+    }
   };
   const typeTo = async (target) => {
     if (reducedMotion) {
@@ -742,11 +844,11 @@ async function streamAnswer(j, seq) {
       const step = Math.max(2, Math.ceil((target.length - shown.length) / 24));
       shown = target.slice(0, shown.length + step);
       renderText(shown, sources, { draft: true });
-      for (const n of citedNumbers(shown)) if (sources.has(n)) view?.badge(n, sources.get(n)[0]);
+      cite();
       await sleep(28);
     }
     renderText(shown, sources, { draft: true });
-    for (const n of citedNumbers(shown)) if (sources.has(n)) view?.badge(n, sources.get(n)[0]);
+    cite();
   };
   const atLeast = async (ms) => {
     const wait = stageAt + (reducedMotion ? 0 : ms) - now();
@@ -754,86 +856,86 @@ async function streamAnswer(j, seq) {
     stageAt = now();
   };
 
-  let res = null;
+  const handle = async (name, d) => {
+    if (name === 'stage' && d.stage === 'waking') {
+      // The model was resting (unloaded): loading it takes seconds, up to a minute from disk.
+      setStatus('Waking up my writing model…');
+    } else if (name === 'stage' && d.stage === 'choosing') {
+      await atLeast(500);
+      sources = new Map((d.sources || []).map((x) => [x.n, [x.id, ...(x.also || [])]]));
+      used = [...sources.values()].flat();
+      view?.choose(used, allIds);
+      // The passages it reads are drawn together.
+      view?.gather(used, { kind });
+      setStatus(`Reading the ${sources.size === 1 ? 'passage' : `${sources.size} passages`} it chose…`);
+    } else if (name === 'stage' && d.stage === 'curating') {
+      await atLeast(700);
+      setStatus('Writing an answer from them…');
+      renderText('', sources, { draft: true });
+    } else if (name === 'token') {
+      draft += d.t;
+      await typeTo(draft);
+    } else if (name === 'stage' && d.stage === 'checking') {
+      await typeTo(draft);
+      stageAt = now();
+      sweepsEnd = now();
+      setStatus('Checking each sentence against its passage…');
+    } else if (name === 'check') {
+      // A sweep over each memory the sentence cites, one after another.
+      for (const n of d.cites || []) {
+        const id = sources.get(n)?.[0];
+        if (id === undefined) continue;
+        view?.sweep(id, d.ok, sweepSlot * 0.5);
+        sweepSlot++;
+      }
+      sweepsEnd = Math.max(sweepsEnd, stageAt + (reducedMotion ? 0 : sweepSlot * 500 + 450));
+    } else if (name === 'done') {
+      const wait = sweepsEnd - now();
+      if (wait > 0) await sleep(wait);
+      finished = true;
+      const cites = new Map((d.citations || []).map((c) => [c.n, [c.id, ...(c.also || [])]]));
+      for (const [n, ids] of cites) sources.set(n, ids);
+      renderText(d.text, sources);
+      $('answer-label').hidden = false;
+      $('answer-note').hidden = true;
+      const cited = new Map();
+      for (const c of d.citations || []) for (const id of [c.id, ...(c.also || [])]) cited.set(id, [...(cited.get(id) || []), c.n]);
+      renderHits(j, cited);
+      for (const c of d.citations || []) view?.badge(c.n, c.id);
+      view?.markCited([...cited.keys()]);
+      view?.settle([...cited.keys()], allIds);
+      view?.release(3);
+      setStatus('Answer ready', 'ok');
+      return false;
+    } else if (name === 'fallback') {
+      const wait = sweepsEnd - now();
+      if (wait > 0) await sleep(wait);
+      quoteInstead(d.note || "I've quoted the passage instead of writing an answer.", d.reason);
+      return false;
+    } else if (name === 'declined') {
+      // A refusal only: no passages, nothing lit.
+      finished = true;
+      view?.clearRecall();
+      renderText(typeof d.text === 'string' ? d.text : '', new Map(), { muted: true });
+      $('hits').replaceChildren();
+      $('hits').hidden = true;
+      $('answer').classList.add('compact');
+      $('answer-label').hidden = true;
+      $('answer-note').hidden = true;
+      setStatus('');
+      return false;
+    }
+    return true;
+  };
+
   try {
-    res = await fetch(api(`answer/${j.curate.ticket}`), { headers: { Accept: 'text/event-stream' } });
+    for (;;) {
+      const ev = await queue.next();
+      if (!ev || !current()) break;
+      if ((await handle(ev.name, ev.data)) === false || !current()) break;
+    }
   } catch {
-    res = null;
-  }
-  if (!current()) return;
-  if (!res || !res.ok || !res.body) {
-    quoteInstead("I've quoted the passage instead of writing an answer.");
-    return;
-  }
-  try {
-    await readEvents(
-      res.body,
-      async (name, d) => {
-        if (name === 'stage' && d.stage === 'waking') {
-          // The model was resting (unloaded): loading it takes seconds, up to a minute from disk.
-          setStatus('Waking up my writing model…');
-        } else if (name === 'stage' && d.stage === 'choosing') {
-          await atLeast(500);
-          sources = new Map(d.sources.map((x) => [x.n, [x.id, ...(x.also || [])]]));
-          view?.choose([...sources.values()].flat(), allIds);
-          setStatus(`Reading the ${sources.size === 1 ? 'passage' : `${sources.size} passages`} it chose…`);
-        } else if (name === 'stage' && d.stage === 'curating') {
-          await atLeast(700);
-          setStatus('Writing an answer from them…');
-          renderText('', sources, { draft: true });
-        } else if (name === 'token') {
-          draft += d.t;
-          await typeTo(draft);
-        } else if (name === 'stage' && d.stage === 'checking') {
-          await typeTo(draft);
-          stageAt = now();
-          sweepsEnd = now();
-          setStatus('Checking each sentence against its passage…');
-        } else if (name === 'check') {
-          // A sweep over each memory the sentence cites, one after another.
-          for (const n of d.cites || []) {
-            const id = sources.get(n)?.[0];
-            if (id === undefined) continue;
-            view?.sweep(id, d.ok, sweepSlot * 0.5);
-            sweepSlot++;
-          }
-          sweepsEnd = Math.max(sweepsEnd, stageAt + (reducedMotion ? 0 : sweepSlot * 500 + 450));
-        } else if (name === 'done') {
-          const wait = sweepsEnd - now();
-          if (wait > 0) await sleep(wait);
-          finished = true;
-          const cites = new Map(d.citations.map((c) => [c.n, [c.id, ...(c.also || [])]]));
-          for (const [n, ids] of cites) sources.set(n, ids);
-          renderText(d.text, sources);
-          $('answer-label').hidden = false;
-          $('answer-note').hidden = true;
-          const cited = new Map();
-          for (const c of d.citations) for (const id of [c.id, ...(c.also || [])]) cited.set(id, [...(cited.get(id) || []), c.n]);
-          renderHits(j, cited);
-          for (const c of d.citations) view?.badge(c.n, c.id);
-          view?.settle([...cited.keys()], allIds);
-          setStatus('Answer ready', 'ok');
-          return false;
-        } else if (name === 'fallback') {
-          const wait = sweepsEnd - now();
-          if (wait > 0) await sleep(wait);
-          quoteInstead(d.note, d.reason);
-          return false;
-        } else if (name === 'declined') {
-          finished = true;
-          view?.clearBadges();
-          renderText(d.text, new Map(), { muted: true });
-          $('answer-label').hidden = true;
-          $('answer-note').hidden = true;
-          setStatus('');
-          return false;
-        }
-        return true;
-      },
-      current,
-    );
-  } catch {
-    // The stream broke: fall through to the quote.
+    // A broken event: fall through to the quote.
   }
   if (current() && !finished) quoteInstead("I've quoted the passage instead of writing an answer.");
 }
@@ -848,7 +950,7 @@ $('clear').addEventListener('click', () => {
   $('q').value = '';
 });
 
-// ── About, panel toggle, hover ───────────────────────────────────────────────────────────
+// ── About, the details sheet, hover ──────────────────────────────────────────────────────
 
 const about = $('about');
 $('about-btn').addEventListener('click', () => (about.showModal ? about.showModal() : (about.open = true)));
@@ -862,10 +964,47 @@ $('about-btn').addEventListener('click', () => {
 about.addEventListener('click', (e) => {
   if (e.target === about) about.close();
 });
-$('panel-toggle').addEventListener('click', () => {
-  const open = $('panel').classList.toggle('open');
-  $('panel-toggle').setAttribute('aria-expanded', String(open));
+
+// The pill opens the details (desktop: a popover under it; phone: a bottom sheet). Closed with
+// ×, Escape or a tap outside; never remembered between visits.
+const pill = $('pill');
+const sheet = $('sheet');
+
+function openSheet() {
+  sheet.hidden = false;
+  pill.setAttribute('aria-expanded', 'true');
+  sheet.scrollTop = 0;
+  $('sheet-x').focus();
+}
+
+function closeSheet({ focusPill = true } = {}) {
+  if (sheet.hidden) return;
+  sheet.hidden = true;
+  pill.setAttribute('aria-expanded', 'false');
+  // A book picked in the legend shows only while the legend does.
+  for (const li of $('books').children) li.classList.remove('active');
+  view?.focusSource(null);
+  if (focusPill) pill.focus();
+}
+
+pill.addEventListener('click', () => (sheet.hidden ? openSheet() : closeSheet()));
+$('sheet-x').addEventListener('click', () => closeSheet());
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !sheet.hidden && !about.open) {
+    e.preventDefault();
+    closeSheet();
+  }
 });
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (sheet.hidden || sheet.contains(e.target) || pill.contains(e.target)) return;
+    // Back to the pill only if focus was in the sheet and isn't going somewhere else.
+    const elsewhere = e.target.closest?.('input, button, a, textarea, select, [tabindex]');
+    closeSheet({ focusPill: sheet.contains(document.activeElement) && !elsewhere });
+  },
+  true,
+);
 
 if (view && !mobile) {
   const tip = $('tip');
@@ -888,34 +1027,34 @@ if (view && !mobile) {
   $('stage').addEventListener('pointerleave', () => (tip.hidden = true));
 }
 
-// The cube goes in the part of the window the panels leave free.
+// The cube goes in the part of the window the question box and the answer card leave free
+// (the pill is small and floats over a corner of it).
 const narrow = matchMedia('(max-width: 760px)');
 function updateFrame() {
   if (narrow.matches) {
-    // On a phone the panel goes right below the caption, however many lines that takes.
+    // On a phone the pill goes right below the caption, however many lines that takes.
     const brandBottom = document.querySelector('.brand').getBoundingClientRect().bottom;
-    document.documentElement.style.setProperty('--panel-top', `${Math.ceil(brandBottom + 6)}px`);
+    document.documentElement.style.setProperty('--pill-top', `${Math.ceil(brandBottom + 6)}px`);
   }
   if (!view) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const panelEl = $('panel');
   const form = $('ask-form').getBoundingClientRect();
   const answerEl = $('answer');
   const answer = answerEl.hidden ? null : answerEl.getBoundingClientRect();
   let frame;
   if (narrow.matches) {
-    const panelShown = getComputedStyle(panelEl).display !== 'none';
-    const panel = panelEl.getBoundingClientRect();
-    const top = panelShown ? panel.bottom + 4 : document.querySelector('.brand').getBoundingClientRect().bottom + 4;
+    const top = $('pill').getBoundingClientRect().bottom + 4;
     const bottom = Math.min(answer ? answer.top - 6 : form.top - 34, h);
     frame = { left: 0, top, width: w, height: Math.max(120, bottom - top) };
+  } else if (form.left > w / 2) {
+    // The question box and its answer in a column on the right (narrower windows).
+    const right = form.left - 12;
+    frame = { left: 0, top: 0, width: Math.max(200, right), height: h };
   } else {
-    const panel = panelEl.getBoundingClientRect();
-    const right = panel.left - 12;
-    const left = answer && answer.right < right - 200 ? answer.right + 12 : 0;
-    const bottom = form.left < right ? form.top - 8 : h;
-    frame = { left, top: 0, width: Math.max(200, right - left), height: Math.max(200, bottom) };
+    // The question box at the bottom, the answer card on the left.
+    const left = answer && answer.right < w - 300 ? answer.right + 12 : 0;
+    frame = { left, top: 0, width: Math.max(200, w - left), height: Math.max(200, form.top - 8) };
   }
   view.setFrame(frame);
 }

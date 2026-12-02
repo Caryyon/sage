@@ -491,34 +491,122 @@ two good drafts rejected by the checks): the gate (≥ 70%) fails on answering t
 
 ## Watching a recall
 
-`static/observatory/view.js` (the effects) and `app.js` (the stages). A question, staged:
+`static/observatory/view.js` (the effects), `app.js` (the stages) and `lib.js` (small pure
+helpers: the tree, the pull, the answer stream's buffer, the countdown). A question, staged:
 
 1. **Recall**: when the visitor asks, a glowing probe with a fading trail leaves the camera and
    dives into the cube; when the hits arrive it turns to the centroid of the top three, and on
    arrival an expanding shell and ring ripple through that region while the rest of the cube
    dims.
 2. **Candidates**: the hits light up one after another in rank order (0.16 s apart), brighter
-   the more relevant (high, medium, low), with faint beams from where the probe stopped.
-3. **Choosing**: the passages given to the writer swell and brighten; the other candidates
-   fade back.
+   the more relevant (high, medium, low), and **thin glowing lines join them as they do**: a
+   minimum spanning tree over the hits' places in the cube (Prim's algorithm, `lib.js`
+   `spanningTree`), so it reads as a constellation, never a hairball. Each line grows (0.42 s,
+   a bright head travelling along it) from the memory that lit up first to the later one, as
+   soon as both are lit, so the tree is complete when the last hit lights up. A line is about
+   1.2 CSS pixels wide with a soft additive glow, tinted from one book's colour to the
+   other's, stops just short of each memory, and its strength is the weaker end's relevance:
+   high 0.85, medium 0.6, low 0.35, none 0.15. (WebGL draws only 1-pixel lines, so each is a
+   quad widened on the screen in the vertex shader; one mesh, at most 48 lines.)
+3. **Choosing**: the passages given to the writer swell and brighten, the other candidates fade
+   back, and **the memories being used are drawn together**: each eases a share of the way
+   toward their shared centroid over 1 s (30% of its offset; 14% when the recall's confidence
+   is low), never further than 0.07 cube widths, so they stay near home; the lines shorten with
+   them, and a faint glow gathers at the centroid. With `--llm off` there is no choosing: once
+   the hits have lit up, the ones that answered (all but relevance `none`) stay lit and are
+   drawn together the same way, as the quote appears.
 4. **Curating**: once the answer has passed its checks it types into the answer card (nothing of
-   an unchecked draft is ever shown); each citation `[n]` becomes a chip, and
-   its memory gets a numbered badge (a sprite; badges of memories close together on screen fan
-   out in a row). Hovering, focusing or tapping a chip, or a passage in the list, pulses its
-   memory and glides the camera gently towards it; on a desktop a thin dashed line joins the
-   chip to the memory.
+   an unchecked draft is ever shown); each citation `[n]` becomes a chip, and its memory gets a
+   numbered badge (a sprite, riding on the drawn-together place; badges of memories close
+   together on screen fan out in a row); the lines between cited memories brighten, the lines
+   of memories it didn't cite fade. Hovering, focusing or tapping a chip, or a passage in the
+   list, pulses its memory and glides the camera gently towards it; on a desktop a thin dashed
+   line joins the chip to the memory.
 5. **Checking**: a sweep circles each cited memory in turn while its sentence is checked,
    turning green when it passed, amber when not; then it settles: "Answer ready", with the
    label "Written by a small local AI from the passages below — it can be wrong", or "I quoted
    the passage instead" with the note, the badges then marking the quote's source.
+6. **Letting go**: points never move for good. The memories hold together for 3 s after the
+   answer settles (6 s after the quote with `--llm off`), then return to their true places over
+   1.5 s while the lines fade to half their strength; they stay, faint, while the answer is
+   shown. Clear, a new question or a refusal lets go at once (0.6 s). While memories are drawn
+   away from their places, everything that points at them follows where they are drawn: the
+   hover tooltip, citation badges, the check sweeps, the camera glide and the connector line.
+
+**Nothing came together.** When the recall's overall confidence is `none`, or every hit is, the
+lines flicker in very faintly as the hits light up, nothing is drawn together, and within about
+1.5 s they dissolve while the points drift a little apart (at most 0.012 cube widths) and settle
+back: the visitor sees SAGE check those memories and find them unrelated. At low confidence
+the lines are faint and the pull small.
+
+**Other viewers** get the `recall` event (ids in rank order and the overall confidence, never
+any text) and see the same constellation: the probe dives, the hits light up in rank order
+joined by the same tree, are drawn together for about 2 s and let go; the lines then fade out.
+One constellation at a time: another viewer's recall while one is showing gets the probe and
+the glow only, and a visitor's own question always replaces another's.
 
 Every stage lasts at least long enough to be seen (the server can be faster, e.g. from the
-cache). Other viewers see a probe dive to the recalled memories, a ripple and a glow, never any
-text. With `prefers-reduced-motion`: no probe flight, ripple, beams, sweep or camera glide; the
-memories simply light up, badges appear in place. On a phone: smaller badges and no connector
-line. The page labels written answers and says in "About this view" how they are made; with
-`--llm off` it says, as before, that answers are quoted and no AI writes them
-(`<meta name="sage-answers" content="written|quoted">`).
+cache). With `prefers-reduced-motion`: no probe flight, ripple, sweep, camera glide, pull or
+flicker; the memories simply light up, the lines appear at once at their final strength
+(none when nothing came together), badges appear in place. On a phone: the same lines, a
+little stronger, smaller badges and no connector line. The page labels written answers and
+says in "About this view" how they are made, and that the lines picture what SAGE is using,
+not how memories are stored; with `--llm off` it says, as before, that answers are quoted and
+no AI writes them (`<meta name="sage-answers" content="written|quoted">`). The view keeps
+60 fps with the 17,623-point store on the RTX 4070 Ti during a recall (Chromium, 1440×900 at
+device scale 2); the lines and the pull cost a few hundred floats a frame and one uniform.
+
+### Notices, refusals and the answer stream (the page's side)
+
+What the page does with responses the server may send (fields are only ever added, never
+renamed; the answer stream's event names stay `stage`, `token`, `check`, `done`, `fallback`,
+`declined`, and its stages `waking`, `recalling`, `candidates`, `choosing`, `curating`,
+`checking`):
+
+- **A notice instead of hits.** `POST /api/search` may answer `{"notice": {"kind": "crisis",
+  "text": "...", "links": [{"label": "...", "href": "tel:988"}]}, "hits": [], ...}` with no
+  ticket. The page then shows the notice as the answer card ("From SAGE", calm styling, as tall
+  as it needs), runs no recall animation (the probe that left when the visitor asked fades
+  where it is) and shows no passages. Links are rendered only for `tel:`, `sms:` and `https:`
+  hrefs (`lib.js` `safeHref`: an https link needs a host and no credentials), with
+  `rel="noopener noreferrer"` (https opens in a new tab); anything else shows its label as plain
+  text. Text goes in with `textContent`.
+- **Declined.** When the answer stream ends with `declined`, the page hides that question's
+  passages, lets the constellation go and shows only the refusal.
+- **The answer stream opens early.** `GET /api/answer/<ticket>` is opened as soon as the search
+  response arrives (the server starts writing then; a ticket is single use and expires after
+  60 s), its events are buffered (`lib.js` `EventQueue`, `pumpEvents`) and played in step with
+  the animation; Clear or a new question aborts it. Measured against the sandbox server: the
+  stream opened 0–1 ms after the search response, and a written answer was ready 4.5–7.2 s
+  after asking (the animation's own pace), with the LLM's 1–2 s inside it.
+
+### The status pill
+
+What the brain is doing is a small pill over the cube (top right on a desktop, under the caption
+on a phone), not a panel: while a book is read, a pulsing dot, "Reading <title>" (the title
+without its author and subtitle, ellipsized), a thin progress line inside the pill and "·
+18,100 memories"; between books, "18,100 memories · 21 books". It updates from the `status`
+and `learn` events. Its details open on demand (desktop: a popover under it; phone: a bottom
+sheet up to 70% of the height, scrollable): memories and books, the book being read with its
+progress and mirror or the next-book countdown, the last book learned ("via <mirror>"), and the
+books legend (hover or select one to see only its memories). They close with ×, Escape or a
+tap outside; the pill has `aria-expanded` / `aria-controls` and a spoken label, focus moves
+into the details and back to the pill, and nothing is remembered between visits (a book picked
+in the legend is let go when they close). The page doesn't show how many people are watching
+(`status` still carries `viewers`). The cube takes the space the panel had.
+
+The countdown is `lib.js` `untilText`: rounded once, to the minute, minutes carried into hours
+("in about 1 h", never "in about 23 h 60 min"); under a minute "in under a minute"; due or past
+due "any moment now".
+
+### Tests
+
+`tests/observatory_js/lib.test.mjs` unit-tests `lib.js` with node (`node --test
+tests/observatory_js/`; also run by `cargo test --features observatory`, `assets::tests`, when
+node 18+ is installed): the countdown and "ago" wording, short titles, the link filter, the
+spanning tree (against brute force), the growth order, the pull, the event parser and buffer.
+The notice, the refusal and the early stream were checked in Chromium with the routes
+intercepted (Playwright), and against a sandbox `sage observe --llm on`.
 
 ## HTTP
 
@@ -528,7 +616,7 @@ other methods 405.
 | route | |
 |---|---|
 | `GET /live`, `GET /live/` | the page (compiled in; `Cache-Control: no-cache, no-transform`, so no proxy rewrites it: Cloudflare would inject its Web Analytics beacon, which the CSP refuses anyway); it preloads its modules (`modulepreload`) and the snapshot, so they load in parallel |
-| `GET /live/assets/{app.js, view.js, style.css, favicon.svg, three.module.min.js, three.core.min.js, OrbitControls.js, LICENSE-three.txt}` | compiled in; `max-age=300` |
+| `GET /live/assets/{app.js, view.js, lib.js, style.css, favicon.svg, three.module.min.js, three.core.min.js, OrbitControls.js, LICENSE-three.txt}` | compiled in; `max-age=300` |
 | `GET /live/api/snapshot` | every point, binary (below); `Cache-Control: public, max-age=30`, ETag; `?g=<generation>` busts caches |
 | `GET /live/api/events` | Server-Sent Events (below) |
 | `POST /live/api/search` | `{"q": "..."}` → answer + hits (+ an answer ticket with `--llm on`) |
@@ -558,7 +646,7 @@ learned (novelty ≥ 0.35), 4 = first passage of its section.
 |---|---|
 | `learn` | `{phase: start\|batch\|done\|failed, source: {index, title, color, origin, mirror?}, ids, positions: [x0,y0,z0,…], done, total, memories, at, replay?}`; `source.mirror` is the host of the mirror that served a downloaded book (absent for seed and feed-directory books); `memories` counts the book's passages so far (`failed`: without them). A viewer who connects mid-book first gets the book's `start` and one `batch` with every passage embedded so far, both with `replay: true` (the page adds the book to the legend and shows its points in place; snapshots hold stored books only, so the page keeps the book's points across snapshot reloads until it is stored) |
 | `recall` | `{hits: [chunk ids], confidence: none\|low\|medium\|high, at}`: never the question |
-| `status` | `{schema, memories, sources, generation, layout, learning: {title, origin, done, total, started_at, mirror?}?, last_learned: {title, origin, chunks, at, mirror?}?, next_feed_at?, feed_remaining, viewers, uptime_s, version, at}`, on connect and every 15 s |
+| `status` | `{schema, memories, sources, generation, layout, learning: {title, origin, done, total, started_at, mirror?}?, last_learned: {title, origin, chunks, at, mirror?}?, next_feed_at?, feed_remaining, viewers, uptime_s, version, at}`, on connect and every 15 s (the page doesn't show `viewers`) |
 | `layout` | `{generation, reason: refit\|resync, at}`: re-fetch the snapshot (`refit`: every point moved, the page glides them; `resync`: this viewer fell behind) |
 | `dream` | `{kind, links: [{a, b, strength}], at}`: reserved for Memory Cube consolidation; not emitted yet |
 
