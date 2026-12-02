@@ -8,6 +8,7 @@ pub struct Asset {
 }
 
 const JS: &str = "text/javascript; charset=utf-8";
+const JSON: &str = "application/json; charset=utf-8";
 
 /// Served under `<base>/assets/<name>`.
 pub static ASSETS: &[Asset] = &[
@@ -16,6 +17,10 @@ pub static ASSETS: &[Asset] = &[
     Asset { name: "lib.js", content_type: JS, bytes: include_bytes!("../../static/observatory/lib.js") },
     Asset { name: "style.css", content_type: "text/css; charset=utf-8", bytes: include_bytes!("../../static/observatory/style.css") },
     Asset { name: "favicon.svg", content_type: "image/svg+xml", bytes: include_bytes!("../../static/observatory/favicon.svg") },
+    // What SAGE says in the chat that isn't quoted from a book, and the questions it suggests
+    // (edit these to change the wording).
+    Asset { name: "about.json", content_type: JSON, bytes: include_bytes!("../../static/observatory/about.json") },
+    Asset { name: "questions.json", content_type: JSON, bytes: include_bytes!("../../static/observatory/questions.json") },
     Asset { name: "three.module.min.js", content_type: JS, bytes: include_bytes!("../../static/observatory/vendor/three.module.min.js") },
     Asset { name: "three.core.min.js", content_type: JS, bytes: include_bytes!("../../static/observatory/vendor/three.core.min.js") },
     Asset { name: "OrbitControls.js", content_type: JS, bytes: include_bytes!("../../static/observatory/vendor/OrbitControls.js") },
@@ -100,16 +105,19 @@ mod tests {
         for gone in ["<span>watching</span>", "stat-viewers", "panel-toggle"] {
             assert!(!html.contains(gone), "the page still has {gone}");
         }
-        // A notice can take the answer's place; its links are built by app.js (tel:, sms:, https: only).
-        assert!(html.contains("id=\"notice\"") && html.contains("id=\"notice-links\""));
+        // The chat; a notice can take an answer's place, as one of SAGE's messages, its links built
+        // by app.js (tel:, sms:, https: only).
+        assert!(html.contains("id=\"thread\"") && html.contains("aria-live=\"polite\""));
         let app = String::from_utf8_lossy(ASSETS.iter().find(|a| a.name == "app.js").unwrap().bytes);
+        assert!(app.contains("noticeNodes(j.notice)"), "a notice is shown as SAGE's reply");
         assert!(app.contains("safeHref(l.href)"), "notice links go through safeHref");
         assert!(!app.contains("innerHTML"), "server text goes in as text");
     }
 
     /// The page's pure helpers (`static/observatory/lib.js`: the next-book countdown, the
-    /// notice's link filter, the constellation's tree and pull, the answer stream's buffer) pass
-    /// their unit tests (`tests/observatory_js/`), run with node when it is installed (18 or
+    /// notice's link filter, the constellation's tree and pull, the answer stream's buffer, the
+    /// chat's small-talk matcher, replies and suggestions, checked against `about.json` and
+    /// `questions.json` too) pass their unit tests (`tests/observatory_js/`), run with node when it is installed (18 or
     /// later; skipped otherwise).
     #[test]
     fn page_helpers_pass_their_node_tests() {
@@ -127,7 +135,9 @@ mod tests {
         let tests = root.join("tests/observatory_js");
         std::fs::create_dir_all(dir.path().join("static/observatory")).unwrap();
         std::fs::create_dir_all(dir.path().join("tests/observatory_js")).unwrap();
-        std::fs::copy(root.join("static/observatory/lib.js"), dir.path().join("static/observatory/lib.js")).unwrap();
+        for name in ["lib.js", "about.json", "questions.json"] {
+            std::fs::copy(root.join("static/observatory").join(name), dir.path().join("static/observatory").join(name)).unwrap();
+        }
         let mut n = 0;
         for e in std::fs::read_dir(&tests).unwrap() {
             let p = e.unwrap().path();
@@ -142,6 +152,15 @@ mod tests {
         let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         assert!(out.status.success(), "node --test failed:\n{text}");
         assert!(text.contains("# fail 0") || text.contains("fail 0"), "{text}");
+    }
+
+    #[test]
+    fn the_chat_texts_and_questions_are_json() {
+        for name in ["about.json", "questions.json"] {
+            let a = ASSETS.iter().find(|a| a.name == name).unwrap();
+            let v: serde_json::Value = serde_json::from_slice(a.bytes).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(v.is_object(), "{name}");
+        }
     }
 
     #[test]

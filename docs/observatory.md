@@ -3,8 +3,8 @@
 `sage observe` serves a public, live 3D view of a SAGE brain learning: every point is one
 memory (a passage of a book), coloured by book, placed on a learned 3D map where similar
 passages sit together, and you can watch new memories arrive, see recalls light up, and ask
-the brain a question. With `--llm on`, a small local LLM writes a short answer from the
-passages it recalled, checked against them before it is shown, and the page animates every
+the brain a question in a chat beside the cube ([below](#the-chat)). With `--llm on`, a small
+local LLM writes a short answer from the passages it recalled, checked against them before it is shown, and the page animates every
 stage of the recall ([below](#written-answers---llm-on)). It runs at `https://whatssage.ai/live`.
 
 It is built with the cargo feature `observatory` (off by default):
@@ -384,8 +384,8 @@ reach the LLM: the server writes the answer and streams it to the asker.
 These are checks of grounding, not proof of truth: a sentence that gets who did what wrong,
 with the passage's own names and words, can pass ("Leopold Bloom buys a pound and a half of
 Denny's sausages", which the girl next to him buys, did in the evaluation): the page labels
-written answers "Written by a small local AI from the passages below — it can be wrong" and
-always shows the passages. The red-team and faithfulness evaluation
+written answers "Written by a small local AI from what SAGE recalled — it can be wrong" and
+always names their sources (each source's passage is a hover or a tap away). The red-team and faithfulness evaluation
 ([`eval/observatory/redteam/`](../eval/observatory/redteam/README.md)) measures how often.
 
 ### The answer stream
@@ -522,7 +522,7 @@ countdown). A question, staged:
    at the centroid. With `--llm off` there is no choosing: once the hits have lit up, the ones
    that answered (all but relevance `none`) stay lit and are drawn together the same way, as
    the quote appears.
-4. **Curating**: once the answer has passed its checks it types into the answer card (nothing of
+4. **Curating**: once the answer has passed its checks it types into SAGE's reply (nothing of
    an unchecked draft is ever shown); each citation `[n]` becomes a chip, and its memory gets a
    small numbered badge **beside it**, with a short tick to it, never on top of the lines: an
    SVG over the canvas, laid out every frame (`lib.js` `placeBadges`) out from the
@@ -530,17 +530,19 @@ countdown). A question, staged:
    badges and the edge of the free frame; a badge stays on its side while that stays clear and
    turns smoothly to another when a line comes across it (the camera drifting, the memories
    drawn together). The lines between cited memories brighten, the lines of memories it didn't
-   cite fade. Hovering, focusing or tapping a chip, or a passage in the
-   list, pulses its memory and glides the camera gently towards it; on a desktop a thin dashed
-   line joins the chip to the memory.
+   cite fade. Hovering, focusing or tapping a citation or a source chip under the reply pulses
+   its memory, glides the camera gently towards it and shows the passage in a small popover;
+   on a desktop a thin dashed line joins the chip to the memory. Badges are numbered as the
+   reply's source chips.
 5. **Checking**: a sweep circles each cited memory in turn while its sentence is checked,
-   turning green when it passed, amber when not; then it settles: "Answer ready", with the
-   label "Written by a small local AI from the passages below — it can be wrong", or "I quoted
-   the passage instead" with the note, the badges then marking the quote's source.
+   turning green when it passed, amber when not; then it settles: the written answer, with the
+   quiet footnote "Written by a small local AI from what SAGE recalled — it can be wrong", or
+   the quote instead (phrased as below) with the note as its footnote, the badges then marking
+   the quote's source.
 6. **Letting go**: points never move for good. The memories hold together for 3 s after the
    answer settles (6 s after the quote with `--llm off`), then return to their true places over
    1.5 s while the lines fade to half their strength; they stay, faint, while the answer is
-   shown. 0.8 s later the camera glides back to the visitor's own. Clear, a new question or a
+   shown. 0.8 s later the camera glides back to the visitor's own. New chat, a new question or a
    refusal lets go at once (0.6 s) and the camera glides back at once. While memories are drawn
    away from their places, everything that points at them follows where they are drawn: the
    hover tooltip, citation badges, the check sweeps, the camera glide and the connector line.
@@ -555,7 +557,8 @@ So when the visitor's own recall arrives (confidence low or better), the camera 
 1.2 s, eased in and out (a dolly, even in proportion, with a gentle turn; up to about 2 s for
 a very deep zoom), until the hits' bounding sphere (`lib.js` `boundingSphere`: the middle of
 their bounding box) fills 40% of the shorter side of the free frame (the part of the screen the
-answer card and the question box leave), centred there (`lib.js` `frameDistance`; the frame's
+chat leaves: right of the chat column on a desktop, between the caption and the chat sheet on
+a phone), centred there (`lib.js` `frameDistance`; the frame's
 centre is the camera's axis). It never comes nearer than 0.06 cube widths to the sphere's
 centre; hits spread so wide that they already fill that much of the view from the visitor's
 own distance (within 8%) leave the camera where it is. Of 21 gentle turns (0, ±0.1, ±0.2 or
@@ -570,8 +573,8 @@ holds, the camera drifts round the hits at 0.03 rad/s (eased in), so their depth
 The memories are drawn together, and citation badges pop in, once the camera has arrived (a
 badge laid out while the view turns would swing round its memory). When they are let go (above),
 the camera glides back to exactly the camera the visitor had (position and target, as they
-were when the framing began; if the free frame changed meanwhile, e.g. Clear took the answer
-card away or the window was resized, the same view at the distance that fits the new frame);
+were when the framing began; if the free frame changed meanwhile, e.g. the chat sheet grew or the
+window was resized, the same view at the distance that fits the new frame);
 auto-rotation resumes 8 s later. A snapshot reload that lets the constellation go (above) also
 sends the camera back. If the visitor drags, zooms or
 orbits at any point (or did since asking), the auto-camera stops where it is and leaves the
@@ -600,7 +603,7 @@ Every stage lasts at least long enough to be seen (the server can be faster, e.g
 cache). With `prefers-reduced-motion`: no probe flight, ripple, sweep, camera glide or framing,
 pull or flicker; the memories simply light up, the lines appear at once at their final strength
 (none when nothing came together), badges appear in place. On a phone: the same framing in the
-free frame between the caption and the answer card, the same lines, a little stronger, smaller
+free frame between the caption and the chat sheet, the same lines, a little stronger, smaller
 badges and no connector line. The page labels written answers and
 says in "About this view" how they are made, and that the lines picture what SAGE is using,
 not how memories are stored; with `--llm off` it says, as before, that answers are quoted and
@@ -612,7 +615,7 @@ uniforms a frame. The recall's effects (the ripple's shader, the sprites, the li
 drawn once, invisibly, in the first frames after load, and their programs kept: a GPU driver
 may finish a shader only when it is first really drawn, which cost 0.1–0.2 s in the middle of
 the first recall. The drawing buffer is resized only when the window's size changes (setting it
-reallocates the buffer even to the same size, which the answer card's comings and goings did).
+reallocates the buffer even to the same size, which the old answer card's comings and goings did).
 
 ### The constellation on the screen
 
@@ -630,6 +633,9 @@ together move on the screen.
 | What is love? (low) | 5, across the cube | 156 / 9.2 (16.7) | not moved; 156 / 5.1 (9.1), capped in proportion |
 | whats the plan with sage? (none) | 5 | 400 / 4.1 (5.0) apart | not moved; 400 / 3.3 (4.3) apart |
 
+(Measured before the chat layout, with the answer card and the question box; the chat answers
+"whats the plan with sage?" itself now, with no search.)
+
 On a Pixel 7 (the free frame 412×310 between the caption and the answer card): "What does
 Captain Ahab want?" 12 / 0.7 before, now 99 / 11.3 (camera at 0.63); "Who is Queequeg?" 0.9 /
 0.1, now 83 / 9.6; "Who is Sherlock Holmes?" 51 / 6.6, now 105 / 9.1. Every point is back at its exact place after the hold
@@ -638,6 +644,81 @@ target within 5·10⁻¹⁶, with auto-rotation on or off, after a second questi
 a passage). A drag while it glides in leaves the camera where the visitor put it; another
 viewer's recall and reduced motion never move it. No badge ever crossed a line (the layout's
 own count, every frame).
+
+### The chat
+
+The page is a chat with SAGE beside the cube, like any other AI chat: on a desktop a column on
+the left (the thread scrolls, the composer stays at its foot; the cube takes the rest of the
+window, the live events move to the bottom right); on a phone a sheet over the lower part of
+the screen, the composer pinned at its foot, the thread up to 38% of the height above it and
+the cube visible above the sheet. The visitor's messages are right-aligned bubbles; SAGE's
+replies are left-aligned under a small "SAGE" label. The history lives only in the tab (lost on
+reload; nothing is stored); "New chat" clears it, lets any recall go and sends the camera back.
+The thread is a `role="log"` live region (`aria-live="polite"`): a reply is read out when it
+is complete (a written answer's draft is hidden from screen readers while it types). The
+composer is a textarea: Enter sends, Shift+Enter is a new line; while a reply is on its way
+the send button waits. On a phone the keyboard goes down when a message is sent, so the cube
+shows. Fine print under it: "SAGE quotes the books it has read. Your question isn't shown to
+other viewers or stored." (with `--llm on`: "SAGE answers from the books it has read, in words
+a small local AI writes and checks against them. …").
+
+**Empty chat**: a short greeting from SAGE and four questions to start with (three on a
+phone), as buttons.
+
+**Small talk and questions about SAGE** are answered by the page itself, with no search: no
+recall, no animation, nothing sent to the server (a recall still showing in the cube carries
+on). `lib.js` `smallTalkIntent` is conservative: the whole message (lower-cased, punctuation
+dropped) must be a greeting ("hi", "hello", "hey there", "how are you"), thanks, who or what
+SAGE is ("who are you?", "what is SAGE?", "are you an AI?"), what it can do ("what can you
+do?", "help"), how this works ("how does this work?", "what am I looking at?"), where SAGE is
+going ("where is sage going?", "whats the plan with sage?", "what's next for SAGE?") or what it
+is reading ("what are you reading?", "which books have you read?"), give or take the name
+("thanks, SAGE") or a greeting in front ("hi! who are you?"). Anything else goes to search:
+"hi, who is Queequeg?", "what is love?", "help me find the white whale". Every text SAGE says
+that isn't quoted from a book is in **`static/observatory/about.json`**, for the owner to edit:
+the greeting, each intent's reply (one text, variants picked at random, or one per answer mode),
+the reply phrasings below, the written answers' footnote. It is compiled into the binary with
+the page (`/assets/about.json`); the replies are factual, from this document and the page's
+About text, and "where is SAGE going" says only what the page shows (it keeps reading a book
+every couple of hours; its makers are teaching it to write answers in its own words).
+
+**Replies when it quotes** (`--llm off`, or a written answer that fell back to the quote;
+`lib.js` `phraseReply`), from the search response:
+
+- medium or high confidence: a lead-in and the quoted sentence as a styled quote with its
+  citation, e.g. "From *Moby-Dick*, the closest passage I remember: “Queequeg was a native of
+  Rokovoko …” [1]";
+- low confidence: hedged, "I'm not sure this answers it, but the closest thing I've read is in
+  *Moby-Dick*: …";
+- passages came close but no sentence answers it (relevance low or better, the server's quote
+  abstained): "I remember passages in *Moby-Dick* that come close, but none of them answers it
+  directly", with up to three of them as sources;
+- nothing relevant (confidence `none`, or every hit `none`): a friendly abstain, "I haven't
+  read anything about that yet. So far I've read 21 books, including *Dracula*, *Emma* and
+  *Ulysses*.", and three questions to try instead, as buttons.
+
+**Sources** are small chips under a reply, numbered as the `[n]` in its text and the badges in
+the cube: "1 Moby-Dick · CHAPTER 16. The Ship" (`lib.js` `sourceLabel`, ellipsized), the number
+ringed in the book's colour. There is no list of passages: hovering, focusing or tapping a chip
+(or an inline `[n]`) pulses its memory in the cube, glides the camera towards it (the dashed
+line joins them on a desktop) and opens a small popover with the book's title, the passage's
+heading and its snippet (up to six lines, scrollable): the only place passage text appears.
+A passage of relevance `none` never gets a chip.
+
+**Suggested questions** come from **`static/observatory/questions.json`**, a short curated list
+per book keyed by Project Gutenberg id (55 of the first 59 books on the reading list, 104
+questions), and only for books the brain has finished reading (matched by the snapshot's `origin`, else by title);
+`lib.js` `pickSuggestions` takes them from different books, in a random order, and not the
+ones asked or suggested lately in the tab.
+
+**Timing**: a typing indicator shows from sending until the reply. A question's reply appears
+as soon as the probe reaches the hits (about 1 s after asking), and the cube carries on beside
+it (the candidates light up, the camera frames them, the badges pop in, the memories are drawn
+together and let go). With `--llm on` the reply's bubble shows the stages ("Choosing which
+passages to read…", "Writing an answer from them…", "Checking each sentence against its
+passage…") under the typing dots, then the written answer types into it with its `[n]`
+citations, its sources as chips and the footnote; a fallback, a refusal or a notice is a reply
+like any other.
 
 ### Notices, refusals and the answer stream (the page's side)
 
@@ -648,21 +729,21 @@ renamed; the answer stream's event names stay `stage`, `token`, `check`, `done`,
 
 - **A notice instead of hits.** `POST /api/search` may answer `{"notice": {"kind": "crisis",
   "text": "...", "links": [{"label": "...", "href": "tel:988"}]}, "hits": [], ...}` with no
-  ticket. The page then shows the notice as the answer card ("From SAGE", calm styling, as tall
-  as it needs), runs no recall animation (the probe that left when the visitor asked fades
+  ticket. The page then shows the notice as SAGE's reply in the chat (calm styling, its links
+  as buttons), runs no recall animation (the probe that left when the visitor asked fades
   where it is) and shows no passages. Links are rendered only for `tel:`, `sms:` and `https:`
   hrefs (`lib.js` `safeHref`: an https link needs a host and no credentials), with
   `rel="noopener noreferrer"` (https opens in a new tab); anything else shows its label as plain
   text. Text goes in with `textContent`.
-- **Declined.** When the answer stream ends with `declined`, the page hides that question's
-  passages, lets the constellation go and shows only the refusal. With a written answer coming,
-  the passages wait for the probe to reach the hits (stage 1; with reduced motion, 0.3 s): a
-  refusal that has arrived by then (the server declines at once) is shown alone, and the
-  passages and lines are never shown.
+- **Declined.** When the answer stream ends with `declined`, the page shows the refusal as
+  SAGE's reply with no sources, and lets the constellation go. With a written answer coming,
+  the lines wait for the probe to reach the hits (stage 1; with reduced motion, 0.3 s): a
+  refusal that has arrived by then (the server declines at once) is shown alone, and the lines
+  are never shown.
 - **The answer stream opens early.** `GET /api/answer/<ticket>` is opened as soon as the search
   response arrives (the server starts writing then; a ticket is single use and expires after
   60 s), its events are buffered (`lib.js` `EventQueue`, `pumpEvents`) and played in step with
-  the animation; Clear or a new question aborts it. Measured against the sandbox server: the
+  the animation; New chat or a new question aborts it. Measured against the sandbox server: the
   stream opened 0–1 ms after the search response, and a written answer was ready 4.5–7.2 s
   after asking (the animation's own pace), with the LLM's 1–2 s inside it.
 
@@ -681,9 +762,10 @@ into the details and back to the pill, and nothing is remembered between visits 
 in the legend is let go when they close). The page doesn't show how many people are watching
 (`status` still carries `viewers`). The cube takes the space the panel had.
 
-On a phone, while an answer is shown, the pill steps aside (as the old panel did) so the cube
-keeps its height between the caption and the answer card; without WebGL it stays (there is no
-cube), and the WebGL note moves up under it, clear of the answer card. Picking a book in the
+On a phone, once the visitor has asked the books something (until New chat), the pill steps
+aside (as the old panel did) so the cube keeps its height between the caption and the chat
+sheet; without WebGL it stays (there is no cube), and the WebGL note sits under it, clear of
+the chat. Picking a book in the
 phone's details sheet closes the sheet to a small chip beside the pill, "Showing <book> ×",
 so its memories can be seen in the cube; the pick holds until × (every book again) or another
 pick (tap the chip to reopen the details); memories a recall lights up are never dimmed by it.
@@ -697,13 +779,17 @@ due "any moment now".
 
 ### Tests
 
-`tests/observatory_js/lib.test.mjs` unit-tests `lib.js` with node (`node --test
+`tests/observatory_js/lib.test.mjs` and `chat.test.mjs` unit-test `lib.js` with node (`node --test
 tests/observatory_js/`; also run by `cargo test --features observatory`, `assets::tests`, when
 node 18+ is installed): the countdown and "ago" wording, short titles, the link filter, the
 spanning tree (against brute force), the growth order, the pull and its proportional cap, the
 framing (the sphere, the distance against the projection formula, the eased glide's ends and
 its short way round), the badge layout (clear of lines and of each other, out from the centre,
-staying put), the event parser and buffer.
+staying put), the event parser and buffer; the chat's small-talk matcher (what the page
+answers, and what it must leave to search), the reply phrasings, the chips' labels, the
+suggestion picker, and `about.json` and `questions.json` themselves (every text the page uses,
+only known placeholders, no dates or promises in "where is SAGE going", every suggested
+question goes to search).
 The notice, the refusal and the early stream were checked in Chromium with the routes
 intercepted (Playwright), and against a sandbox `sage observe --llm on`.
 
@@ -715,7 +801,7 @@ other methods 405.
 | route | |
 |---|---|
 | `GET /live`, `GET /live/` | the page (compiled in; `Cache-Control: no-cache, no-transform`, so no proxy rewrites it: Cloudflare would inject its Web Analytics beacon, which the CSP refuses anyway); it preloads its modules (`modulepreload`) and the snapshot, so they load in parallel |
-| `GET /live/assets/{app.js, view.js, lib.js, style.css, favicon.svg, three.module.min.js, three.core.min.js, OrbitControls.js, LICENSE-three.txt}` | compiled in; `max-age=300` |
+| `GET /live/assets/{app.js, view.js, lib.js, style.css, about.json, questions.json, favicon.svg, three.module.min.js, three.core.min.js, OrbitControls.js, LICENSE-three.txt}` | compiled in; `max-age=300` |
 | `GET /live/api/snapshot` | every point, binary (below); `Cache-Control: public, max-age=30`, ETag; `?g=<generation>` busts caches |
 | `GET /live/api/events` | Server-Sent Events (below) |
 | `POST /live/api/search` | `{"q": "..."}` → answer + hits (+ an answer ticket with `--llm on`) |

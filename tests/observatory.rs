@@ -370,6 +370,8 @@ fn observatory_end_to_end() {
         ("view.js", "text/javascript; charset=utf-8"),
         ("lib.js", "text/javascript; charset=utf-8"),
         ("style.css", "text/css; charset=utf-8"),
+        ("about.json", "application/json; charset=utf-8"),
+        ("questions.json", "application/json; charset=utf-8"),
         ("favicon.svg", "image/svg+xml"),
         ("three.module.min.js", "text/javascript; charset=utf-8"),
         ("three.core.min.js", "text/javascript; charset=utf-8"),

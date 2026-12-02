@@ -114,11 +114,11 @@ pub const NUM_CTX: u32 = 4096;
 
 /// Longest wait for `GET /api/ps` and other quick calls.
 const QUICK: Duration = Duration::from_secs(4);
-/// Longest wait for a model to load (a cold start from disk took 46 s on gmork).
+/// Longest wait for a model to load (a cold start from disk took 46 s on the Ollama host).
 const LOAD: Duration = Duration::from_secs(180);
 
 impl OllamaWriter {
-    /// `url` like `http://192.168.0.94:11434`; `keep_alive` like `10m` (how long Ollama keeps
+    /// `url` like `http://localhost:11434`; `keep_alive` like `10m` (how long Ollama keeps
     /// the model loaded after the last answer).
     pub fn new(url: &str, model: &str, keep_alive: &str) -> Result<Self, String> {
         let client = reqwest::Client::builder()

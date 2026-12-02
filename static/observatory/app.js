@@ -3,7 +3,24 @@
 // Everything shown from the server goes in with textContent (never as HTML).
 
 import { View, webglAvailable } from './view.js';
-import { agoText, EventQueue, pumpEvents, recallKind, safeHref, shortTitle, untilText } from './lib.js';
+import {
+  agoText,
+  booksText,
+  catalogIdsIn,
+  EventQueue,
+  phraseReply,
+  pickSuggestions,
+  pickText,
+  pumpEvents,
+  recallKind,
+  richText,
+  safeHref,
+  shortTitle,
+  smallTalkIntent,
+  sourceLabel,
+  titleList,
+  untilText,
+} from './lib.js';
 
 const base = document.querySelector('meta[name="sage-base"]')?.content ?? '';
 const api = (p) => `${base}/api/${p}`;
@@ -142,6 +159,7 @@ async function loadSnapshot({ animate = false } = {}) {
       renderStats();
       renderBooks();
       showReading();
+      refreshWelcome();
       if (snap.header.stats.dim > 1) for (const el of document.querySelectorAll('.dim')) el.textContent = String(snap.header.stats.dim);
       document.body.classList.toggle('empty', snap.header.points === 0);
     } catch (e) {
@@ -458,16 +476,20 @@ function connect() {
   on('dream', onDream);
 }
 
-// ── Search ───────────────────────────────────────────────────────────────────────────────
+// ── The chat ─────────────────────────────────────────────────────────────────────────────
 //
-// A question, staged (the view animates each stage):
+// A thread of messages, kept only in this tab. Greetings, thanks and questions about SAGE
+// itself are answered by the page from about.json, with no search (nothing is sent). Anything
+// else is a question for the books, staged (the view animates each stage):
 //   1 recalling   the probe dives into the cube while the server searches, then turns to the
-//                 top hits and sends a ripple through that region;
+//                 top hits and sends a ripple through that region; SAGE's reply (the quote)
+//                 appears as it arrives, and the cube carries on:
 //   2 candidates  the hits light up in rank order, brighter the more relevant;
 //   3 choosing    (written answers) the passages the writer reads swell, the rest fade back;
-//   4 curating    the answer streams in; each citation [n] gets a numbered badge on its memory;
+//   4 curating    the answer streams into the reply; each citation [n] gets a numbered badge
+//                 on its memory, numbered as the reply's source chips;
 //   5 checking    a sweep passes over each cited memory while its sentence is checked;
-//   then it settles: "Answer ready", or "I quoted the passage instead".
+//   then it settles: the written answer, or the quote instead (with a quiet note).
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => performance.now();
@@ -477,36 +499,172 @@ function hitIds(h) {
   return [h.id, ...(Array.isArray(h.also) ? h.also : [])];
 }
 
-function setStatus(text, kind = 'busy') {
-  const el = $('answer-status');
-  if (!text) {
-    el.hidden = true;
-    return;
+// If about.json can't be read (it is served with the page, so rarely): plain words, and no
+// small talk (it goes to search).
+const FALLBACK_TEXTS = {
+  welcome: "Hi, I'm SAGE. Ask me about the books I've read.",
+  intents: {},
+  replies: {
+    quote: 'From {book}:',
+    unsure: 'Perhaps, from {book}:',
+    near: 'Passages in {book} come close, but none of them answers it directly.',
+    abstain: "I haven't read anything about that yet. So far I've read {books}, including {titles}.",
+    abstain_empty: "I haven't read anything about that yet.",
+    suggest: 'You could ask me:',
+    unreachable: "I can't reach my memory right now. Try again in a moment.",
+    written_footnote: 'Written by a small local AI from what SAGE recalled — it can be wrong',
+    thinking: 'SAGE is thinking…',
+  },
+};
+
+const chat = {
+  texts: null, // about.json
+  catalog: null, // questions.json: questions to suggest, per book
+  busy: false, // a reply is on its way (sending waits)
+  started: false, // the visitor has said something (New chat shows)
+  recent: [], // questions asked or suggested lately (not suggested again soon)
+  welcome: null,
+  gen: 0, // New chat starts a new one: replies to the old thread are dropped
+};
+const thread = $('thread');
+const qBox = $('q');
+
+const replies = () => ({ ...FALLBACK_TEXTS.replies, ...(chat.texts?.replies || {}) });
+
+async function loadJson(name) {
+  try {
+    const res = await fetch(`${base}/assets/${name}`);
+    if (res.ok) return await res.json();
+  } catch {
+    // (Below: the fallback.)
   }
-  el.hidden = false;
-  el.className = `answer-status ${kind}`;
-  setText('answer-status-text', text);
+  return null;
 }
 
-// ── Citations: chips in the text, the connector line to their memory ──
+Promise.all([loadJson('about.json'), loadJson('questions.json')]).then(([texts, catalog]) => {
+  chat.texts = texts && typeof texts === 'object' ? texts : FALLBACK_TEXTS;
+  chat.catalog = catalog && typeof catalog === 'object' ? catalog : { books: {} };
+  if (!chat.started) renderWelcome();
+});
+
+// ── Building messages (text only, with textContent) ──
+
+function el(tag, cls = '', text = null) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function rich(tag, cls, segments) {
+  const p = el(tag, cls);
+  for (const s of segments) p.append(s.em ? el('em', '', s.text) : document.createTextNode(s.text));
+  return p;
+}
+
+/** Scroll the thread so `node` shows: all of it if it fits, else its top. */
+function reveal(node) {
+  if (!node?.isConnected) return;
+  const top = node.getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop;
+  const max = thread.scrollHeight - thread.clientHeight;
+  const bottom = top + node.offsetHeight - thread.clientHeight;
+  thread.scrollTop = Math.max(0, Math.min(max, top - 10, Math.max(bottom + 10, thread.scrollTop)));
+}
+
+function sageMessage(cls = '') {
+  const m = el('div', `msg sage ${cls}`.trim());
+  const body = el('div', 'body');
+  m.append(el('span', 'who', 'SAGE'), body);
+  return { m, body };
+}
+
+function userMessage(text) {
+  const m = el('div', 'msg me');
+  m.append(el('span', 'sr', 'You: '), el('p', 'text', text));
+  thread.append(m);
+  reveal(m);
+}
+
+/** The books it has finished (not the one it is reading). */
+function finishedBooks() {
+  return state.sources.filter((s) => s && !(state.reading && s.origin === state.reading.origin));
+}
+
+/** Questions to suggest (none asked or suggested lately). */
+function suggestions(n) {
+  if (!chat.catalog) return [];
+  const have = catalogIdsIn(finishedBooks(), chat.catalog);
+  return pickSuggestions(chat.catalog, have, { n, exclude: chat.recent });
+}
+
+function remember(questions) {
+  chat.recent.push(...questions);
+  chat.recent = chat.recent.slice(-30);
+}
+
+/** Two or three titles of books it has read: those of `picked` first. */
+function someTitles(picked = [], n = 3) {
+  const out = [...new Set(picked.map((s) => s.title).filter(Boolean))].slice(0, n);
+  const rest = finishedBooks()
+    .map((s) => shortTitle(s.title))
+    .filter((t) => t && !out.includes(t));
+  while (out.length < n && rest.length) out.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
+  return out;
+}
+
+function suggestBlock(list, label) {
+  const d = el('div', 'suggest');
+  if (label) d.append(el('p', 'suggest-h', label));
+  const ul = el('ul', 'sqs');
+  ul.setAttribute('aria-label', 'Suggested questions');
+  for (const s of list) {
+    const li = el('li');
+    const b = el('button', 'sq', s.q);
+    b.type = 'button';
+    b.addEventListener('click', () => send(s.q));
+    li.append(b);
+    ul.append(li);
+  }
+  d.append(ul);
+  remember(list.map((s) => s.q));
+  return d;
+}
+
+/** The empty chat: SAGE's greeting and a few questions to start with. */
+function renderWelcome() {
+  if (!chat.texts) return;
+  const { m, body } = sageMessage('is-welcome');
+  body.append(rich('p', 'lead', richText(pickText(chat.texts.welcome, answers))));
+  const list = suggestions(mobile ? 3 : 4);
+  if (list.length) body.append(suggestBlock(list, ''));
+  thread.replaceChildren(m);
+  chat.welcome = m;
+}
+
+/** A snapshot arrived: the welcome gets its starters if it had none (its books weren't known). */
+function refreshWelcome() {
+  if (!chat.started && chat.texts && !chat.welcome?.querySelector('.sq')) renderWelcome();
+}
+
+// ── Sources: chips, the popover with the passage, the memory in the cube ──
 
 let connector = null;
 
-function showConnector(el, id) {
+/** Desktop: a thin line from the edge of the chat, level with the source, to its memory. */
+function showConnector(target, id) {
   if (mobile || !view) return;
   const svg = $('connector');
   const line = $('connector-line');
   const dot = $('connector-dot');
-  connector = el;
+  connector = target;
   const step = () => {
-    if (connector !== el) return;
-    const p = el.isConnected ? view.screenPosition(id) : null;
+    if (connector !== target) return;
+    const p = target.isConnected ? view.screenPosition(id) : null;
     if (!p) {
       svg.toggleAttribute('hidden', true);
     } else {
-      // From the edge of the answer panel, level with the citation, to the memory.
-      const r = el.getBoundingClientRect();
-      const box = $('answer').getBoundingClientRect();
+      const r = target.getBoundingClientRect();
+      const box = $('chat').getBoundingClientRect();
       const x1 = p.x < box.left ? box.left - 2 : p.x > box.right ? box.right + 2 : r.right + 2;
       line.setAttribute('x1', String(x1));
       line.setAttribute('y1', String(r.top + r.height / 2));
@@ -527,26 +685,106 @@ function hideConnector() {
   $('connector').toggleAttribute('hidden', true);
 }
 
-/** Hover, focus or tap on `el`: memory `ids[0]` pulses, the camera glides towards it, and a
- *  line joins them (desktop). */
-function bindMemory(el, ids) {
-  const on = () => {
-    if (!ids?.length) return;
-    view?.focusMemory(ids[0]);
-    showConnector(el, ids[0]);
-    el.classList.add('on');
-  };
-  const off = () => {
-    view?.unfocus();
-    hideConnector();
-    el.classList.remove('on');
-  };
-  if (!mobile) {
-    el.addEventListener('mouseenter', on);
-    el.addEventListener('mouseleave', off);
+const pop = $('popover');
+let active = null;
+let hideTimer = 0;
+
+/** Hover, focus or tap on a source: its memory pulses, the camera glides towards it, a line
+ *  joins them (desktop), and the popover shows the book and the passage. */
+function showSource(target, c) {
+  clearTimeout(hideTimer);
+  if (active?.target === target) return;
+  if (active) endSource();
+  active = { target, c };
+  const ids = hitIds(c.hit);
+  view?.focusMemory(c.id ?? ids[0]);
+  showConnector(target, c.id ?? ids[0]);
+  target.classList.add('on');
+  const h = c.hit;
+  setText('pop-book', h.title || sourceLabel(h));
+  setText('pop-head', String(h.heading || '').split(' › ').filter(Boolean).pop() || '');
+  setText('pop-text', h.snippet || '');
+  $('pop-head').hidden = !$('pop-head').textContent;
+  pop.hidden = false;
+  $('pop-text').scrollTop = 0;
+  const r = target.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  const ht = pop.offsetHeight;
+  const x = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  const y = r.top - ht - 8 >= 8 ? r.top - ht - 8 : Math.min(r.bottom + 8, window.innerHeight - ht - 8);
+  pop.style.setProperty('--x', `${Math.round(x)}px`);
+  pop.style.setProperty('--y', `${Math.round(y)}px`);
+}
+
+function endSource() {
+  clearTimeout(hideTimer);
+  if (!active) return;
+  active.target.classList.remove('on');
+  active = null;
+  view?.unfocus();
+  hideConnector();
+  pop.hidden = true;
+}
+
+function endSoon() {
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(endSource, 200);
+}
+
+function bindSource(target, c) {
+  if (mobile) {
+    // A tap shows it, another tap (or a tap elsewhere) hides it.
+    target.addEventListener('click', () => (active?.target === target ? endSource() : showSource(target, c)));
+    return;
   }
-  el.addEventListener('focus', on);
-  el.addEventListener('blur', off);
+  target.addEventListener('mouseenter', () => showSource(target, c));
+  target.addEventListener('mouseleave', endSoon);
+  target.addEventListener('focus', () => showSource(target, c));
+  target.addEventListener('blur', endSoon);
+  target.addEventListener('click', () => {
+    showSource(target, c);
+    view?.pulse(hitIds(c.hit));
+  });
+}
+pop.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+pop.addEventListener('mouseleave', endSoon);
+
+/** The chips under a reply: "1 Moby-Dick · CHAPTER 16. The Ship". `chips`: [{n, id, hit}]. */
+function sourceChips(chips) {
+  const ul = el('ul', 'srcs');
+  ul.setAttribute('aria-label', 'Sources');
+  for (const c of chips) {
+    const li = el('li');
+    const b = el('button', 'src');
+    b.type = 'button';
+    const n = el('b', 'n', String(c.n));
+    const s = c.hit.source != null ? state.sources[c.hit.source] : null;
+    if (s?.color) n.style.setProperty('--c', s.color);
+    const label = sourceLabel(c.hit);
+    b.append(n, el('span', 't', label));
+    b.setAttribute('aria-label', `Source ${c.n}: ${label}. Show the passage`);
+    bindSource(b, c);
+    li.append(b);
+    ul.append(li);
+  }
+  return ul;
+}
+
+/** An inline citation [n]: a small numbered chip, a source when `c` is given. */
+function citeChip(n, c) {
+  const chip = el('span', 'cite', String(n));
+  if (c) {
+    chip.tabIndex = 0;
+    chip.setAttribute('role', 'button');
+    chip.setAttribute('aria-label', `Source ${n}: show its passage`);
+    bindSource(chip, c);
+    chip.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      chip.click();
+    });
+  }
+  return chip;
 }
 
 const CITE = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
@@ -558,92 +796,133 @@ function citedNumbers(text) {
   return seen;
 }
 
-/** The answer text, its [n] citations as chips that point at their memories. */
-function renderText(text, sources, { draft = false, muted = false } = {}) {
-  const p = $('answer-text');
+/** `text` into `p`, its [n] citations as chips (sources: `cites`, n → {n, id, hit}). */
+function renderCited(p, text, cites) {
   p.replaceChildren();
-  p.classList.toggle('draft', draft);
-  p.classList.toggle('abstained', muted);
   let last = 0;
   for (const m of text.matchAll(CITE)) {
     p.append(document.createTextNode(text.slice(last, m.index)));
-    for (const n of m[1].split(',').map((x) => parseInt(x, 10))) {
-      const chip = document.createElement('span');
-      chip.className = 'cite';
-      chip.textContent = String(n);
-      const ids = sources.get(n);
-      if (ids) {
-        chip.tabIndex = 0;
-        chip.setAttribute('role', 'button');
-        chip.setAttribute('aria-label', `Source ${n}: show its memory`);
-        bindMemory(chip, ids);
-      }
-      p.append(chip);
-    }
+    for (const n of m[1].split(',').map((x) => parseInt(x, 10))) p.append(citeChip(n, cites.get(n)));
     last = m.index + m[0].length;
   }
   p.append(document.createTextNode(text.slice(last)));
 }
 
-/** The passages, best first; `cited`: id → citation numbers. */
-function renderHits(j, cited = new Map()) {
-  const ol = $('hits');
-  ol.replaceChildren();
-  // The server lists a passage once; `also` are hits with the same passage (lit up too).
-  for (const h of j.hits) {
-    const ids = hitIds(h);
-    const ns = [...new Set(ids.flatMap((id) => cited.get(id) || []))].sort((a, b) => a - b);
-    const li = document.createElement('li');
-    li.tabIndex = 0;
-    const head = document.createElement('div');
-    head.className = 'h';
-    const sw = document.createElement('i');
-    sw.className = 'swatch';
-    const s = h.source != null ? state.sources[h.source] : null;
-    if (s) sw.style.setProperty('--c', s.color);
-    const label = document.createElement('span');
-    label.className = 'label';
-    label.textContent = (ns.length ? `[${ns.join(', ')}] ` : '') + h.label;
-    const rel = document.createElement('span');
-    rel.className = `rel ${h.relevance}`;
-    rel.textContent = h.relevance;
-    head.append(sw, label, rel);
-    const p = document.createElement('p');
-    p.textContent = h.snippet;
-    li.append(head, p);
-    bindMemory(li, ids);
-    li.addEventListener('click', () => view?.pulse(ids));
-    ol.append(li);
+/** A source for citation `n` of memory `id` (with `also`): its hit, never one of relevance none. */
+function citeSource(j, n, id, also = []) {
+  const hit = j.hits.find((h) => hitIds(h).includes(id)) || { id, also, title: '', heading: '', snippet: '', relevance: 'low' };
+  return hit.relevance === 'none' ? null : { n, id, hit };
+}
+
+// ── Replies ──
+
+/** SAGE's reply to one question: a bubble with a typing indicator (and the stage, for written
+ *  answers) until its content arrives. Ignored once the question isn't the current one. */
+class Reply {
+  /** `current()`: whether this reply is still wanted (not after New chat or a newer question). */
+  constructor(current) {
+    this.isCurrent = current;
+    const { m, body } = sageMessage('is-typing');
+    this.m = m;
+    this.body = body;
+    this.statusEl = el('p', 'status');
+    const dots = el('span', 'dots');
+    dots.setAttribute('aria-hidden', 'true');
+    dots.append(el('i'), el('i'), el('i'));
+    this.statusText = el('span', 'status-text');
+    this.statusText.setAttribute('aria-hidden', 'true');
+    this.statusEl.append(dots, this.statusText, el('span', 'sr', replies().thinking));
+    body.append(this.statusEl);
+    thread.append(m);
+    reveal(m);
+  }
+
+  get current() {
+    return this.isCurrent();
+  }
+
+  status(text) {
+    if (this.current) this.statusText.textContent = text || '';
+  }
+
+  /** The reply's content in place of what was there; `busy`: the typing indicator stays below. */
+  fill(nodes, kind = '', { busy = false } = {}) {
+    if (!this.current) return;
+    // (Its kinds as is-<kind>: quote, unsure, near, abstain, written, notice, declined, muted, about.)
+    const kinds = String(kind).split(' ').filter(Boolean).map((k) => `is-${k}`);
+    this.m.className = ['msg', 'sage', ...kinds, ...(busy ? ['is-busy'] : [])].join(' ');
+    this.body.replaceChildren(...nodes);
+    if (busy) this.body.append(this.statusEl);
+    reveal(this.m);
+  }
+
+  say(text, kind = '') {
+    this.fill([el('p', 'lead', text)], kind);
   }
 }
 
-/** The search response's own (quoted) answer, with `note` when it replaces a written one;
- *  `used`: the memories it came from, which stay lit with its sources (the rest faintly). */
-function showQuoted(j, note = '', used = []) {
-  const sources = new Map(j.answer.citations.map((c) => [c.n, idsOf(j, c.id)]));
-  renderText(j.answer.text, sources, { muted: j.answer.mode === 'abstained' });
-  $('answer-label').hidden = true;
-  $('answer-note').hidden = !note;
-  setText('answer-note', note);
-  const cited = new Map();
-  for (const c of j.answer.citations) for (const id of idsOf(j, c.id)) cited.set(id, [c.n]);
-  renderHits(j, cited);
+/** A quoted answer, phrased (lib.js phraseReply): `note`, a quiet footnote. → {nodes, r} */
+function quotedNodes(j, note = '') {
+  const picked = suggestions(3);
+  const r = phraseReply(j, replies(), { books: finishedBooks().length, titles: someTitles(picked) });
+  const nodes = [rich('p', 'lead', r.lead)];
+  if (r.quote) {
+    const q = el('blockquote', 'quote');
+    q.append(document.createTextNode(`${r.quote} `));
+    for (const c of r.chips) q.append(citeChip(c.n, c));
+    nodes.push(q);
+  }
+  if (r.chips.length) nodes.push(sourceChips(r.chips));
+  if (r.suggest && picked.length) nodes.push(suggestBlock(picked, replies().suggest));
+  if (note) nodes.push(el('p', 'foot', note));
+  return { nodes, r };
+}
+
+/** A notice instead of an answer (`{kind, text, links}`; "crisis": someone may be in danger):
+ *  calm, with its links (tel:, sms: and https: only). */
+function noticeNodes(n) {
+  const nodes = [el('p', 'notice-text', typeof n.text === 'string' ? n.text : '')];
+  const links = el('p', 'notice-links');
+  for (const l of (Array.isArray(n.links) ? n.links : []).slice(0, 6)) {
+    const label = typeof l?.label === 'string' ? l.label.trim().slice(0, 80) : '';
+    if (!label) continue;
+    const href = safeHref(l.href);
+    let a;
+    if (href) {
+      a = document.createElement('a');
+      a.href = href;
+      a.rel = 'noopener noreferrer';
+      if (href.startsWith('https:')) a.target = '_blank';
+    } else {
+      // Not a link the page renders: the words only.
+      a = document.createElement('span');
+    }
+    a.className = 'notice-link';
+    a.textContent = label;
+    links.append(a);
+  }
+  if (links.children.length) nodes.push(links);
+  return nodes;
+}
+
+/** The cube once a quote is shown: badges on its sources (numbered as its chips), the memories
+ *  that answered stay lit (the other hits faintly). */
+function settleQuoted(j, r, used = []) {
   view?.clearBadges();
-  for (const c of j.answer.citations) view?.badge(c.n, c.id);
-  view?.settle([...new Set([...cited.keys(), ...used])], j.hits.flatMap(hitIds));
+  for (const c of r.chips) view?.badge(c.n, c.id ?? c.hit.id);
+  view?.settle([...new Set([...r.chips.flatMap((c) => hitIds(c.hit)), ...used])], j.hits.flatMap(hitIds));
 }
 
-/** A hit's id with the ids folded into it. */
-function idsOf(j, id) {
-  const h = j.hits.find((x) => hitIds(x).includes(id));
-  return h ? hitIds(h) : [id];
+function setBusy(busy) {
+  chat.busy = busy;
+  $('ask-btn').disabled = busy;
 }
 
+/** Back to an empty cube: no recall, no stream (New chat). */
 function clearAnswer() {
   askSeq++;
   closeStream();
-  $('answer').hidden = true;
-  $('hits').replaceChildren();
+  endSource();
   hideConnector();
   view?.clearHighlight();
   view?.clearRecall();
@@ -651,61 +930,11 @@ function clearAnswer() {
   updateFrame();
 }
 
-/** The answer card as a question starts: an answer and its passages (not a notice). */
-function resetCard() {
-  $('answer').classList.remove('is-notice', 'compact');
-  delete $('answer').dataset.kind;
-  setText('answer-h', 'From the books');
-  $('notice').hidden = true;
-  $('notice-links').replaceChildren();
-  $('hits').hidden = false;
-  $('hits').replaceChildren();
-  renderText('', new Map());
-  $('answer-label').hidden = true;
-  $('answer-note').hidden = true;
-}
-
-/** A notice instead of an answer (`{kind, text, links}`; "crisis": someone may be in danger):
- *  calm, with its links (tel:, sms: and https: only), no recall, no passages. */
-function showNotice(n) {
-  view?.clearRecall();
-  setStatus('');
-  $('answer').classList.add('is-notice', 'compact');
-  setText('answer-h', 'From SAGE');
-  $('answer').dataset.kind = typeof n.kind === 'string' ? n.kind.slice(0, 20) : '';
-  renderText('', new Map());
-  $('hits').replaceChildren();
-  $('hits').hidden = true;
-  setText('notice-text', typeof n.text === 'string' ? n.text : '');
-  const links = $('notice-links');
-  links.replaceChildren();
-  for (const l of (Array.isArray(n.links) ? n.links : []).slice(0, 6)) {
-    const label = typeof l?.label === 'string' ? l.label.trim().slice(0, 80) : '';
-    if (!label) continue;
-    const href = safeHref(l.href);
-    let el;
-    if (href) {
-      el = document.createElement('a');
-      el.href = href;
-      el.rel = 'noopener noreferrer';
-      if (href.startsWith('https:')) el.target = '_blank';
-    } else {
-      // Not a link the page renders: the words only.
-      el = document.createElement('span');
-    }
-    el.className = 'notice-link';
-    el.textContent = label;
-    links.append(el);
-  }
-  links.hidden = !links.children.length;
-  $('notice').hidden = false;
-}
-
 // ── The answer stream ──
 //
 // Opened as soon as the search response arrives (the server starts writing then; a ticket
 // is single use and expires after 60 s); its events wait in a queue and are played in step
-// with the animation. Closed on Clear or a new question.
+// with the animation. Closed on New chat or a new question.
 
 let stream = null;
 
@@ -727,21 +956,70 @@ function closeStream() {
   stream = null;
 }
 
-// ── Asking ──
+// ── Sending ──
+
+function send(raw) {
+  const q = String(raw ?? '').trim().slice(0, 300);
+  if (!q || chat.busy) return;
+  endSource();
+  if (!chat.started) {
+    chat.started = true;
+    $('new-chat').hidden = false;
+  }
+  userMessage(q);
+  remember([q]);
+  qBox.value = '';
+  autosize();
+  // On a phone the keyboard goes down, so the cube shows.
+  if (mobile) qBox.blur();
+  const intent = smallTalkIntent(q);
+  if (!(intent && smallTalk(intent))) ask(q);
+}
+
+/** Small talk and questions about SAGE: answered here from about.json, with no search. */
+function smallTalk(intent) {
+  const entry = chat.texts?.intents?.[intent];
+  if (!entry) return false;
+  let text = '';
+  const vars = {};
+  if (intent === 'reading') {
+    const l = state.learning;
+    text = pickText(l ? entry.say : entry.idle || entry.say, answers);
+    if (!l && state.nextFeedAt && entry.next) text = `${text} ${pickText(entry.next, answers)}`;
+    vars.reading = l ? [{ text: shortTitle(l.title), em: true }] : '';
+    vars.books = booksText(finishedBooks().length);
+    vars.titles = titleList(someTitles());
+    vars.next = state.nextFeedAt ? until(state.nextFeedAt) : '';
+  } else {
+    text = pickText(entry.say, answers);
+  }
+  if (!text) return false;
+  // (No search: a recall still showing in the cube carries on.)
+  const gen = chat.gen;
+  const reply = new Reply(() => gen === chat.gen);
+  setBusy(true);
+  setTimeout(() => {
+    if (!reply.current) return;
+    const nodes = [rich('p', 'lead', richText(text, vars))];
+    if (entry.suggest) {
+      const list = suggestions(3);
+      if (list.length) nodes.push(suggestBlock(list, replies().suggest));
+    }
+    reply.fill(nodes, `about ${intent}`);
+    setBusy(false);
+  }, reducedMotion ? 150 : 450 + Math.random() * 300);
+  return true;
+}
 
 async function ask(q) {
   const seq = ++askSeq;
   const current = () => seq === askSeq;
   closeStream();
-  const btn = $('ask-btn');
-  btn.disabled = true;
-  btn.textContent = '…';
   hideConnector();
-  resetCard();
-  $('answer').hidden = false;
+  setBusy(true);
+  const reply = new Reply(current);
   document.body.classList.add('answering');
   updateFrame();
-  setStatus('Recalling the memories that match…');
   view?.clearHighlight();
   view?.beginRecall();
   let myKey = null;
@@ -755,9 +1033,8 @@ async function ask(q) {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setStatus('');
-      renderText(body.message || `Something went wrong (HTTP ${res.status}).`, new Map(), { muted: true });
-      view?.clearRecall();
+      reply.say(typeof body.message === 'string' && body.message ? body.message : `Something went wrong (HTTP ${res.status}).`, 'muted');
+      if (current()) view?.clearRecall();
       return;
     }
     j = body;
@@ -765,97 +1042,106 @@ async function ask(q) {
     myKey = recallKey(j.hits.flatMap(hitIds));
     state.myRecall = { key: myKey, at: Date.now() };
   } catch {
-    setStatus('');
-    renderText('The Observatory is unreachable right now.', new Map(), { muted: true });
-    view?.clearRecall();
+    reply.say(replies().unreachable, 'muted');
+    if (current()) view?.clearRecall();
     return;
   } finally {
     state.searching = false;
     flushRecalls(myKey);
-    btn.disabled = false;
-    btn.textContent = 'Ask';
+    if (!j && current()) setBusy(false);
   }
   if (!current()) return;
   if (j.notice && typeof j.notice === 'object') {
-    showNotice(j.notice);
+    // A notice instead of an answer: no recall, no sources.
+    view?.clearRecall();
+    reply.fill(noticeNodes(j.notice), 'notice');
+    reply.m.dataset.kind = typeof j.notice.kind === 'string' ? j.notice.kind.slice(0, 20) : '';
+    setBusy(false);
     return;
   }
-  // With a written answer coming, the passages wait for the probe to arrive: a refusal that
-  // has arrived by then (the server declines at once) is shown alone, with no passages or lines.
   const written = j.hits.length && j.curate?.ticket ? openStream(j.curate.ticket) : null;
-  if (!written || !view) renderHits(j);
   if (!j.hits.length) {
     view?.clearRecall();
-    setStatus('');
-    showQuoted(j);
+    reply.fill(quotedNodes(j).nodes, 'abstain');
+    setBusy(false);
     return;
   }
   // 1–2: the probe reaches the top hits, then they light up in rank order, joined by lines.
   const kind = recallKind(j.confidence, j.hits.map((h) => h.relevance));
-  setStatus(`Recalled ${j.hits.length} ${j.hits.length === 1 ? 'passage' : 'passages'}; lighting them up by relevance…`);
+  let quoted = null;
+  const showQuote = () => {
+    quoted = quotedNodes(j);
+    reply.fill(quoted.nodes, quoted.r.kind);
+    setBusy(false);
+  };
+  if (written) reply.status(`Recalled ${j.hits.length} ${j.hits.length === 1 ? 'passage' : 'passages'}…`);
   if (view) {
     await view.recallArrive(j.hits.slice(0, 3).map((h) => h.id));
     // (Reduced motion: no probe flight to wait for; the stream gets a moment.)
     if (written && reducedMotion) await sleep(300);
     if (!current()) return;
     if (written?.queue.has('declined')) {
-      await streamAnswer(j, seq, written.queue, kind);
+      await streamAnswer(j, seq, written.queue, kind, reply);
       return;
     }
-    if (written) renderHits(j);
+    // The reply as the probe arrives; the cube carries on beside it.
+    if (!written) showQuote();
     // The camera glides in to frame the hits (not when nothing came together).
     view.frameRecall(j.hits.flatMap(hitIds), { kind });
     const secs = view.candidates(j.hits.map((h) => ({ ids: hitIds(h), relevance: h.relevance })), { kind });
     await sleep(secs * 1000 + 250);
     if (!current()) return;
+  } else if (!written) {
+    showQuote();
   }
   if (written) {
-    await streamAnswer(j, seq, written.queue, kind);
+    await streamAnswer(j, seq, written.queue, kind, reply);
   } else {
     // The memories that answered (all but the unrelated ones) stay lit and are drawn together
     // for a few seconds, then let go.
     const used = kind === 'none' ? [] : j.hits.filter((h) => h.relevance !== 'none').flatMap(hitIds);
-    setStatus('');
-    showQuoted(j, '', used);
+    settleQuoted(j, quoted.r, used);
     view?.gather(used, { kind });
     view?.release(6);
   }
 }
 
-/** Stages 3–5: the written answer, played from the stream's queue. */
-async function streamAnswer(j, seq, queue, kind) {
+/** Stages 3–5: the written answer, played from the stream's queue into `reply`. */
+async function streamAnswer(j, seq, queue, kind, reply) {
   const current = () => seq === askSeq;
   const allIds = j.hits.flatMap(hitIds);
   let sources = new Map();
+  let cites = new Map();
   let shown = '';
   let draft = '';
+  let draftEl = null;
   let stageAt = now();
   let sweepsEnd = now();
   let sweepSlot = 0;
   let finished = false;
   let used = [];
-  setStatus('Choosing which passages to read…');
+  reply.status('Choosing which passages to read…');
 
   const quoteInstead = (note, reason = '') => {
     finished = true;
     view?.clearBadges();
     view?.resetCited();
     view?.release(3);
-    if (j.answer.mode === 'abstained') {
+    let foot = note;
+    if (j.answer?.mode === 'abstained') {
       // No sentence of the passages answers it either: say why there's no written answer (a
       // failed check only when that's what happened: the model may be resting, busy, or over
-      // its hourly budget), and point at them.
+      // its hourly budget).
       const cut = note.indexOf(': ');
-      const why =
+      foot =
         reason === 'checks_failed'
-          ? "I couldn't write an answer that passed its checks from these passages"
-          : `I couldn't write an answer this time${cut >= 0 ? `: ${note.slice(cut + 2).replace(/\.$/, '')}` : ''}`;
-      showQuoted(j, `${why}. The passages are below.`, used);
-      setStatus('See the passages below', 'quoted');
-      return;
+          ? "I couldn't write an answer that passed its checks from these passages."
+          : `I couldn't write an answer this time${cut >= 0 ? `: ${note.slice(cut + 2).replace(/\.$/, '')}` : ''}.`;
     }
-    showQuoted(j, note, used);
-    setStatus('I quoted the passage instead', 'quoted');
+    const q = quotedNodes(j, foot);
+    reply.fill(q.nodes, q.r.kind);
+    settleQuoted(j, q.r, used);
+    setBusy(false);
   };
   const cite = () => {
     for (const n of citedNumbers(shown)) {
@@ -864,18 +1150,27 @@ async function streamAnswer(j, seq, queue, kind) {
       view?.markCited(sources.get(n));
     }
   };
-  const typeTo = async (target) => {
-    if (reducedMotion) {
-      shown = target;
+  const drawDraft = () => {
+    if (!draftEl) {
+      // The draft is for the eyes: the finished answer is what's read out.
+      draftEl = el('p', 'text draft');
+      draftEl.setAttribute('aria-hidden', 'true');
+      reply.fill([draftEl], 'written', { busy: true });
     }
+    renderCited(draftEl, shown, cites);
+    reveal(reply.m);
+  };
+  const typeTo = async (target) => {
+    if (reducedMotion) shown = target;
     while (shown.length < target.length && current()) {
       const step = Math.max(2, Math.ceil((target.length - shown.length) / 24));
       shown = target.slice(0, shown.length + step);
-      renderText(shown, sources, { draft: true });
+      drawDraft();
       cite();
       await sleep(28);
     }
-    renderText(shown, sources, { draft: true });
+    if (!current()) return;
+    drawDraft();
     cite();
   };
   const atLeast = async (ms) => {
@@ -887,19 +1182,19 @@ async function streamAnswer(j, seq, queue, kind) {
   const handle = async (name, d) => {
     if (name === 'stage' && d.stage === 'waking') {
       // The model was resting (unloaded): loading it takes seconds, up to a minute from disk.
-      setStatus('Waking up my writing model…');
+      reply.status('Waking up my writing model…');
     } else if (name === 'stage' && d.stage === 'choosing') {
       await atLeast(500);
       sources = new Map((d.sources || []).map((x) => [x.n, [x.id, ...(x.also || [])]]));
+      cites = new Map([...sources].map(([n, ids]) => [n, citeSource(j, n, ids[0], ids.slice(1))]).filter(([, c]) => c));
       used = [...sources.values()].flat();
       view?.choose(used, allIds);
       // The passages it reads are drawn together.
       view?.gather(used, { kind });
-      setStatus(`Reading the ${sources.size === 1 ? 'passage' : `${sources.size} passages`} it chose…`);
+      reply.status(`Reading the ${sources.size === 1 ? 'passage' : `${sources.size} passages`} it chose…`);
     } else if (name === 'stage' && d.stage === 'curating') {
       await atLeast(700);
-      setStatus('Writing an answer from them…');
-      renderText('', sources, { draft: true });
+      reply.status('Writing an answer from them…');
     } else if (name === 'token') {
       draft += d.t;
       await typeTo(draft);
@@ -907,7 +1202,7 @@ async function streamAnswer(j, seq, queue, kind) {
       await typeTo(draft);
       stageAt = now();
       sweepsEnd = now();
-      setStatus('Checking each sentence against its passage…');
+      reply.status('Checking each sentence against its passage…');
     } else if (name === 'check') {
       // A sweep over each memory the sentence cites, one after another.
       for (const n of d.cites || []) {
@@ -920,37 +1215,44 @@ async function streamAnswer(j, seq, queue, kind) {
     } else if (name === 'done') {
       const wait = sweepsEnd - now();
       if (wait > 0) await sleep(wait);
+      if (!current()) return false;
       finished = true;
-      const cites = new Map((d.citations || []).map((c) => [c.n, [c.id, ...(c.also || [])]]));
-      for (const [n, ids] of cites) sources.set(n, ids);
-      renderText(d.text, sources);
-      $('answer-label').hidden = false;
-      $('answer-note').hidden = true;
-      const cited = new Map();
-      for (const c of d.citations || []) for (const id of [c.id, ...(c.also || [])]) cited.set(id, [...(cited.get(id) || []), c.n]);
-      renderHits(j, cited);
-      for (const c of d.citations || []) view?.badge(c.n, c.id);
-      view?.markCited([...cited.keys()]);
-      view?.settle([...cited.keys()], allIds);
+      const text = typeof d.text === 'string' ? d.text : '';
+      const final = new Map();
+      for (const c of d.citations || []) {
+        const src = citeSource(j, c.n, c.id, c.also || []);
+        if (src) final.set(c.n, src);
+      }
+      const p = el('p', 'text');
+      renderCited(p, text, final);
+      const chips = citedNumbers(text)
+        .map((n) => final.get(n))
+        .filter(Boolean)
+        .sort((a, b) => a.n - b.n);
+      const nodes = [p];
+      if (chips.length) nodes.push(sourceChips(chips));
+      nodes.push(el('p', 'foot', replies().written_footnote));
+      reply.fill(nodes, 'written');
+      const cited = [...new Set((d.citations || []).flatMap((c) => [c.id, ...(c.also || [])]))];
+      view?.clearBadges();
+      for (const c of chips) view?.badge(c.n, c.id);
+      view?.markCited(cited);
+      view?.settle(cited, allIds);
       view?.release(3);
-      setStatus('Answer ready', 'ok');
+      setBusy(false);
       return false;
     } else if (name === 'fallback') {
       const wait = sweepsEnd - now();
       if (wait > 0) await sleep(wait);
+      if (!current()) return false;
       quoteInstead(d.note || "I've quoted the passage instead of writing an answer.", d.reason);
       return false;
     } else if (name === 'declined') {
-      // A refusal only: no passages, nothing lit.
+      // A refusal only: no sources, nothing lit.
       finished = true;
       view?.clearRecall();
-      renderText(typeof d.text === 'string' ? d.text : '', new Map(), { muted: true });
-      $('hits').replaceChildren();
-      $('hits').hidden = true;
-      $('answer').classList.add('compact');
-      $('answer-label').hidden = true;
-      $('answer-note').hidden = true;
-      setStatus('');
+      reply.say(typeof d.text === 'string' ? d.text : '', 'declined');
+      setBusy(false);
       return false;
     }
     return true;
@@ -971,15 +1273,45 @@ async function streamAnswer(j, seq, queue, kind) {
   if (current() && !finished) quoteInstead("I've quoted the passage instead of writing an answer.");
 }
 
+// ── The composer ──
+
+function autosize() {
+  qBox.style.height = 'auto';
+  qBox.style.height = `${Math.min(qBox.scrollHeight, 128)}px`;
+}
+qBox.addEventListener('input', autosize);
+// Enter sends; Shift+Enter is a new line.
+qBox.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  send(qBox.value);
+});
 $('ask-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const q = $('q').value.trim();
-  if (q) ask(q.slice(0, 300));
+  send(qBox.value);
 });
-$('clear').addEventListener('click', () => {
+$('new-chat').addEventListener('click', () => {
+  chat.gen++;
   clearAnswer();
-  $('q').value = '';
+  setBusy(false);
+  chat.started = false;
+  $('new-chat').hidden = true;
+  renderWelcome();
+  qBox.value = '';
+  autosize();
+  if (mobile) thread.focus();
+  else qBox.focus();
 });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && active) endSource();
+});
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (active && !active.target.contains(e.target) && !pop.contains(e.target)) endSource();
+  },
+  true,
+);
 
 // ── About, the details sheet, hover ──────────────────────────────────────────────────────
 
@@ -1093,36 +1425,31 @@ if (view && !mobile) {
   $('stage').addEventListener('pointerleave', () => (tip.hidden = true));
 }
 
-// The cube goes in the part of the window the question box and the answer card leave free
-// (the pill is small and floats over a corner of it).
+// The cube goes in the part of the window the chat leaves free (desktop: right of the chat;
+// phone: between the caption and the chat sheet; the pill is small and floats over a corner).
 const narrow = matchMedia('(max-width: 760px)');
 function updateFrame() {
-  if (narrow.matches) {
-    // On a phone the pill goes right below the caption, however many lines that takes.
-    const brandBottom = document.querySelector('.brand').getBoundingClientRect().bottom;
-    document.documentElement.style.setProperty('--pill-top', `${Math.ceil(brandBottom + 6)}px`);
-  }
-  if (!view) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const form = $('ask-form').getBoundingClientRect();
-  const answerEl = $('answer');
-  const answer = answerEl.hidden ? null : answerEl.getBoundingClientRect();
+  const box = $('chat').getBoundingClientRect();
+  if (narrow.matches) {
+    // On a phone the pill goes right below the caption, however many lines that takes; the
+    // live events sit just above the chat sheet.
+    const brandBottom = document.querySelector('.brand').getBoundingClientRect().bottom;
+    document.documentElement.style.setProperty('--pill-top', `${Math.ceil(brandBottom + 6)}px`);
+    document.documentElement.style.setProperty('--chat-h', `${Math.ceil(Math.max(0, h - box.top))}px`);
+  }
+  if (!view) return;
   let frame;
   if (narrow.matches) {
-    // (While an answer is shown the pill and the chip step aside: the cube keeps its height.)
+    // (While a recall is shown the pill and the chip step aside: the cube keeps its height.)
     const bar = $('pillbar').getBoundingClientRect();
     const top = bar.height ? bar.bottom + 4 : document.querySelector('.brand').getBoundingClientRect().bottom + 6;
-    const bottom = Math.min(answer ? answer.top - 6 : form.top - 34, h);
+    const bottom = Math.min(box.top - 6, h);
     frame = { left: 0, top, width: w, height: Math.max(120, bottom - top) };
-  } else if (form.left > w / 2) {
-    // The question box and its answer in a column on the right (narrower windows).
-    const right = form.left - 12;
-    frame = { left: 0, top: 0, width: Math.max(200, right), height: h };
   } else {
-    // The question box at the bottom, the answer card on the left.
-    const left = answer && answer.right < w - 300 ? answer.right + 12 : 0;
-    frame = { left, top: 0, width: Math.max(200, w - left), height: Math.max(200, form.top - 8) };
+    const left = Math.min(box.right + 12, w - 200);
+    frame = { left, top: 0, width: Math.max(200, w - left), height: h };
   }
   view.setFrame(frame);
 }
@@ -1131,12 +1458,12 @@ window.addEventListener('resize', () => {
   clearTimeout(frameTimer);
   frameTimer = setTimeout(updateFrame, 120);
 });
-// The answer card grows as an answer streams in: keep the cube in the space it leaves.
+// The chat sheet grows as the thread does (phone): keep the cube in the space it leaves.
 if (window.ResizeObserver) {
   new ResizeObserver(() => {
     clearTimeout(frameTimer);
     frameTimer = setTimeout(updateFrame, 120);
-  }).observe($('answer'));
+  }).observe($('chat'));
 }
 updateFrame();
 document.fonts?.ready.then(updateFrame);

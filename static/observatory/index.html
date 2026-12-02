@@ -36,7 +36,7 @@
 </header>
 
 <div id="nogl" class="notice" hidden>
-  <strong>The 3D view needs WebGL</strong>, which this browser has turned off or doesn't support. The brain is still learning: the numbers, the live feed and the search box all work.
+  <strong>The 3D view needs WebGL</strong>, which this browser has turned off or doesn't support. The brain is still learning: the numbers, the live feed and the chat all work.
 </div>
 
 <!-- What the brain is doing: a small pill; its details open on demand. On a phone, a book
@@ -83,29 +83,28 @@
 
 <div class="ticker" id="ticker" aria-label="Live events"></div>
 
-<section class="ask" id="ask" aria-label="Ask the public brain">
-  <div id="answer" class="answer" hidden>
-    <div class="answer-head">
-      <h2 id="answer-h">From the books</h2>
-      <button type="button" id="clear" class="link">Clear</button>
-    </div>
-    <p id="answer-status" class="answer-status" role="status" hidden><i></i><span id="answer-status-text"></span></p>
-    <p id="answer-label" class="answer-label" hidden>Written by a small local AI from the passages below — it can be wrong</p>
-    <p id="answer-text" class="answer-text" aria-live="polite"></p>
-    <p id="answer-note" class="answer-note" hidden></p>
-    <div id="notice" class="notice-body" hidden>
-      <p id="notice-text" class="notice-text" aria-live="polite"></p>
-      <p id="notice-links" class="notice-links"></p>
-    </div>
-    <ol id="hits" class="hits"></ol>
+<!-- The chat (desktop: the left column; phone: a sheet over the lower part of the screen). Its
+     history lives only in this tab. app.js builds the messages (text only, never HTML). -->
+<section class="chat" id="chat" aria-labelledby="chat-h">
+  <div class="chat-head">
+    <h2 id="chat-h">Ask SAGE</h2>
+    <button type="button" id="new-chat" class="link" hidden>New chat</button>
   </div>
+  <div class="thread" id="thread" role="log" aria-live="polite" aria-relevant="additions" aria-labelledby="chat-h" tabindex="-1"></div>
   <form id="ask-form" autocomplete="off">
-    <input id="q" name="q" type="search" maxlength="300" placeholder="Ask the public brain…" aria-label="Ask the public brain" enterkeyhint="search" spellcheck="false">
-    <button type="submit" id="ask-btn">Ask</button>
+    <textarea id="q" name="q" rows="1" maxlength="300" placeholder="Ask SAGE about the books it has read…" aria-label="Message SAGE" enterkeyhint="send" spellcheck="false"></textarea>
+    <button type="submit" id="ask-btn" aria-label="Send"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"></path></svg></button>
   </form>
-  <p class="fineprint" data-answers="quoted">Answers are quoted from the books it has read; no AI writes them. Your question isn't shown to other viewers or stored.</p>
-  <p class="fineprint" data-answers="written" hidden>A small local AI writes answers from the passages it recalls, and each sentence is checked against them. Your question isn't shown to other viewers or stored.</p>
+  <p class="fineprint" data-answers="quoted">SAGE quotes the books it has read. Your question isn't shown to other viewers or stored.</p>
+  <p class="fineprint" data-answers="written" hidden>SAGE answers from the books it has read, in words a small local AI writes and checks against them. Your question isn't shown to other viewers or stored.</p>
 </section>
+
+<!-- A source's passage, beside its chip (hover, focus or tap). -->
+<div class="popover" id="popover" hidden>
+  <p class="pop-book" id="pop-book"></p>
+  <p class="pop-head" id="pop-head"></p>
+  <p class="pop-text" id="pop-text"></p>
+</div>
 
 <div class="tip" id="tip" hidden></div>
 
@@ -128,8 +127,8 @@
       <li>This kind of map comes from SAGE's <strong>Memory Cube</strong> research. SAGE doesn't use it to answer questions: search compares the full embeddings. It is a picture of the memory.</li>
     </ul>
     <h3>Asking</h3>
-    <p data-answers="quoted">The search box asks this public brain. There is no LLM: the answer is a sentence quoted from the best matching passage, with the passages it came from. Other viewers see only which memories lit up, never your question, and questions aren't stored. You can ask a few questions a minute.</p>
-    <p data-answers="written" hidden>The search box asks this public brain. It recalls the passages that match your question best (you can watch them light up, in order of relevance), chooses the ones to read, and a small AI model running on SAGE's own hardware writes a short answer from those passages only, citing one for every sentence. Before the answer is shown as final, every sentence is checked against the passage it cites, and for words that shouldn't be said; if anything fails, or the AI is busy, you get a sentence quoted from the best passage instead. The AI only ever sees your question and the passages. It can still get things wrong, so the passages are always shown. Other viewers see only which memories lit up, never your question or the answer, and questions aren't stored. You can ask a few questions a minute.</p>
+    <p data-answers="quoted">The chat asks this public brain. There is no LLM: SAGE replies with a sentence quoted from the best matching passage, and names its source; hover over or tap the source to read the passage and see its memory light up. Hellos, thanks and questions about SAGE itself are answered by the page, without a search. Other viewers see only which memories lit up, never your question, and questions aren't stored. You can ask a few questions a minute.</p>
+    <p data-answers="written" hidden>The chat asks this public brain. It recalls the passages that match your question best (you can watch them light up, in order of relevance), chooses the ones to read, and a small AI model running on SAGE's own hardware writes a short answer from those passages only, citing one for every sentence. Before the answer is shown as final, every sentence is checked against the passage it cites, and for words that shouldn't be said; if anything fails, or the AI is busy, you get a sentence quoted from the best passage instead. The AI only ever sees your question and the passages. It can still get things wrong, so every answer names its sources: hover over or tap one to read the passage. Hellos, thanks and questions about SAGE itself are answered by the page, without a search. Other viewers see only which memories lit up, never your question or the answer, and questions aren't stored. You can ask a few questions a minute.</p>
     <h3>Your memories stay yours</h3>
     <p>Your own SAGE runs on your machine, and your memories never leave it. Nothing from anyone's SAGE is in this brain, and it can't be: the Observatory refuses to serve anything that didn't come from its public reading list.</p>
     <p class="links"><a href="https://github.com/Caryyon/sage" rel="noopener">SAGE on GitHub</a> · <a href="https://whatssage.ai" rel="noopener">whatssage.ai</a> · <a href="{{BASE}}/assets/LICENSE-three.txt">three.js licence (MIT)</a> · v{{VERSION}}</p>

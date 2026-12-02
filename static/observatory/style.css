@@ -418,11 +418,12 @@ button { font: inherit; color: inherit; }
 
 .ticker {
   position: fixed;
-  left: calc(20px + env(safe-area-inset-left));
-  bottom: calc(22px + env(safe-area-inset-bottom));
-  width: min(360px, 32vw);
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: min(360px, 30vw);
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 6px;
   pointer-events: none;
 }
@@ -449,148 +450,136 @@ button { font: inherit; color: inherit; }
 
 @keyframes rise { from { transform: translateY(6px); opacity: 0; } }
 
-/* ── Ask ────────────────────────────────────────────────────────────────── */
+/* ── The chat ───────────────────────────────────────────────────────────── */
 
-.ask {
-  /* Centred without a transform: a transformed box would trap the fixed answer card. */
+/* Desktop: a column on the left, the thread scrolling above the composer. (Phone: below.) */
+.chat {
   position: fixed;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-  bottom: calc(22px + env(safe-area-inset-bottom));
-  width: min(560px, calc(100vw - 2 * 360px - 80px));
-  min-width: 340px;
+  left: calc(20px + env(safe-area-inset-left));
+  top: 182px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 3;
+  width: clamp(300px, 30vw, 420px);
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-#ask-form {
-  display: flex;
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  background: var(--glass-strong);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-}
-
-#ask-form:focus-within { border-color: rgba(159, 178, 255, 0.6); }
-
-#q {
-  flex: 1;
-  min-width: 0;
-  padding: 13px 18px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  font: 15px var(--font);
-}
-
-#q::placeholder { color: var(--muted); }
-
-#ask-btn {
-  border: 0;
-  margin: 5px;
-  padding: 0 20px;
-  border-radius: 99px;
-  background: linear-gradient(135deg, #6f86ff, #9a7bff);
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-#ask-btn:disabled { opacity: 0.6; cursor: progress; }
-
-.fineprint { margin: 0 12px; color: var(--faint); font-size: 11.5px; text-align: center; }
-
-.answer {
-  max-height: 46vh;
-  overflow-y: auto;
-  padding: 14px var(--pad);
-  background: var(--glass-strong);
+  padding: 10px 12px 10px;
+  background: var(--glass);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  scrollbar-width: thin;
 }
 
-.answer-head { display: flex; justify-content: space-between; align-items: center; }
-.answer-head h2 { margin: 0; }
+.chat-head { flex: none; display: flex; justify-content: space-between; align-items: center; min-height: 24px; padding: 0 2px; }
+.chat-head h2 { margin: 0; }
 .link { padding: 2px 10px; font-size: 12px; }
 
-.answer-text { margin: 8px 0 10px; font-size: 15px; line-height: 1.5; }
-.answer-text:empty { display: none; }
-.answer-text.abstained { color: var(--muted); font-style: italic; }
-/* A written answer while it streams in and is checked: not final yet. */
-.answer-text.draft { color: #c3cae6; }
-
-/* The stage the answer is in: recalling, reading, writing, checking; then ready or quoted. */
-.answer-status {
+.thread {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0 0;
-  font-size: 12.5px;
-  color: var(--accent);
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 2px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 158, 230, 0.25) transparent;
+  /* Messages fade out at the top edge as they scroll up. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 10px);
+}
+.thread:focus { outline: none; }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.answer-status i {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
-  animation: thinking 1.1s ease-in-out infinite;
+.msg { flex: none; animation: rise 0.3s ease; }
+.msg p { margin: 0; }
+
+/* The visitor's message, on the right. */
+.msg.me {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 16px 16px 4px 16px;
+  background: linear-gradient(135deg, rgba(111, 134, 255, 0.36), rgba(154, 123, 255, 0.3));
+  border: 1px solid rgba(159, 178, 255, 0.3);
+  color: #f2f4ff;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.answer-status.ok { color: var(--live); }
-.answer-status.ok i { background: var(--live); box-shadow: 0 0 10px var(--live); animation: none; }
-.answer-status.quoted { color: var(--warn); }
-.answer-status.quoted i { background: var(--warn); box-shadow: 0 0 10px var(--warn); animation: none; }
+/* SAGE's reply, on the left, under its name. */
+.msg.sage { align-self: flex-start; max-width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.msg.sage .who { padding-left: 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; color: var(--accent); }
+.msg.sage .body {
+  padding: 10px 12px;
+  border-radius: 4px 16px 16px 16px;
+  background: rgba(16, 21, 44, 0.8);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.msg.sage .body > * + * { margin-top: 8px; }
+.msg.sage em { font-style: italic; color: #f3f5ff; }
+.msg.sage.is-muted .body, .msg.sage.is-declined .body { color: #b4bcda; }
+.msg.is-typing .body { padding: 9px 12px; }
 
-@keyframes thinking {
-  0%, 100% { transform: scale(0.7); opacity: 0.55; }
-  50% { transform: scale(1.15); opacity: 1; }
+/* The sentence quoted from a book. */
+.quote {
+  margin: 0;
+  padding: 1px 0 1px 12px;
+  border-left: 2px solid rgba(159, 178, 255, 0.55);
+  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #eceffd;
 }
 
-.answer-label {
-  margin: 8px 0 0;
-  padding: 4px 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(180, 139, 255, 0.35);
-  background: rgba(180, 139, 255, 0.08);
-  color: #cdb9ff;
-  font-size: 11.5px;
-}
+.text.draft { color: #c3cae6; }
+.foot { color: var(--faint); font-size: 11.5px; line-height: 1.4; }
 
-.answer-note { margin: -4px 0 10px; color: var(--warn); font-size: 12px; }
-
-/* A notice instead of an answer (someone may be in danger): calm, its links easy to reach. */
-.answer.is-notice { border-color: rgba(159, 178, 255, 0.32); background: rgba(12, 17, 38, 0.94); }
-.answer.is-notice .answer-head h2 { color: #b9c6ff; }
-.notice-body { margin: 10px 0 2px; }
-.notice-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text); white-space: pre-line; }
-.notice-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+/* A notice instead of an answer (calm, with its links). */
+.msg.sage.is-notice .body { border-color: rgba(159, 178, 255, 0.34); background: rgba(12, 17, 38, 0.95); }
+.notice-text { line-height: 1.55; color: var(--text); white-space: pre-line; }
+.notice-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .notice-link {
   display: inline-block;
-  padding: 6px 13px;
+  padding: 6px 12px;
   border: 1px solid rgba(159, 178, 255, 0.4);
   border-radius: 99px;
-  color: var(--text);
   font-size: 13px;
+  font-weight: 600;
   text-decoration: none;
 }
 a.notice-link { color: #dfe6ff; background: rgba(111, 134, 255, 0.12); }
 a.notice-link:hover { border-color: var(--accent); background: rgba(111, 134, 255, 0.2); }
 span.notice-link { padding-left: 2px; padding-right: 2px; border-color: transparent; color: var(--muted); }
 
-/* A citation in the answer: points at its memory in the cube. */
+/* The typing indicator, with the stage of a written answer. */
+.status { display: flex; align-items: center; gap: 9px; min-height: 20px; color: var(--muted); font-size: 12.5px; }
+.status-text:empty { display: none; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0.3; animation: typing 1.2s infinite ease-in-out; }
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing {
+  0%, 70%, 100% { opacity: 0.25; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* An inline citation [n]. */
 .cite {
   display: inline-block;
   min-width: 1.5em;
@@ -600,17 +589,140 @@ span.notice-link { padding-left: 2px; padding-right: 2px; border-color: transpar
   border-radius: 99px;
   background: rgba(12, 16, 34, 0.9);
   color: #fff;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.5;
+  font: 700 10.5px/1.5 var(--font);
   text-align: center;
   vertical-align: 2px;
 }
-
 .cite[tabindex] { cursor: pointer; }
 .cite.on, .cite[tabindex]:hover { border-color: var(--live); box-shadow: 0 0 10px rgba(94, 240, 176, 0.5); }
 
-/* The line from a citation to its memory (desktop). */
+/* Sources under a reply: "1 Moby-Dick · CHAPTER 16. The Ship". */
+.srcs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.srcs li { min-width: 0; max-width: 100%; }
+.src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 10px 2px 3px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: rgba(10, 14, 30, 0.75);
+  color: #c7cfec;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.src .n {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1.5px solid var(--c, rgba(190, 205, 255, 0.6));
+  border-radius: 99px;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+.src .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src:hover, .src.on { border-color: var(--live); color: var(--text); box-shadow: 0 0 10px rgba(94, 240, 176, 0.35); }
+
+/* Suggested questions. */
+.suggest-h { color: var(--muted); font-size: 12.5px; }
+.sqs { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.msg.is-welcome .sqs { margin-top: 2px; }
+.sq {
+  padding: 5px 11px;
+  border: 1px solid rgba(159, 178, 255, 0.32);
+  border-radius: 99px;
+  background: rgba(111, 134, 255, 0.08);
+  color: #dfe5ff;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.sq:hover { border-color: var(--accent); background: rgba(111, 134, 255, 0.18); }
+
+/* A source's passage, beside its chip. */
+.popover {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  transform: translate(var(--x, 0), var(--y, 0));
+  width: min(340px, calc(100vw - 16px));
+  padding: 10px 12px 11px;
+  border-radius: 12px;
+  background: #0a0e1f;
+  border: 1px solid rgba(159, 178, 255, 0.35);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.popover p { margin: 0; }
+.pop-book { font-size: 12px; font-weight: 650; color: var(--text); }
+.pop-head { margin-top: 1px; font-size: 11.5px; color: var(--muted); }
+.pop-text {
+  margin-top: 7px !important;
+  max-height: 9em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #d8def5;
+  scrollbar-width: thin;
+}
+
+/* The composer: Enter sends, Shift+Enter is a new line. */
+#ask-form {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
+  border: 1px solid rgba(140, 158, 230, 0.26);
+  border-radius: 20px;
+  background: var(--glass-strong);
+}
+#ask-form:focus-within { border-color: rgba(159, 178, 255, 0.6); }
+
+#q {
+  flex: 1;
+  min-width: 0;
+  max-height: 128px;
+  padding: 8px 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: 15px/1.4 var(--font);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#q::placeholder { color: var(--muted); }
+
+#ask-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6f86ff, #9a7bff);
+  cursor: pointer;
+}
+#ask-btn svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#ask-btn:disabled { opacity: 0.5; cursor: progress; }
+
+.fineprint { flex: none; margin: 0 6px; color: var(--faint); font-size: 11px; line-height: 1.35; text-align: center; }
+
+/* The line from a source to its memory (desktop). */
 .connector {
   position: fixed;
   inset: 0;
@@ -622,35 +734,6 @@ span.notice-link { padding-left: 2px; padding-right: 2px; border-color: transpar
 
 .connector line { stroke: rgba(150, 240, 200, 0.75); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .connector circle { fill: none; stroke: rgba(150, 240, 200, 0.95); stroke-width: 1.5; }
-
-.hits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
-
-.hits li {
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: rgba(140, 158, 230, 0.06);
-  cursor: pointer;
-}
-
-.hits li:hover, .hits li.on { background: rgba(140, 158, 230, 0.12); }
-.hits .h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 560; }
-.hits .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hits p { margin: 4px 0 0; color: #b9c1dc; font-size: 12.5px; }
-
-.rel {
-  flex: none;
-  font-size: 10.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 1px 7px;
-  border-radius: 99px;
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-
-.rel.high { color: var(--live); border-color: rgba(94, 240, 176, 0.4); }
-.rel.medium { color: var(--accent); border-color: rgba(159, 178, 255, 0.4); }
 
 /* ── Tooltip, notices, dialog ───────────────────────────────────────────── */
 
@@ -730,28 +813,15 @@ dialog::backdrop { background: rgba(2, 3, 8, 0.66); backdrop-filter: blur(3px); 
 
 /* ── Small screens and touch ────────────────────────────────────────────── */
 
-@media (min-width: 1181px) {
-  .answer {
-    position: fixed;
-    left: calc(20px + env(safe-area-inset-left));
-    top: 168px;
-    bottom: 150px;
-    width: min(420px, 30vw);
-    max-height: none;
-  }
-  /* A notice or a refusal: no passages below, so only as tall as it needs. */
-  .answer.compact { bottom: auto; max-height: calc(100vh - 168px - 150px); }
+@media (min-width: 761px) {
+  /* No WebGL: the note is centred in the space right of the chat. */
+  .no-gl #nogl { left: calc((100vw + clamp(300px, 30vw, 420px) + 20px) / 2); max-width: min(440px, calc(100vw - clamp(300px, 30vw, 420px) - 70px)); }
 }
 
 @media (min-width: 761px) and (max-width: 1180px) {
-  /* No WebGL: the note is centred in the space left of the question column. */
-  .no-gl #nogl { left: calc((100vw - 330px) / 2); max-width: min(440px, calc(100vw - 380px)); }
-}
-
-@media (max-width: 1180px) {
-  .ask { left: auto; right: calc(18px + env(safe-area-inset-right)); margin: 0; width: 300px; min-width: 0; bottom: calc(22px + env(safe-area-inset-bottom)); }
-  /* Clear of the question box below. */
-  .sheet { max-height: calc(100vh - 58px - 150px); }
+  .chat { width: clamp(280px, 34vw, 360px); }
+  .no-gl #nogl { left: calc((100vw + clamp(280px, 34vw, 360px) + 20px) / 2); max-width: min(440px, calc(100vw - clamp(280px, 34vw, 360px) - 70px)); }
+  .ticker { width: min(320px, 36vw); }
 }
 
 @media (max-width: 760px) {
@@ -812,22 +882,38 @@ dialog::backdrop { background: rgba(2, 3, 8, 0.66); backdrop-filter: blur(3px); 
   .sheet-body { padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); }
   .sheet-head .x { width: 34px; height: 34px; }
   .legend li { padding: 7px 6px; font-size: 13px; }
-  .ticker { left: 12px; right: 12px; width: auto; bottom: calc(104px + env(safe-area-inset-bottom)); }
+  /* The live events: one line, just above the chat sheet (app.js measures it). */
+  .ticker { left: 12px; right: 12px; width: auto; align-items: flex-start; bottom: calc(var(--chat-h, 240px) + 8px); }
   .ticker .item { font-size: 11px; }
   .ticker .item:nth-child(n + 2) { display: none; }
-  .ask { left: 10px; right: 10px; width: auto; bottom: calc(10px + env(safe-area-inset-bottom)); gap: 6px; }
   .answering .ticker { display: none; }
-  .answer { max-height: 40vh; padding: 10px 12px; }
-  .answer-text { font-size: 13.5px; margin: 6px 0 8px; }
-  .hits p { font-size: 12px; }
-  #q { font-size: 16px; padding: 11px 16px; }
-  .fineprint { font-size: 10px; margin: 0 6px; }
-  .answer-status { font-size: 11.5px; margin-top: 6px; }
-  .answer-label { font-size: 10.5px; }
+  /* The chat: a sheet over the lower part of the screen, the composer pinned at its foot and the
+     cube above it. */
+  .chat {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    gap: 6px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: var(--glass-strong);
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    box-shadow: 0 -16px 50px rgba(0, 0, 0, 0.5);
+  }
+  .chat-head { min-height: 22px; }
+  .thread { flex: 0 1 auto; max-height: 38vh; gap: 10px; padding-top: 4px; }
+  .msg.me, .msg.sage .body { font-size: 13.5px; }
+  .msg.sage .body { padding: 8px 11px; }
+  .quote { font-size: 14px; }
+  .sq { font-size: 12px; padding: 5px 10px; }
+  #q { font-size: 16px; padding: 8px 0; }
+  .fineprint { font-size: 10px; margin: 0 4px; }
   .connector { display: none; }
   .marks text { font-size: 10px; }
-  /* No WebGL: while an answer is shown the note moves up, clear of the answer card. */
-  .no-gl.answering #nogl {
+  /* No WebGL: the note sits under the caption, clear of the chat. */
+  .no-gl #nogl {
     top: calc(var(--pill-top, 90px) + 40px);
     transform: translateX(-50%);
     width: calc(100vw - 24px);

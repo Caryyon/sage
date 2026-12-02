@@ -89,6 +89,19 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   hides the passages when an answer is declined; and opens the answer stream as soon as the
   search response arrives, buffering its events. `static/observatory/lib.js` holds the page's
   pure helpers, unit-tested with node (`tests/observatory_js/`).
+- The Observatory page is a chat with SAGE: a thread beside the cube (desktop: the left column;
+  phone: a sheet over the lower part of the screen, the composer pinned), kept only in the tab,
+  with "New chat"; Enter sends, Shift+Enter is a new line. The list of passages is gone: SAGE
+  replies conversationally ("From *Moby-Dick*, the closest passage I remember: “…” [1]", hedged
+  at low confidence, a friendly "I haven't read anything about that yet…" with suggested
+  questions when nothing relevant was recalled), its sources are small numbered chips (matching
+  the badges in the cube) whose passage shows in a popover on hover or tap. The reply appears
+  when the probe reaches the hits (about 1 s); a typing indicator shows until then. Greetings,
+  thanks and questions about SAGE ("who are you?", "where is sage going?") are answered by the
+  page with no search. Everything SAGE says that isn't quoted is in
+  `static/observatory/about.json`; suggested questions per book in `questions.json` (only for
+  books the brain has read). Notices, refusals, fallbacks and written answers (streamed into the
+  reply, with a quiet footnote) are replies like any other.
 - `answer::grounded_prompt`: the grounded messages and the numbered sources they contain;
   `answer::clean_model_text` is public.
 - `sage observe --feed-mirror URL` (repeatable): the reading list is downloaded from the first

@@ -326,3 +326,213 @@ export async function pumpEvents(body, queue) {
     queue.end();
   }
 }
+
+// ── The chat ─────────────────────────────────────────────────────────────────────────────
+
+/** A message as the small-talk matcher sees it: lower case, straight apostrophes, everything
+ *  but letters, digits and apostrophes inside words as spaces, single spaces. */
+export function normalizeMessage(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[‘’ʼ`´]/g, "'")
+    .replace(/[^a-z0-9' ]+/g, ' ')
+    .replace(/(^|[^a-z])'+|'+(?=[^a-z]|$)/g, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const GREETING = "(?:hi+|hello+|hey+|heya|hiya|howdy|yo|greetings|good (?:morning|afternoon|evening|day)|(?:hi|hello|hey) there)";
+const WHATS = "(?:what's|whats|what is)";
+// Whole messages only (anchored): anything else is a question for the books.
+const SMALL_TALK = [
+  ['greeting', new RegExp(`^${GREETING}$`)],
+  ['greeting', /^(?:how are you(?: doing)?|how's it going|hows it going|what's up|whats up|sup)(?: today)?$/],
+  ['thanks', /^(?:(?:ok|okay|great|cool|awesome|nice|perfect|wow) )?(?:thanks|thank you|thank u|thankyou|thx|ty|cheers|much appreciated)(?: (?:so much|a lot|very much|again))?$/],
+  ['who', new RegExp(`^(?:(?:who|what) (?:are|r) (?:you|u)(?: exactly| really)?|(?:who|what) is sage|${WHATS} sage|tell me about (?:yourself|sage)|introduce yourself|(?:are you|r u) (?:an ai|a bot|a robot|a chatbot|a human|human|real|an llm|chatgpt)|${WHATS} your name)$`)],
+  ['can', /^(?:what (?:can|do) (?:you|u|sage) do|what can (?:i|you) ask(?: you| about)?|what should i ask(?: you)?|what do you know|help)$/],
+  ['how', new RegExp(`^(?:how (?:does|do) (?:this|it|you|sage|this page|this site|this demo|the cube|this thing) work|how do i use this|${WHATS} this(?: page| site| thing| demo)?|what am i looking at)$`)],
+  ['plan', new RegExp(`^(?:(?:where is|where's|wheres) sage (?:going|headed|heading)|where are you (?:going|headed|heading)|${WHATS} (?:the plan|next|the roadmap|the future) (?:with|for) (?:sage|you)|${WHATS} the future of sage|what are (?:the|your) plans(?: for sage| for you)?|${WHATS} (?:your|sage's) (?:plan|roadmap))$`)],
+  ['reading', /^(?:what are you (?:reading|learning)(?: now| right now| at the moment| today)?|what (?:books )?have you read(?: so far)?|(?:what|which) books (?:have you read|do you know|are you reading|do you have)(?: so far)?|what do you read)$/],
+];
+const LEADING_GREETING = new RegExp(`^${GREETING}(?: sage)? (.+)$`);
+
+function intentOf(s) {
+  for (const [intent, re] of SMALL_TALK) if (re.test(s)) return intent;
+  return null;
+}
+
+/** What a whole message is, when the page can answer it itself without a search: "greeting",
+ *  "thanks", "who" (who or what SAGE is), "can" (what it can do), "how" (how this works),
+ *  "plan" (where SAGE is going), "reading" (what it is reading); else null (a question for the
+ *  books). Conservative: the whole message must be one of these, give or take punctuation, the
+ *  name ("thanks, SAGE") or a greeting in front ("hi! who are you?"); "hi, who is Queequeg?"
+ *  is a question. */
+export function smallTalkIntent(text) {
+  const s = normalizeMessage(text);
+  if (!s || s.length > 80) return null;
+  for (const t of [s, s.replace(/^sage /, ''), s.replace(/ sage$/, '')]) {
+    const hit = intentOf(t);
+    if (hit) return hit;
+  }
+  const m = LEADING_GREETING.exec(s);
+  if (m) {
+    for (const rest of [m[1], m[1].replace(/ sage$/, '')]) {
+      const hit = intentOf(rest);
+      if (hit && hit !== 'greeting') return hit;
+    }
+  }
+  return null;
+}
+
+/** One text of an about.json entry: a string, a list (one at random) or `{quoted, written}`
+ *  (per answer mode, each a string or a list). */
+export function pickText(v, mode = 'quoted', rand = Math.random) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) v = v[mode] ?? v.quoted;
+  if (Array.isArray(v)) v = v.length ? v[Math.min(v.length - 1, Math.floor(rand() * v.length))] : '';
+  return typeof v === 'string' ? v : '';
+}
+
+/** A text as segments `{text, em}` to put in with textContent: `*italics*`, and `{name}`
+ *  replaced by `vars[name]` (a string, or segments such as titles in italics). An unknown
+ *  placeholder is left as written. */
+export function richText(template, vars = {}) {
+  const out = [];
+  const push = (text, em) => {
+    if (!text) return;
+    const last = out[out.length - 1];
+    if (last && last.em === em) last.text += text;
+    else out.push({ text, em });
+  };
+  for (const part of String(template ?? '').split(/(\*[^*\n]+\*)/)) {
+    const em = part.length > 2 && part.startsWith('*') && part.endsWith('*');
+    for (const p of (em ? part.slice(1, -1) : part).split(/(\{[a-z_]+\})/)) {
+      const m = /^\{([a-z_]+)\}$/.exec(p);
+      const v = m ? vars[m[1]] : undefined;
+      if (Array.isArray(v)) for (const seg of v) push(String(seg?.text ?? ''), em || !!seg?.em);
+      else push(v != null ? String(v) : p, em);
+    }
+  }
+  return out;
+}
+
+/** Book titles as segments, in italics: "A", "A and B", "A, B and C". */
+export function titleList(titles) {
+  const t = (titles || []).filter(Boolean);
+  const out = [];
+  t.forEach((title, i) => {
+    if (i) out.push({ text: i === t.length - 1 ? ' and ' : ', ', em: false });
+    out.push({ text: String(title), em: true });
+  });
+  return out;
+}
+
+/** "1 book", "21 books". */
+export function booksText(n) {
+  const k = Math.max(0, Math.round(Number(n) || 0));
+  return `${k.toLocaleString('en')} ${k === 1 ? 'book' : 'books'}`;
+}
+
+/** A source chip's words: "Moby-Dick · CHAPTER 16. The Ship" (the book's short title and the
+ *  passage's innermost heading). */
+export function sourceLabel(hit) {
+  const book = shortTitle(hit?.title || String(hit?.label ?? '').split(' › ')[0]);
+  const heading = String(hit?.heading ?? '')
+    .split(' › ')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .pop()
+    ?.replace(/[.:;,]+$/, '');
+  return heading ? `${book} · ${heading}` : book;
+}
+
+/** A quoted answer's words without its citations: "Queequeg was a native of Rokovoko. [1]" →
+ *  "Queequeg was a native of Rokovoko." */
+export function quoteOf(text) {
+  return String(text ?? '')
+    .replace(/\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** How SAGE puts an answer when it quotes (no written answers, or a written one that fell back
+ *  to the quote). `j`: the search response; `texts`: about.json's "replies"; `store`:
+ *  `{books, titles}` (how many books it has read, and two or three titles to name).
+ *  → `{kind, lead, quote, chips, suggest}`: `lead` as segments, `quote` the sentence quoted
+ *  (or ''), `chips` the sources to show, `[{n, id, hit}]` (`id`: the memory cited; never a
+ *  hit of relevance none):
+ *    quote    medium or high confidence: a lead-in, the quoted sentence, its source;
+ *    unsure   low confidence: the same, hedged;
+ *    near     passages came close (relevance low or better) but no sentence answers it: up to
+ *             three of them as sources;
+ *    abstain  nothing relevant: what it has read so far, and (suggest) questions to try. */
+export function phraseReply(j, texts = {}, store = {}) {
+  const hits = Array.isArray(j?.hits) ? j.hits.filter(Boolean) : [];
+  const kind = recallKind(j?.confidence, hits.map((h) => h.relevance));
+  const answer = j?.answer || {};
+  const hitOf = (id) => hits.find((h) => h.id === id || (Array.isArray(h.also) && h.also.includes(id)));
+  const bookOf = (hs) => titleList([...new Set(hs.map((h) => shortTitle(h.title || String(h.label ?? '').split(' › ')[0])).filter(Boolean))].slice(0, 2));
+  if (kind !== 'none' && answer.mode !== 'abstained' && Array.isArray(answer.citations)) {
+    const chips = answer.citations.map((c) => ({ n: c.n, id: c.id, hit: hitOf(c.id) })).filter((c) => c.hit && c.hit.relevance !== 'none');
+    const quote = quoteOf(answer.text);
+    if (chips.length && quote) {
+      const unsure = kind === 'low';
+      const lead = richText(unsure ? texts.unsure : texts.quote, { book: bookOf(chips.map((c) => c.hit)) });
+      return { kind: unsure ? 'unsure' : 'quote', lead, quote, chips, suggest: false };
+    }
+  }
+  const relevant = hits.filter((h) => h.relevance && h.relevance !== 'none');
+  if (kind !== 'none' && relevant.length) {
+    const chips = relevant.slice(0, 3).map((hit, i) => ({ n: i + 1, id: hit.id, hit }));
+    return { kind: 'near', lead: richText(texts.near, { book: bookOf(relevant.slice(0, 3)) }), quote: '', chips, suggest: false };
+  }
+  const titles = (store.titles || []).filter(Boolean).slice(0, 3);
+  const lead = store.books > 0 && titles.length ? richText(texts.abstain, { books: booksText(store.books), titles: titleList(titles) }) : richText(texts.abstain_empty);
+  return { kind: 'abstain', lead, quote: '', chips: [], suggest: true };
+}
+
+/** The ids (strings) of the catalog's books the store has: by origin ("gutenberg:<id>"), else
+ *  by short title. `sources`: the snapshot's books. */
+export function catalogIdsIn(sources, catalog) {
+  const books = catalog?.books || {};
+  const key = (t) => normalizeMessage(shortTitle(t));
+  const byTitle = new Map(Object.entries(books).map(([id, b]) => [key(b?.title), id]));
+  const have = new Set();
+  for (const s of sources || []) {
+    if (!s) continue;
+    const m = /^gutenberg:(\d+)$/.exec(String(s.origin ?? ''));
+    if (m && books[m[1]]) have.add(m[1]);
+    else if (byTitle.has(key(s.title))) have.add(byTitle.get(key(s.title)));
+  }
+  return have;
+}
+
+function shuffle(a, rand) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(rand() * (i + 1)));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Up to `n` questions to suggest from the catalog (questions.json), only about books the store
+ *  has (`have`: their ids), each from a different book while there are books enough, in a
+ *  random order, none of `exclude` (asked or suggested lately). → `[{q, id, title}]` */
+export function pickSuggestions(catalog, have, { n = 3, exclude = [], rand = Math.random } = {}) {
+  const seen = new Set(exclude.map(normalizeMessage));
+  const books = [];
+  for (const [id, b] of Object.entries(catalog?.books || {})) {
+    if (!have.has(String(id)) || !Array.isArray(b?.questions)) continue;
+    const qs = b.questions.filter((q) => typeof q === 'string' && q.trim() && !seen.has(normalizeMessage(q)));
+    if (qs.length) books.push({ id: String(id), title: String(b.title ?? ''), qs: shuffle(qs.slice(), rand) });
+  }
+  shuffle(books, rand);
+  const out = [];
+  while (out.length < n && books.some((b) => b.qs.length)) {
+    for (const b of books) {
+      if (out.length >= n) break;
+      const q = b.qs.shift();
+      if (q) out.push({ q, id: b.id, title: b.title });
+    }
+  }
+  return out;
+}
