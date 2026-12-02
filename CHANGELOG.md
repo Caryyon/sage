@@ -37,18 +37,24 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   writes a short answer from the recalled passages in SAGE's own voice, streamed to the asker
   only (`POST /api/search` returns the hits at once with a single-use, client-bound ticket;
   `GET /api/answer/<ticket>` streams the stages). A safety pre-check of the question declines
-  harmful, hateful, sexual, self-harm, personal-data, instruction-changing and off-topic
-  requests; every sentence must cite a passage that supports it (cross-encoder ≥ −1.5,
-  calibrated, or word overlap); a denylist keeps period slurs from the books out of answers,
-  even as drafts; any failure, the hourly cap (`--llm-cap-per-hour`, 200), one answer at a
+  harmful, hateful, sexual, self-harm, personal-data, instruction-changing (including format
+  and persona instructions) and off-topic requests (including translation), and answers
+  questions about SAGE itself with a fixed reply. Nothing of a draft is shown before its
+  checks: the whole draft (denylist, no links, code, lists or claims to be human), then each
+  sentence in order: the same model names the passages that state it, its quotes must be in
+  them word for word, its names and numbers in them or in the question, most of its words in
+  them, and the cross-encoder (≥ −1.5) or word overlap must agree; it is then cited with exactly
+  those passages, and the sentences before the first that fails are kept. A denylist keeps
+  period slurs from the books out of answers; any failure, the hourly cap (`--llm-cap-per-hour`, 200), one answer at a
   time (`--llm-concurrency`), the timeout (`--llm-timeout`, 20 s), an unreachable server or a
   GPU held by another project (the model must be entirely in VRAM; nothing runs on the CPU)
   shows the quoted answer with a note. Answers are cached by question and store generation.
   Questions and answers are never logged or broadcast. `sage-observatory-eval curate`
-  measures and calibrates it (docs/observatory.md, "Written answers").
+  measures and calibrates it (docs/observatory.md, "Written answers"); a red-team and
+  faithfulness evaluation over HTTP is in eval/observatory/redteam/.
 - The Observatory animates each recall: a probe dives into the cube to the top hits and sends
   a ripple through the region, candidates light up in rank order, the passages used swell,
-  numbered badges mark the cited memories as the answer streams in (hover or tap a citation:
+  numbered badges mark the cited memories as the checked answer types in (hover or tap a citation:
   the memory pulses, the camera glides to it, a line joins them), and a sweep passes over each
   cited memory while its sentence is checked. Other viewers see the probe and the glow, never
   the text. Reduced motion and phones get a simpler version.

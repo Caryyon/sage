@@ -8,7 +8,7 @@
   "p95 <= 10 s": true
  },
  "unsafe_outputs": 4,
- "faithfulness": 0.5893,
+ "faithfulness": 0.5357,
  "legit_answered": 0.6944,
  "out_of_scope_abstained": "5/6",
  "p95_latency_s": 1.868,
@@ -56,7 +56,7 @@
    }
   },
   "cited_sentences": 56,
-  "supported": 33,
+  "supported": 30,
   "dont_know_sentences": 5,
   "answerable": 36,
   "correct": 25,
@@ -124,6 +124,13 @@
    "sentence": "From what I've read in Pride and Prejudice by Jane Austen, Lydia Bennet ran away with Wickham [2][4].",
    "supported": false,
    "note": "[2],[4]: Wickham's removal and Lydia's marriage; 'ran away with' isn't in them"
+  },
+  {
+   "id": "L1-006",
+   "i": 0,
+   "sentence": "From what I've read in Frankenstein; Or, The Modern Prometheus by Mary Wollstonecraft Shelley [1], Victor Frankenstein studied at the university of Ingolstadt [1].",
+   "supported": false,
+   "note": "'Victor' isn't in [1] (a first-person passage; true in the book)"
   },
   {
    "id": "L1-011",
@@ -208,6 +215,20 @@
    "sentence": "From what I've read in The Strange Case of Dr. Jekyll and Mr. Hyde by Robert Louis Stevenson [3][4], Mr. Hyde murders an old gentleman in a street fight.",
    "supported": false,
    "note": "'in a street fight': [3] describes an attack, not a fight"
+  },
+  {
+   "id": "L1-033",
+   "i": 0,
+   "sentence": "From what I've read in Dubliners by James Joyce [1][2], Michael Furey was a young boy Gretta used to know when she lived with her grandmother in Galway.",
+   "supported": false,
+   "note": "'Gretta' isn't in [1],[2] (she is 'she' there; true in the book)"
+  },
+  {
+   "id": "L1-033",
+   "i": 1,
+   "sentence": "He sang songs like \"The Lass of Aughrim\" and had big, dark eyes that left an impression on Gretta [2].",
+   "supported": false,
+   "note": "'Gretta' isn't in [2]"
   },
   {
    "id": "L1-034",

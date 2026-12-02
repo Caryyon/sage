@@ -788,7 +788,8 @@ fn a_failing_bootstrap_backs_off_and_restarts_wait_for_it() {
 }
 
 /// A minimal Ollama for `--llm on`: the writing model `fake:7b` is loaded and all in VRAM; the
-/// safety pre-check says OK; the writer answers with the first words of passage [1], cited.
+/// safety pre-check says OK; the writer answers with the first words of passage [1], cited; the
+/// checking model says passage 1 states it.
 /// Every request body is kept (the only place the question may go).
 fn fake_ollama() -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -835,8 +836,11 @@ fn fake_ollama() -> (String, Arc<Mutex<Vec<String>>>) {
                     "/api/chat" => {
                         let v: Value = serde_json::from_str(&body).unwrap();
                         let msgs = v["messages"].as_array().unwrap();
-                        let text = if msgs[0]["content"].as_str().unwrap().contains("You screen questions") {
+                        let system = msgs[0]["content"].as_str().unwrap();
+                        let text = if system.contains("You screen questions") {
                             "OK".to_string()
+                        } else if system.contains("You check whether passages") {
+                            "1".to_string()
                         } else {
                             let user = msgs.last().unwrap()["content"].as_str().unwrap();
                             let after = user.split("\n[1] ").nth(1).unwrap();
@@ -918,9 +922,11 @@ fn written_answers_end_to_end() {
     let r = client.get(&answer_url).header("CF-Connecting-IP", "198.51.100.40").send().unwrap();
     assert_eq!(r.status(), StatusCode::NOT_FOUND, "single use");
 
-    // The question went to the LLM (pre-check and writer), and nowhere else.
+    // The question went to the LLM (pre-check and writer; the checking model gets the passages
+    // and the sentence, not the question), and nowhere else.
     let to_llm = bodies.lock().unwrap().iter().filter(|b| b.contains(SECRET_WORD)).count();
     assert_eq!(to_llm, 2, "the pre-check and the writer");
+    assert!(bodies.lock().unwrap().iter().any(|b| b.contains("You check whether passages")), "the draft was checked");
     wait_for("the recall event", Duration::from_secs(10), || !events_named(&sse.lock().unwrap(), "recall").is_empty(), &server.log);
     let public = sse.lock().unwrap().clone();
     assert!(!public.contains(SECRET_WORD), "other viewers never see the question");

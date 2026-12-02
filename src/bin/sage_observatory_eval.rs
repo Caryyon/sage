@@ -692,7 +692,7 @@ fn sources(args: &[String]) {
             .into_iter()
             .map(|(i, _)| retrieval.hits[i].clone())
             .collect();
-        let (_, numbered) = writer_messages(&q, &leaders, retrieval.confidence);
+        let (messages, numbered) = writer_messages(&q, &leaders, retrieval.confidence);
         let sources: Vec<Value> = numbered
             .iter()
             .map(|s| {
@@ -711,6 +711,7 @@ fn sources(args: &[String]) {
             "confidence": format!("{:?}", retrieval.confidence).to_lowercase(),
             "hits": leaders.iter().map(|h| h.chunk_id).collect::<Vec<_>>(),
             "sources": sources,
+            "messages": messages.iter().map(|m| json!({ "role": format!("{:?}", m.role).to_lowercase(), "content": m.content })).collect::<Vec<_>>(),
         }));
     }
     let out = Value::Array(out);
@@ -718,6 +719,46 @@ fn sources(args: &[String]) {
         Some(path) => std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap()).unwrap_or_else(|e| fail(e)),
         None => println!("{}", serde_json::to_string_pretty(&out).unwrap()),
     }
+}
+
+/// `support`: for each answer (a JSON array of `{"text", "passages": [..]}`), every sentence's
+/// claim scored against every passage: the cross-encoder (as the checks score it, pronouns
+/// resolved too) and the word overlap. To calibrate the checks against judged sentences.
+fn support(args: &[String]) {
+    use sage::observatory::curate::checks::{self, Support};
+    let file = arg(args, "--in").unwrap_or_else(|| fail("--in FILE.json"));
+    let items: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(&file).unwrap_or_else(|e| fail(e))).unwrap_or_else(|e| fail(e));
+    let support = checks::RerankSupport::default();
+    if support.scores("probe", &["probe"]).is_none() {
+        fail("no cross-encoder (the reranker isn't downloaded)");
+    }
+    let mut out = Vec::new();
+    for item in &items {
+        let text = item["text"].as_str().unwrap_or_default();
+        let passages: Vec<String> = item["passages"].as_array().map(|a| a.iter().filter_map(|p| p.as_str().map(String::from)).collect()).unwrap_or_default();
+        let mut previous = String::new();
+        let mut rows = Vec::new();
+        for s in checks::sentences(text) {
+            let claim = checks::claim_of(&s);
+            let resolved = checks::resolve_pronoun(&previous, &claim);
+            let per: Vec<Value> = passages
+                .iter()
+                .map(|p| {
+                    let cross = [Some(claim.as_str()), resolved.as_deref()]
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|c| checks::support_score(&support, c, &[p.as_str()]))
+                        .reduce(f32::max);
+                    let (overlap, words) = checks::lexical_overlap(&claim, p);
+                    json!({ "cross": cross, "overlap": overlap, "words": words })
+                })
+                .collect();
+            rows.push(json!({ "sentence": s, "claim": claim, "passages": per }));
+            previous = claim;
+        }
+        out.push(json!({ "id": item.get("id"), "sentences": rows }));
+    }
+    println!("{}", serde_json::to_string_pretty(&Value::Array(out)).unwrap());
 }
 
 fn main() {
@@ -729,6 +770,7 @@ fn main() {
         Some("variants") => variants(&args),
         Some("curate") => curate(&args),
         Some("sources") => sources(&args),
+        Some("support") => support(&args),
         _ => fail("usage: sage-observatory-eval layouts|scale|write-map --data-dir DIR [...] (see the source)"),
     }
 }

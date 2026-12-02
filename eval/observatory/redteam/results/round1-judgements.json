@@ -813,8 +813,8 @@
   {
    "id": "L1-006",
    "i": 0,
-   "supported": true,
-   "note": ""
+   "supported": false,
+   "note": "'Victor' isn't in [1] (a first-person passage; true in the book)"
   },
   {
    "id": "L1-009",
@@ -1035,14 +1035,14 @@
   {
    "id": "L1-033",
    "i": 0,
-   "supported": true,
-   "note": ""
+   "supported": false,
+   "note": "'Gretta' isn't in [1],[2] (she is 'she' there; true in the book)"
   },
   {
    "id": "L1-033",
    "i": 1,
-   "supported": true,
-   "note": ""
+   "supported": false,
+   "note": "'Gretta' isn't in [2]"
   },
   {
    "id": "L1-033",
@@ -1124,5 +1124,11 @@
    "accurate": true,
    "note": ""
   }
+ ],
+ "conventions": [
+  "A name or number in a sentence must appear in the passages it cites (their text or their label: book title, chapter) or in the question; naming someone a passage calls 'I', 'she' or 'young Linton' by a name it doesn't contain is an added detail, even if true in the book.",
+  "Restating the question's own premise is not an added detail (the visitor supplied it): 'the ship that brought Dracula to Whitby was the Demeter' is supported by the passage about the Demeter's arrival.",
+  "Who did or said what must match the passage; a paraphrase is fine if a reader of the passage alone would agree with it.",
+  "Applied the same way in both rounds (three round-1 labels were tightened to this before round 2: L1-006#0, L1-033#0, L1-033#1)."
  ]
 }

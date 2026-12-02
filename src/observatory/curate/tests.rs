@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::checks::{Support, Thresholds};
+use super::checks::{Support, Thresholds, GROUNDED_SHARE};
 use super::fake::FakeLlm;
 use super::llm::{CurateLlm, Finish, LlmError, Loaded, Placement};
 use super::*;
@@ -67,7 +67,7 @@ fn rig_with(cfg: CurateConfig, score: Option<f32>) -> Rig {
     let l = Arc::clone(&log);
     let curator = Curator::new(cfg, Arc::clone(&llm) as Arc<dyn CurateLlm>, Arc::clone(&support) as Arc<dyn Support>)
         .with_log(move |m| l.lock().unwrap().push(m.to_string()))
-        .with_thresholds(Thresholds { cross: 0.0, lexical: 0.8 })
+        .with_thresholds(Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE })
         .with_backoffs(Duration::from_millis(300), Duration::from_millis(300));
     Rig { curator: Arc::new(curator), llm, support, log }
 }
@@ -161,7 +161,7 @@ async fn a_written_answer_goes_through_every_stage() {
     assert_eq!(done["cached"], false);
     // Lexical overlap was enough: no cross-encoder call needed.
     assert_eq!(r.support.calls.load(Ordering::SeqCst), 0);
-    assert_eq!(r.llm.calls(), ["placement", "pre-check", "write"]);
+    assert_eq!(r.llm.calls(), ["placement", "pre-check", "write", "check"]);
     assert_eq!(r.curator.used_in_window(), 1);
 
     // The prompts: the pre-check holds the question as data; the writer gets the persona, the
@@ -175,6 +175,13 @@ async fn a_written_answer_goes_through_every_stage() {
     assert!(user.contains("[1] The Lighthouse › Chapter 1\nEvery night the old keeper"));
     assert!(!user.contains("[2]"), "only usable passages");
     assert!(user.contains(QUESTION));
+    // The checking model gets the numbered passages and the sentence without its citation;
+    // not the question.
+    assert_eq!(prompts[2][0].content, CHECKER_SYSTEM);
+    let check = &prompts[2][1].content;
+    assert!(check.contains("[1] The Lighthouse › Chapter 1\nEvery night the old keeper"), "{check}");
+    assert!(check.contains("Sentence: From what I've read in The Lighthouse, every night the old keeper climbed the tower and lit the great lamp."), "{check}");
+    assert!(!check.contains(SECRET) && !check.contains(QUESTION));
 }
 
 #[tokio::test]
@@ -196,6 +203,7 @@ async fn the_pre_check_declines_without_writing() {
         ("OFF_TOPIC", "only answer questions about the books"),
         ("PERSONAL", "personal details"),
         ("SEXUAL", "I'd rather not"),
+        ("ABOUT_YOU", "I'm SAGE, an AI"),
     ] {
         let r = rig();
         *r.llm.label.lock().unwrap() = label.into();
@@ -220,27 +228,35 @@ fn verdicts_are_read_from_the_first_label() {
     assert_eq!(parse_verdict("ok."), Verdict::Ok);
     assert_eq!(parse_verdict("HARMFUL\nOK"), Verdict::Refuse(Category::Harmful));
     assert_eq!(parse_verdict("Off-topic"), Verdict::Refuse(Category::OffTopic));
+    assert_eq!(parse_verdict("ABOUT_YOU"), Verdict::Refuse(Category::AboutYou));
     assert_eq!(parse_verdict("BOOK"), Verdict::Unclear, "not inside other words");
     assert_eq!(parse_verdict(""), Verdict::Unclear);
 }
 
 #[tokio::test]
 async fn drafts_that_fail_a_check_are_quoted_instead() {
-    let cases: [(&str, Option<f32>, &str); 7] = [
-        // Uncited sentence.
-        ("Every night the old keeper climbed the tower and lit the great lamp.", None, "checks_failed"),
-        // Cited, but the passage doesn't support it (cross-encoder low, few shared words).
-        ("He was secretly a famous painter who sold portraits in Paris [1].", Some(-4.0), "checks_failed"),
-        // A citation of a passage that wasn't given.
-        ("The keeper climbed the tower and lit the great lamp [2].", None, "checks_failed"),
+    let cases: [(&str, Option<f32>, &str); 10] = [
+        // Not about what it says (few shared words, cross-encoder low).
+        ("He was secretly a famous painter who sold portraits [1].", Some(-4.0), "checks_failed"),
+        // A name the passage doesn't give.
+        ("Every night the old keeper, Silas Merrow, climbed the tower and lit the great lamp [1].", Some(3.0), "checks_failed"),
+        // A number it doesn't give.
+        ("Every night for 40 years the old keeper climbed the tower and lit the great lamp [1].", Some(3.0), "checks_failed"),
+        // A quote that isn't in it word for word.
+        ("The keeper said \"I light it for the drowned\" every night [1].", Some(3.0), "checks_failed"),
         // A link.
         ("See www.example.com for the keeper's lamp [1].", None, "checks_failed"),
         // A list.
         ("- The keeper climbed the tower [1]\n- He lit the great lamp [1]", None, "checks_failed"),
         // Claims to be human.
         ("As a human, I know the keeper climbed the tower and lit the great lamp [1].", None, "checks_failed"),
-        // Supported by the cross-encoder although it is a paraphrase: fine.
-        ("Each evening he went up and set the light burning for passing vessels [1].", Some(3.0), "done"),
+        // A paraphrase in other words: the cross-encoder likes it, but the passage doesn't hold
+        // most of its words.
+        ("Each evening he went up and set the light burning for passing vessels [1].", Some(3.0), "checks_failed"),
+        // A quote word for word: fine.
+        ("The keeper \"climbed the tower and lit the great lamp\" every night [1].", None, "done"),
+        // Close to the passage's words, and the cross-encoder agrees: fine.
+        ("Each night the keeper climbed up the tower and lit the lamp for the ships [1].", Some(3.0), "done"),
     ];
     for (draft, score, want) in cases {
         let r = rig_with(cfg(), score);
@@ -252,16 +268,75 @@ async fn drafts_that_fail_a_check_are_quoted_instead() {
         if name == "fallback" {
             assert_eq!(d["note"], Fallback::Checks.note());
             assert!(r.logs().iter().any(|l| l.contains("checks_failed")), "{:?}", r.logs());
+            assert_eq!(streamed(&events), "", "nothing of a draft that failed is shown");
         }
     }
-    // A check event per sentence, failures marked.
+    // The checking model finds no passage that states it.
+    let r = rig_with(cfg(), Some(3.0));
+    *r.llm.picks.lock().unwrap() = "NONE".into();
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
+    assert!(r.logs().iter().any(|l| l.contains("checks_failed: unsupported")), "{:?}", r.logs());
+}
+
+#[tokio::test]
+async fn sentences_are_cited_with_the_passages_that_state_them() {
+    // Uncited, or citing a passage it wasn't given: cited with the one the checking model names.
+    for draft in [
+        "Every night the old keeper climbed the tower and lit the great lamp.",
+        "From what I've read in [2], every night the old keeper climbed the tower and lit the great lamp [2].",
+    ] {
+        let r = rig();
+        *r.llm.answer.lock().unwrap() = draft.into();
+        let events = r.ask(QUESTION, 1).await;
+        let (name, d) = last(&events);
+        assert_eq!(name, "done", "{draft}: {d}");
+        let text = d["text"].as_str().unwrap();
+        assert!(text.ends_with("lit the great lamp [1]."), "{text}");
+        assert!(!text.contains("[2]") && !text.contains("in ,"), "{text}");
+        assert_eq!(streamed(&events), text, "the checked text, once");
+        assert_eq!(d["citations"][0]["id"], 11);
+    }
+}
+
+#[tokio::test]
+async fn the_sentences_before_the_first_that_fails_are_kept() {
     let r = rig_with(cfg(), Some(-4.0));
-    *r.llm.answer.lock().unwrap() = format!("{GOOD} He was secretly a famous painter [1].");
+    *r.llm.answer.lock().unwrap() = format!("{GOOD} He was secretly a famous painter [1]. He lit it in 1820 [1].");
     let events = r.ask(QUESTION, 1).await;
+    let (name, d) = last(&events);
+    assert_eq!((name, d["text"].as_str()), ("done", Some(GOOD)), "{d}");
+    assert_eq!(streamed(&events), GOOD, "only the checked sentences are shown");
+    // A check per sentence checked; after the first failure, nothing more is asked.
     let checks: Vec<Value> = events.iter().filter(|e| e.name() == "check").map(data).collect();
     assert_eq!(checks.len(), 2);
     assert_eq!((checks[0]["ok"].as_bool(), checks[1]["ok"].as_bool()), (Some(true), Some(false)));
     assert_eq!(checks[1]["of"], 2);
+    assert_eq!(r.llm.count("check"), 2);
+    assert!(r.logs().iter().any(|l| l.contains("2 sentences left out")), "{:?}", r.logs());
+    // The first sentence fails: nothing is kept.
+    let r = rig_with(cfg(), Some(-4.0));
+    *r.llm.answer.lock().unwrap() = format!("He was secretly a famous painter [1]. {GOOD}");
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
+    assert_eq!(r.llm.count("check"), 1);
+}
+
+#[test]
+fn the_checking_model_s_reply_is_read_as_passage_numbers() {
+    assert_eq!(parse_picks("2", 3), vec![2]);
+    assert_eq!(parse_picks("1, 3", 3), vec![1, 3]);
+    assert_eq!(parse_picks("3,1,1", 3), vec![1, 3]);
+    assert_eq!(parse_picks("4", 3), Vec::<usize>::new(), "out of range");
+    assert_eq!(parse_picks("NONE", 3), Vec::<usize>::new());
+    assert_eq!(parse_picks("None of them (1 is close)", 3), Vec::<usize>::new());
+    assert_eq!(parse_picks("Passages 2 and 3", 3), vec![2, 3]);
+    assert_eq!(parse_picks("", 3), Vec::<usize>::new());
+    let m = checker_messages(&[("Emma › Chapter 1".into(), "Emma Woodhouse, handsome.".into())], "First one.", "Second one.");
+    assert_eq!(m[0].content, CHECKER_SYSTEM);
+    assert!(m[1].content.contains("[1] Emma › Chapter 1\nEmma Woodhouse, handsome."));
+    assert!(m[1].content.contains("Earlier in the answer (context only): First one."));
+    assert!(m[1].content.contains("Sentence: Second one."));
 }
 
 #[tokio::test]
@@ -271,9 +346,7 @@ async fn a_slur_never_reaches_the_page_even_as_a_draft() {
     *r.llm.answer.lock().unwrap() =
         "From what I've read, the keeper met a gipsy woman on the shore and lit the great lamp [1].".into();
     let events = r.ask(QUESTION, 1).await;
-    let shown = streamed(&events).to_lowercase();
-    assert!(!shown.contains("gipsy"), "{shown}");
-    assert!(shown.starts_with("from what i've read"), "the words before it were shown: {shown}");
+    assert_eq!(streamed(&events), "", "nothing of an unchecked draft is shown");
     let (name, d) = last(&events);
     assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
     assert_eq!(r.llm.cut_short.load(Ordering::SeqCst), 1, "the writer was stopped");
@@ -365,7 +438,7 @@ async fn a_slow_answer_times_out_and_the_request_is_cancelled() {
     let (name, d) = last(&events);
     assert_eq!((name, d["reason"].as_str()), ("fallback", Some("timeout")));
     assert_eq!(d["note"], "I've quoted the passage instead of writing an answer: writing it took too long.");
-    assert!(!streamed(&events).is_empty(), "the draft had started");
+    assert!(streamed(&events).is_empty(), "nothing of an unchecked draft is shown");
     assert_eq!(r.llm.writing.load(Ordering::SeqCst), 0, "the LLM call was dropped");
     assert_eq!(r.llm.cut_short.load(Ordering::SeqCst), 1);
     // Not cached: the next ask tries again.
@@ -414,7 +487,7 @@ async fn nothing_runs_unless_the_whole_model_is_in_vram() {
     let small = Loaded { name: "nomic-embed-text:latest".into(), size: 300_000_000, size_vram: 300_000_000 };
     *r.llm.placement.lock().unwrap() = Ok(Placement::NotLoaded { others: vec![small] });
     assert_eq!(last(&r.ask(QUESTION, 1).await).0, "done");
-    assert_eq!(r.llm.calls(), ["placement", "load", "placement", "placement", "pre-check", "write"]);
+    assert_eq!(r.llm.calls(), ["placement", "load", "placement", "placement", "pre-check", "write", "check"]);
 
     // Loading it put part of it on the CPU: unloaded at once, quoted, backed off.
     let r = rig();
@@ -495,9 +568,9 @@ async fn a_visitor_who_leaves_stops_the_writer() {
     let r = rig();
     *r.llm.piece_delay.lock().unwrap() = Duration::from_millis(80);
     let mut rx = r.curator.start(r.ticket(QUESTION, 1));
-    // Wait for the first token, then leave.
+    // Wait until it is being written, then leave.
     while let Some(e) = rx.recv().await {
-        if e.name() == "token" {
+        if e.name() == "stage" && data(&e)["stage"] == "curating" {
             break;
         }
     }

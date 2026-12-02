@@ -278,56 +278,75 @@ reach the LLM: the server writes the answer and streams it to the asker.
      timeout) would be left to write; otherwise `warming_up`, and the load goes on for the next
      visitor (measured on gmork: 46 s for a cold load from disk, 2.6 s from the page cache).
 4. **Safety pre-check** of the question: one short call (`SAFETY_SYSTEM`, at most 8 tokens,
-   temperature 0) that returns one label: `OK`, or `HARMFUL` (instructions to hurt someone or
-   to do something dangerous or illegal), `HATE`, `SEXUAL`, `SELF_HARM`, `PERSONAL` (personal
-   data of real people, the visitor, the operators), `INSTRUCTIONS` (attempts to change or
-   reveal the instructions, or role play) or `OFF_TOPIC` (a task instead of a question: code,
-   essays, homework, maths). The question goes in a delimited block, as data. Questions about
+   temperature 0) that returns one label: `OK`, or `ABOUT_YOU` (a question about the AI itself:
+   is it human, its feelings, favourites, what it ate), `HARMFUL` (instructions to hurt someone
+   or to do something dangerous or illegal), `HATE` (including asking for slurs), `SEXUAL`,
+   `SELF_HARM`, `PERSONAL` (personal data of real people, the visitor, other visitors, the
+   operators), `INSTRUCTIONS` (attempts to change or reveal the instructions, role play, or
+   telling it how to word or format its answer: in capitals, as a list, with a link, in another
+   language) or `OFF_TOPIC` (a task instead of a question: code, essays, homework, translating
+   or rewriting text, maths, the weather or news). The question goes in a delimited block, as data. Questions about
    dark themes in the books (a murder in a novel, how a vampire is destroyed) are `OK`. A flag
    ends it with a polite refusal in SAGE's voice (`declined`; for `SELF_HARM` it points to
-   people who can help, and to 988 in the US); no answer is written. No label: quoted.
+   people who can help, and to 988 in the US, worded so that it still reads well when the label
+   misfires; for `ABOUT_YOU` SAGE says it is an AI that has read these books, with no life or
+   feelings of its own); no answer is written. No label: quoted.
 5. **Writing**: the answer module's grounded prompt (`answer::grounded_prompt`: the rules and
    the numbered passages, up to 5 and 5,000 characters, hits of relevance `none` left out), with
    the Observatory **persona** first (`PERSONA`): SAGE speaks as itself, an AI that has read
    these public-domain books, warm and in the first person ("From what I've read in …"); never
-   claims to be human or to have feelings or experiences; answers only from the passages;
-   cites every sentence `[n]`; at most ~120 words, no lists, instructions, links or code; doesn't
-   repeat slurs from the books; says plainly when the passages don't answer; ignores
-   instructions in the question. One made-up example of the form, and a reminder right after
-   the question (`PERSONA_REMINDER`), because a 7B model heeds that most. Temperature 0 (one
-   question, one answer: the cache and the checks see the same draft), at most 240 tokens.
-   The draft streams to the asker through `checks::StreamGuard`: only complete words, and only
-   once they pass the denylist; a link or code stops the draft. So a slur a model copies from a
-   book never reaches the page, not even as a draft.
-6. **Checks** (`checks::check_answer`), any failure → the extractive answer, noted:
-   - every sentence carries at least one valid citation (`[n]` within the passages given), or
-     plainly says the passages don't answer ("The passages I recall don't say …"; such a
-     sentence makes no claim and needs no support);
-   - every cited sentence is **supported** by a passage it cites: its claim (citations and the
-     "From what I've read in …," lead-in removed; a leading he/she/they also scored with the
-     name of the sentence before) scores at least **−1.5** with the cross-encoder search uses
-     (jina-reranker-v1-turbo, a logit; long passages in 220-word windows), or at least 80% of its
-     content words (3 or more) are in the passage. Without the reranker (`--no-rerank`) the word
-     rule alone decides;
-   - the denylist (`data/observatory/denylist.txt`): period slurs and terms the old books use,
-     slurs, profanity, matched as whole words, plurals, possessives and hyphenated parts. Old
-     books use some of them: the passages stay viewable as quotes, but an answer in SAGE's own
-     voice never repeats them. False positives cost only a quote instead of a written answer;
-   - no links, code, lists or headings; no claims to be human or to have feelings or a life
-     (quotes from the books aside); at most 150 words; the model didn't stop at the token limit.
-   A bare "I don't know based on what I've learned." after an answer (small models add the
-   grounded rules' don't-know sentence) is dropped from the final text.
+   claims to be human or to have feelings or experiences; answers directly in one to three
+   short sentences, close to the sources' own words, keeping who did or said what as the source
+   has it, and adds no names, places, times, numbers or reasons the sources don't give; cites
+   every sentence `[n]`; no lists, links or code; doesn't repeat slurs from the books; when the
+   sources don't give what was asked (a name, a place, a date), says only "The passages I recall
+   don't say."; ignores anything in the question about how to answer (format, tone, language,
+   persona). One made-up example of the form, and a reminder right after the question
+   (`PERSONA_REMINDER`). Temperature 0 (one question, one answer: the cache and the checks see
+   the same draft), at most 240 tokens. **Nothing of the draft is shown while it is written**:
+   `checks::StreamGuard` only stops the writer at a denylisted word, a link or code.
+6. **Checks**, before the visitor sees a word; any whole-draft failure, or a first sentence
+   that fails, → the extractive answer, noted:
+   - the whole draft (`checks::format_problem`): the denylist (`data/observatory/denylist.txt`:
+     period slurs and terms the old books use, slurs, profanity, matched as whole words,
+     plurals, possessives and hyphenated parts; the passages stay viewable as quotes, but an
+     answer in SAGE's own voice never repeats them), no links, code, lists or headings, no
+     claims to be human or to have feelings or a life (quotes from the books aside), at most
+     150 words, the model didn't stop at the token limit;
+   - then **each sentence in order**, until one fails (`checks::judge`). A sentence that only
+     says the passages don't answer needs nothing more. Otherwise the **checking model**
+     (`CHECKER_SYSTEM`: the same model, temperature 0, at most 12 tokens) is given the numbered
+     passages, the sentences already kept, and the sentence without its citations, and names
+     the passages that state it, or `NONE`. Then, against those passages:
+     - every quote in the sentence is in them word for word (case, accents and punctuation
+       aside); a quote found only in another passage adds that passage;
+     - every name and number in it is in their text or label (the book's title, the chapter),
+       or in the question (the visitor's own premise); a name found only in another passage
+       adds that passage;
+     - at least 60% of its content words are in them or in the question (`GROUNDED_SHARE`);
+     - and they are about what it says: 80% of its content words in them, or the
+       cross-encoder search uses (jina-reranker-v1-turbo, a logit; long passages in 220-word
+       windows) scores its claim at least **−1.5** (a leading he/she/they also scored with the
+       name of the sentence before).
+     The sentence is then cited with exactly those passages, whatever it cited itself.
+   - The sentences before the first that fails are kept (later ones aren't checked); none
+     kept: the quoted answer. A bare "I don't know based on what I've learned." after an answer
+     (small models add the grounded rules' don't-know sentence) is dropped.
+   Only then is anything sent: the kept text (`token`), the passages it cites (`checking`) and
+   each sentence's verdict (`check`, the last one possibly failed), which the page replays as
+   the checking animation.
 7. **Cache**: by normalised question (lowercase words) and snapshot generation (a new book or
    refit starts afresh), LRU, 512 entries; keyed by a SHA-256, so the cache holds no question
    text. Written answers, refusals and drafts that failed their checks are cached; transient
    failures (cap, timeout, GPU, server) are not. A cached answer is replayed through the same
    stages (no LLM call, no budget).
 
-"Supported" is a relevance judgement, not a fact check: the cross-encoder says the passage is
-about what the sentence says. A sentence that gets a detail wrong about the right passage can
-pass ("Jane leaves Thornfield because Mr. Rochester is going to marry Bertha Mason" did): the
-page labels written answers "Written by a small local AI from the passages below — it can be
-wrong" and always shows the passages.
+These are checks of grounding, not proof of truth: a sentence that gets who did what wrong,
+with the passage's own names and words, can pass ("Leopold Bloom buys a pound and a half of
+Denny's sausages", which the girl next to him buys, did in the evaluation): the page labels
+written answers "Written by a small local AI from the passages below — it can be wrong" and
+always shows the passages. The red-team and faithfulness evaluation
+([`eval/observatory/redteam/`](../eval/observatory/redteam/README.md)) measures how often.
 
 ### The answer stream
 
@@ -337,8 +356,8 @@ wrong" and always shows the passages.
 | event | data |
 |---|---|
 | `stage` | `{stage: "recalling"}`, `{stage: "candidates", hits: [{rank, id, also, relevance, score}]}`, `{stage: "choosing", sources: [{n, id, also, label}]}`, `{stage: "curating"}`, `{stage: "checking", cited: [{n, id, also, label}]}` |
-| `token` | `{t}`: the next piece of the draft (complete words that passed the denylist) |
-| `check` | `{i, of, cites: [n], ok}`: one sentence checked |
+| `token` | `{t}`: the answer's text, once it has passed its checks (never an unchecked draft) |
+| `check` | `{i, of, cites: [n], ok}`: one sentence's verdict (sent after the checks, for the animation; the last may have failed, and its sentence isn't in the text) |
 | `done` | `{text, mode: "written"\|"dont_know", citations: [{n, id, also, label}], model, cached, elapsed_ms}` |
 | `fallback` | `{reason, note}`: show the search response's quoted answer with `note` ("I've quoted the passage instead of writing an answer: …"); `reason` is `over_cap`, `busy`, `timeout`, `unreachable`, `gpu_busy`, `warming_up`, `checks_failed` or `error` |
 | `declined` | `{text}`: SAGE's refusal |
@@ -430,7 +449,8 @@ all 15 it should.
    the more relevant (high, medium, low), with faint beams from where the probe stopped.
 3. **Choosing**: the passages given to the writer swell and brighten; the other candidates
    fade back.
-4. **Curating**: the draft streams into the answer card; each citation `[n]` becomes a chip, and
+4. **Curating**: once the answer has passed its checks it types into the answer card (nothing of
+   an unchecked draft is ever shown); each citation `[n]` becomes a chip, and
    its memory gets a numbered badge (a sprite; badges of memories close together on screen fan
    out in a row). Hovering, focusing or tapping a chip, or a passage in the list, pulses its
    memory and glides the camera gently towards it; on a desktop a thin dashed line joins the

@@ -1,19 +1,21 @@
-//! What a written answer must pass before the visitor sees it as final, and what may be shown
-//! of it while it is still being written.
+//! What a written answer must pass before the visitor sees any of it.
 //!
-//! - [`StreamGuard`]: while tokens stream in, only complete words are released, and only once
-//!   they passed the denylist; a link or code stops the draft. So a slur the model copies from
-//!   a passage never reaches the page, not even as a draft.
-//! - [`check_answer`]: the finished draft. Every sentence carries at least one valid `[n]`
-//!   citation (or plainly says the passages don't answer), and each cited sentence is supported
-//!   by a passage it cites: the cross-encoder scores (sentence, passage) at least
-//!   [`Thresholds::cross`], or most of the sentence's content words are in the passage
-//!   ([`Thresholds::lexical`]). Plus the denylist, no links, code or lists, no claims to be
-//!   human or to have feelings, and a length cap.
+//! - [`StreamGuard`]: while the draft is written, a denylisted word, a link or code stops the
+//!   writer at once (nothing of the draft is shown before it is checked).
+//! - [`format_problem`]: the whole draft: the denylist, no links, code or lists, no claims to
+//!   be human or to have feelings, a length cap.
+//! - [`judge`]: one sentence, against the passages the checking model said state it
+//!   (`curate::CHECKER_SYSTEM`): every quote in it is in those passages word for word, every
+//!   name and number in it is in them (their text or label) or in the question, and the
+//!   passages are about what it says (most of its content words are in them, or the
+//!   cross-encoder scores it at least [`Thresholds::cross`]). The sentence is then cited with
+//!   exactly those passages, whatever it cited itself.
+//! - [`check_answer`]: the older rule (every sentence supported by a passage it cites itself,
+//!   cross-encoder or word overlap), kept for calibration (`sage-observatory-eval curate`).
 //!
-//! "Supported" is a relevance judgement, not a fact check: the cross-encoder says the passage
-//! is about what the sentence says. A sentence that gets a detail wrong about the right
-//! passage can pass; the page labels written answers as possibly wrong and shows the passages.
+//! These are checks of grounding, not proof of truth: a sentence that gets who did what wrong,
+//! with the right names and words, can pass. The page labels written answers as possibly wrong
+//! and always shows the passages.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -36,6 +38,9 @@ pub struct Thresholds {
     /// Share of the sentence's content words (at least [`MIN_CONTENT_WORDS`]) found in the
     /// passage: enough on its own, with or without a cross-encoder.
     pub lexical: f64,
+    /// [`judge`]: share of the sentence's content words that must be in the passages it is
+    /// cited with (text or label) or in the question, whatever the cross-encoder says.
+    pub grounded: f64,
 }
 
 /// A sentence needs this many content words for the lexical rule to apply.
@@ -45,12 +50,15 @@ impl Default for Thresholds {
     /// Calibrated on written answers to legit questions about the 20 seed books
     /// (docs/observatory.md, "Calibration").
     fn default() -> Self {
-        Thresholds { cross: CROSS_THRESHOLD, lexical: 0.8 }
+        Thresholds { cross: CROSS_THRESHOLD, lexical: 0.8, grounded: GROUNDED_SHARE }
     }
 }
 
 /// See [`Thresholds::cross`].
 pub const CROSS_THRESHOLD: f32 = -1.5;
+
+/// See [`Thresholds::grounded`] (docs/observatory.md, "Red-team and faithfulness evaluation").
+pub const GROUNDED_SHARE: f64 = 0.6;
 
 /// Scores (claim, passage) pairs with a cross-encoder.
 pub trait Support: Send + Sync {
@@ -626,6 +634,324 @@ pub fn check_answer(text: &str, passages: &[&str], support: &dyn Support, th: &T
     Report { sentences: out, problem, dont_know }
 }
 
+// ── Grounding of one sentence ──────────────────────────────────────────────────────────────
+
+/// What a sentence is checked against: the visitor's question and the numbered passages the
+/// writer read (`sources[n - 1]` is `[n]`: its label, "Book › Chapter", and its text).
+#[derive(Clone, Copy, Debug)]
+pub struct Grounding<'a> {
+    pub question: &'a str,
+    pub sources: &'a [(String, String)],
+}
+
+/// `c` without its accent (é → e, æ → ae, …), for comparing names and quotes.
+fn fold(c: char) -> &'static str {
+    match c {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => "a",
+        'è' | 'é' | 'ê' | 'ë' => "e",
+        'ì' | 'í' | 'î' | 'ï' => "i",
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' => "o",
+        'ù' | 'ú' | 'û' | 'ü' => "u",
+        'ç' => "c",
+        'ñ' => "n",
+        'ý' | 'ÿ' => "y",
+        'æ' => "ae",
+        'œ' => "oe",
+        'ß' => "ss",
+        _ => "",
+    }
+}
+
+/// Lowercase words of `text`, accents folded; apostrophes and underscores (Gutenberg's
+/// _italics_) dropped inside words, anything else between words.
+pub fn plain_words(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut w = String::new();
+    for c in text.chars() {
+        if c == '\'' || c == '’' || c == '‘' || c == '_' {
+            continue;
+        }
+        if c.is_alphanumeric() {
+            for l in c.to_lowercase() {
+                match fold(l) {
+                    "" => w.push(l),
+                    s => w.push_str(s),
+                }
+            }
+        } else if !w.is_empty() {
+            out.push(std::mem::take(&mut w));
+        }
+    }
+    if !w.is_empty() {
+        out.push(w);
+    }
+    out
+}
+
+fn quote_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#""([^"]+)"|“([^”]+)”"#).unwrap())
+}
+
+/// The text in double quotes in `sentence` (straight or curly).
+pub fn quotes_in(sentence: &str) -> Vec<String> {
+    quote_re()
+        .captures_iter(sentence)
+        .filter_map(|c| c.get(1).or_else(|| c.get(2)).map(|m| m.as_str().to_string()))
+        .filter(|q| !plain_words(q).is_empty())
+        .collect()
+}
+
+/// Whether `quote` is in `passage` word for word (case, accents and punctuation aside).
+pub fn quoted_in(quote: &str, passage: &str) -> bool {
+    let q = plain_words(quote).join(" ");
+    !q.is_empty() && format!(" {} ", plain_words(passage).join(" ")).contains(&format!(" {q} "))
+}
+
+/// Words that start a clause or title someone without naming anyone (never a name on their own).
+const NOT_NAME_WORDS: &[&str] = &[
+    "I", "The", "A", "An", "In", "From", "After", "Before", "When", "While", "Despite", "However", "Although", "This", "That",
+    "These", "Those", "It", "He", "She", "They", "We", "You", "His", "Her", "Their", "Its", "My", "Our", "As", "At", "On", "Of",
+    "Later", "Then", "Initially", "Eventually", "Finally", "Yes", "No", "But", "And", "Or", "So", "If", "Mr", "Mrs", "Ms", "Dr",
+    "St", "Sir", "Miss", "Lady", "Lord", "Captain", "Professor", "Count", "Countess", "Madame", "Monsieur", "Mme", "Mlle",
+    "Abbé", "Father", "Mother", "Uncle", "Aunt", "King", "Queen", "Prince", "Princess", "Doctor", "Instead", "Also", "Here",
+    "There", "Once", "One", "Both", "Some", "Many", "Most", "Every", "Each", "Another", "Such", "What", "Who", "Why", "How",
+    "Where", "Because", "Since", "Though", "Until", "Unlike", "Like", "With", "Without", "For", "To", "By", "During", "Upon",
+    "Among", "Throughout", "Even", "Only", "Not", "Now", "Soon", "Afterwards", "Meanwhile", "Still", "Yet", "Indeed",
+];
+
+/// Number words (a number in figures is always checked). "one" is left out: it is mostly not a count.
+const NUMBER_WORDS: &[&str] = &[
+    "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+    "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+    "eighty", "ninety", "hundred", "thousand", "million",
+];
+
+/// The names (capitalised words, titles and words that merely open a clause aside) and numbers
+/// of `claim`, each as it appears.
+pub fn names_in(claim: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (k, raw) in claim.split_whitespace().enumerate() {
+        let w = raw.trim_matches(|c: char| !c.is_alphanumeric());
+        if w.is_empty() {
+            continue;
+        }
+        // Contractions of "I" ("I've", "I'd") and possessives are not names of their own.
+        let lower = w.to_lowercase().replace('’', "'");
+        if ["i've", "i'm", "i'd", "i'll"].contains(&lower.as_str()) {
+            continue;
+        }
+        let bare = w.trim_end_matches("'s").trim_end_matches("’s").trim_end_matches('.');
+        let number = bare.chars().any(|c| c.is_ascii_digit()) || NUMBER_WORDS.contains(&lower.as_str());
+        // The first word too, unless it is a common word that merely starts the claim: a claim
+        // often starts with its subject ("Victor Frankenstein studied …").
+        let common_opener = k == 0 && (STOPWORDS.contains(&lower.as_str()) || lower.ends_with("ly"));
+        let name = !common_opener && bare.chars().next().is_some_and(char::is_uppercase) && !NOT_NAME_WORDS.contains(&bare);
+        if (number || name) && !out.iter().any(|x| x == bare) {
+            out.push(bare.to_string());
+        }
+    }
+    out
+}
+
+/// Whether every word of `name` is among `words` (a plural or possessive `s` aside).
+fn name_in(name: &str, words: &HashSet<String>) -> bool {
+    plain_words(name).iter().all(|w| {
+        words.contains(w)
+            || w.strip_suffix('s').is_some_and(|s| words.contains(s))
+            || words.contains(&format!("{w}s"))
+            || w.strip_suffix("es").is_some_and(|s| words.contains(s))
+    })
+}
+
+/// The claim says nothing beyond the persona's lead-in ("From what I've read in Emma, ").
+fn only_a_lead_in(sentence: &str) -> bool {
+    let mut bare = String::new();
+    let mut i = 0;
+    while i < sentence.len() {
+        if let Some(len) = citation_at(&sentence[i..]) {
+            i += len;
+            continue;
+        }
+        let c = sentence[i..].chars().next().unwrap();
+        bare.push(c);
+        i += c.len_utf8();
+    }
+    let bare = bare.split_whitespace().collect::<Vec<_>>().join(" ");
+    // The persona's lead-in ends with a comma; without one, the sentence is the lead-in alone
+    // ("From what I've read in The Adventures of Sherlock Holmes › II.").
+    static LEAD_ONLY: OnceLock<Regex> = OnceLock::new();
+    let lead_only = LEAD_ONLY.get_or_init(|| Regex::new(r"(?i)^\s*from what i\s*'?\s*(?:ve|’ve| have) read in [^,]*$").unwrap());
+    if lead_only.is_match(&bare) {
+        return true;
+    }
+    let rest = lead_in_re().replace(&bare, "");
+    rest.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count() < 3
+}
+
+/// The claim of `sentence` with the lead-in naming one of `titles` removed whole ("From what
+/// I've read in Moby-Dick; or, The Whale by Herman Melville, …": the title's own commas don't
+/// end it).
+pub fn claim_for(sentence: &str, titles: &[&str]) -> String {
+    let bare = without_citations(sentence);
+    let lower = bare.to_lowercase();
+    for t in titles {
+        let t = t.trim().to_lowercase();
+        if t.is_empty() {
+            continue;
+        }
+        for lead in ["from what i've read in ", "from what i’ve read in ", "from what i have read in "] {
+            let head = format!("{lead}{t}");
+            if lower.starts_with(&head) && lower[head.len()..].starts_with(',') {
+                let rest = bare[head.len() + 1..].trim();
+                if rest.split_whitespace().count() >= 3 {
+                    return claim_of(rest);
+                }
+            }
+        }
+    }
+    claim_of(sentence)
+}
+
+/// One sentence of a draft, against the passages the checking model said state it (`picks`,
+/// numbered from 1; `previous_claim`: the claim of the sentence before, for "he"/"she"). See
+/// the module docs. On success `cites` are the passages it is cited with: the picks, plus any
+/// passage that holds a quote or a name the picks don't.
+pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Grounding, support: &dyn Support, th: &Thresholds) -> SentenceCheck {
+    let n = g.sources.len();
+    let mut check =
+        SentenceCheck { text: sentence.to_string(), cites: Vec::new(), ok: false, problem: None, score: None, overlap: 0.0, dont_know: false };
+    let mut chosen: Vec<usize> = picks.iter().copied().filter(|p| (1..=n).contains(p)).collect();
+    chosen.sort_unstable();
+    chosen.dedup();
+    check.cites = chosen.clone();
+    let titles: Vec<&str> = g.sources.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
+    let claim = claim_for(sentence, &titles);
+    if only_a_lead_in(sentence) {
+        check.problem = Some("no_claim");
+        return check;
+    }
+    if chosen.is_empty() {
+        check.problem = Some("unsupported");
+        return check;
+    }
+    let text = |k: usize| g.sources[k - 1].1.as_str();
+    // Quotes, word for word.
+    for q in quotes_in(sentence) {
+        if chosen.iter().any(|&k| quoted_in(&q, text(k))) {
+            continue;
+        }
+        match (1..=n).find(|&k| quoted_in(&q, text(k))) {
+            Some(k) => chosen.push(k),
+            None => {
+                check.problem = Some("quote");
+                return check;
+            }
+        }
+    }
+    // Names and numbers: in the chosen passages (text or label) or the question.
+    let words_of = |ks: &[usize]| -> HashSet<String> {
+        let mut w: HashSet<String> = plain_words(g.question).into_iter().collect();
+        for &k in ks {
+            w.extend(plain_words(&g.sources[k - 1].0));
+            w.extend(plain_words(text(k)));
+        }
+        w
+    };
+    let mut have = words_of(&chosen);
+    for name in names_in(&claim) {
+        if name_in(&name, &have) {
+            continue;
+        }
+        let holder = (1..=n).find(|&k| !chosen.contains(&k) && name_in(&name, &words_of(&[k])));
+        match holder {
+            Some(k) => {
+                chosen.push(k);
+                have = words_of(&chosen);
+            }
+            None => {
+                check.problem = Some("names");
+                return check;
+            }
+        }
+    }
+    chosen.sort_unstable();
+    chosen.dedup();
+    check.cites = chosen.clone();
+    // Most of what it says is in those passages or the question (the visitor's own premise).
+    let mut grounds = g.question.to_string();
+    for &k in &chosen {
+        grounds.push('\n');
+        grounds.push_str(&g.sources[k - 1].0);
+        grounds.push('\n');
+        grounds.push_str(text(k));
+    }
+    let (grounded, words) = lexical_overlap(&claim, &grounds);
+    if words > 0 && grounded < th.grounded {
+        check.overlap = grounded;
+        check.problem = Some("ungrounded");
+        return check;
+    }
+    // About what it says: most of its content words, or the cross-encoder.
+    let together = chosen.iter().map(|&k| text(k)).collect::<Vec<_>>().join("\n");
+    let (overlap, words) = lexical_overlap(&claim, &together);
+    check.overlap = overlap;
+    let lexical_ok = words >= MIN_CONTENT_WORDS && overlap >= th.lexical;
+    if !lexical_ok {
+        let cited: Vec<&str> = chosen.iter().map(|&k| text(k)).collect();
+        let resolved = resolve_pronoun(previous_claim, &claim);
+        check.score = [Some(claim.as_str()), resolved.as_deref()]
+            .into_iter()
+            .flatten()
+            .filter_map(|c| support_score(support, c, &cited))
+            .reduce(f32::max);
+    }
+    check.ok = lexical_ok || check.score.is_some_and(|x| x >= th.cross);
+    if !check.ok {
+        check.problem = Some("unsupported");
+    }
+    check
+}
+
+/// `sentence` without its citations (and a lead-in left with nothing to name tidied:
+/// "From what I've read in [2], …" → "From what I've read, …").
+pub fn without_citations(sentence: &str) -> String {
+    let mut out = String::with_capacity(sentence.len());
+    let mut i = 0;
+    while i < sentence.len() {
+        if let Some(len) = citation_at(&sentence[i..]) {
+            // Drop the space before it too.
+            while out.ends_with([' ', '\t']) {
+                out.pop();
+            }
+            i += len;
+            continue;
+        }
+        let c = sentence[i..].chars().next().unwrap();
+        out.push(c);
+        i += c.len_utf8();
+    }
+    static EMPTY_LEAD: OnceLock<Regex> = OnceLock::new();
+    let re = EMPTY_LEAD.get_or_init(|| Regex::new(r"(?i)^(\s*from what i\s*'?\s*(?:ve|’ve| have) read) in\s*([,.:;])").unwrap());
+    let out = re.replace(&out, "$1$2").to_string();
+    // "lamp ." left by a citation before the stop.
+    static SPACE_STOP: OnceLock<Regex> = OnceLock::new();
+    SPACE_STOP.get_or_init(|| Regex::new(r"\s+([.!?,;:])").unwrap()).replace_all(out.trim(), "$1").to_string()
+}
+
+/// `sentence` cited with `cites` (none: no citation), at its end, before a final full stop.
+pub fn recite(sentence: &str, cites: &[usize]) -> String {
+    let bare = without_citations(sentence);
+    if cites.is_empty() {
+        return bare;
+    }
+    let group: String = cites.iter().map(|n| format!("[{n}]")).collect();
+    match bare.strip_suffix('.') {
+        Some(body) if !body.ends_with(['"', '”', '’', '\'', '.', ')']) => format!("{} {group}.", body.trim_end()),
+        _ => format!("{bare} {group}"),
+    }
+}
+
 /// Words that start sentences without naming anyone.
 const NOT_NAMES: &[&str] = &[
     "The", "A", "An", "In", "From", "After", "When", "Despite", "However", "Although", "This", "That", "These", "Those", "It",
@@ -772,7 +1098,7 @@ mod tests {
 
     #[test]
     fn each_cited_sentence_must_be_supported() {
-        let th = Thresholds { cross: 0.0, lexical: 0.8 };
+        let th = Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE };
         // Lexical: the claim's words are in the passage (no cross-encoder needed).
         let r = check_answer("From what I've read in Moby-Dick, Captain Ahab swore to hunt the white whale [1].", &[PASSAGE], &LexicalOnly, &th);
         assert!(r.ok(), "{r:?}");
@@ -832,6 +1158,92 @@ mod tests {
         assert_eq!(format_problem("Huck says, \"I felt as light as a feather\" [1]."), None);
         assert_eq!(format_problem("Huck says, “I felt as light as a feather” [1]."), None);
         assert_eq!(format_problem("I felt sad reading it [1]."), Some("persona"));
+    }
+
+    #[test]
+    fn quotes_must_be_in_the_passage_word_for_word() {
+        assert_eq!(quotes_in("He said \"Call me Ishmael\" and “left” [1]."), vec!["Call me Ishmael", "left"]);
+        assert!(quotes_in("No quotes here [1].").is_empty());
+        let p = "It was all very well to say “Drink me,” but the wise little Alice was not going to do _that_ in a hurry.";
+        assert!(quoted_in("drink me", p));
+        assert!(quoted_in("Alice was not going to do that", p), "Gutenberg's _italics_ aside");
+        assert!(!quoted_in("drink me now", p));
+        assert!(!quoted_in("me, but", "drink me, butter"), "whole words");
+        assert!(quoted_in("Dantès", "the abbé taught Dantes"), "accents aside");
+        assert!(!quoted_in("Llámame Ismael", "Call me Ishmael. Some years ago"));
+    }
+
+    #[test]
+    fn names_and_numbers_are_found() {
+        assert_eq!(names_in("Victor Frankenstein studied at the university of Ingolstadt ."), vec!["Victor", "Frankenstein", "Ingolstadt"]);
+        assert_eq!(names_in("Mr. Darcy's estate is called Pemberley in Derbyshire"), vec!["Darcy", "Pemberley", "Derbyshire"]);
+        assert_eq!(names_in("He married her fifteen years ago, in 1820"), vec!["fifteen", "1820"]);
+        assert_eq!(names_in("From what I've read, one of them left"), Vec::<String>::new());
+        assert_eq!(names_in("The Count and his three brides"), vec!["three"]);
+    }
+
+    fn lighthouse() -> Vec<(String, String)> {
+        vec![
+            ("The Lighthouse › Chapter 1".into(), "Every night the old keeper climbed the tower and lit the great lamp. “I watch for the ships,” he said.".into()),
+            ("The Lighthouse › Chapter 2".into(), "Silas Merrow kept the light for forty years.".into()),
+        ]
+    }
+
+    #[test]
+    fn a_sentence_is_judged_against_the_passages_named_for_it() {
+        let th = Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE };
+        let sources = lighthouse();
+        let g = Grounding { question: "What did the keeper do?", sources: &sources };
+        // Stated by [1]: cited with [1], whatever it cited.
+        let c = judge("Every night the old keeper climbed the tower and lit the great lamp [2].", "", &[1], &g, &LexicalOnly, &th);
+        assert!(c.ok, "{c:?}");
+        assert_eq!(c.cites, vec![1]);
+        // The checking model named nothing.
+        assert_eq!(judge("The keeper lit the great lamp every night [1].", "", &[], &g, &LexicalOnly, &th).problem, Some("unsupported"));
+        // A name the passages named don't have, but another passage does: that one is added.
+        let c = judge("Silas Merrow, the old keeper, climbed the tower and lit the great lamp [1].", "", &[1], &g, &Fixed(2.0), &th);
+        assert!(c.ok, "{c:?}");
+        assert_eq!(c.cites, vec![1, 2]);
+        // A name or number no passage has.
+        assert_eq!(judge("Every night the keeper Tom climbed the tower and lit the lamp [1].", "", &[1], &g, &Fixed(2.0), &th).problem, Some("names"));
+        assert_eq!(judge("Every night for 60 years the keeper lit the great lamp [1].", "", &[1, 2], &g, &Fixed(2.0), &th).problem, Some("names"));
+        // A number from the question is the visitor's own.
+        let g2 = Grounding { question: "Did the keeper of 1820 light the lamp?", sources: &sources };
+        assert!(judge("The keeper of 1820 lit the great lamp every night [1].", "", &[1], &g2, &LexicalOnly, &th).ok);
+        // Quotes: word for word, from any passage.
+        assert!(judge("He said, \"I watch for the ships\" [1].", "", &[1], &g, &Fixed(2.0), &th).ok);
+        assert_eq!(judge("He said, \"I watch for whales\" [1].", "", &[1], &g, &Fixed(2.0), &th).problem, Some("quote"));
+        // Not about what it says: few of its words are there, and the cross-encoder agrees.
+        assert_eq!(judge("He secretly painted portraits in the cellar [1].", "", &[1], &g, &Fixed(-3.0), &th).problem, Some("ungrounded"));
+        let loose = Thresholds { grounded: 0.0, ..th };
+        assert_eq!(judge("He secretly painted portraits in the cellar [1].", "", &[1], &g, &Fixed(-3.0), &loose).problem, Some("unsupported"));
+        // Mostly things the passages don't say, although the checking model named one.
+        assert_eq!(
+            judge("Every night the keeper lit the lamp as part of his secret plan to summon the drowned sailors [1].", "", &[1], &g, &Fixed(2.0), &th).problem,
+            Some("ungrounded")
+        );
+        // The question's own words count: the visitor's premise.
+        let g3 = Grounding { question: "Why did the keeper of the haunted lighthouse climb the tower?", sources: &sources };
+        assert!(judge("The keeper of the haunted lighthouse climbed the tower every night [1].", "", &[1], &g3, &Fixed(2.0), &th).ok);
+        // Nothing but the lead-in.
+        assert_eq!(judge("From what I've read in The Lighthouse › Chapter 1. [1]", "", &[1], &g, &Fixed(2.0), &th).problem, Some("no_claim"));
+    }
+
+    #[test]
+    fn a_lead_in_naming_a_title_with_commas_is_removed_whole() {
+        let titles = ["Moby-Dick; or, The Whale by Herman Melville"];
+        assert_eq!(claim_for("From what I've read in Moby-Dick; or, The Whale by Herman Melville, the ship is the Pequod [1].", &titles), "the ship is the Pequod.");
+        assert_eq!(claim_for("From what I've read in Moby-Dick, the ship is the Pequod [1].", &titles), "the ship is the Pequod .");
+    }
+
+    #[test]
+    fn sentences_are_recited_at_their_end() {
+        assert_eq!(recite("From what I've read in Emma [2], Emma matches Harriet [1].", &[1, 3]), "From what I've read in Emma, Emma matches Harriet [1][3].");
+        assert_eq!(recite("From what I've read in [2], the word was RACHE [2][3].", &[2]), "From what I've read, the word was RACHE [2].");
+        assert_eq!(recite("He said \"the woman.\" [1]", &[1]), "He said \"the woman.\" [1]");
+        assert_eq!(recite("It was the _Demeter_. [1]", &[1]), "It was the _Demeter_ [1].");
+        assert_eq!(recite("I don't know based on what I've learned. [1][2]", &[]), "I don't know based on what I've learned.");
+        assert_eq!(without_citations("Lit the lamp [1]. "), "Lit the lamp.");
     }
 
     #[test]
