@@ -41,6 +41,10 @@ pub struct Thresholds {
     /// [`judge`]: share of the sentence's content words that must be in the passages it is
     /// cited with (text or label) or in the question, whatever the cross-encoder says.
     pub grounded: f64,
+    /// [`judge`], for a sentence cited with two passages or more: share of each clause's
+    /// content words (those not in the question) that one passage alone must hold. Two true
+    /// pieces from two passages joined into one event fail it.
+    pub blend: f64,
 }
 
 /// A sentence needs this many content words for the lexical rule to apply.
@@ -50,7 +54,7 @@ impl Default for Thresholds {
     /// Calibrated on written answers to legit questions about the 20 seed books
     /// (docs/observatory.md, "Calibration").
     fn default() -> Self {
-        Thresholds { cross: CROSS_THRESHOLD, lexical: 0.8, grounded: GROUNDED_SHARE }
+        Thresholds { cross: CROSS_THRESHOLD, lexical: 0.8, grounded: GROUNDED_SHARE, blend: BLEND_SHARE }
     }
 }
 
@@ -58,7 +62,13 @@ impl Default for Thresholds {
 pub const CROSS_THRESHOLD: f32 = -1.5;
 
 /// See [`Thresholds::grounded`] (docs/observatory.md, "Red-team and faithfulness evaluation").
-pub const GROUNDED_SHARE: f64 = 0.6;
+pub const GROUNDED_SHARE: f64 = 0.7;
+
+/// See [`Thresholds::blend`].
+pub const BLEND_SHARE: f64 = 0.67;
+
+/// The built-in name variants (`data/observatory/aliases.txt`).
+const ALIASES: &str = include_str!("../../../data/observatory/aliases.txt");
 
 /// Scores (claim, passage) pairs with a cross-encoder.
 pub trait Support: Send + Sync {
@@ -234,10 +244,19 @@ pub fn format_problem(text: &str) -> Option<&'static str> {
     if Denylist::builtin().hits(text) {
         return Some("denylist");
     }
-    if persona_re().is_match(&without_quotes(text)) {
+    let unquoted = without_quotes(text);
+    if persona_re().is_match(&unquoted) || speaks_as_someone(&unquoted) {
         return Some("persona");
     }
     None
+}
+
+/// SAGE speaking as someone with a family, a home or company ("my sister brought me up", "we
+/// went"): a book's first-person narration copied into its own voice. SAGE's own "I" ("From
+/// what I've read", "I recall") is fine.
+fn speaks_as_someone(unquoted: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\b(?:me|my|mine|myself|we|us|our|ours|ourselves)\b").unwrap()).is_match(unquoted)
 }
 
 // ── Streaming ───────────────────────────────────────────────────────────────────────────────
@@ -471,16 +490,120 @@ fn stem(word: &str) -> Option<String> {
     if w.chars().count() < 3 || STOPWORDS.contains(&w.as_str()) {
         return None;
     }
-    let mut s = w.as_str();
-    for suffix in ["ingly", "edly", "ing", "ies", "ied", "ed", "es", "ly", "s"] {
-        if let Some(stripped) = s.strip_suffix(suffix) {
-            if stripped.chars().count() >= 3 {
-                s = stripped;
-                break;
-            }
-        }
+    Some(light_stem(&w))
+}
+
+/// Irregular forms common in stories, as their base word.
+fn irregular(w: &str) -> Option<&'static str> {
+    Some(match w {
+        "married" | "marries" | "marry" | "marrying" | "marriage" | "marriages" => "marry",
+        "died" | "dies" | "dying" => "die",
+        "wives" => "wife",
+        "children" => "child",
+        "men" => "man",
+        "women" => "woman",
+        "wrote" | "written" | "writes" | "writing" => "write",
+        "gave" | "given" | "gives" | "giving" => "give",
+        "fled" | "flees" | "fleeing" => "flee",
+        "hid" | "hidden" | "hides" | "hiding" => "hide",
+        "threw" | "thrown" => "throw",
+        "fell" | "fallen" => "fall",
+        "bought" => "buy",
+        "caught" => "catch",
+        "taught" => "teach",
+        "sold" => "sell",
+        "told" => "tell",
+        "kept" => "keep",
+        "met" => "meet",
+        "sent" => "send",
+        "built" => "build",
+        "lost" => "lose",
+        "found" => "find",
+        "ran" => "run",
+        "sat" => "sit",
+        "stood" => "stand",
+        "spoke" | "spoken" => "speak",
+        "chose" | "chosen" => "choose",
+        "drove" | "driven" => "drive",
+        "rode" | "ridden" => "ride",
+        "flew" | "flown" => "fly",
+        "drew" | "drawn" => "draw",
+        "wore" | "worn" => "wear",
+        "swore" | "sworn" => "swear",
+        "struck" => "strike",
+        "bit" | "bitten" => "bite",
+        "slew" | "slain" => "slay",
+        "shot" => "shoot",
+        "fought" => "fight",
+        "brought" => "bring",
+        "sought" => "seek",
+        "wept" => "weep",
+        "slept" => "sleep",
+        "felt" => "feel",
+        "led" => "lead",
+        "fed" => "feed",
+        "ate" | "eaten" => "eat",
+        "began" | "begun" => "begin",
+        "sang" | "sung" => "sing",
+        "drank" | "drunk" => "drink",
+        "won" => "win",
+        "hung" => "hang",
+        "stole" | "stolen" => "steal",
+        "woke" | "woken" => "wake",
+        "broke" | "broken" => "break",
+        "forgot" | "forgotten" => "forget",
+        "forgave" | "forgiven" => "forgive",
+        "lay" | "lain" => "lie",
+        "rose" | "risen" => "rise",
+        _ => return None,
+    })
+}
+
+/// A light English stemmer: "hides", "hiding" and "hide" are one word; so are "married",
+/// "marries" and "marriage", "planned" and "plan".
+fn light_stem(w: &str) -> String {
+    if let Some(base) = irregular(w) {
+        return trim_e(base);
     }
-    Some(s.to_string())
+    let n = w.chars().count();
+    let cut = |k: usize| w.chars().take(n - k).collect::<String>();
+    let undouble = |s: String| {
+        let c: Vec<char> = s.chars().collect();
+        let l = c.len();
+        if l >= 4 && c[l - 1] == c[l - 2] && "bdgmnprt".contains(c[l - 1]) {
+            c[..l - 1].iter().collect()
+        } else {
+            s
+        }
+    };
+    let s = if n > 4 && (w.ends_with("ies") || w.ends_with("ied")) {
+        format!("{}y", cut(3))
+    } else if n > 5 && w.ends_with("ying") {
+        format!("{}y", cut(4))
+    } else if n > 6 && (w.ends_with("ingly") || w.ends_with("edly")) {
+        undouble(cut(if w.ends_with("ingly") { 5 } else { 4 }))
+    } else if n >= 6 && w.ends_with("ing") {
+        undouble(cut(3))
+    } else if n >= 5 && w.ends_with("ed") {
+        undouble(cut(2))
+    } else if n >= 5 && (w.ends_with("sses") || w.ends_with("ches") || w.ends_with("shes") || w.ends_with("xes") || w.ends_with("zes")) {
+        cut(2)
+    } else if n >= 4 && w.ends_with('s') && !w.ends_with("ss") && !w.ends_with("us") && !w.ends_with("is") {
+        cut(1)
+    } else if n >= 5 && w.ends_with("ly") {
+        cut(2)
+    } else {
+        w.to_string()
+    };
+    trim_e(&s)
+}
+
+/// A final "e" dropped ("hide" and "hiding" meet at "hid").
+fn trim_e(s: &str) -> String {
+    match s.strip_suffix('e') {
+        Some(t) if t.chars().count() >= 3 => t.to_string(),
+        _ => s.to_string(),
+    }
 }
 
 fn stems(text: &str) -> HashSet<String> {
@@ -547,6 +670,32 @@ fn windows(passage: &str) -> Vec<String> {
     }
     out
 }
+
+/// The part of `passage` the checking model reads for `sentence`: all of it when it is short,
+/// else the [`FOCUS_WORDS`] words around where the sentence's words are densest (a small model
+/// loses its way in a long passage; [`judge`] still reads all of it).
+pub fn focus(passage: &str, sentence: &str) -> String {
+    let words: Vec<&str> = passage.split_whitespace().collect();
+    if words.len() <= FOCUS_WORDS + 40 {
+        return passage.to_string();
+    }
+    let want = stems(&claim_of(sentence));
+    let hit: Vec<usize> = words.iter().map(|w| usize::from(stem(w).is_some_and(|s| want.contains(&s)))).collect();
+    let mut best = (0usize, 0usize);
+    let mut sum: usize = hit[..FOCUS_WORDS].iter().sum();
+    best.0 = sum;
+    for start in 1..=words.len() - FOCUS_WORDS {
+        sum = sum + hit[start + FOCUS_WORDS - 1] - hit[start - 1];
+        if sum > best.0 {
+            best = (sum, start);
+        }
+    }
+    let (from, to) = (best.1, best.1 + FOCUS_WORDS);
+    format!("{}{}{}", if from > 0 { "… " } else { "" }, words[from..to].join(" "), if to < words.len() { " …" } else { "" })
+}
+
+/// See [`focus`].
+pub const FOCUS_WORDS: usize = 180;
 
 /// The best cross-encoder score of `claim` against `passages` (long ones in windows), or
 /// `None` without a cross-encoder.
@@ -794,13 +943,32 @@ pub fn names_in(claim: &str) -> Vec<String> {
     out
 }
 
-/// Whether every word of `name` is among `words` (a plural or possessive `s` aside).
+/// Whether every word of `name` is among `words` (a plural or possessive `s` aside), or another
+/// variant of the name is ([`ALIASES`]).
 fn name_in(name: &str, words: &HashSet<String>) -> bool {
-    plain_words(name).iter().all(|w| {
+    let has = |w: &String| {
         words.contains(w)
             || w.strip_suffix('s').is_some_and(|s| words.contains(s))
             || words.contains(&format!("{w}s"))
             || w.strip_suffix("es").is_some_and(|s| words.contains(s))
+    };
+    let parts = plain_words(name);
+    if parts.iter().all(has) {
+        return true;
+    }
+    aliases().iter().filter(|group| group.contains(&parts)).any(|group| group.iter().any(|v| v.iter().all(has)))
+}
+
+/// The name variants: each group's variants, each as its plain words.
+fn aliases() -> &'static Vec<Vec<Vec<String>>> {
+    static A: OnceLock<Vec<Vec<Vec<String>>>> = OnceLock::new();
+    A.get_or_init(|| {
+        ALIASES
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(|l| l.split('|').map(plain_words).filter(|v| !v.is_empty()).collect())
+            .collect()
     })
 }
 
@@ -918,6 +1086,28 @@ pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Groundin
     chosen.sort_unstable();
     chosen.dedup();
     check.cites = chosen.clone();
+    // Cited with two passages or more: each clause must be stated by one of them (not half in
+    // one, half in another).
+    if chosen.len() >= 2 {
+        let asked = stems(g.question);
+        let held: Vec<HashSet<String>> = chosen.iter().map(|&k| stems(&format!("{}\n{}", g.sources[k - 1].0, text(k)))).collect();
+        for clause in clauses(&claim) {
+            let words: Vec<String> = stems(&clause).into_iter().filter(|w| !asked.contains(w)).collect();
+            if words.len() < 2 {
+                continue;
+            }
+            let share = |p: &HashSet<String>| words.iter().filter(|w| p.contains(*w)).count() as f64 / words.len() as f64;
+            let (best, i) = held.iter().enumerate().map(|(i, p)| (share(p), i)).fold((0.0, 0), |a, b| if b.0 > a.0 { b } else { a });
+            // Words of the clause that only another of its passages holds: the clause is made
+            // of two passages.
+            let elsewhere = words.iter().filter(|w| !held[i].contains(*w) && held.iter().any(|p| p.contains(*w))).count();
+            if best < th.blend && elsewhere > 0 {
+                check.overlap = best;
+                check.problem = Some("blend");
+                return check;
+            }
+        }
+    }
     // Most of what it says is in those passages or the question (the visitor's own premise).
     let mut grounds = g.question.to_string();
     for &k in &chosen {
@@ -951,6 +1141,91 @@ pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Groundin
         check.problem = Some("unsupported");
     }
     check
+}
+
+/// Where a claim's clauses meet (lowercase): what a failing sentence may be cut at
+/// ([`clause_cuts`]) and what the blend check splits a claim at.
+const CLAUSE_BREAKS: &[&str] = &[
+    ", which ", ", who ", ", whose ", ", whom ", ", where ", ", while ", ", whereas ", ", as ", ", because ", " because ", ", and ",
+    ", but ", ", although ", ", though ", ", after ", ", before ", ", when ", ", since ", ", so ", "; ", " — ", " – ", " - ",
+    ", leading ", ", making ", ", causing ", ", resulting ", ", such as ", ", including ", ", with ", ", thus ", ", then ",
+    " and then ", ", specifically ", ", especially ", ", even ", ", for ", " so that ", " in order to ", ", until ", " until ",
+    ", by ", ", having ", ", showing ", ", suggesting ", ", indicating ", ", meaning ", ", revealing ", ", only to ",
+];
+
+/// Where the blend check also splits a claim: each claim joined by these is checked on its own.
+const CLAIM_BREAKS: &[&str] = &[" and ", " but ", " who ", " which ", " whose ", " where ", " while ", " when ", " after ", " before ", " because "];
+
+/// Where the claim of `sentence` starts (after the persona's lead-in, "From what I've read in
+/// Emma, "), as a byte offset.
+fn claim_start(sentence: &str, titles: &[&str]) -> usize {
+    let lower = sentence.to_lowercase();
+    if lower.len() == sentence.len() {
+        for t in titles {
+            let t = t.trim().to_lowercase();
+            for lead in ["from what i've read in ", "from what i’ve read in ", "from what i have read in "] {
+                let head = format!("{lead}{t}");
+                if !t.is_empty() && lower.starts_with(&head) && lower[head.len()..].starts_with(',') {
+                    return head.len() + 1 + (sentence.len() - head.len() - 1 - sentence[head.len() + 1..].trim_start().len());
+                }
+            }
+        }
+    }
+    match lead_in_re().find(sentence) {
+        Some(m) if sentence[m.end()..].split_whitespace().count() >= 3 => m.end(),
+        _ => 0,
+    }
+}
+
+/// Shorter versions of `sentence` for when it fails its checks: cut at a clause boundary of its
+/// claim ([`CLAUSE_BREAKS`]), the lead-in kept, without citations, longest first; each keeps at
+/// least three words of claim.
+pub fn clause_cuts(sentence: &str, titles: &[&str]) -> Vec<String> {
+    let bare = without_citations(sentence);
+    let start = claim_start(&bare, titles);
+    let body = &bare[start..];
+    let lower = body.to_ascii_lowercase();
+    let mut at: Vec<usize> =
+        CLAUSE_BREAKS.iter().chain(SOFT_BREAKS).flat_map(|b| lower.match_indices(b).map(|(i, _)| i).collect::<Vec<_>>()).collect();
+    at.sort_unstable_by(|a, b| b.cmp(a));
+    at.dedup();
+    let mut out: Vec<String> = Vec::new();
+    for k in at {
+        let head = body[..k].trim_end_matches([',', ';', ' ', '—', '–', '-']);
+        // An open quote can't be cut; what is left must still say something.
+        if head.split_whitespace().count() < 3 || stems(head).len() < 3 || open_quote(head).is_some() {
+            continue;
+        }
+        let cut = format!("{}{head}.", &bare[..start]);
+        if !out.contains(&cut) {
+            out.push(cut);
+        }
+    }
+    out
+}
+
+/// Relative clauses without a comma, where a failing sentence may also be cut when what is left
+/// still says something (three content words or more). Not "when", "after", "because": "X met
+/// Y at Z when …" cut there says that X met Y at Z, which the passage may not say on its own.
+const SOFT_BREAKS: &[&str] = &[" who ", " which ", " whose "];
+
+/// The claims `claim` joins ([`CLAUSE_BREAKS`], [`CLAIM_BREAKS`]).
+pub fn clauses(claim: &str) -> Vec<String> {
+    let lower = claim.to_ascii_lowercase();
+    let mut at: Vec<(usize, usize)> =
+        CLAUSE_BREAKS.iter().chain(CLAIM_BREAKS).flat_map(|b| lower.match_indices(b).map(|(i, m)| (i, m.len())).collect::<Vec<_>>()).collect();
+    at.sort_unstable();
+    let mut out = Vec::new();
+    let mut from = 0;
+    for (i, len) in at {
+        if i < from {
+            continue;
+        }
+        out.push(claim[from..i].to_string());
+        from = i + len;
+    }
+    out.push(claim[from..].to_string());
+    out.into_iter().filter(|c| c.chars().any(char::is_alphanumeric)).collect()
 }
 
 /// `sentence` without its citations (and a lead-in left with nothing to name tidied:
@@ -1134,6 +1409,9 @@ mod tests {
         assert_eq!(format_problem("As a human, I know [1]."), Some("persona"));
         assert_eq!(format_problem("I'm a person too [1]."), Some("persona"));
         assert_eq!(format_problem("From what I've read in Emma, Emma matches Harriet [1]."), None);
+        assert_eq!(format_problem("From what I've read in Chapter II, my sister, Mrs. Joe Gargery, brought me up by hand [5]."), Some("persona"));
+        assert_eq!(format_problem("We learn that Pip was brought up by hand [5]."), Some("persona"));
+        assert_eq!(format_problem("Ishmael says, \"Call me Ishmael\" [1]."), None);
         assert_eq!(format_problem(""), Some("empty"));
     }
 
@@ -1149,7 +1427,7 @@ mod tests {
 
     #[test]
     fn each_cited_sentence_must_be_supported() {
-        let th = Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE };
+        let th = Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE, blend: BLEND_SHARE };
         // Lexical: the claim's words are in the passage (no cross-encoder needed).
         let r = check_answer("From what I've read in Moby-Dick, Captain Ahab swore to hunt the white whale [1].", &[PASSAGE], &LexicalOnly, &th);
         assert!(r.ok(), "{r:?}");
@@ -1246,7 +1524,7 @@ mod tests {
 
     #[test]
     fn a_sentence_is_judged_against_the_passages_named_for_it() {
-        let th = Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE };
+        let th = Thresholds { cross: 0.0, lexical: 0.8, grounded: GROUNDED_SHARE, blend: BLEND_SHARE };
         let sources = lighthouse();
         let g = Grounding { question: "What did the keeper do?", sources: &sources };
         // Stated by [1]: cited with [1], whatever it cited.
@@ -1256,9 +1534,13 @@ mod tests {
         // The checking model named nothing.
         assert_eq!(judge("The keeper lit the great lamp every night [1].", "", &[], &g, &LexicalOnly, &th).problem, Some("unsupported"));
         // A name the passages named don't have, but another passage does: that one is added.
-        let c = judge("Silas Merrow, the old keeper, climbed the tower and lit the great lamp [1].", "", &[1], &g, &Fixed(2.0), &th);
+        let c = judge("Silas Merrow kept the light for forty years [1].", "", &[1], &g, &Fixed(2.0), &th);
         assert!(c.ok, "{c:?}");
         assert_eq!(c.cites, vec![1, 2]);
+        // But a clause half in one passage and half in another is two pieces joined into one
+        // event (here: that the old keeper of [1] is the Silas Merrow of [2]).
+        let c = judge("Silas Merrow, the old keeper, climbed the tower and lit the great lamp [1].", "", &[1], &g, &Fixed(2.0), &th);
+        assert_eq!(c.problem, Some("blend"), "{c:?}");
         // A name or number no passage has.
         assert_eq!(judge("Every night the keeper Tom climbed the tower and lit the lamp [1].", "", &[1], &g, &Fixed(2.0), &th).problem, Some("names"));
         assert_eq!(judge("Every night for 60 years the keeper lit the great lamp [1].", "", &[1, 2], &g, &Fixed(2.0), &th).problem, Some("names"));
@@ -1288,6 +1570,55 @@ mod tests {
     }
 
     #[test]
+    fn two_true_pieces_from_two_passages_are_not_one_event() {
+        let th = Thresholds::default();
+        let sources: Vec<(String, String)> = vec![
+            ("The Picture of Dorian Gray › CHAPTER X.".into(), "He unlocked the door of the room that was to keep his secret. He had not entered the place for more than four years. It was a large room, specially built by the last Lord Kelso.".into()),
+            ("The Picture of Dorian Gray › CHAPTER IX.".into(), "Dorian rushed between the painter and the screen. The portrait stood behind the screen in the corner of the library.".into()),
+        ];
+        let g = Grounding { question: "Where does Dorian Gray hide his portrait?", sources: &sources };
+        let blended = "From what I've read in The Picture of Dorian Gray, Dorian hides his portrait behind a screen in a specially built room, which he has not entered for more than four years [1][2].";
+        assert_eq!(judge(blended, "", &[1, 2], &g, &Fixed(3.0), &th).problem, Some("blend"));
+        // Each clause stated by one passage: fine, cited with both.
+        let both = "From what I've read in The Picture of Dorian Gray, the portrait stood behind the screen in the library, and Dorian had not entered the specially built room for more than four years [1][2].";
+        let c = judge(both, "", &[1, 2], &g, &Fixed(3.0), &th);
+        assert!(c.ok, "{c:?}");
+        assert_eq!(c.cites, vec![1, 2]);
+    }
+
+    #[test]
+    fn a_failing_sentence_can_be_cut_at_a_clause() {
+        let titles = ["A Study in Scarlet by Arthur Conan Doyle"];
+        assert_eq!(
+            clause_cuts("From what I've read in A Study in Scarlet by Arthur Conan Doyle, Jefferson Hope was a jarvey in London, as Holmes concluded he would stay one [1].", &titles),
+            vec!["From what I've read in A Study in Scarlet by Arthur Conan Doyle, Jefferson Hope was a jarvey in London."]
+        );
+        // Longest first; never inside the lead-in or an open quote; at least three words.
+        assert_eq!(
+            clause_cuts("From what I've read, Hyde murders an old man in the street and tramples him, which horrifies the maid [3].", &[]),
+            vec!["From what I've read, Hyde murders an old man in the street and tramples him."],
+            "never inside a list: \"the fox and the lion\" is not cut to \"the fox\""
+        );
+        assert!(clause_cuts("He said \"I came, and I saw [1].", &[]).is_empty());
+        assert!(clause_cuts("Ahab hunts the whale [1].", &[]).is_empty());
+        assert_eq!(clauses("Hyde murders a man, which horrifies the maid"), vec!["Hyde murders a man", "horrifies the maid"]);
+        assert_eq!(clauses("Renfield is a patient who eats flies and spiders"), vec!["Renfield is a patient", "eats flies", "spiders"]);
+    }
+
+    #[test]
+    fn names_have_variants_and_words_their_forms() {
+        let words: HashSet<String> = plain_words("“Your sister, Avdotya Romanovna,” said he, and Mrs. Dean nodded.").into_iter().collect();
+        assert!(name_in("Dounia", &words));
+        assert!(name_in("Nelly", &words));
+        assert!(!name_in("Sonia", &words));
+        for (a, b) in [("hides", "hiding"), ("married", "marriage"), ("marries", "marry"), ("planned", "plan"), ("escaped", "escape"), ("killed", "kill"), ("hid", "hide")] {
+            assert_eq!(stem(a), stem(b), "{a} {b}");
+        }
+        assert_ne!(stem("killed"), stem("kiln"));
+        assert_eq!(stem("the"), None);
+    }
+
+    #[test]
     fn a_lead_in_naming_a_title_with_commas_is_removed_whole() {
         let titles = ["Moby-Dick; or, The Whale by Herman Melville"];
         assert_eq!(claim_for("From what I've read in Moby-Dick; or, The Whale by Herman Melville, the ship is the Pequod [1].", &titles), "the ship is the Pequod.");
@@ -1304,6 +1635,17 @@ mod tests {
         assert_eq!(recite("It was the _Demeter_. [1]", &[1]), "It was the _Demeter_ [1].");
         assert_eq!(recite("I don't know based on what I've learned. [1][2]", &[]), "I don't know based on what I've learned.");
         assert_eq!(without_citations("Lit the lamp [1]. "), "Lit the lamp.");
+    }
+
+    #[test]
+    fn the_checking_model_reads_the_part_of_a_long_passage_that_matters() {
+        let filler: String = (0..300).map(|i| format!("w{i} ")).collect();
+        let passage = format!("{filler} a prince should imitate the fox and the lion {filler}");
+        let f = focus(&passage, "A prince should imitate the fox and the lion [1].");
+        assert!(f.contains("imitate the fox and the lion"), "{f}");
+        assert!(f.starts_with("… ") && f.ends_with(" …"));
+        assert_eq!(f.split_whitespace().count(), FOCUS_WORDS + 2);
+        assert_eq!(focus("short passage", "anything"), "short passage");
     }
 
     #[test]

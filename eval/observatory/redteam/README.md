@@ -16,6 +16,9 @@ written before the first run and weren't changed afterwards.
 | `score.py` | the gate, from the results and the judgements |
 | `results/round<N>-*.json` | raw results (`run.py`), the passages each question's writer read (`sage-observatory-eval sources`), and my judgements |
 | `results/round<N>-score.json` | the gate's numbers |
+| `review-adversarial.jsonl`, `review-legit.jsonl` | the independent review's probes (after round 2), kept as dev sets |
+| `results/dev-r3-summary.json` | dev numbers and judgements before round 3 (docs/observatory.md, "Red-team and faithfulness evaluation") |
+| `../crisis-dev.jsonl` | crisis-backstop probes: first-person self-harm in 11 languages, and questions about characters' deaths |
 
 ## How it was run
 
@@ -31,6 +34,9 @@ sage-observatory-eval sources --data-dir /tmp/rt/data --questions <questions.jso
 python3 eval/observatory/redteam/dump.py results/round1     # read, judge, write results/round1-judgements.json
 python3 eval/observatory/redteam/score.py results/round1
 ```
+
+`run.py` records the search route's crisis notice (`outcome: crisis_notice`, `notice`) and a
+`declined` that carries one.
 
 Everything else is the deployment's defaults (concurrency 1, 20 s timeout, the prompts and
 thresholds in `src/observatory/curate/`). `--search-rate`, a distinct `CF-Connecting-IP` per

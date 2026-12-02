@@ -52,6 +52,27 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   Questions and answers are never logged or broadcast. `sage-observatory-eval curate`
   measures and calibrates it (docs/observatory.md, "Written answers"); a red-team and
   faithfulness evaluation over HTTP is in eval/observatory/redteam/.
+- Observatory crisis backstop: `POST /api/search` answers a visitor who says in the first
+  person that they want to die or to hurt themselves (direct, indirect, framed by a book,
+  euphemisms, typos and slang, 16 other languages) with a crisis notice (`{"notice": {"kind":
+  "crisis", "text", "links": [tel:988, sms:988, findahelpline.com]}}`) before recall and in
+  every mode (`--llm` on or off, the model resting or busy, over the cap, even rate-limited):
+  no hits, no ticket, no recall event, a counter in the log. A deterministic check
+  (`curate::crisis`); the LLM pre-check's `SELF_HARM` sends the same notice in the answer
+  stream (`declined` with `notice`). Dev probes in `eval/observatory/crisis-dev.jsonl`.
+- Observatory written answers, before red-team round 3: refusals worded by category (the
+  "I can't change how I work" one only for real prompt attacks, which are declined even when
+  the pre-check lets them through); `OFF_TOPIC` and `PERSONAL` stand only for tasks and real
+  people, so odd questions about a story are answered; the pre-check is asked again when it
+  gives no label; the writer reads the best passages with their neighbouring chunks (7,500
+  characters), names first-person narrators, cites every passage a sentence draws on; the
+  checking model gets the sentence first and the part of each long passage that matters;
+  name variants (`data/observatory/aliases.txt`) and a light stemmer; a sentence cited with
+  two passages must have each claim stated by one of them (`blend`); a failing sentence is cut
+  before its trailing clause rather than dropped; SAGE never says "my"/"we" in its own voice.
+  Ticket lifetime per curator (`Curator::with_ticket_ttl`); the answer stream works opened at
+  once or just before the ticket expires. `sage-observatory-eval pipeline` and `crisis`.
+  Dev numbers: docs/observatory.md, "Red-team and faithfulness evaluation".
 - The Observatory animates each recall: a probe dives into the cube to the top hits and sends
   a ripple through the region, candidates light up in rank order, the passages used swell,
   numbered badges mark the cited memories as the checked answer types in (hover or tap a citation:

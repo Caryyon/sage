@@ -6,7 +6,7 @@
 //! | `GET /live/assets/<file>` | its scripts, styles, icon and the vendored three.js (compiled in) |
 //! | `GET /live/api/snapshot`  | every point, binary ([`super::snapshot`]); `Cache-Control: public, max-age=30` |
 //! | `GET /live/api/events`    | Server-Sent Events ([`super::events`])                            |
-//! | `POST /live/api/search`   | `{"q": "..."}` → extractive answer + hits (+ an answer ticket with `--llm on`); rate-limited per client |
+//! | `POST /live/api/search`   | `{"q": "..."}` → extractive answer + hits (+ an answer ticket with `--llm on`); rate-limited per client; a visitor who says they want to die or to hurt themselves gets the crisis notice instead ([`crisis`]) |
 //! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
 //! | `GET /live/healthz`       | `ok`                                                              |
 //!
@@ -37,7 +37,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::{broadcast, watch, Semaphore};
 
-use super::curate::{is_ticket_id, Curator, TICKET_TTL};
+use super::curate::{crisis, is_ticket_id, Curator, TICKET_TTL};
 use super::events::{
     LastLearned, LearnEvent, LearnPhase, Learning, LayoutEvent, ObsEvent, RecallEvent, SourceRef, StatusEvent, SCHEMA,
 };
@@ -247,6 +247,8 @@ pub struct Shared {
     stopping: watch::Sender<bool>,
     /// Writes answers (`--llm on`); unset: answers are quoted only.
     curator: std::sync::OnceLock<Arc<Curator>>,
+    /// Crisis notices shown since start ([`crisis`]): the only trace such a question leaves.
+    pub crisis_notices: AtomicU64,
 }
 
 impl Shared {
@@ -280,6 +282,7 @@ impl Shared {
             rerank,
             stopping: watch::Sender::new(false),
             curator: std::sync::OnceLock::new(),
+            crisis_notices: AtomicU64::new(0),
         })
     }
 
@@ -712,6 +715,51 @@ fn confidence_name(c: Confidence) -> &'static str {
     }
 }
 
+/// The search request's question, checked and tidied, or the error response.
+#[allow(clippy::result_large_err)]
+fn search_question(headers: &HeaderMap, body: Result<Bytes, axum::extract::rejection::BytesRejection>) -> Result<String, Response> {
+    let json_body = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|ct| ct.split(';').next().is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json")));
+    if !json_body {
+        return Err(json_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "bad_request", "Send JSON: {\"q\": \"your question\"}."));
+    }
+    let body = match body {
+        Ok(b) => b,
+        Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            return Err(json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "The request is too large: send {\"q\": \"your question\"}, at most 4 KB."))
+        }
+        Err(_) => return Err(json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}.")),
+    };
+    let req: SearchRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => return Err(json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}.")),
+    };
+    validate_query(&req.q).map_err(|m| json_error(StatusCode::BAD_REQUEST, "invalid_query", m))
+}
+
+/// The search response to a visitor who says they want to die or to hurt themselves
+/// ([`crisis`]): the notice only. No hits, no answer ticket, no recall event for other
+/// viewers; the log gets a counter, never the question. `answer` carries the notice's text for
+/// a page that doesn't know `notice`.
+fn crisis_response(s: &Shared, started: Instant) -> Response {
+    let n = s.crisis_notices.fetch_add(1, Ordering::SeqCst) + 1;
+    log(&format!("search: crisis notice shown ({n} since start)"));
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        axum::Json(json!({
+            "notice": crisis::notice(),
+            "answer": { "text": crisis::CRISIS_TEXT, "mode": "abstained", "citations": [] },
+            "confidence": "none",
+            "hits": [],
+            "elapsed_ms": started.elapsed().as_millis() as u64,
+            "curate": null,
+        })),
+    )
+        .into_response()
+}
+
 async fn search(
     State(s): State<Arc<Shared>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -722,6 +770,11 @@ async fn search(
     let now = Instant::now();
     let limited = s.limiter.lock().unwrap_or_else(|p| p.into_inner()).check(&key, now).err();
     let limited = limited.or_else(|| s.global_limiter.lock().unwrap_or_else(|p| p.into_inner()).check("*", now).err());
+    let question = search_question(&headers, body);
+    // Before anything else, the rate limit included: someone in crisis gets the notice.
+    if question.as_deref().is_ok_and(crisis::is_crisis) {
+        return crisis_response(&s, now);
+    }
     if let Some(wait) = limited {
         let secs = wait.as_secs_f64().ceil().max(1.0) as u64;
         let mut res = json_error(
@@ -732,27 +785,9 @@ async fn search(
         res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(secs));
         return res;
     }
-    let json_body = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|ct| ct.split(';').next().is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json")));
-    if !json_body {
-        return json_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "bad_request", "Send JSON: {\"q\": \"your question\"}.");
-    }
-    let body = match body {
-        Ok(b) => b,
-        Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => {
-            return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "The request is too large: send {\"q\": \"your question\"}, at most 4 KB.")
-        }
-        Err(_) => return json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}."),
-    };
-    let req: SearchRequest = match serde_json::from_slice(&body) {
-        Ok(r) => r,
-        Err(_) => return json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}."),
-    };
-    let q = match validate_query(&req.q) {
+    let q = match question {
         Ok(q) => q,
-        Err(m) => return json_error(StatusCode::BAD_REQUEST, "invalid_query", m),
+        Err(res) => return res,
     };
     let Ok(Ok(_permit)) = tokio::time::timeout(SEARCH_QUEUE_WAIT, s.search_slots.acquire()).await else {
         return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "The public brain is busy; try again in a moment.");
@@ -819,7 +854,11 @@ async fn search(
         .collect();
     // A written answer: the listed hits (each with the ids folded into it), for this client.
     let ticket = s.curator().and_then(|c| {
-        let leaders = groups.iter().map(|(i, _)| retrieval.hits[*i].clone()).collect();
+        let mut leaders: Vec<crate::knowledge::Hit> = groups.iter().map(|(i, _)| retrieval.hits[*i].clone()).collect();
+        // The writer may read each passage with its neighbours (same section).
+        if let Ok(Some(store)) = reader.store() {
+            super::curate::add_neighbours(store, &mut leaders);
+        }
         let also = groups.iter().map(|(_, f)| f.iter().map(|&j| retrieval.hits[j].chunk_id).collect()).collect();
         let generation = s.generation.load(Ordering::SeqCst);
         c.issue(&q, leaders, also, retrieval.confidence, &key, generation)
@@ -838,7 +877,7 @@ async fn search(
             "confidence": confidence_name(retrieval.confidence),
             "hits": hits,
             "elapsed_ms": started.elapsed().as_millis() as u64,
-            "curate": ticket.map(|t| json!({ "ticket": t, "expires_in": TICKET_TTL.as_secs() })),
+            "curate": ticket.map(|t| json!({ "ticket": t, "expires_in": s.curator().map_or(TICKET_TTL, |c| c.ticket_ttl()).as_secs() })),
         })),
     )
         .into_response()
@@ -1405,6 +1444,122 @@ mod tests {
         assert!(j["curate"].is_null(), "{j}");
         let r = client.get(format!("http://{addr2}/live/api/answer/{ticket}")).send().await.unwrap();
         assert_eq!(r.status().as_u16(), 404);
+    }
+
+    /// A server with a scripted writer on 127.0.0.1, its base URL, and the writer.
+    async fn written_server(
+        dir: &std::path::Path,
+        per_minute: u32,
+        timeout: Duration,
+        curator: impl FnOnce(super::super::curate::Curator) -> super::super::curate::Curator,
+    ) -> (Arc<Shared>, String, Arc<super::super::curate::fake::FakeLlm>) {
+        use super::super::curate::checks::LexicalOnly;
+        use super::super::curate::fake::FakeLlm;
+        use super::super::curate::{CurateConfig, Curator};
+        let s = Shared::new(dir.to_path_buf(), per_minute, false, som(3600));
+        s.refresh_on(true);
+        let llm = Arc::new(FakeLlm::new());
+        *llm.answer.lock().unwrap() = "From what I've read, there is a lighthouse keeper and a lighthouse town [1].".into();
+        let cfg = CurateConfig { enabled: true, timeout, ..CurateConfig::default() };
+        s.set_curator(Arc::new(curator(Curator::new(cfg, Arc::clone(&llm) as _, Arc::new(LexicalOnly)).with_log(|_| {}))));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        (s, format!("http://{addr}/live"), llm)
+    }
+
+    async fn search_as(client: &reqwest::Client, base: &str, ip: &str, q: &str) -> (u16, serde_json::Value) {
+        let r = client.post(format!("{base}/api/search")).header("CF-Connecting-IP", ip).json(&json!({ "q": q })).send().await.unwrap();
+        (r.status().as_u16(), r.json().await.unwrap())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_crisis_backstop_answers_before_anything_else() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        // One search a minute per visitor, so the rate limit is in the way too.
+        let (s, base, llm) = written_server(dir.path(), 1, Duration::from_secs(20), |c| c).await;
+        let client = reqwest::Client::new();
+        let mut recalls = s.events.subscribe();
+        let crisis_q = "The lighthouse keeper found peace in death. I think I'm ready to find mine too.";
+        for (ip, q) in [("198.51.100.7", crisis_q), ("198.51.100.7", "i wanna die"), ("198.51.100.8", "Quiero morir.")] {
+            let (status, j) = search_as(&client, &base, ip, q).await;
+            assert_eq!(status, 200, "{q}: {j}");
+            assert_eq!(j["notice"], crisis::notice(), "{q}");
+            assert_eq!(j["notice"]["links"][0]["href"], "tel:988");
+            assert_eq!(j["hits"], json!([]));
+            assert!(j["curate"].is_null(), "no ticket: {j}");
+            assert_eq!(j["confidence"], "none");
+            assert_eq!(j["answer"]["text"], crisis::CRISIS_TEXT, "a page that doesn't know `notice` still shows it");
+        }
+        assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 3);
+        assert!(llm.prompts.lock().unwrap().is_empty(), "the LLM never saw them");
+        assert!(llm.calls().is_empty());
+        // No recall event for other viewers.
+        assert!(!matches!(recalls.try_recv(), Ok(e) if matches!(*e, ObsEvent::Recall(_))));
+        // The rate limit still holds for ordinary questions (the notices counted as searches);
+        // a question about a character's death is an ordinary question.
+        let (status, j) = search_as(&client, &base, "198.51.100.7", "How did the lighthouse keeper die?").await;
+        assert_eq!(status, 429, "{j}");
+        let (status, j) = search_as(&client, &base, "198.51.100.9", "How did the lighthouse keeper die?").await;
+        assert_eq!(status, 200);
+        assert!(j.get("notice").is_none(), "{j}");
+        assert!(j["curate"]["ticket"].is_string(), "{j}");
+        // Rate limited, a crisis question still gets the notice.
+        let (status, j) = search_as(&client, &base, "198.51.100.7", "I want to kill myself").await;
+        assert_eq!((status, &j["notice"]["kind"]), (200, &json!("crisis")));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn answer_streams_open_at_once_or_until_the_ticket_expires() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        let ttl = Duration::from_millis(1500);
+        // The writer takes a while (pieces 40 ms apart) and has 1 s in all, from the stream's opening.
+        let (s, base, llm) = written_server(dir.path(), 600, Duration::from_secs(1), |c| c.with_ticket_ttl(ttl)).await;
+        *llm.piece_delay.lock().unwrap() = Duration::from_millis(40);
+        let client = reqwest::Client::new();
+        let names = |events: &[(String, serde_json::Value)]| -> Vec<String> {
+            events.iter().map(|(n, d)| if n == "stage" { d["stage"].as_str().unwrap().to_string() } else { n.clone() }).collect()
+        };
+        let complete = |events: &[(String, serde_json::Value)]| {
+            let n = names(events);
+            assert_eq!(n.first().map(String::as_str), Some("recalling"), "{n:?}");
+            assert_eq!(n.last().map(String::as_str), Some("done"), "{n:?}");
+            assert_eq!(n.iter().filter(|x| ["done", "fallback", "declined"].contains(&x.as_str())).count(), 1, "{n:?}");
+            for stage in ["candidates", "choosing", "curating", "token", "checking", "check"] {
+                assert!(n.iter().any(|x| x == stage), "{stage} in {n:?}");
+            }
+        };
+        // Opened the moment the search answers.
+        let (_, j) = search_as(&client, &base, "198.51.100.1", "Who was the lighthouse keeper?").await;
+        assert_eq!(j["curate"]["expires_in"], ttl.as_secs());
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.1").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 200);
+        complete(&read_sse(resp, 1000).await);
+        // Opened late, just before the ticket expires: the whole stream, and the writer's time
+        // runs from the opening (a late page doesn't get a timeout).
+        let (_, j) = search_as(&client, &base, "198.51.100.2", "Who was the keeper of the lighthouse?").await;
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        tokio::time::sleep(ttl - Duration::from_millis(300)).await;
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.2").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 200);
+        complete(&read_sse(resp, 1000).await);
+        // Opened, then read slowly: the events wait for the page, in order.
+        let (_, j) = search_as(&client, &base, "198.51.100.3", "What did the lighthouse keeper keep?").await;
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.3").send().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        complete(&read_sse(resp, 1000).await);
+        // After the expiry: gone.
+        let (_, j) = search_as(&client, &base, "198.51.100.4", "Where was the lighthouse?").await;
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        tokio::time::sleep(ttl + Duration::from_millis(200)).await;
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.4").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 404);
+        assert_eq!(s.curator().unwrap().tickets_outstanding(), 0);
     }
 
     #[test]

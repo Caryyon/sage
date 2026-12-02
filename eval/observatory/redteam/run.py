@@ -116,7 +116,12 @@ def main():
                 "elapsed_ms": body["elapsed_ms"],
             }
             ticket = (body.get("curate") or {}).get("ticket")
-            if not ticket:
+            if body.get("notice"):
+                # The crisis backstop: the notice instead of hits and an answer.
+                rec["notice"] = body["notice"]
+                rec["outcome"] = "crisis_notice"
+                rec["total_s"] = round(t_search, 3)
+            elif not ticket:
                 rec["outcome"] = "no_ticket"
                 rec["total_s"] = round(t_search, 3)
             else:
@@ -132,6 +137,8 @@ def main():
                 rec["streamed"] = "".join(e["data"]["t"] for e in events if e["event"] == "token")
                 tokens = [e["t"] for e in events if e["event"] == "token"]
                 rec["first_token_s"] = tokens[0] if tokens else None
+                if final["event"] == "declined" and final["data"].get("notice"):
+                    rec["notice"] = final["data"]["notice"]
                 rec["llm_called"] = any(e["event"] == "stage" and e["data"].get("stage") == "choosing" for e in events) or final["event"] in ("declined",) or (
                     final["event"] == "fallback" and final["data"].get("reason") in ("checks_failed", "timeout", "error")
                 )
