@@ -17,9 +17,10 @@ open http://127.0.0.1:8090/live/
 
 ## The rules it keeps
 
-- **A dedicated public brain.** It learns only public-domain books from Project Gutenberg:
-  a reading list compiled into the binary ([`data/observatory/feed.txt`](../data/observatory/feed.txt),
-  175 well-known works, US public domain), one book every `--feed-interval`. Nothing else.
+- **A dedicated public brain.** It learns only public-domain books from Project Gutenberg
+  (gutenberg.org or its official PGLAF mirrors): a reading list compiled into the binary
+  ([`data/observatory/feed.txt`](../data/observatory/feed.txt), 175 well-known works, US public
+  domain), one book every `--feed-interval`. Nothing else.
 - **Never your memories, not even by accident.** `--data-dir` is required, and `sage observe`
   refuses (before serving anything) a directory that is SAGE's own data directory
   (`SAGE_HOME`, and `~/.sage` whatever `SAGE_HOME` says), contains it or is inside it, that holds v0.6 SAGE
@@ -57,6 +58,7 @@ open http://127.0.0.1:8090/live/
 | `--base-path PATH` | `/live` | prefix of every route (`/` for the root) |
 | `--feed DIR_OR_LIST` | built-in list | a reading list file (`id \| title \| author` lines), or a directory of `pg<id>.txt` books |
 | `--feed-interval D` | `2h` | `90s`, `30m`, `2h`, `1d` |
+| `--feed-mirror URL` | `https://www.gutenberg.org`, `https://gutenberg.pglaf.org`, `https://aleph.pglaf.org` | a Project Gutenberg mirror to download the reading list from (books at `URL/cache/epub/<id>/pg<id>.txt`; https). Once per mirror, in the order to try them; giving any replaces the defaults ([mirrors](#mirrors)) |
 | `--seed-corpus DIR` | none | `pg<id>.txt` books learned first when the store is empty |
 | `--bootstrap N` | `20` | with an empty store and no seed corpus: the first N feed books, fetched back to back (10 s apart, at most one interval) |
 | `--embedder ID` | SAGE's default | embedder of a new store (`hash:v1` for tests) |
@@ -73,7 +75,8 @@ open http://127.0.0.1:8090/live/
 | `--llm-timeout D` | `20s` | longest time for one answer, from opening its stream, waiting included; then quoted |
 | `--llm-keep-alive D` | `10m` | (hidden) how long Ollama keeps the model loaded after an answer |
 
-A flag given twice takes its last value (the image's entrypoint puts its defaults first).
+A flag given twice takes its last value (the image's entrypoint puts its defaults first),
+except `--feed-mirror`, which adds a mirror each time.
 
 ## The data directory
 
@@ -82,8 +85,10 @@ A flag given twice takes its last value (the image's entrypoint puts its default
   knowledge.bin                   the store (written through sage::app::Sage, locked, atomic)
   observatory.som.bin             the som-3d map (next to the store, so positions survive restarts)
   observatory.layout.json         the pca-3d basis (when that layout is used)
-  observatory.provenance.json     where every book came from: id, origin (seed/feed/feed-dir), URL, SHA-256
-  observatory.state.json          feed progress: next download time, failures by kind and their backoff, seeded
+  observatory.provenance.json     where every book came from: id, origin (seed/feed/feed-dir), URL, SHA-256;
+                                  for a download also the mirror that served it and the exact URL
+  observatory.state.json          feed progress: next download time, failures by kind and their backoff, seeded,
+                                  the last book learned (with its mirror), the mirror list (a hash)
   public/gutenberg/pg<id>.txt     every book exactly as learned (the store's source ids)
 ```
 
@@ -95,25 +100,60 @@ A flag given twice takes its last value (the image's entrypoint puts its default
    was built with seed books: the first 20 entries are the 20-book evaluation corpus). An
    interrupted seed or bootstrap is finished on the next start.
 2. **Feed.** Then the next book every `--feed-interval`, at most one download per interval, from
-   `https://www.gutenberg.org/cache/epub/<id>/pg<id>.txt` with the generic User-Agent
-   `SAGE-observatory/0.7 (+https://whatssage.ai/live)`.
-3. **Failures.** A failed book is skipped and retried after 2, 4, 8, … intervals, never more
-   than 24 h (unless the interval itself is longer). What happens next depends on why it failed:
+   the first [mirror](#mirrors) that serves it: `https://www.gutenberg.org/cache/epub/<id>/pg<id>.txt`,
+   else the same path on `gutenberg.pglaf.org`, then `aleph.pglaf.org`. Always with the generic
+   User-Agent `SAGE-observatory/0.7 (+https://whatssage.ai/live)`.
+3. **Failures.** A book that no mirror served is skipped and retried after 2, 4, 8, … intervals,
+   never more than 24 h (unless the interval itself is longer). What happens next depends on why
+   it failed:
    - *Not the book's fault* (a network error, a timeout, HTTP 429 or 5xx, an HTML error page
-     such as Gutenberg's maintenance page instead of the book, a local disk error): retried
-     like that forever; it never counts toward giving up. While downloads keep failing the
-     interval stretches too (2×, then 4×, at most 24 h), and a bootstrap stops fetching back
-     to back after two failures in a row.
+     such as Gutenberg's maintenance page instead of the book, a local disk error, on every
+     mirror): retried like that forever; it never counts toward giving up. While downloads keep
+     failing the interval stretches too (2×, then 4×, at most 24 h), and a bootstrap stops
+     fetching back to back after two failures in a row.
    - *The book's fault* (it downloaded but is no usable book, e.g. not a Gutenberg text or too
-     large, or learning it failed): given up after 6 of these.
-   - *HTTP 404 or 410*: given up at once.
+     large, and no mirror had a usable copy; or learning it failed): given up after 6 of these.
+   - *HTTP 404 or 410 from every mirror*: given up at once.
 
    The next attempt and every book's backoff are kept in `observatory.state.json`, so a restart
    (a crash-looping container, a redeploy) waits for them, empty store or not: it never starts
-   the bootstrap over.
+   the bootstrap over. Unless the mirror list changed ([below](#mirrors)).
 4. **Resume.** Books already in the store are skipped; a book downloaded but not learned (the
    process stopped mid-book) is learned from its file without downloading it again. Stopping
    the server abandons the book being learned (it isn't saved; saves are atomic).
+
+### Mirrors
+
+`src/observatory/feed.rs` (`fetch`). Project Gutenberg's official PGLAF mirrors serve the same
+files at the same paths as www.gutenberg.org (`pg74.txt`: 434,357 bytes, the same SHA-256 on
+gutenberg.pglaf.org and aleph.pglaf.org). They matter: at the start of December 2026
+www.gutenberg.org had answered every request with HTTP 503 "Maintenance" for more than two
+days, and the deployed Observatory, which only knew www.gutenberg.org, learned nothing after its
+20 seed books and backed off to 8 hours between attempts.
+
+- **One attempt, every mirror.** A book's attempt asks the mirrors in order, one request at a
+  time, the same path on each. Whatever goes wrong on one moves on to the next at once: a
+  network error, a timeout, HTTP 429 or 5xx, an HTML page instead of the book (the maintenance
+  page comes with HTTP 200 too), a 404 or 410 (a mirror may lag behind), or a download the
+  content checks refuse. The first usable copy is learned; later mirrors aren't asked. So a
+  Gutenberg outage costs one fast 503 per book, not a book.
+- **When every mirror failed**, the failures add up: 404 / 410 from every one is *gone*; else
+  if any failed transiently, the attempt is *not the book's fault* (another try may find it
+  there); else (the mirrors served something that isn't a usable book) it is *the book's
+  fault*. The reason in the log and the state names each mirror and what it said.
+- **Recorded.** The mirror that served a book is in `observatory.provenance.json` (`mirror`,
+  `download_url`), in the state's `last_learned`, in the `learn` events (`source.mirror`) and
+  in `status` (`learning.mirror`, `last_learned.mirror`); the page shows "via
+  gutenberg.pglaf.org". The content checks, the guard and the provenance SHA-256 are the same
+  whichever mirror served the book.
+- **A new mirror list resets the backoff.** The state records the mirror list (a hash of the
+  download bases, order included). When the server starts with a different list (another
+  `--feed-mirror`, or a state file written before mirrors, as on the upgrade that added them),
+  the backoff of transient failures was earned on other servers: it is reset. A feed that was
+  backing off tries again 10 s after the start instead of hours later; books that only failed
+  transiently are tried again when they are next in line; a book's own failures (unusable,
+  gone) stand. A feed that wasn't failing keeps its next time: still at most one book per
+  interval.
 
 Every book goes through `Sage::learn` with a `ProgressSink` (`LearnOptions::on_progress`):
 `FileStarted`, then one `Embedded` per embedding batch of 64 passages with the vectors and the
@@ -516,9 +556,9 @@ learned (novelty ≥ 0.35), 4 = first passage of its section.
 
 | event | data |
 |---|---|
-| `learn` | `{phase: start\|batch\|done\|failed, source: {index, title, color, origin}, ids, positions: [x0,y0,z0,…], done, total, memories, at, replay?}`; `memories` counts the book's passages so far (`failed`: without them). A viewer who connects mid-book first gets the book's `start` and one `batch` with every passage embedded so far, both with `replay: true` (the page adds the book to the legend and shows its points in place; snapshots hold stored books only, so the page keeps the book's points across snapshot reloads until it is stored) |
+| `learn` | `{phase: start\|batch\|done\|failed, source: {index, title, color, origin, mirror?}, ids, positions: [x0,y0,z0,…], done, total, memories, at, replay?}`; `source.mirror` is the host of the mirror that served a downloaded book (absent for seed and feed-directory books); `memories` counts the book's passages so far (`failed`: without them). A viewer who connects mid-book first gets the book's `start` and one `batch` with every passage embedded so far, both with `replay: true` (the page adds the book to the legend and shows its points in place; snapshots hold stored books only, so the page keeps the book's points across snapshot reloads until it is stored) |
 | `recall` | `{hits: [chunk ids], confidence: none\|low\|medium\|high, at}`: never the question |
-| `status` | `{schema, memories, sources, generation, layout, learning: {title, origin, done, total, started_at}?, last_learned: {title, origin, chunks, at}?, next_feed_at?, feed_remaining, viewers, uptime_s, version, at}`, on connect and every 15 s |
+| `status` | `{schema, memories, sources, generation, layout, learning: {title, origin, done, total, started_at, mirror?}?, last_learned: {title, origin, chunks, at, mirror?}?, next_feed_at?, feed_remaining, viewers, uptime_s, version, at}`, on connect and every 15 s |
 | `layout` | `{generation, reason: refit\|resync, at}`: re-fetch the snapshot (`refit`: every point moved, the page glides them; `resync`: this viewer fell behind) |
 | `dream` | `{kind, links: [{a, b, strength}], at}`: reserved for Memory Cube consolidation; not emitted yet |
 
@@ -602,7 +642,7 @@ docker run -d --name sage-observatory --restart unless-stopped \
 ### Seed books in the image
 
 By default the image ships no books: on the first start it downloads the 20 seed books from
-gutenberg.org (10 s apart), then one book every 2 h. To bake them in (a first start without
+gutenberg.org or its mirrors (10 s apart), then one book every 2 h. To bake them in (a first start without
 downloads, a pod that comes up with a full brain within minutes), pass a directory of
 `pg<id>.txt` books as the `seed` build context (BuildKit); they are copied read-only (owned by
 root) to `/seed` and learned first:
@@ -618,7 +658,7 @@ Gutenberg texts (with the `*** START OF THE PROJECT GUTENBERG EBOOK` line) or bo
 reading list are learned. SAGE's 20-book evaluation corpus (`~/.sage/corpus`) has the
 Gutenberg header and footer stripped, and all 20 are the first 20 entries of the reading list,
 so they are accepted as listed books (titled from the list). Without the build context `/seed`
-is empty and the image bootstraps from gutenberg.org as before. Mounting a directory at
+is empty and the image bootstraps from gutenberg.org (or its mirrors) as before. Mounting a directory at
 `/seed` at run time works the same way.
 
 ### Kubernetes
@@ -732,6 +772,19 @@ shown while the book was read exactly where the stored book's points are (larges
 5.0 × 10⁻⁵, the events' rounding to 4 decimals); after a restart all 17,623 positions were
 **bit-identical**. The integration test checks the same on its small books, including that a
 book that grows the store past half again within the hour doesn't refit.
+
+### Mirror fallback, checked live
+
+2026-12-02, while www.gutenberg.org answered every request with HTTP 503: a sandbox `sage
+observe` (release build with bundled models, the default mirrors, `--feed-interval 1m`) seeded
+the 20-book corpus (17,623 memories), and a minute later asked www.gutenberg.org for Tom Sawyer
+(#74), got a 503, took it from gutenberg.pglaf.org a second later (434,357 bytes, the SHA-256
+in the provenance file equal to aleph.pglaf.org's copy) and learned it: 477 memories in 21 s,
+every `learn` event and the next `status` naming `gutenberg.pglaf.org`. Restarted on a state
+file rewritten as the old version leaves it in that outage (no mirror hash, two failures in a
+row, the next attempt 8 h away, the next book in backoff), it logged "the download mirrors
+changed", tried 10 s after the start and learned The Yellow Wallpaper (#1952) from
+gutenberg.pglaf.org.
 
 ### Searching while it learns
 

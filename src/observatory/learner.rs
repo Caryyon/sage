@@ -5,12 +5,17 @@
 //!   one by one. Without a seed corpus, the first `--bootstrap` books of the feed are fetched
 //!   back to back instead (one download at a time, [`BOOTSTRAP_SPACING`] apart).
 //! - **Feed**: then one book per interval, at most one download per interval.
+//! - **Mirrors** ([`feed::fetch`]): each book is downloaded from the first of the feed's
+//!   mirrors that serves it (www.gutenberg.org, then the PGLAF mirrors, by default); a mirror
+//!   that fails moves on to the next at once, and the attempt fails only when every mirror did.
 //! - **Failures** ([`FailureKind`]): a download that fails for a reason that isn't the book's
-//!   (network, timeout, HTTP 429 / 5xx, a maintenance page) is retried with exponential
-//!   backoff, capped at [`MAX_BACKOFF`], and never given up on; while downloads keep failing
-//!   the interval stretches too (up to 4×, at most [`MAX_BACKOFF`]), and a bootstrap stops
-//!   fetching back to back. Only a book that downloaded but isn't usable or couldn't be
-//!   learned counts toward giving up ([`MAX_ATTEMPTS`]); a 404 / 410 gives up at once.
+//!   (network, timeout, HTTP 429 / 5xx, a maintenance page, on every mirror) is retried with
+//!   exponential backoff, capped at [`MAX_BACKOFF`], and never given up on; while downloads
+//!   keep failing the interval stretches too (up to 4×, at most [`MAX_BACKOFF`]), and a
+//!   bootstrap stops fetching back to back. Only a book that downloaded but isn't usable or
+//!   couldn't be learned counts toward giving up ([`MAX_ATTEMPTS`]); a 404 / 410 from every
+//!   mirror gives up at once. When the mirror list changes, the backoff from transient
+//!   failures is reset ([`FeedState::use_mirrors`]).
 //! - **Resume**: `observatory.state.json` (next attempt, failures and their backoff) and the
 //!   provenance file survive restarts, and a restart waits for the next attempt it records,
 //!   empty store or not. Books already learned are skipped; a book that was downloaded but not
@@ -29,7 +34,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::events::{flat_positions, LastLearned, LearnEvent, LearnPhase, Learning, ObsEvent, SourceRef};
-use super::feed::{self, DownloadError, Feed, FeedEntry, PUBLIC_DIR};
+use super::feed::{self, DownloadError, Feed, FeedEntry, Fetched, PUBLIC_DIR};
 use super::guard::{origin_of_source, write_atomic, Provenance, ProvenanceItem};
 use super::background;
 use super::server::{public_config, InProgress, Shared};
@@ -51,6 +56,9 @@ pub const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
 /// (the server is probably down): the next attempt is a feed interval away (stretched), and a
 /// restart waits for it too.
 pub const BOOTSTRAP_FAILURES_IN_A_ROW: u32 = 2;
+/// When the download mirrors change while the feed is backing off, the next attempt comes this
+/// soon after the start instead of when the backoff said ([`FeedState::use_mirrors`]).
+pub const MIRRORS_CHANGED_DELAY: Duration = Duration::from_secs(10);
 
 /// Why an attempt at a book failed, which decides whether it is ever given up on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +85,21 @@ pub struct FeedState {
     /// The seed corpus (or the bootstrap books) has been gone through.
     #[serde(default)]
     pub seeded: bool,
+    /// The download mirrors the failures above were met on ([`feed::mirrors_hash`]). Absent
+    /// in state files from before mirrors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrors: Option<String>,
+}
+
+/// What [`FeedState::use_mirrors`] did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MirrorsChange {
+    /// The same mirrors as when the state was written.
+    Same,
+    /// Other mirrors (or the first list recorded); there was no backoff to reset.
+    Recorded,
+    /// Other mirrors: the backoff from transient failures was reset.
+    BackoffReset,
 }
 
 /// The failed attempts at one book. (A state file from before 0.7's failure kinds has a
@@ -137,6 +160,47 @@ impl FeedState {
         }
         // 2, 4, 8, … intervals, at most MAX_BACKOFF.
         f.retry_at = now + capped(interval, 1 << f.attempts.min(20));
+    }
+
+    /// The feed downloads from the mirrors identified by `hash` ([`feed::mirrors_hash`]). When
+    /// the state was written with other mirrors (another `--feed-mirror` list, or a state file
+    /// from before mirrors), its transient failures were met on other servers, so their backoff
+    /// is forgotten: a book that only failed transiently is tried again as soon as it is next
+    /// in line; a book's own failures (invalid, gone) stand, their backoff counted anew from
+    /// now; and a feed that was backing off tries again [`MIRRORS_CHANGED_DELAY`] from now
+    /// instead of hours later. A feed that wasn't failing keeps its next time (still at most
+    /// one book per interval).
+    pub fn use_mirrors(&mut self, hash: &str, interval: Duration, now: u64) -> MirrorsChange {
+        if self.mirrors.as_deref() == Some(hash) {
+            return MirrorsChange::Same;
+        }
+        self.mirrors = Some(hash.to_string());
+        let mut reset = false;
+        self.failures.retain(|_, f| {
+            if f.given_up() || f.attempts <= f.invalid {
+                return true;
+            }
+            reset = true;
+            if f.invalid == 0 {
+                return false;
+            }
+            f.attempts = f.invalid;
+            f.retry_at = f.retry_at.min(now + capped(interval, 1 << f.attempts.min(20)));
+            true
+        });
+        if self.consecutive_failures > 0 {
+            self.consecutive_failures = 0;
+            reset = true;
+            let soon = now + MIRRORS_CHANGED_DELAY.as_secs();
+            if self.next_feed_at.is_some_and(|at| at > soon) {
+                self.next_feed_at = Some(soon);
+            }
+        }
+        if reset {
+            MirrorsChange::BackoffReset
+        } else {
+            MirrorsChange::Recorded
+        }
     }
 
     /// When to try next after an attempt: one interval, stretched up to 4× (at most
@@ -220,7 +284,21 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
         .with_reranking(false)
         .with_lock_wait(Duration::from_secs(60))
         .with_notice_sink(log);
-    let state = FeedState::load(&cfg.data_dir);
+    let mut state = FeedState::load(&cfg.data_dir);
+    if let Feed::List { mirrors, .. } = &feed {
+        let hosts: Vec<&str> = mirrors.iter().map(|m| m.host.as_str()).collect();
+        log(&format!("downloads from {}, in that order", hosts.join(", ")));
+        let now = now_secs();
+        match state.use_mirrors(&feed::mirrors_hash(mirrors), cfg.feed_interval, now) {
+            MirrorsChange::Same => {}
+            MirrorsChange::Recorded => state.save(&cfg.data_dir),
+            MirrorsChange::BackoffReset => {
+                let next = state.next_feed_at.map(|at| format!(", next attempt {}", when(at, now))).unwrap_or_default();
+                log(&format!("the download mirrors changed: the backoff from earlier failed downloads is reset{next}"));
+                state.save(&cfg.data_dir);
+            }
+        }
+    }
     let mut l = Learner {
         shared,
         cfg,
@@ -454,14 +532,16 @@ impl Learner {
             Some(p) => Ok(p),
             None => match self.feed.clone() {
                 Feed::Dir { dir, .. } => self.stage_local(&dir.join(format!("pg{}.txt", entry.id)), entry, origin),
-                Feed::List { base, .. } => {
+                Feed::List { mirrors, .. } => {
                     log(&format!("downloading {} (Gutenberg #{})", entry.display_title(), entry.id));
-                    match feed::download(&self.client, &base, entry.id).await {
-                        Ok(raw) if feed::looks_like_error_page(&raw) => Err((
-                            "the server sent an error page instead of the book (it may be down or busy)".to_string(),
-                            FailureKind::Transient,
-                        )),
-                        Ok(raw) => self.stage_bytes(entry, &raw, origin),
+                    // The content checks, so a mirror that serves something else is passed over.
+                    let (id, listed) = (entry.id, listed_entry(entry));
+                    let accept = move |raw: &[u8]| feed::prepare_book(id, raw, listed.as_ref()).map(|_| ());
+                    match feed::fetch(&self.client, &mirrors, entry.id, &accept).await {
+                        Ok(got) => {
+                            log(&format!("downloaded Gutenberg #{} from {} ({} bytes)", entry.id, got.mirror.host, got.raw.len()));
+                            self.stage_bytes(entry, &got.raw, origin, Some(&got))
+                        }
                         Err(DownloadError::Transient(e)) => Err((e, FailureKind::Transient)),
                         Err(DownloadError::Gone(e)) => Err((e, FailureKind::Gone)),
                         Err(DownloadError::Invalid(e)) => Err((e, FailureKind::Invalid)),
@@ -496,13 +576,14 @@ impl Learner {
 
     fn stage_local(&self, path: &Path, entry: &FeedEntry, origin: &str) -> Result<PathBuf, (String, FailureKind)> {
         let raw = std::fs::read(path).map_err(|e| (format!("{}: {e}", path.display()), FailureKind::Transient))?;
-        self.stage_bytes(entry, &raw, origin)
+        self.stage_bytes(entry, &raw, origin, None)
     }
 
     /// Check a book ([`feed::prepare_book`]; a refusal is the book's fault), write it to
-    /// `public/gutenberg/pg<id>.txt` and record its provenance (an error there isn't).
-    fn stage_bytes(&self, entry: &FeedEntry, raw: &[u8], origin: &str) -> Result<PathBuf, (String, FailureKind)> {
-        let listed = feed::builtin().into_iter().find(|e| e.id == entry.id).or_else(|| Some(entry.clone()));
+    /// `public/gutenberg/pg<id>.txt` and record its provenance, with the mirror that served a
+    /// download (an error there isn't the book's fault).
+    fn stage_bytes(&self, entry: &FeedEntry, raw: &[u8], origin: &str, from: Option<&Fetched>) -> Result<PathBuf, (String, FailureKind)> {
+        let listed = listed_entry(entry);
         let bytes = feed::prepare_book(entry.id, raw, listed.as_ref()).map_err(|e| (e, FailureKind::Invalid))?;
         let io = |e: String| (e, FailureKind::Transient);
         let path = self.book_path(entry.id);
@@ -518,6 +599,8 @@ impl Learner {
                 url: entry.url(),
                 sha256: crate::ingest::content_hash(&bytes),
                 added_at: now_secs(),
+                mirror: from.map(|f| f.mirror.host.clone()),
+                download_url: from.map(|f| f.url.clone()),
             },
         );
         prov.save(self.data_dir()).map_err(io)?;
@@ -529,7 +612,9 @@ impl Learner {
     /// couldn't be written).
     async fn learn_file(&mut self, path: &Path, entry: &FeedEntry) -> Result<(), (String, FailureKind)> {
         let shared = Arc::clone(&self.shared);
-        let watch = Arc::new(Watch::new(Arc::clone(&shared), entry.display_title()));
+        // The mirror that served it, if it was downloaded (also after a crash mid-learn).
+        let mirror = Provenance::load(self.data_dir()).ok().and_then(|p| p.books.get(&entry.id).and_then(|b| b.mirror.clone()));
+        let watch = Arc::new(Watch::new(Arc::clone(&shared), entry.display_title(), mirror.clone()));
         let sink = {
             let w = Arc::clone(&watch);
             ProgressSink::new(move |p| w.on(p))
@@ -588,8 +673,9 @@ impl Learner {
         let s = Arc::clone(&self.shared);
         let _ = tokio::task::spawn_blocking(move || s.refresh()).await;
         let title = file.title.clone().unwrap_or_else(|| entry.display_title());
-        log(&format!("learned {title}: {chunks} memories in {:.1} s", started.elapsed().as_secs_f64()));
-        let last = LastLearned { title, origin: format!("gutenberg:{}", entry.id), chunks, at: now_secs() };
+        let via = mirror.as_deref().map(|m| format!(" (downloaded from {m})")).unwrap_or_default();
+        log(&format!("learned {title}: {chunks} memories in {:.1} s{via}", started.elapsed().as_secs_f64()));
+        let last = LastLearned { title, origin: format!("gutenberg:{}", entry.id), chunks, at: now_secs(), mirror };
         self.state.last_learned = Some(last.clone());
         self.state.save(self.data_dir());
         {
@@ -603,10 +689,18 @@ impl Learner {
     }
 }
 
+/// The reading list's entry for a book (the built-in list's, else the feed's own): titles
+/// a stripped text ([`feed::prepare_book`]).
+fn listed_entry(entry: &FeedEntry) -> Option<FeedEntry> {
+    feed::builtin().into_iter().find(|e| e.id == entry.id).or_else(|| Some(entry.clone()))
+}
+
 /// Turns [`LearnProgress`] into `learn` events and the status panel's "currently learning".
 struct Watch {
     shared: Arc<Shared>,
     fallback_title: String,
+    /// The download mirror that served the book, if any.
+    mirror: Option<String>,
     inner: Mutex<WatchInner>,
 }
 
@@ -626,8 +720,8 @@ struct WatchInner {
 const PROVISIONAL_ROWS: usize = 48;
 
 impl Watch {
-    fn new(shared: Arc<Shared>, fallback_title: String) -> Self {
-        Watch { shared, fallback_title, inner: Mutex::new(WatchInner::default()) }
+    fn new(shared: Arc<Shared>, fallback_title: String, mirror: Option<String>) -> Self {
+        Watch { shared, fallback_title, mirror, inner: Mutex::new(WatchInner::default()) }
     }
 
     fn on(&self, p: &LearnProgress<'_>) {
@@ -647,11 +741,12 @@ impl Watch {
         let sources = reader.sources().unwrap_or_default();
         let index = sources.iter().position(|s| s.source == source).unwrap_or(sources.len());
         let title = if title.trim().is_empty() { self.fallback_title.clone() } else { title.to_string() };
-        let src = SourceRef { index, title: title.clone(), color: source_color(index), origin: origin_of_source(source) };
+        let src = SourceRef { index, title: title.clone(), color: source_color(index), origin: origin_of_source(source), mirror: self.mirror.clone() };
         let now = now_secs();
         let base = {
             let mut live = self.shared.live.lock().unwrap_or_else(|p| p.into_inner());
-            live.learning = Some(Learning { title: title.clone(), origin: src.origin.clone(), done: 0, total: chunks, started_at: now });
+            live.learning =
+                Some(Learning { title: title.clone(), origin: src.origin.clone(), done: 0, total: chunks, started_at: now, mirror: self.mirror.clone() });
             live.memories
         };
         {
@@ -668,7 +763,8 @@ impl Watch {
             ids: Vec::new(),
             positions: Vec::new(),
         });
-        log(&format!("learning {title}: {chunks} passages"));
+        let via = self.mirror.as_deref().map(|m| format!(" (downloaded from {m})")).unwrap_or_default();
+        log(&format!("learning {title}: {chunks} passages{via}"));
         self.shared.emit(ObsEvent::Learn(LearnEvent {
             phase: LearnPhase::Start,
             source: src,
@@ -874,7 +970,8 @@ mod tests {
         st.schedule_next(Duration::from_secs(7200), 50);
         st.failed(9, "x", Transient, Duration::from_secs(7200), 50);
         st.failed(10, "y", Invalid, Duration::from_secs(7200), 50);
-        st.last_learned = Some(LastLearned { title: "T".into(), origin: "gutenberg:1".into(), chunks: 3, at: 4 });
+        st.last_learned = Some(LastLearned { title: "T".into(), origin: "gutenberg:1".into(), chunks: 3, at: 4, mirror: Some("gutenberg.pglaf.org".into()) });
+        st.mirrors = Some("0123456789abcdef".into());
         st.save(dir.path());
         assert_eq!(FeedState::load(dir.path()), st);
         assert_eq!(FeedState::load(&dir.path().join("missing")), FeedState::default());
@@ -889,6 +986,85 @@ mod tests {
         assert!(!st.failures[&84].given_up());
         assert_eq!(next_book(&[FeedEntry { id: 84, title: "F".into(), author: "S".into() }], &st, &|_| false, 400).unwrap().id, 84);
         assert_eq!(st.next_feed_at, Some(500), "its next attempt still stands");
+    }
+
+    #[test]
+    fn new_mirrors_reset_the_backoff_of_transient_failures() {
+        let e = entries();
+        let iv = Duration::from_secs(2 * HOUR);
+        let now = 1_000_000;
+        // Every mirror was down for a while: book 1 failed twice, the feed backs off 8 h.
+        let mut st = FeedState { mirrors: Some("old-mirrors".into()), ..FeedState::default() };
+        st.failed(1, "HTTP 503", Transient, iv, now - 3 * HOUR);
+        st.failed(1, "HTTP 503", Transient, iv, now - HOUR);
+        st.schedule_next(iv, now);
+        assert_eq!(st.next_feed_at, Some(now + 8 * HOUR));
+        // Book 2: once not a usable book, twice transient. Book 3: gone.
+        st.failed(2, "not a Gutenberg text", Invalid, iv, now);
+        st.failed(2, "HTTP 503", Transient, iv, now);
+        st.failed(2, "HTTP 503", Transient, iv, now);
+        st.failed(3, "HTTP 404", Gone, iv, now);
+        let gone = st.failures[&3].clone();
+
+        assert_eq!(st.use_mirrors("old-mirrors", iv, now), MirrorsChange::Same);
+        assert_eq!(st.next_feed_at, Some(now + 8 * HOUR), "the same mirrors: the backoff stands");
+
+        assert_eq!(st.use_mirrors("new-mirrors", iv, now), MirrorsChange::BackoffReset);
+        assert_eq!(st.mirrors.as_deref(), Some("new-mirrors"));
+        assert_eq!(st.consecutive_failures, 0);
+        assert_eq!(st.next_feed_at, Some(now + MIRRORS_CHANGED_DELAY.as_secs()), "the next attempt within a minute");
+        assert!(MIRRORS_CHANGED_DELAY <= Duration::from_secs(60));
+        assert!(!st.failures.contains_key(&1), "only transient failures: forgotten");
+        assert_eq!(next_book(&e, &st, &|_| false, now + 10).unwrap().id, 1, "and it is next in line again");
+        let f = &st.failures[&2];
+        assert_eq!((f.attempts, f.invalid), (1, 1), "the book's own failure stands");
+        assert_eq!(f.retry_at, now + 2 * 2 * HOUR, "its backoff counted from now, without the transient attempts");
+        assert_eq!(st.failures[&3], gone, "gone stays gone");
+        // Recorded once: a restart with the same mirrors changes nothing.
+        let saved = st.clone();
+        assert_eq!(st.use_mirrors("new-mirrors", iv, now + 5), MirrorsChange::Same);
+        assert_eq!(st, saved);
+
+        // A feed that wasn't failing keeps its time: at most one book per interval.
+        let mut st = FeedState { mirrors: Some("a".into()), ..FeedState::default() };
+        st.schedule_next(iv, now);
+        assert_eq!(st.use_mirrors("b", iv, now), MirrorsChange::Recorded);
+        assert_eq!(st.next_feed_at, Some(now + 2 * HOUR));
+        // A backoff that ends sooner than the delay isn't postponed.
+        let mut st = FeedState { consecutive_failures: 1, next_feed_at: Some(now + 3), ..FeedState::default() };
+        assert_eq!(st.use_mirrors("b", iv, now), MirrorsChange::BackoffReset);
+        assert_eq!(st.next_feed_at, Some(now + 3));
+    }
+
+    #[test]
+    fn a_state_file_from_before_mirrors_loads_and_its_backoff_is_reset() {
+        // As the deployed 0.7 Observatory writes it after gutenberg.org answered 503 twice.
+        let dir = tempfile::tempdir().unwrap();
+        let old = r#"{
+  "next_feed_at": 1764700000,
+  "consecutive_failures": 2,
+  "failures": {
+    "74": {"attempts": 2, "invalid": 0, "gone": false, "retry_at": 1764714400,
+           "reason": "https://www.gutenberg.org/cache/epub/74/pg74.txt: HTTP 503 Service Unavailable"}
+  },
+  "last_learned": {"title": "The War of the Worlds by H. G. Wells", "origin": "gutenberg:36", "chunks": 412, "at": 1764600000},
+  "seeded": true
+}"#;
+        std::fs::write(dir.path().join(STATE_FILE), old).unwrap();
+        let mut st = FeedState::load(dir.path());
+        assert!(st.seeded && st.consecutive_failures == 2 && st.failures.contains_key(&74), "loaded, not reset to the default: {st:?}");
+        assert_eq!(st.mirrors, None);
+        assert_eq!(st.last_learned.as_ref().unwrap().mirror, None);
+        let now = 1_764_690_000;
+        assert_eq!(st.use_mirrors("abc", Duration::from_secs(2 * HOUR), now), MirrorsChange::BackoffReset);
+        assert_eq!(st.next_feed_at, Some(now + MIRRORS_CHANGED_DELAY.as_secs()));
+        assert!(st.failures.is_empty());
+        st.save(dir.path());
+        let again = FeedState::load(dir.path());
+        assert_eq!(again, st);
+        assert_eq!(again.mirrors.as_deref(), Some("abc"));
+        // A brand-new state just records the mirrors.
+        assert_eq!(FeedState::default().use_mirrors("abc", Duration::from_secs(60), now), MirrorsChange::Recorded);
     }
 
     fn pace(bootstrap: usize) -> Pace {

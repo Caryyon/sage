@@ -60,6 +60,16 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   the text. Reduced motion and phones get a simpler version.
 - `answer::grounded_prompt`: the grounded messages and the numbered sources they contain;
   `answer::clean_model_text` is public.
+- `sage observe --feed-mirror URL` (repeatable): the reading list is downloaded from the first
+  of several Project Gutenberg mirrors that serves each book, by default www.gutenberg.org, then
+  the official PGLAF mirrors gutenberg.pglaf.org and aleph.pglaf.org (same files, same paths).
+  A mirror that is down, rate-limited, answers with a maintenance page or lacks the book is
+  passed over at once; the backoff applies only when every mirror failed, and a book is gone
+  only when every mirror says 404/410. The mirror that served each book is recorded in the
+  provenance file and the feed state and sent in `learn` events (`source.mirror`) and `status`;
+  the page shows it. A changed mirror list (including the upgrade to this version) resets the
+  backoff of transient failures, so a feed stalled by a gutenberg.org outage tries again
+  seconds after the restart. (The hidden `--feed-base-url` is now an alias.)
 - `LearnOptions::on_progress`: `Sage::learn` reports each file and embedding batch (with the
   chunk ids the store will give them) to a `ProgressSink`.
 - `Sage::use_embedder` and `embed::private_embedder_for_id`: a `Sage` can embed with a model

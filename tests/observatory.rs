@@ -740,31 +740,133 @@ fn failing_mirror() -> (String, Arc<std::sync::atomic::AtomicUsize>) {
     (format!("http://127.0.0.1:{port}/cache/epub"), count)
 }
 
+/// A mock Gutenberg mirror on 127.0.0.1: `respond(path)` gives each response's status line,
+/// content type and body. Returns the mirror's URL and the paths it was asked for.
+fn mock_mirror(respond: impl Fn(&str) -> (&'static str, &'static str, String) + Send + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let s = seen.clone();
+    std::thread::spawn(move || {
+        for sock in listener.incoming() {
+            let Ok(mut sock) = sock else { break };
+            let mut buf = [0u8; 4096];
+            let n = std::io::Read::read(&mut sock, &mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let path = req.split_whitespace().nth(1).unwrap_or("").to_string();
+            s.lock().unwrap().push(path.clone());
+            let (status, content_type, body) = respond(&path);
+            let resp = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = std::io::Write::write_all(&mut sock, resp.as_bytes());
+        }
+    });
+    (format!("http://127.0.0.1:{port}"), seen)
+}
+
+/// A mirror that has the books `books` (id, title, topic) and nothing else.
+fn working_mirror(books: &[(u64, &'static str, &'static str)]) -> (String, Arc<Mutex<Vec<String>>>) {
+    let books: Vec<(String, String)> = books.iter().map(|&(id, title, topic)| (format!("/cache/epub/{id}/pg{id}.txt"), book(id, title, topic))).collect();
+    mock_mirror(move |path| match books.iter().find(|(p, _)| p == path) {
+        Some((_, text)) => ("200 OK", "text/plain; charset=utf-8", text.clone()),
+        None => ("404 Not Found", "text/plain", String::new()),
+    })
+}
+
+fn read_json(path: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))).unwrap()
+}
+
+/// gutenberg.org answers 503 and the next mirror a maintenance page with HTTP 200: the book comes
+/// from the third mirror in the same attempt, each mirror asked once, nothing counted as a
+/// failure, and the provenance, the state, the `learn` events and `status` name the mirror.
+#[test]
+fn a_book_comes_from_the_next_mirror_when_the_first_ones_fail() {
+    let sb = Sandbox::new();
+    let (down, down_seen) = mock_mirror(|_| ("503 Service Unavailable", "text/html", "<html><body>Maintenance</body></html>".into()));
+    let (maintenance, maintenance_seen) =
+        mock_mirror(|_| ("200 OK", "text/html", "<!DOCTYPE html><html><title>Down for maintenance</title></html>".into()));
+    let (good, good_seen) = working_mirror(&[(90021, "The Glass Mountain", "glacier")]);
+    let good_host = good.trim_start_matches("http://").to_string();
+    std::fs::write(sb.path("list.txt"), "90021 | The Glass Mountain | Test Author 90021\n").unwrap();
+    let data = sb.path("data");
+    let args: Vec<String> = [
+        "observe", "--data-dir", data.to_str().unwrap(), "--bind", "127.0.0.1:0", "--feed", sb.path("list.txt").to_str().unwrap(),
+        "--feed-mirror", &down, "--feed-mirror", &maintenance, "--feed-mirror", &good, "--bootstrap", "0", "--feed-interval", "5s",
+        "--embedder", "hash:v1", "--no-rerank",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let server = Server::start_with(&sb, &args);
+    let sse = listen(&format!("{}/api/events", server.url));
+    wait_for("the book to be learned", Duration::from_secs(60), || server.log.lock().unwrap().contains("learned "), &server.log);
+    let has_last_learned = || events_named(&sse.lock().unwrap(), "status").iter().any(|s| !s["last_learned"].is_null());
+    wait_for("a status naming the book", Duration::from_secs(30), has_last_learned, &server.log);
+    let log = server.log.lock().unwrap().clone();
+    let events = sse.lock().unwrap().clone();
+    drop(server);
+
+    let path = "/cache/epub/90021/pg90021.txt";
+    for (name, seen) in [("gutenberg.org", &down_seen), ("the maintenance mirror", &maintenance_seen), ("the working mirror", &good_seen)] {
+        assert_eq!(*seen.lock().unwrap(), [path], "{name} was asked once, for the same path; log:\n{log}");
+    }
+    assert!(log.contains(&format!("downloaded Gutenberg #90021 from {good_host}")), "{log}");
+    assert!(!log.contains("feed: skipped"), "not a failure: {log}");
+
+    let learn = events_named(&events, "learn");
+    let start = learn.iter().find(|e| e["phase"] == "start").unwrap_or_else(|| panic!("no learn start: {events}"));
+    assert_eq!(start["source"]["mirror"], good_host.as_str(), "{start}");
+    assert!(learn.iter().filter(|e| e["phase"] == "batch").all(|e| e["source"]["mirror"] == good_host.as_str()));
+    let status = events_named(&events, "status").into_iter().rev().find(|s| !s["last_learned"].is_null()).unwrap();
+    assert_eq!(status["last_learned"]["mirror"], good_host.as_str(), "{status}");
+    assert_eq!(status["last_learned"]["origin"], "gutenberg:90021");
+
+    let prov = read_json(&data.join("observatory.provenance.json"));
+    let item = &prov["books"]["90021"];
+    assert_eq!(item["origin"], "feed");
+    assert_eq!(item["mirror"], good_host.as_str(), "{prov}");
+    assert_eq!(item["download_url"], format!("{good}{path}"), "{prov}");
+    let state = read_json(&data.join("observatory.state.json"));
+    assert_eq!(state["consecutive_failures"], 0, "{state}");
+    assert!(state["failures"].as_object().unwrap().is_empty(), "{state}");
+    assert_eq!(state["last_learned"]["mirror"], good_host.as_str(), "{state}");
+    assert_eq!(state["mirrors"].as_str().map(str::len), Some(16), "the mirror list is recorded: {state}");
+}
+
 /// First start with an empty store while gutenberg.org is down: the bootstrap stops after two
 /// failed downloads instead of trying all its books, nothing is given up on, and restarts
-/// (a crash-looping pod) wait for the recorded backoff instead of bootstrapping again.
+/// (a crash-looping pod) wait for the recorded backoff instead of bootstrapping again. Then a
+/// mirror that has the books is added: the backoff is reset and the book comes from it within
+/// seconds, not hours later.
 #[test]
 fn a_failing_bootstrap_backs_off_and_restarts_wait_for_it() {
     let sb = Sandbox::new();
     let (mirror, requests) = failing_mirror();
+    let (mirror2, requests2) = failing_mirror();
     std::fs::write(sb.path("list.txt"), "90011 | One | A\n90012 | Two | B\n90013 | Three | C\n90014 | Four | D\n").unwrap();
     let data = sb.path("data");
     let args: Vec<String> = [
         "observe", "--data-dir", data.to_str().unwrap(), "--bind", "127.0.0.1:0", "--feed", sb.path("list.txt").to_str().unwrap(),
-        "--feed-base-url", &mirror, "--bootstrap", "3", "--feed-interval", "1h", "--embedder", "hash:v1", "--no-rerank",
+        // (The old flag still works, and adds to the list like --feed-mirror.)
+        "--feed-base-url", &mirror, "--feed-mirror", &mirror2, "--bootstrap", "3", "--feed-interval", "1h", "--embedder", "hash:v1",
+        "--no-rerank",
     ]
     .iter()
     .map(|s| s.to_string())
     .collect();
     let n = || requests.load(std::sync::atomic::Ordering::SeqCst);
+    let n2 = || requests2.load(std::sync::atomic::Ordering::SeqCst);
 
     let server = Server::start_with(&sb, &args);
     wait_for("two failed downloads and a back-off", Duration::from_secs(40), || server.log.lock().unwrap().contains("backing off"), &server.log);
     std::thread::sleep(Duration::from_secs(2));
-    assert_eq!(n(), 2, "two downloads in a row failed, then it stopped; log:\n{}", server.log.lock().unwrap());
+    assert_eq!((n(), n2()), (2, 2), "two downloads in a row failed on both mirrors, then it stopped; log:\n{}", server.log.lock().unwrap());
     drop(server);
 
-    let state: Value = serde_json::from_slice(&std::fs::read(data.join("observatory.state.json")).unwrap()).unwrap();
+    let state = read_json(&data.join("observatory.state.json"));
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
     let next = state["next_feed_at"].as_u64().unwrap();
     assert!(next >= now + 3 * 3600 && next <= now + 4 * 3600 + 60, "next attempt in ~4 intervals: {state}");
@@ -781,10 +883,35 @@ fn a_failing_bootstrap_backs_off_and_restarts_wait_for_it() {
         let server = Server::start_with(&sb, &args);
         wait_for("the learner to wait", Duration::from_secs(20), || server.log.lock().unwrap().contains("next download attempt at"), &server.log);
         std::thread::sleep(Duration::from_secs(2));
-        assert_eq!(n(), 2, "a restart hurried the backoff; log:\n{}", server.log.lock().unwrap());
+        assert_eq!((n(), n2()), (2, 2), "a restart hurried the backoff; log:\n{}", server.log.lock().unwrap());
         drop(server);
     }
     assert!(!data.join("knowledge.bin").exists());
+
+    // Both are still down, but a third mirror has the books: a new mirror list resets the
+    // backoff, so the next attempt comes within seconds, not 4 hours later.
+    let (good, good_seen) = working_mirror(&[(90011, "One", "river"), (90012, "Two", "mountain"), (90013, "Three", "forest")]);
+    let mut with_good = args.clone();
+    with_good.extend(["--feed-mirror".to_string(), good.clone()]);
+    let started = Instant::now();
+    let server = Server::start_with(&sb, &with_good);
+    wait_for("a book from the new mirror", Duration::from_secs(60), || server.log.lock().unwrap().contains("learned "), &server.log);
+    let took = started.elapsed();
+    let log = server.log.lock().unwrap().clone();
+    let asked = (n(), n2(), good_seen.lock().unwrap().clone());
+    drop(server);
+    assert!(log.contains("the download mirrors changed"), "{log}");
+    assert!(took < Duration::from_secs(60), "the first book of the new list came {took:?} after the start");
+    assert_eq!(asked, (3, 3, vec!["/cache/epub/90011/pg90011.txt".to_string()]), "each down mirror once more, then the new one; log:\n{log}");
+    let good_host = good.trim_start_matches("http://");
+    assert!(log.contains(&format!("downloaded Gutenberg #90011 from {good_host}")), "{log}");
+    let prov = read_json(&data.join("observatory.provenance.json"));
+    assert_eq!(prov["books"]["90011"]["mirror"], good_host, "{prov}");
+    let state = read_json(&data.join("observatory.state.json"));
+    assert_eq!(state["consecutive_failures"], 0, "{state}");
+    assert!(state["failures"].get("90011").is_none(), "{state}");
+    assert!(state["failures"].get("90012").is_none(), "its transient failure was forgotten with the backoff: {state}");
+    assert!(data.join("knowledge.bin").exists());
 }
 
 /// A minimal Ollama for `--llm on`: the writing model `fake:7b` is loaded and all in VRAM; the

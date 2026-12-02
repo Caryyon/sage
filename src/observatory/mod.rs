@@ -51,7 +51,9 @@ pub struct ObserveConfig {
     pub base_path: String,
     /// `--feed`: a reading list file or a directory of `pg<id>.txt` (default: built-in list).
     pub feed: Option<PathBuf>,
-    pub feed_base_url: String,
+    /// `--feed-mirror`: where the reading list's books are downloaded from, tried in this
+    /// order ([`feed::mirrors`]; empty: [`feed::DEFAULT_MIRRORS`]).
+    pub feed_mirrors: Vec<String>,
     pub feed_interval: Duration,
     pub seed_corpus: Option<PathBuf>,
     /// With an empty store and no seed corpus: books fetched back to back on first start.
@@ -99,7 +101,7 @@ pub fn run(cfg: ObserveConfig) -> Result<(), String> {
         }
     }
     std::fs::create_dir_all(data_dir.join(feed::PUBLIC_DIR)).map_err(|e| format!("{}: {e}", data_dir.display()))?;
-    let feed = feed::Feed::load(cfg.feed.as_deref(), &cfg.feed_base_url)?;
+    let feed = feed::Feed::load(cfg.feed.as_deref(), &cfg.feed_mirrors)?;
     let cfg = ObserveConfig { data_dir, base_path: normalise_base_path(&cfg.base_path)?, ..cfg };
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

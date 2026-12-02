@@ -1159,7 +1159,7 @@ mod tests {
         assert!(!s.refit_if_due());
         // An hour later; not while a book is being read.
         s.clock_skew.store(3600, Ordering::SeqCst);
-        s.live.lock().unwrap().learning = Some(Learning { title: "x".into(), origin: "o".into(), done: 0, total: 1, started_at: 0 });
+        s.live.lock().unwrap().learning = Some(Learning { title: "x".into(), origin: "o".into(), done: 0, total: 1, started_at: 0, mirror: None });
         assert!(!s.refit_if_due());
         s.live.lock().unwrap().learning = None;
         let g = s.generation.load(Ordering::SeqCst);
@@ -1181,7 +1181,7 @@ mod tests {
     async fn a_viewer_who_connects_mid_book_is_told_about_it() {
         let dir = tempfile::tempdir().unwrap();
         let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
-        let source = SourceRef { index: 0, title: "Emma by Jane Austen".into(), color: "#aabbcc".into(), origin: "gutenberg:158".into() };
+        let source = SourceRef { index: 0, title: "Emma by Jane Austen".into(), color: "#aabbcc".into(), origin: "gutenberg:158".into(), mirror: None };
         *s.learning_book.lock().unwrap() = Some(InProgress {
             source: source.clone(),
             total: 300,
