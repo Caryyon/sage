@@ -79,7 +79,7 @@ SAGE v0.8.0-dev
   Embedder:         fastembed:bge-small-en-v1.5 (384-dim) — available offline
   Reranker:         fastembed:jina-reranker-v1-turbo-en — built in; reranks the best 10 hybrid search candidates
   Answers:          extractive, no LLM (no local Ollama chat model found; set [llm] in config.toml to use one)
-  Corrections:      off (experimental) — enable with [memory] corrections = true in /home/you/.sage/config.toml
+  Corrections:      on — 0 supersessions recorded (newer passages ranked above the ones they update); no dream yet
   Usage records:    1 answer waiting to be folded into the store on the next write
 ```
 
