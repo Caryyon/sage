@@ -119,7 +119,9 @@ impl Sage {
         };
         let report = {
             let store = &loaded.store;
-            let prev = index::read_index(&self.home, store).map_err(cube_err)?;
+            // Records of another embedder (a store moved since) are not kept: every chunk is
+            // checked again with the store's.
+            let prev = index::read_index(&self.home, store).map_err(cube_err)?.filter(|p| p.embedder_current(store));
             let detector = detector.unwrap_or_else(|| prev.as_ref().map(|p| p.detector).unwrap_or_default());
             let idx = ConceptIndex::build(store);
             let lag: Vec<usize> = match &prev {

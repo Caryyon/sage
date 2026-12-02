@@ -1,6 +1,13 @@
 //! `cube.index.bin`, the persisted fast layer (design §4.2): the concept index (`CIDX`), the chunk
 //! ids whose online supersession check has run (`COVR`) and the records it found (`SUPP`); with
-//! detector v3 (format 3) also the write sequence (`WSEQ`) and the statement vectors (`SVEC`).
+//! detectors v3 and v4 (format 4) also the write sequence (`WSEQ`), the statement vectors (`SVEC`)
+//! and the embedder both the records and the vectors were computed with (`CEMB`).
+//!
+//! Records and statement vectors are the embedder's: a file whose embedder isn't the store's
+//! (the store was moved to another embedder by an earlier SAGE, or with corrections off), or
+//! doesn't say (format 3), is out of date ([`IndexFile::out_of_date`]). Search uses none of its
+//! records; `sage learn`, `sage dream` and `sage reindex` check the store again from the start
+//! (keeping only the write sequence, which doesn't depend on the embedder).
 //!
 //! The product writes it after every `learn`, `remember` and `forget` with `[memory]
 //! corrections` on, and in `sage dream` when it is missing or behind the store, always under the
@@ -16,17 +23,18 @@ use serde::{Deserialize, Serialize};
 
 use super::concepts::{ConceptIndex, EXTRACTOR_VERSION};
 use super::correct::{self, Detector, Record};
-use super::format::{self, Binding, CubeFileError, Tag, CDET, INDEX_FILE, INDEX_MAGIC};
+use super::format::{self, Binding, CorrEmbedder, CubeFileError, Tag, CDET, INDEX_FILE, INDEX_MAGIC};
 use super::v3::SentVecs;
 use crate::knowledge::KnowledgeStore;
 
 pub const CIDX: Tag = *b"CIDX";
 pub const COVR: Tag = *b"COVR";
 pub const SUPP: Tag = *b"SUPP";
-/// Detector v3 (format 3): the write sequence, the chunk-id range `[start, end)` of every write
-/// made with corrections on (§21.3).
+/// Detectors v3 and v4 (format 3 and later): the write sequence, the chunk-id range `[start, end)`
+/// of every write made with corrections on (§21.3).
 pub const WSEQ: Tag = *b"WSEQ";
-/// Detector v3 (format 3): stored statement vectors of the `Confirmed` records (§21.5).
+/// Detectors v3 and v4 (format 3 and later): stored statement vectors of the `Confirmed` records
+/// (§21.5).
 pub const SVEC: Tag = *b"SVEC";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -49,6 +57,9 @@ pub struct IndexFile {
     pub wseq: Vec<(u64, u64)>,
     /// `SVEC` (empty in files of format 1 and 2).
     pub svec: SentVecs,
+    /// The embedder the records and statement vectors were computed with (`None`: unknown, a
+    /// format-3 file; see [`format::built_with`]).
+    pub embedder: Option<CorrEmbedder>,
     cidx: Vec<u8>,
     path: PathBuf,
     pub bytes: u64,
@@ -73,6 +84,28 @@ impl IndexFile {
     pub fn lag_rows(&self, store: &KnowledgeStore) -> Vec<usize> {
         let cov: HashSet<u64> = self.covered.iter().copied().collect();
         store.chunks().iter().enumerate().filter(|(_, c)| !cov.contains(&c.id)).map(|(r, _)| r).collect()
+    }
+
+    /// Why this file's records and statement vectors can't be used with `store`'s embedder (`None`:
+    /// they were computed with it). An out-of-date file's records act on no search.
+    pub fn out_of_date(&self, store: &KnowledgeStore) -> Option<String> {
+        format::embedder_mismatch(self.embedder.as_ref(), store)
+    }
+
+    /// Whether the records and statement vectors were computed with `store`'s embedder.
+    pub fn embedder_current(&self, store: &KnowledgeStore) -> bool {
+        self.out_of_date(store).is_none()
+    }
+
+    /// What of an out-of-date file an update keeps: the write sequence only (chunk ids, not
+    /// embeddings). Its records, statement vectors and coverage are dropped, so every chunk is
+    /// checked again with the store's embedder.
+    pub fn without_embedder_state(mut self) -> IndexFile {
+        self.supp.clear();
+        self.svec = SentVecs::default();
+        self.covered.clear();
+        self.embedder = None;
+        self
     }
 }
 
@@ -106,8 +139,9 @@ pub fn read_index(home: &Path, store: &KnowledgeStore) -> Result<Option<IndexFil
         Some(b) => format::dec(&path, "SVEC", b)?,
         None => SentVecs::default(),
     };
+    let embedder = format::built_with(&path, &f, &f.header.binding)?;
     let cidx = f.section(&CIDX).map(<[u8]>::to_vec).unwrap_or_default();
-    Ok(Some(IndexFile { header: f.header, detector, supp, covered, wseq, svec, cidx, path, bytes: f.bytes }))
+    Ok(Some(IndexFile { header: f.header, detector, supp, covered, wseq, svec, embedder, cidx, path, bytes: f.bytes }))
 }
 
 /// Write `cube.index.bin` for `store`, covering every chunk (the caller holds the store's write
@@ -147,12 +181,16 @@ pub fn write_index_covering(
     if version >= format::FORMAT_V2 {
         sections.push((CDET, format::enc(&detector.version())));
     }
+    if version > format::FORMAT_V3 {
+        sections.push(format::embedder_section(store));
+    }
     let bytes = format::encode_file(INDEX_MAGIC, version, &header, &sections);
     format::save_atomic(&home.join(INDEX_FILE), &bytes)
 }
 
-/// Write `cube.index.bin` for detector v3 or v4 (format 3): the concept index, what is covered,
-/// the records, the writer's detector, the write sequence and the statement vectors.
+/// Write `cube.index.bin` for detector v3 or v4 (format 4): the concept index, what is covered,
+/// the records, the writer's detector, the write sequence, the statement vectors and the store's
+/// embedder, which computed the records and vectors (the caller's update runs no other).
 #[allow(clippy::too_many_arguments)]
 pub fn write_index_v3(
     home: &Path,
@@ -181,6 +219,7 @@ pub fn write_index_v3(
         (CDET, format::enc(&detector.version())),
         (WSEQ, format::enc(&wseq.to_vec())),
         (SVEC, format::enc(svec)),
+        format::embedder_section(store),
     ];
     let bytes = format::encode_file(INDEX_MAGIC, version, &header, &sections);
     format::save_atomic(&home.join(INDEX_FILE), &bytes)

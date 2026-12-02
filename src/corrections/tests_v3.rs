@@ -695,7 +695,7 @@ fn v3_files_hold_slots_the_write_sequence_and_statement_vectors() {
     learn_v3(dir.path(), &mut store, &emb, &[(&ferry_guide(), 100), (&lighthouse(), 100)]);
     learn_v3(dir.path(), &mut store, &emb, &[(&departure_notice(), 100)]);
     let raw = format::read_file::<index::IndexHeader>(&dir.path().join(INDEX_FILE), INDEX_MAGIC).unwrap().unwrap();
-    assert_eq!(raw.version, 3);
+    assert_eq!(raw.version, 4);
     assert!(raw.section(&WSEQ).is_some() && raw.section(&SVEC).is_some());
     assert_eq!(raw.header.params_hash, super::params::detector_params_hash(Detector::V3));
     let f = read(dir.path(), &store);
@@ -779,7 +779,7 @@ fn the_v3_dream_is_deterministic_idempotent_and_never_touches_the_store() {
     assert!(recs.iter().any(|r| r["status"] == "confirmed"), "{d1:#}");
     assert!(recs.iter().all(|r| r["detector"] == 3 && r["origin"] == "dream" && r["slots"].as_array().is_some_and(|s| !s.is_empty())), "{d1:#}");
     let f = dream::read_dream_file(a.path(), &store).unwrap().unwrap();
-    assert_eq!((f.version, f.detector), (3, Detector::V3));
+    assert_eq!((f.version, f.detector), (4, Detector::V3));
     assert!(!f.svec.is_empty());
     assert!(!a.path().join(INDEX_FILE).exists(), "the dream module writes cube.bin only");
     assert_eq!(store.chunks().iter().map(|c| (c.id, c.text.clone())).collect::<Vec<_>>(), chunks_before);

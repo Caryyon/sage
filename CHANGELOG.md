@@ -55,6 +55,16 @@ research track, `docs/research/memory-cube-design.md` §22).
     That can't be measured again.
 
 ### Fixed
+- Corrections no longer compare vectors of two embedders. The corrections files (`cube.index.bin`,
+  `cube.bin`) now record the embedder their supersessions and sentence vectors were computed with
+  (cube format 4). Before, `sage reindex` to an embedder of the same dimension (a v0.6 store moved
+  from all-MiniLM-L6-v2 to the default BGE-small, both 384-dim) kept the old embedder's records and
+  sentence vectors, and the query-aware application compared them with the new embedder's query
+  vectors. Now `sage reindex` with corrections on checks the store again with the new embedder in
+  the same write (and dreams again when there was a dream). Files of another embedder, or that
+  don't name theirs (format 3), are out of date: search uses none of their records, `sage status`
+  says so, and the next `sage learn` or `sage dream` rebuilds them. Detector v2 still writes
+  format 2, which names the embedder in its header.
 - A newer edition of a document is no longer hidden behind the older one. Near-duplicate
   suppression kept whichever copy ranked first, so a newer edition that repeats most of the
   older one (a price list with one price changed) lost its changed passage to the older copy.

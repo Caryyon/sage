@@ -9,11 +9,11 @@ use std::time::Instant;
 use super::concepts::ConceptIndex;
 use super::correct::{CuePos, Detector, Origin, Record, Status, VType};
 use super::dream::{self, IndexPhase, CONT};
-use super::format::{self, CUBE_FILE, CUBE_MAGIC, INDEX_FILE, INDEX_MAGIC};
+use super::format::{self, CorrEmbedder, CUBE_FILE, CUBE_MAGIC, INDEX_FILE, INDEX_MAGIC};
 use super::index::{self, SVEC, WSEQ};
 use super::update::{self, Scope};
 use super::v3::{self, testing, Fail};
-use crate::embed::{EmbedError, Embedder};
+use crate::embed::{EmbedError, Embedder, HashEmbedder, PermutedHashEmbedder};
 use crate::knowledge::chunk::{chunk_document, embed_text_for};
 use crate::knowledge::store::NOTE_FORMAT;
 use crate::knowledge::testing::{doc, BowEmbedder};
@@ -355,7 +355,7 @@ fn v4_files_record_detector_4_and_start_over_on_a_v3_index() {
     let r = update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V4).unwrap();
     assert_eq!((r.detector, r.checked), (4, store.len()));
     let raw = format::read_file::<index::IndexHeader>(&dir.path().join(INDEX_FILE), INDEX_MAGIC).unwrap().unwrap();
-    assert_eq!(raw.version, 3);
+    assert_eq!(raw.version, 4);
     assert!(raw.section(&WSEQ).is_some() && raw.section(&SVEC).is_some());
     assert_eq!(raw.header.params_hash, super::params::detector_params_hash(Detector::V4));
     let f = read(dir.path(), &store);
@@ -421,7 +421,7 @@ fn the_v4_dream_is_deterministic_and_idempotent() {
     assert!(recs.iter().any(|r| r["status"] == "confirmed"), "{d1:#}");
     assert!(recs.iter().all(|r| r["detector"] == 4 && r["origin"] == "dream"), "{d1:#}");
     let f = dream::read_dream_file(a.path(), &store).unwrap().unwrap();
-    assert_eq!((f.version, f.detector), (3, Detector::V4));
+    assert_eq!((f.version, f.detector), (4, Detector::V4));
 }
 
 #[test]
@@ -484,4 +484,187 @@ fn a_notes_date_is_no_from_date_cue_no_past_year_and_not_in_its_passages() {
         let r = v4p(&store, "£4", "£6");
         assert_eq!(r == Err(Fail::Veto("in/during <earlier year>")), veto, "{title}: {r:?}");
     }
+}
+
+// ── The embedder of the records (format 4, `CEMB`) ─────────────────────────────────────────
+
+/// `store` moved to `emb` as `sage reindex` moves it: every chunk re-embedded (index title and
+/// headings in front), ids, text and metadata kept.
+fn moved_to(store: &KnowledgeStore, emb: &dyn Embedder) -> KnowledgeStore {
+    let texts: Vec<String> = store
+        .chunks()
+        .iter()
+        .map(|c| embed_text_for(&store.source_index_title(&c.source).unwrap_or_default(), &c.heading_path, &c.text))
+        .collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    store.reembedded(emb.id(), emb.dim(), emb.embed_documents(&refs).unwrap()).unwrap()
+}
+
+/// Every statement vector in `svec` is `emb`'s vector of its sentence passage in `store`.
+fn assert_svec_of(store: &KnowledgeStore, svec: &v3::SentVecs, emb: &dyn Embedder) {
+    assert!(!svec.is_empty());
+    assert_eq!(svec.dim as usize, emb.dim());
+    for &(id, a, l) in &svec.keys {
+        let row = store.row_of(id).unwrap();
+        let mut want = emb.embed_documents(&[&v3::passage(store, row, a as usize, l as usize)]).unwrap().remove(0);
+        crate::knowledge::vecmath::l2_normalize(&mut want);
+        let got = svec.get(id, (a, l)).unwrap();
+        assert!(got.iter().zip(&want).all(|(x, y)| (x - y).abs() < 1e-6), "the statement vector of ({id}, {a}, {l}) is not {}'s", emb.id());
+    }
+}
+
+/// A record as (older id, newer id, status, slots as (type, old value, new value)).
+type RecordPair = (u64, u64, Status, Vec<(VType, String, String)>);
+
+/// The records as pairs with their statuses and slots (not their cosines, which two embedders
+/// may round differently).
+fn record_pairs(recs: &[Record]) -> Vec<RecordPair> {
+    recs.iter()
+        .map(|r| (r.old, r.new, r.status, r.slots.iter().map(|s| (s.vtype, s.old_value.clone(), s.new_value.clone())).collect()))
+        .collect()
+}
+
+/// `cube.index.bin` as SAGE wrote it before it recorded the embedder: format 3, no `CEMB`.
+fn as_format_3(path: &Path) {
+    let f = format::read_file::<index::IndexHeader>(path, INDEX_MAGIC).unwrap().unwrap();
+    assert_eq!(f.version, format::FORMAT_VERSION);
+    let sections: Vec<(format::Tag, Vec<u8>)> =
+        f.sections.iter().filter(|(t, _)| **t != format::CEMB).map(|(t, b)| (*t, b.clone())).collect();
+    std::fs::write(path, format::encode_file(INDEX_MAGIC, format::FORMAT_V3, &f.header, &sections)).unwrap();
+}
+
+fn embedder(id: &str) -> Option<CorrEmbedder> {
+    Some(CorrEmbedder { id: id.to_string(), dim: crate::embed::HASH_DIM as u32 })
+}
+
+#[test]
+fn records_of_another_embedder_of_the_same_dimension_are_out_of_date_and_checked_again() {
+    let (a, b) = (HashEmbedder::new(), PermutedHashEmbedder);
+    let store = ferry_store(&a);
+    let new_from = id_of(&store, "now costs £16");
+    let learned = Scope::Learned { new_from, backlog_limit: update::LEARN_BACKLOG_LIMIT };
+    let dir = tempfile::tempdir().unwrap();
+    let r = update::update_index_v3(dir.path(), &store, Some(&a), learned, Detector::V4).unwrap();
+    assert!(r.out_of_date.is_none());
+    let fa = read(dir.path(), &store);
+    assert_eq!(fa.embedder, embedder("hash:v1"));
+    assert!(fa.embedder_current(&store) && fa.out_of_date(&store).is_none());
+    let before = record_pairs(&fa.supp);
+    assert!(before.iter().filter(|p| p.2 == Status::Confirmed).count() >= 2, "{before:?}");
+    assert_svec_of(&store, &fa.svec, &a);
+
+    // The store moves to an embedder of the same dimension, and the index stays as it was (as an
+    // earlier SAGE's `sage reindex` left it).
+    let moved = moved_to(&store, &b);
+    let stale = read(dir.path(), &moved);
+    let why = stale.out_of_date(&moved).expect("out of date");
+    assert_eq!(why, "records found with hash:v1; the store now uses test:hash-permuted");
+    assert!(!stale.embedder_current(&moved));
+    let idx = ConceptIndex::build(&moved);
+    assert_eq!(dream::index_needs_update_for(Some(&stale), &moved, &idx, Detector::V4).0, Some("another embedder"));
+    // The two embedders' vectors of one statement have nothing to do with each other.
+    let (k, (sa, sl)) = (stale.svec.keys[0].0, (stale.svec.keys[0].1, stale.svec.keys[0].2));
+    let qb = b.embed_query(&v3::passage(&moved, moved.row_of(k).unwrap(), sa as usize, sl as usize)).unwrap();
+    assert!(crate::knowledge::vecmath::dot(&qb, stale.svec.get(k, (sa, sl)).unwrap()) < 0.5);
+
+    // An update runs with the store's embedder only.
+    let e = update::update_index_v3(dir.path(), &moved, Some(&a), Scope::All, Detector::V4).unwrap_err();
+    assert!(e.to_string().contains("store's embedder test:hash-permuted"), "{e}");
+    assert!(update::update_index(dir.path(), &moved, Some(&a), Scope::All).is_err());
+    assert_eq!(read(dir.path(), &moved).embedder, embedder("hash:v1"), "nothing written");
+
+    // The next update checks every chunk again with it. Only the write sequence is kept.
+    let r = update::update_index_v3(dir.path(), &moved, Some(&b), Scope::All, Detector::V4).unwrap();
+    assert_eq!((r.checked, r.unchecked, r.out_of_date.as_deref()), (moved.len(), 0, Some(why.as_str())));
+    let fb = read(dir.path(), &moved);
+    assert_eq!(fb.embedder, embedder("test:hash-permuted"));
+    assert!(fb.embedder_current(&moved) && !fb.embedder_current(&store));
+    assert_eq!(fb.wseq, fa.wseq, "the write sequence doesn't depend on the embedder");
+    assert_eq!(record_pairs(&fb.supp), before, "the same records: the two embedders' cosines are equal");
+    assert_svec_of(&moved, &fb.svec, &b);
+    // The same file as a store learned with that embedder from the start.
+    let fresh = tempfile::tempdir().unwrap();
+    update::update_index_v3(fresh.path(), &moved, Some(&b), learned, Detector::V4).unwrap();
+    let ff = read(fresh.path(), &moved);
+    assert_eq!((&ff.supp, &ff.svec, &ff.wseq, &ff.covered), (&fb.supp, &fb.svec, &fb.wseq, &fb.covered));
+    // Current now: an update has nothing left to check.
+    let r = update::update_index_v3(dir.path(), &moved, Some(&b), Scope::All, Detector::V4).unwrap();
+    assert_eq!((r.checked, r.out_of_date), (0, None));
+
+    // A forget (no embedder) on an out-of-date index keeps none of its records: every chunk is
+    // left unchecked, for the next learn or dream.
+    let other = tempfile::tempdir().unwrap();
+    update::update_index_v3(other.path(), &store, Some(&a), learned, Detector::V4).unwrap();
+    let r = update::update_index_v3(other.path(), &moved, None, Scope::Forgot, Detector::V4).unwrap();
+    assert_eq!((r.records, r.unchecked, r.out_of_date.is_some()), (0, moved.len(), true));
+    let f = read(other.path(), &moved);
+    assert!(f.embedder_current(&moved) && f.supp.is_empty() && f.svec.is_empty() && f.wseq == fa.wseq);
+    assert_eq!(f.lag_rows(&moved).len(), moved.len());
+}
+
+#[test]
+fn the_dream_file_records_its_embedder_and_the_dream_runs_with_the_stores() {
+    let (a, b) = (HashEmbedder::new(), PermutedHashEmbedder);
+    let store = ferry_store(&a);
+    let moved = moved_to(&store, &b);
+    let dir = tempfile::tempdir().unwrap();
+    let dream = |store: &KnowledgeStore, emb: &dyn Embedder| {
+        let idx = ConceptIndex::build(store);
+        dream::dream_with(dir.path(), store, &idx, &[], emb, &IndexPhase::default(), Instant::now(), dream::Applies::Yes, Detector::V4, &[])
+    };
+    let d = dream(&store, &a).unwrap();
+    let f = dream::read_dream_file(dir.path(), &store).unwrap().unwrap();
+    assert_eq!((f.version, f.embedder.clone()), (4, embedder("hash:v1")));
+    assert!(f.embedder_current(&store) && !f.cont.is_empty(), "{d:#}");
+    assert_svec_of(&store, &f.svec, &a);
+    let stale = dream::read_dream_file(dir.path(), &moved).unwrap().unwrap();
+    assert_eq!(stale.out_of_date(&moved).as_deref(), Some("records found with hash:v1; the store now uses test:hash-permuted"));
+    let e = dream(&moved, &a).unwrap_err();
+    assert!(e.to_string().contains("store's embedder test:hash-permuted"), "{e}");
+    dream(&moved, &b).unwrap();
+    let f2 = dream::read_dream_file(dir.path(), &moved).unwrap().unwrap();
+    assert_eq!((f2.embedder.clone(), f2.header.dreams), (embedder("test:hash-permuted"), 2));
+    assert_eq!(record_pairs(&f2.cont), record_pairs(&f.cont));
+    assert_svec_of(&moved, &f2.svec, &b);
+}
+
+#[test]
+fn an_index_of_format_3_names_no_embedder_and_is_checked_again() {
+    let emb = HashEmbedder::new();
+    let store = ferry_store(&emb);
+    let learned = Scope::Learned { new_from: id_of(&store, "now costs £16"), backlog_limit: update::LEARN_BACKLOG_LIMIT };
+    let dir = tempfile::tempdir().unwrap();
+    update::update_index_v3(dir.path(), &store, Some(&emb), learned, Detector::V4).unwrap();
+    let current = read(dir.path(), &store);
+    as_format_3(&dir.path().join(INDEX_FILE));
+    let old = read(dir.path(), &store);
+    assert_eq!(old.embedder, None, "format 3 doesn't say which embedder found its records");
+    assert_eq!((&old.supp, &old.svec, &old.wseq), (&current.supp, &current.svec, &current.wseq));
+    let why = old.out_of_date(&store).expect("out of date");
+    assert_eq!(why, "written before SAGE recorded which embedder found its records; the store uses hash:v1");
+    let idx = ConceptIndex::build(&store);
+    assert_eq!(dream::index_needs_update_for(Some(&old), &store, &idx, Detector::V4).0, Some("embedder not recorded"));
+    let r = update::update_index_v3(dir.path(), &store, Some(&emb), Scope::All, Detector::V4).unwrap();
+    assert_eq!((r.checked, r.out_of_date.as_deref()), (store.len(), Some(why.as_str())));
+    let f = read(dir.path(), &store);
+    assert_eq!(f.embedder, embedder("hash:v1"));
+    assert_eq!((&f.supp, &f.svec, &f.wseq, &f.covered), (&current.supp, &current.svec, &current.wseq, &current.covered), "rebuilt as it was");
+    let raw = format::read_file::<index::IndexHeader>(&dir.path().join(INDEX_FILE), INDEX_MAGIC).unwrap().unwrap();
+    assert_eq!(raw.version, 4);
+    assert!(raw.section(&format::CEMB).is_some());
+
+    // Formats 1 and 2 (detectors v1 and v2: no statement vectors, applied statically) name the
+    // store's embedder in their binding; detector v2 drops the records of another embedder too.
+    let d2 = tempfile::tempdir().unwrap();
+    update::update_index(d2.path(), &store, Some(&emb), Scope::All).unwrap();
+    let raw = format::read_file::<index::IndexHeader>(&d2.path().join(INDEX_FILE), INDEX_MAGIC).unwrap().unwrap();
+    assert_eq!((raw.version, raw.section(&format::CEMB).is_none()), (2, true), "v0.8's format, unchanged");
+    let v2 = read(d2.path(), &store);
+    assert_eq!(v2.embedder, embedder("hash:v1"));
+    let moved = moved_to(&store, &PermutedHashEmbedder);
+    assert!(read(d2.path(), &moved).out_of_date(&moved).is_some());
+    let r = update::update_index(d2.path(), &moved, Some(&PermutedHashEmbedder), Scope::All).unwrap();
+    assert_eq!((r.checked, r.out_of_date.is_some()), (moved.len(), true));
+    let v2b = read(d2.path(), &moved);
+    assert_eq!((v2b.embedder, record_pairs(&v2b.supp)), (embedder("test:hash-permuted"), record_pairs(&v2.supp)));
 }

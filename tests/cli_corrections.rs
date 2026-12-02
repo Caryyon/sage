@@ -306,6 +306,48 @@ fn by_default_corrections_are_on_with_detector_v4() {
 }
 
 #[test]
+fn an_index_that_names_no_embedder_is_out_of_date_in_status_and_rebuilt_by_learn() {
+    // The default (detector v4), with `cube.index.bin` as SAGE wrote it before it recorded the
+    // embedder its records and statement vectors were computed with (format 3, no `CEMB`).
+    let sb = Sandbox::new("");
+    sb.learn_with_correction();
+    let marked = |sb: &Sandbox| {
+        sb.json(&["search", QUERY, "--json"])["hits"].as_array().unwrap().iter().any(|h| h.get("superseded_by").is_some())
+    };
+    assert!(marked(&sb));
+    {
+        use sage::corrections::format;
+        let p = sb.path("cube.index.bin");
+        let f = format::read_file::<sage::corrections::index::IndexHeader>(&p, format::INDEX_MAGIC).unwrap().unwrap();
+        assert_eq!((f.version, f.section(&format::CEMB).is_some()), (4, true));
+        let sections: Vec<(format::Tag, Vec<u8>)> =
+            f.sections.iter().filter(|(t, _)| **t != format::CEMB).map(|(t, b)| (*t, b.clone())).collect();
+        std::fs::write(&p, format::encode_file(format::INDEX_MAGIC, format::FORMAT_V3, &f.header, &sections)).unwrap();
+    }
+    let st = sb.ok(&["status"]);
+    assert!(
+        st.contains(
+            "Corrections:      on, not applied: the corrections index is out of date (written before SAGE recorded which \
+             embedder found its records; the store uses hash:v1); `sage dream` rebuilds it, as does the next `sage learn`\n"
+        ),
+        "{st}"
+    );
+    let sj = sb.json(&["status", "--json"]);
+    assert_eq!((sj["corrections"]["active"].as_bool(), sj["corrections"]["supersessions"].as_u64()), (Some(false), Some(0)));
+    assert!(sj["corrections"]["out_of_date"].as_str().unwrap().starts_with("written before SAGE recorded"), "{sj:#}");
+    assert!(!marked(&sb), "its records act on no search");
+    assert!(!sb.ok(&["search", QUERY]).contains("newer information"));
+
+    // The next learn, even with nothing new to learn, checks every passage again.
+    let r = sb.json(&["learn", "--json", sb.path("update.md").to_str().unwrap()]);
+    assert_eq!((r["unchanged"].as_u64(), r["corrections"]["confirmed"].as_u64()), (Some(1), Some(1)), "{r:#}");
+    assert!(r["corrections"]["out_of_date"].as_str().is_some(), "{r:#}");
+    assert!(sb.ok(&["status"]).contains("Corrections:      on — 1 supersession recorded"));
+    assert!(sb.json(&["status", "--json"])["corrections"].get("out_of_date").is_none());
+    assert!(marked(&sb));
+}
+
+#[test]
 fn the_grid_dream_is_research_only() {
     let sb = Sandbox::new(OFF);
     let out = sb.run(&["dream", "--grid"]);

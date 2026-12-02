@@ -18,6 +18,13 @@
 //! supersession pass; with corrections off it reports what it found as candidates, which search
 //! uses only once corrections are on. `status` says whether corrections are on and, when they
 //! are, how many supersessions are recorded.
+//!
+//! Records and statement vectors belong to the embedder they were computed with, which both
+//! files record (format 4). A file of another embedder (a store moved by an earlier SAGE's
+//! `sage reindex`, or with corrections off) or of an unrecorded one (format 3) is out of date:
+//! search uses none of its records, `status` says so, and `sage learn` (the index) and `sage
+//! dream` (both files) rebuild it. With corrections on, `sage reindex` rebuilds the index inside
+//! its own write, and runs a dream when there is an out-of-date `cube.bin`.
 
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -69,6 +76,16 @@ pub struct CorrectionsStatus {
     /// A file that can't be read; search then runs without corrections until `sage dream`
     /// rebuilds it.
     pub problem: Option<String>,
+    /// Why `cube.index.bin` is out of date, when it is: its records and statement vectors were
+    /// found with another embedder than the store's (a store moved by an earlier SAGE's `sage
+    /// reindex`, or with corrections off), or with one the file doesn't name (written before SAGE
+    /// recorded it). Search uses none of them (`active` is false) until `sage dream` or the next
+    /// `sage learn` rebuilds the index.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub out_of_date: Option<String>,
+    /// The same for `cube.bin`: the last dream's records are unused until the next `sage dream`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dream_out_of_date: Option<String>,
 }
 
 impl Sage {
@@ -150,28 +167,44 @@ impl Sage {
         }
     }
 
+    /// Whether `cube.index.bin` exists and its records and statement vectors were found with
+    /// another embedder than `store`'s, or with one it doesn't name (read-only; a file that can't
+    /// be read is left to `sage dream`, as before).
+    pub(super) fn corrections_index_out_of_date(&self, store: &KnowledgeStore) -> bool {
+        matches!(index::read_index(&self.home, store), Ok(Some(f)) if !f.embedder_current(store))
+    }
+
+    /// Whether `cube.bin` exists and holds records of another embedder than `store`'s, or of one it
+    /// doesn't name (read-only).
+    pub(super) fn dream_file_out_of_date(&self, store: &KnowledgeStore) -> bool {
+        matches!(dream::read_dream_file(&self.home, store), Ok(Some(f)) if !f.embedder_current(store))
+    }
+
     /// Every supersession record of this store that the detector in use applies, the online ones
     /// (`cube.index.bin`) and the dream's (`cube.bin`), and the statement vectors stored with them
     /// (each file's `SVEC`, detector v3; none otherwise). Read-only. A file that can't be read is reported
-    /// once and skipped.
+    /// once and skipped. A file whose records were found with another embedder than the store's,
+    /// or with one it doesn't name, is skipped too (`status` says it is out of date): its
+    /// statement vectors can't be compared with this store's query vectors, even of the same
+    /// dimension.
     pub(super) fn correction_state(&self, store: &KnowledgeStore) -> (Vec<Record>, Vec<SentVecs>) {
         let mut out = vec![];
         let mut vecs: Vec<SentVecs> = vec![];
         let mut problem: Option<CubeFileError> = None;
         match index::read_index(&self.home, store) {
-            Ok(Some(f)) => {
+            Ok(Some(f)) if f.embedder_current(store) => {
                 out.extend(f.supp);
                 vecs.push(f.svec);
             }
-            Ok(None) => {}
+            Ok(_) => {}
             Err(e) => problem = Some(e),
         }
         match dream::read_dream_file(&self.home, store) {
-            Ok(Some(f)) => {
+            Ok(Some(f)) if f.embedder_current(store) => {
                 out.extend(f.cont);
                 vecs.push(f.svec);
             }
-            Ok(None) => {}
+            Ok(_) => {}
             Err(e) => {
                 problem.get_or_insert(e);
             }
@@ -235,17 +268,24 @@ impl Sage {
         let file = |detector: Option<Detector>, ph: Option<u64>, bytes: Option<u64>, extra: Value| {
             json!({"detector": detector.map(Detector::version), "params_hash": ph.map(|h| format!("{h:016x}")), "bytes": bytes, "extra": extra})
         };
+        let mut files = json!({
+            INDEX_FILE: file(idx.as_ref().map(|f| f.detector), idx.as_ref().map(|f| f.header.params_hash), idx.as_ref().map(|f| f.bytes),
+                json!({"unchecked": idx.as_ref().map(|f| f.lag_rows(store).len()), "wseq": idx.as_ref().map(|f| f.wseq.clone()),
+                       "statement_vectors": idx.as_ref().map(|f| f.svec.len())})),
+            CUBE_FILE: file(cube.as_ref().map(|f| f.detector), cube.as_ref().map(|f| f.header.params_hash), cube.as_ref().map(|f| f.bytes),
+                json!({"dreams": cube.as_ref().map(|f| f.header.dreams), "statement_vectors": cube.as_ref().map(|f| f.svec.len())})),
+        });
+        // The embedder each file's records were found with (null: not recorded), and why search
+        // doesn't use them when it isn't the store's.
+        files[INDEX_FILE]["embedder"] = json!(idx.as_ref().and_then(|f| f.embedder.as_ref()).map(|e| &e.id));
+        files[INDEX_FILE]["out_of_date"] = json!(idx.as_ref().and_then(|f| f.out_of_date(store)));
+        files[CUBE_FILE]["embedder"] = json!(cube.as_ref().and_then(|f| f.embedder.as_ref()).map(|e| &e.id));
+        files[CUBE_FILE]["out_of_date"] = json!(cube.as_ref().and_then(|f| f.out_of_date(store)));
         Ok(json!({
             "detector_in_use": self.corrections_detector().version(),
             "application": self.corrections_application().as_str(),
             "enabled": self.corrections_enabled(),
-            "files": {
-                INDEX_FILE: file(idx.as_ref().map(|f| f.detector), idx.as_ref().map(|f| f.header.params_hash), idx.as_ref().map(|f| f.bytes),
-                    json!({"unchecked": idx.as_ref().map(|f| f.lag_rows(store).len()), "wseq": idx.as_ref().map(|f| f.wseq.clone()),
-                           "statement_vectors": idx.as_ref().map(|f| f.svec.len())})),
-                CUBE_FILE: file(cube.as_ref().map(|f| f.detector), cube.as_ref().map(|f| f.header.params_hash), cube.as_ref().map(|f| f.bytes),
-                    json!({"dreams": cube.as_ref().map(|f| f.header.dreams), "statement_vectors": cube.as_ref().map(|f| f.svec.len())})),
-            },
+            "files": files,
             "records": records,
         }))
     }
@@ -267,15 +307,23 @@ impl Sage {
             detector: self.corrections_detector().version(),
             application: self.corrections_application().as_str(),
             problem: None,
+            out_of_date: None,
+            dream_out_of_date: None,
         };
         let Ok(Some(store)) = self.store() else { return st };
         let mut records: Vec<Record> = vec![];
         match index::read_index(&self.home, store) {
-            Ok(Some(f)) => {
-                st.unchecked = f.lag_rows(store).len();
-                st.active = st.enabled;
-                records.extend(f.supp);
-            }
+            Ok(Some(f)) => match f.out_of_date(store) {
+                None => {
+                    st.unchecked = f.lag_rows(store).len();
+                    st.active = st.enabled;
+                    records.extend(f.supp);
+                }
+                Some(why) => {
+                    st.unchecked = store.len();
+                    st.out_of_date = Some(why);
+                }
+            },
             Ok(None) => st.unchecked = store.len(),
             Err(e) => {
                 st.unchecked = store.len();
@@ -286,7 +334,10 @@ impl Sage {
             Ok(Some(f)) => {
                 st.dreams = f.header.dreams;
                 st.last_dream_at = Some(f.header.updated_at);
-                records.extend(f.cont);
+                match f.out_of_date(store) {
+                    None => records.extend(f.cont),
+                    Some(why) => st.dream_out_of_date = Some(why),
+                }
             }
             Ok(None) => {}
             Err(e) => {

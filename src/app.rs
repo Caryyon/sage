@@ -352,6 +352,15 @@ pub struct ReindexReport {
     /// by the model; re-learning their files re-chunks them).
     pub over_window: usize,
     pub upgraded_legacy: Option<usize>,
+    /// With corrections on and a corrections index, the index rebuilt inside the same write with
+    /// the new embedder (every passage checked again; records and statement vectors of the old
+    /// embedder dropped).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<CorrectionsReport>,
+    /// The dream run after the write to find the last dream's records again with the new embedder
+    /// (its number), when `cube.bin` held records of the old one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dream: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -934,9 +943,15 @@ impl Sage {
             let (upgraded, report) = self.commit_with(lock, loaded, scope)?;
             (true, upgraded, report)
         } else {
-            // Nothing changed. A store from before corrections gets its index on this learn.
+            // Nothing changed. A store from before corrections gets its index on this learn, and
+            // an index of another embedder (or of an unrecorded one) is rebuilt with the store's.
             let report = match scope {
-                Some(scope) if from_disk && !loaded.store.is_empty() && !self.home.join(crate::corrections::format::INDEX_FILE).exists() => {
+                Some(scope)
+                    if from_disk
+                        && !loaded.store.is_empty()
+                        && (!self.home.join(crate::corrections::format::INDEX_FILE).exists()
+                            || self.corrections_index_out_of_date(&loaded.store)) =>
+                {
                     self.update_corrections(&loaded.store, scope)
                 }
                 _ => None,
@@ -1264,12 +1279,23 @@ impl Sage {
     /// kept. When the store already uses `embedder_id`, only the notes still embedded with their
     /// date (remembered before 0.8.0, [`StoreStats::notes_embedded_with_date`]) are re-embedded,
     /// without it; with none, nothing is done (`already`).
+    ///
+    /// With `[memory] corrections` on and a corrections index (`cube.index.bin`), a move to
+    /// another embedder rebuilds the index inside the same write, under the same lock: every
+    /// passage is checked again with the new embedder, and the old embedder's records and
+    /// statement vectors are dropped (as is an index that doesn't say which embedder found its
+    /// records). A `cube.bin` of the old embedder is then replaced by a dream (`sage dream`), so
+    /// that every corrections file is the new embedder's. A failure there never fails the reindex:
+    /// it is a notice, and the files stay out of date (unused) until `sage dream`.
     pub fn reindex(&mut self, embedder_id: &str, opts: &ReindexOptions) -> Result<ReindexReport, AppError> {
         check_embedder_id(embedder_id)?;
         let (lock, loaded) = self.begin_write()?;
         let Some(mut loaded) = loaded else { return Err(AppError::NothingLearned) };
         let from = loaded.store.embedder_id().to_string();
         let same = from == embedder_id;
+        let index_exists = self.home.join(crate::corrections::format::INDEX_FILE).exists();
+        let rebuild_corrections =
+            self.corrections_enabled() && index_exists && (!same || self.corrections_index_out_of_date(&loaded.store));
         let rows: Vec<usize> = if same { loaded.store.dated_note_rows() } else { (0..loaded.store.len()).collect() };
         let notes_undated = loaded.store.stats().notes_embedded_with_date;
         if rows.is_empty() {
@@ -1284,6 +1310,8 @@ impl Sage {
                 over_window: 0,
                 upgraded_legacy: None,
                 notes_undated: 0,
+                corrections: None,
+                dream: None,
             });
         }
         let e = self.embedder(embedder_id)?;
@@ -1309,8 +1337,44 @@ impl Sage {
         } else {
             loaded.store = loaded.store.reembedded(e.id(), e.dim(), vectors)?;
         }
-        let upgraded_legacy = self.commit(lock, loaded)?;
-        Ok(ReindexReport { from, to: embedder_id.into(), chunks: rows.len(), already: false, over_window, upgraded_legacy, notes_undated })
+        // The corrections index, rebuilt with the new embedder while the lock is still held.
+        let scope = rebuild_corrections.then_some(CorrectionScope::All);
+        let (upgraded_legacy, corrections) = self.commit_with(lock, loaded, scope)?;
+        let dream = if rebuild_corrections { self.redream_out_of_date() } else { None };
+        Ok(ReindexReport {
+            from,
+            to: embedder_id.into(),
+            chunks: rows.len(),
+            already: false,
+            over_window,
+            upgraded_legacy,
+            notes_undated,
+            corrections,
+            dream,
+        })
+    }
+
+    /// After a reindex rebuilt the corrections index: when `cube.bin` holds records of another
+    /// embedder, run a dream to find them again with the store's (its number). A failure is a
+    /// notice: the old records stay unused until `sage dream`.
+    fn redream_out_of_date(&mut self) -> Option<u64> {
+        let stale = match self.store() {
+            Ok(Some(store)) => self.dream_file_out_of_date(store),
+            _ => false,
+        };
+        if !stale {
+            return None;
+        }
+        match self.dream() {
+            Ok(d) => d["dream"].as_u64(),
+            Err(e) => {
+                self.notice(&format!(
+                    "warning: the last dream's corrections were not found again with the new embedder ({e}); they are \
+                     unused until `sage dream` finds them again"
+                ));
+                None
+            }
+        }
     }
 
     // ── status ───────────────────────────────────────────────────────────────────────────
@@ -1506,6 +1570,10 @@ fn now_secs() -> u64 {
 }
 
 fn check_embedder_id(id: &str) -> Result<(), AppError> {
+    #[cfg(test)]
+    if id == embed::HASH_PERMUTED {
+        return Ok(());
+    }
     if embed::available_embedders().iter().any(|i| i.id == id) {
         Ok(())
     } else {

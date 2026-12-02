@@ -899,6 +899,11 @@ fn run_corrections_list(json: bool) {
         v["application"].as_str().unwrap_or("?"),
         if v["enabled"].as_bool() == Some(true) { "on" } else { "off" },
     );
+    for (name, f) in v["files"].as_object().into_iter().flatten() {
+        if let Some(why) = f["out_of_date"].as_str() {
+            println!("  {name} is out of date ({why}): search uses none of its records until `sage dream` rebuilds it.");
+        }
+    }
     let s = |x: &serde_json::Value| x.as_str().unwrap_or("").to_string();
     for r in &recs {
         println!(
@@ -3552,6 +3557,20 @@ fn run_reindex(target: &str, yes: bool) {
     } else {
         println!("Re-embedded {} chunk{} with {} (was {}).", r.chunks, plural(r.chunks), r.to, r.from);
     }
+    if let Some(c) = &r.corrections {
+        println!(
+            "Corrections: the index was rebuilt with {}: {} passage{} checked again, {} supersession{} recorded{}.",
+            r.to,
+            c.checked,
+            plural(c.checked),
+            c.confirmed,
+            plural(c.confirmed),
+            match r.dream {
+                Some(n) => format!("; dream {n} replaced the last dream's records, found with {}", r.from),
+                None => String::new(),
+            }
+        );
+    }
     if r.over_window > 0 {
         println!(
             "note: {} chunk{} longer than {}'s window and only partly embedded; re-learn their files to re-chunk them.",
@@ -3688,6 +3707,12 @@ fn corrections_status_line(st: &sage::app::Status) -> String {
     if let Some(p) = &c.problem {
         return format!("on, not applied: {p}");
     }
+    if let Some(why) = &c.out_of_date {
+        return format!(
+            "on, not applied: the corrections index is out of date ({why}); `sage dream` rebuilds it, as does the next \
+             `sage learn`"
+        );
+    }
     if !c.active {
         return "on, not active yet: this store has no concept index; the next `sage learn` or `sage dream` \
                 builds it"
@@ -3700,6 +3725,9 @@ fn corrections_status_line(st: &sage::app::Status) -> String {
     );
     if c.unchecked > 0 {
         s.push_str(&format!("; {} passage{} not checked yet (`sage dream` checks them)", c.unchecked, plural(c.unchecked)));
+    }
+    if let Some(why) = &c.dream_out_of_date {
+        s.push_str(&format!("; the last dream's records are out of date ({why}) and unused until the next `sage dream`"));
     }
     match c.last_dream_at {
         Some(t) => s.push_str(&format!("; {} dream{}, last {}", c.dreams, plural(c.dreams as usize), format_unix_date(t))),

@@ -486,3 +486,240 @@ fn detector_v4_rechecks_a_detector_v3_store_and_applies_only_its_own_records() {
     assert!(l["records"].as_array().unwrap().iter().all(|r| r["detector"] == 4), "{l:#}");
     assert!(l["files"][INDEX_FILE]["extra"]["statement_vectors"].as_u64().unwrap() > 0, "SVEC holds the record's statements: {l:#}");
 }
+
+// ── The embedder of the records (format 4): reindex, learn and dream ────────────────────────
+
+/// A store of the hash embedder with the garden notes only, then (detector v4) the Kestrel port
+/// and its correction remembered: one supersession, found online.
+fn kestrel_v4(env: &Env) -> Sage {
+    {
+        let e = HashEmbedder::new();
+        let mut store = KnowledgeStore::new(e.id(), e.dim());
+        for i in 0..8 {
+            let d = doc(
+                &format!("/docs/garden-{i}.md"),
+                &format!("Garden diary {i}"),
+                &[(&[][..], &format!("Tomatoes and compost in bed {i} need water before the frost arrives this season."))],
+            );
+            let chunks = chunk_document(&d, e.max_tokens());
+            let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+            let embs = e.embed_documents(&texts).unwrap();
+            store.upsert_document_at(&d, chunks, embs, 100).unwrap();
+        }
+        store.save(&env.data().join("knowledge.bin")).unwrap();
+    }
+    let (mut s, _) = sage_v4();
+    s.remember("The Kestrel gateway admin console listens on port 8443 behind the north proxy.", false).unwrap();
+    let b = s.remember("The Kestrel gateway admin console now listens on port 9443 behind the north proxy.", false).unwrap();
+    assert_eq!(b.corrections.unwrap().new_confirmed, 1);
+    s
+}
+
+fn sage_v4_static() -> Sage {
+    let memory = MemoryConfig {
+        corrections: true,
+        corrections_detector: crate::config::CorrectionsDetector::V4,
+        corrections_application: Some(crate::config::CorrectionsApplication::Static),
+    };
+    Sage::open().unwrap().with_config(SageConfig { llm: LlmConfig::none(), memory, ..SageConfig::default() })
+}
+
+fn sage_v4_off() -> Sage {
+    let memory = MemoryConfig { corrections: false, ..MemoryConfig::default() };
+    Sage::open().unwrap().with_config(SageConfig { llm: LlmConfig::none(), memory, ..SageConfig::default() })
+}
+
+/// The embedder `cube.index.bin` or `cube.bin` names (`None`: none), and its format.
+fn file_embedder(env: &Env, name: &str) -> (u32, Option<String>) {
+    use crate::corrections::format::{self, CorrEmbedder, CEMB};
+    let p = env.data().join(name);
+    let (version, cemb) = if name == INDEX_FILE {
+        let f = format::read_file::<crate::corrections::index::IndexHeader>(&p, format::INDEX_MAGIC).unwrap().unwrap();
+        (f.version, f.section(&CEMB).map(<[u8]>::to_vec))
+    } else {
+        let f = format::read_file::<crate::corrections::dream::CubeHeader>(&p, format::CUBE_MAGIC).unwrap().unwrap();
+        (f.version, f.section(&CEMB).map(<[u8]>::to_vec))
+    };
+    (version, cemb.map(|b| format::dec::<CorrEmbedder>(&p, "CEMB", &b).unwrap().id))
+}
+
+/// The search of `QUERY` (hybrid or lexical-only): its chunk ids, and the ids of the marked hits.
+fn searched(s: &Sage, lexical_only: bool) -> (Vec<u64>, Vec<u64>) {
+    let r = s.search(QUERY, &SearchOptions { limit: 5, lexical_only }).unwrap();
+    (ids(&r), r.hits.iter().filter(|h| h.superseded_by.is_some()).map(|h| h.chunk_id).collect())
+}
+
+/// Every statement vector the index stores is `emb`'s vector of its sentence passage.
+fn assert_index_vectors_of(env: &Env, s: &Sage, emb: &dyn Embedder) {
+    let store = s.store().unwrap().unwrap();
+    let f = crate::corrections::index::read_index(&env.data(), store).unwrap().unwrap();
+    assert!(!f.svec.is_empty());
+    for &(id, a, l) in &f.svec.keys {
+        let p = crate::corrections::v3::passage(store, store.row_of(id).unwrap(), a as usize, l as usize);
+        let want = emb.embed_documents(&[&p]).unwrap().remove(0);
+        let got = f.svec.get(id, (a, l)).unwrap();
+        assert!(got.iter().zip(&want).all(|(x, y)| (x - y).abs() < 1e-6), "({id}, {a}, {l}) is not {}'s", emb.id());
+    }
+}
+
+#[test]
+fn a_store_moved_to_another_embedder_of_the_same_dimension_uses_none_of_the_old_records() {
+    let env = Env::new();
+    let mut s = kestrel_v4(&env);
+    s.dream().unwrap();
+    assert_eq!(searched(&s, false).1.len(), 1, "the older passage is marked before the move");
+    let records_before = s.list_corrections().unwrap()["records"].clone();
+
+    // The store moves to an embedder of the same dimension with corrections off: the corrections
+    // files stay as they were (as an earlier SAGE's `sage reindex` left them, corrections on).
+    let (index, cube) = (fs::read(env.data().join(INDEX_FILE)).unwrap(), fs::read(env.data().join(CUBE_FILE)).unwrap());
+    let r = sage_v4_off().reindex(crate::embed::HASH_PERMUTED, &super::super::ReindexOptions::default()).unwrap();
+    assert_eq!((r.corrections.as_ref(), r.dream), (None, None));
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), index);
+    assert_eq!(fs::read(env.data().join(CUBE_FILE)).unwrap(), cube);
+
+    // Corrections on: the records were found with hash:v1, the store's vectors are the permuted
+    // embedder's. The older passage is a single sentence, so query-aware application would act on
+    // any statement vector of the right dimension: none of the old records act, on any search.
+    let (s2, notices) = sage_v4();
+    let why = "records found with hash:v1; the store now uses test:hash-permuted";
+    let st = s2.status().corrections;
+    assert!(st.enabled && !st.active, "{st:?}");
+    assert_eq!((st.out_of_date.as_deref(), st.dream_out_of_date.as_deref()), (Some(why), Some(why)));
+    assert_eq!((st.supersessions, st.unchecked), (0, s2.store().unwrap().unwrap().len()));
+    let plain = sage_v4_off();
+    for lexical in [false, true] {
+        let (ids_on, marked) = searched(&s2, lexical);
+        assert_eq!((ids_on, marked), (searched(&plain, lexical).0, vec![]), "lexical only: {lexical}");
+        assert!(searched(&sage_v4_static(), lexical).1.is_empty(), "static application: no record acts either");
+    }
+    assert!(notices.lock().unwrap().is_empty(), "{:?}", notices.lock().unwrap());
+    let l = s2.list_corrections().unwrap();
+    assert_eq!((l["files"][INDEX_FILE]["embedder"].as_str(), l["files"][INDEX_FILE]["out_of_date"].as_str()), (Some("hash:v1"), Some(why)));
+    assert_eq!(l["files"][CUBE_FILE]["out_of_date"].as_str(), Some(why));
+    assert_eq!(l["records"], records_before, "the listing still shows every record");
+
+    // The next learn checks every passage again with the store's embedder.
+    let (mut s3, _) = sage_v4();
+    let report = s3.learn(&[env.write("crew.md", "# Kestrel crew\n\nThe Kestrel crew meets on Tuesday in the north room.\n")], &LearnOptions::default()).unwrap();
+    let c = report.corrections.expect("the corrections update ran");
+    assert_eq!((c.out_of_date.as_deref(), c.checked, c.confirmed), (Some(why), c.chunks, 1), "{c:?}");
+    assert_eq!(file_embedder(&env, INDEX_FILE), (4, Some("test:hash-permuted".into())));
+    assert_index_vectors_of(&env, &s3, &crate::embed::PermutedHashEmbedder);
+    let st = s3.status().corrections;
+    assert!(st.active && st.out_of_date.is_none() && st.supersessions == 1, "{st:?}");
+    assert_eq!(st.dream_out_of_date.as_deref(), Some(why), "the dream's file is the next dream's to replace");
+    assert_eq!(searched(&s3, false).1.len(), 1, "the rebuilt record acts");
+    // ... and the next dream replaces the dream's file; the index is current.
+    let d = s3.dream().unwrap();
+    assert_eq!(d["index"]["updated"], false, "{d:#}");
+    assert_eq!(file_embedder(&env, CUBE_FILE), (4, Some("test:hash-permuted".into())));
+    let st = s3.status().corrections;
+    assert!(st.active && st.out_of_date.is_none() && st.dream_out_of_date.is_none(), "{st:?}");
+}
+
+#[test]
+fn reindex_rebuilds_the_corrections_in_its_own_write_and_dreams_again() {
+    let env = Env::new();
+    let mut s = kestrel_v4(&env);
+    s.dream().unwrap();
+    let records_before: Vec<(Value, Value, Value)> = s.list_corrections().unwrap()["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["old"]["chunk_id"].clone(), r["new"]["chunk_id"].clone(), r["slots"].clone()))
+        .collect();
+    let (_, marked_before) = searched(&s, false);
+    let (mut s, notices) = sage_v4();
+    let r = s.reindex(crate::embed::HASH_PERMUTED, &super::super::ReindexOptions::default()).unwrap();
+    let c = r.corrections.as_ref().expect("the index is rebuilt in the same write");
+    assert_eq!(
+        (c.out_of_date.as_deref(), c.checked, c.unchecked, c.confirmed),
+        (Some("records found with hash:v1; the store now uses test:hash-permuted"), r.chunks, 0, 1),
+        "{c:?}"
+    );
+    assert_eq!(r.dream, Some(2), "the last dream's file was the old embedder's: a dream replaces it");
+    assert_eq!(file_embedder(&env, INDEX_FILE), (4, Some("test:hash-permuted".into())));
+    assert_eq!(file_embedder(&env, CUBE_FILE), (4, Some("test:hash-permuted".into())));
+    assert_index_vectors_of(&env, &s, &crate::embed::PermutedHashEmbedder);
+    let st = s.status().corrections;
+    assert!(st.active && st.out_of_date.is_none() && st.dream_out_of_date.is_none(), "{st:?}");
+    assert_eq!((st.supersessions, st.unchecked, st.dreams), (1, 0, 2));
+    // The same records (the two embedders' cosines are equal), acting on the same searches.
+    let records_after: Vec<(Value, Value, Value)> = s.list_corrections().unwrap()["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["old"]["chunk_id"].clone(), r["new"]["chunk_id"].clone(), r["slots"].clone()))
+        .collect();
+    let strip = |v: &[(Value, Value, Value)]| -> Vec<(Value, Value)> { v.iter().map(|(a, b, _)| (a.clone(), b.clone())).collect() };
+    assert_eq!(strip(&records_after), strip(&records_before));
+    assert_eq!(searched(&s, false).1, marked_before);
+    assert_eq!(searched(&s, true).1, marked_before);
+    assert!(notices.lock().unwrap().is_empty(), "{:?}", notices.lock().unwrap());
+
+    // And back: consistent again with hash:v1, nothing left of the permuted embedder.
+    let r = s.reindex(crate::embed::HASH_V1, &super::super::ReindexOptions::default()).unwrap();
+    assert_eq!((r.corrections.map(|c| c.confirmed), r.dream), (Some(1), Some(3)));
+    assert_eq!(file_embedder(&env, INDEX_FILE).1.as_deref(), Some("hash:v1"));
+    assert_index_vectors_of(&env, &s, &HashEmbedder::new());
+    let st = s.status().corrections;
+    assert!(st.active && st.out_of_date.is_none() && st.dream_out_of_date.is_none() && st.supersessions == 1, "{st:?}");
+    // Re-embedding with the store's own embedder (nothing dated to re-embed) leaves them alone.
+    let index = fs::read(env.data().join(INDEX_FILE)).unwrap();
+    let r = s.reindex(crate::embed::HASH_V1, &super::super::ReindexOptions::default()).unwrap();
+    assert!(r.already && r.corrections.is_none());
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), index);
+}
+
+/// `cube.index.bin` as SAGE wrote it before it recorded the embedder: format 3, no `CEMB`.
+fn index_as_format_3(env: &Env) {
+    use crate::corrections::format;
+    let p = env.data().join(INDEX_FILE);
+    let f = format::read_file::<crate::corrections::index::IndexHeader>(&p, format::INDEX_MAGIC).unwrap().unwrap();
+    let sections: Vec<(format::Tag, Vec<u8>)> = f.sections.iter().filter(|(t, _)| **t != format::CEMB).map(|(t, b)| (*t, b.clone())).collect();
+    fs::write(&p, format::encode_file(format::INDEX_MAGIC, format::FORMAT_V3, &f.header, &sections)).unwrap();
+}
+
+#[test]
+fn an_index_of_the_old_format_is_out_of_date_until_learn_or_dream_rebuild_it() {
+    let env = Env::new();
+    let mut s = kestrel_v4(&env);
+    let crew = env.write("crew.md", "# Kestrel crew\n\nThe Kestrel crew meets on Tuesday in the north room.\n");
+    s.learn(std::slice::from_ref(&crew), &LearnOptions::default()).unwrap();
+    let (on_ids, marked) = searched(&s, false);
+    assert_eq!(marked.len(), 1);
+    let plain_ids = searched(&sage_v4_off(), false).0;
+    assert_ne!(on_ids, plain_ids, "the record moves the newer passage up");
+    index_as_format_3(&env);
+    assert_eq!(file_embedder(&env, INDEX_FILE), (3, None));
+    let why = "written before SAGE recorded which embedder found its records; the store uses hash:v1";
+    let (mut s, _) = sage_v4();
+    let st = s.status().corrections;
+    assert_eq!((st.active, st.out_of_date.as_deref(), st.supersessions), (false, Some(why), 0), "{st:?}");
+    assert_eq!(searched(&s, false), (plain_ids.clone(), vec![]), "no record of an unknown embedder acts");
+
+    // Learning the unchanged file again (nothing to save) rebuilds it.
+    let report = s.learn(std::slice::from_ref(&crew), &LearnOptions::default()).unwrap();
+    assert_eq!(report.unchanged, 1);
+    let c = report.corrections.expect("the stale index was rebuilt");
+    assert_eq!((c.out_of_date.as_deref(), c.checked, c.confirmed), (Some(why), c.chunks, 1));
+    assert_eq!(file_embedder(&env, INDEX_FILE), (4, Some("hash:v1".into())));
+    assert!(s.status().corrections.active);
+    assert_eq!(searched(&s, false), (on_ids.clone(), marked.clone()));
+    // A current index isn't rewritten by such a learn.
+    let index = fs::read(env.data().join(INDEX_FILE)).unwrap();
+    assert!(s.learn(std::slice::from_ref(&crew), &LearnOptions::default()).unwrap().corrections.is_none());
+    assert_eq!(fs::read(env.data().join(INDEX_FILE)).unwrap(), index);
+
+    // So does a dream.
+    index_as_format_3(&env);
+    let (mut s, _) = sage_v4();
+    let d = s.dream().unwrap();
+    assert_eq!((d["index"]["updated"].as_bool(), d["index"]["reason"].as_str()), (Some(true), Some("embedder not recorded")), "{d:#}");
+    assert!(d["digest"][1].as_str().unwrap().starts_with("Concept index: rebuilt (embedder not recorded;"), "{d:#}");
+    assert_eq!(file_embedder(&env, INDEX_FILE), (4, Some("hash:v1".into())));
+    let st = s.status().corrections;
+    assert!(st.active && st.out_of_date.is_none() && st.supersessions == 1, "{st:?}");
+    assert_eq!(searched(&s, false), (on_ids, marked));
+}

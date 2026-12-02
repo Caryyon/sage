@@ -39,6 +39,8 @@ mod testdata;
 
 pub use fast::{FastEmbedder, BGE_QUERY_PREFIX};
 pub use hash::{hash_embed, HashEmbedder, HASH_DIM};
+#[cfg(test)]
+pub use hash::PermutedHashEmbedder;
 pub use ollama::{OllamaEmbedder, DEFAULT_OLLAMA_URL};
 pub use rerank::{FastReranker, Reranker, DEFAULT_RERANKER};
 
@@ -50,6 +52,10 @@ pub const LEGACY_MINILM: &str = "fastembed:all-minilm-l6-v2";
 pub const OLLAMA_NOMIC: &str = "ollama:nomic-embed-text";
 /// Lexical-only feature hashing; see [`HashEmbedder`].
 pub const HASH_V1: &str = "hash:v1";
+/// Tests only: `hash:v1`'s dimension, other vectors ([`PermutedHashEmbedder`]). Not a known id
+/// ([`available_embedders`]); [`embedder_for_id`] loads it in test builds.
+#[cfg(test)]
+pub const HASH_PERMUTED: &str = "test:hash-permuted";
 
 /// Default embedder id for newly created stores.
 pub const DEFAULT_EMBEDDER: &str = BGE_SMALL;
@@ -147,6 +153,8 @@ const KNOWN_IDS: [&str; 4] = [DEFAULT_EMBEDDER, LEGACY_MINILM, OLLAMA_NOMIC, HAS
 pub fn embedder_for_id(id: &str) -> Result<Box<dyn Embedder>, EmbedError> {
     match id {
         HASH_V1 => Ok(Box::new(HashEmbedder::new())),
+        #[cfg(test)]
+        HASH_PERMUTED => Ok(Box::new(PermutedHashEmbedder)),
         OLLAMA_NOMIC => Ok(Box::new(OllamaEmbedder::connect_default()?)),
         _ if fast::spec(id).is_some() => Ok(Box::new(FastEmbedder::new(id)?)),
         _ => Err(EmbedError::UnknownEmbedder(id.to_string())),

@@ -5,7 +5,8 @@
 //! offset  size     field
 //! 0       6        magic  b"SAGECI" (cube.index.bin) | b"SAGECB" (cube.bin)
 //! 6       4        format_version u32 LE (1: A3's records; 2: A5's detector-v2 records; 3: A6's
-//!                  detector-v3 records with slots, `WSEQ` and `SVEC`)
+//!                  detector-v3 records with slots, `WSEQ` and `SVEC`; 4: format 3 and `CEMB`,
+//!                  the embedder the records and statement vectors were computed with)
 //! 10      8        header_len u64 LE
 //! 18      …        bincode(Header)                      [bincode DefaultOptions, as the store]
 //! …       4        n_sections u32 LE
@@ -42,13 +43,26 @@ pub const CUBE_MAGIC: [u8; 6] = *b"SAGECB";
 /// write sequence) and `SVEC` (stored statement vectors); it is written only by detector v3, so a
 /// detector-v2 writer still writes version 2, byte for byte as v0.8 did. v0.8 rejects version 3
 /// ("upgrade SAGE").
-pub const FORMAT_VERSION: u32 = 3;
+///
+/// Version 4 is version 3 with `CEMB`: the embedder (id and dimension) every record's cosine and
+/// every statement vector of the file was computed with. Version 3 didn't say: a store moved to
+/// another embedder of the same dimension (`sage reindex`) kept its records and statement vectors,
+/// and query-aware application then compared query vectors of one embedder with statement vectors
+/// of another. A version-3 file's embedder is unknown, so it is out of date: its records act on no
+/// search until `sage learn` or `sage dream` rebuilds it ([`built_with`]). Detectors v3 and v4
+/// write version 4; detector v2 still writes version 2.
+pub const FORMAT_VERSION: u32 = 4;
 /// A3's format.
 pub const FORMAT_V1: u32 = 1;
 /// A5's format (detector-v2 records; v0.8's files).
 pub const FORMAT_V2: u32 = 2;
-/// `CDET` (format 2 and later): the corrections detector of the file's writer (u32: 1, 2 or 3).
+/// A6's format (detector-v3 and -v4 records, `WSEQ`, `SVEC`), without `CEMB`.
+pub const FORMAT_V3: u32 = 3;
+/// `CDET` (format 2 and later): the corrections detector of the file's writer (u32: 1, 2, 3 or 4).
 pub const CDET: Tag = *b"CDET";
+/// `CEMB` (format 4): the embedder the file's records and statement vectors were computed with
+/// ([`CorrEmbedder`]).
+pub const CEMB: Tag = *b"CEMB";
 
 pub const INDEX_FILE: &str = "cube.index.bin";
 pub const CUBE_FILE: &str = "cube.bin";
@@ -93,6 +107,61 @@ impl Binding {
     /// Same store, same chunks.
     pub fn covers(&self, other: &Binding) -> bool {
         self.store_created_at == other.store_created_at && self.id_digest == other.id_digest && self.n_chunks == other.n_chunks
+    }
+}
+
+/// The embedder a cube file's records were found with and its statement vectors computed with
+/// (`CEMB`): the store's embedder when the file was written.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CorrEmbedder {
+    pub id: String,
+    pub dim: u32,
+}
+
+impl CorrEmbedder {
+    /// The store's embedder.
+    pub fn of(store: &KnowledgeStore) -> CorrEmbedder {
+        CorrEmbedder { id: store.embedder_id().to_string(), dim: store.dim() as u32 }
+    }
+
+    /// Whether this is the store's embedder.
+    pub fn is_store_embedder(&self, store: &KnowledgeStore) -> bool {
+        self.id == store.embedder_id() && self.dim as usize == store.dim()
+    }
+}
+
+/// The `CEMB` section a writer of format 4 adds: the store's embedder, which is the only one the
+/// writers run (`update`, `dream`; they refuse any other).
+pub fn embedder_section(store: &KnowledgeStore) -> (Tag, Vec<u8>) {
+    (CEMB, enc(&CorrEmbedder::of(store)))
+}
+
+/// The embedder a cube file's records were computed with, as far as the file says (`None`:
+/// unknown). Format 4: its `CEMB` (`None` without one). Format 3: unknown (written before SAGE
+/// recorded it; a store moved to another embedder kept such a file's records and statement
+/// vectors). Formats 1 and 2 (detector-v1 and -v2 records: no statement vectors, applied
+/// statically): the store's embedder when the file was written, from its binding.
+pub fn built_with<H>(path: &Path, f: &CubeFile<H>, binding: &Binding) -> Result<Option<CorrEmbedder>, CubeFileError> {
+    Ok(match f.version {
+        FORMAT_V1 | FORMAT_V2 => Some(CorrEmbedder { id: binding.embedder_id.clone(), dim: binding.dim }),
+        FORMAT_V3 => None,
+        _ => match f.section(&CEMB) {
+            Some(b) => Some(dec(path, "CEMB", b)?),
+            None => None,
+        },
+    })
+}
+
+/// Why a cube file's records can't be used with `store` (`None`: they can): they were found with
+/// another embedder, or with one the file doesn't name ([`built_with`]).
+pub fn embedder_mismatch(built: Option<&CorrEmbedder>, store: &KnowledgeStore) -> Option<String> {
+    match built {
+        Some(e) if e.is_store_embedder(store) => None,
+        Some(e) if e.id == store.embedder_id() => {
+            Some(format!("records found with {} at {} dimensions; the store now has {}", e.id, e.dim, store.dim()))
+        }
+        Some(e) => Some(format!("records found with {}; the store now uses {}", e.id, store.embedder_id())),
+        None => Some(format!("written before SAGE recorded which embedder found its records; the store uses {}", store.embedder_id())),
     }
 }
 
@@ -173,7 +242,7 @@ pub fn checksum(b: &[u8]) -> u64 {
     c.finish()
 }
 
-/// The bytes of a cube file of format `version` (1, 2 or 3).
+/// The bytes of a cube file of format `version` (1 to 4).
 pub fn encode_file<H: Serialize>(magic: [u8; 6], version: u32, header: &H, sections: &[(Tag, Vec<u8>)]) -> Vec<u8> {
     debug_assert!((FORMAT_V1..=FORMAT_VERSION).contains(&version));
     let hb = enc(header);
@@ -232,7 +301,7 @@ pub fn save_atomic(path: &Path, bytes: &[u8]) -> Result<u64, CubeFileError> {
 
 /// A decoded cube file: its header and sections by tag.
 pub struct CubeFile<H> {
-    /// The format version (1, 2 or 3).
+    /// The format version (1 to 4).
     pub version: u32,
     pub header: H,
     pub sections: BTreeMap<Tag, Vec<u8>>,
@@ -336,15 +405,18 @@ mod tests {
         bad[mid] ^= 0xFF;
         fs::write(&p, &bad).unwrap();
         assert!(matches!(read_file::<H>(&p, CUBE_MAGIC), Err(CubeFileError::Corrupt { .. })));
-        // Format 3 (A6) reads too.
+        // Formats 3 (A6) and 4 (with `CEMB`) read too.
         let p3 = dir.path().join("cube3.bin");
         save_atomic(&p3, &encode_file(CUBE_MAGIC, 3, &h, &[(*b"AAAA", vec![9])])).unwrap();
         assert_eq!(read_file::<H>(&p3, CUBE_MAGIC).unwrap().unwrap().version, 3);
+        let p4 = dir.path().join("cube4.bin");
+        save_atomic(&p4, &encode_file(CUBE_MAGIC, 4, &h, &[(*b"AAAA", vec![9])])).unwrap();
+        assert_eq!(read_file::<H>(&p4, CUBE_MAGIC).unwrap().unwrap().version, 4);
         let mut newer = bytes.clone();
-        newer[6..10].copy_from_slice(&4u32.to_le_bytes());
+        newer[6..10].copy_from_slice(&5u32.to_le_bytes());
         fs::write(&p, &newer).unwrap();
         let e = read_file::<H>(&p, CUBE_MAGIC).err().unwrap();
-        assert!(matches!(e, CubeFileError::Newer { found: 4, .. }) && e.to_string().contains("upgrade SAGE"), "{e}");
+        assert!(matches!(e, CubeFileError::Newer { found: 5, .. }) && e.to_string().contains("upgrade SAGE"), "{e}");
         fs::write(&p, b"short").unwrap();
         assert!(matches!(read_file::<H>(&p, CUBE_MAGIC), Err(CubeFileError::NotACubeFile { .. })));
     }

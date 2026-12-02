@@ -34,7 +34,7 @@ use serde_json::{json, Value};
 
 use super::concepts::{ConceptIndex, EXTRACTOR_VERSION};
 use super::correct::{self, Check, Detector, Origin, Record, Status};
-use super::format::{self, Binding, CubeFile, CubeFileError, Tag, CDET, CUBE_FILE, CUBE_MAGIC, DREAMS_LOG};
+use super::format::{self, Binding, CorrEmbedder, CubeFile, CubeFileError, Tag, CDET, CUBE_FILE, CUBE_MAGIC, DREAMS_LOG};
 use super::index::{IndexFile, SVEC};
 use super::params::{detector_params_hash, product_params_hash};
 use super::v3::{self, SentVecs};
@@ -74,7 +74,23 @@ pub struct DreamFile {
     pub seen: Vec<u64>,
     /// `SVEC` (detector v3): statement vectors of the dream's `Confirmed` records.
     pub svec: SentVecs,
+    /// The embedder the dream's records and statement vectors were computed with (`None`:
+    /// unknown, a format-3 file; see [`format::built_with`]).
+    pub embedder: Option<CorrEmbedder>,
     pub bytes: u64,
+}
+
+impl DreamFile {
+    /// Why the dream's records can't be used with `store`'s embedder (`None`: they were found
+    /// with it). Search uses none of an out-of-date file's records; the next dream replaces them.
+    pub fn out_of_date(&self, store: &KnowledgeStore) -> Option<String> {
+        format::embedder_mismatch(self.embedder.as_ref(), store)
+    }
+
+    /// Whether the dream's records and statement vectors were computed with `store`'s embedder.
+    pub fn embedder_current(&self, store: &KnowledgeStore) -> bool {
+        self.out_of_date(store).is_none()
+    }
 }
 
 /// Read `cube.bin` (`Ok(None)`: no dream yet). A file for another store is an error.
@@ -103,7 +119,8 @@ pub fn read_dream_file(home: &Path, store: &KnowledgeStore) -> Result<Option<Dre
         Some(b) => format::dec(&path, "SVEC", b)?,
         None => SentVecs::default(),
     };
-    Ok(Some(DreamFile { header: f.header, version: f.version, detector, cont, seen, svec, bytes: f.bytes }))
+    let embedder = format::built_with(&path, &f, &f.header.binding)?;
+    Ok(Some(DreamFile { header: f.header, version: f.version, detector, cont, seen, svec, embedder, bytes: f.bytes }))
 }
 
 /// The 1, 5 and 15-minute load average (`null` where `/proc/loadavg` isn't there).
@@ -195,8 +212,8 @@ pub struct IndexPhase {
 }
 
 /// D1's check: whether `cube.index.bin` needs an update before D9, and why. `None`: it is
-/// current (covers exactly the store's chunks, every chunk checked, and equal to a rebuild,
-/// whose result is returned in `equal`).
+/// current (its records found with the store's embedder, covers exactly the store's chunks,
+/// every chunk checked, and equal to a rebuild, whose result is returned in `equal`).
 pub fn index_needs_update(prev: Option<&IndexFile>, store: &KnowledgeStore, rebuilt: &ConceptIndex) -> (Option<&'static str>, Option<bool>) {
     index_needs_update_for(prev, store, rebuilt, Detector::V2)
 }
@@ -214,6 +231,11 @@ pub fn index_needs_update_for(
         // Detectors v3 and v4 check a store whose index another detector wrote again from the
         // start.
         return (Some("another detector"), None);
+    }
+    if !f.embedder_current(store) {
+        // Records and statement vectors of another embedder (or of one the file doesn't name):
+        // the store is checked again from the start with its own.
+        return (Some(if f.embedder.is_some() { "another embedder" } else { "embedder not recorded" }), None);
     }
     if !f.lag_rows(store).is_empty() {
         return (Some("unchecked chunks"), None);
@@ -252,7 +274,8 @@ pub fn dream(
 
 /// [`dream`] with the detector the store's corrections run: v2 (CORR5, unchanged), or v3 (CORR6)
 /// or v4 (CORR8): D9 with [`v3::dream_pass`], ordered by the write sequence `wseq` of
-/// `cube.index.bin`; the statement vectors of its `Confirmed` records go to `SVEC`; format 3.
+/// `cube.index.bin`; the statement vectors of its `Confirmed` records go to `SVEC`, and the
+/// store's embedder, which computed them, to `CEMB`; format 4. `embedder` must be the store's.
 #[allow(clippy::too_many_arguments)]
 pub fn dream_with(
     home: &Path,
@@ -266,6 +289,15 @@ pub fn dream_with(
     detector: Detector,
     wseq: &[(u64, u64)],
 ) -> Result<Value, DreamError> {
+    if embedder.id() != store.embedder_id() || embedder.dim() != store.dim() {
+        return Err(DreamError::Embed(format!(
+            "the dream runs with the store's embedder {} ({}-dim), not {} ({}-dim)",
+            store.embedder_id(),
+            store.dim(),
+            embedder.id(),
+            embedder.dim()
+        )));
+    }
     let load_avg = loadavg();
     let cube_path = home.join(CUBE_FILE);
     let lock = match WriteLock::try_acquire(&cube_path) {
@@ -315,6 +347,9 @@ pub fn dream_with(
     ];
     if let Some(sv) = &svec {
         sections.push((SVEC, format::enc(sv)));
+    }
+    if version > format::FORMAT_V3 {
+        sections.push(format::embedder_section(store));
     }
     let now = now_secs();
     let dreams = prev.as_ref().map(|p| p.header.dreams).unwrap_or(0) + 1;

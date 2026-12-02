@@ -81,6 +81,11 @@ pub struct CorrectionsReport {
     pub stored_routes: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub write: Option<(u64, u64)>,
+    /// Why the previous index's records were dropped and the store checked again from the start,
+    /// when they were found with another embedder than the store's, or with one the file doesn't
+    /// name (format 3). Absent when the previous index was the store's embedder's (or missing).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub out_of_date: Option<String>,
 }
 
 /// Wall time of an update's phases, in milliseconds.
@@ -191,6 +196,21 @@ pub fn previous_index(home: &Path, store: &KnowledgeStore) -> Result<Option<Inde
     }
 }
 
+/// An update computes records and statement vectors with the store's embedder only, so that the
+/// embedder `CEMB` records is the one they were computed with.
+fn check_embedder(store: &KnowledgeStore, embedder: Option<&dyn Embedder>) -> Result<(), UpdateError> {
+    match embedder {
+        Some(e) if e.id() != store.embedder_id() || e.dim() != store.dim() => Err(UpdateError::Embed(EmbedError::Failed(format!(
+            "the corrections check runs with the store's embedder {} ({}-dim), not {} ({}-dim)",
+            store.embedder_id(),
+            store.dim(),
+            e.id(),
+            e.dim()
+        )))),
+        _ => Ok(()),
+    }
+}
+
 /// Rebuild the concept index, run the online check (detector v2) for the chunks `scope` names,
 /// keep the earlier records whose chunks are still live, and save `cube.index.bin` atomically.
 /// The caller holds the store's write lock. `embedder` is the store's; it is needed only when a
@@ -216,6 +236,7 @@ pub fn update_index_with(
     if detector.is_slotted() {
         return update_index_v3(home, store, embedder, scope, detector);
     }
+    check_embedder(store, embedder)?;
     let t = Instant::now();
     let mut tm = Timings::default();
     let lap = |since: &mut Instant| -> u64 {
@@ -224,9 +245,12 @@ pub fn update_index_with(
         ms
     };
     let mut since = Instant::now();
-    // A detector-v3 or -v4 file (format 3, which v0.8 rejects) holds derived state of another
-    // detector: start over.
+    // A detector-v3 or -v4 file (format 3 or 4, which v0.8 rejects) holds derived state of
+    // another detector, and a file of another embedder records found with that embedder: start
+    // over.
     let prev = previous_index(home, store)?.filter(|p| !p.detector.is_slotted());
+    let out_of_date = prev.as_ref().and_then(|p| p.out_of_date(store));
+    let prev = prev.filter(|_| out_of_date.is_none());
     tm.read = lap(&mut since);
     let idx = ConceptIndex::build(store);
     tm.index = lap(&mut since);
@@ -290,6 +314,7 @@ pub fn update_index_with(
         sentences_embedded: stats.sentences_embedded,
         stored_routes: None,
         write: None,
+        out_of_date,
     })
 }
 
@@ -321,7 +346,9 @@ fn rows_to_check(store: &KnowledgeStore, unchecked: &[usize], scope: Scope) -> V
 ///
 /// A file written by another detector holds derived state: it is checked again from the start
 /// (its records dropped, every chunk unchecked; it has no `WSEQ`, so earlier chunks are ordered
-/// by their `learned_at` seconds).
+/// by their `learned_at` seconds). So is a file whose records and statement vectors were computed
+/// with another embedder than the store's, or with one it doesn't name (format 3,
+/// [`IndexFile::out_of_date`]); its write sequence, which doesn't depend on the embedder, is kept.
 pub fn update_index_v3(
     home: &Path,
     store: &KnowledgeStore,
@@ -336,8 +363,11 @@ pub fn update_index_v3(
         *since = Instant::now();
         ms
     };
+    check_embedder(store, embedder)?;
     let mut since = Instant::now();
     let prev = previous_index(home, store)?.filter(|p| p.detector == detector);
+    let out_of_date = prev.as_ref().and_then(|p| p.out_of_date(store));
+    let prev = prev.map(|p| if out_of_date.is_some() { p.without_embedder_state() } else { p });
     tm.read = lap(&mut since);
     let idx = ConceptIndex::build(store);
     tm.index = lap(&mut since);
@@ -400,6 +430,7 @@ pub fn update_index_v3(
         sentences_embedded: fresh.sentences_embedded,
         stored_routes: Some(fresh.candidate_routes),
         write,
+        out_of_date,
     })
 }
 

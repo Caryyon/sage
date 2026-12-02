@@ -367,6 +367,12 @@ and, for the combination with the fixes,
 - A store learned before v0.8, with corrections off, or with v0.8's detector is checked again by
   the next `learn` or `remember` (when at most 2,000 passages are unchecked), or by `sage dream`
   (any size). Search, ask, chat and MCP never build the index.
+- Supersessions and sentence vectors belong to the embedder that found them, and both files
+  record it. `sage reindex` to another embedder (corrections on) checks the store again with the
+  new one in the same command, and dreams again if there was a dream. Files of another embedder
+  (moved with corrections off, or by an earlier build) or that don't name theirs (written before
+  this was recorded) are out of date: search uses none of their supersessions, `sage status` says
+  so, and the next `learn` or `sage dream` rebuilds them.
 
 ### `sage dream`
 
