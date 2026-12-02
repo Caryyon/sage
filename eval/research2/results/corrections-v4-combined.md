@@ -197,7 +197,7 @@ Cosines of the records that remain:
 
 Cosines of the two records that are gone (measured afterwards with the merged build's own
 `v3::passage` and the bundled embedder, which reproduce every recorded cosine above to four
-decimals):
+decimals; see "Verification" below):
 
 - c10 (23 ← 130): 0.772 → **0.730**, under the 0.75 threshold;
 - the false birthday pair (145 ← 146): 0.795 → **0.729**. The date in both notes' passages lifted
@@ -248,6 +248,55 @@ supersession, loses no question, and drops A8's one false record. It costs one t
 question plain search already wins. Its sealed evidence is CORR8's alone. The one property the
 interaction could plausibly weaken, the size of the `win@5` gain, can't be measured again.
 
+## Verification (afterwards, independent)
+
+A second pass over the merged branch, on the dev splits only (`verify/`; nothing sealed was read).
+
+- **Build.** A fresh `CARGO_TARGET_DIR` at `61b9181` gives the final-commit binary byte for byte
+  (sha256 `9ffac788…`).
+- **Selectors.** `sage status --json`: the default and `corrections-v4.toml` are detector 4,
+  query-aware, `c66b924fc88f790d`; `corrections-on.toml` is detector 2, `f19d411e95325ef6`;
+  `corrections-v3.toml` (and its static variant) detector 3, `087aed84bd9cfaed`. Detector v2 on
+  DEV2 and research dev reproduces R5's post-fix CORR5 runs, 198 of 198 and 182 of 182 (8
+  `Confirmed` on research dev). Detector v3 runs (7 records on DEV2), with A6's known x01 trap
+  supersession.
+- **Runs.** The same three harnesses, unchanged, with kept sandboxes; then an own search pass over
+  each kept store (`verify/scripts/fullsearch.py`: every question at each K, the CLI's full JSON
+  with full chunk texts; store files hashed before and after: unchanged). The harness lists equal
+  the merge's runs on every stored field (198, 182, 77 of each), and A0 equals R5's post-fix A0.
+- **Own scoring** (`verify/scripts/compare.py`, its own span matching on full texts; it agrees with
+  the harness's flags on every DEV2 question):
+  - DEV2: `win@5` and `win@10` 7 → 10 of 16 (+c01, +c13, +c15; −0); 0 false supersessions at
+    K = 5 and 10 (no trap original marked, no rank flip, no hit marked by a trap passage);
+    still-true `hit@1` 11 → 11 of 12, retention 11 of 11, none marked; no lost question on the 15
+    rows; 12 lists changed (7 reordered, 5 marked only).
+  - Research dev: 5 → 9 of 10 (+rd-c01, +rd-c03, +rd-c05, +rd-c07); no lost question on the 16
+    rows; 15 lists changed.
+  - v0.7 dev: CORR8 = A0, 77 of 77; no record.
+  - I3 and I4: no violation on any split.
+- **Frozen CORR8 with full texts.** The frozen binary (`c988e13f…`) re-run on DEV2 on 2026-12-01,
+  the frozen runs' date, reproduces both committed frozen runs on every stored field (198 of 198).
+  With full texts the accounting above holds as stated: 114 lists differ only through A0, 12 have
+  the same transformation (same moves, same marked passage and sentences), 6 lose their mark (c05,
+  u03, c10).
+- **Date independence.** CORR8 run with local date 2026-12-02 (`TZ=Pacific/Kiritimati`) gives the
+  same lists as on 2026-12-01 (198 and 182 of each; full texts, scores, marks), and the same
+  records; only the shown note date differs.
+- **The fixes, directly.** Two edition files learned one after the other: search returns only the
+  newer one's passage (with corrections off too); relearning the older file makes it the newer
+  memory. A remembered note's stored title is "Note"; no store file holds the date; a search for
+  the date matches no note; the shown title follows the local date.
+- **Cosines.** A probe calling the merged build's `v3::passage` with the bundled embedder
+  (`verify/scripts/cosprobe.rs`) reproduces every recorded cosine above to four decimals, before
+  and after the fix, and gives those of the two lost records (see "Records").
+- **The birthday pair with a cue of its own.** "Mum's birthday is now on 23 March" (and four other
+  cued wordings) is not recorded against "Aunt Hester's birthday is on 9 March.", in a copy of the
+  research-dev store or on its own: cosine 0.71–0.73. "Hester's birthday is now on 23 March" is
+  (0.829).
+- **Dreams.** The same digests as above on copies of both CORR8 stores.
+- **Tests.** `scripts/check-hermetic.sh`: 864 passed, 0 failed, loopback-only, nothing written.
+  `cargo test --no-fail-fast --features cube`: 907 passed, 0 failed.
+
 ## Files
 
 `results/corrections-v4-combined/`:
@@ -259,5 +308,6 @@ interaction could plausibly weaken, the size of the `win@5` gain, can't be measu
 - the scripts (`scripts/`);
 - the logs (`logs/`): the runs (`runs.txt`, `all.txt`, `head.txt`), the build, the tests
   (`tests.txt`) and the hermetic suite.
+- the verification's scripts and text outputs (`verify/`; its full-text JSON stayed in `/tmp`).
 
 Meta fields keep their `/tmp` paths.

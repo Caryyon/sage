@@ -1,0 +1,41 @@
+################ fix 1: newer edition wins near-duplicate ties across sources
+  added      /tmp/sage-r5i-v-ed/corpus/bakery-prices-2027.md (Hollyhock Bakery price list 2027): 1 chunk
+Learned with fastembed:bge-small-en-v1.5: 1 added. Knowledge: 2 sources, 2 chunks.
+-- 2026 learned first, 2027 second:
+confidence high
+  1 bakery-prices-2027.md cid 1 score 0.9432 'Hollyhock Bakery price list 2027' Our sourdough loaf costs £4.60 and the seeded rye costs £3.80. Cinnamo 
+-- the same with corrections off:
+confidence high
+  1 bakery-prices-2027.md cid 1 score 0.9432 'Hollyhock Bakery price list 2027' Our sourdough loaf costs £4.60 and the seeded rye costs £3.80. Cinnamo 
+  replaced   /tmp/sage-r5i-v-ed/corpus/bakery-prices-2026.md (Hollyhock Bakery price list 2026): 1 → 1 chunk
+Learned with fastembed:bge-small-en-v1.5: 1 replaced. Knowledge: 2 sources, 2 chunks.
+-- after re-learning the (changed) 2026 file, it is the newer memory:
+confidence high
+  1 bakery-prices-2026.md cid 2 score 0.9434 'Hollyhock Bakery price list 2026' Our sourdough loaf costs £4.20 and the seeded rye costs £3.80. Cinnamo 
+################ fix 2: a note's date is not embedded or indexed
+Remembered as note:ca5fb82ab89f (Note from 2026-12-01).
+Remembered as note:250938978a90 (Note from 2026-12-01).
+-- stored strings in knowledge.bin containing 'Note':
+      2 Note
+-- today's date strings anywhere in the store files:
+cube.index.bin: 0
+knowledge.bin: 0
+-- shown title:
+confidence medium
+  1 note:ca5fb82ab89f cid 0 score 0.8166 'Note from 2026-12-01' The Wrenfield allotment gate code is 5521. 
+  2 note:250938978a90 cid 1 score 0.0237 'Note from 2026-12-01' Choir practice moved to the church hall. 
+-- a search for today's date and for 'Note from':
+confidence none
+  1 note:250938978a90 cid 1 score 0.0373 'Note from 2026-12-01' Choir practice moved to the church hall. 
+  2 note:ca5fb82ab89f cid 0 score 0.0311 'Note from 2026-12-01' The Wrenfield allotment gate code is 5521. 
+confidence none
+  1 note:250938978a90 cid 1 score 0.0819 'Note from 2026-12-01' Choir practice moved to the church hall. 
+  2 note:ca5fb82ab89f cid 0 score 0.0616 'Note from 2026-12-01' The Wrenfield allotment gate code is 5521. 
+-- the same store read with local date 2026-12-02 (TZ=Pacific/Kiritimati): shown day changes, list does not
+confidence medium
+  1 note:ca5fb82ab89f cid 0 score 0.8166 'Note from 2026-12-02' The Wrenfield allotment gate code is 5521. 
+  2 note:250938978a90 cid 1 score 0.0237 'Note from 2026-12-02' Choir practice moved to the church hall. 
+-- status line:
+  Data directory:   /tmp/sage-r5i-v-note
+  Knowledge:        /tmp/sage-r5i-v-note/knowledge.bin (3.43 KB)
+  Corrections:      on — 0 supersessions recorded (newer passages ranked above the ones they update); no dream yet
