@@ -377,14 +377,41 @@ export class View {
     // own camera, gone back to exactly; `framed` the pose it holds while a recall is framed.
     this.cam = { home: null, framed: null, glide: null, focused: false, sphere: null, userAt: -1e6, askedAt: 0 };
     this.fitDist = this.camera.position.length();
-    this.controls.addEventListener('start', () => {
+    // The visitor takes the camera by moving it (a drag, a pinch, the wheel): the auto-camera
+    // stops where it is and never comes back for this question. A click or a tap that doesn't
+    // move is not that: it leaves the auto-camera be. (Capture listeners: they run before the
+    // controls' own, which then move the camera from where the auto-camera left it.)
+    const dom = this.renderer.domElement;
+    let press = null;
+    const takeOver = () => {
+      press = null;
       this.controls.autoRotate = false;
       clearTimeout(this.resumeTimer);
-      // The visitor takes the camera: the auto-camera stops where it is and never comes back
-      // for this question.
       this.cam = { ...this.cam, home: null, framed: null, glide: null, focused: false, userAt: this.now() };
+    };
+    dom.addEventListener('pointerdown', (e) => (press = { x: e.clientX, y: e.clientY }), { capture: true });
+    dom.addEventListener(
+      'pointermove',
+      (e) => {
+        if (!press) return;
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) takeOver();
+        // (Not moved enough yet: the controls don't see it while the auto-camera has the camera.)
+        else if (this.cam.home) e.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+    const lift = () => (press = null);
+    dom.addEventListener('pointerup', lift, { capture: true });
+    dom.addEventListener('pointercancel', lift, { capture: true });
+    dom.addEventListener('wheel', takeOver, { capture: true, passive: true });
+    this.controls.addEventListener('start', () => {
+      // (The auto-camera has the camera: it decides when auto-rotation resumes.)
+      if (this.cam.home) return;
+      this.controls.autoRotate = false;
+      clearTimeout(this.resumeTimer);
     });
     this.controls.addEventListener('end', () => {
+      if (this.cam.home) return;
       clearTimeout(this.resumeTimer);
       if (!this.reduced) this.resumeTimer = setTimeout(() => (this.controls.autoRotate = true), 15000);
     });

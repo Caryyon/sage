@@ -576,7 +576,9 @@ auto-rotation resumes 8 s later. A snapshot reload that lets the constellation g
 sends the camera back. If the visitor drags, zooms or
 orbits at any point (or did since asking), the auto-camera stops where it is and leaves the
 camera to them for that question; it never fights them (a deep frame's distance is then the
-nearest they can zoom, until they zoom out past the usual 0.3). Hovering a citation or a
+nearest they can zoom, until they zoom out past the usual 0.3). A click or a tap on the cube
+that doesn't move it (less than 4 CSS pixels) is not taking the camera: the framing carries
+on and comes back as usual, rather than leaving a visitor who only clicked deep in the cube. Hovering a citation or a
 passage while framed turns the camera a little towards its memory and back to the frame.
 Nothing came together: no camera move. Reduced motion: no camera move. Other viewers' recalls
 never move anyone's camera. The page's own measure of how much the constellation and the pull
