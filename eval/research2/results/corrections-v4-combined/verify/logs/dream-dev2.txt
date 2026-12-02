@@ -1,0 +1,10 @@
+Dream 1: 0.5 s over 146 passages from 73 sources (146 new since the last dream).
+Concept index: up to date (308 concepts; every passage checked for corrections).
+Corrections: 6 newer passages each update an older one; search ranks each above the passage it updates and marks the older one.
+  - Wrenfield Town Council: garden waste permits for 2027 (learned 2026-12-01) updates Wrenfield Town Council: bins and recycling 2027: “The garden waste permit has gone up to £52 for 2027, the first rise in four years.” (was “A garden waste permit costs £45 a year and covers one brown bin, collected fort…”)
+  - Correction to the incident review of 3 February (learned 2026-12-01) updates Incident review: API outage on 3 February 2027: “Correction: the load balancer logs show that traffic was not back to normal until 06:56.” (was “- 06:51 Traffic back to normal.”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Lanternbook operations runbook: “Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.” (was “The admin dashboard is served on port 9090 and is only reachable over the offic…”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Lanternbook architecture overview: “Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.” (was “The worker pool reads jobs from Redis on port 6380.”)
+  - Flourish price list (from 1 March 2027) (learned 2026-12-01) updates Flourish price list (2026): “- Sourdough loaf £4.60” (was “- Sourdough loaf £4.20”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Household notes (Halloran): “Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time.” (was “- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her…”)
+2 possible conflicts without a correction cue ("now", "changed to", …) are not used: two values that may both be true.

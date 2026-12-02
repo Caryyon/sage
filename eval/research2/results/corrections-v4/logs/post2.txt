@@ -1,0 +1,62 @@
+dev2-CORR8-r1: /tmp/sage-r5c-eval2-rjk7fj8d
+store unchanged by the listing
+dev2-CORR8-r2: /tmp/sage-r5c-eval2-ph1y0gb6
+store unchanged by the listing
+dev2-CORR8-p0: /tmp/sage-r5c-eval2-u3cia0ns
+store unchanged by the listing
+dev2-CORR6: /tmp/sage-r5c-eval2-_ibwxypa
+store unchanged by the listing
+dev2-CORR5: /tmp/sage-r5c-eval2-vbitmntw
+store unchanged by the listing
+rd-CORR5: /tmp/sage-r1-research-xpu08ubp
+store unchanged by the listing
+source:
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  knowledge.bin
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  cube.index.bin
+A dream 1 rc=0
+A after dream 1:
+6c267007606afe950e3cb07266b60b5dbce4adcd9965303c5a6f3538644dedf2  ./config.toml
+98c3dd64dc3a850c8aae28a3cda0d8ff25d77027754447a2f175ec36bad88df3  ./cube.bin
+2a4cb3b65d995122c3fd801e47fc2d208820c8898b78f4390ff65e0c539753ff  ./cube.dreams.jsonl
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  ./cube.index.bin
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  ./knowledge.bin
+A dream 2 rc=0
+A after dream 2:
+6c267007606afe950e3cb07266b60b5dbce4adcd9965303c5a6f3538644dedf2  ./config.toml
+db19a2d2cbd869cebcc86ad95a308b9ac68a8f79ed1f9d8e374cef9467f937e5  ./cube.bin
+c729ba4d14707bd808b69c601f24521b38a60f374a9997185304411429f4cd78  ./cube.dreams.jsonl
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  ./cube.index.bin
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  ./knowledge.bin
+B dream 1 (no network) rc=0
+B after dream 1:
+6c267007606afe950e3cb07266b60b5dbce4adcd9965303c5a6f3538644dedf2  ./config.toml
+d0fae79a45d7c3117a5456075dc65215c73cb48b64a5a0ad36ac29db275dbed4  ./cube.bin
+3e007b0d70d07ae6b258052686b371d566bde6661857f53edce3a7cd3cdbcb35  ./cube.dreams.jsonl
+b84079b78b16eefea857aa6266f31dd06b14a0566839ec2ed31ccd2e5607e58a  ./cube.index.bin
+5b1af3e0c188abcfa1f9ce235ebd6421dc782f9c2d0510648fe2f95fdb80205a  ./knowledge.bin
+source:
+c557cee3d9d2a76a7806f862dbc9489894afe07da0a8c7c13b3b1f6de82a8a37  knowledge.bin
+189db8ac51b461902a8d8ee0d05a8f63926af491a9d3f4619d58161d02d3693f  cube.index.bin
+A dream 1 rc=0
+A after dream 1:
+692131278a5b2dc1407e75de9d34d6fa608dab184d3fd8005800925178306937  ./config.toml
+010645e4642493dc2b87c6cf4a0296c4e2aaaaff3b1bb632d6d9c1246a71dfb7  ./cube.bin
+345f9629f0b511e9ab8b4e4dd9b23b8e01cbf1e51b70bc0fc0bf1ea26eff16dd  ./cube.dreams.jsonl
+189db8ac51b461902a8d8ee0d05a8f63926af491a9d3f4619d58161d02d3693f  ./cube.index.bin
+c557cee3d9d2a76a7806f862dbc9489894afe07da0a8c7c13b3b1f6de82a8a37  ./knowledge.bin
+A dream 2 rc=0
+A after dream 2:
+692131278a5b2dc1407e75de9d34d6fa608dab184d3fd8005800925178306937  ./config.toml
+c5a9c4f8085da537f1031aa65f933d0a9ab00e269ffe90551f26557c3475680a  ./cube.bin
+8f24f11bf2d8140dca567abf07ae8e352b25e757ce4209c9754356d5cba4e77f  ./cube.dreams.jsonl
+189db8ac51b461902a8d8ee0d05a8f63926af491a9d3f4619d58161d02d3693f  ./cube.index.bin
+c557cee3d9d2a76a7806f862dbc9489894afe07da0a8c7c13b3b1f6de82a8a37  ./knowledge.bin
+B dream 1 (no network) rc=0
+B after dream 1:
+692131278a5b2dc1407e75de9d34d6fa608dab184d3fd8005800925178306937  ./config.toml
+a8c399f10f432ee54155f426c18951cc5b6979deff3c80f89e723279409e68de  ./cube.bin
+b964d333f1db95b351d598678a1cc8607473dec058c30b88b01414d3a40038da  ./cube.dreams.jsonl
+189db8ac51b461902a8d8ee0d05a8f63926af491a9d3f4619d58161d02d3693f  ./cube.index.bin
+c557cee3d9d2a76a7806f862dbc9489894afe07da0a8c7c13b3b1f6de82a8a37  ./knowledge.bin
+post2 done 2026-12-01T12:47:16-06:00
+phase3 done 2026-12-01T13:38:56-06:00 rc=0

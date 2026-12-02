@@ -443,7 +443,7 @@ fn search_recall_remember_sources_and_status() {
     assert_ne!(v["confidence"], "none", "{v:#}");
     assert!(hits(&v).len() <= 3 && !hits(&v).is_empty());
     let top = &hits(&v)[0];
-    assert_eq!(keys(top), ["heading_path", "rank", "relevance", "source", "text", "title"]);
+    assert_eq!(keys(top), ["chunk_id", "heading_path", "rank", "relevance", "source", "text", "title"]);
     assert_eq!(top["rank"], 1);
     assert!(top["source"].as_str().unwrap().ends_with(HERON), "{v:#}");
     assert_eq!(top["title"], "Heron Deployment Guide");
@@ -793,5 +793,45 @@ fn stdin_closed_with_requests_queued_still_answers_them() {
     let mut ids: Vec<i64> = (0..5).map(|_| s.recv()["id"].as_i64().unwrap()).collect();
     ids.sort_unstable();
     assert_eq!(ids, [1, 2, 3, 4, 5]);
+    s.finish();
+}
+
+#[test]
+fn search_and_recall_carry_superseded_by_for_a_corrected_passage() {
+    let sb = Sandbox::learned("");
+    // Corrections are on by default (detector v4); the [memory] section below names it explicitly.
+    let config = sb.path("config.toml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("\n[memory]\ncorrections = true\n");
+    std::fs::write(&config, text).unwrap();
+    // learned_at has a resolution of one second: the correction must come in a later one.
+    std::thread::sleep(Duration::from_millis(1100));
+    let update = sb.write(
+        "docs/heron-update.md",
+        "# Heron Deployment Guide\n\n## Production\n\nProduction now listens on port 7511. Deploys need an approved change ticket.\n",
+    );
+    sb.cli_json(&["learn", "--json", &update]);
+    let mut s = sb.mcp();
+    s.initialize();
+    let mut checked = 0;
+    for (tool, args) in [
+        ("search", json!({ "query": "Which port does Heron production listen on?" })),
+        ("recall", json!({ "question": "Which port does Heron production listen on?" })),
+    ] {
+        let v = s.ok(tool, args);
+        let hs = hits(&v);
+        let new = hs.iter().position(|h| h["text"].as_str().unwrap().contains("7511")).expect("the correction is returned");
+        let Some(old) = hs.iter().position(|h| h["text"].as_str().unwrap().contains("7411")) else { continue };
+        checked += 1;
+        assert!(new < old, "{tool}: newer first: {v:#}");
+        let by = &hs[old]["superseded_by"];
+        assert_eq!(by["chunk_id"], hs[new]["chunk_id"], "{tool}: {v:#}");
+        assert_eq!(by["rank"], new + 1);
+        assert!(by["learned_at"].as_str().unwrap().ends_with('Z'), "ISO time: {by}");
+        assert!(by["statement"].as_str().unwrap().contains("7511"));
+        assert!(by["updates"].as_str().unwrap().contains("7411"));
+        assert!(v["guidance"].as_str().unwrap().contains("superseded_by"), "{tool}: {v:#}");
+    }
+    assert!(checked > 0, "the older passage is returned at least once");
     s.finish();
 }

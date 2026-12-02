@@ -339,6 +339,28 @@ fn read_activations(
     activations
 }
 
+/// Research evaluation hook: the model's score for every token id as the next token, by the
+/// same path generation uses (`encode_tokens`, `nca_steps` NCA steps, then the activation
+/// channel at each token's cell). Indexed by token id, unsorted. Generation ranks these with
+/// a stable sort, so tokens that share a cell (equal scores) rank in id order.
+pub fn next_token_activations(
+    weights: &NcaWeights,
+    context: &[usize],
+    grid_size: usize,
+    nca_steps: usize,
+    vocab_size: usize,
+) -> Vec<f64> {
+    let mut grid = vec![vec![[0.0f64; NCA_CHANNELS]; grid_size]; grid_size];
+    encode_tokens(&mut grid, context, grid_size);
+    nca_forward(weights, &mut grid, grid_size, nca_steps);
+    (0..vocab_size)
+        .map(|tid| {
+            let (r, c) = token_to_coord(tid, grid_size);
+            grid[r][c][ACTIVATION_CH]
+        })
+        .collect()
+}
+
 /// Sample a token from activations using temperature + top-k + top-p
 fn sample_token(
     activations: &[(usize, f64)],

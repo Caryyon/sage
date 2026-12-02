@@ -108,7 +108,7 @@ fn version_and_help_show_the_version() {
     assert!(features.starts_with("build features: "), "{out}");
     assert_eq!(features.contains("embedded-llm"), cfg!(feature = "embedded-llm"), "{out}");
     assert_eq!(features.contains("bundled-models"), cfg!(feature = "bundled-models"), "{out}");
-    assert!(VERSION.starts_with("0.7."), "Cargo.toml says {VERSION}");
+    assert!(VERSION.starts_with("0.8."), "Cargo.toml says {VERSION}");
 
     assert_eq!(sb.ok(&["--version"]).trim(), format!("sage {VERSION}"));
     for flag in ["--help", "-h"] {

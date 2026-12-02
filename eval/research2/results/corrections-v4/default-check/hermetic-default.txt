@@ -1,0 +1,1235 @@
+==> building tests (network allowed)
+warning: unnecessary parentheses around assigned value
+   --> src/distributed_knowledge/encoder.rs:772:14
+    |
+772 |     let u2 = (h2 as f64 / u64::MAX as f64);
+    |              ^                           ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+772 -     let u2 = (h2 as f64 / u64::MAX as f64);
+772 +     let u2 = h2 as f64 / u64::MAX as f64;
+    |
+
+warning: unused import: `std::time::Instant`
+  --> src/hdc/mod.rs:13:5
+   |
+13 | use std::time::Instant;
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `features_for_position`
+   --> src/distributed_knowledge/decoder.rs:229:9
+    |
+229 |     let features_for_position = if !query_features.is_semantic {
+    |         ^^^^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_features_for_position`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `n`
+   --> src/distributed_knowledge/encoder.rs:672:9
+    |
+672 |     let n = features.values.len();
+    |         ^ help: if this is intentional, prefix it with an underscore: `_n`
+
+warning: unused variable: `feat_len`
+   --> src/distributed_knowledge/encoder.rs:860:9
+    |
+860 |     let feat_len = features.values.len().max(1);
+    |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_feat_len`
+
+warning: unused variable: `subject`
+   --> src/inference/local_synthesis.rs:350:17
+    |
+350 |             let subject = key_terms.first().unwrap();
+    |                 ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_subject`
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> src/hdc/mod.rs:145:27
+    |
+145 |     pub fn query_detailed(&self, embedding: &[f32], k: usize) -> Vec<HdcQueryResult> {
+    |                           ^^^^^ the lifetime is elided here          ^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+    |
+145 |     pub fn query_detailed(&self, embedding: &[f32], k: usize) -> Vec<HdcQueryResult<'_>> {
+    |                                                                                    ++++
+
+warning: `sage` (lib) generated 7 warnings (run `cargo fix --lib -p sage` to apply 7 suggestions)
+   Compiling sage v0.8.0-dev (/home/cwolff/Code/sage-r4-wt/corrections-v3)
+warning: `sage` (lib test) generated 6 warnings (6 duplicates)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s
+  Executable unittests src/lib.rs (/tmp/sage-build-r4c/debug/deps/sage-e71177497f8b818d)
+  Executable unittests src/bin/sage_api.rs (/tmp/sage-build-r4c/debug/deps/sage_api-d4217a90ba67f4e4)
+  Executable unittests src/bin/sage_bootstrap.rs (/tmp/sage-build-r4c/debug/deps/sage_bootstrap-602ed3004a47a7fe)
+  Executable unittests src/bin/sage.rs (/tmp/sage-build-r4c/debug/deps/sage_cli-05a7386c4387bfd4)
+  Executable unittests src/bin/sage_curriculum.rs (/tmp/sage-build-r4c/debug/deps/sage_curriculum-649197ffe20675ce)
+  Executable unittests src/bin/sage_network_server.rs (/tmp/sage-build-r4c/debug/deps/sage_network_server-08751cf138e8e0c1)
+  Executable unittests src/bin/sage_node.rs (/tmp/sage-build-r4c/debug/deps/sage_node-48f24739ede4671b)
+  Executable unittests src/bin/sage_template.rs (/tmp/sage-build-r4c/debug/deps/sage_template-036b53af4c86a15a)
+  Executable unittests src/bin/sage_chat.rs (/tmp/sage-build-r4c/debug/deps/sage_chat-761a6fa3bc8302ba)
+  Executable tests/integration/attention_knowledge.rs (/tmp/sage-build-r4c/debug/deps/attention_knowledge-c651bedbe43f8bcf)
+  Executable tests/integration/chat_knowledge.rs (/tmp/sage-build-r4c/debug/deps/chat_knowledge-f5162b32c402812b)
+  Executable tests/cli_chat.rs (/tmp/sage-build-r4c/debug/deps/cli_chat-c62a9b90072e06a5)
+  Executable tests/cli_corrections.rs (/tmp/sage-build-r4c/debug/deps/cli_corrections-66be5bcf0feb9893)
+  Executable tests/cli_cube.rs (/tmp/sage-build-r4c/debug/deps/cli_cube-b50c3444e5d32398)
+  Executable tests/cli_learn_ask.rs (/tmp/sage-build-r4c/debug/deps/cli_learn_ask-36d0e56821485689)
+  Executable tests/cli_mcp.rs (/tmp/sage-build-r4c/debug/deps/cli_mcp-23ae7dbcd8d39080)
+  Executable tests/cli_packaging.rs (/tmp/sage-build-r4c/debug/deps/cli_packaging-ba9f4317dbefaf6a)
+  Executable tests/cli_specialist.rs (/tmp/sage-build-r4c/debug/deps/cli_specialist-7144dd732eff1a19)
+  Executable tests/cli_store_safety.rs (/tmp/sage-build-r4c/debug/deps/cli_store_safety-17cd08643e4cd60f)
+  Executable tests/e2e_chat_pipeline.rs (/tmp/sage-build-r4c/debug/deps/e2e_chat_pipeline-437d8d4adac8551b)
+  Executable tests/e2e_export_import.rs (/tmp/sage-build-r4c/debug/deps/e2e_export_import-d68c332211f2544d)
+  Executable tests/e2e_local_llm.rs (/tmp/sage-build-r4c/debug/deps/e2e_local_llm-02292143704cedf9)
+  Executable tests/e2e_offline_mode.rs (/tmp/sage-build-r4c/debug/deps/e2e_offline_mode-79c5435fbf652e42)
+  Executable tests/e2e_retrieval_quality.rs (/tmp/sage-build-r4c/debug/deps/e2e_retrieval_quality-66f4fae715911e20)
+  Executable tests/e2e_startup.rs (/tmp/sage-build-r4c/debug/deps/e2e_startup-663ca0c784e45f7a)
+  Executable tests/integration/gossip_two_node.rs (/tmp/sage-build-r4c/debug/deps/gossip_two_node-1dc52d108c145191)
+  Executable tests/integration/grid_stress.rs (/tmp/sage-build-r4c/debug/deps/grid_stress-1b27596c484173ac)
+  Executable tests/integration/knowledge_loop.rs (/tmp/sage-build-r4c/debug/deps/knowledge_loop-5f8409898934ea3d)
+  Executable tests/integration/knowledge_roundtrip.rs (/tmp/sage-build-r4c/debug/deps/knowledge_roundtrip-4618d04857658f62)
+  Executable tests/integration/libp2p_direct_send.rs (/tmp/sage-build-r4c/debug/deps/libp2p_direct_send-fc3677d9859e39df)
+  Executable tests/integration/libp2p_sync.rs (/tmp/sage-build-r4c/debug/deps/libp2p_sync-1a2583f617ed981c)
+  Executable tests/integration/multi_node_sync.rs (/tmp/sage-build-r4c/debug/deps/multi_node_sync-d96a682d6bd947f0)
+  Executable tests/integration/node_lifecycle.rs (/tmp/sage-build-r4c/debug/deps/node_lifecycle-546f3cf0c8094e5e)
+==> running tests with HOME=/tmp/sage-hermetic.2uExWx/home, SAGE_HOME unset, loopback-only network
+warning: unnecessary parentheses around assigned value
+   --> src/distributed_knowledge/encoder.rs:772:14
+    |
+772 |     let u2 = (h2 as f64 / u64::MAX as f64);
+    |              ^                           ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+772 -     let u2 = (h2 as f64 / u64::MAX as f64);
+772 +     let u2 = h2 as f64 / u64::MAX as f64;
+    |
+
+warning: unused import: `std::time::Instant`
+  --> src/hdc/mod.rs:13:5
+   |
+13 | use std::time::Instant;
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `features_for_position`
+   --> src/distributed_knowledge/decoder.rs:229:9
+    |
+229 |     let features_for_position = if !query_features.is_semantic {
+    |         ^^^^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_features_for_position`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `n`
+   --> src/distributed_knowledge/encoder.rs:672:9
+    |
+672 |     let n = features.values.len();
+    |         ^ help: if this is intentional, prefix it with an underscore: `_n`
+
+warning: unused variable: `feat_len`
+   --> src/distributed_knowledge/encoder.rs:860:9
+    |
+860 |     let feat_len = features.values.len().max(1);
+    |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_feat_len`
+
+warning: unused variable: `subject`
+   --> src/inference/local_synthesis.rs:350:17
+    |
+350 |             let subject = key_terms.first().unwrap();
+    |                 ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_subject`
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> src/hdc/mod.rs:145:27
+    |
+145 |     pub fn query_detailed(&self, embedding: &[f32], k: usize) -> Vec<HdcQueryResult> {
+    |                           ^^^^^ the lifetime is elided here          ^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+    |
+145 |     pub fn query_detailed(&self, embedding: &[f32], k: usize) -> Vec<HdcQueryResult<'_>> {
+    |                                                                                    ++++
+
+warning: `sage` (lib) generated 7 warnings (run `cargo fix --lib -p sage` to apply 7 suggestions)
+warning: `sage` (lib test) generated 6 warnings (6 duplicates)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+     Running unittests src/lib.rs (/tmp/sage-build-r4c/debug/deps/sage-e71177497f8b818d)
+
+running 724 tests
+test answer::engine::tests::local_hosts ... ok
+test answer::engine::tests::untagged_names_match_latest ... ok
+test answer::engine::tests::auto_never_follows_ollama_host_to_another_machine ... ok
+test answer::engine::tests::embedding_cloud_and_unknown_models_are_not_auto_selected ... ok
+test answer::engine::tests::preference_order_beats_install_order ... ok
+test answer::engine::tests::thinking_models_get_think_false_and_non_chat_models_are_skipped ... ok
+test answer::extractive::tests::joins_hard_wrapped_lines ... ok
+test answer::extractive::tests::query_terms_drop_stopwords_and_answer_type_words ... ok
+test answer::extractive::tests::answer_types ... ok
+test answer::extractive::tests::stemming_meets_common_inflections ... ok
+test answer::extractive::tests::table_rows_and_key_value_lines_stand_alone ... ok
+test answer::extractive::tests::key_value_lines_are_answered_alone ... ok
+test answer::tests::an_api_key_never_goes_over_plain_http_to_a_public_host ... ok
+test answer::extractive::tests::answer_type_nouns ... ok
+test answer::extractive::tests::compound_attributes_get_no_type_credit ... ok
+test answer::extractive::tests::plain_text_heading_lines_are_context_not_answers ... ok
+test answer::extractive::tests::splits_sentences_lists_and_abbreviations ... ok
+test answer::engine::tests::family_fallback_prefers_mid_sized_tag ... ok
+test answer::prompt::tests::truncation_respects_max_and_word_boundaries ... ok
+test answer::tests::confidence_none_abstains_without_calling_engine ... ok
+test answer::extractive::tests::generic_question_verbs_do_not_cause_abstentions ... ok
+test answer::extractive::tests::a_colon_lead_in_answers_with_the_whole_list ... ok
+test answer::citations::tests::cleans_think_blocks_and_labels ... ok
+test answer::tests::engine_errors_and_empty_replies_are_errors ... ok
+test answer::tests::extractive_appends_a_continuing_sentence ... ok
+test answer::tests::extractive_uses_heading_for_bare_paragraphs ... ok
+test answer::tests::extractive_how_many ... ok
+test answer::tests::extractive_exact_term ... ok
+test answer::tests::grounded_messages_keep_recent_history_only ... ok
+test answer::tests::max_sources_and_min_relevance_limit_sources ... ok
+test answer::tests::no_hits_abstains_without_calling_engine ... ok
+test answer::tests::extractive_who ... ok
+test answer::tests::citation_numbers_follow_prompt_numbering_not_retrieval_rank ... ok
+test answer::tests::answer_serializes_with_lowercase_mode ... ok
+test answer::tests::openai_compatible_needs_base_url_and_model ... ok
+test answer::tests::dont_know_replies_become_abstentions ... ok
+test answer::tests::oversized_first_source_is_truncated_not_dropped ... ok
+test answer::citations::tests::answers_are_not_refusals ... ok
+test answer::tests::prompt_has_rules_numbered_sources_and_question ... ok
+test answer::tests::provider_none_selects_nothing ... ok
+test answer::citations::tests::exact_and_variant_refusals ... ok
+test answer::citations::tests::out_of_range_and_noise_are_dropped ... ok
+test answer::tests::streaming_abstention_reports_text_without_calling_engine ... ok
+test answer::citations::tests::cited_answers_that_open_like_refusals_are_answers ... ok
+test answer::tests::remote_notice_only_when_passages_leave_the_machine ... ok
+test answer::tests::citations_map_to_hits_and_out_of_range_are_dropped ... ok
+test answer::tests::prompt_uses_context_when_present_and_respects_budget ... ok
+test answer::citations::tests::citation_variants ... ok
+test answer::tests::streaming_forwards_tokens_and_parses_final_answer ... ok
+test answer::tests::uncited_generated_answer_is_flagged ... ok
+test answer::tests::extractive_when ... ok
+test answer::extractive::tests::a_time_or_quantity_answer_satisfies_the_type_noun ... ok
+test answer::tests::extractive_abstains_below_floor ... ok
+test answer::extractive::tests::cues ... ok
+test answer::tests::streaming_dont_know_and_extractive ... ok
+test answer::tests::extractive_where ... ok
+test answer::tests::extractive_floor_is_tunable ... ok
+test answer::extractive::tests::table_rows_are_answered_one_row_at_a_time_with_their_header ... ok
+test app::tests::a_learn_where_every_file_fails_creates_no_store ... ok
+test app::tests::an_unreadable_store_is_an_error_and_never_replaced ... ok
+test app::tests::a_v06_store_is_read_in_place_and_upgraded_on_the_first_write ... ok
+test app::corrections::tests::forgetting_the_correction_drops_its_record_and_unmarks_the_older_passage ... ok
+test app::reranker_tests::without_its_model_the_reranker_is_skipped_and_status_says_so ... ok
+test app::tests::display_title_joins_headings ... ok
+test app::tests::a_learn_filter_refuses_files_before_they_are_stored_and_never_replaces_existing_ones ... ok
+test app::tests::conflicting_embedder_is_refused_with_a_pointer_to_reindex ... ok
+test app::corrections::tests::learning_a_correction_ranks_it_above_the_older_passage_and_marks_the_older_one ... ok
+test app::tests::files_whose_names_are_not_utf8_are_skipped_not_collapsed_into_one_source ... ok
+test app::corrections::tests::a_store_from_before_v0_8_gets_its_index_from_the_dream_and_read_only_commands_never_build_it ... ok
+test app::corrections::tests::with_corrections_off_nothing_is_written_and_the_dream_reports_candidates ... ok
+test app::tests::a_directory_fsync_failure_after_the_rename_is_a_successful_write_and_folds_once ... ok
+test app::tests::directories_are_walked_and_boring_skips_only_counted ... ok
+test app::tests::forget_finds_a_deleted_file_by_the_symlinked_path_it_was_learned_through ... ok
+test app::tests::files_without_text_are_skipped_but_broken_files_still_fail ... ok
+test app::tests::nothing_learned_means_empty_results_not_errors ... ok
+test app::tests::old_sage_home_layout_is_detected_not_moved ... ok
+test app::corrections::tests::a_damaged_index_never_breaks_search_and_the_dream_rebuilds_it ... ok
+test app::tests::a_held_lock_stops_writers_without_touching_the_store ... ok
+test app::tests::learn_search_and_ask_with_the_hash_embedder ... ok
+test app::tests::json_matches_the_eval_contract ... ok
+test app::tests::snippet_without_matches_is_the_beginning_and_short_text_is_whole ... ok
+test app::tests::snippet_prefers_the_stretch_with_most_distinct_terms ... ok
+test app::tests::the_hint_for_a_failed_default_embedder_does_not_point_back_at_it ... ok
+test app::tests::snippet_centres_on_query_terms_not_the_start ... ok
+test app::tests::terminal_safe_drops_escape_sequences_but_keeps_text_and_layout ... ok
+test app::tests::one_bad_file_does_not_lose_the_others ... ok
+test app::tests::relearn_unchanged_is_a_no_op_and_changed_replaces ... ok
+test app::corrections::tests::detector_v3_records_a_correction_remembered_in_the_same_second_and_applies_it_only_when_asked ... ok
+test app::tests::zero_passages_is_invalid_input_for_search_and_ask ... ok
+test app::corrections::tests::detector_v4_rechecks_a_detector_v3_store_and_applies_only_its_own_records ... ok
+test chat_tui::tests::learn_arguments ... ok
+test chat_tui::tests::sanitize_drops_escapes_and_emoji ... ok
+test chat_tui::tests::wrap_keeps_indentation_and_splits_long_words ... ok
+test config::mcp_config_tests::mcp_section_defaults_to_locked_down ... ok
+test chat_tui::tests::history_drops_citation_markers ... ok
+test config::mcp_config_tests::parses_mcp_section ... ok
+test app::tests::remembered_notes_lose_terminal_control_characters ... ok
+test config::memory_config_tests::corrections_default_on_and_can_be_turned_off ... ok
+test app::corrections::tests::detector_v3_dreams_deterministically_and_rechecks_a_detector_v2_store ... ok
+test config::tests::a_base_url_without_scheme_gets_https_for_hosted_apis_and_http_for_local_ones ... ok
+test app::tests::forget_by_path_title_directory_and_note_prefix ... ok
+test app::tests::unrelated_questions_abstain ... ok
+test config::tests::missing_llm_section_means_auto_with_defaults ... ok
+test app::tests::remember_stores_a_note_and_ask_finds_it ... ok
+test config::tests::parses_openai_compatible_llm_section ... ok
+test config::tests::api_key_in_file_is_flagged_not_kept ... ok
+test config::tests::load_config_from_reads_llm_section ... ok
+test config::tests::a_broken_config_is_reported_without_echoing_its_lines_and_unknown_keys_are_named ... ok
+test config::tests::sanitize_fixes_out_of_range_numbers ... ok
+test config::tests::test_default_config ... ok
+test config::tests::provider_spellings ... ok
+test config::tests::test_grid_validation ... ok
+test config::tests::test_parse_config_with_grid ... ok
+test app::tests::the_next_write_removes_temp_files_a_killed_save_left_behind ... ok
+test config::tests::the_example_config_parses_without_warnings ... ok
+test corrections::correct::tests::cues ... ok
+test corrections::correct::tests::the_light_stemmer_is_the_split_validators ... ok
+test corrections::concepts::tests::x2_shouted_lines ... ok
+test corrections::concepts::tests::build_is_deterministic ... ok
+test corrections::concepts::tests::components_ambiguity_and_matching ... ok
+test corrections::correct::tests::cue_spans_are_word_bounded_and_cover_every_cue ... ok
+test corrections::correct::tests::v2_date_ranges_are_one_date ... ok
+test corrections::correct::tests::v2_adds_weekdays_and_bare_numbers_and_v1_does_not ... ok
+test corrections::concepts::tests::x1_hard_breaks_end_phrases_and_soft_wraps_keep_them ... ok
+test corrections::concepts::tests::x2_shouted_words_without_name_evidence_make_no_concept ... ok
+test corrections::correct::tests::v2_identifier_number_positions_stay_identifier_numbers ... ok
+test corrections::correct::tests::v2_thousands_separators_are_one_number ... ok
+test corrections::perf::perf_incremental_learn_into_85k_chunks ... ignored, perf: run in release with --ignored --nocapture
+test corrections::params::tests::the_hashes_are_the_frozen_ones ... ok
+test corrections::concepts::tests::x3_name_words ... ok
+test corrections::correct::tests::value_types_in_order ... ok
+test corrections::target::tests::the_answer_type_follows_the_registered_table ... ok
+test corrections::tests::a_record_reorders_inside_the_returned_hits_and_marks_the_older_one ... ok
+test corrections::format::tests::roundtrip_and_damage ... ok
+test app::tests::importance_is_recorded_and_survives_relearning ... ok
+test corrections::tests::a_damaged_or_foreign_index_is_rebuilt_and_a_newer_one_is_left_alone ... ok
+test corrections::tests::the_records_of_the_fixture_are_pinned ... ok
+test corrections::tests_v3::a_keyed_identifiers_in_the_title_name_the_subject ... ok
+test corrections::tests::forgetting_drops_the_records_of_forgotten_passages_and_checks_nothing ... ok
+test corrections::tests::the_plain_route_is_skipped_only_when_no_older_source_exists ... ok
+test corrections::tests_v3::b_two_differing_aligned_pairs_are_two_statements ... ok
+test corrections::tests::the_precomputed_pair_check_equals_detector_v2s_for_every_sentence_pair ... ok
+test corrections::tests_v3::b_identifiers_of_another_shape_are_not_the_same_slot ... ok
+test corrections::tests_v3::g_staging_is_not_production ... ok
+test corrections::tests_v3::f_another_events_tickets_are_not_anchored ... ok
+test corrections::tests_v3::a_retired_port_is_recorded ... ok
+test corrections::tests_v3::d_the_booking_rule_is_no_update_of_the_crossing_time ... ok
+test corrections::tests_v3::h_other_days_are_another_statement ... ok
+test corrections::tests::the_dream_is_deterministic_idempotent_and_never_deletes ... ok
+test corrections::tests_v3::q3_adult_against_junior_and_an_undefined_answer_type_against_two_statements ... ok
+test corrections::tests_v3::i_vetoes_and_cues ... ok
+test corrections::tests_v3::i_the_vetoes_stop_a_pair_and_the_past_needs_a_later_year_in_the_older_source ... ok
+test corrections::tests::the_online_check_finds_corr5s_records_with_and_without_the_reranker ... ok
+test corrections::tests_v3::k_a_correcting_sentence_supersedes_one_statement_per_older_source ... ok
+test corrections::tests::a_large_backlog_is_left_to_the_dream_and_checking_it_later_gives_the_same_records ... ok
+test corrections::tests_v3::the_params_hashes_are_pinned ... ok
+test corrections::tests_v3::sundays_instead_of_saturdays_is_recorded ... ok
+test corrections::tests_v3::the_application_acts_only_on_queries_that_ask_about_the_corrected_statement ... ok
+test corrections::tests_v3::the_v3_params_string_names_every_a6_parameter ... ok
+test corrections::tests_v3::stored_vector_candidates_find_a_correction_that_shares_no_concept ... ok
+test corrections::tests_v3::a_store_learned_with_corrections_off_falls_back_to_second_groups ... ok
+test corrections::tests_v4::d_plus_a_subject_name_no_longer_takes_the_attribute ... ok
+test corrections::tests_v3::up_to_now_is_no_evidence ... ok
+test corrections::tests_v4::d_plus_keeps_the_partition_between_v1_values ... ok
+test corrections::tests_v3::the_readme_ferry_gets_its_true_records_and_not_the_false_one ... ok
+test corrections::tests_v4::q_day_a_restricted_statement_is_not_updated_by_an_unrestricted_one ... ok
+test corrections::tests_v3::the_check_never_embeds_a_query ... ok
+test corrections::tests_v4::q_cond_edition_audience_and_leg ... ok
+test corrections::tests_v4::q_names_two_distinct_names_of_one_kind ... ok
+test corrections::tests_v3::the_ferry_fare_with_a_shared_child_fare_is_recorded ... ok
+test corrections::tests_v3::v3_files_hold_slots_the_write_sequence_and_statement_vectors ... ok
+test answer::tests::explicit_ollama_unreachable_is_an_error ... ok
+test corrections::text::tests::cut_at_word_end ... ok
+test corrections::text::tests::shouted_lines ... ok
+test corrections::tests_v4::the_v4_params_hash_is_pinned_and_names_every_a8_parameter ... ok
+test corrections::tests_v3::two_writes_in_the_same_second_are_ordered_and_one_write_has_no_order ... ok
+test corrections::text::tests::soft_and_hard_breaks ... ok
+test corrections::text::tests::tokens_and_classes ... ok
+test corrections::tests_v4::q_env_staging_is_not_production_anywhere_in_the_sentence ... ok
+test curriculum::tests::test_curriculum_region_allocation ... ok
+test corrections::tests_v4::q_runs_before_the_cosine_so_a_qualified_pair_costs_no_embedding ... ok
+test curriculum::tests::test_curriculum_auto_region_allocation ... ok
+test corrections::tests_v4::the_readme_ferry_gets_its_four_true_records_with_v4 ... ok
+test corrections::tests_v3::the_v3_dream_is_deterministic_idempotent_and_never_touches_the_store ... ok
+test distributed_knowledge::attention_decoder::tests::test_activation_threshold_filters_cells ... ok
+test corrections::tests_v4::v4_files_record_detector_4_and_start_over_on_a_v3_index ... ok
+test corrections::tests_v4::the_v4_dream_is_deterministic_and_idempotent ... ok
+test distributed_knowledge::attention_decoder::tests::test_attend_with_delta_no_panic_empty_grid ... ok
+test distributed_knowledge::attention_decoder::tests::test_contrast_retrieval_returns_relevant_cells ... ok
+test distributed_knowledge::attention_decoder::tests::test_recency_weighted_retrieval ... ok
+test distributed_knowledge::attention_decoder::tests::test_contrast_retrieval_is_query_conditioned ... ok
+test distributed_knowledge::attention_decoder::tests::test_contrast_does_not_mutate_grid ... ok
+test distributed_knowledge::decoder::tests::test_cell_embedding_vec_bounds ... ok
+test distributed_knowledge::decoder::tests::test_cell_embedding_vec_graceful_degradation ... ok
+test distributed_knowledge::attention_decoder::tests::test_attend_with_delta_finds_activated_cells ... ok
+test corrections::tests::learning_step_by_step_equals_checking_everything_at_once ... ok
+test answer::tests::auto_with_nothing_listening_is_extractive ... ok
+test distributed_knowledge::attention_decoder::tests::test_attend_with_delta_does_not_mutate_grid ... ok
+test answer::tests::credentials_are_not_echoed_in_errors ... ok
+test answer::tests::openai_compatible_key_comes_from_the_named_env_var ... ok
+test distributed_knowledge::decoder::tests::test_read_cell_knowledge_out_of_bounds ... ok
+test app::tests::cited_chunks_are_logged_and_folded_on_the_next_write ... ok
+test distributed_knowledge::attention_decoder::tests::test_attend_empty_grid ... ok
+test distributed_knowledge::embedder::tests::test_dimension_is_384 ... ok
+test distributed_knowledge::embedder::tests::test_embed_batch ... ignored, needs network: downloads the fastembed all-MiniLM-L6-v2 model
+test distributed_knowledge::embedder::tests::test_embed_text_is_deterministic ... ignored, needs network: downloads the fastembed all-MiniLM-L6-v2 model
+test distributed_knowledge::embedder::tests::test_embed_text_returns_correct_dimension ... ignored, needs network: downloads the fastembed all-MiniLM-L6-v2 model
+test distributed_knowledge::embedder::tests::test_semantic_similarity_cat_dog_vs_cat_car ... ignored, needs network: downloads the fastembed all-MiniLM-L6-v2 model
+test distributed_knowledge::encoder::tests::test_collision_rate_decreases_with_secondary_positions ... ok
+test distributed_knowledge::attention_decoder::tests::test_attention_weights_sum_to_approx_one ... ok
+test answer::tests::only_embedding_and_cloud_models_means_no_engine ... ok
+test distributed_knowledge::encoder::tests::test_encode_text_hash_always_works ... ok
+test distributed_knowledge::encoder::tests::test_encode_text_produces_nonzero ... ok
+test distributed_knowledge::encoder::tests::test_encode_text_with_projection_produces_valid_vector ... ok
+test distributed_knowledge::encoder::tests::test_encode_decode_same_embedding_space_with_projection ... ok
+test distributed_knowledge::encoder::tests::test_encoding_is_normalized ... ok
+test distributed_knowledge::encoder::tests::test_feature_to_position_in_bounds ... ok
+test distributed_knowledge::encoder::tests::test_feature_to_position_uses_12_dims ... ok
+test distributed_knowledge::encoder::tests::test_idf_weight_stopwords ... ok
+test distributed_knowledge::encoder::tests::test_linear_projection_apply_gradient ... ok
+test distributed_knowledge::encoder::tests::test_linear_projection_forward_output_normalized ... ok
+test app::tests::a_write_can_wait_for_another_writer_instead_of_failing ... ok
+test distributed_knowledge::encoder::tests::test_linear_projection_identity_is_passthrough ... ok
+test distributed_knowledge::encoder::tests::test_linear_projection_random_is_not_identity ... ok
+test distributed_knowledge::encoder::tests::test_linear_projection_save_load_roundtrip ... ok
+test distributed_knowledge::encoder::tests::test_load_projection_returns_none_for_identity ... ok
+test distributed_knowledge::attention_decoder::tests::test_attend_returns_top_k ... ok
+test distributed_knowledge::encoder::tests::test_reduce_embedding ... ok
+test distributed_knowledge::encoder::tests::test_reduce_embedding_small ... ok
+test distributed_knowledge::encoder::tests::test_secondary_positions_are_different_from_primary ... ok
+test distributed_knowledge::encoder::tests::test_similar_texts_similar_embeddings ... ok
+test distributed_knowledge::encoder::tests::test_retrieval_with_projection_maintains_quality ... ok
+test distributed_knowledge::encoder::tests::test_tfidf_weighting_effect ... ok
+test distributed_knowledge::property_tests::additional_tests::test_encode_empty_string ... ok
+test distributed_knowledge::decoder::tests::test_query_empty_grid_returns_empty ... ok
+test distributed_knowledge::property_tests::additional_tests::test_feature_to_position_empty ... ok
+test distributed_knowledge::property_tests::additional_tests::test_grid_new_valid ... ok
+test distributed_knowledge::decoder::tests::test_deduplication ... ok
+test distributed_knowledge::decoder::tests::test_query_ranks_similar_higher ... ok
+test distributed_knowledge::attention_decoder::tests::test_spatial_gating_prefers_near_cells ... ok
+test distributed_knowledge::property_tests::additional_tests::test_smoothing_at_boundaries ... ok
+test app::tests::folding_the_access_log_waits_for_an_answer_that_is_appending ... ok
+test distributed_knowledge::decoder::tests::test_read_cell_empty_grid ... ok
+test distributed_knowledge::encoder::tests::test_spatial_locality ... ok
+test distributed_knowledge::decoder::tests::test_decode_region_roundtrip ... ok
+test distributed_knowledge::decoder::tests::test_scan_active_knowledge ... ok
+test distributed_knowledge::tests::test_brain_header_roundtrip ... ok
+test distributed_knowledge::tests::test_brain_header_size ... ok
+test distributed_knowledge::property_tests::feature_to_position_always_in_bounds ... ok
+test distributed_knowledge::decoder::tests::test_query_finds_written_knowledge ... ok
+test distributed_knowledge::tests::test_default_brain_path ... ok
+test distributed_knowledge::decoder::tests::test_query_with_text_store ... ok
+test answer::tests::thinking_model_is_asked_not_to_think ... ok
+test distributed_knowledge::tests::test_encode_does_not_write_stats_by_default ... ok
+test answer::tests::auto_picks_preferred_local_chat_model_and_answers_with_it ... ok
+test distributed_knowledge::tests::test_load_if_exists_missing_file_is_ok_false ... ok
+test distributed_knowledge::decoder::tests::test_scan_active_knowledge_no_panic_on_empty_grid ... ok
+test distributed_knowledge::encoder::tests::test_encode_then_retrieve_roundtrip ... ok
+test distributed_knowledge::encoder::tests::test_write_knowledge_to_grid ... ok
+test distributed_knowledge::tests::test_nca_knowledge_encode_and_query ... ok
+test distributed_knowledge::tests::test_channel_mismatch_is_an_error_not_an_empty_brain ... ok
+test distributed_knowledge::property_tests::additional_tests::test_nca_knowledge_new_is_valid ... ok
+test distributed_knowledge::tests::test_retrieval_stats_relevance_buckets_populated ... ok
+test distributed_knowledge::tests::test_retrieval_stats_arc_shared_across_handles ... ok
+test distributed_knowledge::tests::test_retrieval_stats_zero_on_fresh_store ... ok
+test distributed_knowledge::tests::test_knowledge_decay ... ok
+test distributed_knowledge::tests::test_retrieval_stats_hit_vs_miss ... ok
+test answer::tests::a_cloud_model_under_a_local_name_is_announced ... ok
+test distributed_knowledge::text_store::tests::test_insert_and_get ... ok
+test distributed_knowledge::text_store::tests::test_lru_get_updates_access ... ok
+test distributed_knowledge::text_store::tests::test_overwrite ... ok
+test distributed_knowledge::text_store::tests::test_save_and_load ... ok
+test embed::fast::model_tests::bge_paraphrases_closer_than_unrelated ... ignored, needs network: downloads the fastembed models (~225 MB)
+test embed::fast::model_tests::matches_fastembed_builtin_bit_for_bit ... ignored, needs network: downloads the fastembed models (~450 MB)
+test embed::fast::model_tests::outputs_are_normalized_and_windows_are_real ... ignored, needs network: downloads the fastembed models (~225 MB)
+test embed::fast::model_tests::repeated_loads_share_one_model ... ignored, needs network: downloads the default model (~134 MB)
+test embed::fast::model_tests::throughput_each_fastembed_model ... ignored, needs network: downloads the fastembed models (~225 MB); use --release for real numbers
+test embed::fast::tests::batch_plan_covers_every_text_once_within_budget ... ok
+test embed::fast::tests::cache_lookup_never_downloads_and_finds_complete_snapshots ... ok
+test embed::fast::tests::specs_agree_with_fastembed_tables ... ok
+test embed::fast::tests::unknown_fastembed_id_is_rejected_without_loading ... ok
+test embed::hash::tests::deterministic_across_calls_and_instances ... ok
+test embed::hash::tests::empty_batch_is_empty ... ok
+test embed::hash::tests::fnv1a64_matches_reference_vectors ... ok
+test embed::hash::tests::hash_v1_is_frozen ... ok
+test distributed_knowledge::tests::test_retrieval_stats_recorded_on_query ... ok
+test embed::hash::tests::outputs_are_unit_length_with_right_dim ... ok
+test embed::hash::tests::related_texts_are_closer_than_unrelated ... ok
+test embed::hash::tests::tokenizer_lowercases_and_splits_on_non_alphanumerics ... ok
+test embed::ollama::tests::base_url_precedence_env_then_config_then_default ... ok
+test answer::tests::explicitly_configured_models ... ok
+test distributed_knowledge::tests::test_unreadable_brain_is_an_error_and_leaves_store_untouched ... ok
+test embed::ollama::tests::default_base_url_reads_config_in_data_dir ... ok
+test distributed_knowledge::tests::test_nca_knowledge_merge ... ok
+test embed::ollama::tests::matches_v06_api_embeddings_vectors ... ignored, needs network: a running Ollama with nomic-embed-text
+test distributed_knowledge::encoder::tests::test_encode_multiple_facts_no_collision ... ok
+test brain_templates::tests::test_template_roundtrip ... ok
+test embed::ollama::tests::a_remote_ollama_embedder_says_where_texts_go ... ok
+test embed::rerank::tests::offline_lookup_never_downloads_and_needs_every_file ... ok
+test embed::rerank::tests::reranks_relevant_passages_first_and_scores_pairs_independently ... ignored, needs network: downloads the reranker model
+test embed::rerank::tests::spec_is_pinned_and_known ... ok
+test embed::tests::available_embedders_are_consistent ... ok
+test embed::tests::fastembed_models_are_not_offline_in_an_empty_data_dir ... ok
+test embed::ollama::tests::batches_preserve_order_normalize_and_send_no_prefixes ... ok
+test embed::tests::hash_embedder_by_id ... ok
+test embed::tests::infer_legacy_embedder_by_dim ... ok
+test embed::ollama::tests::closed_port_is_unavailable_with_actionable_hint ... ok
+test feedback::tests::test_collector_flow ... ok
+test embed::tests::unknown_id_is_an_error_that_lists_known_ids ... ok
+test feedback::tests::test_pattern_stats_update ... ok
+test feedback::tests::test_feedback_event_creation ... ok
+test grid::tests::test_channel_counts ... ok
+test grid::tests::test_channel_partitioning ... ok
+test embed::tests::l2_normalized_rejects_degenerate_vectors ... ok
+test grid::tests::test_consolidate_knowledge_stays_in_bounds ... ok
+test grid::tests::test_consolidate_knowledge_strengthens_active_with_neighbors ... ok
+test grid::tests::test_consolidate_knowledge_decays_inactive ... ok
+test embed::ollama::tests::empty_input_makes_no_request ... ok
+test distributed_knowledge::property_tests::encoding_never_panics ... ok
+test grid::tests::test_consolidation_threshold_behavior ... ok
+test grid::tests::test_freerun_does_not_touch_knowledge_channels ... ok
+test grid::tests::test_freerun_smooths_hidden_channels ... ok
+test grid::tests::test_grid_new_dimensions ... ok
+test embed::ollama::tests::server_error_is_failed_not_unavailable ... ok
+test hdc::tests::test_create_sync_batch ... ok
+test hdc::tests::test_create_sync_batch_limit ... ok
+test hdc::tests::test_create_sync_batch_since ... ok
+test hdc::tests::test_dedup ... ok
+test hdc::tests::test_default_hdc_path_is_in_data_dir ... ok
+test hdc::tests::test_empty_query ... ok
+test hdc::tests::test_insert_and_query ... ok
+test embed::ollama::tests::missing_model_is_unavailable_with_pull_hint ... ok
+test distributed_knowledge::tests::test_end_to_end_retrieval_hit_rate ... ok
+test hdc::tests::test_latest_timestamp ... ok
+test hdc::tests::test_latest_timestamp_empty ... ok
+test grid::tests::test_freerun_stays_in_bounds ... ok
+test grid::tests::test_freerun_with_large_radius ... ok
+test hdc::tests::test_load_or_new_missing_is_empty ... ok
+test hdc::tests::test_merge ... ok
+test hdc::tests::test_load_or_new_unreadable_is_error_and_file_untouched ... ok
+test hdc::tests::test_merge_sync_batch ... ok
+test hdc::tests::test_merge_sync_batch_dim_mismatch ... ok
+test hdc::tests::test_merge_sync_batch_empty_store ... ok
+test inference::embeddings::tests::test_different_texts_have_lower_similarity ... ok
+test inference::embeddings::tests::test_embedding_dimension ... ignored, needs network: downloads all-MiniLM-L6-v2 from HuggingFace; run with --include-ignored when online
+test inference::embeddings::tests::test_fastembed_semantic_mode ... ignored, needs network: downloads all-MiniLM-L6-v2 (fastembed); run with --include-ignored when online
+test inference::embeddings::tests::test_semantic_beats_hash_for_synonyms ... ignored, needs network: downloads all-MiniLM-L6-v2 from HuggingFace; run with --include-ignored when online
+test inference::embeddings::tests::test_hash_embed_deterministic ... ok
+test inference::embeddings::tests::test_similar_texts_have_high_similarity ... ok
+test inference::local_synthesis::tests::test_can_answer_locally ... ok
+test inference::local_synthesis::tests::test_classify_definition ... ok
+test inference::local_llm::tests::test_default_path ... ok
+test inference::local_llm::tests::test_model_presets_exist ... ok
+test inference::local_synthesis::tests::test_classify_how_many ... ok
+test inference::local_synthesis::tests::test_classify_what ... ok
+test inference::local_synthesis::tests::test_classify_when ... ok
+test inference::local_synthesis::tests::test_classify_where ... ok
+test inference::local_synthesis::tests::test_classify_who ... ok
+test inference::local_synthesis::tests::test_classify_why ... ok
+test inference::local_synthesis::tests::test_classify_yes_no ... ok
+test inference::local_synthesis::tests::test_extract_key_terms ... ok
+test inference::local_synthesis::tests::test_local_synthesizer_implements_trait ... ok
+test inference::local_synthesis::tests::test_extract_knowledge_from_chat ... ok
+test hdc::tests::test_save_load ... ok
+test inference::local_synthesis::tests::test_score_sentence_keyword_overlap ... ok
+test inference::local_synthesis::tests::test_score_sentence_no_overlap ... ok
+test inference::local_synthesis::tests::test_split_sentences ... ok
+test inference::local_synthesis::tests::test_synthesize_definition ... ok
+test inference::local_synthesis::tests::test_synthesize_when_question ... ok
+test inference::local_synthesis::tests::test_synthesize_how_many ... ok
+test inference::local_synthesis::tests::test_synthesize_yes_no ... ok
+test inference::local_synthesis::tests::test_synthesize_who_question ... ok
+test inference::offline::tests::test_extract_knowledge_from_chat ... ok
+test inference::offline::tests::test_extract_multiple_sections ... ok
+test inference::local_synthesis::tests::test_synthesize_no_relevant_passage ... ok
+test inference::local_synthesis::tests::test_synthesize_where ... ok
+test inference::offline::tests::test_offline_engine_always_available ... ok
+test inference::offline::tests::test_extract_nca_intuition_section ... ok
+test inference::offline::tests::test_offline_response_format ... ok
+test inference::ollama::tests::cloud_model_names ... ok
+test hdc::tests::test_large_store ... ok
+test embed::ollama::tests::wrong_dimension_is_an_error ... ok
+test inference::ollama::tests::normalizes_ollama_host_like_the_cli ... ok
+test distributed_knowledge::tests::test_migrate_v1_to_v2 ... ok
+test distributed_knowledge::tests::test_nca_knowledge_diff_and_apply ... ok
+test grid::tests::test_repeated_consolidation_converges ... ok
+test grid::tests::test_consolidation_preserves_recently_accessed_knowledge ... ok
+test inference::ollama::tests::empty_response_is_an_error_not_blank ... ok
+test inference::offline::tests::test_is_ollama_available_timeout ... ok
+test inference::openai_compat::tests::base_url_with_or_without_v1 ... ok
+test inference::ollama::tests::chat_sends_options_and_returns_content ... ok
+test distributed_knowledge::tests::test_load_legacy_v1_brain ... ok
+test inference::ollama::tests::streaming_emits_tokens_in_order ... ok
+test inference::ollama::tests::streaming_error_line_is_surfaced ... ok
+test inference::ollama::tests::streaming_empty_is_an_error ... ok
+test inference::openai_compat::tests::chat_success_sends_model_params_and_bearer_key ... ok
+test inference::ollama::tests::truncated_stream_is_an_error ... ok
+test inference::openai_compat::tests::error_event_mid_stream_is_surfaced ... ok
+test inference::openai_compat::tests::long_error_bodies_are_cut_to_a_snippet ... ok
+test inference::ollama::tests::non_2xx_is_an_error_with_status_and_body ... ok
+test inference::ollama::tests::lists_models_and_capabilities ... ok
+test inference::openai_compat::tests::no_key_means_no_authorization_header ... ok
+test inference::ollama::tests::think_flag_is_omitted_by_default ... ok
+test inference::openai_compat::tests::empty_stream_is_an_error ... ok
+test inference::openai_compat::tests::empty_completion_is_an_error ... ok
+test inference::ollama::tests::unreachable_server_is_an_error_naming_the_url ... ok
+test inference::openai_compat::tests::snippet_prefers_json_error_message ... ok
+test inference::relevance_feedback::tests::test_binary_readout_score ... ok
+test inference::relevance_feedback::tests::test_retrieval_feedback_accumulates_events ... ok
+test inference::relevance_feedback::tests::test_retrieval_feedback_finetune_runs ... ok
+test inference::relevance_feedback::tests::test_binary_readout_save_load ... ok
+test ingest::decode::tests::latin1_text_decodes_as_windows_1252 ... ok
+test ingest::decode::tests::many_control_bytes_are_binary ... ok
+test ingest::decode::tests::high_bit_8bit_text_is_rejected ... ok
+test ingest::decode::tests::html_meta_charset_decodes_legacy_encodings ... ok
+test ingest::decode::tests::mostly_invalid_utf8_is_an_encoding_error ... ok
+test ingest::decode::tests::nul_bytes_are_binary ... ok
+test ingest::decode::tests::mostly_utf8_with_one_bad_byte_is_decoded_lossily ... ok
+test ingest::decode::tests::utf16le_with_bom ... ok
+test ingest::decode::tests::utf8_with_bom_and_crlf ... ok
+test ingest::decode::tests::non_western_8bit_text_is_rejected_not_turned_into_mojibake ... ok
+test ingest::html::tests::a_header_inside_a_section_is_the_sections_heading_not_the_page_banner ... ok
+test ingest::decode::tests::an_accidental_valid_utf8_pair_doesnt_stop_windows_1252_decoding ... ok
+test ingest::html::tests::ads_are_dropped ... ok
+test ingest::html::tests::a_form_wrapping_the_whole_page_is_content_but_a_search_box_is_not ... ok
+test ingest::html::tests::accordions_keep_their_questions_and_collapsed_answers ... ok
+test ingest::html::tests::content_inside_sidebar_class_is_recovered ... ok
+test ingest::html::tests::fragments_reduce_to_text ... ok
+test ingest::html::tests::content_classes_that_contain_boilerplate_words_are_kept ... ok
+test ingest::html::tests::h1_unrelated_to_title_stays_in_paths ... ok
+test ingest::html::tests::header_inside_article_is_kept ... ok
+test ingest::html::tests::generated_section_ids_inside_main_do_not_remove_sections ... ok
+test ingest::html::tests::pre_keeps_lines_and_hidden_is_dropped ... ok
+test ingest::html::tests::title_falls_back_to_h1_and_h1_is_not_in_paths ... ok
+test ingest::html::tests::lists_tables_and_definition_lists ... ok
+test ingest::html::tests::removes_navigation_noise_and_keeps_content ... ok
+test ingest::html::tests::unavailable_is_not_nav ... ok
+test ingest::markdown::tests::leading_rule_is_not_front_matter ... ok
+test ingest::markdown::tests::front_matter_title_wins_and_is_stripped ... ok
+test ingest::markdown::tests::a_rule_then_prose_with_colons_then_a_rule_is_not_front_matter ... ok
+test ingest::markdown::tests::blockquote_and_html_block ... ok
+test ingest::markdown::tests::no_h1_means_no_title ... ok
+test ingest::markdown::tests::loose_list_items_and_task_lists ... ok
+test ingest::markdown::tests::lists_tables_code_links_images ... ok
+test ingest::markdown::tests::second_h1_stays_in_paths ... ok
+test ingest::markdown::tests::setext_headings_and_inline_code_in_headings ... ok
+test ingest::markdown::tests::title_h1_is_not_repeated_in_paths ... ok
+test ingest::pdf::tests::dehyphenates_unless_compound_is_known ... ok
+test ingest::pdf::tests::garbage_is_a_parse_error_not_a_panic ... ok
+test brain_templates::tests::test_template_save_load ... ok
+test ingest::pdf::tests::outline_gives_levels_that_font_sizes_cannot ... ok
+test ingest::pdf::tests::page_number_shapes ... ok
+test ingest::pdf::tests::paragraph_continues_across_pages_mid_sentence ... ok
+test ingest::pdf::tests::short_first_line_is_title_only_if_it_stands_alone ... ok
+test ingest::pdf::tests::repeated_headers_footers_and_page_numbers_are_removed ... ok
+test ingest::tests::content_hash_is_sha256_hex ... ok
+test ingest::pdf::tests::structure_finds_headings_paragraphs_and_lists ... ok
+test ingest::pdf::tests::a_form_xobject_is_read_but_one_that_draws_itself_is_refused ... ok
+test ingest::tests::discover_honours_explicit_arguments ... ok
+test ingest::tests::discover_skips_binary_text_files_but_not_utf16 ... ok
+test ingest::tests::discover_skips_unreadable_files ... ok
+test ingest::tests::discover_non_recursive_takes_direct_files_only ... ok
+test ingest::tests::format_for_path_is_case_insensitive ... ok
+test ingest::tests::discover_recursive_walks_subdirectories_sorted ... ok
+test ingest::tests::error_variants_carry_path_and_reason ... ok
+test ingest::tests::garbage_pdf_is_parse_error ... ok
+test ingest::tests::gutenberg_without_markers_is_plain_text ... ok
+test ingest::tests::gutenberg_fixture ... ok
+test ingest::tests::latin1_text_file_loads ... ok
+test ingest::tests::html_fixture ... ok
+test ingest::tests::markdown_fixture ... ok
+test ingest::tests::one_line_file_keeps_its_line_as_content ... ok
+test inference::openai_compat::tests::non_2xx_error_has_status_and_snippet ... ok
+test distributed_knowledge::property_tests::contrast_retrieval_never_panics ... ok
+test ingest::tests::pdf_without_text_is_no_text_with_ocr_hint ... ok
+test ingest::tests::pdf_extractor_panic_becomes_parse_error ... ok
+test ingest::tests::text_memo_fixture ... ok
+test ingest::tests::title_falls_back_to_file_stem ... ok
+test ingest::text::tests::a_note_quoting_the_start_marker_keeps_its_text_and_title ... ok
+test ingest::text::tests::book_without_gutenberg_markers_keeps_chapters_only ... ok
+test ingest::text::tests::chapter_rank_accepts_common_forms ... ok
+test ingest::text::tests::chapter_rank_rejects_prose_and_bad_numerals ... ok
+test ingest::text::tests::editorial_notes_and_bare_numerals_are_not_titles_or_chapters ... ok
+test ingest::text::tests::gutenberg_contents_entries_separated_by_blank_lines_stay_text ... ok
+test ingest::text::tests::gutenberg_header_title_and_marker_fallback ... ok
+test ingest::text::tests::hard_wrapped_first_line_is_not_a_title ... ok
+test ingest::text::tests::hard_wrapped_paragraphs_are_joined_but_lists_and_fields_are_not ... ok
+test ingest::text::tests::letter_dateline_and_salutation_are_not_titles ... ok
+test ingest::text::tests::line_per_paragraph_files_split_into_paragraphs ... ok
+test ingest::text::tests::long_or_sentence_first_line_is_not_a_title ... ok
+test ingest::tests::no_panic::pdf_parser_never_panics ... ok
+test ingest::text::tests::numbered_list_paragraphs_are_not_headings ... ok
+test ingest::text::tests::plain_headings_allcaps_numbered_underlined ... ok
+test ingest::text::tests::strip_italics_keeps_snake_case ... ok
+test ingest::text::tests::unwrapped_text_keeps_line_breaks ... ok
+test ingest::util::tests::builder_nests_and_pops_headings ... ok
+test ingest::util::tests::builder_skips_empty_sections_and_joins_paragraphs ... ok
+test ingest::util::tests::clean_chars_fixes_pdf_and_web_artifacts ... ok
+test ingest::util::tests::norm_key_ignores_case_and_punctuation ... ok
+test ingest::util::tests::truncate_cuts_at_word_boundary ... ok
+test knowledge::calibration::tests::loads_json_and_toml_with_defaults_for_missing_fields ... ok
+test knowledge::calibration::tests::longest_prefix_wins ... ok
+test knowledge::calibration::tests::relevance_combines_signals ... ok
+test knowledge::chunk::tests::budget_includes_header_and_packs_near_target ... ok
+test knowledge::chunk::tests::chunks_end_on_sentence_boundaries_and_keep_paragraphs_whole ... ok
+test knowledge::chunk::tests::chunks_never_span_sections_and_carry_headings ... ok
+test ingest::pdf::tests::a_decompression_bomb_is_refused ... ok
+test knowledge::chunk::tests::consecutive_chunks_overlap_by_exactly_one_sentence ... ok
+test knowledge::chunk::tests::empty_document_and_blank_sections_produce_no_chunks ... ok
+test knowledge::chunk::tests::cjk_text_without_spaces_is_split_into_sentences_and_pieces ... ok
+test knowledge::chunk::tests::header_is_shrunk_when_heading_path_is_huge ... ok
+test knowledge::chunk::tests::id_heavy_tables_stay_inside_the_window_and_split_between_rows ... ok
+test knowledge::chunk::tests::giant_sentence_is_split_on_whitespace_within_cap ... ok
+test ingest::tests::pdf_fixture ... ok
+test inference::openai_compat::tests::stream_request_answered_with_plain_json_still_works ... ok
+test inference::openai_compat::tests::sse_comments_event_fields_and_crlf_are_tolerated ... ok
+test inference::openai_compat::tests::sse_streaming_emits_deltas_until_done ... ok
+test ingest::tests::same_bytes_same_hash_and_symlink_source_is_canonical ... ok
+test knowledge::chunk::tests::sentence_splitting_handles_abbreviations_decimals_versions ... ok
+test knowledge::chunk::tests::sentence_splitting_quotes_initials_and_lists ... ok
+test knowledge::chunk::tests::token_estimate_counts_word_pieces_of_ids_and_numbers ... ok
+test knowledge::chunk::tests::tiny_window_still_makes_progress ... ok
+test knowledge::chunk::tests::token_estimate_is_ceil_words_times_1_35 ... ok
+test knowledge::lexical::tests::stopwords_are_sorted_for_binary_search ... ok
+test knowledge::lexical::tests::tokenizer_parts_and_joined_identifiers ... ok
+test knowledge::chunk::tests::no_overlap_across_sections ... ok
+test knowledge::lexical::tests::exact_identifiers_are_findable_as_parts_and_joined ... ok
+test knowledge::lexical::tests::bm25_matches_hand_computation ... ok
+test knowledge::lexical::tests::title_and_headings_are_indexed ... ok
+test knowledge::lexical::tests::unspaced_scripts_are_indexed_by_character_and_pair ... ok
+test knowledge::perf::perf_85k_chunks ... ignored, perf: run in release with --ignored --nocapture
+test knowledge::migrate::tests::prefix_parsing ... ok
+test knowledge::migrate::tests::unreadable_legacy_store_is_an_error ... ok
+test knowledge::migrate::tests::embedder_inferred_from_dimension ... ok
+test knowledge::retrieve::tests::embedder_must_match_the_store ... ok
+test knowledge::retrieve::tests::copies_never_crowd_distinct_passages_out_of_the_reranked_head ... ok
+test knowledge::retrieve::tests::helpers ... ok
+test knowledge::retrieve::tests::empty_store_and_zero_k ... ok
+test knowledge::retrieve::tests::hybrid_retrieval_finds_identifiers_and_reports_confidence ... ok
+test knowledge::retrieve::tests::lexical_only_mode_needs_no_embedder ... ok
+test knowledge::retrieve::tests::min_max_degenerate_cases ... ok
+test knowledge::retrieve::tests::abstains_on_unrelated_queries ... ok
+test knowledge::retrieve::tests::linear_fusion_combines_normalised_scores ... ok
+test knowledge::retrieve::tests::a_short_cjk_query_finds_the_sentence_that_contains_it ... ok
+test knowledge::retrieve::tests::reranker_failure_is_an_error ... ok
+test knowledge::retrieve::tests::near_duplicates_are_suppressed ... ok
+test knowledge::retrieve::tests::neighbour_context_joins_without_repeating_overlap ... ok
+test knowledge::retrieve::tests::rrf_fusion_is_reciprocal_rank ... ok
+test knowledge::retrieve::tests::retrieval_never_touches_access_metadata ... ok
+test knowledge::store::tests::a_dangling_store_symlink_is_an_error_and_is_never_replaced ... ok
+test knowledge::retrieve::tests::templated_facts_with_near_identical_embeddings_are_not_duplicates ... ok
+test knowledge::store::tests::a_lock_on_a_removed_lock_file_is_not_a_lock ... ok
+test knowledge::retrieve::tests::reranker_reorders_the_head_and_judges_relevance ... ok
+test knowledge::store::tests::neighbors_stay_within_source_and_section ... ok
+test knowledge::store::tests::novelty_is_one_minus_max_cosine_to_other_sources ... ok
+test knowledge::lexical::tests::many_rows_index_consistently_across_shards ... ok
+test inference::openai_compat::tests::unreachable_server_is_an_error ... ok
+test knowledge::store::tests::reembedded_keeps_everything_but_vectors ... ok
+test knowledge::store::tests::remove_source_and_record_access ... ok
+test knowledge::chunk::tests::long_gutenberg_style_text ... ok
+test knowledge::store::tests::open_errors_are_errors ... ok
+test ingest::pdf::tests::forms_that_multiply_into_millions_of_draws_are_refused ... ok
+test knowledge::store::tests::save_and_open_roundtrip ... ok
+test knowledge::store::tests::open_or_migrate_prefers_existing_store_and_never_hides_errors ... ok
+test knowledge::store::tests::source_importance_is_per_source_and_survives_save ... ok
+test knowledge::store::tests::upsert_validates_dimensions_and_counts ... ok
+test knowledge::store::tests::upsert_added_replaced_unchanged ... ok
+test knowledge::store::tests::corrupt_files_are_detected ... ok
+test knowledge::testing::tests::bow_embedder_is_deterministic_and_normalised ... ok
+test knowledge::migrate::tests::migration_groups_strips_and_infers_embedder ... ok
+test knowledge::vecmath::tests::dot_matches_naive_for_odd_lengths ... ok
+test knowledge::vecmath::tests::normalize ... ok
+test knowledge::store::tests::a_failed_directory_fsync_after_the_rename_is_not_a_failed_save ... ok
+test knowledge::store::tests::save_through_a_symlink_replaces_its_target_and_keeps_the_link ... ok
+test knowledge::store::tests::failed_save_leaves_old_file_intact ... ok
+test knowledge::store::tests::stale_temp_files_are_removed_only_under_the_stores_lock ... ok
+test knowledge::store::tests::save_keeps_the_stores_permissions_and_creates_new_stores_private ... ok
+test knowledge_loop::tests::test_delta_retrieval_finds_unique_results ... ok
+test knowledge_loop::tests::test_knowledge_loop_encodes_and_retrieves ... ok
+test knowledge_loop::tests::test_knowledge_retrieval ... ok
+test knowledge_loop::tests::test_retrieval_feedback_accumulates ... ok
+test knowledge_loop::tests::test_retrieval_feedback_training_threshold ... ok
+test knowledge_loop::tests::test_recency_channel_update ... ok
+test knowledge_loop::tests::test_save_refused_after_failed_load ... ok
+test knowledge_loop::tests::test_recency_weighted_retrieval ... ok
+test knowledge_loop::tests::test_knowledge_encoding ... ok
+test knowledge::store::tests::write_lock_excludes_second_writer ... ok
+test distributed_knowledge::property_tests::encoding_is_deterministic ... ok
+test knowledge_loop::tests::test_basic_chat ... ok
+test knowledge_loop::tests::test_spaced_repetition_strengthens_memory ... ok
+test mcp::protocol::tests::classifies_requests_notifications_and_responses ... ok
+test mcp::protocol::tests::negotiates_known_versions_and_offers_the_newest_otherwise ... ok
+test mcp::protocol::tests::rejects_invalid_messages_with_the_id_when_usable ... ok
+test mcp::protocol::tests::responses_and_errors_are_jsonrpc_2 ... ok
+test mcp::roots::tests::a_hidden_root_is_allowed_but_hidden_entries_below_it_are_not ... ok
+test mcp::roots::tests::allows_files_and_directories_inside_a_root ... ok
+test mcp::roots::tests::paths_outside_the_roots_all_get_the_same_answer ... ok
+test mcp::roots::tests::refuses_paths_outside_relative_traversal_and_hidden ... ok
+test mcp::roots::tests::resolves_roots_and_reports_unusable_ones ... ok
+test mcp::roots::tests::symlinks_are_judged_by_their_target ... ok
+test mcp::tools::tests::arguments_are_validated_with_messages_naming_the_argument ... ok
+test mcp::tools::tests::definitions_cover_every_tool_with_an_object_schema ... ok
+test mcp::tools::tests::errors_are_tool_results_flagged_is_error ... ok
+test network::contribution::tests::test_contribution_stats_new ... ok
+test network::contribution::tests::test_record_sent_received ... ok
+test network::contribution::tests::test_tier_from_patterns ... ok
+test network::diff::tests::test_apply_direct ... ok
+test network::diff::tests::test_apply_weighted ... ok
+test network::diff::tests::test_cross_grid_size_apply ... ok
+test network::diff::tests::test_cross_grid_size_weighted ... ok
+test network::diff::tests::test_diff_detects_changes ... ok
+test network::diff::tests::test_empty_diff_for_identical_grids ... ok
+test network::diff::tests::test_merkle_hash_deterministic ... ok
+test network::diff::tests::test_merkle_hash_differs ... ok
+test network::diff::tests::test_normalized_coords_in_diff ... ok
+test network::diff::tests::test_serialize_roundtrip ... ok
+test knowledge_loop::tests::test_clear_history ... ok
+test knowledge_loop_integration_tests::tests::test_knowledge_retrieval_returns_context ... ok
+test network::diff::tests::test_sign_and_verify_roundtrip ... ok
+test network::diff::tests::test_signature_survives_serialization ... ok
+test network::diff::tests::test_threshold_filtering ... ok
+test network::diff::tests::test_verify_missing_signature ... ok
+test ingest::tests::no_panic::text_parsers_never_panic ... ok
+test network::identity::tests::test_different_seeds_different_ids ... ok
+test network::identity::tests::test_generate_deterministic_from_seed ... ok
+test network::identity::tests::test_human_name_deterministic ... ok
+test network::identity::tests::test_human_name_format ... ok
+test network::identity::tests::test_identity_has_human_name ... ok
+test network::identity::tests::test_node_id_format ... ok
+test network::identity::tests::test_different_seeds_different_peer_ids ... ok
+test network::identity::tests::test_real_ed25519_public_key ... ok
+test network::identity::tests::test_peer_id_stable ... ok
+test network::identity::tests::test_save_and_load ... ok
+test network::identity::tests::test_sign_is_deterministic_and_unique ... ok
+test network::diff::tests::test_verify_tampered_signature ... ok
+test network::invite::tests::test_base58_roundtrip ... ok
+test network::identity::tests::test_to_libp2p_keypair_deterministic ... ok
+test network::diff::tests::test_verify_tampered_sequence ... ok
+test network::invite::tests::test_base58_with_leading_zeros ... ok
+test network::privacy::tests::test_aggregation_tracker ... ok
+test network::invite::tests::test_invite_code_generate_parse ... ok
+test network::privacy::tests::test_challenge_id_mismatch ... ok
+test network::privacy::tests::test_challenge_verify_pass ... ok
+test network::privacy::tests::test_challenge_verify_too_short ... ok
+test network::privacy::tests::test_differential_privacy_adds_noise ... ok
+test network::privacy::tests::test_dp_higher_epsilon_less_noise ... ok
+test network::privacy::tests::test_local_only_channel_filtering ... ok
+test network::identity::tests::test_sign_verifies ... ok
+test network::privacy::tests::test_blocklist ... ok
+test inference::openai_compat::tests::slow_server_times_out ... ok
+test network::privacy::tests::test_pii_filter_no_pii ... ok
+test network::privacy::tests::test_pii_filter_ssn ... ok
+test network::quarantine::tests::test_add_and_len ... ok
+test network::quarantine::tests::test_different_diffs_separate ... ok
+test network::quarantine::tests::test_no_promote_without_trusted_corroborations ... ok
+test network::quarantine::tests::test_promote_with_enough_corroborations ... ok
+test network::quarantine::tests::test_similar_diffs_corroborate ... ok
+test network::quarantine::tests::test_similarity ... ok
+test network::security::tests::test_exponential_backoff ... ok
+test network::security::tests::test_rate_limiter_connections ... ok
+test network::security::tests::test_rate_limiter_diffs ... ok
+test network::security::tests::test_check_and_ban ... ok
+test network::security::tests::test_ban_list ... ok
+test network::privacy::tests::test_pii_filter_email ... ok
+test network::privacy::tests::test_pii_filter_phone ... ok
+test knowledge_loop_integration_tests::tests::test_empty_predictor_falls_back_to_llm ... ok
+test network::tests::test_grid_state_request_insync_when_hashes_match ... ok
+test network::tests::test_grid_state_request_sends_diff_when_hash_differs ... ok
+test network::validation::tests::test_all_same_values_rejected ... ok
+test network::tests::test_grid_state_request_full_state_when_requested ... ok
+test network::validation::tests::test_low_trust_quarantined ... ok
+test network::validation::tests::test_negative_value_rejected ... ok
+test network::validation::tests::test_medium_trust_reduced_weight ... ok
+test network::validation::tests::test_new_peer_gets_default_trust ... ok
+test network::validation::tests::test_out_of_bounds_rejected ... ok
+test network::validation::tests::test_rate_limiter ... ok
+test network::tests::test_no_transport_does_not_panic ... ok
+test network::tests::test_merge_full_state_blends_shared_channels ... ok
+test network::validation::tests::test_record_flagged_decreases_trust ... ok
+test network::validation::tests::test_single_change_passes_entropy ... ok
+test network::validation::tests::test_trust_tiers ... ok
+test network::validation::tests::test_trust_clamped ... ok
+test paths::tests::expand_tilde_maps_sage_dir_into_data_dir ... ok
+test network::validation::tests::test_trust_increase_decrease ... ok
+test network::validation::tests::test_valid_diff_accepted ... ok
+test paths::tests::thread_override_wins_and_clears ... ok
+test query_router_intelligent::tests::test_conversational_detection ... ok
+test network::validation::tests::test_record_useful_increases_trust ... ok
+test query_router_intelligent::tests::test_detect_pattern_comparative ... ok
+test query_router_intelligent::tests::test_detect_pattern_complex ... ok
+test query_router_intelligent::tests::test_detect_pattern_factual ... ok
+test query_router_intelligent::tests::test_intelligent_route_fallback ... ok
+test query_router_intelligent::tests::test_pattern_stats_accuracy ... ok
+test query_router_intelligent::tests::test_router_learning_threshold ... ok
+test query_router_intelligent::tests::test_router_exploration ... ok
+test knowledge_loop_integration_tests::tests::test_complex_query_uses_llm ... ok
+test knowledge_loop_integration_tests::tests::test_clear_history_preserves_brain ... ok
+test query_router_intelligent::tests::test_save_load ... ok
+test specialist::tests::a_failed_hire_leaves_no_pack_directory ... ok
+test specialist::tests::a_pack_document_is_one_chunk_per_fact ... ok
+test specialist::tests::domain_packs_hold_only_their_own_facts ... ok
+test specialist::tests::a_hire_that_finds_the_pack_locked_leaves_the_other_hires_lock_alone ... ok
+test specialist::tests::topic_titles_read_as_headings ... ok
+test specialist::tests::names_aliases_and_suffixes_resolve ... ok
+test specialist::tests::every_curriculum_parses_and_matches_the_file_on_disk ... ok
+test specialist::tests::an_unreadable_pack_is_reported_and_never_replaced ... ok
+test distributed_knowledge::tests::test_save_and_load ... ok
+test specialist::tests::hire_ask_and_fire_through_the_app_layer ... ok
+test specialist::tests::a_changed_curriculum_or_embedder_rebuilds_the_pack ... ok
+test knowledge_loop_integration_tests::tests::test_simple_query_routes_correctly ... ok
+test curriculum::tests::test_curriculum_ingestion_basic ... ok
+test distributed_knowledge::tests::test_unreadable_text_store_is_an_error ... ok
+test knowledge_loop::tests::test_memory_recall_across_conversations ... ok
+test knowledge_loop_integration_tests::tests::test_multi_turn_conversation_builds_knowledge ... ok
+test distributed_knowledge::tests::test_text_store_roundtrip ... ok
+test grid::tests::test_consolidation_survives_persistence ... ok
+test distributed_knowledge::tests::test_save_load_with_header ... ok
+test brain_templates::tests::test_find_template ... ok
+test knowledge_loop::tests::test_brain_persistence ... ok
+test ingest::html::tests::deep_nesting_is_read_without_overflowing_a_small_stack ... ok
+test ingest::text::tests::many_chapters_with_title_lines_parse_in_linear_time ... ok
+test distributed_knowledge::property_tests::grid_channels_always_valid ... ok
+test distributed_knowledge::property_tests::smoothing_never_modifies_knowledge_channels ... ok
+test distributed_knowledge::property_tests::brain_serialization_roundtrip ... ok
+
+test result: ok. 708 passed; 0 failed; 16 ignored; 0 measured; 0 filtered out; finished in 12.47s
+
+     Running unittests src/bin/sage_api.rs (/tmp/sage-build-r4c/debug/deps/sage_api-d4217a90ba67f4e4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sage_bootstrap.rs (/tmp/sage-build-r4c/debug/deps/sage_bootstrap-602ed3004a47a7fe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sage.rs (/tmp/sage-build-r4c/debug/deps/sage_cli-05a7386c4387bfd4)
+
+running 1 test
+test tests::update_replaces_the_running_binary_not_a_file_under_sage_home ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sage_curriculum.rs (/tmp/sage-build-r4c/debug/deps/sage_curriculum-649197ffe20675ce)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sage_network_server.rs (/tmp/sage-build-r4c/debug/deps/sage_network_server-08751cf138e8e0c1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sage_node.rs (/tmp/sage-build-r4c/debug/deps/sage_node-48f24739ede4671b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sage_template.rs (/tmp/sage-build-r4c/debug/deps/sage_template-036b53af4c86a15a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sage_chat.rs (/tmp/sage-build-r4c/debug/deps/sage_chat-761a6fa3bc8302ba)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/integration/attention_knowledge.rs (/tmp/sage-build-r4c/debug/deps/attention_knowledge-c651bedbe43f8bcf)
+
+running 5 tests
+test test_knowledge_loop_uses_attention_for_semantic_queries ... ignored, needs network: requires Ollama (nomic-embed-text) or a fastembed model download
+test test_nca_knowledge_freerun_repair ... ok
+test test_attention_decoder_spatial_gating ... ok
+test test_attention_decoder_with_text_store ... ok
+test test_knowledge_loop_integration ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/integration/chat_knowledge.rs (/tmp/sage-build-r4c/debug/deps/chat_knowledge-f5162b32c402812b)
+
+running 8 tests
+test single_conversation_creates_queryable_knowledge ... ok
+test multiple_conversations_accumulate_knowledge ... ok
+test later_queries_find_earlier_conversations ... ok
+test simulated_multi_turn_conversation ... ok
+test knowledge_decay_reduces_activation_over_time ... ok
+test reinforced_knowledge_survives_decay_longer ... ok
+test decay_then_new_knowledge_works ... ok
+test heavy_decay_eventually_removes_knowledge ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/cli_chat.rs (/tmp/sage-build-r4c/debug/deps/cli_chat-c62a9b90072e06a5)
+
+running 9 tests
+test chat_turns_are_not_written_into_the_store ... ok
+test line_mode_answers_with_cited_sources_and_abstains_on_the_unknown ... ok
+test an_llm_error_is_shown_as_an_error_never_a_blank_or_extractive_reply ... ok
+test remember_learn_and_forget_from_chat ... ok
+test the_same_answers_as_ask ... ok
+test line_mode_shows_the_final_answer_when_it_differs_from_the_stream ... ok
+test llm_replies_stream_with_history_and_cited_sources ... ok
+test llm_flags_override_config_and_remote_llms_are_announced_once ... ok
+test an_empty_store_a_damaged_store_and_a_held_lock ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.27s
+
+     Running tests/cli_corrections.rs (/tmp/sage-build-r4c/debug/deps/cli_corrections-66be5bcf0feb9893)
+
+running 5 tests
+test the_grid_dream_is_research_only ... ok
+test dream_prints_one_json_object_offline_and_is_deterministic_and_idempotent ... ok
+test by_default_corrections_are_on_with_detector_v4 ... ok
+test a_learned_correction_is_marked_in_search_ask_and_status ... ok
+test with_corrections_off_learn_writes_no_index_and_search_is_the_plain_runs ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/cli_cube.rs (/tmp/sage-build-r4c/debug/deps/cli_cube-b50c3444e5d32398)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli_learn_ask.rs (/tmp/sage-build-r4c/debug/deps/cli_learn_ask-36d0e56821485689)
+
+running 11 tests
+test old_sage_home_layout_is_reported_with_the_move_command ... ok
+test a_damaged_store_is_never_replaced ... ok
+test a_v06_store_is_migrated_read_only_and_stays_searchable ... ok
+test status_and_empty_store_need_no_model_and_no_store ... ok
+test forget_removes_a_source ... ok
+test an_llm_failure_is_an_error_not_a_silent_fallback ... ok
+test remember_then_ask_finds_the_note ... ok
+test learn_reports_each_file_and_keeps_the_good_ones ... ok
+test relearn_replaces_changed_files_and_skips_unchanged_ones ... ok
+test learn_four_formats_then_search_and_ask ... ok
+test a_held_lock_blocks_writers_with_a_clear_message has been running for over 60 seconds
+test a_held_lock_blocks_writers_with_a_clear_message ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 90.28s
+
+     Running tests/cli_mcp.rs (/tmp/sage-build-r4c/debug/deps/cli_mcp-23ae7dbcd8d39080)
+
+running 9 tests
+test stdin_closed_with_requests_queued_still_answers_them ... ok
+test unknown_tools_and_bad_arguments_are_reported ... ok
+test forget_is_disabled_unless_allowed ... ok
+test lifecycle_tools_list_and_protocol_errors ... ok
+test search_recall_remember_sources_and_status ... ok
+test learn_only_reads_inside_learn_roots ... ok
+test a_learn_by_another_process_becomes_searchable_in_the_session ... ok
+test search_and_recall_carry_superseded_by_for_a_corrected_passage ... ok
+test a_waiting_write_does_not_stall_the_protocol_and_cancelled_calls_get_no_reply ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.32s
+
+     Running tests/cli_packaging.rs (/tmp/sage-build-r4c/debug/deps/cli_packaging-ba9f4317dbefaf6a)
+
+running 8 tests
+test the_node_stats_beacon_is_opt_in ... ok
+test status_points_a_v06_store_at_reindex ... ok
+test version_and_help_show_the_version ... ok
+test sage_model_says_how_to_get_it_in_a_default_build ... ok
+test files_without_text_are_skipped_and_learn_still_succeeds ... ok
+test zero_passages_is_a_usage_error ... ok
+test an_llm_failure_says_how_to_answer_without_it ... ok
+test the_default_node_has_no_hdc_sync ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.49s
+
+     Running tests/cli_specialist.rs (/tmp/sage-build-r4c/debug/deps/cli_specialist-7144dd732eff1a19)
+
+running 6 tests
+test list_describes_every_pack_honestly ... ok
+test hire_builds_the_pack_locally_and_is_idempotent ... ok
+test short_names_and_old_hub_names_work ... ok
+test ask_uses_the_llm_configured_in_llm_like_sage_ask ... ok
+test fire_removes_the_pack_and_leaves_v06_files_alone ... ok
+test ask_answers_in_domain_with_a_citation_and_abstains_off_domain ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/cli_store_safety.rs (/tmp/sage-build-r4c/debug/deps/cli_store_safety-17cd08643e4cd60f)
+
+running 1 test
+test learn_refuses_to_replace_an_unreadable_store ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/e2e_chat_pipeline.rs (/tmp/sage-build-r4c/debug/deps/e2e_chat_pipeline-437d8d4adac8551b)
+
+running 8 tests
+test test_feedback_training_improves_scoring ... ok
+test test_retrieval_feedback_accumulates ... ok
+test test_chat_encoding_consistency ... ok
+test test_attention_on_chat_content ... ok
+test test_chat_encodes_input ... ok
+test test_contrast_retrieval_query_conditioned ... ok
+test test_encode_retrieve_multiple_rounds ... ok
+test test_large_conversation_capacity ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running tests/e2e_export_import.rs (/tmp/sage-build-r4c/debug/deps/e2e_export_import-d68c332211f2544d)
+
+running 4 tests
+test test_import_invalid_magic_fails ... ok
+test test_import_merge_weight ... ok
+test test_export_file_format ... ok
+test test_export_import_roundtrip_preserves_facts ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests/e2e_local_llm.rs (/tmp/sage-build-r4c/debug/deps/e2e_local_llm-02292143704cedf9)
+
+running 7 tests
+test test_generation_backend_display ... ok
+test test_sage_model_list_shows_presets ... ok
+test test_get_preset_nonexistent ... ok
+test test_local_llm_model_exists_when_no_model ... ok
+test test_generation_backend_detects_local_model_file ... ok
+test test_generation_falls_back_when_no_local_model ... ok
+test test_generation_backend_detection ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/e2e_offline_mode.rs (/tmp/sage-build-r4c/debug/deps/e2e_offline_mode-79c5435fbf652e42)
+
+running 8 tests
+test test_embedding_status_with_dead_ollama_never_reports_ollama ... ignored, needs network: with Ollama down the encoder falls back to fastembed, which downloads its model
+test test_embedding_status_reflects_reality ... ok
+test test_graceful_degradation ... ok
+test test_initializes_without_ollama ... ok
+test test_hash_encoding_deterministic ... ok
+test test_encode_retrieve_without_ollama ... ok
+test test_offline_batch_encoding_stability ... ok
+test test_embedding_status_detection_timeout ... ok
+
+test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.08s
+
+     Running tests/e2e_retrieval_quality.rs (/tmp/sage-build-r4c/debug/deps/e2e_retrieval_quality-66f4fae715911e20)
+
+running 7 tests
+test test_encoding_produces_reasonable_activation ... ok
+test test_retrieval_is_query_conditioned ... ok
+test test_retrieval_stats_tracking ... ok
+test test_confidence_affects_activation_strength ... ok
+test test_retrieval_does_not_mutate_grid ... ok
+test test_hash_fallback_works ... ok
+test test_encode_10_facts_retrieve_all ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/e2e_startup.rs (/tmp/sage-build-r4c/debug/deps/e2e_startup-663ca0c784e45f7a)
+
+running 5 tests
+test test_fresh_start_no_brain_file ... ok
+test test_stale_brain_file_is_handled_gracefully ... ok
+test test_brain_header_validity ... ok
+test test_knowledge_loop_brain_persistence ... ok
+test test_brain_serialization_roundtrip_preserves_knowledge ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+
+     Running tests/integration/gossip_two_node.rs (/tmp/sage-build-r4c/debug/deps/gossip_two_node-1dc52d108c145191)
+
+running 4 tests
+test network_manager_full_state_request ... ok
+test knowledge_diff_gossip_roundtrip ... ok
+test two_node_diff_sync ... ok
+test network_manager_insync_when_hashes_match ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/integration/grid_stress.rs (/tmp/sage-build-r4c/debug/deps/grid_stress-1b27596c484173ac)
+
+running 9 tests
+test benchmark_encode_speed ... ok
+test grid_capacity_and_collision_detection ... ok
+test activation_saturation_under_load ... ok
+test many_items_active_knowledge_count ... ok
+test encode_1000_items_without_panic ... ok
+test save_load_large_grid ... ok
+test retrieval_quality_with_many_items ... ok
+test benchmark_diff_speed ... ok
+test benchmark_query_speed ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.92s
+
+     Running tests/integration/knowledge_loop.rs (/tmp/sage-build-r4c/debug/deps/knowledge_loop-5f8409898934ea3d)
+
+running 4 tests
+test test_knowledge_context_injected_into_system_prompt ... ok
+test test_knowledge_loop_encodes_and_grows ... ok
+test test_multiple_conversations_accumulate_knowledge ... ok
+test test_brain_survives_save_load_cycle ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+
+     Running tests/integration/knowledge_roundtrip.rs (/tmp/sage-build-r4c/debug/deps/knowledge_roundtrip-4618d04857658f62)
+
+running 11 tests
+test encoder_similarity_sanity_check ... ok
+test query_empty_store_returns_empty ... ok
+test empty_query_returns_gracefully ... ok
+test encode_and_query_basic ... ok
+test different_topics_should_not_cross_contaminate ... ok
+test encoding_same_text_twice_increases_activation ... ok
+test multiple_encodings_accumulate ... ok
+test related_query_returns_results ... ok
+test confidence_affects_activation ... ok
+test persistence_save_load_roundtrip ... ok
+test persistence_survives_multiple_save_load_cycles ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.42s
+
+     Running tests/integration/libp2p_direct_send.rs (/tmp/sage-build-r4c/debug/deps/libp2p_direct_send-fc3677d9859e39df)
+
+running 2 tests
+test test_register_peer_id_overwrites ... ok
+test test_direct_send_delivers_message ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/integration/libp2p_sync.rs (/tmp/sage-build-r4c/debug/deps/libp2p_sync-1a2583f617ed981c)
+
+running 1 test
+test two_nodes_sync_knowledge_diff ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
+
+     Running tests/integration/multi_node_sync.rs (/tmp/sage-build-r4c/debug/deps/multi_node_sync-d96a682d6bd947f0)
+
+running 9 tests
+test merge_is_additive_not_destructive ... ok
+test delta_preserves_source_node_id ... ok
+test conflict_resolution_higher_activation_wins ... ok
+test diff_from_a_applied_to_b_propagates_knowledge ... ok
+test diff_is_empty_for_identical_grids ... ok
+test apply_delta_to_populated_grid_no_loss ... ok
+test repeated_sync_converges ... ok
+test bidirectional_sync_both_have_all_knowledge ... ok
+test three_node_gossip_propagation ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/integration/node_lifecycle.rs (/tmp/sage-build-r4c/debug/deps/node_lifecycle-546f3cf0c8094e5e)
+
+running 6 tests
+test test_node_stop_handles_no_node_gracefully ... ok
+test test_node_status_shows_not_running_when_stopped ... ok
+test test_node_health_returns_down_when_stopped ... ok
+test test_node_handles_port_conflict_gracefully ... ok
+test test_node_start_prints_startup_sequence ... ok
+test test_pid_file_lifecycle ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.53s
+
+OK: tests passed; nothing written under HOME; /tmp/sage-r5c-hermetic-data2 unchanged
+rc=0

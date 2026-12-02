@@ -1,0 +1,37 @@
+source sandbox: /tmp/sage-r5i-v-rd-x3p1f7e7
+######## sage dream on a copy of the research-dev CORR8 store
+Dream 1: 0.5 s over 178 passages from 63 sources (178 new since the last dream).
+Concept index: up to date (387 concepts; every passage checked for corrections).
+Corrections: 6 newer passages each update an older one; search ranks each above the passage it updates and marks the older one.
+  - feldspar-price-revision (learned 2026-12-01) updates Feldspar: river-level radar: “The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a t…” (was “The list price is £1,450 per unit, including the mounting bracket and a two-yea…”)
+  - Malachite 2.4: release notes (learned 2026-12-01) updates Malachite dashboard: README: “- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.” (was “The dashboard refreshes every 15 minutes.”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Household notes: “Council letter: our bin collection day has changed to Thursday.” (was “Bin collection is on Tuesday.”)
+  - Garnet: pilot schedule update (learned 2026-12-01) updates Project Garnet: Charter: “The Garnet pilot will now start on 14 April 2027.” (was “The pilot starts on 3 March 2027 and lasts one full growing season.”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Supplier contracts 2026: summary: “Pemberton Cells' lead time on lithium cells is now 11 weeks.” (was “Standard lead time: 7 weeks.”)
+  - obsidian-console-port (learned 2026-12-01) updates Obsidian gateway: technical specification: “From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer c…” (was “The admin console listens on port 7443 and is reachable only from the managemen…”)
+######## birthday claim in the research-dev store
+plain Mum note: note:5a7dea484d73
+Not confirmed: stdin is not a terminal. Re-run with --yes to go ahead.
+Nothing was forgotten.
+Remembered as note:544c85ac0407 (Note from 2026-12-01), marked important.
+records total 6
+-- When is Aunt Hester's birthday?
+ 1. Note from 2026-12-01    [relevance: high, score 0.9276]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.2511]
+    note:544c85ac0407
+    Mum's birthday is now on 23 March.
+ 3. Kirkby, Sunday 9 November    [relevance: none, score 0.1261]
+    /tmp/sage-r5i-v-rd-x3p1f7e7/corpus/docs/letter-from-lorna.txt
+    She asked me to ask whether you are "still doing the computer sensors", which I think is the closest she'll get to asking how work is. Uncle Ferdy turns seventy on 6 June and there will be a party at the Old Ropewalk. He claims he doesn't …
+-- Whose birthday is in March?
+ 1. Note from 2026-12-01    [relevance: low, score 0.4871]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.4024]
+    note:544c85ac0407
+    Mum's birthday is now on 23 March.
+ 3. Note from 2026-12-01    [relevance: none, score 0.1364]
+    note:3afb254102d0
+    My dentist appointment is on 4 December at 09:20.

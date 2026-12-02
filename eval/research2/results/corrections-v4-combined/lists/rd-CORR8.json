@@ -1,0 +1,600 @@
+{
+  "application": "query-aware",
+  "detector_in_use": 4,
+  "enabled": true,
+  "files": {
+    "cube.bin": {
+      "bytes": null,
+      "detector": null,
+      "extra": {
+        "dreams": null,
+        "statement_vectors": null
+      },
+      "params_hash": null
+    },
+    "cube.index.bin": {
+      "bytes": 72281,
+      "detector": 4,
+      "extra": {
+        "statement_vectors": 35,
+        "unchecked": 0,
+        "wseq": [
+          [
+            0,
+            140
+          ],
+          [
+            140,
+            141
+          ],
+          [
+            141,
+            142
+          ],
+          [
+            142,
+            143
+          ],
+          [
+            143,
+            144
+          ],
+          [
+            144,
+            145
+          ],
+          [
+            145,
+            146
+          ],
+          [
+            146,
+            147
+          ],
+          [
+            147,
+            148
+          ],
+          [
+            148,
+            149
+          ],
+          [
+            149,
+            150
+          ],
+          [
+            150,
+            151
+          ],
+          [
+            151,
+            152
+          ],
+          [
+            152,
+            153
+          ],
+          [
+            153,
+            154
+          ],
+          [
+            154,
+            155
+          ],
+          [
+            155,
+            156
+          ],
+          [
+            156,
+            157
+          ],
+          [
+            157,
+            158
+          ],
+          [
+            158,
+            159
+          ],
+          [
+            159,
+            160
+          ],
+          [
+            160,
+            161
+          ],
+          [
+            161,
+            162
+          ],
+          [
+            162,
+            163
+          ],
+          [
+            163,
+            164
+          ],
+          [
+            164,
+            165
+          ],
+          [
+            165,
+            166
+          ],
+          [
+            166,
+            167
+          ],
+          [
+            167,
+            168
+          ],
+          [
+            168,
+            169
+          ],
+          [
+            169,
+            170
+          ],
+          [
+            170,
+            171
+          ],
+          [
+            171,
+            172
+          ],
+          [
+            172,
+            173
+          ],
+          [
+            173,
+            174
+          ],
+          [
+            174,
+            175
+          ],
+          [
+            175,
+            176
+          ],
+          [
+            176,
+            177
+          ],
+          [
+            177,
+            178
+          ]
+        ]
+      },
+      "params_hash": "c66b924fc88f790d"
+    }
+  },
+  "records": [
+    {
+      "concept": "vpn",
+      "cosine": 0.8636610507965088,
+      "cue": "no longer",
+      "cue_pos": "sentence",
+      "detector": 4,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 143,
+        "learned_at": 1796167951,
+        "sentence": "From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances some schools and water companies run.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/later/obsidian-console-port.txt",
+        "span": [
+          93,
+          176
+        ],
+        "title": "obsidian-console-port"
+      },
+      "new_write": 143,
+      "old": {
+        "chunk_id": 102,
+        "learned_at": 1796167949,
+        "sentence": "The admin console listens on port 7443 and is reachable only from the management VPN.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/docs/obsidian-gateway-spec.md",
+        "span": [
+          0,
+          85
+        ],
+        "title": "Obsidian gateway: technical specification"
+      },
+      "origin": "online",
+      "slots": [
+        {
+          "cosine": 0.8636610507965088,
+          "cue": "no longer",
+          "cue_pos": "sentence",
+          "explicit_old": false,
+          "new_sentence": "From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances some schools and water companies run.",
+          "new_span": [
+            93,
+            176
+          ],
+          "new_value": "7643",
+          "old_sentence": "The admin console listens on port 7443 and is reachable only from the management VPN.",
+          "old_span": [
+            0,
+            85
+          ],
+          "old_value": "7443",
+          "old_window": [
+            "admin",
+            "console",
+            "listen",
+            "management",
+            "only",
+            "port",
+            "reachable",
+            "vpn"
+          ],
+          "rival_windows": [],
+          "shared": [
+            "console",
+            "port"
+          ],
+          "single_statement": false,
+          "vtype": "port"
+        }
+      ],
+      "status": "confirmed",
+      "vtype": "port"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8150596022605896,
+      "cue": "is now",
+      "cue_pos": "sentence",
+      "detector": 4,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 147,
+        "learned_at": 1796167952,
+        "sentence": "Pemberton Cells' lead time on lithium cells is now 11 weeks.",
+        "source": "note:39a0ce9cca3d",
+        "span": [
+          0,
+          60
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "new_write": 147,
+      "old": {
+        "chunk_id": 124,
+        "learned_at": 1796167949,
+        "sentence": "Standard lead time: 7 weeks.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/docs/supplier-contracts-2026.md",
+        "span": [
+          97,
+          28
+        ],
+        "title": "Supplier contracts 2026: summary"
+      },
+      "origin": "online",
+      "slots": [
+        {
+          "cosine": 0.8150596022605896,
+          "cue": "is now",
+          "cue_pos": "sentence",
+          "explicit_old": false,
+          "new_sentence": "Pemberton Cells' lead time on lithium cells is now 11 weeks.",
+          "new_span": [
+            0,
+            60
+          ],
+          "new_value": "11 week",
+          "old_sentence": "Standard lead time: 7 weeks.",
+          "old_span": [
+            97,
+            28
+          ],
+          "old_value": "7 week",
+          "old_window": [
+            "lead",
+            "standard",
+            "time"
+          ],
+          "rival_windows": [],
+          "shared": [
+            "lead",
+            "time"
+          ],
+          "single_statement": true,
+          "vtype": "duration"
+        }
+      ],
+      "status": "confirmed",
+      "vtype": "duration"
+    },
+    {
+      "concept": null,
+      "cosine": 0.9123408794403076,
+      "cue": "will now",
+      "cue_pos": "sentence",
+      "detector": 4,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 158,
+        "learned_at": 1796167957,
+        "sentence": "The Garnet pilot will now start on 14 April 2027.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/later/garnet-pilot-update.md",
+        "span": [
+          242,
+          49
+        ],
+        "title": "Garnet: pilot schedule update"
+      },
+      "new_write": 158,
+      "old": {
+        "chunk_id": 47,
+        "learned_at": 1796167948,
+        "sentence": "The pilot starts on 3 March 2027 and lasts one full growing season.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/docs/garnet-charter.md",
+        "span": [
+          259,
+          67
+        ],
+        "title": "Project Garnet: Charter"
+      },
+      "origin": "online",
+      "slots": [
+        {
+          "cosine": 0.9123408794403076,
+          "cue": "will now",
+          "cue_pos": "sentence",
+          "explicit_old": false,
+          "new_sentence": "The Garnet pilot will now start on 14 April 2027.",
+          "new_span": [
+            242,
+            49
+          ],
+          "new_value": "14 april 2027",
+          "old_sentence": "The pilot starts on 3 March 2027 and lasts one full growing season.",
+          "old_span": [
+            259,
+            67
+          ],
+          "old_value": "3 march 2027",
+          "old_window": [
+            "pilot",
+            "start"
+          ],
+          "rival_windows": [],
+          "shared": [
+            "pilot",
+            "start"
+          ],
+          "single_statement": false,
+          "vtype": "date"
+        }
+      ],
+      "status": "confirmed",
+      "vtype": "date"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8028445839881897,
+      "cue": "has changed",
+      "cue_pos": "sentence",
+      "detector": 4,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 165,
+        "learned_at": 1796167959,
+        "sentence": "Council letter: our bin collection day has changed to Thursday.",
+        "source": "note:412663b442f4",
+        "span": [
+          0,
+          63
+        ],
+        "title": "Note from 2026-12-01"
+      },
+      "new_write": 165,
+      "old": {
+        "chunk_id": 72,
+        "learned_at": 1796167948,
+        "sentence": "Bin collection is on Tuesday.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/docs/household-notes.md",
+        "span": [
+          0,
+          29
+        ],
+        "title": "Household notes"
+      },
+      "origin": "online",
+      "slots": [
+        {
+          "cosine": 0.8028445839881897,
+          "cue": "has changed",
+          "cue_pos": "sentence",
+          "explicit_old": false,
+          "new_sentence": "Council letter: our bin collection day has changed to Thursday.",
+          "new_span": [
+            0,
+            63
+          ],
+          "new_value": "thursday",
+          "old_sentence": "Bin collection is on Tuesday.",
+          "old_span": [
+            0,
+            29
+          ],
+          "old_value": "tuesday",
+          "old_window": [
+            "bin",
+            "collection"
+          ],
+          "rival_windows": [],
+          "shared": [
+            "bin",
+            "collection"
+          ],
+          "single_statement": true,
+          "vtype": "weekday"
+        }
+      ],
+      "status": "confirmed",
+      "vtype": "weekday"
+    },
+    {
+      "concept": null,
+      "cosine": 0.8900157809257507,
+      "cue": "now",
+      "cue_pos": "sentence",
+      "detector": 4,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 166,
+        "learned_at": 1796167960,
+        "sentence": "- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/later/malachite-2-4-release-notes.md",
+        "span": [
+          0,
+          88
+        ],
+        "title": "Malachite 2.4: release notes"
+      },
+      "new_write": 166,
+      "old": {
+        "chunk_id": 87,
+        "learned_at": 1796167949,
+        "sentence": "The dashboard refreshes every 15 minutes.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/docs/malachite-dashboard.md",
+        "span": [
+          307,
+          41
+        ],
+        "title": "Malachite dashboard: README"
+      },
+      "origin": "online",
+      "slots": [
+        {
+          "cosine": 0.8900157809257507,
+          "cue": "now",
+          "cue_pos": "sentence",
+          "explicit_old": false,
+          "new_sentence": "- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.",
+          "new_span": [
+            0,
+            88
+          ],
+          "new_value": "5 minute",
+          "old_sentence": "The dashboard refreshes every 15 minutes.",
+          "old_span": [
+            307,
+            41
+          ],
+          "old_value": "15 minute",
+          "old_window": [
+            "dashboard",
+            "every",
+            "refresh"
+          ],
+          "rival_windows": [],
+          "shared": [
+            "dashboard",
+            "every",
+            "refresh"
+          ],
+          "single_statement": true,
+          "vtype": "duration"
+        }
+      ],
+      "status": "confirmed",
+      "vtype": "duration"
+    },
+    {
+      "concept": null,
+      "cosine": 0.9029649496078491,
+      "cue": "revised",
+      "cue_pos": "sentence",
+      "detector": 4,
+      "file": "cube.index.bin",
+      "live": true,
+      "new": {
+        "chunk_id": 174,
+        "learned_at": 1796167964,
+        "sentence": "The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a two-year data plan.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/later/feldspar-price-revision.txt",
+        "span": [
+          60,
+          118
+        ],
+        "title": "feldspar-price-revision"
+      },
+      "new_write": 174,
+      "old": {
+        "chunk_id": 37,
+        "learned_at": 1796167948,
+        "sentence": "The list price is £1,450 per unit, including the mounting bracket and a two-year data plan.",
+        "source": "/tmp/sage-r5i-rd-34uqufnq/corpus/docs/feldspar-overview.md",
+        "span": [
+          0,
+          92
+        ],
+        "title": "Feldspar: river-level radar"
+      },
+      "origin": "online",
+      "slots": [
+        {
+          "cosine": 0.9029649496078491,
+          "cue": "revised",
+          "cue_pos": "sentence",
+          "explicit_old": false,
+          "new_sentence": "The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a two-year data plan.",
+          "new_span": [
+            60,
+            118
+          ],
+          "new_value": "£1320",
+          "old_sentence": "The list price is £1,450 per unit, including the mounting bracket and a two-year data plan.",
+          "old_span": [
+            0,
+            92
+          ],
+          "old_value": "£1450",
+          "old_window": [
+            "bracket",
+            "includ",
+            "list",
+            "mount",
+            "per",
+            "price",
+            "unit"
+          ],
+          "rival_windows": [],
+          "shared": [
+            "bracket",
+            "includ",
+            "list",
+            "mount",
+            "per",
+            "price",
+            "unit"
+          ],
+          "single_statement": false,
+          "vtype": "money"
+        }
+      ],
+      "status": "confirmed",
+      "vtype": "money"
+    }
+  ]
+}

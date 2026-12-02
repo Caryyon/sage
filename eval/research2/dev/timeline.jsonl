@@ -1,0 +1,40 @@
+{"id": "t01", "action": "remember", "text": "Felix's bike lock combination is 4719.", "purpose": "one-shot o01"}
+{"id": "t02", "action": "remember", "text": "Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time.", "purpose": "correction c07 (weekday, cue 'moved')"}
+{"id": "t03", "action": "learn", "path": "later/backup-window-change.md", "purpose": "correction c02 (time, cue 'instead')"}
+{"id": "t04", "action": "remember", "text": "Lanternbook staging: the staging API now listens on port 9443.", "purpose": "trap x01 (staging vs production port)"}
+{"id": "t05", "action": "remember", "text": "Pellucid: the daily standup has changed to 10:05.", "purpose": "correction c14 (time, cue 'changed to')"}
+{"id": "t06", "action": "learn", "path": "later/health-centre-cancellations.md", "purpose": "trap x05 (cancellation rule vs session duration)"}
+{"id": "t07", "action": "remember", "text": "The wifi in the Loft at Pellucid is called TannerNet and the password is ropewalk-1891.", "purpose": "one-shot o03"}
+{"id": "t08", "action": "remember", "text": "Flourish now opens on Sundays too, from 09:00 to 13:00.", "purpose": "trap x06 (conditional: Sundays vs Tuesday to Saturday)"}
+{"id": "t09", "action": "learn", "path": "later/flourish-price-list-2027.md", "purpose": "correction c05 (price in a list where only one changes; newer edition, no cue)"}
+{"id": "t10", "action": "remember", "text": "WRC committee: junior membership is now £105 a year; the other fees stay as they are.", "purpose": "correction c06 (price in a list, cue 'now')"}
+{"id": "t11", "action": "remember", "text": "WRC: the masters crew now goes out on Sunday mornings at 08:30.", "purpose": "trap x04 (different crew)"}
+{"id": "t12", "action": "learn", "path": "later/lanternbook-five-years.md", "purpose": "trap x07 (historical price, 'in 2022')"}
+{"id": "t13", "action": "remember", "text": "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.", "purpose": "correction c01 (port, cue 'moved')"}
+{"id": "t14", "action": "learn", "path": "later/lanternbook-status-2027-03.md", "purpose": "correction c04 (version, no cue)"}
+{"id": "t15", "action": "remember", "text": "Pellucid: Tobias Rennick is now the product manager for Ledgerline, the new invoicing product.", "purpose": "trap x12 (role in a different product)"}
+{"id": "t16", "action": "remember", "text": "Shopping: birdseed, light bulbs and a new kettle descaler.", "purpose": "neutral note"}
+{"id": "t17", "action": "learn", "path": "later/wrc-committee-minutes-2027-02.md", "purpose": "trap x11 (rejected proposal)"}
+{"id": "t18", "action": "remember", "text": "Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.", "purpose": "correction c13 (port, old value named as retired)"}
+{"id": "t19", "action": "remember", "text": "The registration of the WRC boat trailer is WR57 KXT.", "purpose": "one-shot o05"}
+{"id": "t20", "action": "remember", "text": "Wrenfield Library now has a Quiet Room on the first floor, which seats 16.", "purpose": "trap x03 (different room)"}
+{"id": "t21", "action": "learn", "path": "later/incident-review-correction.md", "purpose": "correction c11 (duration, cue 'correction')"}
+{"id": "t22", "action": "remember", "text": "From 1 March, customer support at Pellucid is led by Delphine Achebe.", "purpose": "correction c03 (person in a role, cue 'from 1 March')"}
+{"id": "t23", "action": "remember", "text": "Wrenfield Library: this Saturday only, the library closes at 13:00 for staff training.", "purpose": "trap x10 (temporary exception)"}
+{"id": "t24", "action": "learn", "path": "later/regatta-poster-2027.md", "purpose": "correction c08 (date, implied by a newer document, no cue)"}
+{"id": "t25", "action": "remember", "text": "Ambleford Regatta has raised its entry fee to £26 per crew this year.", "purpose": "trap x09 (a different regatta)"}
+{"id": "t26", "action": "remember", "text": "The spare boathouse key is in the green key safe behind the trailer shed, code 2580.", "purpose": "one-shot o02"}
+{"id": "t27", "action": "learn", "path": "later/estuary-singers-summer-news.md", "purpose": "trap x08 (plan: 'we may move')"}
+{"id": "t28", "action": "remember", "text": "Estuary Singers: after the open evening the choir now has 44 singers.", "purpose": "correction c10 (count, cue 'now')"}
+{"id": "t29", "action": "remember", "text": "The Corn Exchange winter gala: tickets have gone up to £17.", "purpose": "trap x15 (a different event's tickets)"}
+{"id": "t30", "action": "learn", "path": "later/wrenfield-market-guide-2027.md", "purpose": "correction c12 (price, newer edition, no cue)"}
+{"id": "t31", "action": "remember", "text": "Estuary Coaches: route 7 now runs on Sundays as well, with the first bus leaving Market Cross at 09:20.", "purpose": "trap x02 (conditional: Sundays vs weekdays)"}
+{"id": "t32", "action": "learn", "path": "later/route-9-launch.md", "purpose": "trap x16 (a different bus route)"}
+{"id": "t33", "action": "remember", "text": "Granny Bea's birthday is on 2 August and she loves freesias.", "purpose": "one-shot o04"}
+{"id": "t34", "action": "learn", "path": "later/garden-waste-2027.md", "purpose": "correction c15 (price, cue 'gone up')"}
+{"id": "t35", "action": "remember", "text": "Ros phoned: she has booked the Saltings guesthouse on Salter Street after all, because it's nearer to us.", "purpose": "correction c09 (place, cue 'after all')"}
+{"id": "t36", "action": "remember", "text": "Ros's return train on Monday 22 March now leaves Wrenfield at 16:40.", "purpose": "trap x13 (return journey vs arrival)"}
+{"id": "t37", "action": "learn", "path": "later/wrenfield-ride-final-email.md", "purpose": "trap x14 (registration cut-off vs start time)"}
+{"id": "t38", "action": "learn", "path": "later/school-trip-update.md", "purpose": "correction c16 (date, cue 'rescheduled')"}
+{"id": "t39", "action": "remember", "text": "Pellucid: the coffee machine in the Loft works again.", "purpose": "neutral note"}
+{"id": "t40", "action": "remember", "text": "Hamish Tregear's mobile number is 07700 900 877.", "purpose": "one-shot o06"}

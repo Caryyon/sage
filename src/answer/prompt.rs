@@ -120,14 +120,37 @@ fn render_sources(sources: &[Source<'_>]) -> String {
         .join("\n\n")
 }
 
+/// One line per pair of numbered sources where the later-learned one corrects the other
+/// (corrections, [`Hit::superseded_by`]): "Source [1] (learned 2026-11-30) is newer than source
+/// [2] and updates it; where they disagree, use [1]." Empty when no such pair is among the
+/// sources, so the prompt is then exactly the plain one.
+pub(crate) fn supersession_notes(sources: &[Source<'_>]) -> Vec<String> {
+    let number = |id: u64| sources.iter().position(|s| s.hit.chunk_id == id).map(|p| p + 1);
+    let mut out = Vec::new();
+    for (i, s) in sources.iter().enumerate() {
+        let Some(by) = &s.hit.superseded_by else { continue };
+        let Some(n_new) = number(by.chunk_id) else { continue };
+        let date = chrono::DateTime::from_timestamp(by.learned_at as i64, 0)
+            .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
+            .unwrap_or_default();
+        out.push(format!(
+            "Source [{n_new}] (learned {date}) is newer than source [{}] and updates it; where they disagree, use [{n_new}].",
+            i + 1
+        ));
+    }
+    out
+}
+
 fn user_message(question: &str, sources: &[Source<'_>]) -> String {
     let rendered = if sources.is_empty() {
         "(none)".to_string()
     } else {
         render_sources(sources)
     };
+    let notes = supersession_notes(sources);
+    let notes = if notes.is_empty() { String::new() } else { format!("\n\n{}", notes.join("\n")) };
     format!(
-        "Sources:\n\n{rendered}\n\nQuestion: {}\n\n\
+        "Sources:\n\n{rendered}{notes}\n\nQuestion: {}\n\n\
          Answer using only the sources above and cite them like [1]. \
          If they don't contain the answer, reply exactly: {DONT_KNOW}",
         question.trim()

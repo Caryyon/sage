@@ -23,6 +23,7 @@ fn hit(id: u64, title: &str, headings: &[&str], text: &str, relevance: Confidenc
         rerank_score: None,
         score: 1.0 / id as f32,
         relevance,
+        superseded_by: None,
     }
 }
 

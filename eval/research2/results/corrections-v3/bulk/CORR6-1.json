@@ -1,0 +1,526 @@
+{
+ "name": "CORR6-1",
+ "bin": "/tmp/sage-r4c-eval/bin/sage-cli",
+ "config": "/home/cwolff/Code/sage-r4-wt/corrections-v3/eval/research2/corrections-v3.toml",
+ "config_toml": "# CORR6 (amendment A6, docs/research/memory-cube-design.md \u00a721): corrections on, with detector v3\n# and the query-aware application (its default). The arm under test of the A6 dev and sealed2\n# runs; A0 is eval/research/corrections-off.toml and CORR5 eval/research/corrections-on.toml.\n[memory]\ncorrections = true\ncorrections_detector = \"v3\"\n",
+ "sandbox": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4",
+ "started": "2026-12-01T09:10:44-0600",
+ "uptime_before": "09:10:44 up 7 days, 18:26,  2 users,  load average: 40.32, 35.38, 28.26",
+ "version": "sage 0.8.0-dev",
+ "corpus": {
+  "rc": 0,
+  "seconds": 3.524,
+  "files": 25
+ },
+ "timeline": [
+  {
+   "id": "t01",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.449
+  },
+  {
+   "id": "t02",
+   "action": "remember",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.407
+  },
+  {
+   "id": "t03",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.405
+  },
+  {
+   "id": "t04",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.558
+  },
+  {
+   "id": "t05",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.406
+  },
+  {
+   "id": "t06",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.383
+  },
+  {
+   "id": "t07",
+   "action": "remember",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.402
+  },
+  {
+   "id": "t08",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.436
+  },
+  {
+   "id": "t09",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.415
+  },
+  {
+   "id": "t10",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.418
+  },
+  {
+   "id": "t11",
+   "action": "remember",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.429
+  },
+  {
+   "id": "t12",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.399
+  },
+  {
+   "id": "t13",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.373
+  },
+  {
+   "id": "t14",
+   "action": "learn",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.41
+  },
+  {
+   "id": "t15",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.508
+  },
+  {
+   "id": "t16",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.411
+  },
+  {
+   "id": "t17",
+   "action": "remember",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.397
+  },
+  {
+   "id": "t18",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.471
+  },
+  {
+   "id": "t19",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.535
+  },
+  {
+   "id": "t20",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.47
+  },
+  {
+   "id": "t21",
+   "action": "learn",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.399
+  },
+  {
+   "id": "t22",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.441
+  },
+  {
+   "id": "t23",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.393
+  },
+  {
+   "id": "t24",
+   "action": "remember",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.464
+  },
+  {
+   "id": "t25",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.396
+  },
+  {
+   "id": "t26",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.496
+  },
+  {
+   "id": "t27",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.493
+  },
+  {
+   "id": "t28",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.43
+  },
+  {
+   "id": "t29",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.42
+  },
+  {
+   "id": "t30",
+   "action": "learn",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.423
+  },
+  {
+   "id": "t31",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.385
+  },
+  {
+   "id": "t32",
+   "action": "remember",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.398
+  },
+  {
+   "id": "t33",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.435
+  },
+  {
+   "id": "t34",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.562
+  },
+  {
+   "id": "t35",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.51
+  },
+  {
+   "id": "t36",
+   "action": "learn",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.482
+  },
+  {
+   "id": "t37",
+   "action": "learn",
+   "important": true,
+   "rc": 0,
+   "seconds": 0.376
+  },
+  {
+   "id": "t38",
+   "action": "remember",
+   "important": false,
+   "rc": 0,
+   "seconds": 0.443
+  }
+ ],
+ "timeline_seconds": 16.628,
+ "timeline_failures": [],
+ "research_dev_seconds": 20.152,
+ "uptime_before_books": "09:11:04 up 7 days, 18:26,  2 users,  load average: 39.49, 35.52, 28.46",
+ "books": {
+  "rc": 0,
+  "seconds": 486.028,
+  "files": 20,
+  "json": {
+   "embedder": "fastembed:bge-small-en-v1.5",
+   "files": [
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg11.txt",
+     "title": "Alice\u2019s Adventures in Wonderland",
+     "outcome": "added",
+     "chunks": 180
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg1184.txt",
+     "title": "THE COUNT OF MONTE CRISTO",
+     "outcome": "added",
+     "chunks": 3018
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg1232.txt",
+     "title": "The Prince",
+     "outcome": "added",
+     "chunks": 359
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg1260.txt",
+     "title": "JANE EYRE AN AUTOBIOGRAPHY",
+     "outcome": "added",
+     "chunks": 1195
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg1342.txt",
+     "title": "pg1342",
+     "outcome": "added",
+     "chunks": 818
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg1400.txt",
+     "title": "Great Expectations",
+     "outcome": "added",
+     "chunks": 1196
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg1661.txt",
+     "title": "The Adventures of Sherlock Holmes",
+     "outcome": "added",
+     "chunks": 663
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg174.txt",
+     "title": "The Picture of Dorian Gray",
+     "outcome": "added",
+     "chunks": 488
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg244.txt",
+     "title": "A STUDY IN SCARLET",
+     "outcome": "added",
+     "chunks": 291
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg2554.txt",
+     "title": "CRIME AND PUNISHMENT",
+     "outcome": "added",
+     "chunks": 1271
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg2701.txt",
+     "title": "pg2701",
+     "outcome": "added",
+     "chunks": 1462
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg2814.txt",
+     "title": "cover",
+     "outcome": "added",
+     "chunks": 415
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg345.txt",
+     "title": "DRACULA",
+     "outcome": "added",
+     "chunks": 1028
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg43.txt",
+     "title": "The Strange Case Of Dr. Jekyll And Mr. Hyde",
+     "outcome": "added",
+     "chunks": 172
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg4300.txt",
+     "title": "Ulysses",
+     "outcome": "added",
+     "chunks": 1635
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg5200.txt",
+     "title": "pg5200",
+     "outcome": "added",
+     "chunks": 142
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg76.txt",
+     "title": "ADVENTURES OF HUCKLEBERRY FINN",
+     "outcome": "added",
+     "chunks": 752
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg768.txt",
+     "title": "Wuthering Heights",
+     "outcome": "added",
+     "chunks": 746
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg84.txt",
+     "title": "pg84",
+     "outcome": "added",
+     "chunks": 500
+    },
+    {
+     "path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/corpus/books/pg98.txt",
+     "title": "A TALE OF TWO CITIES",
+     "outcome": "added",
+     "chunks": 946
+    }
+   ],
+   "added": 20,
+   "replaced": 0,
+   "unchanged": 0,
+   "skipped": 0,
+   "failed": 0,
+   "ignored": 0,
+   "chunks_added": 17277,
+   "chunks_removed": 0,
+   "store": {
+    "sources": 83,
+    "chunks": 17455
+   },
+   "upgraded_legacy": null,
+   "saved": true,
+   "corrections": {
+    "chunks": 17455,
+    "concepts": 18083,
+    "checked": 17277,
+    "unchecked": 0,
+    "new_records": 0,
+    "new_confirmed": 0,
+    "records": 5,
+    "confirmed": 5,
+    "detector": 3,
+    "bytes": 2639508,
+    "elapsed_ms": 4489,
+    "timings_ms": {
+     "read": 0,
+     "index": 363,
+     "check": 4069,
+     "plain": 0,
+     "embed_sentences": 2365,
+     "write": 51
+    },
+    "plain_routes": 0,
+    "sentences_embedded": 473,
+    "stored_routes": 16836,
+    "write": [
+     178,
+     17455
+    ]
+   },
+   "elapsed_ms": 485964
+  }
+ },
+ "uptime_after": "09:19:10 up 7 days, 18:34,  2 users,  load average: 51.08, 47.50, 37.46",
+ "status": {
+  "version": "0.8.0-dev",
+  "home": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4",
+  "knowledge_path": "/tmp/sage-r4c-bulk-CORR6-1-m4y02em4/knowledge.bin",
+  "store": {
+   "state": "ready",
+   "stats": {
+    "embedder_id": "fastembed:bge-small-en-v1.5",
+    "dim": 384,
+    "sources": 83,
+    "chunks": 17455,
+    "created_at": 1796137844,
+    "updated_at": 1796138345,
+    "text_bytes": 17165611,
+    "embedding_bytes": 26810880
+   },
+   "file_bytes": 46019677
+  },
+  "embedder": {
+   "id": "fastembed:bge-small-en-v1.5",
+   "dim": 384,
+   "max_tokens": 512,
+   "available_offline": true,
+   "served_by": null,
+   "remote_notice": null
+  },
+  "reranker": {
+   "id": "fastembed:jina-reranker-v1-turbo-en",
+   "bundled": true,
+   "available_offline": true,
+   "active": true,
+   "note": "reranks the best 10 hybrid search candidates"
+  },
+  "llm": {
+   "provider": "auto",
+   "description": "Ollama (qwen2.5:7b) writes cited answers ([llm] provider = \"auto\")",
+   "engine": "Ollama (qwen2.5:7b)",
+   "remote_notice": null
+  },
+  "legacy_backup": null,
+  "old_layout": null,
+  "pending_access_records": 0,
+  "corrections": {
+   "enabled": true,
+   "active": true,
+   "supersessions": 5,
+   "possible_conflicts": 0,
+   "unchecked": 0,
+   "dreams": 0,
+   "last_dream_at": null,
+   "index_bytes": 2639508,
+   "dream_bytes": null,
+   "params_hash": "087aed84bd9cfaed",
+   "detector": 3,
+   "application": "query-aware",
+   "problem": null
+  }
+ },
+ "store_bytes": {
+  "config.toml": 343,
+  "cube.index.bin": 2639508,
+  "knowledge.bin": 46019677,
+  "knowledge.bin.lock": 0
+ },
+ "finished": "2026-12-01T09:19:11-0600"
+}

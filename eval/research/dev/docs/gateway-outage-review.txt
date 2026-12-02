@@ -1,0 +1,44 @@
+INCIDENT REVIEW: GATEWAY OUTAGE, 14 OCTOBER 2026
+Status: final. Blameless format. Author: Rafael Quintero-Nash.
+
+Summary
+On 14 October every gateway installed for the Northmere Schools Trust went offline for
+three hours and forty minutes, from 06:00 to 09:40. No readings were lost: the gateways
+buffered them and delivered them once they reconnected. Teachers saw grey lights instead
+of green, amber or red for the first lesson of the day.
+
+Timeline
+06:00  Device certificates on the affected gateways expire. Connections to the ingest
+       service are refused.
+06:12  Monitoring alert: message rate for one customer drops to zero. On-call engineer
+       acknowledges.
+06:40  On-call suspects a network problem at the customer's end and contacts their IT
+       provider, who finds nothing wrong.
+07:55  Second engineer notices that all affected gateways were shipped in the same week
+       of September 2025.
+08:20  Root cause found: certificates issued for that batch were never renewed.
+09:10  Fresh certificates pushed through the management VPN.
+09:40  Last gateway reconnects. Buffered messages delivered by 09:55.
+
+Root cause
+Automatic renewal depends on the gateway reaching the certificate service. The trust's
+firewall had been changed in the summer to block outbound traffic on unusual ports, and
+the certificate service used one. Renewal attempts failed silently for a month.
+
+What went well
+- Buffering worked exactly as designed.
+- The support desk told the trust within 20 minutes that we were investigating.
+
+What went badly
+- Renewal failures were logged but never alerted on.
+- We spent over an hour suspecting the customer's network.
+
+Actions
+1. Alert when any gateway's certificate is within 14 days of expiry (done).
+2. Move the certificate service to port 443 (done in gateway 4.1).
+3. Add certificate expiry to the daily device health record (firmware group, December).
+4. Check every customer's gateway fleet for the same exposure (done; two other customers
+   had gateways within 60 days of expiry, now renewed).
+
+Customer communication
+An apology letter went to the trust on 15 October, with this summary attached.

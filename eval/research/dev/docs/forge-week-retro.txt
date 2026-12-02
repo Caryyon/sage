@@ -1,0 +1,38 @@
+FORGE WEEK 2026: RETRO
+Hack week, 4 to 8 May 2026. Nine entries, 31 participants, one small fire (extinguished).
+
+Format reminder
+Any group of two to five can enter. Friday afternoon is demo time: five minutes each,
+then the judges confer over cake. This year's judges were Ingrid Vasquez-Holm, Declan
+Murrough and, as guest judge, the caretaker from the field station, who travelled down
+specially and asked the hardest questions of anyone.
+
+Results
+- Winner: Mei-Lin's crew took the Golden Soldering Iron for their frost alert bot, which
+  texts growers when the overnight soil temperature forecast drops below 1 °C. Two of the
+  pilot farms have asked for it already.
+- Runner-up: "Puddle", a leak detector for server cupboards, hacked together by Femi's lab
+  crew from a classroom sensor and a strip of wetness tape.
+- Audience prize: "Grumpy Gateway", a Raspberry Pi that sighs audibly when the message rate
+  drops. Built by the support desk. Now permanently installed by the coffee machine.
+
+What went well
+- Mixed groups: six of the nine entries had people from at least two departments.
+- Real problems: most entries came from customer tickets or field visits.
+- The Friday demos ran on time for the first time in three years.
+
+What went badly
+- Monday was lost to setting up laptops and finding parts. Next time, a parts table and a
+  pre-built image on the Sunday.
+- Two entries depended on production credentials. They shouldn't have, and we will
+  provide a sandbox account.
+- The small fire: a lithium cell on a bench without a holder. Lab rules apply during
+  Forge Week too.
+
+What happened next
+- The frost alert bot is now a feature flag in the dashboard, due for release in the spring.
+- Puddle is being evaluated by the schools trust's estates team.
+- Grumpy Gateway is not on any roadmap and never will be.
+
+Next Forge Week
+Planned for 20 to 24 April 2027. Ideas board opens in March.

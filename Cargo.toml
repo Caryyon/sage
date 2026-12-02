@@ -1,6 +1,6 @@
 [package]
 name = "sage"
-version = "0.7.0-dev"
+version = "0.8.0-dev"
 edition = "2021"
 description = "SAGE: a private learning memory. Learn your files, ask questions, get answers with citations, or hear that it doesn't know."
 default-run = "sage-cli"
@@ -82,6 +82,11 @@ bundled-models = ["bundled-reranker"]
 # Only the reranker's files (models/jina-reranker-v1-turbo-en/, see src/embed/rerank.rs).
 # Implied by `bundled-models`; use that one for releases.
 bundled-reranker = []
+# Memory Cube research track (docs/research/memory-cube-design.md §10.1): lean, no candle,
+# no `embedded-llm`; `research` doesn't imply it. Off by default. It builds amendment A3
+# (src/cube: the concept index, corrections, bridge memories; `sage dream`; the `--cube*`
+# flags) and the S0 oracle binary below; the eval build is `--features cube,bundled-models`.
+cube = []
 # The v0.6 in-process answer model: SmolLM2-1.7B (GGUF, ~1 GB download on first use) via
 # candle, tried by `inference::default_engine()` before Ollama; the candle BERT embedder for
 # `inference::embeddings`; and the `sage model` command. Off by default.
@@ -327,6 +332,18 @@ required-features = ["research"]
 name = "sage-rebuild-brain"
 path = "src/bin/sage_rebuild_brain.rs"
 required-features = ["research"]
+
+[[bin]]
+name = "sage-research-nca-eval"
+path = "src/bin/sage_research_nca_eval.rs"
+required-features = ["research"]
+
+# Memory Cube research binaries: `cargo build --features cube` (see the `cube` feature).
+
+[[bin]]
+name = "sage-cube-oracle"
+path = "src/bin/sage_cube_oracle.rs"
+required-features = ["cube"]
 
 [[bin]]
 name = "sage-reservoir"

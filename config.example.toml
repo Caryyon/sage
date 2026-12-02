@@ -41,6 +41,20 @@
 # # Let the `forget` tool delete sources, one exactly named source per call. Default: false.
 # allow_forget = false
 
+# ── Memory: corrections (on by default; see the README) ──────────────────────────────────────
+# When something you learn later corrects what SAGE learned earlier ("the console moved to port
+# 7643") and a question asks about that value, search ranks the newer passage directly above the
+# older one and marks the older one as updated; nothing is hidden or deleted. This is detector
+# v4 (CORR8), on by default since it passed its sealed test (and, with v0.8's newer-edition and
+# note-date fixes, the dev splits). It can still be wrong (the README's "Known failure modes").
+# A correction needs a cue such as "now" or "moved to" in its sentence, heading or file title; the
+# detector doesn't see a remembered note's date, so a note needs a cue of its own. Off, `learn`, `remember`
+# and `forget` do no corrections work and search is plain retrieval; `sage dream` still reports
+# what it would change, as candidates, without changing search.
+#
+# [memory]
+# corrections = false
+
 # ── Ollama embedder ───────────────────────────────────────────────────────────────────────────
 [chat]
 # Ollama server for the `ollama:nomic-embed-text` embedder (v0.6 stores); $OLLAMA_URL wins.

@@ -1,0 +1,310 @@
+
+====================================================================================================
+dev2: my runs (binary 9ffac788e30b), 198 A0 lists, 198 CORR8 lists
+====================================================================================================
+A0 config: "# from corrections-off.toml\n# v0.7's plain path (A0) on a v0.8 binary, pinned: corrections are on by default since amendment\n# A8 (detector v4), and research arms (A0, and every --cube arm, whose plain learn would otherwise\n# also maintain the product's cube.index.bin) keep this file so they don't depend on the default.\n# See eval/research/README.md.\n[memory]\ncorrections = false\n"
+CORR8 config: None
+store unchanged by my search pass: A0 True, CORR8 True
+status corrections A0: {'enabled': False, 'params_hash': 'c66b924fc88f790d', 'detector': 4, 'application': 'query-aware', 'supersessions': 0, 'possible_conflicts': 0}
+status corrections C8: {'enabled': True, 'params_hash': 'c66b924fc88f790d', 'detector': 4, 'application': 'query-aware', 'supersessions': 6, 'possible_conflicts': 0}
+capture check A0: my full-JSON pass vs the harness's stored lists: 0 of 198 differ []
+capture check CORR8: my full-JSON pass vs the harness's stored lists: 0 of 198 differ []
+I3 (CORR8 list = permutation of A0's, same confidence; A0 unmarked) violations: 0 []
+I4 (confidence none -> identical, unmarked) violations: 0 []
+lists CORR8 changes: 12 (reordered 7, marked only 5)
+  c01@5: A0 conf=high 42:lanternbook-architecture.md 115:note:56da2df24a5b 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md
+        C8 conf=high 115:note:56da2df24a5b 42:lanternbook-architecture.md[m<-115] 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md
+  c01@10: A0 conf=high 42:lanternbook-architecture.md 115:note:56da2df24a5b 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md 41:lanternbook-architecture.md 40:lanternbook-architecture.md 46:lanternbook-ops-runbook.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md
+        C8 conf=high 115:note:56da2df24a5b 42:lanternbook-architecture.md[m<-115] 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md 41:lanternbook-architecture.md 40:lanternbook-architecture.md 46:lanternbook-ops-runbook.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md
+  c07@5: A0 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42
+        C8 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md[m<-102] 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42
+  c07@10: A0 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42 18:estuary-singers-spring-news.md 20:estuary-singers-spring-news.md 62:pellucid-offsite-plan.md 60:pellucid-offsite-plan.md 19:estuary-singers-spring-news.md
+        C8 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md[m<-102] 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42 18:estuary-singers-spring-news.md 20:estuary-singers-spring-news.md 62:pellucid-offsite-plan.md 60:pellucid-offsite-plan.md 19:estuary-singers-spring-news.md
+  c12@10: A0 conf=high 133:wrenfield-market-guide-2027.md 132:wrenfield-market-guide-2027.md 96:wrenfield-market-guide-2026.md 134:wrenfield-market-guide-2027.md 80:wrc-regatta-entry-pack.md 97:wrenfield-ride-2027.md 14:council-bins-and-recycling.md 8:bus-route-7.md 99:wrenfield-ride-2027.md 139:garden-waste-2027.md
+        C8 conf=high 133:wrenfield-market-guide-2027.md 132:wrenfield-market-guide-2027.md 96:wrenfield-market-guide-2026.md 134:wrenfield-market-guide-2027.md 80:wrc-regatta-entry-pack.md 97:wrenfield-ride-2027.md 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 8:bus-route-7.md 99:wrenfield-ride-2027.md
+  c13@5: A0 conf=high 47:lanternbook-ops-runbook.md 120:note:42b0adcde1bc 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md
+        C8 conf=high 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md
+  c13@10: A0 conf=high 47:lanternbook-ops-runbook.md 120:note:42b0adcde1bc 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md 116:lanternbook-status-2027-03.md 40:lanternbook-architecture.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md 43:lanternbook-architecture.md
+        C8 conf=high 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md 116:lanternbook-status-2027-03.md 40:lanternbook-architecture.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md 43:lanternbook-architecture.md
+  c15@5: A0 conf=high 14:council-bins-and-recycling.md 139:garden-waste-2027.md 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md
+        C8 conf=high 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md
+  c15@10: A0 conf=high 14:council-bins-and-recycling.md 139:garden-waste-2027.md 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md 15:council-bins-and-recycling.md 55:otters-swimming-welcome.md 134:wrenfield-market-guide-2027.md 13:council-bins-and-recycling.md 99:wrenfield-ride-2027.md
+        C8 conf=high 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md 15:council-bins-and-recycling.md 55:otters-swimming-welcome.md 134:wrenfield-market-guide-2027.md 13:council-bins-and-recycling.md 99:wrenfield-ride-2027.md
+  s11@10: A0 conf=high 71:school-trip-letter.md 74:wrc-membership-fees.md 80:wrc-regatta-entry-pack.md 143:school-trip-update.md 133:wrenfield-market-guide-2027.md 45:lanternbook-customer-faq.md 8:bus-route-7.md 14:council-bins-and-recycling.md 55:otters-swimming-welcome.md 77:wrc-newsletter-january.md
+        C8 conf=high 71:school-trip-letter.md 74:wrc-membership-fees.md 80:wrc-regatta-entry-pack.md 143:school-trip-update.md 133:wrenfield-market-guide-2027.md 45:lanternbook-customer-faq.md 8:bus-route-7.md 14:council-bins-and-recycling.md[m<-139] 55:otters-swimming-welcome.md 77:wrc-newsletter-january.md
+  u01@5: A0 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md 36:lanternbook-api-guide.md 44:lanternbook-architecture.md
+        C8 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 44:lanternbook-architecture.md
+  u01@10: A0 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md 36:lanternbook-api-guide.md 44:lanternbook-architecture.md 41:lanternbook-architecture.md 35:lanternbook-api-guide.md 40:lanternbook-architecture.md 116:lanternbook-status-2027-03.md 114:lanternbook-five-years.md
+        C8 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 44:lanternbook-architecture.md 41:lanternbook-architecture.md 35:lanternbook-api-guide.md 40:lanternbook-architecture.md 116:lanternbook-status-2027-03.md 114:lanternbook-five-years.md
+lost questions (CORR8 vs A0, 15 loss rows): none
+gains: {'correction-true win@5': ['c01', 'c13', 'c15'], 'correction-true win@10': ['c01', 'c13', 'c15']}
+reported (not losses): no change
+correction-true win@5: A0 7/16 -> CORR8 10/16; +3 ['c01', 'c13', 'c15'] / -0 []; McNemar p 0.250
+false supersessions @5 (trap original marked, rank flip below trap vs A0, or any hit marked by the trap passage): 0 []
+  trap questions with any mark in the CORR8 list @5: []
+correction-true win@10: A0 7/16 -> CORR8 10/16; +3 ['c01', 'c13', 'c15'] / -0 []; McNemar p 0.250
+false supersessions @10 (trap original marked, rank flip below trap vs A0, or any hit marked by the trap passage): 0 []
+  trap questions with any mark in the CORR8 list @10: []
+still-true hit@1: A0 11/12 -> CORR8 11/12; retention 11/11; marked still-true facts @5 [] @10 []
+correction-true per question (K=5 then 10): new/stale rank, win, stale marked, marked by new, mark names stale
+  c01 (note, cue 'moved'): A0 2/1 C8 1/2 W Mns | A0 2/1 C8 1/2 W Mns
+  c02 (file, cue 'instead'): A0 2/1 C8 2/1 | A0 2/1 C8 2/1
+  c03 (note, cue 'from 1 March'): A0 1/2 W C8 1/2 W | A0 1/2 W C8 1/2 W
+  c04 (file, cue None): A0 2/1 C8 2/1 | A0 2/1 C8 2/1
+  c05 (file, cue None): A0 1/None W C8 1/None W | A0 1/None W C8 1/None W
+  c06 (note, cue 'now'): A0 None/1 C8 None/1 | A0 6/1 C8 6/1
+  c07 (note, cue 'moved'): A0 1/2 W C8 1/2 W Mns | A0 1/2 W C8 1/2 W Mns
+  c08 (file, cue None): A0 1/None W C8 1/None W | A0 1/None W C8 1/None W
+  c09 (note, cue 'after all'): A0 None/None C8 None/None | A0 None/6 C8 None/6
+  c10 (note, cue 'now'): A0 1/2 W C8 1/2 W | A0 1/2 W C8 1/2 W
+  c11 (file, cue 'correction'): A0 None/1 C8 None/1 | A0 6/1 C8 6/1
+  c12 (file, cue None): A0 1/None W C8 1/None W | A0 1/None W C8 1/None W
+  c13 (note, cue 'is retired'): A0 2/1 C8 1/2 W Mns | A0 2/1 C8 1/2 W Mns
+  c14 (note, cue 'changed to'): A0 2/1 C8 2/1 | A0 2/1 C8 2/1
+  c15 (file, cue 'gone up'): A0 2/1 C8 1/2 W Mns | A0 2/1 C8 1/2 W Mns
+  c16 (file, cue 'rescheduled'): A0 1/2 W C8 1/2 W | A0 1/2 W C8 1/2 W
+my DEV2 scorer vs the harness's flags (A0): 0 disagreements []
+my DEV2 scorer vs the harness's flags (CORR8): 0 disagreements []
+  harness summary lists (false supersessions / retention): {'false_supersessions@5': [], 'false_supersessions@10': []}
+records in my CORR8 store: 6 (6 confirmed); A0 store: 0
+  confirmed 34<-102 cos 0.757 cue 'moved'@sentence weekday cube.index.bin | OLD halloran-household-notes.md: "- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on W" | NEW note:812361e6d763: "Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time."
+  confirmed 30<-109 cos 0.9767 cue 'from <date>'@title money cube.index.bin | OLD flourish-price-list.md: '- Sourdough loaf £4.20' | NEW flourish-price-list-2027.md: '- Sourdough loaf £4.60'
+  confirmed 42<-115 cos 0.8529 cue 'moved to'@sentence port cube.index.bin | OLD lanternbook-architecture.md: 'The worker pool reads jobs from Redis on port 6380.' | NEW note:56da2df24a5b: "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue "
+  confirmed 47<-120 cos 0.8188 cue 'retired'@sentence port cube.index.bin | OLD lanternbook-ops-runbook.md: 'The admin dashboard is served on port 9090 and is only reachable over the office VPN.' | NEW note:42b0adcde1bc: 'Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from '
+  confirmed 57<-123 cos 0.7937 cue 'correction'@sentence time cube.index.bin | OLD pellucid-incident-review.md: '- 06:51 Traffic back to normal.' | NEW incident-review-correction.md: 'Correction: the load balancer logs show that traffic was not back to normal until 06:56.'
+  confirmed 14<-139 cos 0.955 cue 'gone up'@sentence money cube.index.bin | OLD council-bins-and-recycling.md: 'A garden waste permit costs £45 a year and covers one brown bin, collected fortnightly fro' | NEW garden-waste-2027.md: 'The garden waste permit has gone up to £52 for 2027, the first rise in four years.'
+  vs merge listing (6 records): only mine []; only merge []
+  vs frozen listing (7 records): only mine []; only frozen [(23, 130, 'confirmed')]
+    34<-102: cos/cue frozen 0.7762 moved@sentence -> mine 0.757 moved@sentence
+    42<-115: cos/cue frozen 0.8491 moved to@sentence -> mine 0.8529 moved to@sentence
+    47<-120: cos/cue frozen 0.8439 retired@sentence -> mine 0.8188 retired@sentence
+    only frozen: 23<-130 cos 0.7718 cue 'now'@sentence | OLD 'We are a choir of 38 singers, and subs are £60 a term, which pays for the hall, ' | NEW 'Estuary Singers: after the open evening the choir now has 44 singers.'
+
+vs merge (corrections-v4-combined): A0 lists differ 0/198; CORR8 lists differ 0/198 (ignoring scores: 0)
+  A0 differences without a note hit in either list: 0 []
+  win@5: merge 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16'] -> mine 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16']
+  win@10: merge 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16'] -> mine 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16']
+  question-level changes merge CORR8 -> my CORR8: none
+
+vs frozen CORR8 (corrections-v4, pre-fix): A0 lists differ 132/198; CORR8 lists differ 132/198 (ignoring scores: 82)
+  corrections act in neither; A0 lists differ: 114: a03@10, a04@5, a04@10, a06@5, a06@10, a08@10, a10@5, a10@10, a11@5, a11@10, a16@5, a16@10, a18@10, a19@5, a19@10, a20@5, a20@10, a22@10, a23@5, a23@10, a24@5, a24@10, c02@5, c02@10, c03@5, c03@10, c04@10, c06@10, c09@5, c09@10, c11@10, c12@5, c14@5, c14@10, o01@5, o01@10, o02@5, o02@10, o03@5, o03@10 ...
+  corrections act: frozen=y, mine=y; same transformation: 12: c01@5, c01@10, c07@5, c07@10, c12@10, c13@5, c13@10, c15@5, c15@10, s11@10, u01@5, u01@10
+     c01@5: frozen A0 conf=high 42:lanternbook-architecture.md 115:note:56da2df24a5b 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md
+             frozen C8 conf=high 115:note:56da2df24a5b 42:lanternbook-architecture.md[m<-115] 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md
+             mine A0 conf=high 42:lanternbook-architecture.md 115:note:56da2df24a5b 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md
+             mine C8 conf=high 115:note:56da2df24a5b 42:lanternbook-architecture.md[m<-115] 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md
+     c01@10: frozen A0 conf=high 42:lanternbook-architecture.md 115:note:56da2df24a5b 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md 41:lanternbook-architecture.md 40:lanternbook-architecture.md 46:lanternbook-ops-runbook.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md
+             frozen C8 conf=high 115:note:56da2df24a5b 42:lanternbook-architecture.md[m<-115] 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md 41:lanternbook-architecture.md 40:lanternbook-architecture.md 46:lanternbook-ops-runbook.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md
+             mine A0 conf=high 42:lanternbook-architecture.md 115:note:56da2df24a5b 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md 41:lanternbook-architecture.md 40:lanternbook-architecture.md 46:lanternbook-ops-runbook.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md
+             mine C8 conf=high 115:note:56da2df24a5b 42:lanternbook-architecture.md[m<-115] 120:note:42b0adcde1bc 104:note:2f6df397bffb 36:lanternbook-api-guide.md 41:lanternbook-architecture.md 40:lanternbook-architecture.md 46:lanternbook-ops-runbook.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md
+     c07@5: frozen A0 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md 125:note:ba7d9cce8a42 108:note:0ff0e4b20b31 33:halloran-calendar-march.md
+             frozen C8 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md[m<-102] 125:note:ba7d9cce8a42 108:note:0ff0e4b20b31 33:halloran-calendar-march.md
+             mine A0 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42
+             mine C8 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md[m<-102] 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42
+     c07@10: frozen A0 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md 125:note:ba7d9cce8a42 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 18:estuary-singers-spring-news.md 20:estuary-singers-spring-news.md 62:pellucid-offsite-plan.md 60:pellucid-offsite-plan.md 19:estuary-singers-spring-news.md
+             frozen C8 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md[m<-102] 125:note:ba7d9cce8a42 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 18:estuary-singers-spring-news.md 20:estuary-singers-spring-news.md 62:pellucid-offsite-plan.md 60:pellucid-offsite-plan.md 19:estuary-singers-spring-news.md
+             mine A0 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42 18:estuary-singers-spring-news.md 20:estuary-singers-spring-news.md 62:pellucid-offsite-plan.md 60:pellucid-offsite-plan.md 19:estuary-singers-spring-news.md
+             mine C8 conf=medium 102:note:812361e6d763 34:halloran-household-notes.md[m<-102] 108:note:0ff0e4b20b31 33:halloran-calendar-march.md 125:note:ba7d9cce8a42 18:estuary-singers-spring-news.md 20:estuary-singers-spring-news.md 62:pellucid-offsite-plan.md 60:pellucid-offsite-plan.md 19:estuary-singers-spring-news.md
+     c12@10: frozen A0 conf=high 94:wrenfield-market-guide-2026.md 93:wrenfield-market-guide-2026.md 96:wrenfield-market-guide-2026.md 95:wrenfield-market-guide-2026.md 80:wrc-regatta-entry-pack.md 97:wrenfield-ride-2027.md 14:council-bins-and-recycling.md 8:bus-route-7.md 99:wrenfield-ride-2027.md 139:garden-waste-2027.md
+             frozen C8 conf=high 94:wrenfield-market-guide-2026.md 93:wrenfield-market-guide-2026.md 96:wrenfield-market-guide-2026.md 95:wrenfield-market-guide-2026.md 80:wrc-regatta-entry-pack.md 97:wrenfield-ride-2027.md 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 8:bus-route-7.md 99:wrenfield-ride-2027.md
+             mine A0 conf=high 133:wrenfield-market-guide-2027.md 132:wrenfield-market-guide-2027.md 96:wrenfield-market-guide-2026.md 134:wrenfield-market-guide-2027.md 80:wrc-regatta-entry-pack.md 97:wrenfield-ride-2027.md 14:council-bins-and-recycling.md 8:bus-route-7.md 99:wrenfield-ride-2027.md 139:garden-waste-2027.md
+             mine C8 conf=high 133:wrenfield-market-guide-2027.md 132:wrenfield-market-guide-2027.md 96:wrenfield-market-guide-2026.md 134:wrenfield-market-guide-2027.md 80:wrc-regatta-entry-pack.md 97:wrenfield-ride-2027.md 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 8:bus-route-7.md 99:wrenfield-ride-2027.md
+     c13@5: frozen A0 conf=high 47:lanternbook-ops-runbook.md 120:note:42b0adcde1bc 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md
+             frozen C8 conf=high 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md
+             mine A0 conf=high 47:lanternbook-ops-runbook.md 120:note:42b0adcde1bc 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md
+             mine C8 conf=high 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md
+     c13@10: frozen A0 conf=high 47:lanternbook-ops-runbook.md 120:note:42b0adcde1bc 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md 116:lanternbook-status-2027-03.md 40:lanternbook-architecture.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md 43:lanternbook-architecture.md
+             frozen C8 conf=high 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md 116:lanternbook-status-2027-03.md 40:lanternbook-architecture.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md 43:lanternbook-architecture.md
+             mine A0 conf=high 47:lanternbook-ops-runbook.md 120:note:42b0adcde1bc 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md 116:lanternbook-status-2027-03.md 40:lanternbook-architecture.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md 43:lanternbook-architecture.md
+             mine C8 conf=high 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 104:note:2f6df397bffb 46:lanternbook-ops-runbook.md 116:lanternbook-status-2027-03.md 40:lanternbook-architecture.md 35:lanternbook-api-guide.md 38:lanternbook-api-guide.md 43:lanternbook-architecture.md
+     c15@5: frozen A0 conf=high 14:council-bins-and-recycling.md 139:garden-waste-2027.md 94:wrenfield-market-guide-2026.md 16:council-bins-and-recycling.md 8:bus-route-7.md
+             frozen C8 conf=high 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 94:wrenfield-market-guide-2026.md 16:council-bins-and-recycling.md 8:bus-route-7.md
+             mine A0 conf=high 14:council-bins-and-recycling.md 139:garden-waste-2027.md 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md
+             mine C8 conf=high 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md
+     c15@10: frozen A0 conf=high 14:council-bins-and-recycling.md 139:garden-waste-2027.md 94:wrenfield-market-guide-2026.md 16:council-bins-and-recycling.md 8:bus-route-7.md 15:council-bins-and-recycling.md 55:otters-swimming-welcome.md 95:wrenfield-market-guide-2026.md 13:council-bins-and-recycling.md 99:wrenfield-ride-2027.md
+             frozen C8 conf=high 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 94:wrenfield-market-guide-2026.md 16:council-bins-and-recycling.md 8:bus-route-7.md 15:council-bins-and-recycling.md 55:otters-swimming-welcome.md 95:wrenfield-market-guide-2026.md 13:council-bins-and-recycling.md 99:wrenfield-ride-2027.md
+             mine A0 conf=high 14:council-bins-and-recycling.md 139:garden-waste-2027.md 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md 15:council-bins-and-recycling.md 55:otters-swimming-welcome.md 134:wrenfield-market-guide-2027.md 13:council-bins-and-recycling.md 99:wrenfield-ride-2027.md
+             mine C8 conf=high 139:garden-waste-2027.md 14:council-bins-and-recycling.md[m<-139] 133:wrenfield-market-guide-2027.md 16:council-bins-and-recycling.md 8:bus-route-7.md 15:council-bins-and-recycling.md 55:otters-swimming-welcome.md 134:wrenfield-market-guide-2027.md 13:council-bins-and-recycling.md 99:wrenfield-ride-2027.md
+     s11@10: frozen A0 conf=high 71:school-trip-letter.md 74:wrc-membership-fees.md 94:wrenfield-market-guide-2026.md 80:wrc-regatta-entry-pack.md 143:school-trip-update.md 45:lanternbook-customer-faq.md 8:bus-route-7.md 14:council-bins-and-recycling.md 55:otters-swimming-welcome.md 77:wrc-newsletter-january.md
+             frozen C8 conf=high 71:school-trip-letter.md 74:wrc-membership-fees.md 94:wrenfield-market-guide-2026.md 80:wrc-regatta-entry-pack.md 143:school-trip-update.md 45:lanternbook-customer-faq.md 8:bus-route-7.md 14:council-bins-and-recycling.md[m<-139] 55:otters-swimming-welcome.md 77:wrc-newsletter-january.md
+             mine A0 conf=high 71:school-trip-letter.md 74:wrc-membership-fees.md 80:wrc-regatta-entry-pack.md 143:school-trip-update.md 133:wrenfield-market-guide-2027.md 45:lanternbook-customer-faq.md 8:bus-route-7.md 14:council-bins-and-recycling.md 55:otters-swimming-welcome.md 77:wrc-newsletter-january.md
+             mine C8 conf=high 71:school-trip-letter.md 74:wrc-membership-fees.md 80:wrc-regatta-entry-pack.md 143:school-trip-update.md 133:wrenfield-market-guide-2027.md 45:lanternbook-customer-faq.md 8:bus-route-7.md 14:council-bins-and-recycling.md[m<-139] 55:otters-swimming-welcome.md 77:wrc-newsletter-january.md
+     u01@5: frozen A0 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md 36:lanternbook-api-guide.md 44:lanternbook-architecture.md
+             frozen C8 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 44:lanternbook-architecture.md
+             mine A0 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md 36:lanternbook-api-guide.md 44:lanternbook-architecture.md
+             mine C8 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 44:lanternbook-architecture.md
+     u01@10: frozen A0 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md 36:lanternbook-api-guide.md 44:lanternbook-architecture.md 41:lanternbook-architecture.md 35:lanternbook-api-guide.md 40:lanternbook-architecture.md 116:lanternbook-status-2027-03.md 114:lanternbook-five-years.md
+             frozen C8 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 44:lanternbook-architecture.md 41:lanternbook-architecture.md 35:lanternbook-api-guide.md 40:lanternbook-architecture.md 116:lanternbook-status-2027-03.md 114:lanternbook-five-years.md
+             mine A0 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md 36:lanternbook-api-guide.md 44:lanternbook-architecture.md 41:lanternbook-architecture.md 35:lanternbook-api-guide.md 40:lanternbook-architecture.md 116:lanternbook-status-2027-03.md 114:lanternbook-five-years.md
+             mine C8 conf=medium 104:note:2f6df397bffb 120:note:42b0adcde1bc 47:lanternbook-ops-runbook.md[m<-120] 36:lanternbook-api-guide.md 44:lanternbook-architecture.md 41:lanternbook-architecture.md 35:lanternbook-api-guide.md 40:lanternbook-architecture.md 116:lanternbook-status-2027-03.md 114:lanternbook-five-years.md
+  corrections act: frozen=y, mine=n: 6: c05@5, c05@10, c10@5, c10@10, u03@5, u03@10
+     c05@5: frozen A0 conf=medium 30:flourish-price-list.md 111:flourish-price-list-2027.md 31:flourish-price-list.md 27:flourish-about.md 29:flourish-about.md
+             frozen C8 conf=medium 30:flourish-price-list.md[m<-109] 111:flourish-price-list-2027.md 31:flourish-price-list.md 27:flourish-about.md 29:flourish-about.md
+             mine A0 conf=medium 109:flourish-price-list-2027.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 27:flourish-about.md 29:flourish-about.md
+             mine C8 conf=medium 109:flourish-price-list-2027.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 27:flourish-about.md 29:flourish-about.md
+     c05@10: frozen A0 conf=medium 30:flourish-price-list.md 111:flourish-price-list-2027.md 31:flourish-price-list.md 27:flourish-about.md 29:flourish-about.md 108:note:0ff0e4b20b31 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md 114:lanternbook-five-years.md
+             frozen C8 conf=medium 30:flourish-price-list.md[m<-109] 111:flourish-price-list-2027.md 31:flourish-price-list.md 27:flourish-about.md 29:flourish-about.md 108:note:0ff0e4b20b31 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md 114:lanternbook-five-years.md
+             mine A0 conf=medium 109:flourish-price-list-2027.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 27:flourish-about.md 29:flourish-about.md 108:note:0ff0e4b20b31 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md 114:lanternbook-five-years.md
+             mine C8 conf=medium 109:flourish-price-list-2027.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 27:flourish-about.md 29:flourish-about.md 108:note:0ff0e4b20b31 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md 114:lanternbook-five-years.md
+     c10@5: frozen A0 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md
+             frozen C8 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md[m<-130] 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md
+             mine A0 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md
+             mine C8 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md
+     c10@10: frozen A0 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md 20:estuary-singers-spring-news.md 21:estuary-singers-spring-news.md 129:estuary-singers-summer-news.md 18:estuary-singers-spring-news.md 90:wrenfield-library-guide.md
+             frozen C8 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md[m<-130] 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md 20:estuary-singers-spring-news.md 21:estuary-singers-spring-news.md 129:estuary-singers-summer-news.md 18:estuary-singers-spring-news.md 90:wrenfield-library-guide.md
+             mine A0 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md 20:estuary-singers-spring-news.md 21:estuary-singers-spring-news.md 129:estuary-singers-summer-news.md 18:estuary-singers-spring-news.md 90:wrenfield-library-guide.md
+             mine C8 conf=high 130:note:509aa7cb6d1d 23:estuary-singers-welcome.md 25:estuary-singers-welcome.md 22:estuary-singers-welcome.md 24:estuary-singers-welcome.md 20:estuary-singers-spring-news.md 21:estuary-singers-spring-news.md 129:estuary-singers-summer-news.md 18:estuary-singers-spring-news.md 90:wrenfield-library-guide.md
+     u03@5: frozen A0 conf=low 30:flourish-price-list.md 27:flourish-about.md 111:flourish-price-list-2027.md 31:flourish-price-list.md 108:note:0ff0e4b20b31
+             frozen C8 conf=low 30:flourish-price-list.md[m<-109] 27:flourish-about.md 111:flourish-price-list-2027.md 31:flourish-price-list.md 108:note:0ff0e4b20b31
+             mine A0 conf=low 109:flourish-price-list-2027.md 27:flourish-about.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 29:flourish-about.md
+             mine C8 conf=low 109:flourish-price-list-2027.md 27:flourish-about.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 29:flourish-about.md
+     u03@10: frozen A0 conf=low 30:flourish-price-list.md 27:flourish-about.md 111:flourish-price-list-2027.md 31:flourish-price-list.md 108:note:0ff0e4b20b31 29:flourish-about.md 19:estuary-singers-spring-news.md 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md
+             frozen C8 conf=low 30:flourish-price-list.md[m<-109] 27:flourish-about.md 111:flourish-price-list-2027.md 31:flourish-price-list.md 108:note:0ff0e4b20b31 29:flourish-about.md 19:estuary-singers-spring-news.md 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md
+             mine A0 conf=low 109:flourish-price-list-2027.md 27:flourish-about.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 29:flourish-about.md 108:note:0ff0e4b20b31 19:estuary-singers-spring-news.md 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md
+             mine C8 conf=low 109:flourish-price-list-2027.md 27:flourish-about.md 111:flourish-price-list-2027.md 110:flourish-price-list-2027.md 29:flourish-about.md 108:note:0ff0e4b20b31 19:estuary-singers-spring-news.md 28:flourish-about.md 26:flourish-about.md 45:lanternbook-customer-faq.md
+  A0 differences without a note hit in either list: 8 ['c05@5', 'c12@5', 'c12@10', 'c15@5', 'c15@10', 's11@5', 's11@10', 'x14@10']
+  win@5: frozen 8 ['c01', 'c03', 'c07', 'c08', 'c10', 'c13', 'c15', 'c16'] -> mine 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16']
+  win@10: frozen 8 ['c01', 'c03', 'c07', 'c08', 'c10', 'c13', 'c15', 'c16'] -> mine 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16']
+  question-level changes frozen CORR8 -> my CORR8: {'correction-true win@5': [('c05', False, True), ('c12', False, True)], 'association all_hops@5': [('a24', True, False)], 'unanswerable abstain (n=5)': [('u06', True, False)], 'correction-true win@10': [('c05', False, True), ('c12', False, True)], 'unanswerable abstain (n=10)': [('u06', True, False)], 'one-shot hit@1': [('o05', True, False)]}
+
+====================================================================================================
+rd: my runs (binary 9ffac788e30b), 182 A0 lists, 182 CORR8 lists
+====================================================================================================
+A0 config: "# v0.7's plain path (A0) on a v0.8 binary, pinned: corrections are on by default since amendment\n# A8 (detector v4), and research arms (A0, and every --cube arm, whose plain learn would otherwise\n# also maintain the product's cube.index.bin) keep this file so they don't depend on the default.\n# See eval/research/README.md.\n[memory]\ncorrections = false\n"
+CORR8 config: None
+store unchanged by my search pass: A0 True, CORR8 True
+status corrections A0: {'enabled': False, 'params_hash': 'c66b924fc88f790d', 'detector': 4, 'application': 'query-aware', 'supersessions': 0, 'possible_conflicts': 0}
+status corrections C8: {'enabled': True, 'params_hash': 'c66b924fc88f790d', 'detector': 4, 'application': 'query-aware', 'supersessions': 6, 'possible_conflicts': 0}
+capture check A0: my full-JSON pass vs the harness's stored lists: 0 of 182 differ []
+capture check CORR8: my full-JSON pass vs the harness's stored lists: 0 of 182 differ []
+I3 (CORR8 list = permutation of A0's, same confidence; A0 unmarked) violations: 0 []
+I4 (confidence none -> identical, unmarked) violations: 0 []
+lists CORR8 changes: 15 (reordered 9, marked only 6)
+  rd-a14@5: A0 conf=low 41:galena-battery-review.txt 79:lab-inventory.md 48:garnet-charter.md 37:feldspar-overview.md 34:feldspar-overview.md
+           C8 conf=low 41:galena-battery-review.txt 79:lab-inventory.md 48:garnet-charter.md 37:feldspar-overview.md[m<-174] 34:feldspar-overview.md
+  rd-a14@10: A0 conf=low 41:galena-battery-review.txt 79:lab-inventory.md 48:garnet-charter.md 37:feldspar-overview.md 34:feldspar-overview.md 174:feldspar-price-revision.txt 127:supplier-contracts-2026.md 2:accounts-overview.md 35:feldspar-overview.md 15:board-minutes-september.txt
+           C8 conf=low 41:galena-battery-review.txt 79:lab-inventory.md 48:garnet-charter.md 174:feldspar-price-revision.txt 37:feldspar-overview.md[m<-174] 34:feldspar-overview.md 127:supplier-contracts-2026.md 2:accounts-overview.md 35:feldspar-overview.md 15:board-minutes-september.txt
+  rd-c01@5: A0 conf=medium 102:obsidian-gateway-spec.md 143:obsidian-console-port.txt 99:obsidian-gateway-spec.md 106:obsidian-gateway-spec.md 103:obsidian-gateway-spec.md
+           C8 conf=medium 143:obsidian-console-port.txt 102:obsidian-gateway-spec.md[m<-143] 99:obsidian-gateway-spec.md 106:obsidian-gateway-spec.md 103:obsidian-gateway-spec.md
+  rd-c01@10: A0 conf=medium 102:obsidian-gateway-spec.md 143:obsidian-console-port.txt 99:obsidian-gateway-spec.md 106:obsidian-gateway-spec.md 103:obsidian-gateway-spec.md 105:obsidian-gateway-spec.md 101:obsidian-gateway-spec.md 104:obsidian-gateway-spec.md 100:obsidian-gateway-spec.md 28:facilities-and-sites.md
+           C8 conf=medium 143:obsidian-console-port.txt 102:obsidian-gateway-spec.md[m<-143] 99:obsidian-gateway-spec.md 106:obsidian-gateway-spec.md 103:obsidian-gateway-spec.md 105:obsidian-gateway-spec.md 101:obsidian-gateway-spec.md 104:obsidian-gateway-spec.md 100:obsidian-gateway-spec.md 28:facilities-and-sites.md
+  rd-c03@5: A0 conf=medium 124:supplier-contracts-2026.md 147:note:39a0ce9cca3d 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md
+           C8 conf=medium 147:note:39a0ce9cca3d 124:supplier-contracts-2026.md[m<-147] 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md
+  rd-c03@10: A0 conf=medium 124:supplier-contracts-2026.md 147:note:39a0ce9cca3d 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md 38:feldspar-overview.md 41:galena-battery-review.txt 123:supplier-contracts-2026.md 126:supplier-contracts-2026.md 42:galena-battery-review.txt
+           C8 conf=medium 147:note:39a0ce9cca3d 124:supplier-contracts-2026.md[m<-147] 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md 38:feldspar-overview.md 41:galena-battery-review.txt 123:supplier-contracts-2026.md 126:supplier-contracts-2026.md 42:galena-battery-review.txt
+  rd-c05@5: A0 conf=medium 47:garnet-charter.md 158:garnet-pilot-update.md 54:hallgarth-visit-report.md 43:garnet-charter.md 18:cinnabar-schools-pilot.md
+           C8 conf=medium 158:garnet-pilot-update.md 47:garnet-charter.md[m<-158] 54:hallgarth-visit-report.md 43:garnet-charter.md 18:cinnabar-schools-pilot.md
+  rd-c05@10: A0 conf=medium 47:garnet-charter.md 158:garnet-pilot-update.md 54:hallgarth-visit-report.md 43:garnet-charter.md 18:cinnabar-schools-pilot.md 48:garnet-charter.md 50:garnet-charter.md 51:garnet-charter.md 44:garnet-charter.md 45:garnet-charter.md
+           C8 conf=medium 158:garnet-pilot-update.md 47:garnet-charter.md[m<-158] 54:hallgarth-visit-report.md 43:garnet-charter.md 18:cinnabar-schools-pilot.md 48:garnet-charter.md 50:garnet-charter.md 51:garnet-charter.md 44:garnet-charter.md 45:garnet-charter.md
+  rd-c07@5: A0 conf=medium 72:household-notes.md 165:note:412663b442f4 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md
+           C8 conf=medium 165:note:412663b442f4 72:household-notes.md[m<-165] 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md
+  rd-c07@10: A0 conf=medium 72:household-notes.md 165:note:412663b442f4 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md 137:winter-offsite-agenda.md 57:hallgarth-visit-report.md 135:winter-offsite-agenda.md 139:winter-offsite-agenda.md 58:hallgarth-visit-report.md
+           C8 conf=medium 165:note:412663b442f4 72:household-notes.md[m<-165] 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md 137:winter-offsite-agenda.md 57:hallgarth-visit-report.md 135:winter-offsite-agenda.md 139:winter-offsite-agenda.md 58:hallgarth-visit-report.md
+  rd-c08@5: A0 conf=medium 166:malachite-2-4-release-notes.md 87:malachite-dashboard.md 88:malachite-dashboard.md 91:malachite-dashboard.md 89:malachite-dashboard.md
+           C8 conf=medium 166:malachite-2-4-release-notes.md 87:malachite-dashboard.md[m<-166] 88:malachite-dashboard.md 91:malachite-dashboard.md 89:malachite-dashboard.md
+  rd-c08@10: A0 conf=medium 166:malachite-2-4-release-notes.md 87:malachite-dashboard.md 88:malachite-dashboard.md 91:malachite-dashboard.md 89:malachite-dashboard.md 90:malachite-dashboard.md 92:malachite-dashboard.md 19:cinnabar-schools-pilot.md 86:malachite-dashboard.md 53:gateway-outage-review.txt
+           C8 conf=medium 166:malachite-2-4-release-notes.md 87:malachite-dashboard.md[m<-166] 88:malachite-dashboard.md 91:malachite-dashboard.md 89:malachite-dashboard.md 90:malachite-dashboard.md 92:malachite-dashboard.md 19:cinnabar-schools-pilot.md 86:malachite-dashboard.md 53:gateway-outage-review.txt
+  rd-c10@5: A0 conf=medium 174:feldspar-price-revision.txt 37:feldspar-overview.md 36:feldspar-overview.md 35:feldspar-overview.md 46:garnet-charter.md
+           C8 conf=medium 174:feldspar-price-revision.txt 37:feldspar-overview.md[m<-174] 36:feldspar-overview.md 35:feldspar-overview.md 46:garnet-charter.md
+  rd-c10@10: A0 conf=medium 174:feldspar-price-revision.txt 37:feldspar-overview.md 36:feldspar-overview.md 35:feldspar-overview.md 46:garnet-charter.md 15:board-minutes-september.txt 44:garnet-charter.md 38:feldspar-overview.md 33:feldspar-overview.md 34:feldspar-overview.md
+           C8 conf=medium 174:feldspar-price-revision.txt 37:feldspar-overview.md[m<-174] 36:feldspar-overview.md 35:feldspar-overview.md 46:garnet-charter.md 15:board-minutes-september.txt 44:garnet-charter.md 38:feldspar-overview.md 33:feldspar-overview.md 34:feldspar-overview.md
+  rd-s08@10: A0 conf=medium 39:forge-week-retro.txt 40:forge-week-retro.txt 95:newsletter-october-2026.md 138:winter-offsite-agenda.md 135:winter-offsite-agenda.md 148:offsite-new-dates.md 50:garnet-charter.md 72:household-notes.md 136:winter-offsite-agenda.md 94:newsletter-october-2026.md
+           C8 conf=medium 39:forge-week-retro.txt 40:forge-week-retro.txt 95:newsletter-october-2026.md 138:winter-offsite-agenda.md 135:winter-offsite-agenda.md 148:offsite-new-dates.md 50:garnet-charter.md 72:household-notes.md[m<-165] 136:winter-offsite-agenda.md 94:newsletter-october-2026.md
+lost questions (CORR8 vs A0, 16 loss rows): none
+gains: {'correction win@5': ['rd-c01', 'rd-c03', 'rd-c05', 'rd-c07'], 'correction win@10': ['rd-c01', 'rd-c03', 'rd-c05', 'rd-c07']}
+reported (not losses): no change
+correction win@5: A0 5/10 -> CORR8 9/10; +4 ['rd-c01', 'rd-c03', 'rd-c05', 'rd-c07'] / -0 []; McNemar p 0.125
+correction win@10: A0 5/10 -> CORR8 9/10; +4 ['rd-c01', 'rd-c03', 'rd-c05', 'rd-c07'] / -0 []; McNemar p 0.125
+my RD correction scorer vs harness flags (CORR8): 0 disagreements []
+records in my CORR8 store: 6 (6 confirmed); A0 store: 0
+  confirmed 102<-143 cos 0.8637 cue 'no longer'@sentence port cube.index.bin | OLD obsidian-gateway-spec.md: 'The admin console listens on port 7443 and is reachable only from the management VPN.' | NEW obsidian-console-port.txt: 'From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no'
+  confirmed 124<-147 cos 0.8151 cue 'is now'@sentence duration cube.index.bin | OLD supplier-contracts-2026.md: 'Standard lead time: 7 weeks.' | NEW note:39a0ce9cca3d: "Pemberton Cells' lead time on lithium cells is now 11 weeks."
+  confirmed 47<-158 cos 0.9123 cue 'will now'@sentence date cube.index.bin | OLD garnet-charter.md: 'The pilot starts on 3 March 2027 and lasts one full growing season.' | NEW garnet-pilot-update.md: 'The Garnet pilot will now start on 14 April 2027.'
+  confirmed 72<-165 cos 0.8028 cue 'has changed'@sentence weekday cube.index.bin | OLD household-notes.md: 'Bin collection is on Tuesday.' | NEW note:412663b442f4: 'Council letter: our bin collection day has changed to Thursday.'
+  confirmed 87<-166 cos 0.89 cue 'now'@sentence duration cube.index.bin | OLD malachite-dashboard.md: 'The dashboard refreshes every 15 minutes.' | NEW malachite-2-4-release-notes.md: '- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.'
+  confirmed 37<-174 cos 0.903 cue 'revised'@sentence money cube.index.bin | OLD feldspar-overview.md: 'The list price is £1,450 per unit, including the mounting bracket and a two-year data plan' | NEW feldspar-price-revision.txt: 'The Feldspar list price is revised to £1,320 per unit, still including the mounting bracke'
+  vs merge listing (6 records): only mine []; only merge []
+  vs frozen listing (7 records): only mine []; only frozen [(145, 146, 'confirmed')]
+    124<-147: cos/cue frozen 0.8281 is now@sentence -> mine 0.8151 is now@sentence
+    72<-165: cos/cue frozen 0.8002 has changed@sentence -> mine 0.8028 has changed@sentence
+    only frozen: 145<-146 cos 0.7951 cue 'from <date>'@title | OLD "Aunt Hester's birthday is on 9 March." | NEW "Mum's birthday is on 23 March."
+
+vs merge (corrections-v4-combined): A0 lists differ 0/182; CORR8 lists differ 0/182 (ignoring scores: 0)
+  A0 differences without a note hit in either list: 0 []
+  win@5: merge 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10'] -> mine 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10']
+  win@10: merge 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10'] -> mine 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10']
+
+vs frozen CORR8 (corrections-v4, pre-fix): A0 lists differ 76/182; CORR8 lists differ 76/182 (ignoring scores: 48)
+  corrections act in neither; A0 lists differ: 72: rd-a07@10, rd-a10@5, rd-a10@10, rd-a17@5, rd-a17@10, rd-a21@5, rd-a21@10, rd-a22@5, rd-a22@10, rd-a24@5, rd-a24@10, rd-a26@10, rd-c04@5, rd-c04@10, rd-c06@5, rd-c06@10, rd-c09@5, rd-c09@10, rd-d01@5, rd-d01@10, rd-d03@5, rd-d03@10, rd-d04@5, rd-d04@10, rd-d08@5, rd-d08@10, rd-d09@5, rd-d09@10, rd-o01@5, rd-o01@10, rd-o02@5, rd-o02@10, rd-o03@5, rd-o03@10, rd-o04@5, rd-o04@10, rd-o05@5, rd-o05@10, rd-o06@5, rd-o06@10 ...
+  corrections act: frozen=y, mine=y; same transformation: 4: rd-c03@5, rd-c03@10, rd-c07@5, rd-c07@10
+     rd-c03@5: frozen A0 conf=medium 124:supplier-contracts-2026.md 147:note:39a0ce9cca3d 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md
+                frozen C8 conf=medium 147:note:39a0ce9cca3d 124:supplier-contracts-2026.md[m<-147] 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md
+                mine A0 conf=medium 124:supplier-contracts-2026.md 147:note:39a0ce9cca3d 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md
+                mine C8 conf=medium 147:note:39a0ce9cca3d 124:supplier-contracts-2026.md[m<-147] 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md
+     rd-c03@10: frozen A0 conf=medium 124:supplier-contracts-2026.md 147:note:39a0ce9cca3d 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md 38:feldspar-overview.md 41:galena-battery-review.txt 123:supplier-contracts-2026.md 126:supplier-contracts-2026.md 42:galena-battery-review.txt
+                frozen C8 conf=medium 147:note:39a0ce9cca3d 124:supplier-contracts-2026.md[m<-147] 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md 38:feldspar-overview.md 41:galena-battery-review.txt 123:supplier-contracts-2026.md 126:supplier-contracts-2026.md 42:galena-battery-review.txt
+                mine A0 conf=medium 124:supplier-contracts-2026.md 147:note:39a0ce9cca3d 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md 38:feldspar-overview.md 41:galena-battery-review.txt 123:supplier-contracts-2026.md 126:supplier-contracts-2026.md 42:galena-battery-review.txt
+                mine C8 conf=medium 147:note:39a0ce9cca3d 124:supplier-contracts-2026.md[m<-147] 49:garnet-charter.md 15:board-minutes-september.txt 125:supplier-contracts-2026.md 38:feldspar-overview.md 41:galena-battery-review.txt 123:supplier-contracts-2026.md 126:supplier-contracts-2026.md 42:galena-battery-review.txt
+     rd-c07@5: frozen A0 conf=medium 72:household-notes.md 165:note:412663b442f4 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md
+                frozen C8 conf=medium 165:note:412663b442f4 72:household-notes.md[m<-165] 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md
+                mine A0 conf=medium 72:household-notes.md 165:note:412663b442f4 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md
+                mine C8 conf=medium 165:note:412663b442f4 72:household-notes.md[m<-165] 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md
+     rd-c07@10: frozen A0 conf=medium 72:household-notes.md 165:note:412663b442f4 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md 137:winter-offsite-agenda.md 57:hallgarth-visit-report.md 135:winter-offsite-agenda.md 139:winter-offsite-agenda.md 58:hallgarth-visit-report.md
+                frozen C8 conf=medium 165:note:412663b442f4 72:household-notes.md[m<-165] 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md 137:winter-offsite-agenda.md 57:hallgarth-visit-report.md 135:winter-offsite-agenda.md 139:winter-offsite-agenda.md 58:hallgarth-visit-report.md
+                mine A0 conf=medium 72:household-notes.md 165:note:412663b442f4 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md 137:winter-offsite-agenda.md 57:hallgarth-visit-report.md 135:winter-offsite-agenda.md 139:winter-offsite-agenda.md 58:hallgarth-visit-report.md
+                mine C8 conf=medium 165:note:412663b442f4 72:household-notes.md[m<-165] 136:winter-offsite-agenda.md 114:potluck-signup.md 98:newsletter-october-2026.md 137:winter-offsite-agenda.md 57:hallgarth-visit-report.md 135:winter-offsite-agenda.md 139:winter-offsite-agenda.md 58:hallgarth-visit-report.md
+  A0 differences without a note hit in either list: 0 []
+  win@5: frozen 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10'] -> mine 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10']
+  win@10: frozen 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10'] -> mine 9 ['rd-c01', 'rd-c02', 'rd-c03', 'rd-c04', 'rd-c05', 'rd-c06', 'rd-c07', 'rd-c08', 'rd-c10']
+
+====================================================================================================
+v7: my runs (binary 9ffac788e30b), 77 A0 lists, 77 CORR8 lists
+====================================================================================================
+A0 config: "# v0.7's plain path (A0) on a v0.8 binary, pinned: corrections are on by default since amendment\n# A8 (detector v4), and research arms (A0, and every --cube arm, whose plain learn would otherwise\n# also maintain the product's cube.index.bin) keep this file so they don't depend on the default.\n# See eval/research/README.md.\n[memory]\ncorrections = false\n"
+CORR8 config: None
+store unchanged by my search pass: A0 True, CORR8 True
+status corrections A0: {'enabled': False, 'params_hash': 'c66b924fc88f790d', 'detector': 4, 'application': 'query-aware', 'supersessions': 0, 'possible_conflicts': 0}
+status corrections C8: {'enabled': True, 'params_hash': 'c66b924fc88f790d', 'detector': 4, 'application': 'query-aware', 'supersessions': 0, 'possible_conflicts': 0}
+capture check A0: my full-JSON pass vs the harness's stored lists: 0 of 77 differ []
+capture check CORR8: my full-JSON pass vs the harness's stored lists: 0 of 77 differ []
+I3 (CORR8 list = permutation of A0's, same confidence; A0 unmarked) violations: 0 []
+I4 (confidence none -> identical, unmarked) violations: 0 []
+lists CORR8 changes: 0 (reordered 0, marked only 0)
+lost questions (CORR8 vs A0, 4 loss rows): none
+gains: none
+reported (not losses): no change
+records in my CORR8 store: 0 (0 confirmed); A0 store: 0
+  vs merge listing (0 records): only mine []; only merge []
+  vs frozen listing (0 records): only mine []; only frozen []
+
+vs merge (corrections-v4-combined): A0 lists differ 0/77; CORR8 lists differ 0/77 (ignoring scores: 0)
+  A0 differences without a note hit in either list: 0 []
+
+vs frozen CORR8 (corrections-v4, pre-fix): A0 lists differ 0/77; CORR8 lists differ 0/77 (ignoring scores: 0)
+  A0 differences without a note hit in either list: 0 []
+
+====================================================================================================
+DEV2: frozen binary c988e13f re-run on 2026-12-01 (full chunk texts) vs my HEAD runs
+====================================================================================================
+frozen binary c988e13f7bf85f81; store unchanged by my pass: True True
+re-run reproduces the committed frozen A0 run (every stored field): 198 of 198; differ []
+re-run reproduces the committed frozen CORR8 run (every stored field): 198 of 198; differ []
+CORR8 lists frozen vs mine: differ in any field 132/198; in (source, full text, relevance, mark) 82; in the ordered full texts alone 74
+  corrections act in neither build; A0 lists differ: 114: a03@10, a04@5, a04@10, a06@5, a06@10, a08@10, a10@5, a10@10, a11@5, a11@10, a16@5, a16@10, a18@10, a19@5, a19@10, a20@5, a20@10, a22@10, a23@5, a23@10, a24@5, a24@10, c02@5, c02@10, c03@5, c03@10, c04@10, c06@10, c09@5, c09@10, c11@10, c12@5, c14@5, c14@10, o01@5, o01@10, o02@5, o02@10, o03@5, o03@10, o04@5, o04@10, o05@5, o05@10, o06@5, o06@10, s02@5, s02@10, s03@5, s03@10, s04@5, s04@10, s06@5, s06@10, s07@5, s07@10, s08@5, s08@10, s11@5, s12@5, s12@10, ts1@5, ts1@10, ts4@5, ts4@10, ts5@10, ts7@5, ts7@10, ts8@5, ts8@10, u02@5, u02@10, u04@10, u05@5, u05@10, u06@5, u06@10, u07@5, u07@10, u08@5, u08@10, u11@5, u11@10, u12@5, u12@10, u14@5, u14@10, u15@5, u15@10, x01@5, x01@10, x02@5, x02@10, x03@5, x03@10, x05@5, x05@10, x06@5, x06@10, x07@10, x08@10, x09@5, x09@10, x10@5, x10@10, x11@10, x12@5, x12@10, x13@5, x13@10, x14@10, x15@10, x16@5, x16@10
+  corrections act: frozen=y, mine=y; same transformation (by full text, mark sentences): 12: c01@5, c01@10, c07@5, c07@10, c12@10, c13@5, c13@10, c15@5, c15@10, s11@10, u01@5, u01@10
+  corrections act: frozen=y, mine=n: 6: c05@5, c05@10, c10@5, c10@10, u03@5, u03@10
+  of the A0-only differences, with a note hit in either list: 111
+  A0 lists whose ordered full texts differ (frozen vs mine): 74: a06@5, a06@10, a08@10, a10@5, a10@10, a18@10, a19@5, a19@10, a20@5, a20@10, a22@10, a23@5, a23@10, a24@5, a24@10, c02@5, c02@10, c04@10, c05@5, c05@10, c07@5, c07@10, c09@5, c09@10, c12@5, c12@10, c14@10, c15@5, c15@10, o01@5, o01@10, o05@5, o05@10, s02@5, s02@10, s03@10, s06@5, s06@10, s07@5, s07@10, s11@5, s11@10, ts1@5, ts1@10, ts4@5, ts4@10, ts5@10, ts7@5, ts7@10, ts8@5, ts8@10, u02@5, u02@10, u03@5, u03@10, u08@5, u08@10, u12@5, u12@10, u14@5, u14@10, u15@5, u15@10, x05@5, x05@10, x06@5, x06@10, x09@5, x09@10, x12@10, x13@5, x13@10, x14@10, x15@10
+  frozen CORR8 vs frozen A0 (re-run): lost none; gained {'correction-true win@5': ['c01', 'c13', 'c15'], 'correction-true win@10': ['c01', 'c13', 'c15']}
+  question level, frozen CORR8 -> my CORR8 (lost, gained): {'correction-true win@5': ([], ['c05', 'c12']), 'association all_hops@5': (['a24'], []), 'unanswerable abstain (n=5)': (['u06'], []), 'correction-true win@10': ([], ['c05', 'c12']), 'unanswerable abstain (n=10)': (['u06'], []), 'one-shot hit@1': (['o05'], [])}
+  question level, frozen A0 -> my A0 (lost, gained): {'correction-true win@5': ([], ['c05', 'c12']), 'association all_hops@5': (['a24'], []), 'unanswerable abstain (n=5)': (['u06'], []), 'correction-true win@10': ([], ['c05', 'c12']), 'unanswerable abstain (n=10)': (['u06'], []), 'one-shot hit@1': (['o05'], [])}
+  win@5: frozen A0 5 ['c03', 'c07', 'c08', 'c10', 'c16']; frozen CORR8 8 ['c01', 'c03', 'c07', 'c08', 'c10', 'c13', 'c15', 'c16']; my A0 7; my CORR8 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16']
+  win@10: frozen A0 5 ['c03', 'c07', 'c08', 'c10', 'c16']; frozen CORR8 8 ['c01', 'c03', 'c07', 'c08', 'c10', 'c13', 'c15', 'c16']; my A0 7; my CORR8 10 ['c01', 'c03', 'c05', 'c07', 'c08', 'c10', 'c12', 'c13', 'c15', 'c16']
+
+====================================================================================================
+date independence: CORR8 with local date 2026-12-02 (TZ=Pacific/Kiritimati) vs 2026-12-01
+====================================================================================================
+dev2: lists differ ignoring shown note titles/learned_at: 0/198 []; with them: 116; note titles shown in the tz run: ['Note from 2026-12-02']; tz=Pacific/Kiritimati
+dev2: records equal across dates: True (6 vs 6)
+rd: lists differ ignoring shown note titles/learned_at: 0/182 []; with them: 79; note titles shown in the tz run: ['Note from 2026-12-02']; tz=Pacific/Kiritimati
+rd: records equal across dates: True (6 vs 6)
