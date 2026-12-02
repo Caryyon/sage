@@ -242,7 +242,8 @@ enum Commands {
         args_override_self = true,
         long_about = "Serve the SAGE Observatory: a public, live 3D view of a dedicated public demo brain that learns \
                       public-domain books from Project Gutenberg, one every --feed-interval, with a rate-limited search \
-                      box. No LLM, nothing visitors can write.\n\n\
+                      box. Nothing visitors can write; no LLM unless --llm on (a local Ollama model writes short answers \
+                      from the recalled passages, checked against them; visitors never reach it).\n\n\
                       It never touches your own SAGE data: --data-dir is required, and a directory that is (or contains) \
                       SAGE's data directory, or holds anything not learned from the public feed, is refused.\n\n\
                       Example:\n  sage observe --data-dir /srv/sage-observatory --seed-corpus ~/books\n\
