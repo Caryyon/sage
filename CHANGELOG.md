@@ -43,14 +43,16 @@ research track, `docs/research/memory-cube-design.md` §22).
     research dev, 0 of 77 on v0.7 dev) is either the fixes acting on plain retrieval, or one of two
     record changes. Both record changes come from the note's date leaving the sentence passages
     and the title:
-    - the false research-dev record (two birthdays, whose evidence was the note title's "from
-      <date>") is gone;
+    - the false research-dev record (two birthdays) is gone: its cue was the note title's "from
+      <date>", and the date in both notes' passages also lifted their cosine over 0.75 (0.795;
+      0.729 without the date, measured afterwards);
     - one true eval v2 dev record is gone (c10, a note found at cosine 0.772 with the date in its
-      passage, now under 0.75). c10 is won by plain search either way; only its mark is lost.
+      passage, 0.730 without it). c10 is won by plain search either way; only its mark is lost.
   - CORR8's sealed pass was measured without the fixes. The size of its win@5 gain is the one
-    property the combination could plausibly change: note-pair cosines moved by −0.025 to +0.004
-    on dev, and the newer-edition fix also lets plain search win edition changes. That can't be
-    measured again.
+    property the combination could plausibly change: on dev, the cosines of pairs with a note moved
+    by −0.066 to +0.004 (−0.025 to +0.004 for the records that remain, −0.042 for c10's, −0.066
+    for the birthday notes'), and the newer-edition fix also lets plain search win edition changes.
+    That can't be measured again.
 
 ### Fixed
 - A newer edition of a document is no longer hidden behind the older one. Near-duplicate

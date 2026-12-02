@@ -195,6 +195,14 @@ Cosines of the records that remain:
   - rd-c07 (72 ← 165): 0.800 → 0.803.
 - **Files** are unchanged.
 
+Cosines of the two records that are gone (measured afterwards with the merged build's own
+`v3::passage` and the bundled embedder, which reproduce every recorded cosine above to four
+decimals):
+
+- c10 (23 ← 130): 0.772 → **0.730**, under the 0.75 threshold;
+- the false birthday pair (145 ← 146): 0.795 → **0.729**. The date in both notes' passages lifted
+  it over 0.75 as well as giving it its cue, so it would fail (j) even with a cue of its own.
+
 A dream adds the same two `Suspect` records as A8's (72 → 119 and 94 → 133, which never act) and no
 `Confirmed` one.
 
@@ -214,9 +222,10 @@ Sealed2 ran CORR8 with notes titled "Note from 2026-12-01" in everything the det
 spent, so none of this can be checked.
 
 - **`win@5` net ≥ +3 (sealed: +4, one question of slack): plausibly, yes.** Two routes:
-  - *Cosine.* Without the date, note sentence passages move by up to −0.025 on dev, and one true
-    record (c10, at 0.772) fell below 0.75. A sealed win carried by a note record at a cosine
-    below about 0.78 could be lost the same way.
+  - *Cosine.* Without the date, the cosines of pairs with a note move by −0.066 to +0.004 on dev:
+    −0.025 to +0.004 for the records that remain, −0.042 for c10 (0.772 → 0.730, below 0.75) and
+    −0.066 for the false birthday pair (two notes). A sealed win carried by a note–file record at
+    a cosine below about 0.79 could be lost the same way (higher for two notes).
   - *The net against A0.* Fix 1 lets A0 win newer-edition corrections too (DEV2 c05 and c12). If
     one of sealed2's 4 wins was an edition, the net would shrink, though CORR8's own wins wouldn't.
   - *The title cue* is unlikely to matter for true corrections: by the shared plan, note
