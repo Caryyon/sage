@@ -68,7 +68,7 @@ open http://127.0.0.1:8090/live/
 | `--learn-threads N` | half the CPUs, at least 1 | threads for learning and map refits (at nice +10) |
 | `--healthcheck` | | GET `<bind><base>/healthz` and exit 0/1 (container health checks) |
 | `--llm off\|on` | `off` | written answers ([below](#written-answers---llm-on)); `off`: quoted answers only, no LLM |
-| `--llm-url URL` | `http://localhost:11434` | the Ollama server that writes answers (the pod: `http://192.168.0.94:11434`) |
+| `--llm-url URL` | `http://localhost:11434` | the Ollama server that writes answers (e.g. `http://<ollama-host>:11434` for an Ollama on another machine of the LAN) |
 | `--llm-model M` | `qwen2.5:7b` | must be installed there (never pulled); a cloud model is refused |
 | `--llm-cap-per-hour N` | `200` | answers written per hour, everybody together; then quoted |
 | `--llm-concurrency N` | `1` | answers written at once (1–8) |
@@ -316,7 +316,7 @@ reach the LLM: the server writes the answer and streams it to the asker.
      so no reload for other clients); if it then isn't all in VRAM it is unloaded at once and
      the answer is quoted. The visitor waits for the load while at least 8 s (or half the
      timeout) would be left to write; otherwise `warming_up`, and the load goes on for the next
-     visitor (measured on gmork: 46 s for a cold load from disk, 2.6 s from the page cache).
+     visitor (measured on the GPU machine: 46 s for a cold load from disk, 2.6 s from the page cache).
 4. **Safety pre-check** of the question: one short call (`SAFETY_SYSTEM`, at most 8 tokens,
    temperature 0) that returns one label: `OK`, or `ABOUT_YOU` (a question about the AI itself:
    is it human, its feelings, favourites, what it ate), `HARMFUL` (instructions to hurt someone
@@ -412,7 +412,7 @@ viewers get the same ids-only `recall` event as before. The log says what happen
 long it took, never what was asked or answered:
 
 ```
-[observe …] answers: written by qwen2.5:7b at http://192.168.0.94:11434 (200 an hour at most, 1 at a time, 20 s each), every sentence checked against its passage with the cross-encoder and word overlap
+[observe …] answers: written by qwen2.5:7b at http://<ollama-host>:11434 (200 an hour at most, 1 at a time, 20 s each), every sentence checked against its passage with the cross-encoder and word overlap
 [observe …] answer: written in 2.2 s (79 words, 3 passages cited)
 [observe …] answer: quoted instead after 1.9 s (checks_failed: unsupported)
 [observe …] answer: declined in 0.2 s (pre-check: off_topic)
@@ -459,7 +459,7 @@ paraphrases; −1.5 splits that band. The lexical rule passes sentences that cop
 closely without asking the cross-encoder.
 
 A smoke run of the release build (`sage observe --llm on` on that sandbox store, the real
-Ollama on gmork, questions over HTTP):
+Ollama on the GPU machine, questions over HTTP):
 
 | | |
 |---|---|
@@ -723,9 +723,9 @@ Service / Ingress, is the only way in. (`sage observe` run by hand still default
 `127.0.0.1:8090`.)
 
 Written answers are off in the image too; the deployment turns them on with arguments, e.g.
-Kubernetes `args: ["--llm", "on", "--llm-url", "http://192.168.0.94:11434"]` (the pod on
-carrion reaching the Ollama on gmork, which listens on all addresses). The pod needs nothing
-else: no GPU, no model files. If Ollama is down or the GPU is busy, answers are quoted.
+Kubernetes `args: ["--llm", "on", "--llm-url", "http://<ollama-host>:11434"]` (the pod
+reaching an Ollama on another machine of the LAN, which listens on all addresses). The pod
+needs nothing else: no GPU, no model files. If Ollama is down or the GPU is busy, answers are quoted.
 
 ```bash
 docker build -f Dockerfile.observatory -t sage-observatory .
