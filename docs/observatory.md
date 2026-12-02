@@ -558,10 +558,10 @@ their bounding box) fills 40% of the shorter side of the free frame (the part of
 answer card and the question box leave), centred there (`lib.js` `frameDistance`; the frame's
 centre is the camera's axis). It never comes nearer than 0.06 cube widths to the sphere's
 centre; hits spread so wide that they already fill that much of the view from the visitor's
-own distance (within 8%) leave the camera where it is. Of seven turns (±0.35 rad round, ±0.15 rad up or down) it takes the one with the
-fewest memories between the camera and the hits (nearer ones count more) that sees the hits
-spread out rather than foreshortened, preferring a 0.2 rad turn the way the cube turns by
-itself. Once in among the points, those between the camera and the hits fade by depth (from
+own distance (within 8%) leave the camera where it is. Of 21 gentle turns (0, ±0.1, ±0.2 or
+±0.35 rad round, each level or tilted 0.15 rad up or down) it takes the one with the fewest
+memories between the camera and the hits (nearer ones count more) that sees the hits spread
+out rather than foreshortened, preferring a 0.2 rad turn the way the cube turns by itself. Once in among the points, those between the camera and the hits fade by depth (from
 45% to 95% of the distance to the sphere's front; never the hits), and as the camera comes
 closer than its usual distance points grow less than they would (a zoom Z makes them Z^0.4
 larger, and no larger past 6×), so the neighbourhood stays a field of stars, not a wall of
