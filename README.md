@@ -320,11 +320,17 @@ and, for the combination with the fixes,
   - the note's title then held its date, "Note from <date>", and "from <date>" counts as a
     correction cue.
 
-  It changed nothing there, because the question asked *whose* birthday is in March. Since the
-  note fix, the detector doesn't see a note's date, and that record is gone. The first two
-  weaknesses remain: the same two notes with a cue in the sentence ("Mum's birthday is now on 23
-  March") could still be recorded. A question asking *when* Aunt Hester's birthday is would then
-  get the newer note first, with a mark on hers.
+  The date also lifted the two notes' cosine over the threshold: 0.795 with "Note from <date>" in
+  both passages, 0.729 without it. It changed nothing there, because the question asked *whose*
+  birthday is in March. Since the note fix, the detector doesn't see a note's date, and that
+  record is gone. A cue in the newer note's own sentence doesn't bring it back, because the
+  cosine stays under 0.75 (0.71–0.73): "Mum's birthday is now on 23 March", "… has changed to 23 March", "…
+  is now 23 March", "… has moved to 23 March" and "Correction: Mum's birthday is on 23 March" were
+  each checked, in the research development store and in a store of the two notes alone, and none
+  is recorded ("Hester's birthday is now on 23 March", at 0.829, is, as it should be). The first
+  two weaknesses are still in the detector, so a pair of that shape whose sentences are closer may
+  get through. If one does, a question asking *when* the older fact holds gets the newer passage
+  first, with a mark on the older one.
 - **A supersession marks a whole passage.** If a question asks about the changed statement, the
   mark shows on the older passage even when that passage also holds other facts that are still
   right.
