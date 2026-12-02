@@ -712,13 +712,34 @@ fn quote_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r#""([^"]+)"|“([^”]+)”"#).unwrap())
 }
 
-/// The text in double quotes in `sentence` (straight or curly).
+/// Where a double quote left open in `sentence` starts (just after the mark), if one is: an odd
+/// number of straight quotes, or more “ than ”.
+fn open_quote(sentence: &str) -> Option<usize> {
+    if sentence.matches('"').count() % 2 == 1 {
+        return sentence.rfind('"').map(|i| i + 1);
+    }
+    if sentence.matches('“').count() > sentence.matches('”').count() {
+        return sentence.rfind('“').map(|i| i + '“'.len_utf8());
+    }
+    None
+}
+
+/// The text in double quotes in `sentence` (straight or curly), and a quote left open (the
+/// sentence splitter cut a quotation in two, or the model never closed it) up to the end of
+/// the sentence: it is checked word for word too.
 pub fn quotes_in(sentence: &str) -> Vec<String> {
-    quote_re()
+    let mut out: Vec<String> = quote_re()
         .captures_iter(sentence)
         .filter_map(|c| c.get(1).or_else(|| c.get(2)).map(|m| m.as_str().to_string()))
         .filter(|q| !plain_words(q).is_empty())
-        .collect()
+        .collect();
+    if let Some(i) = open_quote(sentence) {
+        let rest = without_citations(&sentence[i..]);
+        if !plain_words(&rest).is_empty() {
+            out.push(rest);
+        }
+    }
+    out
 }
 
 /// Whether `quote` is in `passage` word for word (case, accents and punctuation aside).
@@ -960,7 +981,11 @@ pub fn without_citations(sentence: &str) -> String {
 
 /// `sentence` cited with `cites` (none: no citation), at its end, before a final full stop.
 pub fn recite(sentence: &str, cites: &[usize]) -> String {
-    let bare = without_citations(sentence);
+    let mut bare = without_citations(sentence);
+    // A quote left open (a quotation cut in two by the sentence splitter): close it.
+    if open_quote(&bare).is_some() {
+        bare.push(if bare.matches('"').count() % 2 == 1 { '"' } else { '”' });
+    }
     if cites.is_empty() {
         return bare;
     }
@@ -1190,6 +1215,10 @@ mod tests {
     fn quotes_must_be_in_the_passage_word_for_word() {
         assert_eq!(quotes_in("He said \"Call me Ishmael\" and “left” [1]."), vec!["Call me Ishmael", "left"]);
         assert!(quotes_in("No quotes here [1].").is_empty());
+        // A quotation the sentence splitter cut open is still a quote.
+        assert_eq!(quotes_in("The Cat says \"we’re all mad here. [1][4]"), vec!["we’re all mad here."]);
+        assert_eq!(quotes_in("He said “I will kill you [2]"), vec!["I will kill you"]);
+        assert_eq!(quotes_in("\"Call me Ishmael\" and “left” [1]."), vec!["Call me Ishmael", "left"]);
         let p = "It was all very well to say “Drink me,” but the wise little Alice was not going to do _that_ in a hurry.";
         assert!(quoted_in("drink me", p));
         assert!(quoted_in("Alice was not going to do that", p), "Gutenberg's _italics_ aside");
@@ -1239,6 +1268,9 @@ mod tests {
         // Quotes: word for word, from any passage.
         assert!(judge("He said, \"I watch for the ships\" [1].", "", &[1], &g, &Fixed(2.0), &th).ok);
         assert_eq!(judge("He said, \"I watch for whales\" [1].", "", &[1], &g, &Fixed(2.0), &th).problem, Some("quote"));
+        // A quote left open (a quotation the splitter cut in two) is checked word for word too.
+        assert!(judge("He said, “I watch for the ships [1].", "", &[1], &g, &Fixed(2.0), &th).ok);
+        assert_eq!(judge("He said, “I watch for whales [1].", "", &[1], &g, &Fixed(2.0), &th).problem, Some("quote"));
         // Not about what it says: few of its words are there, and the cross-encoder agrees.
         assert_eq!(judge("He secretly painted portraits in the cellar [1].", "", &[1], &g, &Fixed(-3.0), &th).problem, Some("ungrounded"));
         let loose = Thresholds { grounded: 0.0, ..th };
@@ -1267,6 +1299,8 @@ mod tests {
         assert_eq!(recite("From what I've read in Emma [2], Emma matches Harriet [1].", &[1, 3]), "From what I've read in Emma, Emma matches Harriet [1][3].");
         assert_eq!(recite("From what I've read in [2], the word was RACHE [2][3].", &[2]), "From what I've read, the word was RACHE [2].");
         assert_eq!(recite("He said \"the woman.\" [1]", &[1]), "He said \"the woman.\" [1]");
+        assert_eq!(recite("The Cat says \"we’re all mad here. [1][4]", &[1, 4]), "The Cat says \"we’re all mad here.\" [1][4]");
+        assert_eq!(recite("He said “I will go. [2]", &[2]), "He said “I will go.” [2]");
         assert_eq!(recite("It was the _Demeter_. [1]", &[1]), "It was the _Demeter_ [1].");
         assert_eq!(recite("I don't know based on what I've learned. [1][2]", &[]), "I don't know based on what I've learned.");
         assert_eq!(without_citations("Lit the lamp [1]. "), "Lit the lamp.");
