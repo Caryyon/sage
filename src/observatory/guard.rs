@@ -48,6 +48,13 @@ pub struct ProvenanceItem {
     pub sha256: String,
     /// Unix seconds.
     pub added_at: u64,
+    /// A downloaded book: the mirror that served it (its host, e.g. `gutenberg.pglaf.org`).
+    /// Absent for seed and feed-directory books, and in files from before mirrors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<String>,
+    /// A downloaded book: the exact URL it was downloaded from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_url: Option<String>,
 }
 
 impl Provenance {
@@ -256,6 +263,8 @@ mod tests {
                 url: "https://www.gutenberg.org/ebooks/11".into(),
                 sha256: crate::ingest::content_hash(text.as_bytes()),
                 added_at: 1,
+                mirror: None,
+                download_url: None,
             },
         );
         p.save(&data).unwrap();

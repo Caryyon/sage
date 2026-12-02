@@ -5,9 +5,9 @@
 //!
 //! | event    | when                                   | data                                                    |
 //! |----------|----------------------------------------|---------------------------------------------------------|
-//! | `learn`  | a book starts, per embedding batch, done/failed; on connect mid-book, a replay | [`LearnEvent`]: `phase`, `source`, `ids`, `positions`, `done`, `total`, `memories`, `replay` |
+//! | `learn`  | a book starts, per embedding batch, done/failed; on connect mid-book, a replay | [`LearnEvent`]: `phase`, `source` (with the `mirror` that served a downloaded book), `ids`, `positions`, `done`, `total`, `memories`, `replay` |
 //! | `recall` | someone searched                       | [`RecallEvent`]: hit ids and the overall confidence. **Never the query text.** |
-//! | `status` | on connect, every 15 s, after each book| [`StatusEvent`]: counts, what is being learned, last learned, next feed time |
+//! | `status` | on connect, every 15 s, after each book| [`StatusEvent`]: counts, what is being learned, last learned (each with its download `mirror`), next feed time |
 //! | `layout` | every position changed (refit) or a viewer fell behind | [`LayoutEvent`]: re-fetch `/api/snapshot?g=<generation>` |
 //! | `dream`  | reserved: consolidation links (Memory Cube "sleep"); not emitted yet | [`DreamEvent`]: `links` |
 //!
@@ -26,6 +26,10 @@ pub struct SourceRef {
     pub title: String,
     pub color: String,
     pub origin: String,
+    /// The download mirror that served the book (its host, e.g. `gutenberg.pglaf.org`).
+    /// Absent for books from the seed corpus or a feed directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +85,9 @@ pub struct Learning {
     pub done: usize,
     pub total: usize,
     pub started_at: u64,
+    /// The download mirror that served it, as in [`SourceRef::mirror`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -89,6 +96,9 @@ pub struct LastLearned {
     pub origin: String,
     pub chunks: usize,
     pub at: u64,
+    /// The download mirror that served it, as in [`SourceRef::mirror`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -187,7 +197,7 @@ mod tests {
     use serde_json::Value;
 
     fn src() -> SourceRef {
-        SourceRef { index: 2, title: "Dracula by Bram Stoker".into(), color: "#aabbcc".into(), origin: "gutenberg:345".into() }
+        SourceRef { index: 2, title: "Dracula by Bram Stoker".into(), color: "#aabbcc".into(), origin: "gutenberg:345".into(), mirror: None }
     }
 
     fn parse(e: &ObsEvent) -> (String, Value) {
@@ -222,8 +232,34 @@ mod tests {
         assert!((v["positions"][0].as_f64().unwrap() - 0.1235).abs() < 1e-6);
         assert_eq!(v["source"]["origin"], "gutenberg:345");
         assert_eq!(v["source"]["index"], 2);
+        assert!(v["source"].get("mirror").is_none(), "no mirror key for a book that wasn't downloaded");
         let keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
         assert_eq!(keys.len(), 8, "{keys:?}");
+    }
+
+    #[test]
+    fn downloaded_books_name_their_mirror() {
+        let mut s = src();
+        s.mirror = Some("gutenberg.pglaf.org".into());
+        let e = ObsEvent::Learn(LearnEvent {
+            phase: LearnPhase::Start,
+            source: s,
+            ids: vec![],
+            positions: vec![],
+            done: 0,
+            total: 10,
+            memories: 5,
+            at: 1,
+            replay: false,
+        });
+        let (_, v) = parse(&e);
+        assert_eq!(v["source"]["mirror"], "gutenberg.pglaf.org");
+        let last = LastLearned { title: "T".into(), origin: "gutenberg:74".into(), chunks: 3, at: 4, mirror: Some("aleph.pglaf.org".into()) };
+        let v = serde_json::to_value(&last).unwrap();
+        assert_eq!(v["mirror"], "aleph.pglaf.org");
+        // Older state files (no mirror) still load.
+        let old: LastLearned = serde_json::from_str(r#"{"title":"T","origin":"gutenberg:1","chunks":3,"at":4}"#).unwrap();
+        assert_eq!(old.mirror, None);
     }
 
     #[test]
@@ -246,7 +282,14 @@ mod tests {
             sources: 2,
             generation: 4,
             layout: "pca-3d".into(),
-            learning: Some(Learning { title: "Emma by Jane Austen".into(), origin: "gutenberg:158".into(), done: 64, total: 900, started_at: 5 }),
+            learning: Some(Learning {
+                title: "Emma by Jane Austen".into(),
+                origin: "gutenberg:158".into(),
+                done: 64,
+                total: 900,
+                started_at: 5,
+                mirror: Some("gutenberg.pglaf.org".into()),
+            }),
             last_learned: None,
             next_feed_at: Some(100),
             feed_remaining: 150,
@@ -259,6 +302,7 @@ mod tests {
         assert_eq!(name, "status");
         assert_eq!(v["schema"], SCHEMA);
         assert_eq!(v["learning"]["total"], 900);
+        assert_eq!(v["learning"]["mirror"], "gutenberg.pglaf.org");
         assert!(v["last_learned"].is_null());
 
         let (name, v) = parse(&ObsEvent::Layout(LayoutEvent { generation: 5, reason: "refit".into(), at: 1 }));

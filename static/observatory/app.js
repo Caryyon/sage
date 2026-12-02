@@ -211,7 +211,8 @@ function renderLearning() {
     const pct = l.total ? Math.round((100 * l.done) / l.total) : 0;
     $('now-fill').style.setProperty('--p', `${pct}%`);
     $('now-bar').setAttribute('aria-valuenow', String(pct));
-    setText('now-sub', `${fmt.format(l.done)} of ${fmt.format(l.total)} passages`);
+    // A downloaded book names the mirror that served it (gutenberg.org or a PGLAF mirror).
+    setText('now-sub', `${fmt.format(l.done)} of ${fmt.format(l.total)} passages${l.mirror ? ` · via ${l.mirror}` : ''}`);
   } else {
     setText('now-title', 'Resting between books');
     $('now-fill').style.setProperty('--p', '0%');
@@ -232,7 +233,8 @@ function onStatus(s) {
   renderLearning();
   if (s.last_learned) {
     setText('last-title', s.last_learned.title);
-    setText('last-sub', `${fmt.format(s.last_learned.chunks)} new memories · ${ago(s.last_learned.at)}`);
+    const via = s.last_learned.mirror ? ` · via ${s.last_learned.mirror}` : '';
+    setText('last-sub', `${fmt.format(s.last_learned.chunks)} new memories · ${ago(s.last_learned.at)}${via}`);
   }
   if (s.generation > state.generation && !s.learning) {
     state.pendingGeneration = s.generation;
@@ -262,7 +264,7 @@ function onLearn(e) {
   // The brain's memories, counting the book being read batch by batch.
   if (typeof e.memories === 'number') setText('stat-memories', fmt.format(e.memories));
   if (e.phase === 'start') {
-    state.learning = { title: src.title, done: 0, total: e.total };
+    state.learning = { title: src.title, done: 0, total: e.total, mirror: src.mirror };
     if (!state.reading || state.reading.origin !== src.origin) {
       state.reading = { index: src.index, title: src.title, color: src.color, origin: src.origin, at: e.at, ids: [], positions: [] };
     }
@@ -272,7 +274,8 @@ function onLearn(e) {
       renderBooks();
     }
     // A replay: the book was already being read when this page connected.
-    if (!e.replay) tick(`Started reading ${src.title} · ${fmt.format(e.total)} passages`, 'learn');
+    const via = src.mirror ? ` · downloaded from ${src.mirror}` : '';
+    if (!e.replay) tick(`Started reading ${src.title} · ${fmt.format(e.total)} passages${via}`, 'learn');
   } else if (e.phase === 'batch') {
     if (!state.reading || state.reading.origin !== src.origin) {
       state.reading = { index: src.index, title: src.title, color: src.color, origin: src.origin, at: e.at, ids: [], positions: [] };
@@ -286,7 +289,7 @@ function onLearn(e) {
     }
     view?.addPoints(e.ids, e.positions, src.index, src.color, { instant: !!e.replay });
     if (e.replay) tick(`Reading ${src.title} · ${fmt.format(e.done)} of ${fmt.format(e.total)} passages so far`, 'learn');
-    state.learning = { title: src.title, done: e.done, total: e.total };
+    state.learning = { title: src.title, done: e.done, total: e.total, mirror: src.mirror };
     renderLearning();
     const s = state.sources[src.index];
     if (s) {

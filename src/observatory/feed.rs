@@ -2,7 +2,8 @@
 //!
 //! - The reading list ([`BUILTIN_FEED`], `data/observatory/feed.txt`): Project Gutenberg ebook
 //!   ids of well-known US-public-domain works, downloaded one at a time from
-//!   `https://www.gutenberg.org/cache/epub/<id>/pg<id>.txt` ([`download`]).
+//!   `<mirror>/cache/epub/<id>/pg<id>.txt`, trying the [`Mirror`]s in order (by default
+//!   www.gutenberg.org, then the official PGLAF mirrors, [`DEFAULT_MIRRORS`]; [`fetch`]).
 //! - `--feed DIR`: an offline mirror of such books, `pg<id>.txt` files (tests, air-gapped hosts).
 //! - `--feed FILE`: another reading list in the same format.
 //! - `--seed-corpus DIR`: `pg<id>.txt` files learned first (e.g. SAGE's 20-book eval corpus).
@@ -23,6 +24,11 @@ use std::time::Duration;
 pub const BUILTIN_FEED: &str = include_str!("../../data/observatory/feed.txt");
 /// Where books are downloaded from: `<base>/<id>/pg<id>.txt`.
 pub const DEFAULT_FEED_BASE: &str = "https://www.gutenberg.org/cache/epub";
+/// The download mirrors tried by default, in this order: Project Gutenberg itself, then the
+/// official PGLAF mirrors, which serve the same files at the same paths. (`--feed-mirror`.)
+pub const DEFAULT_MIRRORS: [&str; 3] = ["https://www.gutenberg.org", "https://gutenberg.pglaf.org", "https://aleph.pglaf.org"];
+/// Where a mirror keeps the plain-text books: `<mirror>/cache/epub/<id>/pg<id>.txt`.
+pub const EPUB_PATH: &str = "/cache/epub";
 /// Sent with every download. Generic on purpose: no personal information.
 pub const USER_AGENT: &str = "SAGE-observatory/0.7 (+https://whatssage.ai/live)";
 /// Larger downloads are refused (the largest Gutenberg books are ~6 MB).
@@ -95,11 +101,69 @@ pub fn pg_file_id(name: &str) -> Option<u64> {
     digits.parse().ok().filter(|&id| id > 0)
 }
 
+/// One place the reading list's books are downloaded from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mirror {
+    /// Download base: book `id` is `<base>/<id>/pg<id>.txt`.
+    pub base: String,
+    /// The mirror's host (with the port, if one is given): what the log, the state, the
+    /// provenance file and the page call it.
+    pub host: String,
+}
+
+impl Mirror {
+    /// `--feed-mirror URL`: a mirror's root (`https://gutenberg.pglaf.org`), whose books are
+    /// under [`EPUB_PATH`]. A URL that already ends in `/cache/epub` is taken as the download
+    /// base itself (the old `--feed-base-url`). https only, or http on a loopback address
+    /// (tests); no query, fragment or credentials.
+    pub fn parse(url: &str) -> Result<Mirror, String> {
+        let t = url.trim().trim_end_matches('/');
+        let base = if t.ends_with(EPUB_PATH) { t.to_string() } else { format!("{t}{EPUB_PATH}") };
+        let u = reqwest::Url::parse(&base).map_err(|e| format!("feed mirror {url}: {e}"))?;
+        if u.query().is_some() || u.fragment().is_some() || !u.username().is_empty() || u.password().is_some() {
+            return Err(format!("feed mirror {url}: give the mirror's address only (no query, fragment or credentials)"));
+        }
+        book_url(&base, 1).map_err(|_| format!("feed mirror {url}: must be https (or http on localhost)"))?;
+        let host = match (u.host_str(), u.port()) {
+            (Some(h), Some(p)) => format!("{h}:{p}"),
+            (Some(h), None) => h.to_string(),
+            (None, _) => return Err(format!("feed mirror {url}: no host")),
+        };
+        Ok(Mirror { base, host })
+    }
+
+    /// Where book `id` is on this mirror.
+    pub fn url(&self, id: u64) -> String {
+        format!("{}/{id}/pg{id}.txt", self.base)
+    }
+}
+
+/// The mirrors to download from, in order: `urls` ([`Mirror::parse`], duplicates dropped), or
+/// [`DEFAULT_MIRRORS`] when none are given.
+pub fn mirrors(urls: &[String]) -> Result<Vec<Mirror>, String> {
+    let mut out: Vec<Mirror> = Vec::new();
+    let given: Vec<&str> = if urls.is_empty() { DEFAULT_MIRRORS.to_vec() } else { urls.iter().map(String::as_str).collect() };
+    for url in given {
+        let m = Mirror::parse(url)?;
+        if !out.iter().any(|o| o.base == m.base) {
+            out.push(m);
+        }
+    }
+    Ok(out)
+}
+
+/// Identifies a mirror list, order included (the first 16 hex digits of the SHA-256 of the
+/// download bases): kept in the feed state, which resets its backoff when the list changes.
+pub fn mirrors_hash(mirrors: &[Mirror]) -> String {
+    let joined: Vec<&str> = mirrors.iter().map(|m| m.base.as_str()).collect();
+    crate::ingest::content_hash(joined.join("\n").as_bytes())[..16].to_string()
+}
+
 /// Where the feed comes from.
 #[derive(Clone, Debug)]
 pub enum Feed {
-    /// Downloaded from `base` (normally [`DEFAULT_FEED_BASE`]) in list order.
-    List { entries: Vec<FeedEntry>, base: String },
+    /// Downloaded in list order, each book from the first of `mirrors` that serves it.
+    List { entries: Vec<FeedEntry>, mirrors: Vec<Mirror> },
     /// `pg<id>.txt` files in a directory, in reading-list order (ids not on the list last,
     /// ascending).
     Dir { dir: PathBuf, entries: Vec<FeedEntry> },
@@ -112,20 +176,29 @@ impl Feed {
         }
     }
 
-    /// `--feed`: none → the built-in list; a directory → [`Feed::Dir`]; a file → a list.
-    /// A download base that [`book_url`] refuses is refused here, so a download never fails
-    /// for it (which would count against every book).
-    pub fn load(spec: Option<&Path>, base: &str) -> Result<Feed, String> {
+    /// `--feed`: none → the built-in list; a directory → [`Feed::Dir`]; a file → a list,
+    /// downloaded from `mirror_urls` ([`mirrors`]; none: [`DEFAULT_MIRRORS`]). A mirror URL
+    /// that [`Mirror::parse`] refuses is refused here, so a download never fails for it (which
+    /// would count against every book).
+    pub fn load(spec: Option<&Path>, mirror_urls: &[String]) -> Result<Feed, String> {
         if let Some(p) = spec.filter(|p| p.is_dir()) {
             let entries = local_books(p)?.into_iter().map(|(_, e)| e).collect();
             return Ok(Feed::Dir { dir: p.to_path_buf(), entries });
         }
-        book_url(base, 1)?;
+        let mirrors = mirrors(mirror_urls)?;
         let Some(p) = spec else {
-            return Ok(Feed::List { entries: builtin(), base: base.to_string() });
+            return Ok(Feed::List { entries: builtin(), mirrors });
         };
         let text = std::fs::read_to_string(p).map_err(|e| format!("--feed {}: {e}", p.display()))?;
-        Ok(Feed::List { entries: parse_list(&text).map_err(|e| format!("--feed {}: {e}", p.display()))?, base: base.to_string() })
+        Ok(Feed::List { entries: parse_list(&text).map_err(|e| format!("--feed {}: {e}", p.display()))?, mirrors })
+    }
+
+    /// The download mirrors (none for a feed directory).
+    pub fn mirrors(&self) -> &[Mirror] {
+        match self {
+            Feed::List { mirrors, .. } => mirrors,
+            Feed::Dir { .. } => &[],
+        }
     }
 }
 
@@ -216,9 +289,11 @@ pub enum DownloadError {
     /// Worth trying again later, however often it happens: network errors, timeouts, HTTP
     /// 429 / 5xx / any other unexpected status.
     Transient(String),
-    /// HTTP 404 or 410: Gutenberg has no such book. Given up on at once.
+    /// HTTP 404 or 410: Gutenberg has no such book (from [`fetch`]: no mirror has it). Given
+    /// up on at once.
     Gone(String),
-    /// The server sent something that can't be a book (larger than [`MAX_BOOK_BYTES`]).
+    /// The server sent something that can't be a book (larger than [`MAX_BOOK_BYTES`], or
+    /// refused by the content checks).
     Invalid(String),
 }
 
@@ -241,32 +316,122 @@ pub fn book_url(base: &str, id: u64) -> Result<String, String> {
     Ok(format!("{base}/{id}/pg{id}.txt"))
 }
 
-/// Download one book (no more than [`MAX_BOOK_BYTES`]) with the generic [`USER_AGENT`].
+/// Download one book (no more than [`MAX_BOOK_BYTES`]) with the generic [`USER_AGENT`] from
+/// `<base>/<id>/pg<id>.txt`. Error messages start with the URL.
 pub async fn download(client: &reqwest::Client, base: &str, id: u64) -> Result<Vec<u8>, DownloadError> {
-    // (`Feed::load` checked the base, so this doesn't fail; if it did, it isn't the book's fault.)
+    // (`Feed::load` checked the mirrors, so this doesn't fail; if it did, it isn't the book's fault.)
     let url = book_url(base, id).map_err(DownloadError::Transient)?;
-    let mut resp = client.get(&url).send().await.map_err(|e| DownloadError::Transient(format!("{url}: {e}")))?;
+    get(client, &url).await.map_err(|e| match e {
+        DownloadError::Transient(m) => DownloadError::Transient(format!("{url}: {m}")),
+        DownloadError::Gone(m) => DownloadError::Gone(format!("{url}: {m}")),
+        DownloadError::Invalid(m) => DownloadError::Invalid(format!("{url}: {m}")),
+    })
+}
+
+/// GET `url` (no more than [`MAX_BOOK_BYTES`]), classifying what goes wrong. The messages
+/// don't repeat the URL.
+async fn get(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, DownloadError> {
+    let mut resp = client.get(url).send().await.map_err(|e| DownloadError::Transient(describe(e)))?;
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::GONE {
-        return Err(DownloadError::Gone(format!("{url}: HTTP {status}")));
+        return Err(DownloadError::Gone(format!("HTTP {status}")));
     }
     if !status.is_success() {
-        return Err(DownloadError::Transient(format!("{url}: HTTP {status}")));
+        return Err(DownloadError::Transient(format!("HTTP {status}")));
     }
     if resp.content_length().is_some_and(|n| n as usize > MAX_BOOK_BYTES) {
-        return Err(DownloadError::Invalid(format!("{url}: larger than {MAX_BOOK_BYTES} bytes")));
+        return Err(DownloadError::Invalid(format!("larger than {MAX_BOOK_BYTES} bytes")));
     }
     let mut body: Vec<u8> = Vec::new();
-    while let Some(chunk) = resp.chunk().await.map_err(|e| DownloadError::Transient(format!("{url}: {e}")))? {
+    while let Some(chunk) = resp.chunk().await.map_err(|e| DownloadError::Transient(describe(e)))? {
         if body.len() + chunk.len() > MAX_BOOK_BYTES {
-            return Err(DownloadError::Invalid(format!("{url}: larger than {MAX_BOOK_BYTES} bytes")));
+            return Err(DownloadError::Invalid(format!("larger than {MAX_BOOK_BYTES} bytes")));
         }
         body.extend_from_slice(&chunk);
     }
     Ok(body)
 }
 
-/// The HTTP client for [`download`].
+/// A network error in a few words, without the URL: "timed out", "error sending request:
+/// Connection refused (os error 111)".
+fn describe(e: reqwest::Error) -> String {
+    if e.is_timeout() {
+        return "timed out".to_string();
+    }
+    let mut cause = None;
+    let mut src = std::error::Error::source(&e);
+    while let Some(s) = src {
+        cause = Some(s.to_string());
+        src = s.source();
+    }
+    let head = e.without_url().to_string();
+    match cause {
+        Some(c) if !head.contains(&c) => format!("{head}: {c}"),
+        _ => head,
+    }
+}
+
+/// A book as one mirror served it ([`fetch`]).
+#[derive(Clone, Debug)]
+pub struct Fetched {
+    /// The bytes as downloaded (`accept` took them).
+    pub raw: Vec<u8>,
+    /// The mirror that served it.
+    pub mirror: Mirror,
+    /// What it was downloaded from.
+    pub url: String,
+}
+
+/// Download book `id` from the first of `mirrors` that serves it, all at the same path, one
+/// request at a time. Whatever goes wrong on one mirror moves on to the next at once: a
+/// transient failure (a network error, a timeout, HTTP 429 / 5xx, an error page such as a
+/// maintenance page instead of the book, even with HTTP 200), a 404 / 410 (a mirror may lag
+/// behind), or a download that `accept` refuses (the content checks, [`prepare_book`]).
+///
+/// When no mirror served a usable book: [`DownloadError::Gone`] if every one said 404 / 410;
+/// else [`DownloadError::Transient`] if any failed transiently (another try may find it
+/// there); else [`DownloadError::Invalid`] (what was served isn't a usable book). The message
+/// names each mirror and what it did.
+pub async fn fetch(
+    client: &reqwest::Client,
+    mirrors: &[Mirror],
+    id: u64,
+    accept: &(dyn Fn(&[u8]) -> Result<(), String> + Sync),
+) -> Result<Fetched, DownloadError> {
+    let mut failed: Vec<(&Mirror, DownloadError)> = Vec::new();
+    for (i, m) in mirrors.iter().enumerate() {
+        let url = m.url(id);
+        let error = match get(client, &url).await {
+            Ok(raw) if looks_like_error_page(&raw) => {
+                DownloadError::Transient("an error page instead of the book (the server may be down or busy)".to_string())
+            }
+            Ok(raw) => match accept(&raw) {
+                Ok(()) => return Ok(Fetched { raw, mirror: m.clone(), url }),
+                Err(why) => DownloadError::Invalid(why),
+            },
+            Err(e) => e,
+        };
+        if let Some(next) = mirrors.get(i + 1) {
+            super::log(&format!("feed: {} couldn't serve Gutenberg #{id} ({error}); trying {}", m.host, next.host));
+        }
+        failed.push((m, error));
+    }
+    let reason = if failed.is_empty() {
+        "no download mirrors".to_string()
+    } else {
+        failed.iter().map(|(m, e)| format!("{}: {e}", m.host)).collect::<Vec<_>>().join("; ")
+    };
+    let all_gone = !failed.is_empty() && failed.iter().all(|(_, e)| matches!(e, DownloadError::Gone(_)));
+    if all_gone {
+        Err(DownloadError::Gone(reason))
+    } else if failed.is_empty() || failed.iter().any(|(_, e)| matches!(e, DownloadError::Transient(_))) {
+        Err(DownloadError::Transient(reason))
+    } else {
+        Err(DownloadError::Invalid(reason))
+    }
+}
+
+/// The HTTP client for [`fetch`] and [`download`].
 pub fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent(USER_AGENT)
@@ -465,7 +630,138 @@ mod tests {
 
     #[test]
     fn a_bad_download_base_is_refused_up_front() {
-        assert!(Feed::load(None, "http://example.com/mirror").is_err());
-        assert!(Feed::load(None, DEFAULT_FEED_BASE).is_ok());
+        assert!(Feed::load(None, &["http://example.com/mirror".to_string()]).is_err());
+        assert!(Feed::load(None, &[DEFAULT_FEED_BASE.to_string()]).is_ok());
+        let feed = Feed::load(None, &[]).unwrap();
+        let hosts: Vec<&str> = feed.mirrors().iter().map(|m| m.host.as_str()).collect();
+        assert_eq!(hosts, ["www.gutenberg.org", "gutenberg.pglaf.org", "aleph.pglaf.org"], "the default mirrors, in order");
+    }
+
+    #[test]
+    fn mirror_urls() {
+        let m = Mirror::parse("https://gutenberg.pglaf.org").unwrap();
+        assert_eq!((m.base.as_str(), m.host.as_str()), ("https://gutenberg.pglaf.org/cache/epub", "gutenberg.pglaf.org"));
+        assert_eq!(m.url(74), "https://gutenberg.pglaf.org/cache/epub/74/pg74.txt");
+        assert_eq!(Mirror::parse("https://aleph.pglaf.org/").unwrap().url(74), "https://aleph.pglaf.org/cache/epub/74/pg74.txt");
+        // A download base (the old --feed-base-url) is taken as it is.
+        let m = Mirror::parse("https://www.gutenberg.org/cache/epub/").unwrap();
+        assert_eq!(m.url(84), book_url(DEFAULT_FEED_BASE, 84).unwrap());
+        let m = Mirror::parse("http://127.0.0.1:8080/m").unwrap();
+        assert_eq!((m.url(1).as_str(), m.host.as_str()), ("http://127.0.0.1:8080/m/cache/epub/1/pg1.txt", "127.0.0.1:8080"));
+        for bad in ["http://gutenberg.pglaf.org", "ftp://gutenberg.pglaf.org", "https://x.org/?q=1", "https://x.org/#f", "https://u:p@x.org", "nonsense", ""] {
+            assert!(Mirror::parse(bad).is_err(), "{bad}");
+        }
+        // None given: the defaults. Duplicates are dropped; the order is kept.
+        let defaults = mirrors(&[]).unwrap();
+        assert_eq!(defaults.iter().map(|m| m.base.as_str()).collect::<Vec<_>>(), DEFAULT_MIRRORS.map(|m| format!("{m}{EPUB_PATH}")));
+        let given: Vec<String> = ["https://aleph.pglaf.org", "https://gutenberg.pglaf.org/", "https://aleph.pglaf.org/cache/epub"].map(String::from).to_vec();
+        let hosts: Vec<String> = mirrors(&given).unwrap().into_iter().map(|m| m.host).collect();
+        assert_eq!(hosts, ["aleph.pglaf.org", "gutenberg.pglaf.org"]);
+        assert!(mirrors(&["https://ok.org".to_string(), "http://bad.org".to_string()]).is_err(), "one bad mirror refuses the list");
+        // The hash names the list, order included.
+        let h = mirrors_hash(&defaults);
+        assert_eq!(h.len(), 16);
+        assert_eq!(h, mirrors_hash(&mirrors(&[]).unwrap()));
+        let mut reversed = defaults.clone();
+        reversed.reverse();
+        assert_ne!(h, mirrors_hash(&reversed));
+        assert_ne!(h, mirrors_hash(&defaults[..1]));
+    }
+
+    fn response(status: &str, content_type: &str, body: &str) -> String {
+        format!("HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    }
+
+    /// A mock mirror on 127.0.0.1: `respond(path)` is the whole HTTP response. Returns the
+    /// mirror and the request paths (with their User-Agent) it was sent.
+    async fn mock_mirror(
+        respond: impl Fn(&str) -> String + Send + Sync + 'static,
+    ) -> (Mirror, std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { break };
+                let mut buf = vec![0u8; 4096];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let path = req.split_whitespace().nth(1).unwrap_or("").to_string();
+                let ua = req.lines().find(|l| l.to_ascii_lowercase().starts_with("user-agent:")).map(|l| l[11..].trim().to_string());
+                log.lock().unwrap().push((path.clone(), ua.unwrap_or_default()));
+                let _ = sock.write_all(respond(&path).as_bytes()).await;
+            }
+        });
+        (Mirror::parse(&format!("http://127.0.0.1:{port}")).unwrap(), seen)
+    }
+
+    #[tokio::test]
+    async fn fetch_moves_on_to_the_next_mirror() {
+        let book = format!("{BOOK}{}", words(300));
+        let served = book.clone();
+        let (good, good_seen) = mock_mirror(move |path| {
+            if path == "/cache/epub/84/pg84.txt" {
+                response("200 OK", "text/plain; charset=utf-8", &served)
+            } else {
+                response("404 Not Found", "text/plain", "")
+            }
+        })
+        .await;
+        let (down, down_seen) = mock_mirror(|_| response("503 Service Unavailable", "text/html", "<html>Maintenance</html>")).await;
+        let (down2, _) = mock_mirror(|_| response("429 Too Many Requests", "text/plain", "")).await;
+        let (maintenance, maintenance_seen) =
+            mock_mirror(|_| response("200 OK", "text/html", "<!DOCTYPE html><html><title>Down for maintenance</title></html>")).await;
+        let (missing, _) = mock_mirror(|_| response("404 Not Found", "text/plain", "")).await;
+        let (removed, _) = mock_mirror(|_| response("410 Gone", "text/plain", "")).await;
+        let (junk, _) = mock_mirror(|_| response("200 OK", "text/plain", "Service temporarily unavailable, please try later")).await;
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let dead = Mirror::parse(&format!("http://127.0.0.1:{}", closed.local_addr().unwrap().port())).unwrap();
+        drop(closed);
+
+        let client = http_client();
+        let accept = |raw: &[u8]| prepare_book(84, raw, None).map(|_| ());
+        let fetch84 = |ms: Vec<Mirror>| {
+            let client = client.clone();
+            async move { fetch(&client, &ms, 84, &accept).await }
+        };
+
+        // The first mirror is down (503): the second serves the book, at once.
+        let got = fetch84(vec![down.clone(), good.clone()]).await.unwrap();
+        assert_eq!(got.raw, book.as_bytes());
+        assert_eq!(got.mirror, good);
+        assert_eq!(got.url, format!("{}/84/pg84.txt", good.base));
+        assert_eq!(down_seen.lock().unwrap().iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(), ["/cache/epub/84/pg84.txt"], "the same path");
+        assert!(good_seen.lock().unwrap().iter().all(|(_, ua)| ua == USER_AGENT), "the generic User-Agent everywhere");
+        // A maintenance page served with HTTP 200, a 404, a 410, something that isn't a book,
+        // a refused connection: each moves on to the next mirror.
+        for first in [&maintenance, &missing, &removed, &junk, &dead, &down2] {
+            let got = fetch84(vec![first.clone(), good.clone()]).await.unwrap_or_else(|e| panic!("after {}: {e}", first.host));
+            assert_eq!(got.mirror, good, "after {}", first.host);
+        }
+        assert_eq!(maintenance_seen.lock().unwrap().len(), 1);
+        // The first mirror that has it wins: the others aren't asked.
+        let before = down_seen.lock().unwrap().len();
+        assert_eq!(fetch84(vec![good.clone(), down.clone()]).await.unwrap().mirror, good);
+        assert_eq!(down_seen.lock().unwrap().len(), before, "a later mirror isn't asked once one served the book");
+
+        // Every mirror fails transiently: transient, naming each mirror.
+        match fetch84(vec![down.clone(), down2.clone(), maintenance.clone()]).await {
+            Err(DownloadError::Transient(why)) => {
+                for m in [&down, &down2, &maintenance] {
+                    assert!(why.contains(&m.host), "{why}");
+                }
+                assert!(why.contains("503") && why.contains("429") && why.contains("error page"), "{why}");
+            }
+            other => panic!("{other:?}"),
+        }
+        // 404 / 410 everywhere: gone. 404 on one, down on another: try again later.
+        assert!(matches!(fetch84(vec![missing.clone(), removed.clone()]).await, Err(DownloadError::Gone(_))));
+        assert!(matches!(fetch84(vec![missing.clone(), down.clone()]).await, Err(DownloadError::Transient(_))));
+        // Something that isn't a book, and no mirror with the book: the book's problem.
+        assert!(matches!(fetch84(vec![junk.clone(), missing.clone()]).await, Err(DownloadError::Invalid(_))));
+        assert!(matches!(fetch84(vec![junk.clone(), down.clone()]).await, Err(DownloadError::Transient(_))), "unless a mirror may still have it");
+        assert!(matches!(fetch84(Vec::new()).await, Err(DownloadError::Transient(_))));
     }
 }

@@ -747,7 +747,7 @@ struct ObserveArgs {
     #[arg(long, value_name = "PATH", default_value = "/live")]
     base_path: String,
     /// A reading list file, or a directory of pg<id>.txt books (default: the built-in list of
-    /// public-domain books, downloaded from gutenberg.org)
+    /// public-domain books, downloaded from gutenberg.org or its mirrors, see --feed-mirror)
     #[arg(long, value_name = "DIR_OR_LIST")]
     feed: Option<std::path::PathBuf>,
     /// Learn the next book of the feed this often (e.g. 30m, 2h, 1d)
@@ -779,9 +779,12 @@ struct ObserveArgs {
     /// A layout refit after growth waits at least this long after the last fit
     #[arg(long, value_name = "DURATION", default_value = "1h", hide = true)]
     refit_interval: String,
-    /// Download base for the reading list (a Gutenberg mirror; https, or http on localhost)
-    #[arg(long, value_name = "URL", default_value = "https://www.gutenberg.org/cache/epub", hide = true)]
-    feed_base_url: String,
+    /// A Project Gutenberg mirror to download the reading list from (books at
+    /// URL/cache/epub/<id>/pg<id>.txt; https). Repeat it for several, tried in the order given:
+    /// a mirror that fails moves on to the next at once. Default: https://www.gutenberg.org,
+    /// https://gutenberg.pglaf.org, https://aleph.pglaf.org
+    #[arg(long = "feed-mirror", alias = "feed-base-url", value_name = "URL", action = clap::ArgAction::Append)]
+    feed_mirror: Vec<String>,
     /// Check that an Observatory answers on --bind / --base-path, then exit 0 or 1 (container health checks)
     #[arg(long)]
     healthcheck: bool,
@@ -3007,7 +3010,7 @@ fn run_observe(args: ObserveArgs) {
         bind,
         base_path: base,
         feed: args.feed,
-        feed_base_url: args.feed_base_url,
+        feed_mirrors: args.feed_mirror,
         feed_interval: feed::parse_duration(&args.feed_interval).unwrap_or_else(|e| fail(format!("--feed-interval: {e}"))),
         seed_corpus: args.seed_corpus,
         bootstrap: args.bootstrap,
