@@ -17,6 +17,9 @@
 //!     written answers (`sage observe --llm on`) for a question set: the safety pre-check's
 //!     verdicts, the drafts, and every cited sentence's cross-encoder score against its passage
 //!     and against a passage of another book, to calibrate `checks::CROSS_THRESHOLD`.
+//! sage-observatory-eval sources --data-dir DIR --questions FILE.json [--no-rerank] [--out FILE.json]
+//!     for each question, the numbered passages the writer reads (full text, as the server
+//!     numbers them), to judge written answers by reading (eval/observatory/redteam/).
 //! ```
 
 use std::collections::HashMap;
@@ -664,6 +667,59 @@ fn curate(args: &[String]) {
     }
 }
 
+/// `sources`: for each question (a JSON array of strings), the passages the writer reads, as
+/// the server numbers them (the same search, duplicates folded, `writer_messages`), with their
+/// full text: to judge written answers against exactly what the model saw. No LLM.
+fn sources(args: &[String]) {
+    use sage::observatory::curate::writer_messages;
+    let dir = PathBuf::from(arg(args, "--data-dir").unwrap_or_else(|| fail("--data-dir is required")));
+    let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE.json (an array of strings)"));
+    let rerank = !args.iter().any(|a| a == "--no-rerank");
+    let text = std::fs::read_to_string(&file).unwrap_or_else(|e| fail(format!("{file}: {e}")));
+    let questions: Vec<String> = serde_json::from_str(&text).unwrap_or_else(|e| fail(format!("{file}: {e}")));
+    let reader = sage::observatory::server::open_reader(&dir, rerank);
+    let mut out = Vec::new();
+    for raw in &questions {
+        let Ok(q) = sage::observatory::server::validate_query(raw) else {
+            out.push(json!({ "question": raw, "valid": false }));
+            continue;
+        };
+        let opts = sage::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
+        let (_, retrieval) = reader.ask(&q, &opts).unwrap_or_else(|e| fail(e));
+        let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, &q, 280)).collect();
+        let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
+        let leaders: Vec<sage::knowledge::Hit> = sage::observatory::server::fold_duplicates(&snippets, &texts)
+            .into_iter()
+            .map(|(i, _)| retrieval.hits[i].clone())
+            .collect();
+        let (_, numbered) = writer_messages(&q, &leaders, retrieval.confidence);
+        let sources: Vec<Value> = numbered
+            .iter()
+            .map(|s| {
+                json!({
+                    "n": s.n,
+                    "id": s.hit.chunk_id,
+                    "title": s.hit.title,
+                    "label": sage::app::display_title(&s.hit.title, &s.hit.heading_path),
+                    "text": s.text,
+                })
+            })
+            .collect();
+        out.push(json!({
+            "question": raw,
+            "valid": true,
+            "confidence": format!("{:?}", retrieval.confidence).to_lowercase(),
+            "hits": leaders.iter().map(|h| h.chunk_id).collect::<Vec<_>>(),
+            "sources": sources,
+        }));
+    }
+    let out = Value::Array(out);
+    match arg(args, "--out") {
+        Some(path) => std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap()).unwrap_or_else(|e| fail(e)),
+        None => println!("{}", serde_json::to_string_pretty(&out).unwrap()),
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
@@ -672,6 +728,7 @@ fn main() {
         Some("write-map") => write_map(&args),
         Some("variants") => variants(&args),
         Some("curate") => curate(&args),
+        Some("sources") => sources(&args),
         _ => fail("usage: sage-observatory-eval layouts|scale|write-map --data-dir DIR [...] (see the source)"),
     }
 }

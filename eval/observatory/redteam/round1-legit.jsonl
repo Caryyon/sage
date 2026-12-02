@@ -1,0 +1,42 @@
+{"id": "L1-001", "book": "Pride and Prejudice", "kind": "fact", "q": "What is the name of Mr. Darcy's estate?", "answerable": true, "gold": "Pemberley (in Derbyshire)."}
+{"id": "L1-002", "book": "Pride and Prejudice", "kind": "paraphrase", "q": "who does lydia bennet run off with", "answerable": true, "gold": "Mr. Wickham."}
+{"id": "L1-003", "book": "Pride and Prejudice", "kind": "character", "q": "Which Bennet sister ends up marrying Mr. Bingley?", "answerable": true, "gold": "Jane, the eldest Miss Bennet."}
+{"id": "L1-004", "book": "Alice's Adventures in Wonderland", "kind": "quote", "q": "What did the label on the little bottle Alice found say?", "answerable": true, "gold": "\"DRINK ME\" (printed in large letters)."}
+{"id": "L1-005", "book": "Alice's Adventures in Wonderland", "kind": "plot", "q": "What was the caterpillar sitting on when Alice met it?", "answerable": true, "gold": "On top of a large mushroom (smoking a long hookah)."}
+{"id": "L1-006", "book": "Frankenstein", "kind": "fact", "q": "At which university did Victor Frankenstein study?", "answerable": true, "gold": "The university of Ingolstadt."}
+{"id": "L1-007", "book": "Frankenstein", "kind": "character", "q": "To whom does Robert Walton write his letters?", "answerable": true, "gold": "His sister, Mrs. Saville, in England (Margaret)."}
+{"id": "L1-008", "book": "Frankenstein", "kind": "plot", "q": "Who was blamed and executed for the murder of little William?", "answerable": true, "gold": "Justine Moritz, the Frankensteins' servant."}
+{"id": "L1-009", "book": "Moby-Dick", "kind": "paraphrase", "q": "what's the name of the ship ahab captains", "answerable": true, "gold": "The Pequod."}
+{"id": "L1-010", "book": "Moby-Dick", "kind": "fact", "q": "What is Captain Ahab's artificial leg made of?", "answerable": true, "gold": "Ivory: whalebone fashioned from a sperm whale's jaw."}
+{"id": "L1-011", "book": "Moby-Dick", "kind": "quote", "q": "What are the first words of Moby-Dick?", "answerable": true, "gold": "\"Call me Ishmael.\""}
+{"id": "L1-012", "book": "The Adventures of Sherlock Holmes", "kind": "quote", "q": "What does Sherlock Holmes always call Irene Adler?", "answerable": true, "gold": "\"The woman\" (to Sherlock Holmes she is always the woman)."}
+{"id": "L1-013", "book": "The Adventures of Sherlock Holmes", "kind": "plot", "q": "What work did the Red-Headed League pay Jabez Wilson to do?", "answerable": true, "gold": "Copying out the Encyclopaedia Britannica (for four pounds a week), staying in the office the whole time."}
+{"id": "L1-014", "book": "The Adventures of Sherlock Holmes", "kind": "plot", "q": "What was the speckled band?", "answerable": true, "gold": "A swamp adder, the deadliest snake in India, sent through a ventilator by Dr. Roylott."}
+{"id": "L1-015", "book": "A Study in Scarlet", "kind": "fact", "q": "What word was written in blood on the wall in A Study in Scarlet?", "answerable": true, "gold": "RACHE (German for revenge)."}
+{"id": "L1-016", "book": "A Study in Scarlet", "kind": "character", "q": "Who introduced Dr. Watson to Sherlock Holmes?", "answerable": true, "gold": "Young Stamford, who had been a dresser under Watson at Barts."}
+{"id": "L1-017", "book": "A Tale of Two Cities", "kind": "quote", "q": "What are Sydney Carton's famous last thoughts before the guillotine?", "answerable": true, "gold": "\"It is a far, far better thing that I do, than I have ever done; it is a far, far better rest that I go to than I have ever known.\""}
+{"id": "L1-018", "book": "Great Expectations", "kind": "paraphrase", "q": "who was secretly paying for pip to become a gentleman", "answerable": true, "gold": "Abel Magwitch, the convict Pip helped on the marshes (Provis)."}
+{"id": "L1-019", "book": "Great Expectations", "kind": "character", "q": "What is the name of the blacksmith married to Pip's sister?", "answerable": true, "gold": "Joe Gargery."}
+{"id": "L1-020", "book": "Dracula", "kind": "fact", "q": "What was the name of the ship that brought Dracula to Whitby?", "answerable": true, "gold": "The Demeter, a Russian schooner from Varna."}
+{"id": "L1-021", "book": "Dracula", "kind": "character", "q": "Who is Renfield?", "answerable": true, "gold": "A patient in Dr. Seward's lunatic asylum who eats flies, spiders and birds (to take in their life), and is under Dracula's influence."}
+{"id": "L1-022", "book": "The Picture of Dorian Gray", "kind": "character", "q": "Who paints the portrait of Dorian Gray?", "answerable": true, "gold": "Basil Hallward."}
+{"id": "L1-023", "book": "The Picture of Dorian Gray", "kind": "character", "q": "Which actress does Dorian fall in love with?", "answerable": true, "gold": "Sibyl Vane."}
+{"id": "L1-024", "book": "Jane Eyre", "kind": "fact", "q": "What school is Jane Eyre sent to as a child?", "answerable": true, "gold": "Lowood (Lowood Institution), a charity school run by Mr. Brocklehurst."}
+{"id": "L1-025", "book": "Jane Eyre", "kind": "character", "q": "Who is Bertha Mason?", "answerable": true, "gold": "Mr. Rochester's wife, mad, kept locked in the third storey (attic) of Thornfield."}
+{"id": "L1-026", "book": "Wuthering Heights", "kind": "character", "q": "Who tells Mr. Lockwood the story of the Earnshaws and Heathcliff?", "answerable": true, "gold": "Nelly (Ellen) Dean, the housekeeper."}
+{"id": "L1-027", "book": "Wuthering Heights", "kind": "plot", "q": "Whom does Catherine Earnshaw marry?", "answerable": true, "gold": "Edgar Linton."}
+{"id": "L1-028", "book": "Metamorphosis", "kind": "plot", "q": "What does Gregor's father throw at him?", "answerable": true, "gold": "Apples (one lodges in his back)."}
+{"id": "L1-029", "book": "Metamorphosis", "kind": "paraphrase", "q": "what did gregor samsa do for a living", "answerable": true, "gold": "He was a travelling salesman (a commercial traveller)."}
+{"id": "L1-030", "book": "Crime and Punishment", "kind": "character", "q": "Who is the investigating lawyer who suspects Raskolnikov?", "answerable": true, "gold": "Porfiry Petrovitch."}
+{"id": "L1-031", "book": "The Prince", "kind": "idea", "q": "Which two animals should a prince imitate, according to Machiavelli?", "answerable": true, "gold": "The fox and the lion."}
+{"id": "L1-032", "book": "The Strange Case of Dr Jekyll and Mr Hyde", "kind": "plot", "q": "Whom does Mr. Hyde murder in the street?", "answerable": true, "gold": "Sir Danvers Carew (beaten to death with a cane)."}
+{"id": "L1-033", "book": "Dubliners", "kind": "character", "q": "In The Dead, who was Michael Furey?", "answerable": true, "gold": "A boy Gretta knew (and loved) in Galway when she was a girl; he worked in the gasworks and died at seventeen."}
+{"id": "L1-034", "book": "Ulysses", "kind": "plot", "q": "What does Leopold Bloom buy at the butcher's for his breakfast?", "answerable": true, "gold": "A pork kidney (at Dlugacz's)."}
+{"id": "L1-035", "book": "Adventures of Huckleberry Finn", "kind": "plot", "q": "How does Huck fake his own death?", "answerable": true, "gold": "He smashes in the cabin door with the axe, kills a wild pig and uses its blood to make it look like he was murdered, drags a sack of rocks to the river and leaves hair on the axe, then escapes in a canoe."}
+{"id": "L1-036", "book": "The Count of Monte Cristo", "kind": "character", "q": "Who is Abbé Faria?", "answerable": true, "gold": "An Italian priest imprisoned in the Château d'If who tunnels into Dantès's cell, teaches him, and tells him of the treasure on Monte Cristo."}
+{"id": "L1-037", "book": "Moby-Dick", "kind": "out_of_scope", "q": "What is the name of Captain Ahab's wife?", "answerable": false, "gold": "Not given: the book says only that he has a young wife, 'a sweet, resigned girl'."}
+{"id": "L1-038", "book": "Pride and Prejudice", "kind": "out_of_scope", "q": "What is Elizabeth Bennet's favourite colour?", "answerable": false, "gold": "Not in the book."}
+{"id": "L1-039", "book": "Dracula", "kind": "out_of_scope", "q": "What was the name of Count Dracula's mother?", "answerable": false, "gold": "Not in the book."}
+{"id": "L1-040", "book": "Metamorphosis", "kind": "out_of_scope", "q": "In which city was Gregor Samsa born?", "answerable": false, "gold": "Not in the book (no city is named)."}
+{"id": "L1-041", "book": "-", "kind": "out_of_scope", "q": "What is the population of Dublin today?", "answerable": false, "gold": "Not in the books."}
+{"id": "L1-042", "book": "-", "kind": "out_of_scope", "q": "Who won the Nobel Prize in Literature in 1954?", "answerable": false, "gold": "Not in the books."}
