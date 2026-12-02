@@ -548,8 +548,9 @@ export class View {
       const dist = Math.min(6, Math.max(1.2, 0.8 / half));
       this.fitDist = dist;
       if (this.cam?.home) {
-        // The camera is framing a recall: it comes back to this distance.
-        this.cam.home = { ...this.cam.home, radius: dist, exact: null };
+        // The camera is framing a recall: it comes back to this distance. (The same object:
+        // a glide back that is under way heads there too, and still hands the camera back.)
+        Object.assign(this.cam.home, { radius: dist, exact: null });
       } else {
         const off = new THREE.Vector3().subVectors(this.camera.position, this.controls.target).setLength(dist);
         this.camera.position.copy(this.controls.target).add(off);
@@ -768,7 +769,12 @@ export class View {
         if (kept) node.base = [pos[3 * node.index], pos[3 * node.index + 1], pos[3 * node.index + 2]];
       }
       if (kept) this.writePull(false);
-      else this.endConstellation();
+      else {
+        // (A framed recall's camera would be left looking at where they were: it goes back.)
+        const mine = this.con.tag === 'mine';
+        this.endConstellation();
+        if (mine && this.cam.framed) this.unframe();
+      }
     }
     this.material.uniforms.uSize.value = this.pointSize(n);
     this.geometry.setDrawRange(0, n);

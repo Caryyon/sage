@@ -570,7 +570,10 @@ holds, the camera drifts round the hits at 0.03 rad/s (eased in), so their depth
 The memories are drawn together, and citation badges pop in, once the camera has arrived (a
 badge laid out while the view turns would swing round its memory). When they are let go (above),
 the camera glides back to exactly the camera the visitor had (position and target, as they
-were when the framing began); auto-rotation resumes 8 s later. If the visitor drags, zooms or
+were when the framing began; if the free frame changed meanwhile, e.g. Clear took the answer
+card away or the window was resized, the same view at the distance that fits the new frame);
+auto-rotation resumes 8 s later. A snapshot reload that lets the constellation go (above) also
+sends the camera back. If the visitor drags, zooms or
 orbits at any point (or did since asking), the auto-camera stops where it is and leaves the
 camera to them for that question; it never fights them (a deep frame's distance is then the
 nearest they can zoom, until they zoom out past the usual 0.3). Hovering a citation or a
