@@ -763,20 +763,29 @@ async function ask(q) {
     showNotice(j.notice);
     return;
   }
-  renderHits(j);
+  // With a written answer coming, the passages wait for the probe to arrive: a refusal that
+  // has arrived by then (the server declines at once) is shown alone, with no passages or lines.
+  const written = j.hits.length && j.curate?.ticket ? openStream(j.curate.ticket) : null;
+  if (!written || !view) renderHits(j);
   if (!j.hits.length) {
     view?.clearRecall();
     setStatus('');
     showQuoted(j);
     return;
   }
-  const written = j.curate?.ticket ? openStream(j.curate.ticket) : null;
   // 1–2: the probe reaches the top hits, then they light up in rank order, joined by lines.
   const kind = recallKind(j.confidence, j.hits.map((h) => h.relevance));
   setStatus(`Recalled ${j.hits.length} ${j.hits.length === 1 ? 'passage' : 'passages'}; lighting them up by relevance…`);
   if (view) {
     await view.recallArrive(j.hits.slice(0, 3).map((h) => h.id));
+    // (Reduced motion: no probe flight to wait for; the stream gets a moment.)
+    if (written && reducedMotion) await sleep(300);
     if (!current()) return;
+    if (written?.queue.has('declined')) {
+      await streamAnswer(j, seq, written.queue, kind);
+      return;
+    }
+    if (written) renderHits(j);
     const secs = view.candidates(j.hits.map((h) => ({ ids: hitIds(h), relevance: h.relevance })), { kind });
     await sleep(secs * 1000 + 250);
     if (!current()) return;
@@ -929,9 +938,12 @@ async function streamAnswer(j, seq, queue, kind) {
   };
 
   try {
+    // A refusal that has already arrived is shown at once, without the stages before it.
+    const declined = queue.has('declined');
     for (;;) {
       const ev = await queue.next();
       if (!ev || !current()) break;
+      if (declined && ev.name !== 'declined') continue;
       if ((await handle(ev.name, ev.data)) === false || !current()) break;
     }
   } catch {

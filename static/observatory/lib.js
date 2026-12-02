@@ -181,6 +181,11 @@ export class EventQueue {
     if (this.ended) return Promise.resolve(null);
     return new Promise((r) => this.waiting.push(r));
   }
+
+  /** Whether an event named `name` has arrived and is still waiting to be played. */
+  has(name) {
+    return this.items.some((ev) => ev.name === name);
+  }
 }
 
 /** Read a `text/event-stream` body into `queue` until it ends (or fails); then `queue.end()`. */

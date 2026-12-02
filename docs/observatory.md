@@ -575,7 +575,10 @@ renamed; the answer stream's event names stay `stage`, `token`, `check`, `done`,
   `rel="noopener noreferrer"` (https opens in a new tab); anything else shows its label as plain
   text. Text goes in with `textContent`.
 - **Declined.** When the answer stream ends with `declined`, the page hides that question's
-  passages, lets the constellation go and shows only the refusal.
+  passages, lets the constellation go and shows only the refusal. With a written answer coming,
+  the passages wait for the probe to reach the hits (stage 1; with reduced motion, 0.3 s): a
+  refusal that has arrived by then (the server declines at once) is shown alone, and the
+  passages and lines are never shown.
 - **The answer stream opens early.** `GET /api/answer/<ticket>` is opened as soon as the search
   response arrives (the server starts writing then; a ticket is single use and expires after
   60 s), its events are buffered (`lib.js` `EventQueue`, `pumpEvents`) and played in step with

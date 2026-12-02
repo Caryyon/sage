@@ -203,6 +203,19 @@ test('the answer stream is buffered and played in order, then ends', async () =>
   assert.equal(await q.next(), null);
 });
 
+test('a refusal already in the buffer can be seen before it is played', async () => {
+  const q = new EventQueue();
+  assert.equal(q.has('declined'), false);
+  q.push({ name: 'stage', data: { stage: 'recalling' } });
+  q.push({ name: 'declined', data: { text: 'No.' } });
+  assert.equal(q.has('declined'), true);
+  assert.equal(q.has('done'), false);
+  assert.equal((await q.next()).name, 'stage');
+  assert.equal((await q.next()).name, 'declined');
+  // Played: no longer waiting.
+  assert.equal(q.has('declined'), false);
+});
+
 test('a response body is read into the queue as it arrives', async () => {
   const enc = new TextEncoder();
   const chunks = ['event: stage\ndata: {"stage":"choo', 'sing","sources":[]}\n\nevent: done\ndata: {"text":"ok"}\n\n'];
