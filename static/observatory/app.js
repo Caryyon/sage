@@ -221,8 +221,13 @@ function renderBooks() {
     n.textContent = fmt.format(s.chunks);
     state.bookCounts.set(s.i, n);
     li.append(sw, t, n);
+    li.dataset.i = String(s.i);
     const on = () => view?.focusSource(s.i);
-    const off = () => view?.focusSource(null);
+    // Back to the book picked in the legend, if any (hover and focus only preview one).
+    const off = () => {
+      const picked = ul.querySelector('li.active');
+      view?.focusSource(picked ? Number(picked.dataset.i) : null);
+    };
     li.addEventListener('mouseenter', on);
     li.addEventListener('mouseleave', off);
     li.addEventListener('focus', on);
@@ -231,6 +236,12 @@ function renderBooks() {
       const active = li.classList.toggle('active');
       for (const other of ul.children) if (other !== li) other.classList.remove('active');
       view?.focusSource(active ? s.i : null);
+    });
+    // Picked with the keyboard too.
+    li.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      li.click();
     });
     ul.append(li);
   }
