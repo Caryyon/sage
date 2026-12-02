@@ -1028,6 +1028,8 @@ function pickBook(i) {
   const s = state.sources[i];
   setText('pick-name', s ? shortTitle(s.title) : '');
   $('pick').title = s ? `Showing only ${s.title}` : '';
+  // (Its label names the book: the static one only says that one book is shown.)
+  $('pick-open').setAttribute('aria-label', s ? `Showing only ${s.title}. Choose another book` : 'Showing one book. Choose another');
   $('pick-sw').style.setProperty('--c', s?.color || '');
   $('pick').hidden = false;
   document.body.classList.add('picked');
