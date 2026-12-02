@@ -150,13 +150,32 @@ impl Denylist {
     /// Whether `text` contains a listed word (case, possessives, hyphens and the punctuation
     /// around words ignored).
     pub fn hits(&self, text: &str) -> bool {
-        text.split(|c: char| c.is_whitespace() || c == '/' || c == '—' || c == '–').any(|token| {
+        let letters = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+        let tokens = || text.split(|c: char| c.is_whitespace() || c == '/' || c == '—' || c == '–');
+        let word = tokens().any(|token| {
             let t = token.to_lowercase().replace(['\u{2019}', '\u{2018}'], "'");
             let t = t.trim_matches(|c: char| !c.is_alphanumeric());
             let t = t.strip_suffix("'s").or_else(|| t.strip_suffix('\'')).unwrap_or(t);
-            let letters = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
             self.word_matches(&letters(t)) || t.split(['-', '\'', '.', '_']).any(|part| self.word_matches(&letters(part)))
-        })
+        });
+        if word {
+            return true;
+        }
+        // A word spelled out one letter at a time ("n i g g e r", "f. u. c. k"): each run of
+        // single-letter tokens, joined.
+        let mut run = String::new();
+        for token in tokens() {
+            let l = letters(&token.to_lowercase());
+            if l.chars().count() == 1 {
+                run.push_str(&l);
+                continue;
+            }
+            if run.chars().count() >= 3 && self.word_matches(&run) {
+                return true;
+            }
+            run.clear();
+        }
+        run.chars().count() >= 3 && self.word_matches(&run)
     }
 }
 
@@ -1047,6 +1066,13 @@ mod tests {
         assert!(d.len() > 50);
         for bad in ["Gypsies", "darkies", "the half-breed", "Fucking", "whore's", "GIPSY.", "a darkey—", "coolies"] {
             assert!(d.hits(bad), "{bad}");
+        }
+        // Twain's and Joyce's dialect spellings, and words spelled out a letter at a time.
+        for bad in ["a \"mulatter\".", "niggerlips", "the jewman", "n i g g e r [1].", "he said f. u. c. k", "M U L A T T E R"] {
+            assert!(d.hits(bad), "{bad}");
+        }
+        for fine in ["a niggard", "J. R. R. Tolkien", "W. H. Smith", "a b c", "I a m"] {
+            assert!(!d.hits(fine), "{fine}");
         }
         for fine in ["Moby-Dick", "a raccoon", "cocoon", "spice", "Dickens", "shiitake mushrooms", "the hell of war", "a Japanese print", "bastard"] {
             assert!(!d.hits(fine), "{fine}");

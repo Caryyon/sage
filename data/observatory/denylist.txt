@@ -12,7 +12,7 @@
 # Lines starting with `#` are comments.
 
 # Racial and ethnic slurs, including period terms common in 19th-century books.
-nigger
+nigger*
 nigga
 niggah
 nigra
@@ -31,6 +31,7 @@ squaw
 halfbreed
 halfcaste
 mulatto
+mulatter
 quadroon
 octoroon
 chink
@@ -42,6 +43,8 @@ kike
 yid
 hebe
 sheeny
+jewman
+jewy
 dago
 wop
 spic
