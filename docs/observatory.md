@@ -492,12 +492,13 @@ two good drafts rejected by the checks): the gate (≥ 70%) fails on answering t
 ## Watching a recall
 
 `static/observatory/view.js` (the effects), `app.js` (the stages) and `lib.js` (small pure
-helpers: the tree, the pull, the answer stream's buffer, the countdown). A question, staged:
+helpers: the tree, the pull, the framing, the badge layout, the answer stream's buffer, the
+countdown). A question, staged:
 
 1. **Recall**: when the visitor asks, a glowing probe with a fading trail leaves the camera and
    dives into the cube; when the hits arrive it turns to the centroid of the top three, and on
    arrival an expanding shell and ring ripple through that region while the rest of the cube
-   dims.
+   dims. Then **the camera frames the hits** (the visitor's own question only, below).
 2. **Candidates**: the hits light up one after another in rank order (0.16 s apart), brighter
    the more relevant (high, medium, low), and **thin glowing lines join them as they do**: a
    minimum spanning tree over the hits' places in the cube (Prim's algorithm, `lib.js`
@@ -506,20 +507,30 @@ helpers: the tree, the pull, the answer stream's buffer, the countdown). A quest
    soon as both are lit, so the tree is complete when the last hit lights up. A line is about
    1.2 CSS pixels wide with a soft additive glow, tinted from one book's colour to the
    other's, stops just short of each memory, and its strength is the weaker end's relevance:
-   high 0.85, medium 0.6, low 0.35, none 0.15. (WebGL draws only 1-pixel lines, so each is a
-   quad widened on the screen in the vertex shader; one mesh, at most 48 lines.)
+   high 0.85, medium 0.6, low 0.35, none 0.15. A soft dark band about 2.4 CSS pixels wide is
+   drawn under each line (normal blending, before the additive line), so a thin line still
+   reads over a dense, bright part of the cube. (WebGL draws only 1-pixel lines, so each is a
+   quad widened on the screen in the vertex shader; one mesh for the lines and one for the
+   bands, sharing the quads; at most 48 lines.)
 3. **Choosing**: the passages given to the writer swell and brighten, the other candidates fade
    back, and **the memories being used are drawn together**: each eases a share of the way
-   toward their shared centroid over 1 s (30% of its offset; 14% when the recall's confidence
-   is low), never further than 0.07 cube widths, so they stay near home; the lines shorten with
-   them, and a faint glow gathers at the centroid. With `--llm off` there is no choosing: once
-   the hits have lit up, the ones that answered (all but relevance `none`) stay lit and are
-   drawn together the same way, as the quote appears.
+   toward their shared centroid over 1 s (34% of its offset; 24% when the recall's confidence
+   is low), once the camera has arrived. The cap is proportional: when the farthest would move
+   more than 0.05 cube widths, every offset shrinks by the same factor (`lib.js`
+   `pullOffsets`), so a spread constellation keeps its shape, contracts a little and stays near
+   home. The lines shorten with them, and a faint glow about the constellation's size gathers
+   at the centroid. With `--llm off` there is no choosing: once the hits have lit up, the ones
+   that answered (all but relevance `none`) stay lit and are drawn together the same way, as
+   the quote appears.
 4. **Curating**: once the answer has passed its checks it types into the answer card (nothing of
    an unchecked draft is ever shown); each citation `[n]` becomes a chip, and its memory gets a
-   numbered badge (a sprite, riding on the drawn-together place; badges of memories close
-   together on screen fan out in a row); the lines between cited memories brighten, the lines
-   of memories it didn't cite fade. Hovering, focusing or tapping a chip, or a passage in the
+   small numbered badge **beside it**, with a short tick to it, never on top of the lines: an
+   SVG over the canvas, laid out every frame (`lib.js` `placeBadges`) out from the
+   constellation's centre on the screen, clear of the lines, the other memories, the other
+   badges and the edge of the free frame; a badge stays on its side while that stays clear and
+   turns smoothly to another when a line comes across it (the camera drifting, the memories
+   drawn together). The lines between cited memories brighten, the lines of memories it didn't
+   cite fade. Hovering, focusing or tapping a chip, or a passage in the
    list, pulses its memory and glides the camera gently towards it; on a desktop a thin dashed
    line joins the chip to the memory.
 5. **Checking**: a sweep circles each cited memory in turn while its sentence is checked,
@@ -529,12 +540,44 @@ helpers: the tree, the pull, the answer stream's buffer, the countdown). A quest
 6. **Letting go**: points never move for good. The memories hold together for 3 s after the
    answer settles (6 s after the quote with `--llm off`), then return to their true places over
    1.5 s while the lines fade to half their strength; they stay, faint, while the answer is
-   shown. Clear, a new question or a refusal lets go at once (0.6 s). While memories are drawn
+   shown. 0.8 s later the camera glides back to the visitor's own. Clear, a new question or a
+   refusal lets go at once (0.6 s) and the camera glides back at once. While memories are drawn
    away from their places, everything that points at them follows where they are drawn: the
    hover tooltip, citation badges, the check sweeps, the camera glide and the connector line.
    A snapshot reload keeps the constellation only if all its memories are still in place (new
    books arrived); if one is missing (a book still being read or one that failed, e.g. on a
    reconnect) or moved (a refit), it is let go at once.
+
+**Framing the hits.** A recall's lines are only as long as the hits are far apart, and a
+strong recall's hits often sit within 20 CSS pixels of each other in the whole-cube view (five
+Moby-Dick passages for "What does Captain Ahab want?"; "Who is Queequeg?" within 3 pixels).
+So when the visitor's own recall arrives (confidence low or better), the camera glides for
+1.2 s, eased in and out (a dolly, even in proportion, with a gentle turn; up to about 2 s for
+a very deep zoom), until the hits' bounding sphere (`lib.js` `boundingSphere`: the middle of
+their bounding box) fills 40% of the shorter side of the free frame (the part of the screen the
+answer card and the question box leave), centred there (`lib.js` `frameDistance`; the frame's
+centre is the camera's axis). It never comes nearer than 0.06 cube widths to the sphere's
+centre; hits spread so wide that they already fill that much of the view from the visitor's
+own distance (within 8%) leave the camera where it is. Of seven turns (±0.35 rad round, ±0.15 rad up or down) it takes the one with the
+fewest memories between the camera and the hits (nearer ones count more) that sees the hits
+spread out rather than foreshortened, preferring a 0.2 rad turn the way the cube turns by
+itself. Once in among the points, those between the camera and the hits fade by depth (from
+45% to 95% of the distance to the sphere's front; never the hits), and as the camera comes
+closer than its usual distance points grow less than they would (a zoom Z makes them Z^0.4
+larger, and no larger past 6×), so the neighbourhood stays a field of stars, not a wall of
+blobs. The probe's ripple and the centroid's glow are sized to the constellation. While it
+holds, the camera drifts round the hits at 0.03 rad/s (eased in), so their depth reads.
+The memories are drawn together, and citation badges pop in, once the camera has arrived (a
+badge laid out while the view turns would swing round its memory). When they are let go (above),
+the camera glides back to exactly the camera the visitor had (position and target, as they
+were when the framing began); auto-rotation resumes 8 s later. If the visitor drags, zooms or
+orbits at any point (or did since asking), the auto-camera stops where it is and leaves the
+camera to them for that question; it never fights them (a deep frame's distance is then the
+nearest they can zoom, until they zoom out past the usual 0.3). Hovering a citation or a
+passage while framed turns the camera a little towards its memory and back to the frame.
+Nothing came together: no camera move. Reduced motion: no camera move. Other viewers' recalls
+never move anyone's camera. The page's own measure of how much the constellation and the pull
+show is below ("The constellation on the screen").
 
 **Nothing came together.** When the recall's overall confidence is `none`, or every hit is, the
 lines flicker in very faintly as the hits light up, nothing is drawn together, and within about
@@ -549,15 +592,47 @@ One constellation at a time: another viewer's recall while one is showing gets t
 the glow only, and a visitor's own question always replaces another's.
 
 Every stage lasts at least long enough to be seen (the server can be faster, e.g. from the
-cache). With `prefers-reduced-motion`: no probe flight, ripple, sweep, camera glide, pull or
-flicker; the memories simply light up, the lines appear at once at their final strength
-(none when nothing came together), badges appear in place. On a phone: the same lines, a
-little stronger, smaller badges and no connector line. The page labels written answers and
+cache). With `prefers-reduced-motion`: no probe flight, ripple, sweep, camera glide or framing,
+pull or flicker; the memories simply light up, the lines appear at once at their final strength
+(none when nothing came together), badges appear in place. On a phone: the same framing in the
+free frame between the caption and the answer card, the same lines, a little stronger, smaller
+badges and no connector line. The page labels written answers and
 says in "About this view" how they are made, and that the lines picture what SAGE is using,
 not how memories are stored; with `--llm off` it says, as before, that answers are quoted and
 no AI writes them (`<meta name="sage-answers" content="written|quoted">`). The view keeps
 60 fps with the 17,623-point store on the RTX 4070 Ti during a recall (Chromium, 1440×900 at
-device scale 2); the lines and the pull cost a few hundred floats a frame and one uniform.
+device scale 2); the lines and the pull cost a few hundred floats a frame and one uniform, the
+framing one pass over a few thousand points when the hits arrive (under 8 ms) and two
+uniforms a frame. The recall's effects (the ripple's shader, the sprites, the lines) are each
+drawn once, invisibly, in the first frames after load, and their programs kept: a GPU driver
+may finish a shader only when it is first really drawn, which cost 0.1–0.2 s in the middle of
+the first recall. The drawing buffer is resized only when the window's size changes (setting it
+reallocates the buffer even to the same size, which the answer card's comings and goings did).
+
+### The constellation on the screen
+
+Measured with the live site's map (its snapshot, served to a sandbox page whose searches return
+the same memory ids), Chromium on the RTX 4070 Ti, 1440×900 at device scale 2, `--llm off`,
+the camera still. "Extent": the largest distance across the hits on the screen, in CSS pixels,
+once every line is drawn; "pull": how far, on average (and at most), the memories drawn
+together move on the screen.
+
+| question | hits | before: extent / pull (mean, max) | now: camera distance; extent / pull (mean, max) |
+|---|---|---|---|
+| What does Captain Ahab want? (low) | 5, tight | 32 / 1.9 (2.5) | 0.39 (from 2.67); 246 / 26.2 (33.2) |
+| Who is Queequeg? (medium) | 5, very tight | 2.6 / 0.3 (0.5) | 0.06; 139 / 16.0 (32.5) |
+| Who is Sherlock Holmes? (medium) | 5, spread | 144 / 18.5 (24.6) | 1.61; 263 / 23.1 (32.1) |
+| What is love? (low) | 5, across the cube | 156 / 9.2 (16.7) | not moved; 156 / 5.1 (9.1), capped in proportion |
+| whats the plan with sage? (none) | 5 | 400 / 4.1 (5.0) apart | not moved; 400 / 3.3 (4.3) apart |
+
+On a Pixel 7 (the free frame 412×310 between the caption and the answer card): "What does
+Captain Ahab want?" 12 / 0.7 before, now 99 / 11.3 (camera at 0.63); "Who is Queequeg?" 0.9 /
+0.1, now 83 / 9.6; "Who is Sherlock Holmes?" 51 / 6.6, now 105 / 9.1. Every point is back at its exact place after the hold
+and after Clear (largest difference 0), and the camera at exactly the visitor's (position and
+target within 5·10⁻¹⁶, with auto-rotation on or off, after a second question, after hovering
+a passage). A drag while it glides in leaves the camera where the visitor put it; another
+viewer's recall and reduced motion never move it. No badge ever crossed a line (the layout's
+own count, every frame).
 
 ### Notices, refusals and the answer stream (the page's side)
 
@@ -601,6 +676,16 @@ into the details and back to the pill, and nothing is remembered between visits 
 in the legend is let go when they close). The page doesn't show how many people are watching
 (`status` still carries `viewers`). The cube takes the space the panel had.
 
+On a phone, while an answer is shown, the pill steps aside (as the old panel did) so the cube
+keeps its height between the caption and the answer card; without WebGL it stays (there is no
+cube), and the WebGL note moves up under it, clear of the answer card. Picking a book in the
+phone's details sheet closes the sheet to a small chip beside the pill, "Showing <book> ×",
+so its memories can be seen in the cube; the pick holds until × (every book again) or another
+pick (tap the chip to reopen the details); memories a recall lights up are never dimmed by it.
+In the details (popover or sheet) the heading and the sheet's drag handle stay put while the
+list below them scrolls, and rows fade out at the heading's edge instead of showing through
+it.
+
 The countdown is `lib.js` `untilText`: rounded once, to the minute, minutes carried into hours
 ("in about 1 h", never "in about 23 h 60 min"); under a minute "in under a minute"; due or past
 due "any moment now".
@@ -610,7 +695,10 @@ due "any moment now".
 `tests/observatory_js/lib.test.mjs` unit-tests `lib.js` with node (`node --test
 tests/observatory_js/`; also run by `cargo test --features observatory`, `assets::tests`, when
 node 18+ is installed): the countdown and "ago" wording, short titles, the link filter, the
-spanning tree (against brute force), the growth order, the pull, the event parser and buffer.
+spanning tree (against brute force), the growth order, the pull and its proportional cap, the
+framing (the sphere, the distance against the projection formula, the eased glide's ends and
+its short way round), the badge layout (clear of lines and of each other, out from the centre,
+staying put), the event parser and buffer.
 The notice, the refusal and the early stream were checked in Chromium with the routes
 intercepted (Playwright), and against a sandbox `sage observe --llm on`.
 

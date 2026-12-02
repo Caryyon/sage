@@ -18,7 +18,7 @@
 
 import * as THREE from './three.module.min.js';
 import { OrbitControls } from './OrbitControls.js';
-import { growthPlan, pullOffsets, recallKind } from './lib.js';
+import { badgeAt, boundingSphere, easeInOut, frameDistance, growthPlan, placeBadges, posePath, pullOffsets, recallKind } from './lib.js';
 
 const FLY_SECONDS = 2.4;
 // A refit: every point glides to its new place over MOVE_SECONDS, starting up to
@@ -43,15 +43,32 @@ const NONE_LEVEL = 0.3;
 const EDGE_SECONDS = 0.42;
 const MAX_EDGES = 48;
 // Drawn together: each used memory moves this share of the way to their centroid (low
-// confidence: less), never further than PULL_CAP (cube widths), over PULL_SECONDS; let go over
-// RELAX_SECONDS (RELAX_FAST on Clear or a new question). Nothing came together: they drift
-// apart by at most APART_CAP and settle back.
-const PULL_SHARE = { strong: 0.3, low: 0.14 };
-const PULL_CAP = 0.07;
+// confidence: less), the farthest never further than PULL_CAP (cube widths: the others in
+// proportion), over PULL_SECONDS; let go over RELAX_SECONDS (RELAX_FAST on Clear or a new
+// question). Nothing came together: they drift apart by at most APART_CAP and settle back.
+const PULL_SHARE = { strong: 0.34, low: 0.24 };
+const PULL_CAP = 0.05;
 const APART_CAP = 0.012;
 const PULL_SECONDS = 1.0;
 const RELAX_SECONDS = 1.5;
 const RELAX_FAST = 0.6;
+// The visitor's own recall is framed: the camera glides (FRAME_SECONDS, eased in and out, a
+// dolly and a gentle turn; a little longer for a deep zoom) until the hits' bounding sphere
+// fills FRAME_SHARE of the shorter side of the free part of the screen, never nearer than
+// FRAME_MIN (cube widths) to its centre; it holds while the memories are drawn together and let
+// go, then glides back to the visitor's own camera (FRAME_BACK s after they are let go). Points
+// between the camera and the hits fade, and as the camera comes closer than usual points grow
+// less than they would (Z^SIZE_GROW for a zoom Z), and not at all past SIZE_ZOOM×.
+const FRAME_SECONDS = 1.2;
+const FRAME_SHARE = 0.4;
+const FRAME_MIN = 0.06;
+const FRAME_TURN = 0.2;
+const FRAME_BACK = 0.8;
+const SIZE_GROW = 0.4;
+const SIZE_ZOOM = 6;
+// While it holds a framed recall the camera drifts round it, slowly (rad/s, the way the cube
+// turns by itself), so its depth reads.
+const FRAME_DRIFT = 0.03;
 
 export function webglAvailable() {
   try {
@@ -72,6 +89,8 @@ const VERTEX = /* glsl */ `
   uniform float uMove0;
   uniform float uMoveDur;
   uniform float uPullK;
+  uniform float uSizeK;
+  uniform vec2 uNear;
   attribute vec3 aFrom;
   attribute vec3 aPrev;
   attribute vec3 aColor;
@@ -100,19 +119,23 @@ const VERTEX = /* glsl */ `
     float pa = uTime - aPulse;
     float pulse = pa >= 0.0 ? exp(-pa / 1.2) : 0.0;
     float hi = aHi * uHasHi;
-    float focus = uFocus < -0.5 ? 1.0 : (abs(aSrc - uFocus) < 0.5 ? 1.0 : 0.0);
     float lk = clamp((uTime - aLit.z) / ${LIT_SECONDS.toFixed(2)}, 0.0, 1.0);
     float lit = mix(aLit.x, aLit.y, lk * lk * (3.0 - 2.0 * lk));
+    // One book shown (the legend): the others fade, except memories a recall lit up.
+    float focus = uFocus < -0.5 ? 1.0 : (abs(aSrc - uFocus) < 0.5 ? 1.0 : 0.0);
+    focus = max(focus, step(0.05, max(hi, lit)));
     // A search hit (hi) or a memory in a staged recall (lit: 1 lit, 1.4 swollen).
     float glow = max(fresh, pulse) + max(hi * 0.9, lit * 0.75);
-    float size = uSize * (0.6 + 0.55 * aRecency) * (1.0 + 1.7 * glow) * (1.0 + 1.6 * max(hi, lit * 0.8));
+    float size = uSize * uSizeK * (0.6 + 0.55 * aRecency) * (1.0 + 1.7 * glow) * (1.0 + 1.6 * max(hi, lit * 0.8));
     gl_PointSize = clamp(size * uScale / max(-mv.z, 0.05), 1.0, 110.0);
     gl_Position = projectionMatrix * mv;
     vColor = mix(aColor, vec3(1.0), clamp(glow * 0.5, 0.0, 0.8));
     float base = 0.32 + 0.5 * aRecency;
     float dim = uHasHi > 0.5 ? mix(0.3, 1.0, max(hi, min(lit, 1.0))) : 1.0;
     float fdim = mix(0.1, 1.0, focus);
-    vAlpha = clamp((base + glow) * dim * fdim, 0.0, 1.0);
+    // A framed recall: points between the camera and the hits fade out (by depth).
+    float near = uNear.y > 0.0 && max(hi, lit) < 0.05 ? smoothstep(uNear.x, uNear.y, -mv.z) : 1.0;
+    vAlpha = clamp((base + glow) * dim * fdim * near, 0.0, 1.0);
     if (age < 0.0) vAlpha = 0.0;
   }
 `;
@@ -207,40 +230,6 @@ function ringTexture({ arc = false } = {}) {
   return t;
 }
 
-/** A number badge, "1" in a rounded pill, for a cited memory. */
-function badgeTexture(n) {
-  const c = document.createElement('canvas');
-  const h = 64;
-  const ctx = c.getContext('2d');
-  ctx.font = `700 ${h * 0.56}px system-ui, -apple-system, Segoe UI, sans-serif`;
-  const text = String(n);
-  const w = Math.max(h, Math.ceil(ctx.measureText(text).width) + h * 0.7);
-  c.width = w;
-  c.height = h;
-  const r = h / 2 - 3;
-  ctx.fillStyle = 'rgba(12, 16, 34, 0.92)';
-  ctx.strokeStyle = 'rgba(190, 205, 255, 0.95)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(3 + r, 3);
-  ctx.lineTo(w - 3 - r, 3);
-  ctx.arc(w - 3 - r, h / 2, r, -Math.PI / 2, Math.PI / 2);
-  ctx.lineTo(3 + r, h - 3);
-  ctx.arc(3 + r, h / 2, r, Math.PI / 2, (3 * Math.PI) / 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.font = `700 ${h * 0.56}px system-ui, -apple-system, Segoe UI, sans-serif`;
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 + 1);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.minFilter = THREE.LinearFilter;
-  return { texture: t, aspect: w / h };
-}
-
 const RIPPLE_VERTEX = /* glsl */ `
   varying vec3 vN;
   varying vec3 vV;
@@ -332,6 +321,26 @@ const LINE_FRAGMENT = /* glsl */ `
   }
 `;
 
+// Under each line, a soft dark band a few pixels wide (normal blending), so a thin line still
+// reads over a dense, bright part of the cube.
+const HALO_FRAGMENT = /* glsl */ `
+  uniform float uGap;
+  uniform float uHaloW;
+  varying float vAlpha;
+  varying vec2 vPx;
+  varying float vLen;
+  void main() {
+    if (vAlpha <= 0.0) discard;
+    float x = abs(vPx.y);
+    float band = exp(-(x * x) / (uHaloW * uHaloW));
+    float gap = min(uGap, vLen * 0.16);
+    float ends = smoothstep(gap * 0.4, gap * 1.6, vPx.x) * smoothstep(gap * 0.4, gap * 1.6, vLen - vPx.x);
+    gl_FragColor = vec4(0.006, 0.01, 0.026, band * ends * min(1.0, vAlpha * 1.4) * 0.66);
+  }
+`;
+
+const SVG = 'http://www.w3.org/2000/svg';
+
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 const easeOut = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(1 - k, 3));
 /** An eased value: `{from, to, t0, dur}` at time `t`. */
@@ -364,9 +373,16 @@ export class View {
     this.controls.autoRotateSpeed = 0.32;
     this.controls.autoRotate = !this.reduced;
     this.resumeTimer = 0;
+    // The auto-camera (the visitor's own recall, a citation hovered): `home` is the visitor's
+    // own camera, gone back to exactly; `framed` the pose it holds while a recall is framed.
+    this.cam = { home: null, framed: null, glide: null, focused: false, sphere: null, userAt: -1e6, askedAt: 0 };
+    this.fitDist = this.camera.position.length();
     this.controls.addEventListener('start', () => {
       this.controls.autoRotate = false;
       clearTimeout(this.resumeTimer);
+      // The visitor takes the camera: the auto-camera stops where it is and never comes back
+      // for this question.
+      this.cam = { ...this.cam, home: null, framed: null, glide: null, focused: false, userAt: this.now() };
     });
     this.controls.addEventListener('end', () => {
       clearTimeout(this.resumeTimer);
@@ -430,6 +446,8 @@ export class View {
         uMove0: { value: -1e6 },
         uMoveDur: { value: this.reduced ? 0.001 : MOVE_SECONDS },
         uPullK: { value: 0 },
+        uSizeK: { value: 1 },
+        uNear: { value: new THREE.Vector2(0, 0) },
       },
     });
     this.ensureCapacity(4096);
@@ -446,18 +464,36 @@ export class View {
     this.ripples = [];
     this.con = null; // the constellation (one at a time)
     this.lines = this.makeLines();
-    this.badges = new Map(); // n → { sprite, id, born }
+    this.badges = new Map(); // n → { el, tick, pill, id, born, angle }
     this.sweeps = [];
-    this.glide = null;
-    this.home = null;
+    // Citation badges and their leader ticks: an SVG over the canvas, laid out every frame.
+    this.marks = document.createElementNS(SVG, 'svg');
+    this.marks.id = 'marks';
+    this.marks.setAttribute('class', 'marks');
+    this.marks.setAttribute('aria-hidden', 'true');
+    container.appendChild(this.marks);
+    this.drawnSegments = [];
+    this.warmLines = 4;
     this.textures = { glow: glowTexture(), ring: ringTexture(), arc: ringTexture({ arc: true }) };
     this.rippleGeometry = new THREE.SphereGeometry(1, 32, 16);
-    // Compile the recall's shaders now rather than at the first question (a visible hitch).
+    // Compile the recall's shaders now rather than at the first question (a visible hitch),
+    // and draw each of its effects once, invisibly, in the first frames: a GPU driver may finish
+    // a shader only when it is first really drawn with (up to ~0.2 s, mid-recall otherwise).
     {
       const warm = new THREE.Scene();
       this.rippleWarm = new THREE.ShaderMaterial({ vertexShader: RIPPLE_VERTEX, fragmentShader: RIPPLE_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0) } } });
-      warm.add(new THREE.Mesh(this.rippleGeometry, this.rippleWarm), this.lines.clone());
+      warm.add(new THREE.Mesh(this.rippleGeometry, this.rippleWarm), this.lines.clone(), this.lineHalo.clone());
       this.renderer.compile(warm, this.camera);
+      for (const tex of Object.values(this.textures)) this.renderer.initTexture?.(tex);
+      const shell = new THREE.Mesh(this.rippleGeometry, this.rippleWarm);
+      shell.scale.setScalar(0.05);
+      const sprites = Object.values(this.textures).map((map, k) => {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, depthTest: false, sizeAttenuation: k !== 2, blending: THREE.AdditiveBlending }));
+        sp.scale.setScalar(0.05);
+        return sp;
+      });
+      this.warmObjects = [shell, ...sprites];
+      this.scene.add(...this.warmObjects);
     }
     this.clock = performance.now();
     this.resize();
@@ -491,7 +527,12 @@ export class View {
   resize(refit = false) {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    this.renderer.setSize(w, h, false);
+    // (Setting the size reallocates the drawing buffer even when it is the same: a hitch each
+    // time the answer card changes the free frame.)
+    if (w !== this.size?.w || h !== this.size?.h) {
+      this.renderer.setSize(w, h, false);
+      this.size = { w, h };
+    }
     this.camera.aspect = w / h;
     // Keep the whole cube in view on narrow (portrait) screens.
     this.camera.fov = w < h ? 58 : 42;
@@ -505,7 +546,14 @@ export class View {
       const share = Math.max(0.2, Math.min(f.height / h, (f.width / w) * (w / h)));
       const half = Math.tan((this.camera.fov * Math.PI) / 360) * 0.9 * share;
       const dist = Math.min(6, Math.max(1.2, 0.8 / half));
-      this.camera.position.setLength(dist);
+      this.fitDist = dist;
+      if (this.cam?.home) {
+        // The camera is framing a recall: it comes back to this distance.
+        this.cam.home = { ...this.cam.home, radius: dist, exact: null };
+      } else {
+        const off = new THREE.Vector3().subVectors(this.camera.position, this.controls.target).setLength(dist);
+        this.camera.position.copy(this.controls.target).add(off);
+      }
     }
     const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.material.uniforms.uScale.value = buf.y / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
@@ -516,15 +564,24 @@ export class View {
     u.uCore.value = Math.max(0.9, (this.mobile ? 0.8 : 0.62) * pr);
     u.uHalf.value = (this.mobile ? 5 : 4.5) * pr;
     u.uGap.value = 3.5 * pr;
+    this.lineHalo.material.uniforms.uHaloW.value = 2.4 * pr;
   }
 
   frame() {
     this.material.uniforms.uTime.value = this.now();
     const t = this.now();
-    this.animateGlide(t);
-    this.controls.update();
+    if (this.warmObjects && this.warmLines <= 0) {
+      // (Their materials are kept, not disposed: that keeps the compiled programs, which the
+      // first probe would otherwise compile again.)
+      this.scene.remove(...this.warmObjects);
+      this.warmObjects = null;
+    }
+    // The auto-camera moves the camera itself; otherwise the visitor's controls do.
+    if (!this.animateCamera(t)) this.controls.update();
+    this.updateDepthCues();
     this.animateRecall(t);
     this.animateConstellation(t);
+    this.layoutBadges(t);
     for (const l of this.links) l.line.material.opacity = Math.max(0, 0.7 * (1 - (t - l.born) / 6));
     const done = this.links.filter((l) => t - l.born > 6);
     for (const l of done) {
@@ -1037,7 +1094,7 @@ export class View {
   }
 
   /** An expanding shell and ring at `center` (world). */
-  ripple(center, { color = 0x9fc0ff, size = 0.22 } = {}) {
+  ripple(center, { color = 0x9fc0ff, size = 0.22, mine = false } = {}) {
     const mat = new THREE.ShaderMaterial({
       vertexShader: RIPPLE_VERTEX,
       fragmentShader: RIPPLE_FRAGMENT,
@@ -1051,7 +1108,7 @@ export class View {
     const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.textures.ring, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     ring.position.copy(center);
     this.scene.add(shell, ring);
-    this.ripples.push({ shell, ring, t0: this.now(), size });
+    this.ripples.push({ shell, ring, t0: this.now(), size, mine });
   }
 
   /** Someone (else) recalled: a probe dives to the hits, a ripple, and they glow. */
@@ -1095,6 +1152,7 @@ export class View {
   beginRecall() {
     this.clearRecall();
     this.mine = new Set();
+    this.cam.askedAt = this.now();
     if (this.reduced) return;
     this.myFlight = this.launchProbe(null, null);
   }
@@ -1106,7 +1164,7 @@ export class View {
     const to = this.centroidOf(ids);
     return new Promise((resolve) => {
       const arrive = () => {
-        if (to && !this.reduced) this.ripple(to);
+        if (to && !this.reduced) this.ripple(to, { mine: true });
         // The rest of the cube dims so the candidates stand out as they light up.
         this.material.uniforms.uHasHi.value = 1;
         this.pulse(ids);
@@ -1173,6 +1231,24 @@ export class View {
     // In the points' frame: positions in [0, 1]³.
     mesh.position.copy(this.points.position);
     this.scene.add(mesh);
+    // The dark band under the lines: the same quads, drawn just before them.
+    const u = material.uniforms;
+    const halo = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        vertexShader: LINE_VERTEX,
+        fragmentShader: HALO_FRAGMENT,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { uRes: u.uRes, uHalf: u.uHalf, uGap: u.uGap, uHaloW: { value: 3 } },
+      }),
+    );
+    halo.frustumCulled = false;
+    halo.renderOrder = 4;
+    halo.position.copy(this.points.position);
+    this.scene.add(halo);
+    this.lineHalo = halo;
     return mesh;
   }
 
@@ -1240,6 +1316,9 @@ export class View {
   gather(ids, { kind = 'strong', con = this.con } = {}) {
     const c = this.con;
     if (!c || c !== con || c.pull || c.kind === 'none' || c.dropAt !== null || this.reduced) return;
+    // (Drawn together once the camera has arrived, so the gathering is seen whole.)
+    const left = this.framingLeft();
+    if (left > 0.05) return this.later(left, () => this.gather(ids, { kind, con }), c.tag);
     const want = new Set(ids);
     const used = c.nodes.filter((n) => want.has(n.id));
     if (used.length < 2) return;
@@ -1253,7 +1332,9 @@ export class View {
     );
     glow.renderOrder = 4;
     glow.position.set(c.center[0] - 0.5, c.center[1] - 0.5, c.center[2] - 0.5);
-    glow.scale.setScalar(0.085);
+    // (About the size of the constellation, so a framed one isn't lost in a haze.)
+    const reach = Math.max(...used.map((n) => Math.hypot(...[0, 1, 2].map((a) => n.base[a] + n.pull[a] - c.center[a]))));
+    glow.scale.setScalar(Math.max(0.004, Math.min(0.085, reach * 1.6)));
     this.scene.add(glow);
     c.glow = glow;
   }
@@ -1286,7 +1367,8 @@ export class View {
   }
 
   /** Hold, then let go: after `hold` s the memories return to their places over about 1.5 s and
-   *  the lines fade to `residual` of their strength (0: gone). */
+   *  the lines fade to `residual` of their strength (0: gone); then a framed recall's camera
+   *  glides back to the visitor's own. */
   release(hold, { residual = 0.5, con = this.con } = {}) {
     const c = con;
     if (!c) return;
@@ -1299,6 +1381,8 @@ export class View {
       if (c.pull) c.pull = { from: tween(c.pull, t), to: 0, t0: t, dur };
       c.fade = { from: tween(c.fade, t), to: residual, t0: t, dur };
       if (!residual) c.dropAt = t + dur;
+      const framed = this.cam.framed;
+      if (c.tag === 'mine' && framed) this.later(dur + FRAME_BACK, () => this.cam.framed === framed && this.unframe(), 'mine');
     };
     this.later(Math.max(0, hold), go, c.tag);
   }
@@ -1327,6 +1411,21 @@ export class View {
     this.con = null;
     this.material.uniforms.uPullK.value = 0;
     this.lines.geometry.setDrawRange(0, 0);
+    this.drawnSegments = [];
+  }
+
+  /** The first frames draw one line nobody can see (the GPU's first real draw of the lines
+   *  takes ~0.1–0.2 s: better at load than in the middle of the first recall). */
+  warmUpLines() {
+    const g = this.lines.geometry;
+    for (let v = 0; v < 4; v++) {
+      g.getAttribute('aA').array.set([0.5, 0.5, 0.5], 3 * v);
+      g.getAttribute('aB').array.set([0.56, 0.5, 0.5], 3 * v);
+      g.getAttribute('aStyle').array.set([0.002, 0], 2 * v);
+    }
+    for (const name of ['aA', 'aB', 'aStyle']) g.getAttribute(name).needsUpdate = true;
+    this.warmLines--;
+    g.setDrawRange(0, this.warmLines > 0 ? 6 : 0);
   }
 
   /** The constellation's offsets into aPull. */
@@ -1344,7 +1443,10 @@ export class View {
 
   animateConstellation(t) {
     const c = this.con;
-    if (!c) return;
+    if (!c) {
+      if (this.warmLines > 0) this.warmUpLines();
+      return;
+    }
     if (c.dropAt !== null && t >= c.dropAt) {
       this.endConstellation();
       return;
@@ -1360,6 +1462,8 @@ export class View {
     const S = g.getAttribute('aStyle').array;
     const at = (n) => [n.base[0] + n.pull[0] * k, n.base[1] + n.pull[1] * k, n.base[2] + n.pull[2] * k];
     let m = 0;
+    // (Where the lines are drawn, for the badges to keep clear of.)
+    const segs = [];
     for (const e of c.edges) {
       if (t < e.t0) continue;
       const grow = easeOut((t - e.t0) / EDGE_SECONDS);
@@ -1373,6 +1477,7 @@ export class View {
       const pb = [0, 1, 2].map((x) => pa[x] + (pb0[x] - pa[x]) * grow);
       const cb = [0, 1, 2].map((x) => na.color[x] + (nb.color[x] - na.color[x]) * grow);
       const tip = grow < 1 && !this.reduced ? Math.sin(Math.PI * grow) : 0;
+      if (alpha > 0.03) segs.push([...pa, ...pb]);
       for (let v = 0; v < 4; v++) {
         const o = m * 4 + v;
         A.set(pa, 3 * o);
@@ -1386,6 +1491,7 @@ export class View {
     }
     for (const name of ['aA', 'aB', 'aColA', 'aColB', 'aStyle']) g.getAttribute(name).needsUpdate = true;
     g.setDrawRange(0, m * 6);
+    this.drawnSegments = segs;
     if (c.glow) {
       const breathe = 0.85 + 0.15 * Math.sin(t * 2.1);
       c.glow.material.opacity = 0.16 * Math.max(0, k) * Math.min(1, fade) * breathe;
@@ -1398,16 +1504,28 @@ export class View {
     this.setLit(sourceIds, 1.4);
   }
 
-  /** Stage 4: a numbered badge on memory `id` (citation [n]). */
+  /** Stage 4: a numbered badge beside memory `id` (citation [n]), with a short tick to it. */
   badge(n, id) {
     if (this.badges.has(n) || !this.index.has(id)) return;
-    const { texture, aspect } = badgeTexture(n);
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true }));
-    sprite.center.set(0.5, -0.45);
-    sprite.scale.set(0, 0, 1);
-    sprite.renderOrder = 30;
-    this.scene.add(sprite);
-    this.badges.set(n, { sprite, id, aspect, born: this.now() });
+    const h = this.mobile ? 16 : 17;
+    const w = Math.max(h, 6.5 * String(n).length + 10);
+    const el = document.createElementNS(SVG, 'g');
+    el.setAttribute('class', 'mark');
+    el.setAttribute('opacity', '0');
+    const tick = document.createElementNS(SVG, 'line');
+    tick.setAttribute('class', 'tick');
+    const pill = document.createElementNS(SVG, 'g');
+    const rect = document.createElementNS(SVG, 'rect');
+    for (const [k, v] of [['x', -w / 2], ['y', -h / 2], ['width', w], ['height', h], ['rx', h / 2]]) rect.setAttribute(k, String(v));
+    const text = document.createElementNS(SVG, 'text');
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dominant-baseline', 'central');
+    text.setAttribute('y', '0.5');
+    text.textContent = String(n);
+    pill.append(rect, text);
+    el.append(tick, pill);
+    this.marks.append(el);
+    this.badges.set(n, { el, tick, pill, id, w, h, born: this.now(), angle: null, shown: null });
   }
 
   /** Stage 5: a sweep round memory `id` while its sentence is checked, after `delay` seconds;
@@ -1434,11 +1552,7 @@ export class View {
 
   /** Remove the asker's badges and sweeps (e.g. before showing a quote instead). */
   clearBadges() {
-    for (const b of this.badges.values()) {
-      this.scene.remove(b.sprite);
-      b.sprite.material.map.dispose();
-      b.sprite.material.dispose();
-    }
+    for (const b of this.badges.values()) b.el.remove();
     this.badges.clear();
   }
 
@@ -1464,7 +1578,197 @@ export class View {
     if (this.lit.size) this.setLit([...this.lit.keys()], 0);
     if (!this.highlighted.length) this.material.uniforms.uHasHi.value = 0;
     this.mine = null;
-    this.unfocus();
+    this.unframe();
+  }
+
+  // ── The auto-camera ────────────────────────────────────────────────────────────────────
+
+  /** The camera now: what it looks at and where it is from there (spherical), and exactly
+   *  where it is (to come back to exactly). */
+  pose() {
+    const off = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
+    const s = new THREE.Spherical().setFromVector3(off);
+    return {
+      target: this.controls.target.toArray(),
+      radius: s.radius,
+      theta: s.theta,
+      phi: s.phi,
+      exact: { p: this.camera.position.clone(), t: this.controls.target.clone() },
+    };
+  }
+
+  setPose(p) {
+    if (p.exact) {
+      this.controls.target.copy(p.exact.t);
+      this.camera.position.copy(p.exact.p);
+    } else {
+      this.controls.target.fromArray(p.target);
+      this.camera.position.setFromSpherical(new THREE.Spherical(p.radius, p.phi, p.theta)).add(this.controls.target);
+    }
+    this.camera.lookAt(this.controls.target);
+  }
+
+  /** The auto-camera takes the camera, remembering the visitor's to come back to. */
+  takeCamera() {
+    if (this.cam.home) return;
+    this.cam.home = this.pose();
+    this.controls.autoRotate = false;
+    clearTimeout(this.resumeTimer);
+    // No leftover spin or zoom from the controls once they have the camera back.
+    this.controls._sphericalDelta?.set(0, 0, 0);
+    this.controls._panOffset?.set(0, 0, 0);
+    if (typeof this.controls._scale === 'number') this.controls._scale = 1;
+  }
+
+  glideTo(to, dur, onDone, { arrive = false } = {}) {
+    this.cam.glide = { from: this.pose(), to, t0: this.now(), dur, onDone, arrive };
+  }
+
+  /** One frame of the auto-camera; whether it has the camera (then the controls don't move it). */
+  animateCamera(t) {
+    const c = this.cam;
+    const g = c.glide;
+    const dt = Math.min(0.1, Math.max(0, t - (this.camT ?? t)));
+    this.camT = t;
+    if (!g && c.framed && !c.focused && !this.reduced) {
+      // (Easing into the drift, from standing still.)
+      c.framed.theta -= FRAME_DRIFT * ease((t - (c.driftFrom ?? t)) / 1.5) * dt;
+      this.setPose(c.framed);
+      return true;
+    }
+    if (g) {
+      const k = (t - g.t0) / g.dur;
+      if (k >= 1) {
+        c.glide = null;
+        c.driftFrom = t;
+        this.setPose(g.to);
+        g.onDone?.();
+      } else {
+        this.setPose(posePath(g.from, g.to, easeInOut(k)));
+      }
+      return true;
+    }
+    return !!c.home;
+  }
+
+  /** Stage 1, the visitor's own recall: the camera glides so the hits (`ids`) fill a good part
+   *  of the free screen, centred there. Not when nothing came together, with reduced motion,
+   *  or once the visitor has moved the camera during this question. */
+  frameRecall(ids, { kind = 'strong' } = {}) {
+    if (this.reduced || kind === 'none' || this.cam.userAt >= this.cam.askedAt) return;
+    const pos = this.attr('position').array;
+    const pts = [];
+    const hit = new Set();
+    for (const id of ids) {
+      const i = this.index.get(id);
+      if (i === undefined) continue;
+      hit.add(i);
+      pts.push([pos[3 * i] - 0.5, pos[3 * i + 1] - 0.5, pos[3 * i + 2] - 0.5]);
+    }
+    const sphere = boundingSphere(pts);
+    if (!sphere) return;
+    const home = this.cam.home || this.pose();
+    const f = this.frameRect || { width: this.container.clientWidth, height: this.container.clientHeight };
+    const radius = frameDistance({
+      radius: sphere.radius,
+      fov: this.camera.fov,
+      height: this.container.clientHeight || window.innerHeight,
+      px: Math.min(f.width, f.height),
+      share: FRAME_SHARE,
+      min: FRAME_MIN,
+      max: Math.max(FRAME_MIN, home.radius),
+    });
+    // Hits spread across the cube already fill the view: the camera stays where it is.
+    if (radius >= home.radius * 0.92) return;
+    this.takeCamera();
+    const turn = this.clearestTurn(sphere, radius, home, hit);
+    // As the camera comes in, the probe's ripple keeps to the hits' neighbourhood.
+    const near = Math.min(0.22, Math.max(sphere.radius * 1.8, radius * 0.15));
+    for (const r of this.ripples) if (r.mine) r.size = Math.min(r.size, near);
+    this.cam.sphere = sphere;
+    this.cam.framed = { target: sphere.center, radius, theta: turn.theta, phi: turn.phi };
+    this.controls.minDistance = Math.min(0.3, radius);
+    this.glideTo(this.cam.framed, FRAME_SECONDS * (1 + 0.2 * Math.max(0, Math.log2(home.radius / radius / SIZE_ZOOM))), null, { arrive: true });
+  }
+
+  /** Seconds until the camera has framed the recall (0 when it isn't gliding in to it). */
+  framingLeft() {
+    const g = this.cam.glide;
+    return g && g.arrive && g.to === this.cam.framed ? Math.max(0, g.t0 + g.dur - this.now()) : 0;
+  }
+
+  /** Of a few gentle turns from the visitor's view (a camera `dist` from the centre of
+   *  `sphere`), the one with the fewest memories between the camera and the hits (nearer ones
+   *  count more) that sees the hits spread out, not foreshortened. A turn the way the cube turns
+   *  by itself is preferred when it is about as good. */
+  clearestTurn(sphere, dist, home, hit) {
+    const pos = this.attr('position').array;
+    const [cx, cy, cz] = sphere.center;
+    const hits = [...hit].map((i) => [pos[3 * i] - 0.5 - cx, pos[3 * i + 1] - 0.5 - cy, pos[3 * i + 2] - 0.5 - cz]);
+    // How wide the hits look from direction `d` (the largest distance across, side on).
+    const across = (d) => {
+      const flat = hits.map((p) => {
+        const a = p[0] * d.x + p[1] * d.y + p[2] * d.z;
+        return [p[0] - a * d.x, p[1] - a * d.y, p[2] - a * d.z];
+      });
+      let w = 0;
+      for (let i = 0; i < flat.length; i++) for (let j = i + 1; j < flat.length; j++) w = Math.max(w, Math.hypot(flat[i][0] - flat[j][0], flat[i][1] - flat[j][1], flat[i][2] - flat[j][2]));
+      return w;
+    };
+    const reach = sphere.radius + 0.025;
+    // Only points near enough to matter (every few, when there are many: it is a comparison).
+    const near = new Float32Array(this.count * 3);
+    let m = 0;
+    const lim = (dist + reach) ** 2;
+    const stride = Math.max(1, Math.floor(this.count / 2500));
+    for (let i = 0; i < this.count; i += stride) {
+      const x = pos[3 * i] - 0.5 - cx, y = pos[3 * i + 1] - 0.5 - cy, z = pos[3 * i + 2] - 0.5 - cz;
+      if (x * x + y * y + z * z >= lim || hit.has(i)) continue;
+      near[m++] = x;
+      near[m++] = y;
+      near[m++] = z;
+    }
+    const dir = new THREE.Vector3();
+    const sph = new THREE.Spherical();
+    let best = null;
+    for (const dTheta of [-FRAME_TURN, -FRAME_TURN * 0.5, 0, FRAME_TURN * 0.5, FRAME_TURN, -FRAME_TURN * 1.75, FRAME_TURN * 1.75]) {
+      for (const dPhi of [0, -0.15, 0.15]) {
+        const theta = home.theta + dTheta;
+        const phi = Math.min(Math.PI * 0.78, Math.max(Math.PI * 0.22, home.phi + dPhi));
+        dir.setFromSpherical(sph.set(1, phi, theta));
+        let blocked = 0;
+        for (let j = 0; j < m; j += 3) {
+          const along = near[j] * dir.x + near[j + 1] * dir.y + near[j + 2] * dir.z;
+          if (along <= sphere.radius * 0.5 || along >= dist) continue;
+          const perp = near[j] * near[j] + near[j + 1] * near[j + 1] + near[j + 2] * near[j + 2] - along * along;
+          if (perp > reach * reach) continue;
+          blocked += 1 / Math.max(dist - along, 0.04);
+        }
+        const wide = sphere.radius > 0 ? Math.min(1, across(dir) / (2 * sphere.radius)) : 1;
+        const cost = (blocked + 1) * (1 + (0.15 * Math.abs(dTheta + FRAME_TURN)) / FRAME_TURN + (0.5 * Math.abs(dPhi)) / 0.15) * (1 + 3 * (1 - wide));
+        if (!best || cost < best.cost) best = { cost, theta, phi };
+      }
+    }
+    return best;
+  }
+
+  /** Back to the visitor's own camera (after the hold, on Clear or a new question). */
+  unframe(dur = FRAME_SECONDS) {
+    const c = this.cam;
+    c.framed = null;
+    c.focused = false;
+    if (!c.home) {
+      c.sphere = null;
+      return;
+    }
+    const home = c.home;
+    this.glideTo(home, dur, () => {
+      if (this.cam.home !== home) return;
+      this.cam.home = null;
+      this.cam.sphere = null;
+      clearTimeout(this.resumeTimer);
+      this.resumeTimer = setTimeout(() => (this.controls.autoRotate = !this.reduced), 8000);
+    });
   }
 
   /** Hover or tap on a citation: the memory pulses and the camera glides gently towards it. */
@@ -1473,67 +1777,121 @@ export class View {
     if (this.reduced) return;
     const w = this.worldOf(id);
     if (!w) return;
-    const t = this.now();
-    if (!this.home) this.home = { target: this.controls.target.clone(), dist: this.camera.position.distanceTo(this.controls.target) };
-    this.controls.autoRotate = false;
-    clearTimeout(this.resumeTimer);
-    this.glide = { fromT: this.controls.target.clone(), toT: this.home.target.clone().lerp(w, 0.4), fromD: this.camera.position.distanceTo(this.controls.target), toD: this.home.dist * 0.86, t0: t, home: false };
+    this.takeCamera();
+    const framed = this.cam.framed;
+    const base = framed || this.cam.home;
+    const target = new THREE.Vector3().fromArray(base.target).lerp(w, framed ? 0.3 : 0.4);
+    this.cam.focused = true;
+    this.glideTo({ target: target.toArray(), radius: base.radius * (framed ? 0.94 : 0.86), theta: base.theta, phi: base.phi }, GLIDE_SECONDS);
   }
 
-  /** The camera glides back to where it was before focusMemory. */
+  /** The camera glides back from a citation: to the framed recall, or the visitor's camera. */
   unfocus() {
-    if (!this.home || this.reduced) return;
-    this.glide = { fromT: this.controls.target.clone(), toT: this.home.target.clone(), fromD: this.camera.position.distanceTo(this.controls.target), toD: this.home.dist, t0: this.now(), home: true };
+    if (!this.cam.focused) return;
+    this.cam.focused = false;
+    if (this.cam.framed) this.glideTo(this.cam.framed, GLIDE_SECONDS);
+    else this.unframe(GLIDE_SECONDS);
   }
 
-  /** Badges sit just above their memory; badges that would overlap on the screen (memories
-   *  close together, or seen one behind the other) are fanned out in a row. */
-  placeBadges(t) {
-    if (!this.badges.size) return;
-    const h = this.mobile ? 0.024 : 0.03;
-    const el = this.renderer.domElement;
-    const hPx = (h * this.camera.projectionMatrix.elements[5] * el.clientHeight) / 2;
-    const groups = [];
-    for (const [n, b] of [...this.badges.entries()].sort((x, y) => x[0] - y[0])) {
-      const w = this.worldOf(b.id);
-      if (!w) continue;
-      b.sprite.position.copy(w);
-      const p = w.clone().project(this.camera);
-      const x = ((p.x + 1) / 2) * el.clientWidth;
-      const y = ((1 - p.y) / 2) * el.clientHeight;
-      const g = groups.find((g) => Math.abs(g.x - x) < hPx * 1.6 * g.items.length && Math.abs(g.y - y) < hPx * 1.3);
-      if (g) g.items.push(b);
-      else groups.push({ x, y, items: [b] });
-      b.n = n;
+  /** Point sizes and the fade of points in front of a framed recall, from where the camera is:
+   *  points grow less than they would as the camera comes closer than its usual distance, and
+   *  once it is in among the points, those between it and the hits fade. */
+  updateDepthCues() {
+    const u = this.material.uniforms;
+    const d = this.camera.position.distanceTo(this.controls.target);
+    const zoom = this.fitDist / Math.max(d, 1e-3);
+    u.uSizeK.value = zoom > 1 ? Math.pow(Math.min(zoom, SIZE_ZOOM), SIZE_GROW) / zoom : 1;
+    // (The visitor can zoom out of a deep frame, but not nearer than they could before.)
+    if (this.controls.minDistance < 0.3 && !this.cam.home) this.controls.minDistance = Math.min(0.3, Math.max(this.controls.minDistance, d));
+    const s = this.cam.sphere;
+    if (!s || !this.mine) {
+      u.uNear.value.set(0, 0);
+      return;
     }
-    for (const g of groups) {
-      const m = g.items.length;
-      g.items.forEach((b, k) => {
-        b.sprite.center.set(0.5 - (k - (m - 1) / 2) * 1.12, -0.45);
-        const age = this.reduced ? 1 : Math.min(1, (t - b.born) / 0.35);
-        const pop = age < 1 ? 1.18 * Math.sin((age * Math.PI) / 2) - 0.18 * age * age : 1;
-        b.sprite.scale.set(h * b.aspect * pop, h * pop, 1);
-      });
-    }
+    const dc = this.camera.position.distanceTo(new THREE.Vector3().fromArray(s.center));
+    const front = dc - s.radius;
+    const amount = 1 - ease((dc - 0.8) / 0.9);
+    if (amount <= 0 || front <= 0.02) u.uNear.value.set(0, 0);
+    else u.uNear.value.set(front * 0.45 * amount, front * 0.95 * amount);
   }
 
-  animateGlide(t) {
-    const g = this.glide;
-    if (!g) return;
-    const k = ease((t - g.t0) / GLIDE_SECONDS);
-    const target = g.fromT.clone().lerp(g.toT, k);
-    const dist = g.fromD + (g.toD - g.fromD) * k;
-    const offset = new THREE.Vector3().subVectors(this.camera.position, this.controls.target).setLength(dist);
-    this.controls.target.copy(target);
-    this.camera.position.copy(target).add(offset);
-    if (t - g.t0 >= GLIDE_SECONDS) {
-      this.glide = null;
-      if (g.home) {
-        this.home = null;
-        clearTimeout(this.resumeTimer);
-        this.resumeTimer = setTimeout(() => (this.controls.autoRotate = !this.reduced), 8000);
+  /** Badges sit beside their memory, out from the constellation's centre, clear of its lines,
+   *  its memories and each other, with a short tick to the memory; they stay where they are
+   *  while that stays clear, and turn smoothly to a new side when it doesn't. */
+  layoutBadges(t) {
+    if (!this.badges.size) {
+      this.badgeLayout = null;
+      return;
+    }
+    const W = this.container.clientWidth || window.innerWidth;
+    const H = this.container.clientHeight || window.innerHeight;
+    const v = new THREE.Vector3();
+    const screen = (x, y, z) => {
+      v.set(x, y, z).project(this.camera);
+      return v.z < -1 || v.z > 1 ? null : [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H];
+    };
+    const c = this.con;
+    const k = this.material.uniforms.uPullK.value;
+    const dots = [];
+    if (c) {
+      for (const n of c.nodes) {
+        const p = screen(n.base[0] + n.pull[0] * k - 0.5, n.base[1] + n.pull[1] * k - 0.5, n.base[2] + n.pull[2] * k - 0.5);
+        if (p) dots.push(p);
       }
     }
+    const segments = [];
+    for (const sg of this.drawnSegments) {
+      const a = screen(sg[0] - 0.5, sg[1] - 0.5, sg[2] - 0.5);
+      const b = a && screen(sg[3] - 0.5, sg[4] - 0.5, sg[5] - 0.5);
+      if (a && b) segments.push([a[0], a[1], b[0], b[1]]);
+    }
+    const centre = dots.length > 1 ? { x: dots.reduce((s, p) => s + p[0], 0) / dots.length, y: dots.reduce((s, p) => s + p[1], 0) / dots.length } : null;
+    const items = [];
+    const shown = [];
+    // While the camera glides in to frame the recall the badges wait (they would swing round as
+    // the view turns); they pop in once it has arrived.
+    const arriving = this.framingLeft() > 0;
+    for (const [, b] of [...this.badges.entries()].sort((x, y) => x[0] - y[0])) {
+      const w = this.worldOf(b.id);
+      const p = w && screen(w.x, w.y, w.z);
+      if (arriving) {
+        b.born = t;
+        b.el.setAttribute('opacity', '0');
+        continue;
+      }
+      if (!p) {
+        b.el.setAttribute('opacity', '0');
+        continue;
+      }
+      items.push({ x: p[0], y: p[1], w: b.w, h: b.h, prev: b.angle });
+      shown.push(b);
+    }
+    const f = this.frameRect || { left: 0, top: 0, width: W, height: H };
+    const bounds = { l: f.left + 4, t: f.top + 4, r: f.left + f.width - 4, b: f.top + f.height - 4 };
+    const gap = this.mobile ? 11 : 13;
+    const spots = placeBadges(items, { centre, segments, dots, bounds, gap, dotRadius: 7 });
+    let crossing = 0;
+    spots.forEach((s, j) => {
+      const b = shown[j];
+      const it = items[j];
+      b.angle = s.angle;
+      if (b.shown === null || this.reduced) b.shown = s.angle;
+      else b.shown += Math.atan2(Math.sin(s.angle - b.shown), Math.cos(s.angle - b.shown)) * 0.22;
+      const spot = badgeAt(it, b.shown, gap);
+      const age = this.reduced ? 1 : Math.min(1, (t - b.born) / 0.35);
+      const pop = age < 1 ? 1.18 * Math.sin((age * Math.PI) / 2) - 0.18 * age * age : 1;
+      b.pill.setAttribute('transform', `translate(${spot.x.toFixed(1)} ${spot.y.toFixed(1)}) scale(${Math.max(0.01, pop).toFixed(3)})`);
+      const ux = Math.cos(b.shown);
+      const uy = Math.sin(b.shown);
+      const r0 = 5;
+      b.tick.setAttribute('x1', (it.x + ux * r0).toFixed(1));
+      b.tick.setAttribute('y1', (it.y + uy * r0).toFixed(1));
+      b.tick.setAttribute('x2', (it.x + ux * gap).toFixed(1));
+      b.tick.setAttribute('y2', (it.y + uy * gap).toFixed(1));
+      b.el.setAttribute('opacity', Math.min(1, age * 1.5).toFixed(2));
+      if (!s.clear) crossing++;
+    });
+    this.badgeLayout = { overlaps: crossing, badges: spots.length };
   }
 
   animateRecall(t) {
@@ -1600,8 +1958,6 @@ export class View {
       r.ring.material.dispose();
     }
     if (doneRipples.length) this.ripples = this.ripples.filter((r) => !doneRipples.includes(r));
-
-    this.placeBadges(t);
 
     const sz = this.mobile ? 0.075 : 0.095;
     for (const s of this.sweeps) {

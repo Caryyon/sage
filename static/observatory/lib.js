@@ -109,17 +109,140 @@ export function growthPlan(points) {
 }
 
 /** Where `points` go when they are drawn together: each moves `fraction` of the way to their
- *  centroid (a negative fraction: apart), at most `cap` far. The offsets, `[dx, dy, dz]` each. */
+ *  centroid (a negative fraction: apart). Capped in proportion: when the farthest would move
+ *  more than `cap`, every offset shrinks by the same factor, so the constellation keeps its
+ *  shape and spread hits stay near home. The offsets, `[dx, dy, dz]` each. */
 export function pullOffsets(points, { fraction = 0.3, cap = 0.07 } = {}) {
   const n = points.length;
   if (n < 2) return points.map(() => [0, 0, 0]);
   const c = [0, 1, 2].map((a) => points.reduce((s, p) => s + p[a], 0) / n);
-  return points.map((p) => {
-    const d = [0, 1, 2].map((a) => (c[a] - p[a]) * fraction);
-    const len = Math.hypot(...d);
-    const k = len > cap ? cap / len : 1;
-    return d.map((x) => x * k);
+  const far = Math.max(...points.map((p) => dist(p, c)));
+  const f = far * Math.abs(fraction) > cap ? (Math.sign(fraction) * cap) / far : fraction;
+  return points.map((p) => [0, 1, 2].map((a) => (c[a] - p[a]) * f));
+}
+
+// ── Framing a recall ─────────────────────────────────────────────────────────────────────
+
+/** A sphere round `points` ([x, y, z] each): the middle of their bounding box and the distance
+ *  from there to the farthest. `{center, radius}`, or null for no points. */
+export function boundingSphere(points) {
+  if (!points.length) return null;
+  const lo = [0, 1, 2].map((a) => Math.min(...points.map((p) => p[a])));
+  const hi = [0, 1, 2].map((a) => Math.max(...points.map((p) => p[a])));
+  const center = lo.map((x, a) => (x + hi[a]) / 2);
+  return { center, radius: Math.max(...points.map((p) => dist(p, center))) };
+}
+
+/** How far from the centre of a sphere of `radius` the camera goes so that the sphere fills
+ *  `share` of `px` CSS pixels (the shorter side of the part of the screen the cube is shown
+ *  in), with a vertical field of view of `fov` degrees over a canvas `height` CSS pixels tall.
+ *  Never nearer than `min` nor farther than `max`. */
+export function frameDistance({ radius, fov, height, px, share = 0.4, min = 0, max = Infinity }) {
+  // The sphere's projected radius is (r / √(d² − r²)) · (height / 2) / tan(fov / 2).
+  const tanA = (share * px * Math.tan((fov * Math.PI) / 360)) / height;
+  const d = radius > 0 && tanA > 0 ? (radius * Math.sqrt(1 + tanA * tanA)) / tanA : max;
+  return Math.min(max, Math.max(min, d));
+}
+
+/** Eased in and out: 0 at 0, 1 at 1, flat at both ends. */
+export function easeInOut(k) {
+  if (k <= 0) return 0;
+  if (k >= 1) return 1;
+  return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+}
+
+/** A camera between two poses (`{target: [x, y, z], radius, theta, phi}`: what it looks at and
+ *  where it is from there, in spherical coordinates) at `k` (0–1, already eased): the target
+ *  moves in a straight line, the distance changes evenly in proportion (a steady dolly), and the
+ *  camera turns the short way round. At 0 and 1 exactly the poses. */
+export function posePath(from, to, k) {
+  if (k <= 0) return { target: from.target.slice(), radius: from.radius, theta: from.theta, phi: from.phi };
+  if (k >= 1) return { target: to.target.slice(), radius: to.radius, theta: to.theta, phi: to.phi };
+  let dTheta = (to.theta - from.theta) % (2 * Math.PI);
+  if (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+  if (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+  return {
+    target: from.target.map((x, a) => x + (to.target[a] - x) * k),
+    radius: from.radius * Math.pow(to.radius / from.radius, k),
+    theta: from.theta + dTheta * k,
+    phi: from.phi + (to.phi - from.phi) * k,
+  };
+}
+
+// ── Badges ───────────────────────────────────────────────────────────────────────────────
+
+const ANGLES = 16;
+
+/** Whether the segment (x1, y1)–(x2, y2) crosses the box `{l, t, r, b}` (Liang–Barsky). */
+export function segmentHitsBox(x1, y1, x2, y2, box) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [[-dx, x1 - box.l], [dx, box.r - x1], [-dy, y1 - box.t], [dy, box.b - y1]]) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return true;
+}
+
+/** Where each citation badge goes on the screen: beside its memory, out from the
+ *  constellation's `centre`, clear of the lines, the memories and the other badges.
+ *  `items`: [{x, y, w, h, prev}]: the memory on the screen, the badge's size, and the angle the
+ *  badge had (to keep it there while that stays clear). `segments`: the lines, [x1, y1, x2, y2]
+ *  each; `dots`: the memories, [x, y] each; `bounds`: {l, t, r, b} to stay inside; `gap`: from
+ *  the memory to the badge's nearest edge. Returns [{angle, x, y, clear}] (the badge's centre;
+ *  `clear`: it touches no line). */
+export function placeBadges(items, { centre = null, segments = [], dots = [], bounds = null, gap = 12, dotRadius = 6, margin = 3 } = {}) {
+  const placed = [];
+  return items.map((it) => {
+    const outward = centre && Math.hypot(it.x - centre.x, it.y - centre.y) > 1 ? Math.atan2(it.y - centre.y, it.x - centre.x) : -Math.PI / 4;
+    let best = null;
+    for (let j = 0; j < ANGLES; j++) {
+      const angle = -Math.PI + (2 * Math.PI * j) / ANGLES;
+      const spot = badgeAt(it, angle, gap);
+      const box = { l: spot.x - it.w / 2 - margin, t: spot.y - it.h / 2 - margin, r: spot.x + it.w / 2 + margin, b: spot.y + it.h / 2 + margin };
+      let crossings = 0;
+      for (const s of segments) if (segmentHitsBox(s[0], s[1], s[2], s[3], box)) crossings++;
+      let cost = 100 * crossings;
+      for (const p of placed) if (box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t) cost += 100;
+      for (const d of dots) {
+        if (d[0] === it.x && d[1] === it.y) continue;
+        const cx = Math.max(box.l, Math.min(d[0], box.r));
+        const cy = Math.max(box.t, Math.min(d[1], box.b));
+        if (Math.hypot(d[0] - cx, d[1] - cy) < dotRadius) cost += 40;
+      }
+      if (bounds && (box.l < bounds.l || box.r > bounds.r || box.t < bounds.t || box.b > bounds.b)) cost += 60;
+      // Out from the centre is best; sideways is fine; inwards only if nothing else is clear.
+      cost += 4 * ((1 - Math.cos(angle - outward)) / 2) ** 2;
+      // Moving costs something: a badge stays put unless another side is clearly better.
+      if (it.prev !== undefined && it.prev !== null) {
+        const d = (1 - Math.cos(angle - it.prev)) / 2;
+        if (d > 1e-4) cost += 1.2 + 0.8 * d;
+      }
+      if (!best || cost < best.cost) best = { cost, angle, ...spot, clear: crossings === 0, box };
+    }
+    placed.push(best.box);
+    return { angle: best.angle, x: best.x, y: best.y, clear: best.clear };
   });
+}
+
+/** The centre of a `w` × `h` badge whose nearest edge is `gap` from (x, y) towards `angle`. */
+export function badgeAt({ x, y, w, h }, angle, gap) {
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  const edge = Math.min(Math.abs(ux) > 1e-9 ? w / 2 / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-9 ? h / 2 / Math.abs(uy) : Infinity);
+  return { x: x + ux * (gap + edge), y: y + uy * (gap + edge) };
 }
 
 // ── The answer stream ────────────────────────────────────────────────────────────────────

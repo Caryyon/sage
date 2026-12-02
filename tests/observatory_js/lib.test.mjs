@@ -6,13 +6,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   agoText,
+  badgeAt,
+  boundingSphere,
+  easeInOut,
   EventQueue,
+  frameDistance,
   growthPlan,
+  placeBadges,
+  posePath,
   pullOffsets,
   pumpEvents,
   recallKind,
   safeHref,
   shortTitle,
+  segmentHitsBox,
   spanningTree,
   SseParser,
   untilText,
@@ -173,6 +180,144 @@ test('memories are drawn toward their centroid, a capped share of the way', () =
   const apart = pullOffsets([[0, 0, 0], [0.1, 0, 0]], { fraction: -0.2, cap: 0.004 });
   assert.ok(apart[0][0] < 0 && apart[1][0] > 0 && Math.abs(apart[0][0]) <= 0.004 + 1e-12);
   assert.deepEqual(pullOffsets([[0.2, 0.2, 0.2]]), [[0, 0, 0]]);
+});
+
+test('a capped pull shrinks every offset alike, so the constellation keeps its shape', () => {
+  const pts = [[0, 0, 0], [0.4, 0, 0], [0, 0.2, 0], [0.1, 0.1, 0.5]];
+  const c = [0, 1, 2].map((a) => pts.reduce((s, p) => s + p[a], 0) / pts.length);
+  const off = pullOffsets(pts, { fraction: 0.3, cap: 0.05 });
+  // Every offset points at the centroid and is the same share of the way there.
+  const shares = pts.map((p, i) => {
+    const to = p.map((x, a) => c[a] - x);
+    const k = Math.hypot(...off[i]) / Math.hypot(...to);
+    for (let a = 0; a < 3; a++) assert.ok(Math.abs(off[i][a] - to[a] * k) < 1e-12, 'towards the centroid');
+    return k;
+  });
+  for (const k of shares) assert.ok(Math.abs(k - shares[0]) < 1e-12, `one share: ${shares}`);
+  assert.ok(shares[0] < 0.3, 'less than the fraction when capped');
+  // The farthest moves exactly the cap.
+  assert.ok(Math.abs(Math.max(...off.map((o) => Math.hypot(...o))) - 0.05) < 1e-12);
+  // Uncapped: exactly the fraction, for every point.
+  const tight = pullOffsets([[0, 0, 0], [0.02, 0, 0], [0, 0.02, 0]], { fraction: 0.34, cap: 0.05 });
+  assert.ok(Math.abs(tight[1][0] - (0.02 / 3 - 0.02) * 0.34) < 1e-12);
+});
+
+test('the hits are framed by a sphere round them', () => {
+  assert.equal(boundingSphere([]), null);
+  assert.deepEqual(boundingSphere([[0.2, 0.3, 0.4]]), { center: [0.2, 0.3, 0.4], radius: 0 });
+  const pts = [[0, 0, 0], [0.2, 0, 0], [0.1, 0.1, 0], [0.05, 0, 0.06]];
+  const s = boundingSphere(pts);
+  assert.deepEqual(s.center, [0.1, 0.05, 0.03]);
+  for (const p of pts) assert.ok(Math.hypot(...p.map((x, a) => x - s.center[a])) <= s.radius + 1e-12);
+  // An outlier doesn't drag the centre the way a centroid would.
+  const o = boundingSphere([[0, 0, 0], [0.01, 0, 0], [0.02, 0, 0], [1, 0, 0]]);
+  assert.ok(Math.abs(o.center[0] - 0.5) < 1e-12 && Math.abs(o.radius - 0.5) < 1e-12);
+});
+
+test('the camera stands where the sphere fills the share of the screen asked for', () => {
+  const fov = 42;
+  const height = 900;
+  const t = Math.tan((fov * Math.PI) / 360);
+  // Projected radius in CSS pixels of a sphere of radius r seen from d.
+  const projected = (r, d) => (r / Math.sqrt(d * d - r * r)) * (height / 2) / t;
+  for (const [r, px, share] of [[0.05, 780, 0.4], [0.2, 780, 0.35], [0.007, 310, 0.45], [0.3, 1000, 0.4]]) {
+    const d = frameDistance({ radius: r, fov, height, px, share });
+    assert.ok(d > r, 'outside the sphere');
+    assert.ok(Math.abs(projected(r, d) - (share * px) / 2) < 1e-9, `${r} ${px} ${share}: ${projected(r, d)}`);
+  }
+  // Nearer for a smaller sphere; clamped to [min, max].
+  assert.ok(frameDistance({ radius: 0.02, fov, height, px: 780 }) < frameDistance({ radius: 0.05, fov, height, px: 780 }));
+  assert.equal(frameDistance({ radius: 0.001, fov, height, px: 780, min: 0.06 }), 0.06);
+  assert.equal(frameDistance({ radius: 0.9, fov, height, px: 780, max: 2.67 }), 2.67);
+  assert.equal(frameDistance({ radius: 0, fov, height, px: 780, max: 2.67 }), 2.67);
+});
+
+test('the camera glides eased in and out, the short way round, exactly to its pose', () => {
+  assert.equal(easeInOut(0), 0);
+  assert.equal(easeInOut(1), 1);
+  assert.equal(easeInOut(-1), 0);
+  assert.equal(easeInOut(2), 1);
+  assert.ok(Math.abs(easeInOut(0.5) - 0.5) < 1e-12);
+  let prev = 0;
+  for (let k = 0.01; k <= 1; k += 0.01) {
+    const e = easeInOut(k);
+    assert.ok(e >= prev, 'never goes back');
+    assert.ok(Math.abs(e + easeInOut(1 - k) - 1) < 1e-9, 'symmetric');
+    prev = e;
+  }
+  assert.ok(easeInOut(0.05) < 0.01 && easeInOut(0.95) > 0.99, 'gentle at both ends');
+  const from = { target: [0, 0, 0], radius: 2.67, theta: 3.0, phi: 1.1 };
+  const to = { target: [0.1, -0.2, 0.05], radius: 0.4, theta: -3.0, phi: 1.2 };
+  assert.deepEqual(posePath(from, to, 0), from);
+  assert.deepEqual(posePath(from, to, 1), to);
+  const mid = posePath(from, to, 0.5);
+  // 3.0 → −3.0 is 0.28 rad across ±π, not 6 rad the other way.
+  assert.ok(Math.abs(mid.theta - (3.0 + (2 * Math.PI - 6) / 2)) < 1e-12, `${mid.theta}`);
+  assert.ok(Math.abs(mid.radius - Math.sqrt(2.67 * 0.4)) < 1e-12, 'an even dolly (in proportion)');
+  assert.deepEqual(mid.target, [0.05, -0.1, 0.025]);
+  // The returned target is a copy.
+  posePath(from, to, 1).target[0] = 9;
+  assert.equal(to.target[0], 0.1);
+});
+
+test('a line crossing a badge is found, a line beside it is not', () => {
+  const box = { l: 10, t: 10, r: 30, b: 20 };
+  assert.equal(segmentHitsBox(0, 15, 40, 15, box), true, 'straight through');
+  assert.equal(segmentHitsBox(15, 12, 18, 14, box), true, 'inside');
+  assert.equal(segmentHitsBox(0, 0, 40, 5, box), false, 'above');
+  assert.equal(segmentHitsBox(0, 0, 9, 30, box), false, 'left of it');
+  assert.equal(segmentHitsBox(20, 0, 20, 9, box), false, 'stops short');
+  assert.equal(segmentHitsBox(20, 0, 20, 40, box), true, 'vertical through');
+  assert.equal(segmentHitsBox(0, 30, 40, 0, box), true, 'diagonal through');
+  assert.equal(segmentHitsBox(0, 40, 40, 30, box), false, 'diagonal below');
+});
+
+test('badges sit beside their memory, out from the constellation and clear of its lines', () => {
+  const gap = 12;
+  // Going out from the memory towards `angle`, the badge begins `gap` away (where its tick
+  // ends), whichever way it goes; the memory itself is never under it.
+  for (let a = -Math.PI; a < Math.PI; a += 0.3) {
+    const it = { x: 100, y: 100, w: 20, h: 16 };
+    const c = badgeAt(it, a, gap);
+    const ex = 100 + Math.cos(a) * gap - c.x;
+    const ey = 100 + Math.sin(a) * gap - c.y;
+    assert.ok(Math.abs(ex) <= 10 + 1e-9 && Math.abs(ey) <= 8 + 1e-9, `on the badge: ${a}`);
+    assert.ok(Math.abs(Math.abs(ex) - 10) < 1e-9 || Math.abs(Math.abs(ey) - 8) < 1e-9, `on its edge: ${a}`);
+    assert.ok(Math.abs(100 - c.x) > 10 || Math.abs(100 - c.y) > 8, `the memory is uncovered: ${a}`);
+  }
+  // Nothing in the way: straight out from the centre (here to the right).
+  const [free] = placeBadges([{ x: 200, y: 100, w: 18, h: 17 }], { centre: { x: 100, y: 100 }, gap });
+  assert.ok(Math.abs(free.angle) < 0.2 && free.clear, JSON.stringify(free));
+  assert.ok(free.x > 200 + gap);
+  // A line leaves the memory outwards: the badge goes elsewhere, clear of it.
+  const seg = [200, 100, 300, 100];
+  const [side] = placeBadges([{ x: 200, y: 100, w: 18, h: 17 }], { centre: { x: 100, y: 100 }, segments: [seg], gap });
+  assert.ok(side.clear, JSON.stringify(side));
+  const box = { l: side.x - 9, t: side.y - 8.5, r: side.x + 9, b: side.y + 8.5 };
+  assert.equal(segmentHitsBox(...seg, box), false);
+  // Every line of a small constellation is kept clear, and two badges never overlap.
+  const dots = [[100, 100], [140, 90], [120, 140], [160, 130]];
+  const segs = [[100, 100, 140, 90], [140, 90, 160, 130], [100, 100, 120, 140]];
+  const centre = { x: 130, y: 115 };
+  const spots = placeBadges(dots.slice(0, 3).map(([x, y]) => ({ x, y, w: 18, h: 17 })), { centre, segments: segs, dots, gap });
+  const boxes = spots.map((s) => ({ l: s.x - 9, t: s.y - 8.5, r: s.x + 9, b: s.y + 8.5 }));
+  for (const [i, b] of boxes.entries()) {
+    assert.ok(spots[i].clear);
+    for (const sg of segs) assert.equal(segmentHitsBox(...sg, b), false, `badge ${i}`);
+    for (const [j, o] of boxes.entries()) if (j !== i) assert.ok(b.r <= o.l || o.r <= b.l || b.b <= o.t || o.b <= b.t, `${i} over ${j}`);
+  }
+  // A badge stays where it was while that is still clear (no flicker between sides)...
+  const [kept] = placeBadges([{ x: 200, y: 100, w: 18, h: 17, prev: Math.PI / 2 }], { centre: { x: 100, y: 100 }, gap });
+  assert.ok(Math.abs(kept.angle - Math.PI / 2) < 1e-9, JSON.stringify(kept));
+  // ...but not inwards, over the constellation, when it could be beside it.
+  const [turned] = placeBadges([{ x: 200, y: 100, w: 18, h: 17, prev: Math.PI }], { centre: { x: 100, y: 100 }, gap });
+  assert.ok(Math.abs(Math.cos(turned.angle)) < 0.75, JSON.stringify(turned));
+  // ...and off a line that has come across it.
+  const [moved] = placeBadges([{ x: 200, y: 100, w: 18, h: 17, prev: 0 }], { centre: { x: 100, y: 100 }, segments: [seg], gap });
+  assert.ok(moved.clear && Math.abs(moved.angle) > 0.3, JSON.stringify(moved));
+  // And inside the free part of the screen.
+  const [edge] = placeBadges([{ x: 395, y: 100, w: 18, h: 17 }], { centre: { x: 300, y: 100 }, bounds: { l: 0, t: 0, r: 400, b: 300 }, gap });
+  assert.ok(edge.x + 9 <= 400, JSON.stringify(edge));
 });
 
 test('server-sent events are parsed across chunk boundaries', () => {

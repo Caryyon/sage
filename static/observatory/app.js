@@ -48,6 +48,8 @@ const state = {
   // The live counts (status and learn events are ahead of the snapshot while a book is read).
   memories: null,
   books: null,
+  // Phone: the book picked in the details (its chip shows), or null.
+  picked: null,
 };
 
 // ── Snapshot ─────────────────────────────────────────────────────────────────────────────
@@ -222,6 +224,7 @@ function renderBooks() {
     state.bookCounts.set(s.i, n);
     li.append(sw, t, n);
     li.dataset.i = String(s.i);
+    if (state.picked === s.i) li.classList.add('active');
     const on = () => view?.focusSource(s.i);
     // Back to the book picked in the legend, if any (hover and focus only preview one).
     const off = () => {
@@ -233,6 +236,9 @@ function renderBooks() {
     li.addEventListener('focus', on);
     li.addEventListener('blur', off);
     li.addEventListener('click', () => {
+      // On a phone the details cover most of the cube: picking a book closes them to a chip
+      // ("Showing <book> ×") so its memories can be seen; the pick holds until × or another pick.
+      if (narrow.matches) return pickBook(s.i);
       const active = li.classList.toggle('active');
       for (const other of ul.children) if (other !== li) other.classList.remove('active');
       view?.focusSource(active ? s.i : null);
@@ -797,6 +803,8 @@ async function ask(q) {
       return;
     }
     if (written) renderHits(j);
+    // The camera glides in to frame the hits (not when nothing came together).
+    view.frameRecall(j.hits.flatMap(hitIds), { kind });
     const secs = view.candidates(j.hits.map((h) => ({ ids: hitIds(h), relevance: h.relevance })), { kind });
     await sleep(secs * 1000 + 250);
     if (!current()) return;
@@ -996,7 +1004,7 @@ const sheet = $('sheet');
 function openSheet() {
   sheet.hidden = false;
   pill.setAttribute('aria-expanded', 'true');
-  sheet.scrollTop = 0;
+  $('sheet-body').scrollTop = 0;
   $('sheet-x').focus();
 }
 
@@ -1004,11 +1012,44 @@ function closeSheet({ focusPill = true } = {}) {
   if (sheet.hidden) return;
   sheet.hidden = true;
   pill.setAttribute('aria-expanded', 'false');
-  // A book picked in the legend shows only while the legend does.
-  for (const li of $('books').children) li.classList.remove('active');
-  view?.focusSource(null);
+  // A book picked in the legend shows only while the legend does (on a phone, while its chip does).
+  if (state.picked == null) {
+    for (const li of $('books').children) li.classList.remove('active');
+    view?.focusSource(null);
+  }
   if (focusPill) pill.focus();
 }
+
+/** Phone: show only book `i`'s memories, the details closed to a chip naming it. */
+function pickBook(i) {
+  state.picked = i;
+  for (const li of $('books').children) li.classList.toggle('active', Number(li.dataset.i) === i);
+  view?.focusSource(i);
+  const s = state.sources[i];
+  setText('pick-name', s ? shortTitle(s.title) : '');
+  $('pick').title = s ? `Showing only ${s.title}` : '';
+  $('pick-sw').style.setProperty('--c', s?.color || '');
+  $('pick').hidden = false;
+  document.body.classList.add('picked');
+  closeSheet({ focusPill: false });
+  $('pick-x').focus();
+  updateFrame();
+}
+
+/** Every book again. */
+function unpickBook({ focus = true } = {}) {
+  if (state.picked == null) return;
+  state.picked = null;
+  for (const li of $('books').children) li.classList.remove('active');
+  view?.focusSource(null);
+  $('pick').hidden = true;
+  document.body.classList.remove('picked');
+  if (focus) pill.focus();
+  updateFrame();
+}
+
+$('pick-x').addEventListener('click', () => unpickBook());
+$('pick-open').addEventListener('click', () => (sheet.hidden ? openSheet() : closeSheet({ focusPill: false })));
 
 pill.addEventListener('click', () => (sheet.hidden ? openSheet() : closeSheet()));
 $('sheet-x').addEventListener('click', () => closeSheet());
@@ -1021,7 +1062,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener(
   'pointerdown',
   (e) => {
-    if (sheet.hidden || sheet.contains(e.target) || pill.contains(e.target)) return;
+    if (sheet.hidden || sheet.contains(e.target) || pill.contains(e.target) || $('pick').contains(e.target)) return;
     // Back to the pill only if focus was in the sheet and isn't going somewhere else.
     const elsewhere = e.target.closest?.('input, button, a, textarea, select, [tabindex]');
     closeSheet({ focusPill: sheet.contains(document.activeElement) && !elsewhere });
@@ -1067,7 +1108,9 @@ function updateFrame() {
   const answer = answerEl.hidden ? null : answerEl.getBoundingClientRect();
   let frame;
   if (narrow.matches) {
-    const top = $('pill').getBoundingClientRect().bottom + 4;
+    // (While an answer is shown the pill and the chip step aside: the cube keeps its height.)
+    const bar = $('pillbar').getBoundingClientRect();
+    const top = bar.height ? bar.bottom + 4 : document.querySelector('.brand').getBoundingClientRect().bottom + 6;
     const bottom = Math.min(answer ? answer.top - 6 : form.top - 34, h);
     frame = { left: 0, top, width: w, height: Math.max(120, bottom - top) };
   } else if (form.left > w / 2) {

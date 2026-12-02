@@ -65,6 +65,21 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   question); cited memories' lines brighten. When nothing came together the lines flicker
   faintly and dissolve while the points drift apart and settle. Other viewers see the same,
   never any text; reduced motion gets still lines.
+- The Observatory frames the visitor's own recall: the camera glides in (1.2 s, eased, a dolly
+  with a gentle turn) until the hits fill about 40% of the free part of the screen, holds,
+  drifting slowly round them, while they are drawn together and let go, then glides back to
+  exactly the camera the visitor had; points between the camera and the hits fade and points
+  grow less as it comes close. Never when nothing came together, with reduced motion, for other
+  viewers' recalls, or once the visitor moves the view. The pull is stronger (34%, 24% at low
+  confidence) and capped in proportion (shape kept); on the live map "What does Captain Ahab
+  want?" now spans 246 CSS px (was 32) and its memories visibly contract by 26 px on average
+  (was 1.9). Citation badges sit beside their memory with a short tick, laid out every frame
+  clear of the lines and each other; the lines get a soft dark band underneath. The recall's
+  effects are drawn once at load (no 0.1–0.2 s hitch mid-recall) and the drawing buffer is no
+  longer reallocated when the answer card changes the frame.
+- Observatory on a phone: the status pill steps aside while an answer is shown; picking a book in
+  the details closes them to a "Showing <book> ×" chip; the details' heading and drag handle stay
+  put while the list scrolls; without WebGL the note moves clear of the answer card.
 - The Observatory's stats panel is now a small status pill ("Reading <title> · 18,100
   memories" with a progress line, or "18,100 memories · 21 books") whose details (books legend,
   next book, last learned) open on demand, as a popover or a phone's bottom sheet; the viewer

@@ -42,6 +42,19 @@ body {
 #stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 #stage canvas:active { cursor: grabbing; }
 
+/* Citation badges beside their memories, each with a short tick to it (view.js lays them out). */
+.marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.marks rect { fill: rgba(9, 13, 30, 0.92); stroke: rgba(196, 210, 255, 0.92); stroke-width: 1.1; }
+.marks text { fill: #fff; font: 700 10.5px var(--font); }
+.marks .tick { stroke: rgba(205, 218, 255, 0.8); stroke-width: 1.1; stroke-linecap: round; }
+
 h2 {
   margin: 0 0 6px;
   font-size: 11px;
@@ -136,11 +149,18 @@ button { font: inherit; color: inherit; }
 
 /* ── Status pill and its details ────────────────────────────────────────── */
 
-.pill {
+.pillbar {
   position: fixed;
   top: calc(18px + env(safe-area-inset-top));
   right: calc(18px + env(safe-area-inset-right));
   z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -210,6 +230,50 @@ button { font: inherit; color: inherit; }
 
 .pill.learning .pill-bar { display: block; }
 
+/* Phone: the book picked in the details, as a chip beside the pill (× shows every book). */
+.pick {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 30px;
+  border: 1px solid rgba(159, 178, 255, 0.45);
+  border-radius: 99px;
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  font-size: 12px;
+}
+.pick-open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 11px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pick-open .swatch { flex: none; width: 8px; height: 8px; }
+.pick-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.pick-t b { font-weight: 600; color: var(--text); }
+.pick-x {
+  flex: none;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pick-x:hover { color: var(--text); }
+
 .sheet {
   position: fixed;
   top: calc(18px + env(safe-area-inset-top) + 40px);
@@ -217,37 +281,45 @@ button { font: inherit; color: inherit; }
   z-index: 6;
   width: 320px;
   max-height: calc(100vh - 58px - 120px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 12px var(--pad) var(--pad);
+  padding: 12px 0 0;
   background: var(--glass-strong);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(140, 158, 230, 0.25) transparent;
   animation: sheet-in 0.18s ease;
 }
 
 @keyframes sheet-in { from { opacity: 0; transform: translateY(-4px); } }
 
+/* The heading stays put; only the body below it scrolls (nothing shows through the heading). */
 .sheet-head {
-  /* Stays at the top while the details scroll. */
-  position: sticky;
-  top: -12px;
-  z-index: 1;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: -12px calc(-1 * var(--pad)) -6px;
-  padding: 12px var(--pad) 6px;
-  background: linear-gradient(#0a0e1f 75%, rgba(10, 14, 31, 0));
+  padding: 0 var(--pad) 6px;
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px var(--pad) var(--pad);
+  /* Rows fade out under the heading's edge as they scroll up. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 9px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 158, 230, 0.25) transparent;
 }
 .sheet-head h2 { margin: 0; }
 .sheet-head .x { position: static; flex: none; width: 28px; height: 28px; font-size: 16px; }
@@ -671,6 +743,11 @@ dialog::backdrop { background: rgba(2, 3, 8, 0.66); backdrop-filter: blur(3px); 
   .answer.compact { bottom: auto; max-height: calc(100vh - 168px - 150px); }
 }
 
+@media (min-width: 761px) and (max-width: 1180px) {
+  /* No WebGL: the note is centred in the space left of the question column. */
+  .no-gl #nogl { left: calc((100vw - 330px) / 2); max-width: min(440px, calc(100vw - 380px)); }
+}
+
 @media (max-width: 1180px) {
   .ask { left: auto; right: calc(18px + env(safe-area-inset-right)); margin: 0; width: 300px; min-width: 0; bottom: calc(22px + env(safe-area-inset-bottom)); }
   /* Clear of the question box below. */
@@ -686,16 +763,25 @@ dialog::backdrop { background: rgba(2, 3, 8, 0.66); backdrop-filter: blur(3px); 
   .caption { font-size: 11px; line-height: 1.35; margin: 5px 0 0; max-width: none; }
   .caption .lead { display: none; }
   .about-btn { position: absolute; top: 0; right: 0; padding: 3px 10px; font-size: 11.5px; }
-  .pill {
+  .pillbar {
     /* Just below the caption (app.js measures it: its length depends on the layout). */
     top: var(--pill-top, calc(78px + env(safe-area-inset-top)));
     left: calc(12px + env(safe-area-inset-left));
-    right: auto;
-    max-width: calc(100vw - 24px);
+    right: calc(12px + env(safe-area-inset-right));
+    justify-content: space-between;
+  }
+  .pill {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     height: 30px;
     padding: 0 12px 0 10px;
     font-size: 12px;
   }
+  .pick { flex: 0 1 auto; max-width: 58%; }
+  /* While an answer is shown the cube keeps its height: the pill and the chip step aside
+     (without WebGL there is no cube: they stay). */
+  .answering:not(.no-gl) .pillbar { display: none; }
   .pill.learning .pill-text { max-width: none; }
   .pill-bar { left: 14px; right: 14px; bottom: 3px; }
   /* The details: a bottom sheet. */
@@ -706,7 +792,7 @@ dialog::backdrop { background: rgba(2, 3, 8, 0.66); backdrop-filter: blur(3px); 
     bottom: 0;
     width: auto;
     max-height: 70vh;
-    padding: 8px 18px calc(18px + env(safe-area-inset-bottom));
+    padding: 8px 0 0;
     border-radius: 18px 18px 0 0;
     border-bottom: 0;
     box-shadow: 0 -16px 50px rgba(0, 0, 0, 0.55);
@@ -722,7 +808,8 @@ dialog::backdrop { background: rgba(2, 3, 8, 0.66); backdrop-filter: blur(3px); 
     border-radius: 2px;
     background: rgba(140, 158, 230, 0.3);
   }
-  .sheet-head { top: -8px; margin-top: -8px; padding-top: 8px; }
+  .sheet-head { padding: 0 18px 6px; }
+  .sheet-body { padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); }
   .sheet-head .x { width: 34px; height: 34px; }
   .legend li { padding: 7px 6px; font-size: 13px; }
   .ticker { left: 12px; right: 12px; width: auto; bottom: calc(104px + env(safe-area-inset-bottom)); }
@@ -738,6 +825,15 @@ dialog::backdrop { background: rgba(2, 3, 8, 0.66); backdrop-filter: blur(3px); 
   .answer-status { font-size: 11.5px; margin-top: 6px; }
   .answer-label { font-size: 10.5px; }
   .connector { display: none; }
+  .marks text { font-size: 10px; }
+  /* No WebGL: while an answer is shown the note moves up, clear of the answer card. */
+  .no-gl.answering #nogl {
+    top: calc(var(--pill-top, 90px) + 40px);
+    transform: translateX(-50%);
+    width: calc(100vw - 24px);
+    padding: 10px 14px;
+    font-size: 12px;
+  }
 }
 
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
