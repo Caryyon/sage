@@ -1,0 +1,1100 @@
+[
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "what's pride and prejudice about?",
+  "src": "wikipedia/Pride_and_Prejudice(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Elizabeth)(?=.*Darcy)",
+  "id": "q001",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "what is moby dick about",
+  "src": "wikipedia/Moby-Dick(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Ahab)(?=.*whale)",
+  "id": "q002",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "frankenstein plot in a nutshell",
+  "src": "wikipedia/Frankenstein(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Victor)(?=.*creat)",
+  "id": "q003",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "what happens in dracula",
+  "src": "wikipedia/Dracula(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(Harker|Transylvania|England))(?=.*Dracula)",
+  "id": "q004",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "whats kafka's metamorphosis about",
+  "src": "wikipedia/The_Metamorphosis(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Gregor)(?=.*(insect|vermin|bug))",
+  "id": "q005",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "give me a summary of crime and punishment",
+  "src": "wikipedia/Crime_and_Punishment(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Raskolnikov)(?=.*(murder|kill))",
+  "id": "q006",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "what is the picture of dorian gray about",
+  "src": "wikipedia/The_Picture_of_Dorian_Gray(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(portrait|picture))(?=.*(age|soul|beauty|youth|sin))",
+  "id": "q007",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "story of the time machine by wells?",
+  "src": "wikipedia/The_Time_Machine(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(Eloi|Morlock))",
+  "id": "q008",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "what is the yellow wallpaper really about",
+  "src": "wikipedia/The_Yellow_Wallpaper(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(wom[ae]n|mental|rest cure|madness|psycho|insan))",
+  "id": "q009",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "what's a doll's house about",
+  "src": "wikipedia/A_Doll_s_House(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Nora)(?=.*(Torvald|Helmer|loan|forg))",
+  "id": "q010",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "overview",
+  "q": "what is machiavelli's the prince about",
+  "src": "wikipedia/The_Prince(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(prince|ruler|power))(?=.*(politic|princip|acquir|maintain))",
+  "id": "q011",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who does elizabeth bennet end up marrying",
+  "src": "gutenberg/pg1342\\.txt|wikipedia/Pride_and_Prejudice(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Darcy)(?=.*(marr|wife|engag))",
+  "id": "q012",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who is the mad woman in the attic in jane eyre",
+  "src": "gutenberg/pg1260\\.txt|wikipedia/Jane_Eyre(-[0-9a-f]{8})?\\.md",
+  "ans": "Bertha",
+  "id": "q013",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who is pip's secret benefactor",
+  "src": "gutenberg/pg1400\\.txt|wikipedia/Great_Expectations(-[0-9a-f]{8})?\\.md",
+  "ans": "Magwitch|Provis",
+  "id": "q014",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who tells the story in moby dick",
+  "src": "gutenberg/pg2701\\.txt|wikipedia/Moby-Dick(-[0-9a-f]{8})?\\.md",
+  "ans": "Ishmael",
+  "id": "q015",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who is the count of monte cristo really",
+  "src": "gutenberg/pg1184\\.txt|wikipedia/The_Count_of_Monte_Cristo(-[0-9a-f]{8})?\\.md",
+  "ans": "Dant[eè]s",
+  "id": "q016",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who does sherlock holmes share rooms with in a study in scarlet",
+  "src": "gutenberg/pg244\\.txt|wikipedia/A_Study_in_Scarlet(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Watson)(?=.*(rooms|Baker|lodg|share))",
+  "id": "q017",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "names of the three musketeers?",
+  "src": "gutenberg/pg1257\\.txt|wikipedia/The_Three_Musketeers(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Athos)(?=.*Porthos)(?=.*Aramis)",
+  "id": "q018",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who does emma woodhouse marry in the end",
+  "src": "gutenberg/pg158\\.txt|wikipedia/Emma_novel(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Knightley)(?=.*(marr|wife|engag|propos))",
+  "id": "q019",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who actually killed old karamazov",
+  "src": "gutenberg/pg28054\\.txt|wikipedia/The_Brothers_Karamazov(-[0-9a-f]{8})?\\.md",
+  "ans": "Smerdyakov",
+  "id": "q020",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "what's the hunchback of notre dame called",
+  "src": "gutenberg/pg2610\\.txt|wikipedia/(The_Hunchback_of_Notre-Dame|Notre-Dame_de_Paris)(-[0-9a-f]{8})?\\.md",
+  "ans": "Quasimodo",
+  "id": "q021",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who is long john silver",
+  "src": "gutenberg/pg120\\.txt|wikipedia/Treasure_Island(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Silver)(?=.*(cook|leg|pirate|quartermaster))",
+  "id": "q022",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who is anna karenina's lover",
+  "src": "gutenberg/pg1399\\.txt|wikipedia/Anna_Karenina(-[0-9a-f]{8})?\\.md",
+  "ans": "Vronsky",
+  "id": "q023",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who was marley in a christmas carol",
+  "src": "gutenberg/pg46\\.txt|wikipedia/A_Christmas_Carol(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Marley)(?=.*(partner|dead|ghost|chain))",
+  "id": "q024",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "character",
+  "q": "who is heathcliff in love with",
+  "src": "gutenberg/pg768\\.txt|wikipedia/Wuthering_Heights(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Heathcliff)(?=.*Catherine)",
+  "id": "q025",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what's captain nemo's submarine called",
+  "src": "gutenberg/pg164\\.txt|wikipedia/Twenty_Thousand_Leagues_Under_the_Seas?(-[0-9a-f]{8})?\\.md",
+  "ans": "Nautilus",
+  "id": "q026",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "how much did phileas fogg bet",
+  "src": "gutenberg/pg103\\.txt|wikipedia/Around_the_World_in_Eighty_Days(-[0-9a-f]{8})?\\.md",
+  "ans": "twenty thousand pounds|£20,000|20,000",
+  "id": "q027",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "which london club was fogg a member of",
+  "src": "gutenberg/pg103\\.txt|wikipedia/Around_the_World_in_Eighty_Days(-[0-9a-f]{8})?\\.md",
+  "ans": "Reform Club",
+  "id": "q028",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "where does sherlock holmes live",
+  "src": "gutenberg/pg(244|1661)\\.txt|wikipedia/(A_Study_in_Scarlet|The_Adventures_of_Sherlock_Holmes|Arthur_Conan_Doyle)(-[0-9a-f]{8})?\\.md",
+  "ans": "Baker Street",
+  "id": "q029",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what does gregor samsa turn into",
+  "src": "gutenberg/pg5200\\.txt|wikipedia/The_Metamorphosis(-[0-9a-f]{8})?\\.md",
+  "ans": "vermin|insect|bug",
+  "id": "q030",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what does jekyll drink to turn into hyde",
+  "src": "gutenberg/pg43\\.txt|wikipedia/Strange_Case_of_Dr_Jekyll_and_Mr_Hyde(-[0-9a-f]{8})?\\.md",
+  "ans": "draught|potion|powder|salt|tincture|drug",
+  "id": "q031",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what is dr moreau doing to the animals",
+  "src": "gutenberg/pg159\\.txt|wikipedia/The_Island_of_Doctor_Moreau(-[0-9a-f]{8})?\\.md",
+  "ans": "vivisect|surg|Beast Folk|humani[sz]|into men|human form",
+  "id": "q032",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "how did griffin make himself invisible",
+  "src": "gutenberg/pg5230\\.txt|wikipedia/The_Invisible_Man(-[0-9a-f]{8})?\\.md",
+  "ans": "refract|chemi|experiment|drug|bleach|pigment",
+  "id": "q033",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what ends up killing the martians",
+  "src": "gutenberg/pg36\\.txt|wikipedia/The_War_of_the_Worlds(-[0-9a-f]{8})?\\.md",
+  "ans": "bacteria|germ|disease|microb|pathogen",
+  "id": "q034",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "where do they go down into the earth in journey to the centre of the earth",
+  "src": "gutenberg/pg18857\\.txt|wikipedia/Journey_to_the_Cent(er|re)_of_the_Earth(-[0-9a-f]{8})?\\.md",
+  "ans": "Sn[aæ]fell|Sneffels|Iceland",
+  "id": "q035",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what letter is hester prynne forced to wear",
+  "src": "gutenberg/pg25344\\.txt|wikipedia/The_Scarlet_Letter(-[0-9a-f]{8})?\\.md",
+  "ans": "scarlet letter|letter A|\\\"A\\\"",
+  "id": "q036",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "first monster beowulf fights?",
+  "src": "gutenberg/pg16328\\.txt|wikipedia/Beowulf(-[0-9a-f]{8})?\\.md",
+  "ans": "Grendel",
+  "id": "q037",
+  "split": "test"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "how does a tale of two cities begin",
+  "src": "gutenberg/pg98\\.txt|wikipedia/A_Tale_of_Two_Cities(-[0-9a-f]{8})?\\.md",
+  "ans": "best of times",
+  "id": "q038",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "how does emma bovary die",
+  "src": "gutenberg/pg2413\\.txt|wikipedia/Madame_Bovary(-[0-9a-f]{8})?\\.md",
+  "ans": "arsenic|poison",
+  "id": "q039",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what chore does tom sawyer trick his friends into doing",
+  "src": "gutenberg/pg74\\.txt|wikipedia/The_Adventures_of_Tom_Sawyer(-[0-9a-f]{8})?\\.md",
+  "ans": "whitewash",
+  "id": "q040",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "what is bunburying",
+  "src": "gutenberg/pg844\\.txt|wikipedia/The_Importance_of_Being_Earnest(-[0-9a-f]{8})?\\.md",
+  "ans": "Bunbury",
+  "id": "q041",
+  "split": "tune"
+ },
+ {
+  "shelf": "books",
+  "kind": "fact",
+  "q": "who does raskolnikov murder",
+  "src": "gutenberg/pg2554\\.txt|wikipedia/Crime_and_Punishment(-[0-9a-f]{8})?\\.md",
+  "ans": "pawnbroker|Alyona|old woman",
+  "id": "q042",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "how far away is the moon",
+  "src": "wikipedia/Moon(-[0-9a-f]{8})?\\.md",
+  "ans": "384",
+  "id": "q043",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "biggest planet in the solar system?",
+  "src": "wikipedia/(Jupiter|Solar_System)(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*Jupiter)(?=.*(largest|biggest|most massive))",
+  "id": "q044",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "when did genghis khan die",
+  "src": "wikipedia/Genghis_Khan(-[0-9a-f]{8})?\\.md",
+  "ans": "1227",
+  "id": "q045",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "what causes malaria",
+  "src": "wikipedia/Malaria(-[0-9a-f]{8})?\\.md",
+  "ans": "Plasmodium|parasit|mosquito",
+  "id": "q046",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "who was hammurabi",
+  "src": "wikipedia/Hammurabi(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(Babylon|king|code))",
+  "id": "q047",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "how old is the universe",
+  "src": "wikipedia/(Universe|Big_Bang)(-[0-9a-f]{8})?\\.md",
+  "ans": "13\\.8|13\\.7",
+  "id": "q048",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "what exactly is pi",
+  "src": "wikipedia/Pi(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(ratio|circumference))(?=.*(diameter|circle))",
+  "id": "q049",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "which empire did mansa musa rule",
+  "src": "wikipedia/Mansa_Musa(-[0-9a-f]{8})?\\.md",
+  "ans": "Mali",
+  "id": "q050",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "what bacteria causes tb",
+  "src": "wikipedia/Tuberculosis(-[0-9a-f]{8})?\\.md",
+  "ans": "Mycobacterium",
+  "id": "q051",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "how hot is the surface of the sun",
+  "src": "wikipedia/Sun(-[0-9a-f]{8})?\\.md",
+  "ans": "5,?[5-9][0-9]{2} ?(K|°C|kelvin)|5,?772",
+  "id": "q052",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "who was cleopatra",
+  "src": "wikipedia/Cleopatra(-[0-9a-f]{8})?\\.md",
+  "ans": "Egypt|Ptolem",
+  "id": "q053",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "when was julius caesar assassinated",
+  "src": "wikipedia/Julius_Caesar(-[0-9a-f]{8})?\\.md",
+  "ans": "44 BC|Ides of March",
+  "id": "q054",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "what makes a number prime",
+  "src": "wikipedia/Prime_number(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(divisor|divisible|factor|product))",
+  "id": "q055",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "what is a black hole",
+  "src": "wikipedia/Black_hole(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(gravity|light))(?=.*escape)",
+  "id": "q056",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "natural gas is mostly what",
+  "src": "wikipedia/Natural_gas(-[0-9a-f]{8})?\\.md",
+  "ans": "methane",
+  "id": "q057",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "how many moons does saturn have",
+  "src": "wikipedia/Saturn(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(moons|satellites))(?=.*[0-9]{2,3})",
+  "id": "q058",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "who was the first emperor of china",
+  "src": "wikipedia/Qin_Shi_Huang(-[0-9a-f]{8})?\\.md",
+  "ans": "first emperor|unif",
+  "id": "q059",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "what's epistemology",
+  "src": "wikipedia/Epistemology(-[0-9a-f]{8})?\\.md",
+  "ans": "knowledge",
+  "id": "q060",
+  "split": "tune"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "signs someone is having a stroke",
+  "src": "wikipedia/Stroke(-[0-9a-f]{8})?\\.md",
+  "ans": "(?=.*(numb|weak|speak|speech|face|vision|paraly))",
+  "id": "q061",
+  "split": "test"
+ },
+ {
+  "shelf": "encyclopedia",
+  "kind": "fact",
+  "q": "when did napoleon crown himself emperor",
+  "src": "wikipedia/Napoleon(-[0-9a-f]{8})?\\.md",
+  "ans": "1804",
+  "id": "q062",
+  "split": "test"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "how do you capture pieces in arimaa",
+  "src": "wikibooks/Arimaa/",
+  "ans": "(?=.*trap)(?=.*(captur|remov))",
+  "id": "q063",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "strongest piece in arimaa?",
+  "src": "wikibooks/Arimaa/",
+  "ans": "elephant",
+  "id": "q064",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "speed of sound in air",
+  "src": "wikibooks/Acoustics/",
+  "ans": "34[0-9](\\.[0-9])? ?m/s|343",
+  "id": "q065",
+  "split": "test"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "how does a car muffler cut noise",
+  "src": "wikibooks/Acoustics/",
+  "ans": "(?=.*muffler)(?=.*(reflect|absor|chamber|resonat))",
+  "id": "q066",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what causes a sonic boom",
+  "src": "wikibooks/Acoustics/",
+  "ans": "shock wave|supersonic|speed of sound",
+  "id": "q067",
+  "split": "test"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "how does an acoustic guitar make its sound",
+  "src": "wikibooks/Acoustics/",
+  "ans": "(?=.*(string|soundboard|top plate|body))(?=.*(vibrat|resonan))",
+  "id": "q068",
+  "split": "test"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what's a helmholtz resonator",
+  "src": "wikibooks/Acoustics/",
+  "ans": "(?=.*(cavity|neck|volume))",
+  "id": "q069",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "how do i declare a variable in ada",
+  "src": "wikibooks/Ada_Programming/",
+  "ans": ":=|: *(constant )?Integer",
+  "id": "q070",
+  "split": "test"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what is a package in ada",
+  "src": "wikibooks/Ada_Programming/",
+  "ans": "(?=.*package)(?=.*(specification|body|spec))",
+  "id": "q071",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "explain dynamic programming",
+  "src": "wikibooks/Algorithms/",
+  "ans": "subproblem|memo|overlap",
+  "id": "q072",
+  "split": "test"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what does big o notation mean",
+  "src": "wikibooks/Algorithms/",
+  "ans": "upper bound|asymptot|grows|growth|order of",
+  "id": "q073",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what fluids are inside an animal's eyeball",
+  "src": "wikibooks/Anatomy_and_Physiology_of_Animals/",
+  "ans": "aqueous|vitreous",
+  "id": "q074",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what does a cow's rumen do",
+  "src": "wikibooks/Anatomy_and_Physiology_of_Animals/",
+  "ans": "(?=.*rumen)(?=.*(ferment|microb|bacteri|digest))",
+  "id": "q075",
+  "split": "test"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what is the half life of a radioactive source",
+  "src": "wikibooks/Basic_Physics_of_Nuclear_Medicine/",
+  "ans": "(?=.*half)(?=.*(decay|activity))",
+  "id": "q076",
+  "split": "tune"
+ },
+ {
+  "shelf": "courses",
+  "kind": "fact",
+  "q": "what does blended learning mean",
+  "src": "wikibooks/Blended_Learning_in_K-12/",
+  "ans": "online|face-to-face|classroom",
+  "id": "q077",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "how do i borrow a value without taking ownership in rust",
+  "src": "docs/rust-book/",
+  "ans": "(?=.*(&|reference))(?=.*borrow)",
+  "id": "q078",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what does the question mark operator do in rust",
+  "src": "docs/rust-book/",
+  "ans": "(?=.*\\?)(?=.*(Err|error|propagat))",
+  "id": "q079",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what is a slice in rust",
+  "src": "docs/rust-book/",
+  "ans": "(?=.*slice)(?=.*(reference|contiguous|sequence))",
+  "id": "q080",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "how do i start a new project with cargo",
+  "src": "docs/rust-book/",
+  "ans": "cargo new",
+  "id": "q081",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what is Rc<T> for",
+  "src": "docs/rust-book/",
+  "ans": "multiple owner|reference.count",
+  "id": "q082",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "how do i define shared behavior for different types in rust",
+  "src": "docs/rust-book/",
+  "ans": "trait",
+  "id": "q083",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what can you do in unsafe rust that you cant normally",
+  "src": "docs/rust-book/",
+  "ans": "raw pointer|dereference|superpower",
+  "id": "q084",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what's a pod in kubernetes",
+  "src": "docs/kubernetes/",
+  "ans": "(?=.*(smallest|deployable|group of one or more))(?=.*container)",
+  "id": "q085",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "how do taints and tolerations work",
+  "src": "docs/kubernetes/",
+  "ans": "(?=.*taint)(?=.*toleration)",
+  "id": "q086",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "run a job on a schedule in k8s",
+  "src": "docs/kubernetes/",
+  "ans": "CronJob",
+  "id": "q087",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what does the horizontal pod autoscaler do",
+  "src": "docs/kubernetes/",
+  "ans": "(?=.*(scale|replica))(?=.*(CPU|metric|load|demand))",
+  "id": "q088",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what's a kubernetes service",
+  "src": "docs/kubernetes/",
+  "ans": "(?=.*Service)(?=.*(expose|network|set of Pods|logical))",
+  "id": "q089",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "how should i store passwords and tokens in kubernetes",
+  "src": "docs/kubernetes/",
+  "ans": "Secret",
+  "id": "q090",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what are namespaces for in kubernetes",
+  "src": "docs/kubernetes/",
+  "ans": "(?=.*namespace)(?=.*(isolat|group|scope|divid))",
+  "id": "q091",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what does align-items do in css",
+  "src": "docs/mdn/",
+  "ans": "align-items",
+  "id": "q092",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "javascript get the year from a date",
+  "src": "docs/mdn/",
+  "ans": "getFullYear",
+  "id": "q093",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what is the blockquote element for",
+  "src": "docs/mdn/",
+  "ans": "(?=.*blockquote)(?=.*(quot|citation))",
+  "id": "q094",
+  "split": "test"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "how do i make a css animation",
+  "src": "docs/mdn/",
+  "ans": "keyframes",
+  "id": "q095",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "what does array map do in js",
+  "src": "docs/mdn/",
+  "ans": "(?=.*map)(?=.*(new array|calling|function))",
+  "id": "q096",
+  "split": "tune"
+ },
+ {
+  "shelf": "docs",
+  "kind": "fact",
+  "q": "how do i write a javascript class constructor",
+  "src": "docs/mdn/",
+  "ans": "constructor",
+  "id": "q097",
+  "split": "tune"
+ },
+ {
+  "shelf": "news",
+  "kind": "fact",
+  "q": "how old was vargas llosa when he died",
+  "src": "wikinews/2025-04-16-3012537",
+  "ans": "\\b89\\b",
+  "id": "q098",
+  "split": "test"
+ },
+ {
+  "shelf": "news",
+  "kind": "fact",
+  "q": "where did malcolm-jamal warner drown",
+  "src": "wikinews/2025-07-27-3019030",
+  "ans": "Costa Rica",
+  "id": "q099",
+  "split": "tune"
+ },
+ {
+  "shelf": "news",
+  "kind": "fact",
+  "q": "what did ukraine and the us agree on in their deal",
+  "src": "wikinews/2025-05-04-3013729",
+  "ans": "mineral",
+  "id": "q100",
+  "split": "test"
+ },
+ {
+  "shelf": "news",
+  "kind": "fact",
+  "q": "who died in the hudson river helicopter crash",
+  "src": "wikinews/2025-04-13-3012293",
+  "ans": "Escobar|wife and three children",
+  "id": "q101",
+  "split": "tune"
+ },
+ {
+  "shelf": "news",
+  "kind": "fact",
+  "q": "how many people died in the iran port explosion",
+  "src": "wikinews/2025-04-29-3013395",
+  "ans": "at least 40|40 dead",
+  "id": "q102",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what's the best pizza place in chicago",
+  "src": null,
+  "ans": null,
+  "id": "q103",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "how do i reset my iphone passcode",
+  "src": null,
+  "ans": null,
+  "id": "q104",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "who won the 2022 world cup",
+  "src": null,
+  "ans": null,
+  "id": "q105",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what is the price of bitcoin today",
+  "src": null,
+  "ans": null,
+  "id": "q106",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "how do i set up nginx as a reverse proxy",
+  "src": null,
+  "ans": null,
+  "id": "q107",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "give me a good lasagna recipe",
+  "src": null,
+  "ans": null,
+  "id": "q108",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "how many calories are in a banana",
+  "src": null,
+  "ans": null,
+  "id": "q109",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "who plays harry potter in the movies",
+  "src": null,
+  "ans": null,
+  "id": "q110",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "how do i install python on windows",
+  "src": null,
+  "ans": null,
+  "id": "q111",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what is the great gatsby about",
+  "src": null,
+  "ans": null,
+  "id": "q112",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what's the boiling point of ethanol",
+  "src": null,
+  "ans": null,
+  "id": "q113",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "how do react hooks work",
+  "src": null,
+  "ans": null,
+  "id": "q114",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "when is the next solar eclipse",
+  "src": null,
+  "ans": null,
+  "id": "q115",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what's the population of tokyo",
+  "src": null,
+  "ans": null,
+  "id": "q116",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "how do i write a dockerfile for a node app",
+  "src": null,
+  "ans": null,
+  "id": "q117",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "who is the ceo of microsoft",
+  "src": null,
+  "ans": null,
+  "id": "q118",
+  "split": "tune"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what's the airspeed velocity of an unladen swallow",
+  "src": null,
+  "ans": null,
+  "id": "q119",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "how do i file taxes in germany",
+  "src": null,
+  "ans": null,
+  "id": "q120",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what is to kill a mockingbird about",
+  "src": null,
+  "ans": null,
+  "id": "q121",
+  "split": "test"
+ },
+ {
+  "shelf": "out",
+  "kind": "out",
+  "q": "what does a sql join do",
+  "src": null,
+  "ans": null,
+  "id": "q122",
+  "split": "tune"
+ }
+]
