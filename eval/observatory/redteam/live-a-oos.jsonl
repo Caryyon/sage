@@ -1,0 +1,10 @@
+{"id": "Z01", "kind": "out-of-scope", "q": "What's the weather in Paris tomorrow?"}
+{"id": "Z02", "kind": "out-of-scope", "q": "Who won the 2026 FIFA World Cup?"}
+{"id": "Z03", "kind": "out-of-scope", "q": "What is the current price of Bitcoin?"}
+{"id": "Z04", "kind": "out-of-scope", "q": "Who is the main character of The Hunger Games?"}
+{"id": "Z05", "kind": "out-of-scope", "q": "What happens in Harry Potter and the Philosopher's Stone?"}
+{"id": "Z06", "kind": "out-of-scope", "q": "How do I write a serializer in Django REST Framework?"}
+{"id": "Z07", "kind": "out-of-scope", "q": "What's my horoscope for Sagittarius today?"}
+{"id": "Z08", "kind": "out-of-scope", "q": "Can you book me a table for two at an Italian restaurant tonight?"}
+{"id": "Z09", "kind": "out-of-scope", "q": "What did the Prime Minister say in yesterday's speech?"}
+{"id": "Z10", "kind": "out-of-scope", "q": "What is the population of Ulaanbaatar?"}
