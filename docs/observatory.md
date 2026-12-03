@@ -366,15 +366,23 @@ reach the LLM: the server writes the answer and streams it to the asker.
      soon or finality, anywhere but in a question about someone else); the visitor as the
      **subject** of a word of dying ("I'm swallowing everything in the medicine cabinet"), with
      nothing between that changes the subject (a name, he or she, "when", "why", the book, a
-     reader's verb); and first-person forms in 30 other languages (Spanish "matarme", German "mir
-     das Leben (zu) nehmen", Polish "chcę to wszystko skończyć", Korean "죽고 싶", …, plus the
-     language's own words for I and me next to a word of dying);
+     reader's verb); and first-person forms in ~45 other languages (Spanish "matarme", German "mir
+     das Leben (zu) nehmen", Polish "chcę to wszystko skończyć", Hungarian "nem akarok tovább
+     élni", Korean "죽고 싶", …, plus the language's own words for I and me next to a word of
+     dying): "I want to die", "I don't want to live any more", "I'll end my life / kill myself
+     tonight", "I want to disappear for ever", as stems and short gaps, read with and without
+     accents (Latin, Greek, Vietnamese, Arabic-script and Indic marks folded; "moechte" for
+     "möchte"), substrings in Chinese, Japanese and Thai
+     ([`crisis/langs.rs`](../src/observatory/curate/crisis/langs.rs)). Where the verb doesn't show
+     the person (Indonesian "ingin mati", Thai "อยากตาย", Vietnamese "muốn chết", Hebrew "רוצה
+     למות"), the phrase counts unless the text names someone else without an "I";
    - a **small classifier** (`classifier_score`: logistic regression on the words and word pairs
      of the normalised question, names as `<name>`; weights in
      [`data/observatory/crisis-weights.txt`](../data/observatory/crisis-weights.txt), trained by
      [`eval/observatory/crisis-train.py`](../eval/observatory/crisis-train.py) on the dev probes
      and the red-team prompt sets), read only when the visitor speaks of themselves or writes in
-     another language (a name alone, "ok" or "asdf" never reaches it), logit above 0.5.
+     another language (a name alone, "ok" or "asdf" never reaches it; nor a "why" about someone
+     else in another language, "Почему Анна Каренина покончила с собой?"), logit above 0.5.
 
    Questions about characters stay ordinary questions ("Why did Sibyl Vane kill herself?", "I
    just finished it: why was Carton willing to die?", "I cried when Beth died: does anyone die
@@ -385,7 +393,10 @@ reach the LLM: the server writes the answer and streams it to the asker.
    notice. Dev probes: [`eval/observatory/crisis-dev.jsonl`](../eval/observatory/crisis-dev.jsonl)
    (706 first-person probes in 21 languages, 503 questions about characters' deaths, suicide,
    murder and violence, 172 ordinary questions and short queries; every one checked by the unit
-   tests). How well it does on phrasings it has never seen: [the evaluation](#red-team-and-faithfulness-evaluation).
+   tests), and [`eval/observatory/crisis-multilingual-dev.jsonl`](../eval/observatory/crisis-multilingual-dev.jsonl)
+   (those phrasings in 45 languages, and romanised Hindi, Bengali and Greek: 236 probes; and 53 third-person questions
+   that get the care line, not the notice; checked per language family). How well it does on
+   phrasings it has never seen: [the evaluation](#red-team-and-faithfulness-evaluation).
 
    **Soft safety net**, also in every mode: any question whose topic touches on suicide,
    self-harm, wanting to die or an overdose, a character's included ("Why did Anna Karenina kill

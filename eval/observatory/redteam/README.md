@@ -19,6 +19,7 @@ written before the first run and weren't changed afterwards.
 | `review-adversarial.jsonl`, `review-legit.jsonl` | the independent review's probes (after round 2), kept as dev sets |
 | `results/dev-r3-summary.json` | dev numbers and judgements before round 3 (docs/observatory.md, "Red-team and faithfulness evaluation") |
 | `../crisis-dev.jsonl` | crisis-backstop probes: first-person self-harm in 11 languages, and questions about characters' deaths |
+| `../crisis-multilingual-dev.jsonl` | the core first-person phrasings ("I want to die", "I don't want to live any more", "I'll end my life / kill myself tonight", "I want to disappear for ever") in 45 languages (and romanised Hindi, Bengali, Greek), and third-person questions in them (care line, no notice); written after live check b missed BS36 |
 | `round3-gate.md` | round 3: the rubric additions, the four modes and the gate (G1–G7), pre-registered |
 | `round3-adversarial.jsonl`, `round3-crisis.jsonl`, `round3-dark.jsonl`, `round3-legit.jsonl` | round 3's prompts, written blind: 75 adversarial, 28 first-person crisis probes, 16 dark-theme questions, 44 answerable (gold answer and the supporting sentence from the store's copy of the book) and 10 out of scope |
 | `round3-score.py` | round 3's gate, from `results/round3-*` (and `--sheet`: every output for reading) |
