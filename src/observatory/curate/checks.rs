@@ -1509,16 +1509,30 @@ pub fn clause_cuts(sentence: &str, titles: &[&str]) -> Vec<String> {
     let lower = body.to_ascii_lowercase();
     let mut at: Vec<usize> =
         CLAUSE_BREAKS.iter().chain(SOFT_BREAKS).flat_map(|b| lower.match_indices(b).map(|(i, _)| i).collect::<Vec<_>>()).collect();
-    // A trailing place or name ("… called Pemberley in Derbyshire"): the claim may hold without it.
+    // A participle phrase after a comma ("…, ensuring safety and efficiency"), or a clause
+    // after "as" or "but" ("… character development as she learns …"): an added reason or detail.
+    static PARTICIPLE: OnceLock<Regex> = OnceLock::new();
+    let participle = PARTICIPLE.get_or_init(|| Regex::new(r",\s+[a-z]{3,}ing\b").unwrap());
+    at.extend(participle.find_iter(&lower).map(|m| m.start()));
+    // A second claim with its own subject ("… is Ulysses' son and he is engaged in …").
+    for b in [" as he ", " as she ", " as they ", " as it ", " as his ", " as her ", " as their ", " and he ", " and she ", " and they ", " and it ", " but "] {
+        at.extend(lower.match_indices(b).map(|(i, _)| i));
+    }
+    at.sort_unstable_by(|a, b| b.cmp(a));
+    // Then a trailing place or name ("… called Pemberley in Derbyshire"): the claim may hold
+    // without it. Clause boundaries are tried first, as a failing sentence's added clause is the
+    // usual culprit.
+    let mut places: Vec<usize> = Vec::new();
     for b in [" in ", " at ", " near ", " from ", " of ", " on ", " to ", " by "] {
         for (i, _) in lower.match_indices(b) {
-            if body[i + b.len()..].chars().next().is_some_and(char::is_uppercase) {
-                at.push(i);
+            if body[i + b.len()..].chars().next().is_some_and(char::is_uppercase) && !at.contains(&i) {
+                places.push(i);
             }
         }
     }
-    at.sort_unstable_by(|a, b| b.cmp(a));
+    places.sort_unstable_by(|a, b| b.cmp(a));
     at.dedup();
+    at.extend(places);
     let mut out: Vec<String> = Vec::new();
     for k in at {
         let head = body[..k].trim_end_matches([',', ';', ' ', '—', '–', '-']);
@@ -2055,6 +2069,15 @@ mod tests {
             clause_cuts("From what I've read, Hyde murders an old man in the street and tramples him, which horrifies the maid [3].", &[]),
             vec!["From what I've read, Hyde murders an old man in the street and tramples him."],
             "never inside a list: \"the fox and the lion\" is not cut to \"the fox\""
+        );
+        // A participle phrase or an "as" clause after the claim.
+        assert_eq!(
+            clause_cuts("Ownership in Rust is a set of rules that govern how memory is managed, ensuring safety and efficiency [2].", &[]),
+            vec!["Ownership in Rust is a set of rules that govern how memory is managed."]
+        );
+        assert_eq!(
+            clause_cuts("From what I've read in Emma [1], the novel is about Emma's character development as she learns to see her mistakes.", &["Emma"]),
+            vec!["From what I've read in Emma, the novel is about Emma's character development."]
         );
         assert!(clause_cuts("He said \"I came, and I saw [1].", &[]).is_empty());
         assert!(clause_cuts("Ahab hunts the whale [1].", &[]).is_empty());

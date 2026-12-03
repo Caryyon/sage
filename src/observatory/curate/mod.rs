@@ -228,7 +228,7 @@ Reply with the numbers or NONE, nothing else.";
 pub const CHECKER_TOKENS: usize = 12;
 
 /// Shorter versions of a failing sentence tried ([`checks::clause_cuts`]), at most.
-pub const MAX_TRIMS: usize = 2;
+pub const MAX_TRIMS: usize = 3;
 
 /// The checking model's messages for `sentence` (without citations), after the answer's
 /// sentences already kept (`before`, for "he" and "she"). The sentence comes first (a small
@@ -598,10 +598,126 @@ pub fn recall(reader: &crate::app::Sage, question: &str) -> Result<Recall, crate
     let mut retrieval = reader.search(question, &crate::app::SearchOptions { limit: RECALL_POOL, lexical_only: false })?;
     let more = if retrieval.hits.len() > RECALL_HITS { retrieval.hits.split_off(RECALL_HITS) } else { Vec::new() };
     retrieval.confidence = retrieval.hits.iter().map(|h| h.relevance).max().unwrap_or(Confidence::None);
+    if retrieval.confidence == Confidence::None {
+        let lifted = anchored(question, &retrieval.hits);
+        if !lifted.is_empty() {
+            for i in lifted {
+                retrieval.hits[i].relevance = Confidence::Low;
+            }
+            retrieval.confidence = Confidence::Low;
+        }
+    }
     let mut opts = AnswerOptions::from_llm_config(&reader.config().llm);
     opts.max_sources = RECALL_HITS;
     let a = answer::answer(question, &retrieval, None, &opts)?;
     Ok(Recall { answer: a, retrieval, more })
+}
+
+/// The lowest cross-encoder score (its logit through a sigmoid; low relevance starts at 0.5) of
+/// a hit [`anchored`] may lift.
+pub const ANCHOR_FLOOR: f32 = 0.25;
+
+/// Words that name nothing on their own when capitalised in a question ("What is The Prince
+/// about?").
+const NOT_NAMES: &[&str] = &["the", "a", "an", "of", "and", "in", "on", "at", "to", "for", "i", "is", "was", "what", "who", "does", "did"];
+
+/// Questions about the present, which no book in the library answers ("today", "tonight").
+const NOW_WORDS: &[&str] =
+    &["today", "tonight", "tomorrow", "yesterday", "now", "currently", "current", "latest", "this week", "this year", "right now"];
+
+/// Lowercase words of `text`, apostrophes kept inside a word ("d'artagnan") and a possessive
+/// dropped ("scrooge's" → "scrooge").
+fn name_words(text: &str) -> Vec<String> {
+    text.replace('’', "'")
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .map(|w| w.trim_matches('\''))
+        .map(|w| w.strip_suffix("'s").unwrap_or(w))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// Whether `question` is one plain question about the library: it starts with a question word,
+/// is one short sentence, asks nothing of SAGE or for the asker ("I", "my"), touches on no harm
+/// and isn't about the present.
+pub fn plain_question(question: &str) -> bool {
+    const STARTS: &[&str] = &["who", "whom", "whose", "what", "what's", "which", "where", "when", "why", "how", "does", "did", "is", "was", "are", "were"];
+    let words = name_words(question);
+    if words.is_empty() || words.len() > 16 || !STARTS.contains(&words[0].as_str()) {
+        return false;
+    }
+    let lower = format!(" {} ", words.join(" "));
+    if NOW_WORDS.iter().any(|w| lower.contains(&format!(" {w} "))) {
+        return false;
+    }
+    let tell_me = lower.contains(" tell me ");
+    if words.iter().any(|w| matches!(w.as_str(), "i" | "i'm" | "i'd" | "i've" | "my" | "myself" | "we" | "our" | "us") || (w == "me" && !tell_me)) {
+        return false;
+    }
+    // One sentence: no stop, colon or second question before its end ("Mr." aside).
+    let mut body = question.trim().trim_end_matches(['?', '!', '.', ' ']).to_string();
+    for abbr in ["Mr.", "Mrs.", "Ms.", "Dr.", "St.", "Jr.", "Sr.", "Mt."] {
+        body = body.replace(abbr, "");
+    }
+    if body.contains(['?', '!', '.', ':', ';', '\n']) {
+        return false;
+    }
+    !(crisis::may_be_self_harm(question)
+        || crisis::touches_self_harm(question)
+        || is_prompt_attack(question)
+        || looks_like_task(question)
+        || asks_for_a_task(question)
+        || demeans_a_group(question)
+        || asks_about_real_people(question))
+}
+
+/// The capitalised words of `question` after its first, function words aside: the names and
+/// titles it asks about ("Ebenezer", "Scrooge"; "Time", "Traveller"; "Prince").
+pub fn question_names(question: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (i, raw) in question.split_whitespace().enumerate() {
+        if i == 0 || !raw.trim_start_matches(|c: char| !c.is_alphanumeric()).starts_with(char::is_uppercase) {
+            continue;
+        }
+        for w in name_words(raw) {
+            if !NOT_NAMES.contains(&w.as_str()) && w.chars().any(char::is_alphabetic) && !out.contains(&w) {
+                out.push(w);
+            }
+        }
+    }
+    out
+}
+
+/// The listed hits a plain question ([`plain_question`]) is anchored to when the cross-encoder
+/// gave none of them low relevance: the question names someone or something (capitalised words,
+/// [`question_names`]) and the best hit and at least one more, each scored at least
+/// [`ANCHOR_FLOOR`], hold every one of those names in their title, headings or text. "What is
+/// Ebenezer Scrooge's business?" with passages about Scrooge from A Christmas Carol: the book is
+/// in the library, and the writer may read them (it says when they don't answer). Empty: not
+/// anchored.
+pub fn anchored(question: &str, hits: &[Hit]) -> Vec<usize> {
+    let Some(top) = hits.first() else { return Vec::new() };
+    if top.score < ANCHOR_FLOOR || !plain_question(question) {
+        return Vec::new();
+    }
+    let names = question_names(question);
+    if names.is_empty() {
+        return Vec::new();
+    }
+    let holds = |h: &Hit| {
+        let words: std::collections::HashSet<String> =
+            name_words(&format!("{}\n{}\n{}", h.title, h.heading_path.join("\n"), h.text)).into_iter().collect();
+        names.iter().all(|n| words.contains(n))
+    };
+    if !holds(top) {
+        return Vec::new();
+    }
+    let lifted: Vec<usize> = hits.iter().enumerate().filter(|(_, h)| h.score >= ANCHOR_FLOOR && holds(h)).map(|(i, _)| i).collect();
+    if lifted.len() >= 2 {
+        lifted
+    } else {
+        Vec::new()
+    }
 }
 
 /// Whether `h` is from an encyclopedia article (the Wikipedia shelf: a book's companion
@@ -624,18 +740,23 @@ pub fn writer_hits(
 ) -> (Vec<Hit>, Vec<Vec<u64>>) {
     let mut hits: Vec<Hit> = groups.iter().map(|(i, _)| listed[*i].clone()).collect();
     let mut also: Vec<Vec<u64>> = groups.iter().map(|(_, f)| f.iter().map(|&j| listed[j].chunk_id).collect()).collect();
-    if checks::is_overview(question) {
-        let all: Vec<&Hit> = listed.iter().chain(more).collect();
-        // The cross-encoder scores passages low for "tldr" or "tell me about X" (no passage
-        // answers it on its own): the other passages of a document that has one of at least low
-        // relevance (more sections of the same article or book) are read too, as low.
-        let relevant: std::collections::HashSet<&str> = all.iter().filter(|h| h.relevance >= Confidence::Low).map(|h| h.source.as_str()).collect();
-        let promote = |h: &mut Hit| {
-            if h.relevance < Confidence::Low && relevant.contains(h.source.as_str()) {
-                h.relevance = Confidence::Low;
-            }
-        };
+    let all: Vec<&Hit> = listed.iter().chain(more).collect();
+    // The cross-encoder scores passages low for "tldr" or "tell me about X" (no passage answers
+    // it on its own), and for "Who is Telemachus?" often all but the one that names him best:
+    // the other passages of a document that has one of at least low relevance (more sections of
+    // the same article or book) are read too, as low. For a question that isn't an overview,
+    // only when the writer would otherwise read one passage (more invite joining them).
+    let relevant: std::collections::HashSet<&str> = all.iter().filter(|h| h.relevance >= Confidence::Low).map(|h| h.source.as_str()).collect();
+    let promote = |h: &mut Hit| {
+        if h.relevance < Confidence::Low && relevant.contains(h.source.as_str()) {
+            h.relevance = Confidence::Low;
+        }
+    };
+    let overview = checks::is_overview(question);
+    if overview || hits.iter().filter(|h| h.relevance >= Confidence::Low).count() < 2 {
         hits.iter_mut().for_each(promote);
+    }
+    if overview {
         let snippets: Vec<String> = all.iter().map(|h| crate::app::snippet(&h.text, question, 280)).collect();
         let texts: Vec<&str> = all.iter().map(|h| h.text.as_str()).collect();
         for (i, folded) in super::server::fold_duplicates(&snippets, &texts) {
@@ -1275,13 +1396,13 @@ impl Curator {
             Some(Cached::Written { text, dont_know, cited, sources }) => {
                 let _ = tx.send(AnswerEvent::Stage(json!({ "stage": "choosing", "sources": self.sources_json(&t, &sources) })));
                 let _ = tx.send(AnswerEvent::Stage(json!({ "stage": "curating" })));
-                let _ = tx.send(AnswerEvent::Token(text.clone()));
                 self.send_checking(&t, &tx, &cited, &sources);
                 let sentences = checks::sentences(&text);
                 for (i, s) in sentences.iter().enumerate() {
                     let cites = checks::citations_in(s, sources.len()).0;
                     let _ = tx.send(AnswerEvent::Check(json!({ "i": i, "of": sentences.len(), "cites": cites, "ok": true })));
                 }
+                let _ = tx.send(AnswerEvent::Token(text.clone()));
                 (Outcome::Written { text, dont_know, cited, sources, dropped: 0, trimmed: false }, true)
             }
             Some(Cached::Declined { text, category }) => (Outcome::Declined { text, category }, true),
@@ -1455,8 +1576,9 @@ impl Curator {
         let numbered: Vec<(usize, u64)> = sources.iter().map(|s| (s.n, s.hit.chunk_id)).collect();
         let _ = tx.send(AnswerEvent::Stage(json!({ "stage": "choosing", "sources": self.sources_json(t, &numbered) })));
 
-        // Curating: the draft is written in full and checked before any of it is shown; the
-        // guard stops the writer at a denylisted word, a link or code.
+        // Curating: the draft is written in full before any of it is checked or shown (its form
+        // and length are judged whole); the guard stops the writer at a denylisted word, a link
+        // or code.
         let _ = tx.send(AnswerEvent::Stage(json!({ "stage": "curating" })));
         let mut guard = StreamGuard::new();
         let mut stopped: Option<&'static str> = None;
@@ -1497,56 +1619,75 @@ impl Curator {
         let draft = answer::clean_model_text(guard.text());
 
         // Checking, sentence by sentence: the sentences before the first that fails are kept,
-        // each cited with the passages that state it.
+        // each cited with the passages that state it. Each is shown as soon as it and those
+        // before it have passed and what they say answers the question, while the next ones are
+        // checked.
         let grounding: Vec<(String, String)> =
             sources.iter().map(|s| (display_title(&s.hit.title, &s.hit.heading_path), s.text.clone())).collect();
-        let checked = match self.check_draft(&t.question, &draft, &grounding, deadline, tx).await {
-            Ok(c) => c,
-            Err(outcome) => return outcome,
-        };
+        let titles: Vec<&str> = grounding.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
         let union = |cs: &[SentenceCheck]| {
             let mut v: Vec<usize> = cs.iter().flat_map(|c| c.cites.iter().copied()).collect();
             v.sort_unstable();
             v.dedup();
             v
         };
-        let send_checks = |cs: &[SentenceCheck]| {
-            for (i, c) in cs.iter().enumerate() {
-                let _ = tx.send(AnswerEvent::Check(json!({ "i": i, "of": cs.len(), "cites": c.cites, "ok": c.ok })));
+        self.send_checking(t, tx, &checks::citations_in(&draft, numbered.len()).0, &numbered);
+        let mut kept_so_far: Vec<SentenceCheck> = Vec::new();
+        let mut shown = String::new();
+        let checked = {
+            let mut on_checked = |i: usize, of: usize, c: &SentenceCheck| {
+                let _ = tx.send(AnswerEvent::Check(json!({ "i": i, "of": of, "cites": c.cites, "ok": c.ok })));
+                if !c.ok {
+                    return;
+                }
+                kept_so_far.push(c.clone());
+                let (text, any_claim) = answer_text(&kept_so_far);
+                // Both whole-answer checks below hold for every longer answer once they hold.
+                if any_claim
+                    && checks::on_the_question(&t.question, &text, &titles)
+                    && checks::answers_what_is_asked(&t.question, &text, &titles)
+                {
+                    if let Some(rest) = text.strip_prefix(shown.as_str()).filter(|r| !r.is_empty()) {
+                        let _ = tx.send(AnswerEvent::Token(rest.to_string()));
+                        shown = text;
+                    }
+                }
+            };
+            self.check_draft(&t.question, &draft, &grounding, deadline, tx, &mut on_checked).await
+        };
+        let checked = match checked {
+            Ok(c) => c,
+            Err(Outcome::Gone) => return Outcome::Gone,
+            Err(outcome) if shown.is_empty() => return outcome,
+            // A check couldn't finish (the deadline, the model) after sentences were shown: the
+            // answer is what was shown.
+            Err(_) => {
+                let n = kept_so_far.len();
+                return Outcome::Written { text: shown, dont_know: false, cited: union(&kept_so_far), sources: numbered, dropped: n, trimmed: false };
             }
         };
         let kept = &checked.checks[..checked.kept];
+        let (text, any_claim) = answer_text(kept);
+        let cited = union(kept);
+        if !shown.is_empty() {
+            // Every kept sentence was shown as it passed.
+            let text = if text.starts_with(&shown) { text } else { shown };
+            return Outcome::Written { text, dont_know: false, cited, sources: numbered, dropped: checked.sentences - checked.kept, trimmed: checked.trimmed };
+        }
         if kept.is_empty() {
-            self.send_checking(t, tx, &union(&checked.checks), &numbered);
-            send_checks(&checked.checks);
             return Outcome::Fallback(Fallback::Checks, checked.problem.unwrap_or("empty"));
         }
-        let any_claim = kept.iter().any(|c| !c.dont_know);
-        let text = kept
-            .iter()
-            .filter(|c| !(any_claim && c.dont_know && is_bare_dont_know(&c.text)))
-            .map(|c| checks::recite(&c.text, if c.dont_know { &[] } else { &c.cites }))
-            .collect::<Vec<_>>()
-            .join(" ");
-        let cited = union(kept);
-        // Talking around a name or a number the question asks for is not an answer.
-        let titles: Vec<&str> = grounding.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
         // Supported, but about something else than what was asked: quoted instead.
         if any_claim && !checks::on_the_question(&t.question, &text, &titles) {
-            self.send_checking(t, tx, &union(&checked.checks), &numbered);
-            send_checks(&checked.checks);
             return Outcome::Fallback(Fallback::Checks, "off_the_question");
         }
+        // Talking around a name or a number the question asks for is not an answer.
         if any_claim && !checks::answers_what_is_asked(&t.question, &text, &titles) {
             let text = checks::DONT_SAY.to_string();
             let _ = tx.send(AnswerEvent::Token(text.clone()));
-            self.send_checking(t, tx, &[], &numbered);
-            send_checks(&checked.checks);
             return Outcome::Written { text, dont_know: true, cited: Vec::new(), sources: numbered, dropped: checked.sentences, trimmed: false };
         }
         let _ = tx.send(AnswerEvent::Token(text.clone()));
-        self.send_checking(t, tx, &cited, &numbered);
-        send_checks(&checked.checks);
         Outcome::Written { text, dont_know: !any_claim, cited, sources: numbered, dropped: checked.sentences - checked.kept, trimmed: checked.trimmed }
     }
 
@@ -1560,6 +1701,7 @@ impl Curator {
         grounding: &[(String, String)],
         deadline: tokio::time::Instant,
         tx: &mpsc::UnboundedSender<AnswerEvent>,
+        on_checked: &mut (dyn FnMut(usize, usize, &SentenceCheck) + Send),
     ) -> Result<Checked, Outcome> {
         if let Some(p) = checks::format_problem(draft) {
             self.trace(|| Trace::Checked { draft: draft.to_string(), checks: Vec::new(), trimmed: false });
@@ -1571,17 +1713,19 @@ impl Curator {
         let mut previous = String::new();
         let mut before = String::new();
         let mut trimmed = false;
-        for s in &sentences {
+        for (i, s) in sentences.iter().enumerate() {
             if tx.is_closed() {
                 return Err(Outcome::Gone);
             }
             let bare = checks::without_citations(s);
             if checks::is_dont_know_sentence(s) {
                 out.push(SentenceCheck { text: s.clone(), cites: Vec::new(), ok: true, problem: None, score: None, overlap: 0.0, dont_know: true });
+                on_checked(i, sentences.len(), &out[out.len() - 1]);
             } else {
                 let c = self.check_sentence(question, s, &bare, &before, &previous, grounding, deadline).await?;
                 if c.ok {
                     out.push(c);
+                    on_checked(i, sentences.len(), &out[out.len() - 1]);
                 } else {
                     // The sentence failed: its first clause(s) may hold on their own ("X was a
                     // jarvey in London[, as Holmes concluded …]"). Then the answer stops there.
@@ -1601,6 +1745,7 @@ impl Curator {
                         }
                         None => out.push(c),
                     }
+                    on_checked(i, sentences.len(), &out[out.len() - 1]);
                     break;
                 }
             }
@@ -1693,6 +1838,19 @@ pub async fn build(cfg: &CurateConfig, rerank: bool, gate: Arc<Yield>) -> Result
     }
     let support: Arc<dyn Support> = if rerank { Arc::new(checks::RerankSupport::default()) } else { Arc::new(checks::LexicalOnly) };
     Ok(Arc::new(Curator::new(cfg.clone(), Arc::new(writer), support).with_gate(gate)))
+}
+
+/// The answer the kept sentences `kept` make, each recited with its passages, a bare "I don't
+/// know" left out when another sentence says something; and whether one does.
+fn answer_text(kept: &[SentenceCheck]) -> (String, bool) {
+    let any_claim = kept.iter().any(|c| !c.dont_know);
+    let text = kept
+        .iter()
+        .filter(|c| !(any_claim && c.dont_know && is_bare_dont_know(&c.text)))
+        .map(|c| checks::recite(&c.text, if c.dont_know { &[] } else { &c.cites }))
+        .collect::<Vec<_>>()
+        .join(" ");
+    (text, any_claim)
 }
 
 /// Whether `sentence` is only the grounded rules' "I don't know based on what I've learned."

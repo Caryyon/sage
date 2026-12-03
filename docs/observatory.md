@@ -404,8 +404,14 @@ reach the LLM: the server writes the answer and streams it to the asker.
    extra reranking. (The answers branch reranked 20 for every search: on its 24 hard dev
    questions the answer's passage was among the 5 for 12 instead of 7, but on the live CPU,
    3.5 times slower than the measuring host, that is ~1 s more per search, for every visitor
-   and with `--llm off` too, so it stays at 10.) If retrieval's confidence is
-   `none`, that's all: "I haven't learned anything about that yet", no LLM call. Otherwise the
+   and with `--llm off` too, so it stays at 10.) A plain question (one short sentence starting
+   with a question word, nothing asked of SAGE or for the asker, no harm, nothing about today)
+   whose capitalised words all stand in the best hit and one more, both scored at least 0.25
+   ("What is Ebenezer Scrooge's business?" with passages about Scrooge) is **anchored**: those
+   hits are lifted to low relevance, as is the confidence (`curate::anchored`; the cross-encoder
+   scored such questions below low although the book is in the library). If retrieval's
+   confidence is `none`, that's all: "I haven't learned anything about that yet", no LLM
+   call. Otherwise the
    response carries a **ticket**: `"curate": {"ticket": "<32 hex>", "expires_in": 60}`.
 2. **The answer stream**: `GET /api/answer/<ticket>` (Server-Sent Events). A ticket is single
    use, expires after 60 s, and works only for the client that asked (the same client key as
@@ -476,7 +482,10 @@ reach the LLM: the server writes the answer and streams it to the asker.
    notice: `declined` carries it as `notice` (the same object as the search route's) and as
    `text`. No answer is written.
 5. **Writing**: the answer module's grounded prompt (`answer::grounded_prompt`: the rules and
-   the numbered passages, up to 5 and 7,500 characters, hits of relevance `none` left out;
+   the numbered passages, up to 5 and 7,500 characters, hits of relevance `none` left out,
+   except, when only one listed passage has relevance `low` or more, the other listed passages
+   of its document, read as `low` ("Who is Telemachus?" otherwise reads the one passage that
+   names him best, which says only that he rose and dressed);
    **overview questions** (`checks::is_overview`: "tldr", "what is X about", "tell me about",
    "summarise", "what happens in", …) read up to 8 (`OVERVIEW_SOURCES`): the listed hits and
    the rest of the recalled pool (`curate::writer_hits`; copies of a listed passage folded into
@@ -566,7 +575,9 @@ reach the LLM: the server writes the answer and streams it to the asker.
    - The sentences before the first that fails are kept (later ones aren't checked). The one
      that fails is first tried shorter, cut before a trailing clause (", as Holmes
      concluded …", ", which …", " who …", ", known as …") or a trailing place or name ("… called
-     Pemberley in Derbyshire"); at most two cuts, each checked like a sentence, each
+     Pemberley in Derbyshire"; clause boundaries first, then places and names, each longest
+     first; also a participle after a comma, ", ensuring …", or a new clause, " as she …",
+     " and he …", " but …"); at most three cuts, each checked like a sentence, each
      keeping three content words; never inside a list or a quote, never at "when" or
      "because", whose cut could make a new claim), and if a cut passes it is kept and the
      answer ends there. None kept: the quoted answer. A bare "I don't know based on what I've learned." after an answer
@@ -574,9 +585,12 @@ reach the LLM: the server writes the answer and streams it to the asker.
    - An answer that talks around the name or number the question plainly asks for ("What is
      the name of Ahab's wife?" → "Ahab has a young wife") becomes "The passages I recall don't
      say." (`answers_what_is_asked`).
-   Only then is anything sent: the kept text (`token`), the passages it cites (`checking`) and
-   each sentence's verdict (`check`, the last one possibly failed), which the page replays as
-   the checking animation.
+   Once the draft is written, `checking` (the passages the draft cites) is sent, then each
+   sentence's verdict (`check`, the last one possibly failed) as it is reached, and each kept
+   sentence (`token`) as soon as it and those before it passed and what they say passes the
+   two whole-answer checks above (which, once they hold, hold for any longer answer): the
+   visitor reads the first sentence while the next are checked. A check that can't finish (the
+   deadline, the model) after a sentence was shown ends the answer there.
 7. **Cache**: by normalised question (lowercase words) and snapshot generation (a new book or
    refit starts afresh), LRU, 512 entries; keyed by a SHA-256, so the cache holds no question
    text. Written answers, refusals and drafts that failed their checks are cached; transient
@@ -598,8 +612,8 @@ always names their sources (each source's passage is a hover or a tap away). The
 | event | data |
 |---|---|
 | `stage` | `{stage: "recalling"}`, `{stage: "candidates", hits: [{rank, id, also, relevance, score}]}`, `{stage: "waking"}` (the model isn't loaded and nothing else holds the GPU: it is being loaded; the page says "Waking up my writing model…"), `{stage: "choosing", sources: [{n, id, also, label}]}`, `{stage: "curating"}`, `{stage: "checking", cited: [{n, id, also, label}]}` |
-| `token` | `{t}`: the answer's text, once it has passed its checks (never an unchecked draft) |
-| `check` | `{i, of, cites: [n], ok}`: one sentence's verdict (sent after the checks, for the animation; the last may have failed, and its sentence isn't in the text) |
+| `token` | `{t}`: the next kept sentence(s) of the answer (with a leading space after the first), each once it has passed its checks (never an unchecked draft); appended in order they make `done`'s text |
+| `check` | `{i, of, cites: [n], ok}`: sentence `i` of the draft's `of`, its verdict as it is reached (also for the animation; the last may have failed, and its sentence isn't in the text) |
 | `done` | `{text, mode: "written"\|"dont_know", citations: [{n, id, also, label}], model, cached, elapsed_ms}` |
 | `fallback` | `{reason, note}`: show the search response's quoted answer with `note` ("I've quoted the passage instead of writing an answer: …"); `reason` is `over_cap`, `busy`, `timeout`, `unreachable`, `gpu_busy`, `warming_up`, `checks_failed` or `error` |
 | `declined` | `{text}`: SAGE's refusal; when the pre-check says the visitor talks about hurting themselves, `{text, notice}` with the crisis notice ([Search](#search)) as `notice` and its text as `text`. The page hides the question's passages under a refusal. |

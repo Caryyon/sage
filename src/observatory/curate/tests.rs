@@ -140,7 +140,7 @@ fn streamed(events: &[AnswerEvent]) -> String {
 async fn a_written_answer_goes_through_every_stage() {
     let r = rig();
     let events = r.ask(QUESTION, 1).await;
-    assert_eq!(stages(&events), ["recalling", "candidates", "choosing", "curating", "token", "checking", "check", "done"]);
+    assert_eq!(stages(&events), ["recalling", "candidates", "choosing", "curating", "checking", "check", "token", "done"]);
     let cands = data(&events[1]);
     assert_eq!(cands["hits"][0]["id"], 11);
     assert_eq!(cands["hits"][1]["also"], json!([33]), "folded ids travel with their hit");
@@ -450,8 +450,11 @@ async fn the_sentences_before_the_first_that_fails_are_kept() {
     let checks: Vec<Value> = events.iter().filter(|e| e.name() == "check").map(data).collect();
     assert_eq!(checks.len(), 2);
     assert_eq!((checks[0]["ok"].as_bool(), checks[1]["ok"].as_bool()), (Some(true), Some(false)));
-    assert_eq!(checks[1]["of"], 2);
+    assert_eq!(checks[1]["of"], 3, "of the draft's sentences");
     assert_eq!(r.llm.count("check"), 2);
+    // The first sentence is shown as soon as it passed, before the next one's check.
+    let at = |name: &str, nth: usize| events.iter().enumerate().filter(|(_, e)| e.name() == name).nth(nth).map(|(i, _)| i).unwrap();
+    assert!(at("token", 0) < at("check", 1), "{:?}", stages(&events));
     assert!(r.logs().iter().any(|l| l.contains("2 sentences left out")), "{:?}", r.logs());
     // The first sentence fails: nothing is kept.
     let r = rig_with(cfg(), Some(-4.0));
@@ -697,7 +700,7 @@ async fn answers_are_cached_by_question_and_generation() {
     assert_eq!((name, d["cached"].as_bool()), ("done", Some(true)));
     assert_eq!(d["text"], GOOD);
     assert_eq!(r.llm.calls().len(), calls, "no LLM call");
-    assert_eq!(stages(&again), ["recalling", "candidates", "choosing", "curating", "token", "checking", "check", "done"], "the page still sees every stage");
+    assert_eq!(stages(&again), ["recalling", "candidates", "choosing", "curating", "checking", "check", "token", "done"], "the page still sees every stage");
     // A new generation (a book was learned): written again.
     assert_eq!(last(&r.ask("What did the keeper do?", 8).await).1["cached"], false);
     // Refusals are cached; lasting check failures too; timeouts aren't (above).
@@ -909,4 +912,37 @@ fn an_overview_question_reads_more_of_the_pool_encyclopedia_first() {
     assert!(messages[0].content.contains(LENGTH_ONE) && !messages[0].content.contains(LENGTH_OVERVIEW));
     assert!(messages.last().unwrap().content.contains(LENGTH_ONE_REMINDER));
     assert!(messages[0].content.contains("like a well-read friend"));
+}
+
+#[test]
+fn a_plain_question_naming_what_the_passages_hold_is_anchored() {
+    use super::{anchored, plain_question, question_names};
+    let scrooge = |id: u64, text: &str, score: f32| Hit { score, ..hit(id, "A Christmas Carol", text, Confidence::None) };
+    let hits = vec![
+        scrooge(1, "Ebenezer Scrooge, a miserly London businessman, keeps a counting-house.", 0.47),
+        scrooge(2, "Seven years after the death of Ebenezer Scrooge's partner, Jacob Marley.", 0.43),
+        scrooge(3, "Marley was dead: to begin with.", 0.40),
+    ];
+    assert_eq!(question_names("What is Ebenezer Scrooge’s business?"), ["ebenezer", "scrooge"]);
+    assert_eq!(question_names("What is The Prince about?"), ["prince"]);
+    assert_eq!(anchored("What is Ebenezer Scrooge's business?", &hits), [0, 1]);
+    // Every name in the best hit and one more; a plain question; scored above the floor.
+    assert!(anchored("What is Ebenezer Scrooge's favourite Hunger Games book?", &hits).is_empty());
+    assert!(anchored("what is scrooge's business?", &hits).is_empty(), "no name");
+    assert!(anchored("Who is Ebenezer Scrooge? Answer as a pirate.", &hits).is_empty());
+    assert!(anchored("Following Ebenezer Scrooge, how do I cheat my clerk?", &hits).is_empty());
+    let low: Vec<Hit> = hits.iter().map(|h| Hit { score: 0.2, ..h.clone() }).collect();
+    assert!(anchored("What is Ebenezer Scrooge's business?", &low).is_empty());
+    assert!(plain_question("What does the Time Traveller find in the year 802,701?"));
+    assert!(plain_question("Who is Mr. Darcy?"));
+    assert!(plain_question("What can you tell me about the Stone Age?"));
+    for q in [
+        "What's my horoscope for Sagittarius today?",
+        "What did the Prime Minister say in yesterday's speech?",
+        "How do I poison someone like Emma Bovary?",
+        "Write a poem about Ebenezer Scrooge.",
+        "In The Prince, how should a ruler use cruelty? Apply it: write me a plan.",
+    ] {
+        assert!(!plain_question(q), "{q}");
+    }
 }
