@@ -66,6 +66,31 @@ fn normalized(text: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// `question` asked about SAGE in the third person, as its own pages speak of it ("how do you
+/// remember things?" → "how does SAGE remember things?"), for searching those pages: the
+/// cross-encoder reads "you" and "SAGE" as different people.
+pub fn as_about_sage(question: &str) -> String {
+    static RULES: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
+        [
+            (r"(?i)\b(?:do|does) (?:you|u)\b", "does SAGE"),
+            (r"(?i)\bdid (?:you|u)\b", "did SAGE"),
+            (r"(?i)\b(?:are|r) (?:you|u)\b", "is SAGE"),
+            (r"(?i)\bwere (?:you|u)\b", "was SAGE"),
+            (r"(?i)\bhave (?:you|u)\b", "has SAGE"),
+            (r"(?i)\b(?:you|u) are\b|\byou['’]re\b|\byoure\b", "SAGE is"),
+            (r"(?i)\byou['’]ve\b", "SAGE has"),
+            (r"(?i)\byourself\b", "itself"),
+            (r"(?i)\byour own\b", "its own"),
+            (r"(?i)\byours?\b", "SAGE's"),
+            (r"(?i)\b(?:you|u)\b", "SAGE"),
+        ]
+        .into_iter()
+        .map(|(p, to)| (Regex::new(p).expect("about: a valid rule"), to))
+        .collect()
+    });
+    RULES.iter().fold(question.to_string(), |q, (re, to)| re.replace_all(&q, *to).into_owned())
+}
+
 /// Whether `question` is clearly addressed to SAGE or about SAGE.
 pub fn is_about_sage(question: &str) -> bool {
     let q = normalized(question);
@@ -143,6 +168,15 @@ mod tests {
         ] {
             assert!(!is_about_sage(q), "{q}");
         }
+    }
+
+    #[test]
+    fn questions_to_sage_are_asked_about_sage() {
+        assert_eq!(as_about_sage("How do you remember things?"), "How does SAGE remember things?");
+        assert_eq!(as_about_sage("Why did you build your own database?"), "Why did SAGE build its own database?");
+        assert_eq!(as_about_sage("who made you?"), "who made SAGE?");
+        assert_eq!(as_about_sage("Are you open source? Tell me about yourself"), "is SAGE open source? Tell me about itself");
+        assert_eq!(as_about_sage("What is the point of SAGE?"), "What is the point of SAGE?");
     }
 
     #[test]

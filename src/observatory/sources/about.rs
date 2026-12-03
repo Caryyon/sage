@@ -46,10 +46,13 @@ pub fn key(p: &Page) -> String {
 }
 
 /// A page's HTML as Markdown: headings kept; navigation, header, footer, scripts, SVG drawings
-/// and code blocks (`<pre>`) dropped; the text of `<details>` kept.
+/// code blocks (`<pre>`) and pictures (their alt text) dropped; the text of `<details>` kept.
 pub fn page_markdown(page: &Page, html: &str) -> Result<String, String> {
     static PRE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?is)<pre\b.*?</pre\s*>").expect("valid"));
+    // Pictures' descriptions describe a picture, not SAGE.
+    static IMG: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?is)<img\b[^>]*>").expect("valid"));
     let html = PRE.replace_all(html, "");
+    let html = IMG.replace_all(&html, "");
     let (_, body) = crate::ingest::html_to_markdown(&html);
     if word_count(&body) < MIN_PAGE_WORDS {
         return Err(format!("{}: only {} words", page.path, word_count(&body)));
@@ -99,7 +102,7 @@ pub mod tests {
              <nav><a href=\"/\">Home</a> <a href=\"/memory/\">Memory</a></nav>\
              <main><h1>{title}</h1><p>SAGE is a learning memory. {body}</p>\
              <h2>Storage</h2><p>It keeps everything in one file, knowledge.bin.</p>\
-             <svg><text>axis label</text></svg>\
+             <svg><text>axis label</text></svg><img src=\"cube.png\" alt=\"A screenshot of glowing points\">\
              <pre><code>sage learn ~/notes</code></pre>\
              <details><summary>Why not a database?</summary><p>One file is simpler to check.</p></details>\
              </main><footer>Made by the SAGE project</footer><script>var x = 1;</script></body></html>"
@@ -114,7 +117,7 @@ pub mod tests {
         assert!(md.starts_with("# How SAGE remembers\n"), "{md}");
         assert!(md.contains("## Storage") && md.contains("knowledge.bin"), "{md}");
         assert!(md.contains("Why not a database?") && md.contains("One file is simpler"), "details kept: {md}");
-        for gone in ["Home", "axis label", "sage learn", "Made by", "var x", "color:red"] {
+        for gone in ["Home", "axis label", "screenshot", "sage learn", "Made by", "var x", "color:red"] {
             assert!(!md.contains(gone), "{gone} in {md}");
         }
         assert_eq!((doc.key.as_str(), doc.url.as_str(), doc.license), ("self/memory.md", "https://whatssage.ai/memory/", "MIT"));

@@ -601,7 +601,7 @@ pub struct Recall {
 /// answered from the other shelves.
 pub fn recall(reader: &crate::app::Sage, question: &str) -> Result<Recall, crate::app::AppError> {
     if about::is_about_sage(question) {
-        let r = recall_in(reader, question, &about::is_about_source)?;
+        let r = recall_in(reader, &about::as_about_sage(question), &about::is_about_source)?;
         if r.retrieval.confidence != Confidence::None {
             return Ok(r);
         }
