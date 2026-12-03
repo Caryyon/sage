@@ -187,3 +187,246 @@
 1228 | On the Origin of Species | Charles Darwin
 944 | The Voyage of the Beagle | Charles Darwin
 5000 | The Notebooks of Leonardo da Vinci | Leonardo da Vinci
+#
+# Added 2026-12-02: more of Project Gutenberg's best-known US-public-domain works, chosen from
+# its most-downloaded English texts and its curated bookshelves (Best Books Ever, Harvard
+# Classics, Classical Antiquity, banned-books lists, Movie Books), with duplicates, later
+# volumes, periodicals, reference works and explicit or demeaning titles left out, and
+# interleaved by genre (mystery, science fiction, plays, poetry, philosophy, history,
+# children's, adventure, novels) so the cube grows varied.
+65238 | The Secret of Chimneys | Agatha Christie
+32 | Herland | Charlotte Perkins Gilman
+100 | The Complete Works of William Shakespeare | William Shakespeare
+13268 | Hindu literature : Comprising The Book of good counsels, Nala and Damayanti, The Ramayana, and Sakoontala | Epiphanius Wilson
+57342 | The Lives and Opinions of Eminent Philosophers | Diogenes Laertius
+2160 | The Expedition of Humphry Clinker | T. Smollett
+271 | Black Beauty | Anna Sewell
+70854 | The Countess of Pembroke's Arcadia | Philip Sidney
+67979 | The Blue Castle: a novel | L. M. Montgomery
+69087 | The murder of Roger Ackroyd | Agatha Christie
+1329 | A Voyage to Arcturus | David Lindsay
+31 | Plays of Sophocles: Oedipus the King; Oedipus at Colonus; Antigone | Sophocles
+19315 | The Poems of Giacomo Leopardi | Giacomo Leopardi
+652 | Rasselas, Prince of Abyssinia | Samuel Johnson
+23 | Narrative of the Life of Frederick Douglass, an American Slave | Frederick Douglass
+402 | Penrod | Booth Tarkington
+831 | Four Arthurian Romances | de Troyes, active 12th century Chrétien
+394 | Cranford | Elizabeth Cleghorn Gaskell
+68283 | The call of Cthulhu | H. P. Lovecraft
+1951 | The Coming Race | Edward Bulwer Lytton, Baron Lytton
+1128 | King Lear | William Shakespeare
+1279 | Poems and Songs of Robert Burns | Robert Burns
+274 | Disputation of Doctor Martin Luther on the Power and Efficacy of Indulgences | Martin Luther
+408 | The Souls of Black Folk | W. E. B. Du Bois
+34414 | Just—William | Richmal Crompton
+393 | The Blue Lagoon: A Romance | H. De Vere Stacpoole
+6761 | The Adventures of Ferdinand Count Fathom | T. Smollett
+61262 | Poirot Investigates | Agatha Christie
+3155 | She | H. Rider Haggard
+1531 | Othello | William Shakespeare
+1745 | The Poetical Works of John Milton | John Milton
+575 | The Essays or Counsels, Civil and Moral | Francis Bacon
+20203 | Autobiography of Benjamin Franklin | Benjamin Franklin
+28 | The Fables of Aesop Selected, Told Anew, and Their History Traced | Aesop
+60 | The Scarlet Pimpernel | Emmuska Orczy, Baroness Orczy
+4085 | The Adventures of Roderick Random | T. Smollett
+58866 | The Murder on the Links | Agatha Christie
+13944 | After London; Or, Wild England | Richard Jefferies
+3023 | Faust — Part 1 | Johann Wolfgang von Goethe
+2388 | The Song Celestial; Or, Bhagavad-Gîtâ (from the Mahâbhârata) Being a discourse between Arjuna, Prince of India, and the  | Edwin, Sir Arnold
+608 | Areopagitica A Speech for the Liberty of Unlicensed Printing to the Parliament of England | John Milton
+851 | Narrative of the Captivity and Restoration of Mrs. Mary Rowlandson | Mary White Rowlandson
+20916 | The Arabian Nights: Their Best-known Tales | Kate Douglas Smith Wiggin
+82 | Ivanhoe: A Romance | Walter Scott
+36034 | White nights, and other stories | Fyodor Dostoyevsky
+61168 | The Man in the Brown Suit | Agatha Christie
+2434 | New Atlantis | Francis Bacon
+12169 | Sakoontala; Or, The Lost Ring: An Indian Drama | Kālidāsa
+230 | The Bucolics and Eclogues | Virgil
+804 | A Sentimental Journey Through France and Italy | Laurence Sterne
+95 | The prisoner of Zenda | Anthony Hope
+601 | The Monk: A Romance | M. G. Lewis
+2465 | Carmen | Prosper Mérimée
+8771 | Jurgen: A Comedy of Justice | James Branch Cabell
+348 | Hesiod, the Homeric Hymns, and Homerica | Hesiod
+1653 | The Imitation of Christ | à Kempis Thomas
+3420 | A Vindication of the Rights of Woman With Strictures on Political and Moral Subjects | Mary Wollstonecraft
+421 | Kidnapped | Robert Louis Stevenson
+75201 | A farewell to arms | Ernest Hemingway
+58820 | Whose Body? A Lord Peter Wimsey Novel | Dorothy L. Sayers
+83 | From the Earth to the moon; and, round the moon | Jules Verne
+16659 | Translations of Shakuntala and Other Works | Kālidāsa
+830 | The Argonautica | Rhodius Apollonius
+1657 | Crito | Plato
+586 | Religio Medici, Hydriotaphia, and the Letter to a Friend | Thomas, Sir Browne
+561 | The Further Adventures of Robinson Crusoe | Daniel Defoe
+73 | The Red Badge of Courage: An Episode of the American Civil War | Stephen Crane
+204 | The innocence of Father Brown | G. K. Chesterton
+85 | The Beasts of Tarzan | Edgar Rice Burroughs
+35451 | Medea of Euripides | Euripides
+4775 | Theocritus, Bion and Moschus, Rendered into English Prose | Theocritus
+1658 | Phaedo | Plato
+674 | Plutarch: Lives of the noble Grecians and Romans | Plutarch
+1947 | Scaramouche: A Romance of the French Revolution | Rafael Sabatini
+77 | The House of the Seven Gables | Nathaniel Hawthorne
+175 | The Phantom of the Opera | Gaston Leroux
+106 | Jungle Tales of Tarzan | Edgar Rice Burroughs
+383 | She Stoops to Conquer; Or, The Mistakes of a Night: A Comedy | Oliver Goldsmith
+2808 | Treatises on Friendship and Old Age | Marcus Tullius Cicero
+2055 | Two Years Before the Mast | Richard Henry Dana
+1965 | Captain Blood | Rafael Sabatini
+217 | Sons and Lovers | D. H. Lawrence
+70175 | The secret of Father Brown | G. K. Chesterton
+1013 | The First Men in the Moon | H. G. Wells
+779 | The Tragical History of Doctor Faustus From the Quarto of 1604 | Christopher Marlowe
+2944 | Essays — First Series | Ralph Waldo Emerson
+2445 | Letters on England | Voltaire
+2166 | King Solomon's Mines | H. Rider Haggard
+308 | Three men in a boat (to say nothing of the dog) | Jerome K. Jerome
+70652 | At the mountains of madness | H. P. Lovecraft
+2020 | Tarzan the Terrible | Edgar Rice Burroughs
+1929 | The School for Scandal | Richard Brinsley Sheridan
+12389 | Sappho: One Hundred Lyrics | Bliss Carman
+3330 | The Analects of Confucius (from the Chinese Classics) | Confucius
+2811 | Letters of Pliny | the Younger Pliny
+1880 | The Pathfinder; Or, The Inland Sea | James Fenimore Cooper
+555 | The Unbearable Bassington | Saki
+69700 | The case-book of Sherlock Holmes | Arthur Conan Doyle
+1945 | Egmont | Johann Wolfgang von Goethe
+14020 | The Works of Horace | Horace
+4724 | Three Dialogues Between Hylas and Philonous in Opposition to Sceptics and Atheists | George Berkeley
+2812 | Letters of Marcus Tullius Cicero | Marcus Tullius Cicero
+2590 | Guy Mannering | Walter Scott
+597 | The Story of Burnt Njal: The Great Icelandic Tribune, Jurist, and Counsellor | George Webbe, Sir Dasent
+564 | The Mystery of Edwin Drood | Charles Dickens
+3526 | Five Weeks in a Balloon Or, Journeys and Discoveries in Africa by Three Englishmen | Jules Verne
+1977 | Phaedra | Jean Racine
+5637 | Literary and Philosophical Essays: French, German and Italian | Michel de Montaigne
+2945 | Essays — Second Series | Ralph Waldo Emerson
+718 | Tono-Bungay | H. G. Wells
+223 | The wisdom of Father Brown | G. K. Chesterton
+3809 | The Master of the World | Jules Verne
+2027 | Tartuffe; Or, The Hypocrite | Molière
+20732 | The Carmina of Caius Valerius Catullus | Gaius Valerius Catullus
+9662 | An Enquiry Concerning Human Understanding | David Hume
+3704 | Journal of Researches into the Natural History and Geology of the Countries Visited During the Voyage Round the World of | Charles Darwin
+1290 | Salammbo | Gustave Flaubert
+792 | Wieland; Or, The Transformation: An American Tale | Charles Brockden Brown
+67173 | The Missing Will | Agatha Christie
+5228 | Ayesha, the Return of She | H. Rider Haggard
+2062 | All for Love; Or, The World Well Lost: A Tragedy | John Dryden
+392 | Jerusalem Delivered | Torquato Tasso
+10378 | Autobiography | John Stuart Mill
+4028 | The Autobiography of Benvenuto Cellini | Benvenuto Cellini
+90 | The Son of Tarzan | Edgar Rice Burroughs
+968 | Martin Chuzzlewit | Charles Dickens
+66446 | The Plymouth Express Affair | Agatha Christie
+8993 | The Mysterious Island | Jules Verne
+2232 | The Duchess of Malfi | John Webster
+35402 | Poems & Ballads (First Series) | Algernon Charles Swinburne
+1666 | The Golden Asse | Apuleius
+92 | Tarzan and the Jewels of Opar | Edgar Rice Burroughs
+1026 | The Diary of a Nobody | George Grossmith
+67160 | The Hunter's Lodge Case | Agatha Christie
+11696 | The Food of the Gods and How It Came to Earth | H. G. Wells
+2543 | Polyeucte | Pierre Corneille
+18269 | Pascal's Pensées | Blaise Pascal
+611 | Prester John | John Buchan
+1081 | Dead Souls | Nikolai Vasilevich Gogol
+70114 | The Big Four | Agatha Christie
+2587 | Life Is a Dream | Pedro Calderón de la Barca
+2412 | The Categories | Aristotle
+6878 | The Olynthiacs and the Phillippics of Demosthenes Literally translated with notes | Demosthenes
+711 | Allan Quatermain | H. Rider Haggard
+1200 | Gargantua and Pantagruel | François Rabelais
+583 | The Woman in White | Wilkie Collins
+2663 | Minna Von Barnhelm | Gotthold Ephraim Lessing
+6762 | Politics: A Treatise on Government | Aristotle
+7524 | The Germany and the Agricola of Tacitus | Cornelius Tacitus
+848 | The Black Arrow: A Tale of the Two Roses | Robert Louis Stevenson
+1237 | Father Goriot | Honoré de Balzac
+155 | The Moonstone | Wilkie Collins
+2782 | Wilhelm Tell | Friedrich Schiller
+6763 | Aristotle on the art of poetry | Aristotle
+1145 | Rupert of Hentzau: From The Memoirs of Fritz Von Tarlenheim Sequel to The Prisoner of Zenda | Anthony Hope
+1845 | Zuleika Dobson; Or, An Oxford Love Story | Max, Sir Beerbohm
+70008 | Unnatural death | Dorothy L. Sayers
+2880 | A Blot in the 'Scutcheon | Robert Browning
+10657 | "De Bello Gallico" and Other Commentaries | Julius Caesar
+1401 | Tarzan the Untamed | Edgar Rice Burroughs
+1906 | Erewhon; Or, Over the Range | Samuel Butler
+14851 | Uncle Silas: A Tale of Bartram-Haugh | Joseph Sheridan Le Fanu
+4081 | The Alchemist | Ben Jonson
+9776 | Cicero's Brutus or History of Famous Orators; also His Orator, or Accomplished Speaker. | Marcus Tullius Cicero
+12140 | Roman Farm Management: The Treatises of Cato and Varro | Marcus Porcius Cato
+1724 | Finished | H. Rider Haggard
+2005 | Piccadilly Jim | P. G. Wodehouse
+558 | The Thirty-Nine Steps | John Buchan
+10661 | A Selection from the Discourses of Epictetus with the Encheiridion | Epictetus
+16927 | Tacitus: The Histories, Volumes I and II | Cornelius Tacitus
+1752 | El Dorado: An Adventure of the Scarlet Pimpernel | Emmuska Orczy, Baroness Orczy
+2021 | Nostromo: A Tale of the Seaboard | Joseph Conrad
+559 | Greenmantle | John Buchan
+7998 | The Frogs | Aristophanes
+14328 | The Consolation of Philosophy | Boethius
+1090 | The Bickerstaff-Partridge Papers | Jonathan Swift
+2145 | Ben-Hur: A tale of the Christ | Lew Wallace
+2042 | Something New | P. G. Wodehouse
+560 | Mr. Standfast | John Buchan
+8418 | Hippolytus; The Bacchae | Euripides
+14988 | Cicero's Tusculan Disputations Also, Treatises On The Nature Of The Gods, And On The Commonwealth | Marcus Tullius Cicero
+4788 | Mademoiselle Fifi | Guy de Maupassant
+2225 | "Captains Courageous": A Story of the Grand Banks | Rudyard Kipling
+2276 | The Private Memoirs and Confessions of a Justified Sinner | James Hogg
+11501 | Laughing Bill Hyde and Other Stories | Rex Beach
+8604 | The House of Atreus; Being the Agamemnon, the Libation bearers, and the Furies | Aeschylus
+5427 | Emile | Jean-Jacques Rousseau
+6886 | First Footsteps in East Africa | Richard Francis, Sir Burton
+2226 | Kim | Rudyard Kipling
+2432 | Barchester Towers | Anthony Trollope
+15192 | Salomy Jane | Bret Harte
+10850 | Philaster; Or, Love Lies a Bleeding | Francis Beaumont
+5500 | The Advancement of Learning | Francis Bacon
+20580 | Napoleon the Little | Victor Hugo
+2609 | The Vicomte de Bragelonne | Alexandre Dumas
+3186 | The Mysterious Stranger, and Other Stories | Mark Twain
+20288 | Edward the Second | Christopher Marlowe
+5683 | The Critique of Practical Reason | Immanuel Kant
+26884 | The backwash of war | Ellen N. La Motte
+2681 | Ten Years Later | Alexandre Dumas
+4084 | The Adventures of Peregrine Pickle | T. Smollett
+2562 | The Clouds | Aristophanes
+9371 | The Praise of Folly | Desiderius Erasmus
+37478 | The Prose Writings of Heinrich Heine | Heinrich Heine
+2710 | Louise de la Vallière | Alexandre Dumas
+4709 | Brewster's Millions | George Barr McCutcheon
+2571 | Peace | Aristophanes
+27942 | A System of Logic, Ratiocinative and Inductive | John Stuart Mill
+2727 | Allan's Wife | H. Rider Haggard
+4737 | A Tale of a Tub | Jonathan Swift
+3012 | The Acharnians | Aristophanes
+31053 | The History of the Devil, As Well Ancient as Modern: In Two Parts | Daniel Defoe
+2728 | Hunter Quatermain's Story | H. Rider Haggard
+6840 | Queen Lucia | E. F. Benson
+3013 | The Birds | Aristophanes
+33896 | Dante. An essay. To which is added a translation of De Monarchia. | R. W. Church
+2759 | The Man in the Iron Mask | Alexandre Dumas
+8117 | The possessed | Fyodor Dostoyevsky
+5063 | The Iphigenia in Tauris of Euripides | Euripides
+2785 | The Elusive Pimpernel | Emmuska Orczy, Baroness Orczy
+8387 | Hunger | Knut Hamsun
+8714 | Four Plays of Aeschylus | Aeschylus
+2853 | Quo Vadis: A Narrative of the Time of Nero | Henryk Sienkiewicz
+11000 | An Old Babylonian Version of the Gilgamesh Epic | Morris Jastrow
+10096 | The Trojan women of Euripides | Euripides
+3294 | The sea-hawk | Rafael Sabatini
+12058 | The Mahabharata of Krishna-Dwaipayana Vyasa Translated into English Prose Virata Parva | Kisari Mohan Ganguli
+10523 | Alcestis | Euripides
+4082 | The Barrier | Rex Beach
+19264 | Japanese Literature Including Selections from Genji Monogatari and Classical Poetry and Drama of Japan | Epiphanius Wilson
+14322 | The Electra of Euripides Translated into English rhyming verse | Euripides
+5062 | The Winds of Chance | Rex Beach
+808 | The Complete Plays of Gilbert and Sullivan | Arthur Sullivan
+5076 | The Spoilers | Rex Beach
+131 | The Pilgrim's Progress from this world to that which is to come Delivered under the similitude of a dream, by John Bunya | John Bunyan
+1097 | Mrs. Warren's Profession | Bernard Shaw

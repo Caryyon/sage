@@ -19,7 +19,7 @@ open http://127.0.0.1:8090/live/
 
 - **A dedicated public brain.** It learns only public-domain books from Project Gutenberg
   (gutenberg.org or its official PGLAF mirrors): a reading list compiled into the binary
-  ([`data/observatory/feed.txt`](../data/observatory/feed.txt), 175 well-known works, US public
+  ([`data/observatory/feed.txt`](../data/observatory/feed.txt), 411 well-known works, US public
   domain), one book every `--feed-interval`. Nothing else.
 - **Never your memories, not even by accident.** `--data-dir` is required, and `sage observe`
   refuses (before serving anything) a directory that is SAGE's own data directory
@@ -680,7 +680,7 @@ the greeting, each intent's reply (one text, variants picked at random, or one p
 the reply phrasings below, the written answers' footnote. It is compiled into the binary with
 the page (`/assets/about.json`); the replies are factual, from this document and the page's
 About text, and "where is SAGE going" says only what the page shows (it keeps reading a book
-every couple of hours; its makers are teaching it to write answers in its own words).
+every few minutes; its makers are teaching it to write answers in its own words).
 
 **Replies when it quotes** (`--llm off`, or a written answer that fell back to the quote;
 `lib.js` `phraseReply`), from the search response:

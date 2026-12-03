@@ -36,7 +36,7 @@
       }
     },
     "plan": {
-      "say": "I keep reading: a new public-domain book every couple of hours, and you can watch each one land in the cube. My makers are also teaching me to write answers in my own words, from what I've read. There's more about how this works in About this view."
+      "say": "I keep reading: a new public-domain book every few minutes, from a list of hundreds of classics, and you can watch each one land in the cube. My makers are also teaching me to write answers in my own words, from what I've read. There's more about how this works in About this view."
     },
     "reading": {
       "say": "Right now I'm reading {reading}. So far I've read {books}, including {titles}.",
