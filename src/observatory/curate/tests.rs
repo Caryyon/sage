@@ -886,15 +886,21 @@ fn an_overview_question_reads_more_of_the_pool_encyclopedia_first() {
         hit(3, "The Odyssey", "Penelope held off the many suitors who wished to marry her while her husband was away.", Confidence::Low),
         wiki,
         hit(4, "Moby Dick", "Call me Ishmael. Some years ago I thought I would sail about a little.", Confidence::None),
+        // Relevance none, but the same book as a relevant passage: read as low.
+        Hit {
+            source: "/data/public/gutenberg/pg1.txt".into(),
+            ..hit(5, "The Odyssey", "The suitors feasted in the hall of Odysseus day after day and wasted his goods.", Confidence::None)
+        },
     ];
     let groups = vec![(0, vec![]), (1, vec![])];
     let ids = |h: &[Hit]| h.iter().map(|h| h.chunk_id).collect::<Vec<_>>();
     let tldr = "What's the tldr of The Odyssey?";
     let (h, also) = writer_hits(None, tldr, &listed, &groups, &more);
-    assert_eq!(ids(&h), [9, 1, 2, 3], "the encyclopedia article first, then by rank; none of relevance none");
+    assert_eq!(ids(&h), [9, 1, 2, 3, 5], "the encyclopedia article first, then by rank; no other book of relevance none");
+    assert_eq!(h[4].relevance, Confidence::Low);
     assert_eq!(also.len(), h.len());
     let (messages, sources) = writer_messages(tldr, &h, Confidence::High);
-    assert_eq!(sources.len(), 4);
+    assert_eq!(sources.len(), 5);
     assert!(messages[0].content.contains(LENGTH_OVERVIEW), "two to four sentences");
     // Any other question: the listed passages only, one or two sentences.
     let (h, _) = writer_hits(None, "Who is Odysseus?", &listed, &groups, &more);

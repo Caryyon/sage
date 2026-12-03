@@ -923,11 +923,12 @@ function renderCited(p, text, cites) {
   p.append(document.createTextNode(text.slice(last)));
 }
 
-/** A source for citation `n` of memory `id` (with `also`): its hit, never one of relevance none. */
-function citeSource(j, n, id, also = []) {
+/** A source for citation `n` of memory `id` (with `also`): its hit, never one of relevance none
+ *  unless `checked` (a written answer's citation, which the server checked against it). */
+function citeSource(j, n, id, also = [], checked = false) {
   const hit = j.hits.find((h) => hitIds(h).includes(id)) ||
     (Array.isArray(j.more) ? j.more : []).find((h) => hitIds(h).includes(id)) || { id, also, title: '', heading: '', snippet: '', relevance: 'low' };
-  return hit.relevance === 'none' ? null : { n, id, hit };
+  return hit.relevance === 'none' && !checked ? null : { n, id, hit };
 }
 
 // ── Replies ──
@@ -1328,7 +1329,7 @@ async function streamAnswer(j, seq, queue, kind, reply) {
     } else if (name === 'stage' && d.stage === 'choosing') {
       await atLeast(500);
       sources = new Map((d.sources || []).map((x) => [x.n, [x.id, ...(x.also || [])]]));
-      cites = new Map([...sources].map(([n, ids]) => [n, citeSource(j, n, ids[0], ids.slice(1))]).filter(([, c]) => c));
+      cites = new Map([...sources].map(([n, ids]) => [n, citeSource(j, n, ids[0], ids.slice(1), true)]).filter(([, c]) => c));
       used = [...sources.values()].flat();
       view?.choose(used, allIds);
       // The passages it reads are drawn together.
@@ -1362,7 +1363,7 @@ async function streamAnswer(j, seq, queue, kind, reply) {
       const text = typeof d.text === 'string' ? d.text : '';
       const final = new Map();
       for (const c of d.citations || []) {
-        const src = citeSource(j, c.n, c.id, c.also || []);
+        const src = citeSource(j, c.n, c.id, c.also || [], true);
         if (src) final.set(c.n, src);
       }
       const p = el('p', 'text');

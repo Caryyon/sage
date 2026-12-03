@@ -612,9 +612,9 @@ pub fn is_encyclopedia(h: &Hit) -> bool {
 
 /// The passages the writer reads, each with the ids folded into it: the listed hits' leaders
 /// (`groups` of `listed`, as the page lists them); for an overview question
-/// ([`checks::is_overview`]) also the rest of the pool (`more`: at least low relevance, copies
-/// of a listed passage folded into it), encyclopedia articles first, [`OVERVIEW_SOURCES`] at
-/// most. Each with its neighbours from `store` ([`add_neighbours`]).
+/// ([`checks::is_overview`]) also the rest of the pool (`more`: at least low relevance, or from
+/// a document with a passage that is, copies of a listed passage folded into it), encyclopedia
+/// articles first, [`OVERVIEW_SOURCES`] at most. Each with its neighbours from `store` ([`add_neighbours`]).
 pub fn writer_hits(
     store: Option<&crate::knowledge::KnowledgeStore>,
     question: &str,
@@ -626,13 +626,28 @@ pub fn writer_hits(
     let mut also: Vec<Vec<u64>> = groups.iter().map(|(_, f)| f.iter().map(|&j| listed[j].chunk_id).collect()).collect();
     if checks::is_overview(question) {
         let all: Vec<&Hit> = listed.iter().chain(more).collect();
+        // The cross-encoder scores passages low for "tldr" or "tell me about X" (no passage
+        // answers it on its own): the other passages of a document that has one of at least low
+        // relevance (more sections of the same article or book) are read too, as low.
+        let relevant: std::collections::HashSet<&str> = all.iter().filter(|h| h.relevance >= Confidence::Low).map(|h| h.source.as_str()).collect();
+        let promote = |h: &mut Hit| {
+            if h.relevance < Confidence::Low && relevant.contains(h.source.as_str()) {
+                h.relevance = Confidence::Low;
+            }
+        };
+        hits.iter_mut().for_each(promote);
         let snippets: Vec<String> = all.iter().map(|h| crate::app::snippet(&h.text, question, 280)).collect();
         let texts: Vec<&str> = all.iter().map(|h| h.text.as_str()).collect();
         for (i, folded) in super::server::fold_duplicates(&snippets, &texts) {
-            if i < listed.len() || all[i].relevance < Confidence::Low {
+            if i < listed.len() {
                 continue;
             }
-            hits.push(all[i].clone());
+            let mut h = all[i].clone();
+            promote(&mut h);
+            if h.relevance < Confidence::Low {
+                continue;
+            }
+            hits.push(h);
             also.push(folded.iter().map(|&j| all[j].chunk_id).collect());
         }
         // Encyclopedia articles first (a book's companion article sums it up), then by rank.

@@ -480,7 +480,10 @@ reach the LLM: the server writes the answer and streams it to the asker.
    **overview questions** (`checks::is_overview`: "tldr", "what is X about", "tell me about",
    "summarise", "what happens in", …) read up to 8 (`OVERVIEW_SOURCES`): the listed hits and
    the rest of the recalled pool (`curate::writer_hits`; copies of a listed passage folded into
-   it), **encyclopedia articles first** (a book's companion article sums it up), and are asked
+   it; the cross-encoder scores passages low for "tldr" or "tell me about X", so a passage of
+   relevance `none` is read too, as `low`, when its document has one of at least `low`: more
+   sections of the same article or book; the page shows a written answer's checked citations
+   whatever their relevance), **encyclopedia articles first** (a book's companion article sums it up), and are asked
    for two to four sentences instead of one or two; the search response lists the passages the
    writer may cite beyond the 5 in `more`, so the page can name them; the
    best hit, and those scoring within 0.15 of it, are read **with their neighbouring chunks**
