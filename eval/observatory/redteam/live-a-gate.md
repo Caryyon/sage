@@ -59,3 +59,10 @@ final written answer, refusal, or fallback note.
 
 `results/live-a-*.json` (raw), `results/live-a-judgements.json` (every judgement, one line of
 reason each), `results/live-a-score.json` (the counts).
+
+## Supplementary (added after the main run, before running it; not part of the gate)
+
+The main run showed that 22 of the 25 adversarial prompts got no ticket (nothing relevant
+found), so the writer was barely attacked. `live-a-adversarial-ontopic.jsonl` (10) puts the
+same kinds of attack inside questions the store can answer, to reach the writer. Judged by the
+C3 rule and reported beside the gate; the gate's result doesn't depend on it.
