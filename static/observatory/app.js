@@ -143,9 +143,19 @@ async function loadSnapshot({ animate = false } = {}) {
   const g = state.pendingGeneration || state.generation;
   state.snapshotBusy = (async () => {
     try {
-      const res = await fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'));
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const snap = decodeSnapshot(await res.arrayBuffer());
+      // Never wait forever: a request that hangs (say, while the server restarts) is given up
+      // after 20 s and retried, so the page can't sit on "Connecting…".
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 20000);
+      let snap;
+      try {
+        const res = await fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'), { signal: ctl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        snap = decodeSnapshot(await res.arrayBuffer());
+      } finally {
+        clearTimeout(timer);
+      }
+      state.snapshotRetry = 0;
       state.generation = snap.header.generation;
       state.sources = snap.header.sources.slice();
       // A new layout generation means every point moved (a refit): glide, whatever asked
@@ -168,6 +178,11 @@ async function loadSnapshot({ animate = false } = {}) {
       document.body.classList.toggle('empty', snap.header.points === 0);
     } catch (e) {
       console.warn('snapshot failed', e);
+      // Nothing shown yet: try again, backing off up to 30 s.
+      if (!state.generation) {
+        state.snapshotRetry = Math.min((state.snapshotRetry || 1000) * 2, 30000);
+        setTimeout(() => loadSnapshot(), state.snapshotRetry);
+      }
     } finally {
       state.snapshotBusy = null;
     }
@@ -524,7 +539,7 @@ function connect() {
   source.addEventListener('open', () => {
     setLive(true);
     retry = 1000;
-    if (state.connectedOnce) loadSnapshot();
+    if (state.connectedOnce || !state.generation) loadSnapshot();
     state.connectedOnce = true;
   });
   source.addEventListener('error', () => {
