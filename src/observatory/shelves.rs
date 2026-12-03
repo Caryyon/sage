@@ -552,9 +552,13 @@ async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Op
     let s = Arc::clone(&shared);
     let files = paths.clone();
     let result = tokio::task::spawn_blocking(move || {
+        // Take the writer BEFORE entering the background pool. A pool thread that waits inside a
+        // parallel loop may run another queued pool job; if that job blocked on this lock (not
+        // reentrant), held further up the same thread, both learners would hang for good.
+        let mut guard = writer.lock().unwrap_or_else(|p| p.into_inner());
+        let w: &mut crate::app::Sage = &mut guard;
         background::run(move || {
-            let mut w = writer.lock().unwrap_or_else(|p| p.into_inner());
-            let id = learner::embedder_id(&w, embedder.as_deref());
+            let id = learner::embedder_id(&*w, embedder.as_deref());
             if let Some(e) = learner::learner_embedder(&s, &id) {
                 w.use_embedder(e);
             }

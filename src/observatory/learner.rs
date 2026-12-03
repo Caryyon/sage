@@ -639,9 +639,13 @@ impl Learner {
         let started = std::time::Instant::now();
         // On a background thread (lower priority), with the learner's own copy of the model.
         let result = tokio::task::spawn_blocking(move || {
+            // Take the writer BEFORE entering the background pool. A pool thread that waits inside a
+            // parallel loop may run another queued pool job; if that job blocked on this lock (not
+            // reentrant), held further up the same thread, both learners would hang for good.
+            let mut guard = writer.lock().unwrap_or_else(|p| p.into_inner());
+            let w: &mut crate::app::Sage = &mut guard;
             background::run(move || {
-                let mut w = writer.lock().unwrap_or_else(|p| p.into_inner());
-                let id = embedder_id(&w, new_store_embedder.as_deref());
+                let id = embedder_id(&*w, new_store_embedder.as_deref());
                 if let Some(e) = learner_embedder(&shared, &id) {
                     w.use_embedder(e);
                 }
