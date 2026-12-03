@@ -148,13 +148,15 @@ async function loadSnapshot({ animate = false } = {}) {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 20000);
       let snap;
+      let res;
       try {
-        const res = await fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'), { signal: ctl.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        snap = decodeSnapshot(await res.arrayBuffer());
+        res = await fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'), { signal: ctl.signal });
       } finally {
+        // Only waiting for the server is limited; a large snapshot on a slow link may take longer.
         clearTimeout(timer);
       }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      snap = decodeSnapshot(await res.arrayBuffer());
       state.snapshotRetry = 0;
       state.generation = snap.header.generation;
       state.sources = snap.header.sources.slice();
