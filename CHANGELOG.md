@@ -7,6 +7,11 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory shelves besides books, each opt-in (`sage observe --source wikipedia,wikinews,wikibooks,docs`):
+  Wikipedia's Vital Articles, Wikinews, Wikibooks' featured books and open documentation (Rust book,
+  Kubernetes, MDN from pinned tarballs), learned in batches with per-shelf caps, intervals and backoff;
+  each document recorded with its licence and original, which the guard checks. The page colours by
+  shelf, lists shelves in the legend and links each passage to its original (docs/observatory.md).
 - `sage learn <paths…> [-r]` for Markdown, text, HTML, PDF and Project Gutenberg books;
   heading-aware chunking; re-learning a changed file replaces it, unchanged files are skipped.
 - `sage ask` (cited answers; extractive without an LLM), `search`, `remember`, `sources`,

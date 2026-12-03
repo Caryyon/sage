@@ -161,6 +161,65 @@ chunk ids they get when stored, then `FileFinished`. Each batch becomes a `learn
 new points' positions, so the view fills in as the book is read, and the memories count (in
 `status` and in each `learn` event) goes up batch by batch rather than when the book is saved.
 
+## Shelves besides books (`--source`)
+
+Books are always on and work exactly as before. Four more shelves can be switched on, each
+opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
+
+| `--source` | shelf | what | licence (recorded per document) |
+|---|---|---|---|
+| `wikipedia` | Encyclopedia | Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles): plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
+| `wikinews` | News | Wikinews' published articles: the newest 200, then new ones every `--news-check`; the publication date is in the title | by date, as Wikinews states it: CC BY 4.0 from 16 December 2024, CC BY 2.5 from 25 September 2005, public domain before |
+| `wikibooks` | Courses | Wikibooks' featured books, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
+| `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), each from a pinned commit's tarball | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5 |
+
+```
+sage observe … --source wikipedia,wikinews,wikibooks,docs   # or --source all
+  --source-cap wikipedia=1000          # documents per shelf (defaults: 1000, 1000, 1500, 2500)
+  --source-cap docs/mdn=300            # pages of one docs collection
+  --source-interval 2m                 # a shelf's batches at least this far apart (or kind=DURATION)
+  --source-batch 10                    # documents per batch, learned together and saved once
+  --news-check 6h                      # how often Wikinews is checked for new articles
+```
+
+**How it reads.** The shelves run on a task of their own, sharing the store's writer with the
+book learner; books keep their own pace. The shelves take turns (the one due first, ties in
+turn), one batch at a time: documents are fetched one request at a time (the generic
+User-Agent, a pause between requests, https only, size limits, MediaWiki `maxlag=5`), written
+to `public/<kind>/…` as Markdown with the title as first heading, recorded in
+`observatory.provenance.json` under `documents` (kind, title, original URL, licence and its
+URL, attribution, retrieval time, SHA-256, revision or commit, publication date for news), then
+learned together (`app.learn` with all the paths, one save). Docs collections are downloaded once
+as their tarball (streamed to a file, size-limited, read without unpacking, then deleted); a
+collection whose licence file doesn't contain the expected phrase is not read at all. Shelf
+state (queues, skips, backoff) is in `observatory.shelves.json`.
+
+**Failures never stop anything else.** A failed request (HTTP 429/5xx, a timeout, `maxlag`) ends
+the batch; what was fetched is still learned, and that shelf backs off (its interval doubled per
+failure in a row, at most 6 h); the other shelves and the books go on. A document that can't be
+used (a stub, gone, refused by the learner) is skipped for good, with why. A panic in a batch is
+caught and counts as a failure. The first batch comes a minute after start: starting and the
+health check never wait on the network. An unreadable state file is set aside (`.bad`) and the
+shelves start afresh; the store and provenance are untouched.
+
+**The guard** accepts a document of a shelf only if its provenance record has the same kind, an
+accepted licence (public domain, CC0, CC BY, CC BY-SA, MIT, Apache-2.0; never NC or ND), an
+https original and the file's SHA-256. Old stores, provenance files and state files load
+unchanged; a provenance file without documents is written exactly as before.
+
+**Rolling back.** An Observatory from before shelves refuses a store that holds any non-book
+memory (its guard only knows books). Back up the data directory before the first start with
+`--source`; to roll back past this version, restore that backup (or start the old version on a
+fresh directory).
+
+**The page.** Once the store holds more than books, memories are coloured by shelf (five hue
+families: amber books, blue encyclopedia, coral news, green courses, violet docs; each document a
+shade of its shelf), the legend lists the shelves with counts (each opens to its sources; a filter
+box narrows them), the pill reads "N memories · N sources", a chip names the shelf and document,
+and its popover shows the attribution, the licence and "Open original". Each shelf has a few
+suggested questions (`questions.json`, `shelves`), offered only once that shelf has content. A
+books-only store looks as before.
+
 ## Placement: `MapLayout`
 
 ```rust
@@ -1045,6 +1104,29 @@ shown while the book was read exactly where the stored book's points are (larges
 5.0 × 10⁻⁵, the events' rounding to 4 decimals); after a restart all 17,623 positions were
 **bit-identical**. The integration test checks the same on its small books, including that a
 book that grows the store past half again within the hour doesn't refit.
+
+### Shelves: a sample run and memory per memory (2026-12-03)
+
+A sandboxed run on a copy of a 20-book store (17,623 memories) with `--source all` and small caps
+(40 Wikipedia articles, 5 Wikinews articles, 4 chapters of the first featured Wikibook, 4 pages
+each of the Rust book, Kubernetes and MDN; `--source-interval 15s`) read everything in under three
+minutes: 2,146 new memories (Wikipedia ≈ 50 per article, Wikinews ≈ 3, Wikibooks ≈ 7.5,
+Rust book ≈ 9, Kubernetes ≈ 10, MDN ≈ 28 per page). The tarballs were 5 MiB (Rust book),
+328 MiB (Kubernetes, 18 s) and 57 MiB (MDN), each read once and deleted.
+
+RSS per memory, steady state (started, one snapshot and one search, `MALLOC_ARENA_MAX=2`,
+`--no-rerank`): an empty store 645 MB, 17,623 memories 769 MB, 19,769 memories 782 MB: **about
+7 KB per memory** (the store is held by the reader and the writer). While learning, RSS rose from
+735 MB to 905 MB over those 2,146 memories (allocator high-water, not kept per memory). Without
+`MALLOC_ARENA_MAX` the same idle process sits about 250 MB higher.
+
+Expected at full caps: the 411 books ≈ 360,000 memories (≈ 880 per book so far); shelves ≈
+100,000 more (Wikipedia ≈ 50,000; Wikibooks ≈ 11,000; Wikinews ≈ 600 for the newest 200; docs
+≈ 30,000–50,000, mostly MDN). That is ≈ 460,000 memories, ≈ 0.65 GB + 460,000 × 7 KB ≈ 3.9 GB
+steady (books alone ≈ 3.2 GB), plus learning and refit peaks: the pod's 8 GiB limit holds;
+6 GiB would be the least to try. With the default `--source-interval 2m` and `--source-batch 10`,
+the shelves are read in about 10–12 hours (docs, 250 batches, take longest); books keep their
+own pace.
 
 ### Mirror fallback, checked live
 

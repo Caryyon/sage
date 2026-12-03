@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::feed::PUBLIC_DIR;
+use super::sources::{doc_key_of_source, origin_of_key, DocRecord};
 use crate::app::{Sage, KNOWLEDGE_FILE, LEGACY_FILE};
 use crate::config::{LlmConfig, SageConfig};
 
@@ -33,6 +34,10 @@ pub struct Provenance {
     pub version: u32,
     /// By Gutenberg ebook id.
     pub books: BTreeMap<u64, ProvenanceItem>,
+    /// Every other shelf's documents, by their path below `public/` (absent in files from
+    /// before shelves, and while there are none: such a file reads and writes as before).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub documents: BTreeMap<String, DocRecord>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -62,7 +67,7 @@ impl Provenance {
         let path = data_dir.join(PROVENANCE_FILE);
         match fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Provenance { version: 1, books: BTreeMap::new() }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Provenance { version: 1, ..Default::default() }),
             Err(e) => Err(format!("{}: {e}", path.display())),
         }
     }
@@ -72,12 +77,32 @@ impl Provenance {
         write_atomic(&data_dir.join(PROVENANCE_FILE), &serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?)
     }
 
-    /// Whether store source `source` with content hash `hash` came from the feed.
+    /// Whether store source `source` with content hash `hash` came from the feed, or is a
+    /// document of a shelf recorded with an accepted licence and an https original.
     pub fn vouches_for(&self, source: &str, hash: &str) -> bool {
-        feed_id_of_source(source)
-            .and_then(|id| self.books.get(&id))
-            .is_some_and(|b| !hash.is_empty() && b.sha256 == hash)
+        if hash.is_empty() {
+            return false;
+        }
+        if let Some(id) = feed_id_of_source(source) {
+            return self.books.get(&id).is_some_and(|b| b.sha256 == hash);
+        }
+        doc_key_of_source(source)
+            .and_then(|(kind, key)| self.documents.get(&key).filter(|d| d.kind == kind))
+            .is_some_and(|d| d.is_sound() && d.sha256 == hash)
     }
+}
+
+/// Serialises every read-modify-write of the provenance file (the book learner and the shelves).
+static PROVENANCE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Load the provenance file, change it with `f` and save it, one writer at a time.
+pub fn update_provenance<T>(data_dir: &Path, f: impl FnOnce(&mut Provenance) -> T) -> Result<T, String> {
+    let _held = PROVENANCE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut prov = Provenance::load(data_dir)?;
+    prov.version = 1;
+    let out = f(&mut prov);
+    prov.save(data_dir)?;
+    Ok(out)
 }
 
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -102,9 +127,13 @@ pub fn feed_id_of_source(source: &str) -> Option<u64> {
     super::feed::pg_file_id(name)
 }
 
-/// `gutenberg:<id>` for a feed book's source, else `unknown` (never the server path).
+/// `gutenberg:<id>` for a feed book's source, `<kind>:<path>` for a shelf's document
+/// (`wikipedia:Albert_Einstein`), else `unknown` (never the server path).
 pub fn origin_of_source(source: &str) -> String {
-    feed_id_of_source(source).map(|id| format!("gutenberg:{id}")).unwrap_or_else(|| "unknown".into())
+    if let Some(id) = feed_id_of_source(source) {
+        return format!("gutenberg:{id}");
+    }
+    doc_key_of_source(source).map(|(_, key)| origin_of_key(&key)).unwrap_or_else(|| "unknown".into())
 }
 
 fn canonical_best_effort(p: &Path) -> PathBuf {
@@ -202,8 +231,8 @@ pub fn check_data_dir(data_dir: &Path, private_homes: &[PathBuf]) -> Result<Path
         let examples: Vec<String> = foreign.iter().take(3).map(|s| format!("'{}'", s.title)).collect();
         return Err(format!(
             "refusing --data-dir {}: its knowledge store holds {} source{} that did not come from the Observatory's \
-             public feed (e.g. {}). The Observatory only serves a brain built from public-domain books; give it a \
-             new, empty directory of its own.",
+             public feed (e.g. {}). The Observatory only serves a brain built from its public sources, each \
+             recorded with its licence; give it a new, empty directory of its own.",
             data_dir.display(),
             foreign.len(),
             if foreign.len() == 1 { "" } else { "s" },
@@ -382,5 +411,51 @@ mod tests {
         assert_eq!(feed_id_of_source("/data/public/gutenberg/diary.txt"), None);
         assert_eq!(feed_id_of_source("note:abcdef"), None);
         assert_eq!(origin_of_source("/home/me/x.md"), "unknown");
+    }
+
+    #[test]
+    fn shelf_documents_are_accepted_only_with_a_sound_record() {
+        let (_t, data) = public_dir();
+        let before = fs::read_to_string(data.join(PROVENANCE_FILE)).unwrap();
+        // A books-only provenance file reads and writes as before.
+        update_provenance(&data, |_| ()).unwrap();
+        assert_eq!(fs::read_to_string(data.join(PROVENANCE_FILE)).unwrap(), before);
+        assert!(!before.contains("documents"));
+        let doc = crate::observatory::sources::NewDoc {
+            key: "wikipedia/Lighthouse.md".into(),
+            markdown: format!("# Lighthouse\n\n{}", words(200)),
+            title: "Lighthouse".into(),
+            url: "https://en.wikipedia.org/wiki/Lighthouse".into(),
+            license: "CC BY-SA 4.0",
+            attribution: "Wikipedia contributors".into(),
+            item: "Lighthouse".into(),
+            fetched_from: None,
+            published: None,
+            revision: Some("1".into()),
+        };
+        let (path, record) = doc.stage(&data, 5).unwrap();
+        assert_eq!(origin_of_source(path.to_str().unwrap()), "wikipedia:Lighthouse");
+        learn(&data, &path);
+        // Learned but not recorded: refused.
+        assert!(check_data_dir(&data, &[]).unwrap_err().contains("Lighthouse"));
+        update_provenance(&data, |p| p.documents.insert(doc.key.clone(), record.clone())).unwrap();
+        check_data_dir(&data, &[]).unwrap();
+        // A record with a licence that isn't accepted, or another hash, vouches for nothing.
+        update_provenance(&data, |p| p.documents.get_mut(&doc.key).unwrap().license = "CC BY-NC 4.0".into()).unwrap();
+        assert!(check_data_dir(&data, &[]).is_err());
+        update_provenance(&data, |p| {
+            let r = p.documents.get_mut(&doc.key).unwrap();
+            r.license = "CC BY-SA 4.0".into();
+            r.sha256 = "0".repeat(64);
+        })
+        .unwrap();
+        assert!(check_data_dir(&data, &[]).is_err());
+        // A document recorded under another shelf doesn't count either.
+        update_provenance(&data, |p| {
+            let r = p.documents.get_mut(&doc.key).unwrap();
+            *r = DocRecord { kind: crate::observatory::sources::Kind::Docs, ..record.clone() };
+        })
+        .unwrap();
+        assert!(check_data_dir(&data, &[]).is_err());
     }
 }

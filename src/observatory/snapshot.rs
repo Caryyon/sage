@@ -82,18 +82,42 @@ pub struct Stats {
 
 /// The books of `store` as the page shows them, in store order (indexes match the points').
 pub fn source_entries(store: &KnowledgeStore, origin_of: impl Fn(&str) -> String) -> Vec<SourceEntry> {
-    store
-        .sources()
+    let sources = store.sources();
+    let origins: Vec<String> = sources.iter().map(|s| origin_of(&s.source)).collect();
+    set_by_shelf(origins.iter().any(|o| {
+        crate::observatory::sources::kind_of_origin(o).is_some_and(|k| k != crate::observatory::sources::Kind::Gutenberg)
+    }));
+    sources
         .into_iter()
+        .zip(origins)
         .enumerate()
-        .map(|(i, s)| SourceEntry {
+        .map(|(i, (s, origin))| SourceEntry {
             title: s.title.clone(),
-            color: source_color(i),
+            color: colour_of(i, &origin),
             learned_at: s.learned_at,
             chunks: s.chunks,
-            origin: origin_of(&s.source),
+            origin,
         })
         .collect()
+}
+
+/// Whether the store holds more than books: then memories are coloured by shelf.
+static BY_SHELF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Note whether the store holds more than books (set by each snapshot; see [`colour_of`]).
+pub fn set_by_shelf(on: bool) {
+    BY_SHELF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Colour of the `i`-th source, with origin `origin`: a book of a books-only store as before
+/// ([`source_color`]); once other shelves are in, a hue family per shelf, each document a
+/// shade of it ([`crate::observatory::sources::document_color`]).
+pub fn colour_of(i: usize, origin: &str) -> String {
+    use crate::observatory::sources::{document_color, kind_of_origin, Kind};
+    match kind_of_origin(origin) {
+        Some(k) if k != Kind::Gutenberg || BY_SHELF.load(std::sync::atomic::Ordering::Relaxed) => document_color(k, origin),
+        _ => source_color(i),
+    }
 }
 
 /// Build the snapshot of `store` placed by `layout`. Chunks the layout hasn't placed yet sit in
@@ -243,7 +267,7 @@ pub fn source_color(i: usize) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-fn oklch_to_srgb(l: f64, c: f64, hue_deg: f64) -> [u8; 3] {
+pub(crate) fn oklch_to_srgb(l: f64, c: f64, hue_deg: f64) -> [u8; 3] {
     let h = hue_deg.to_radians();
     let (a, b) = (c * h.cos(), c * h.sin());
     let l_ = l + 0.396_337_777_4 * a + 0.215_803_757_3 * b;

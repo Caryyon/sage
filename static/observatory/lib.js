@@ -426,6 +426,51 @@ export function titleList(titles) {
   return out;
 }
 
+/** The shelves, in the legend's order: id, name, the words for one and many of its documents,
+ *  and the kinds of origin ("wikipedia:…") on it. */
+export const SHELVES = [
+  { id: 'books', name: 'Books', one: 'book', many: 'books', kinds: ['gutenberg'] },
+  { id: 'encyclopedia', name: 'Encyclopedia', one: 'encyclopedia article', many: 'encyclopedia articles', kinds: ['wikipedia'] },
+  { id: 'news', name: 'News', one: 'news article', many: 'news articles', kinds: ['wikinews'] },
+  { id: 'courses', name: 'Courses', one: 'course chapter', many: 'course chapters', kinds: ['wikibooks'] },
+  { id: 'docs', name: 'Docs', one: 'documentation page', many: 'documentation pages', kinds: ['docs'] },
+];
+
+/** The shelf of a source origin ("wikipedia:Photosynthesis" → "encyclopedia"); books otherwise. */
+export function shelfOf(origin) {
+  const kind = String(origin ?? '').split(':')[0];
+  return (SHELVES.find((s) => s.kinds.includes(kind)) || SHELVES[0]).id;
+}
+
+/** How many of `sources` (snapshot sources, with origins) are on each shelf: [[id, n]], in
+ *  shelf order, only shelves with any. */
+export function shelfCounts(sources) {
+  const n = new Map();
+  for (const s of sources || []) if (s) n.set(shelfOf(s.origin), (n.get(shelfOf(s.origin)) || 0) + 1);
+  return SHELVES.filter((s) => n.has(s.id)).map((s) => [s.id, n.get(s.id)]);
+}
+
+/** What it has read, in words: "21 books" (books only), else "21 books, 40 encyclopedia
+ *  articles and 3 news articles". */
+export function readText(counts) {
+  const list = (counts || []).filter(([, n]) => n > 0);
+  if (!list.length) return booksText(0);
+  if (list.length === 1 && list[0][0] === 'books') return booksText(list[0][1]);
+  const words = list.map(([id, n]) => {
+    const s = SHELVES.find((x) => x.id === id) || SHELVES[0];
+    return `${n.toLocaleString('en')} ${n === 1 ? s.one : s.many}`;
+  });
+  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/** Whether a legend entry's title matches the filter box (case- and accent-insensitive words). */
+export function matchesFilter(title, query) {
+  const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const t = fold(title);
+  return words.every((w) => t.includes(w));
+}
+
 /** "1 book", "21 books". */
 export function booksText(n) {
   const k = Math.max(0, Math.round(Number(n) || 0));
@@ -435,7 +480,10 @@ export function booksText(n) {
 /** A source chip's words: "Moby-Dick · CHAPTER 16. The Ship" (the book's short title and the
  *  passage's innermost heading). */
 export function sourceLabel(hit) {
-  const book = shortTitle(hit?.title || String(hit?.label ?? '').split(' › ')[0]);
+  let book = shortTitle(hit?.title || String(hit?.label ?? '').split(' › ')[0]);
+  // Other shelves name theirs: "Encyclopedia: Photosynthesis · Overview".
+  const shelf = SHELVES.find((s) => s.id === (hit?.doc?.shelf || shelfOf(hit?.origin)));
+  if (shelf && shelf.id !== 'books') book = `${shelf.name}: ${book}`;
   const heading = String(hit?.heading ?? '')
     .split(' › ')
     .map((x) => x.trim())
@@ -486,7 +534,7 @@ export function phraseReply(j, texts = {}, store = {}) {
     return { kind: 'near', lead: richText(texts.near, { book: bookOf(relevant.slice(0, 3)) }), quote: '', chips, suggest: false };
   }
   const titles = (store.titles || []).filter(Boolean).slice(0, 3);
-  const lead = store.books > 0 && titles.length ? richText(texts.abstain, { books: booksText(store.books), titles: titleList(titles) }) : richText(texts.abstain_empty);
+  const lead = store.books > 0 && titles.length ? richText(texts.abstain, { books: store.read || booksText(store.books), titles: titleList(titles) }) : richText(texts.abstain_empty);
   return { kind: 'abstain', lead, quote: '', chips: [], suggest: true };
 }
 
@@ -500,7 +548,9 @@ export function catalogIdsIn(sources, catalog) {
   for (const s of sources || []) {
     if (!s) continue;
     const m = /^gutenberg:(\d+)$/.exec(String(s.origin ?? ''));
-    if (m && books[m[1]]) have.add(m[1]);
+    const shelf = shelfOf(s.origin);
+    if (shelf !== 'books') have.add(`shelf:${shelf}`);
+    else if (m && books[m[1]]) have.add(m[1]);
     else if (byTitle.has(key(s.title))) have.add(byTitle.get(key(s.title)));
   }
   return have;
@@ -520,7 +570,8 @@ function shuffle(a, rand) {
 export function pickSuggestions(catalog, have, { n = 3, exclude = [], rand = Math.random } = {}) {
   const seen = new Set(exclude.map(normalizeMessage));
   const books = [];
-  for (const [id, b] of Object.entries(catalog?.books || {})) {
+  const entries = [...Object.entries(catalog?.books || {}), ...Object.entries(catalog?.shelves || {}).map(([id, b]) => [`shelf:${id}`, b])];
+  for (const [id, b] of entries) {
     if (!have.has(String(id)) || !Array.isArray(b?.questions)) continue;
     const qs = b.questions.filter((q) => typeof q === 'string' && q.trim() && !seen.has(normalizeMessage(q)));
     if (qs.length) books.push({ id: String(id), title: String(b.title ?? ''), qs: shuffle(qs.slice(), rand) });

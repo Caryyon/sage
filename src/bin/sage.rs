@@ -799,6 +799,22 @@ struct ObserveArgs {
     /// The model that writes answers (installed on that server; never pulled)
     #[arg(long, value_name = "MODEL", default_value = "qwen2.5:7b")]
     llm_model: String,
+    /// Shelves to read besides books, opt-in: wikipedia (encyclopedia), wikinews (news),
+    /// wikibooks (courses), docs, or all; comma-separated or repeated
+    #[arg(long = "source", value_name = "KINDS")]
+    sources: Vec<String>,
+    /// At most N documents of a shelf (kind=N; docs/<collection>=N for one docs collection)
+    #[arg(long, value_name = "KIND=N")]
+    source_cap: Vec<String>,
+    /// A shelf's batches are at least this far apart (DURATION for all, or kind=DURATION)
+    #[arg(long, value_name = "[KIND=]DURATION", default_value = "2m")]
+    source_interval: Vec<String>,
+    /// Documents learned per batch (saved once)
+    #[arg(long, value_name = "N", default_value_t = 10)]
+    source_batch: usize,
+    /// Look for new Wikinews articles this often
+    #[arg(long, value_name = "DURATION", default_value = "6h")]
+    news_check: String,
     /// Answers written per hour, for all visitors together (then answers are quoted)
     #[arg(long, value_name = "N", default_value_t = 200)]
     llm_cap_per_hour: u32,
@@ -3055,6 +3071,14 @@ fn run_observe(args: ObserveArgs) {
                 format!("{}s", d.as_secs())
             },
         },
+        shelves: sage::observatory::shelves::ShelvesConfig::from_flags(
+            &args.sources,
+            &args.source_cap,
+            &args.source_interval,
+            args.source_batch,
+            &args.news_check,
+        )
+        .unwrap_or_else(|e| fail(e)),
     };
     if let Err(e) = sage::observatory::run(cfg) {
         fail(e);

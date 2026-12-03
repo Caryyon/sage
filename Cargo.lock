@@ -5644,6 +5644,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tar",
  "tempfile",
  "tokenizers 0.20.4",
  "tokio",

@@ -64,6 +64,7 @@ scraper = "0.29"
 pdf-extract = "0.12"  # pure Rust; re-exports lopdf (PDF metadata, page access)
 # Lowers the Observatory's background threads' priority (nice) and CPU set (already a transitive dependency).
 libc = { version = "0.2", optional = true }
+tar = { version = "0.4", optional = true, default-features = false }  # the Observatory's docs tarballs (streamed)
 flate2 = "1"          # bounded inflate: PDF decompression-bomb check (already used by lopdf)
 encoding_rs = "0.8"   # legacy 8-bit encodings named by an HTML <meta charset> (already used by reqwest)
 sha2 = "0.10"
@@ -93,7 +94,7 @@ ollama = []
 # learning public-domain books (src/observatory, docs/observatory.md). Uses the axum / tokio /
 # reqwest dependencies the default build already has, plus libc (setpriority, sched_setaffinity).
 # Off by default.
-observatory = ["dep:libc"]
+observatory = ["dep:libc", "dep:tar"]
 local-llm = ["llama_cpp"]
 # GPU builds: CUDA for llama.cpp and (when `embedded-llm` or `research` is on) for candle.
 cuda = ["llama_cpp/cuda", "candle-core?/cuda", "candle-nn?/cuda", "candle-transformers?/cuda"]

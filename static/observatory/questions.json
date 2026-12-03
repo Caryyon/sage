@@ -1,5 +1,5 @@
 {
-  "_about": "Questions the Observatory page suggests (the empty chat's starters, and after 'I haven't read anything about that yet'). Keyed by Project Gutenberg ebook id; 'title' is the short title the page shows. The page suggests a book's questions only once the brain has read that book, a few at a time, from different books, and varies them. Edit freely: keep each question short and about something the book itself says.",
+  "_about": "Questions the Observatory page suggests (the empty chat's starters, and after 'I haven't read anything about that yet'). Keyed by Project Gutenberg ebook id; 'title' is the short title the page shows. The page suggests a book's questions only once the brain has read that book, a few at a time, from different books, and varies them. Edit freely: keep each question short and about something the book itself says. 'shelves': questions for the other shelves, suggested once the brain has read anything on that shelf.",
   "books": {
     "1342": { "title": "Pride and Prejudice", "questions": ["Who is Mr. Darcy?", "Who is Mr. Wickham?", "Who is Lady Catherine de Bourgh?"] },
     "84": { "title": "Frankenstein", "questions": ["Who is Victor Frankenstein?", "Who is Elizabeth Lavenza?"] },
@@ -56,5 +56,11 @@
     "6130": { "title": "The Iliad", "questions": ["Why is Achilles angry?", "Who is Hector?"] },
     "996": { "title": "Don Quixote", "questions": ["Who is Sancho Panza?", "Why does Don Quixote attack the windmills?"] },
     "19942": { "title": "Candide", "questions": ["Who is Pangloss?"] }
+  },
+  "shelves": {
+    "encyclopedia": { "title": "Encyclopedia", "questions": ["What is photosynthesis?", "How does the immune system work?", "What caused the French Revolution?", "What is a black hole?"] },
+    "news": { "title": "News", "questions": ["What happened in the news lately?", "Which storm made the news?", "What did an election decide?"] },
+    "courses": { "title": "Courses", "questions": ["How do I start learning to program?", "What is a variable?", "How do you bake bread?"] },
+    "docs": { "title": "Docs", "questions": ["What is ownership in Rust?", "What is a Kubernetes pod?", "How does CSS flexbox work?", "What does Array.prototype.map do?"] }
   }
 }

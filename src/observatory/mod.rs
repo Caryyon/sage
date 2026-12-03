@@ -31,8 +31,10 @@ pub mod layout;
 pub mod learner;
 pub mod ratelimit;
 pub mod server;
+pub mod shelves;
 pub mod snapshot;
 pub mod som;
+pub mod sources;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -72,6 +74,8 @@ pub struct ObserveConfig {
     pub refit_interval: Duration,
     /// `--llm …`: written answers (off by default).
     pub curate: curate::CurateConfig,
+    /// `--source …`: the shelves besides books (none by default).
+    pub shelves: shelves::ShelvesConfig,
 }
 
 /// Normalise `--base-path`: `""`/`"/"` → `""`; otherwise `/segment[/segment…]` without a

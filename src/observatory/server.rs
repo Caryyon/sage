@@ -807,6 +807,7 @@ async fn search(
                 "score": (h.score * 10_000.0).round() / 10_000.0,
                 "source": index_of.get(&h.source),
                 "origin": origin_of_source(&h.source),
+                "doc": super::sources::doc_info(&s.data_dir, &h.source),
                 "position": layout.position(h.chunk_id),
             })
         })
@@ -920,10 +921,11 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     {
         let live = shared.live.lock().unwrap_or_else(|p| p.into_inner());
         log(&format!(
-            "public brain in {}: {} memories from {} books; layout {}; learning and refits on {threads} of {} CPUs at lower priority",
+            "public brain in {}: {} memories from {} {}; layout {}; learning and refits on {threads} of {} CPUs at lower priority",
             cfg.data_dir.display(),
             live.memories,
             live.sources,
+            if super::sources::doc_records_exist(&cfg.data_dir) { "sources" } else { "books" },
             shared.layout.read().unwrap_or_else(|p| p.into_inner()).name(),
             background::available()
         ));

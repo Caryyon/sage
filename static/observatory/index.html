@@ -31,7 +31,7 @@
     <a class="logo" href="{{BASE}}/">SAGE <span>Observatory</span></a>
     <span class="live" id="live"><i></i><b id="live-label">connecting…</b></span>
   </div>
-  <p class="caption"><span class="lead">A public brain reading public-domain books. </span>Each point is one passage it has learned, coloured by book<span id="layout-caption">, on a learned 3D map: nearby points tend to be similar passages, and the axes are not individual meanings</span> (<span id="layout-name">som-3d</span>).</p>
+  <p class="caption"><span class="lead" id="caption-lead">A public brain reading public-domain books. </span>Each point is one passage it has learned, coloured by <span id="colour-by">book</span><span id="layout-caption">, on a learned 3D map: nearby points tend to be similar passages, and the axes are not individual meanings</span> (<span id="layout-name">som-3d</span>).</p>
   <button class="about-btn" id="about-btn" type="button">About this view</button>
 </header>
 
@@ -61,7 +61,7 @@
   <div class="sheet-body" id="sheet-body">
   <div class="stats">
     <div><b id="stat-memories">–</b><span>memories</span></div>
-    <div><b id="stat-sources">–</b><span>books</span></div>
+    <div><b id="stat-sources">–</b><span id="stat-sources-label">books</span></div>
   </div>
   <section class="now idle" id="now">
     <h3 id="now-h">Reading now</h3>
@@ -75,7 +75,8 @@
     <p class="sub" id="last-sub"></p>
   </section>
   <section class="books" id="books-section">
-    <h3>Books <span id="books-count"></span></h3>
+    <h3><span id="books-h">Books</span> <span id="books-count"></span></h3>
+    <input id="legend-filter" class="legend-filter" type="search" placeholder="Filter…" aria-label="Filter the sources by title" autocomplete="off" spellcheck="false" hidden>
     <ul id="books" class="legend" aria-label="Books, newest first. Hover or select one to see only its memories."></ul>
   </section>
   </div>
@@ -104,6 +105,7 @@
   <p class="pop-book" id="pop-book"></p>
   <p class="pop-head" id="pop-head"></p>
   <p class="pop-text" id="pop-text"></p>
+  <p class="pop-meta" id="pop-meta" hidden></p>
 </div>
 
 <div class="tip" id="tip" hidden></div>
@@ -115,7 +117,7 @@
     <button type="button" id="about-x" class="x" aria-label="Close">×</button>
     <h2 id="about-h">About this view</h2>
     <p><strong>SAGE</strong> is a private learning memory. On your own computer it reads your documents, remembers them exactly, and answers questions with citations, or says it doesn't know.</p>
-    <p><strong>This is a public demo brain, not anyone's memories.</strong> It reads only public-domain books from Project Gutenberg: a seed set of 20 classics, then the next book on its reading list (over 400 classics) every few minutes. You are watching it learn in real time.</p>
+    <p><strong>This is a public demo brain, not anyone's memories.</strong> It reads only public-domain books from Project Gutenberg: a seed set of 20 classics, then the next book on its reading list (over 400 classics) every few minutes. Other shelves can be switched on: encyclopedia articles (Wikipedia), news (Wikinews), course books (Wikibooks) and documentation (the Rust book, Kubernetes, MDN), each shown with its licence and a link to the original; only licences that let anyone share the text with credit are read. You are watching it learn in real time.</p>
     <h3>What you're looking at</h3>
     <ul>
       <li><strong>Each point is one memory</strong>: a passage of a book. Colour is the book; brighter, larger points belong to more recently read books.</li>

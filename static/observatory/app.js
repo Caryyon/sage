@@ -5,7 +5,6 @@
 import { View, webglAvailable } from './view.js';
 import {
   agoText,
-  booksText,
   catalogIdsIn,
   EventQueue,
   phraseReply,
@@ -15,6 +14,11 @@ import {
   recallKind,
   richText,
   safeHref,
+  SHELVES,
+  shelfOf,
+  shelfCounts,
+  readText,
+  matchesFilter,
   shortTitle,
   smallTalkIntent,
   sourceLabel,
@@ -211,7 +215,8 @@ function renderPill() {
     $('pill-bar').style.setProperty('--p', `${pct}%`);
     label = `${title}, ${pct}% read${mem ? `; ${mem}` : ''}`;
   } else {
-    const books = state.books != null ? plural(bookCount(), 'book', 'books') : '';
+    const mixed = shelfCounts(state.sources).some(([id]) => id !== 'books');
+    const books = state.books != null ? (mixed ? plural(bookCount(), 'source', 'sources') : plural(bookCount(), 'book', 'books')) : '';
     label = [mem, books].filter(Boolean).join(', ') || 'Connecting';
     setText('pill-text', [mem, books].filter(Boolean).join(' · ') || 'Connecting…');
     setText('pill-count', '');
@@ -221,57 +226,118 @@ function renderPill() {
   if (pill.getAttribute('aria-label') !== aria) pill.setAttribute('aria-label', aria);
 }
 
+/** The legend: books newest first (a books-only brain), else the shelves with their counts,
+ *  each opened to list its sources, and a filter box. */
 function renderBooks() {
   const ul = $('books');
   ul.replaceChildren();
   state.bookCounts = new Map();
   // (A book being read may sit past a gap, if the snapshot is older than the events.)
-  const list = state.sources.map((s, i) => ({ ...s, i })).filter(Boolean).reverse();
-  for (const s of list) {
-    const li = document.createElement('li');
-    li.tabIndex = 0;
-    const sw = document.createElement('i');
-    sw.className = 'swatch';
-    sw.style.setProperty('--c', s.color);
-    const t = document.createElement('span');
-    t.className = 't';
-    t.textContent = s.title;
-    const n = document.createElement('span');
-    n.className = 'n';
-    n.textContent = fmt.format(s.chunks);
-    state.bookCounts.set(s.i, n);
-    li.append(sw, t, n);
-    li.dataset.i = String(s.i);
-    if (state.picked === s.i) li.classList.add('active');
-    const on = () => view?.focusSource(s.i);
-    // Back to the book picked in the legend, if any (hover and focus only preview one).
-    const off = () => {
-      const picked = ul.querySelector('li.active');
-      view?.focusSource(picked ? Number(picked.dataset.i) : null);
-    };
-    li.addEventListener('mouseenter', on);
-    li.addEventListener('mouseleave', off);
-    li.addEventListener('focus', on);
-    li.addEventListener('blur', off);
-    li.addEventListener('click', () => {
-      // On a phone the details cover most of the cube: picking a book closes them to a chip
-      // ("Showing <book> ×") so its memories can be seen; the pick holds until × or another pick.
-      if (narrow.matches) return pickBook(s.i);
-      const active = li.classList.toggle('active');
-      for (const other of ul.children) if (other !== li) other.classList.remove('active');
-      view?.focusSource(active ? s.i : null);
-    });
-    // Picked with the keyboard too.
-    li.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      li.click();
-    });
-    ul.append(li);
+  const list = state.sources.map((s, i) => (s ? { ...s, i } : null)).filter(Boolean).reverse();
+  const counts = shelfCounts(list);
+  const mixed = counts.some(([id]) => id !== 'books');
+  const filter = $('legend-filter');
+  filter.hidden = !mixed;
+  const query = filter.hidden ? '' : filter.value.trim();
+  state.openShelves ??= new Set();
+  for (const [shelf, n] of mixed ? counts : [['books', list.length]]) {
+    const items = list.filter((s) => !mixed || shelfOf(s.origin) === shelf);
+    const shown = query ? items.filter((s) => matchesFilter(s.title, query)) : items;
+    if (mixed) {
+      if (query && !shown.length) continue;
+      const open = !!query || state.openShelves.has(shelf);
+      const head = document.createElement('li');
+      head.className = 'shelf';
+      head.tabIndex = 0;
+      head.setAttribute('role', 'button');
+      head.setAttribute('aria-expanded', String(open));
+      const sw = document.createElement('i');
+      sw.className = 'swatch';
+      sw.style.setProperty('--c', items[0]?.color || '');
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = `${open ? '▾' : '▸'} ${SHELVES.find((x) => x.id === shelf)?.name || shelf}`;
+      const c = document.createElement('span');
+      c.className = 'n';
+      c.textContent = query ? `${fmt.format(shown.length)} of ${fmt.format(n)}` : fmt.format(n);
+      head.append(sw, t, c);
+      const toggle = () => {
+        if (state.openShelves.has(shelf)) state.openShelves.delete(shelf);
+        else state.openShelves.add(shelf);
+        renderBooks();
+        ul.querySelector(`li.shelf[data-shelf="${shelf}"]`)?.focus();
+      };
+      head.dataset.shelf = shelf;
+      head.addEventListener('click', toggle);
+      head.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        toggle();
+      });
+      ul.append(head);
+      if (!open) {
+        // Counted all the same (the counts update while a document is read).
+        continue;
+      }
+    }
+    for (const s of shown) ul.append(legendEntry(ul, s, mixed));
   }
   setText('books-count', list.length ? `(${fmt.format(list.length)})` : '');
+  setText('books-h', mixed ? 'Sources' : 'Books');
+  setText('stat-sources-label', mixed ? 'sources' : 'books');
+  setText('colour-by', mixed ? 'shelf' : 'book');
+  setText('caption-lead', mixed ? 'A public brain reading open sources. ' : 'A public brain reading public-domain books. ');
+  const [what, other] = mixed ? ['what it has read', 'the books it has read'] : ['the books it has read', 'what it has read'];
+  $('q').placeholder = $('q').placeholder.replace(other, what);
+  for (const p of document.querySelectorAll('.fineprint')) if (p.textContent.includes(other)) p.textContent = p.textContent.replace(other, what);
   if (state.books != null) setText('stat-sources', fmt.format(bookCount()));
 }
+
+/** One source in the legend (hover or focus previews its memories, a click picks it). */
+function legendEntry(ul, s, nested) {
+  const li = document.createElement('li');
+  li.tabIndex = 0;
+  if (nested) li.className = 'in-shelf';
+  const sw = document.createElement('i');
+  sw.className = 'swatch';
+  sw.style.setProperty('--c', s.color);
+  const t = document.createElement('span');
+  t.className = 't';
+  t.textContent = s.title;
+  const n = document.createElement('span');
+  n.className = 'n';
+  n.textContent = fmt.format(s.chunks);
+  state.bookCounts.set(s.i, n);
+  li.append(sw, t, n);
+  li.dataset.i = String(s.i);
+  if (state.picked === s.i) li.classList.add('active');
+  const on = () => view?.focusSource(s.i);
+  // Back to the book picked in the legend, if any (hover and focus only preview one).
+  const off = () => {
+    const picked = ul.querySelector('li.active');
+    view?.focusSource(picked ? Number(picked.dataset.i) : null);
+  };
+  li.addEventListener('mouseenter', on);
+  li.addEventListener('mouseleave', off);
+  li.addEventListener('focus', on);
+  li.addEventListener('blur', off);
+  li.addEventListener('click', () => {
+    // On a phone the details cover most of the cube: picking a book closes them to a chip
+    // ("Showing <book> ×") so its memories can be seen; the pick holds until × or another pick.
+    if (narrow.matches) return pickBook(s.i);
+    const active = li.classList.toggle('active');
+    for (const other of ul.children) if (other !== li) other.classList.remove('active');
+    view?.focusSource(active ? s.i : null);
+  });
+  // Picked with the keyboard too.
+  li.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    li.click();
+  });
+  return li;
+}
+$('legend-filter').addEventListener('input', () => renderBooks());
 
 function renderLearning() {
   const l = state.learning;
@@ -705,6 +771,7 @@ function showSource(target, c) {
   setText('pop-head', String(h.heading || '').split(' › ').filter(Boolean).pop() || '');
   setText('pop-text', h.snippet || '');
   $('pop-head').hidden = !$('pop-head').textContent;
+  renderPopMeta(h);
   pop.hidden = false;
   $('pop-text').scrollTop = 0;
   const r = target.getBoundingClientRect();
@@ -714,6 +781,36 @@ function showSource(target, c) {
   const y = r.top - ht - 8 >= 8 ? r.top - ht - 8 : Math.min(r.bottom + 8, window.innerHeight - ht - 8);
   pop.style.setProperty('--x', `${Math.round(x)}px`);
   pop.style.setProperty('--y', `${Math.round(y)}px`);
+}
+
+/** Under the passage: where it comes from (shelf, attribution, licence) and its original. */
+function renderPopMeta(h) {
+  const meta = $('pop-meta');
+  const d = h.doc;
+  meta.replaceChildren();
+  meta.hidden = !d;
+  if (!d) return;
+  const shelf = SHELVES.find((s) => s.id === (d.shelf || shelfOf(h.origin)));
+  if (shelf) meta.append(el('span', 'pop-shelf', shelf.name));
+  if (d.attribution) meta.append(el('span', 'pop-credit', d.attribution));
+  const license = safeHref(d.license_url);
+  if (d.license) {
+    const l = license ? el('a', 'pop-license', d.license) : el('span', 'pop-license', d.license);
+    if (license) {
+      l.href = license;
+      l.target = '_blank';
+      l.rel = 'noopener noreferrer';
+    }
+    meta.append(l);
+  }
+  const url = safeHref(d.url);
+  if (url && url.startsWith('https://')) {
+    const a = el('a', 'pop-open', 'Open original');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    meta.append(a);
+  }
 }
 
 function endSource() {
@@ -864,7 +961,7 @@ class Reply {
 /** A quoted answer, phrased (lib.js phraseReply): `note`, a quiet footnote. → {nodes, r} */
 function quotedNodes(j, note = '') {
   const picked = suggestions(3);
-  const r = phraseReply(j, replies(), { books: finishedBooks().length, titles: someTitles(picked) });
+  const r = phraseReply(j, replies(), { books: finishedBooks().length, read: readText(shelfCounts(finishedBooks())), titles: someTitles(picked) });
   const nodes = [rich('p', 'lead', r.lead)];
   if (r.quote) {
     const q = el('blockquote', 'quote');
@@ -987,7 +1084,7 @@ function smallTalk(intent) {
     text = pickText(l ? entry.say : entry.idle || entry.say, answers);
     if (!l && state.nextFeedAt && entry.next) text = `${text} ${pickText(entry.next, answers)}`;
     vars.reading = l ? [{ text: shortTitle(l.title), em: true }] : '';
-    vars.books = booksText(finishedBooks().length);
+    vars.books = readText(shelfCounts(finishedBooks()));
     vars.titles = titleList(someTitles());
     vars.next = state.nextFeedAt ? until(state.nextFeedAt) : '';
   } else {

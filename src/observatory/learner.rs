@@ -38,7 +38,7 @@ use super::feed::{self, DownloadError, Feed, FeedEntry, Fetched, PUBLIC_DIR};
 use super::guard::{origin_of_source, write_atomic, Provenance, ProvenanceItem};
 use super::background;
 use super::server::{public_config, InProgress, Shared};
-use super::snapshot::source_color;
+use super::snapshot::colour_of;
 use super::{log, now_secs, ObserveConfig};
 use crate::app::{FileOutcome, LearnOptions, LearnProgress, PathFilter, ProgressSink, Sage};
 
@@ -307,6 +307,11 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
         state,
         client: feed::http_client(),
     };
+    if !l.cfg.shelves.kinds.is_empty() {
+        // Their own task, sharing the writer: no failure of theirs reaches the books or the server.
+        let (shared, writer) = (Arc::clone(&l.shared), Arc::clone(&l.writer));
+        tokio::spawn(super::shelves::run(shared, writer, l.cfg.data_dir.clone(), l.cfg.embedder.clone(), l.cfg.shelves.clone()));
+    }
     l.publish_progress();
     l.fetch_reranker().await;
     l.seed_from_corpus().await;
@@ -588,22 +593,20 @@ impl Learner {
         let io = |e: String| (e, FailureKind::Transient);
         let path = self.book_path(entry.id);
         write_atomic(&path, &bytes).map_err(io)?;
-        let mut prov = Provenance::load(self.data_dir()).map_err(io)?;
-        prov.version = 1;
-        prov.books.insert(
-            entry.id,
-            ProvenanceItem {
-                id: entry.id,
-                title: entry.display_title(),
-                origin: origin.to_string(),
-                url: entry.url(),
-                sha256: crate::ingest::content_hash(&bytes),
-                added_at: now_secs(),
-                mirror: from.map(|f| f.mirror.host.clone()),
-                download_url: from.map(|f| f.url.clone()),
-            },
-        );
-        prov.save(self.data_dir()).map_err(io)?;
+        let item = ProvenanceItem {
+            id: entry.id,
+            title: entry.display_title(),
+            origin: origin.to_string(),
+            url: entry.url(),
+            sha256: crate::ingest::content_hash(&bytes),
+            added_at: now_secs(),
+            mirror: from.map(|f| f.mirror.host.clone()),
+            download_url: from.map(|f| f.url.clone()),
+        };
+        super::guard::update_provenance(self.data_dir(), |prov| {
+            prov.books.insert(entry.id, item);
+        })
+        .map_err(io)?;
         Ok(path)
     }
 
@@ -696,12 +699,14 @@ fn listed_entry(entry: &FeedEntry) -> Option<FeedEntry> {
 }
 
 /// Turns [`LearnProgress`] into `learn` events and the status panel's "currently learning".
-struct Watch {
+pub(super) struct Watch {
     shared: Arc<Shared>,
     fallback_title: String,
     /// The download mirror that served the book, if any.
     mirror: Option<String>,
     inner: Mutex<WatchInner>,
+    /// New documents started so far (a batch).
+    fresh: std::sync::atomic::AtomicUsize,
 }
 
 #[derive(Default)]
@@ -720,11 +725,11 @@ struct WatchInner {
 const PROVISIONAL_ROWS: usize = 48;
 
 impl Watch {
-    fn new(shared: Arc<Shared>, fallback_title: String, mirror: Option<String>) -> Self {
-        Watch { shared, fallback_title, mirror, inner: Mutex::new(WatchInner::default()) }
+    pub(super) fn new(shared: Arc<Shared>, fallback_title: String, mirror: Option<String>) -> Self {
+        Watch { shared, fallback_title, mirror, inner: Mutex::new(WatchInner::default()), fresh: std::sync::atomic::AtomicUsize::new(0) }
     }
 
-    fn on(&self, p: &LearnProgress<'_>) {
+    pub(super) fn on(&self, p: &LearnProgress<'_>) {
         match p {
             LearnProgress::FileStarted { source, title, chunks } => self.started(source, title, *chunks),
             LearnProgress::Embedded { ids, vectors, done, total, .. } => self.embedded(ids, vectors, *done, *total),
@@ -739,9 +744,13 @@ impl Watch {
     fn started(&self, source: &str, title: &str, chunks: usize) {
         let reader = self.shared.reader();
         let sources = reader.sources().unwrap_or_default();
-        let index = sources.iter().position(|s| s.source == source).unwrap_or(sources.len());
+        // A batch learns several new documents before the store is saved: each its own index.
+        let index = sources
+            .iter()
+            .position(|s| s.source == source)
+            .unwrap_or_else(|| sources.len() + self.fresh.fetch_add(1, std::sync::atomic::Ordering::SeqCst));
         let title = if title.trim().is_empty() { self.fallback_title.clone() } else { title.to_string() };
-        let src = SourceRef { index, title: title.clone(), color: source_color(index), origin: origin_of_source(source), mirror: self.mirror.clone() };
+        let src = SourceRef { index, title: title.clone(), color: colour_of(index, &origin_of_source(source)), origin: origin_of_source(source), mirror: self.mirror.clone() };
         let now = now_secs();
         let base = {
             let mut live = self.shared.live.lock().unwrap_or_else(|p| p.into_inner());
@@ -873,11 +882,11 @@ impl Watch {
         self.shared.emit_status();
     }
 
-    fn finish_done(&self, chunks: usize) {
+    pub(super) fn finish_done(&self, chunks: usize) {
         self.finish(LearnPhase::Done, chunks);
     }
 
-    fn finish_failed(&self) {
+    pub(super) fn finish_failed(&self) {
         let mut w = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         if w.source.is_none() {
             return;

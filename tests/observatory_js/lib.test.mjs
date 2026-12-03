@@ -385,3 +385,36 @@ test('a response body is read into the queue as it arrives', async () => {
   await assert.rejects(pumpEvents(broken, q2));
   assert.equal(await q2.next(), null);
 });
+
+test('sources sit on shelves, counted and put in words', async () => {
+  const { shelfOf, shelfCounts, readText, matchesFilter, SHELVES } = await import('../../static/observatory/lib.js');
+  assert.equal(shelfOf('gutenberg:11'), 'books');
+  assert.equal(shelfOf('wikipedia:Photosynthesis'), 'encyclopedia');
+  assert.equal(shelfOf('wikinews:2026-05-01-2'), 'news');
+  assert.equal(shelfOf('wikibooks:Cookbook/01-Eggs'), 'courses');
+  assert.equal(shelfOf('docs:rust-book/ch04-00-ownership'), 'docs');
+  assert.equal(shelfOf('unknown'), 'books');
+  assert.deepEqual(SHELVES.map((s) => s.name), ['Books', 'Encyclopedia', 'News', 'Courses', 'Docs']);
+  const sources = [{ origin: 'gutenberg:1' }, null, { origin: 'docs:mdn/x' }, { origin: 'gutenberg:2' }, { origin: 'wikipedia:A' }];
+  assert.deepEqual(shelfCounts(sources), [['books', 2], ['encyclopedia', 1], ['docs', 1]]);
+  // A books-only brain says it as before.
+  assert.equal(readText([['books', 21]]), '21 books');
+  assert.equal(readText([]), '0 books');
+  assert.equal(readText(shelfCounts(sources)), '2 books, 1 encyclopedia article and 1 documentation page');
+  assert.ok(matchesFilter('Émile Zola — Germinal', 'emile germ'));
+  assert.ok(!matchesFilter('Moby-Dick', 'whale'));
+  assert.ok(matchesFilter('anything', '  '));
+});
+
+test('chips name the shelf, and shelf questions come once the shelf has content', async () => {
+  const { sourceLabel, catalogIdsIn, pickSuggestions, phraseReply } = await import('../../static/observatory/lib.js');
+  assert.equal(sourceLabel({ title: 'Moby-Dick', heading: 'CHAPTER 16. The Ship.', origin: 'gutenberg:2701' }), 'Moby-Dick · CHAPTER 16. The Ship');
+  assert.equal(sourceLabel({ title: 'Photosynthesis', heading: 'Overview', origin: 'wikipedia:Photosynthesis', doc: { shelf: 'encyclopedia' } }), 'Encyclopedia: Photosynthesis · Overview');
+  const catalog = { books: { 11: { title: 'Alice', questions: ['Who is the Mock Turtle?'] } }, shelves: { docs: { title: 'Docs', questions: ['What is a pod?'] }, news: { questions: ['What happened?'] } } };
+  const have = catalogIdsIn([{ origin: 'gutenberg:11', title: 'Alice' }, { origin: 'docs:kubernetes/x', title: 'Pods — K8s' }], catalog);
+  assert.deepEqual([...have].sort(), ['11', 'shelf:docs']);
+  const qs = pickSuggestions(catalog, have, { n: 5 }).map((x) => x.q).sort();
+  assert.deepEqual(qs, ['What is a pod?', 'Who is the Mock Turtle?']);
+  const r = phraseReply({ hits: [], confidence: 'none' }, { abstain: "So far I've read {books}, including {titles}." }, { books: 3, read: '2 books and 1 news article', titles: ['Emma'] });
+  assert.equal(r.lead.map((x) => x.text ?? x).join(''), "So far I've read 2 books and 1 news article, including Emma.");
+});
