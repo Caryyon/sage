@@ -1,8 +1,9 @@
 {
   "_about": "Everything SAGE says on the Observatory page that isn't quoted from a book. Edit the wording freely. A text may be one string, a list of strings (the page picks one at random) or {\"quoted\": ..., \"written\": ...} (without / with sage observe --llm on). *Stars* make italics. Placeholders the page fills in: {book} (a book's title, in italics), {books} (\"21 books\"), {titles} (two or three of the books it has read, in italics), {reading} (the book it is reading now, in italics), {next} (\"in about 1 h\"). Greetings, thanks and questions about SAGE itself are answered with these texts by the page, with no search; anything else goes to search.",
-
-  "welcome": "Hi, I'm SAGE. I'm reading, a little at a time, and every point in the cube is a passage I remember. Ask me about what I've read: I'll answer from it.",
-
+  "welcome": {
+    "quoted": "Hi, I'm SAGE. I'm reading, a little at a time, and every point in the cube is a passage I remember. Ask me about what I've read: I'll answer from it.",
+    "written": "Hi, I'm SAGE. I'm reading, a little at a time, and every point in the cube is a passage I remember. Ask me about what I've read: I'll answer in my own words and show you where each sentence comes from."
+  },
   "intents": {
     "greeting": {
       "say": [
@@ -20,12 +21,15 @@
       ]
     },
     "who": {
-      "say": "I'm SAGE, a learning memory: I read, remember what I read exactly, and answer from it, showing where each answer comes from, or say so when I haven't read anything about it. This page is a public demo. I read only open sources: public-domain books from Project Gutenberg and, on other shelves, texts whose licences let anyone share them with credit. You can watch each memory land in the cube."
+      "say": {
+        "quoted": "I'm SAGE, a learning memory: I read, remember what I read exactly, and answer from it, showing where each answer comes from, or say so when I haven't read anything about it. This page is a public demo. I read only open sources: public-domain books from Project Gutenberg and, on other shelves, texts whose licences let anyone share them with credit. You can watch each memory land in the cube.",
+        "written": "I'm SAGE, a learning memory: I read, remember what I read exactly, and answer from it in my own words, citing the passage behind every sentence, or say so plainly when my passages don't cover it. This page is a public demo. I read only open sources: public-domain books from Project Gutenberg and, on other shelves, texts whose licences let anyone share them with credit. You can watch each memory land in the cube."
+      }
     },
     "can": {
       "say": {
         "quoted": "I can answer questions about what I've read: who someone is, what happens, what something means. I answer with the passage I remember and show you where it's from; hover over or tap a source to read the passage and see its memory light up in the cube. If I haven't read anything about it, I'll tell you.",
-        "written": "I can answer questions about what I've read: who someone is, what happens, what something means. A small local AI writes a short answer from the passages I recall, citing each one; hover over or tap a source to read the passage and see its memory light up in the cube. If I haven't read anything about it, I'll tell you."
+        "written": "I can answer questions about what I've read: who someone is, what happens, what something means, or what a book or a subject is about in a few sentences. I answer in my own words (a small local AI does the writing) from the passages I recall, citing each one; hover over or tap a source to read the passage and see its memory light up in the cube. If my passages don't cover it, I'll say so."
       },
       "suggest": true
     },
@@ -36,7 +40,10 @@
       }
     },
     "plan": {
-      "say": "I keep reading, a little at a time: classic books, and on other shelves open texts such as encyclopedia articles, news, course books and documentation. You can watch each one land in the cube. My makers are also teaching me to write answers in my own words, from what I've read. There's more about how this works in About this view."
+      "say": {
+        "quoted": "I keep reading, a little at a time: classic books, and on other shelves open texts such as encyclopedia articles, news, course books and documentation. You can watch each one land in the cube. My makers are also teaching me to write answers in my own words, from what I've read. There's more about how this works in About this view.",
+        "written": "I keep reading, a little at a time: classic books, and on other shelves open texts such as encyclopedia articles, news, course books and documentation. You can watch each one land in the cube. I answer in my own words now: a small local AI writes each answer from the passages I recall, and every sentence is checked against them before you see it. There's more about how this works in About this view."
+      }
     },
     "reading": {
       "say": "Right now I'm reading {reading}. So far I've read {books}, including {titles}.",
@@ -44,7 +51,6 @@
       "next": "The next one starts {next}."
     }
   },
-
   "replies": {
     "quote": "From {book}, the closest passage I remember:",
     "unsure": "I'm not sure this answers it, but the closest thing I've read is in {book}:",
@@ -53,7 +59,7 @@
     "abstain_empty": "I haven't read anything about that yet: the first thing I read is still on its way.",
     "suggest": "You could ask me:",
     "unreachable": "I can't reach my memory right now. Try again in a moment.",
-    "written_footnote": "Written by a small local AI from what SAGE recalled — it can be wrong",
+    "written_footnote": "Written by a small local AI from the passages I recalled, each sentence checked against them — it can still be wrong",
     "thinking": "SAGE is thinking…"
   }
 }

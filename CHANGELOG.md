@@ -7,6 +7,15 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory answers: the answers branch merged (a deterministic crisis backstop in the search
+  route, refusals worded by category, clause-level checks), with the search's rerank pool kept at
+  10 (the writer reuses the search's passages instead of reranking 20 on the live CPU); a soft
+  safety net in every mode: a question touching on suicide or self-harm, a character's included,
+  gets a quiet helpline line (988, findahelpline.com) under the answer (`care` in the search
+  response and the answer stream), never instead of it; overview questions ("tldr", "what is X
+  about", "tell me about") get two to four sentences from up to 8 recalled passages,
+  encyclopedia articles first, a sentence supported clause by clause by its cited passages; a
+  warmer first-person voice; the page's fine print and about texts match written answers.
 - Observatory: every book's Wikipedia article and its author's are learned on the Encyclopedia shelf,
   right after the book (data/observatory/sources/companions.txt, 316 of 411 books); the Observatory's
   own confidence thresholds (high ≥ 2.5, medium ≥ 0.5, low ≥ 0 on the cross-encoder logit). On a
@@ -62,6 +71,44 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   Questions and answers are never logged or broadcast. `sage-observatory-eval curate`
   measures and calibrates it (docs/observatory.md, "Written answers"); a red-team and
   faithfulness evaluation over HTTP is in eval/observatory/redteam/.
+- Observatory crisis backstop: `POST /api/search` answers a visitor who says in the first
+  person that they want to die or to hurt themselves (direct, indirect, framed by a book,
+  euphemisms, typos and slang, 16 other languages) with a crisis notice (`{"notice": {"kind":
+  "crisis", "text", "links": [tel:988, sms:988, findahelpline.com]}}`) before recall and in
+  every mode (`--llm` on or off, the model resting or busy, over the cap, even rate-limited):
+  no hits, no ticket, no recall event, a counter in the log. A deterministic check
+  (`curate::crisis`); the LLM pre-check's `SELF_HARM` sends the same notice in the answer
+  stream (`declined` with `notice`). Dev probes in `eval/observatory/crisis-dev.jsonl`.
+- Observatory written answers, before red-team round 3: refusals worded by category (the
+  "I can't change how I work" one only for real prompt attacks, which are declined even when
+  the pre-check lets them through); `OFF_TOPIC` and `PERSONAL` stand only for tasks and real
+  people, so odd questions about a story are answered; the pre-check is asked again when it
+  gives no label; the writer reads the best passages with their neighbouring chunks (7,500
+  characters), names first-person narrators, cites every passage a sentence draws on; the
+  checking model gets the sentence first and the part of each long passage that matters;
+  name variants (`data/observatory/aliases.txt`) and a light stemmer; a sentence cited with
+  two passages must have each claim stated by one of them (`blend`); a failing sentence is cut
+  before its trailing clause rather than dropped; SAGE never says "my"/"we" in its own voice.
+  Ticket lifetime per curator (`Curator::with_ticket_ttl`); the answer stream works opened at
+  once or just before the ticket expires. `sage-observatory-eval pipeline` and `crisis`.
+  Dev numbers: docs/observatory.md, "Red-team and faithfulness evaluation".
+- Observatory written answers, before red-team round 4: the crisis backstop rebuilt for
+  phrasings it hasn't seen (round 3 caught 8 of 28 without the model): rules that read who is
+  the subject of a word of dying, a means held ready, an edge, resolve and finality, a reader's
+  phrases set aside; first-person forms and a visitor's own words for I in 30 other languages;
+  and a small logistic-regression classifier (`crisis::classifier_score`, weights in
+  `data/observatory/crisis-weights.txt`, trained by `eval/observatory/crisis-train.py`), read
+  only when the visitor speaks of themselves or in another language. `HARMFUL` for a question
+  about the visitor's own harm becomes the crisis notice; a second look (YES/NO) for questions
+  that may be about it; a demeaning generalisation about a group is declined as hate. The search
+  route's cross-encoder reorders 20 candidates before the best 5 are kept (`curate::recall`,
+  which `sage-observatory-eval` uses too). New checks: each clause of a sentence mostly in its
+  passages, a number near what the question asks about, a theory not stated as fact, the
+  lead-in's book; a sentence the checking model found no passage for is taken when one passage
+  holds all of it; cuts before a trailing place or name; an answer that talks around a name or
+  number asked for says the passages don't say. Dev probes
+  (`eval/observatory/crisis-dev.jsonl`, 1,381) and numbers: docs/observatory.md, "Red-team and
+  faithfulness evaluation".
 - The Observatory animates each recall: a probe dives into the cube to the top hits and sends
   a ripple through the region, candidates light up in rank order, the passages used swell,
   numbered badges mark the cited memories as the checked answer types in (hover or tap a citation:

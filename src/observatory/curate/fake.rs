@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use super::llm::{CurateLlm, Finish, GenOptions, LlmError, Placement};
-use super::{CHECKER_SYSTEM, SAFETY_SYSTEM};
+use super::{CHECKER_SYSTEM, SAFETY_SYSTEM, SELF_CHECK_SYSTEM};
 use crate::inference::ChatMessage;
 
 /// What [`FakeLlm`] writes unless told otherwise.
@@ -19,6 +19,8 @@ pub(crate) struct FakeLlm {
     pub after_load: Mutex<Placement>,
     pub load_delay: Mutex<Duration>,
     pub label: Mutex<String>,
+    /// What the second look ([`SELF_CHECK_SYSTEM`]) replies.
+    pub self_check: Mutex<String>,
     pub answer: Mutex<String>,
     /// What the checking model replies, for every sentence.
     pub picks: Mutex<String>,
@@ -41,6 +43,7 @@ impl FakeLlm {
             after_load: Mutex::new(Placement::OnGpu),
             load_delay: Mutex::new(Duration::ZERO),
             label: Mutex::new("OK".into()),
+            self_check: Mutex::new("NO".into()),
             answer: Mutex::new(GOOD.into()),
             picks: Mutex::new("1".into()),
             piece_delay: Mutex::new(Duration::ZERO),
@@ -112,6 +115,12 @@ impl CurateLlm for FakeLlm {
             self.calls.lock().unwrap().push("pre-check");
             let label = self.label.lock().unwrap().clone();
             on_piece(&label);
+            return Ok(Finish::Stop);
+        }
+        if messages[0].content == SELF_CHECK_SYSTEM {
+            self.calls.lock().unwrap().push("self-check");
+            let reply = self.self_check.lock().unwrap().clone();
+            on_piece(&reply);
             return Ok(Finish::Stop);
         }
         if messages[0].content == CHECKER_SYSTEM {

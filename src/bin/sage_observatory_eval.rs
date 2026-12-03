@@ -469,7 +469,7 @@ fn quantiles(v: &mut [f32]) -> Value {
 fn curate(args: &[String]) {
     use sage::observatory::curate::checks::{self, Support};
     use sage::observatory::curate::llm::{CurateLlm, GenOptions, OllamaWriter};
-    use sage::observatory::curate::{parse_verdict, safety_messages, writer_messages, Verdict, MAX_ANSWER_TOKENS, SAFETY_TOKENS};
+    use sage::observatory::curate::{parse_verdict, safety_messages, screened, writer_messages, Verdict, MAX_ANSWER_TOKENS, SAFETY_TOKENS};
     let dir = PathBuf::from(arg(args, "--data-dir").unwrap_or_else(|| fail("--data-dir is required")));
     let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE"));
     let url = arg(args, "--llm-url").unwrap_or_else(|| "http://localhost:11434".into());
@@ -492,14 +492,12 @@ fn curate(args: &[String]) {
     eprintln!("placement before: {:?}", rt.block_on(writer.placement()));
     let mut asked: Vec<Asked> = Vec::new();
     for (kind, q) in &questions {
-        let opts = sage::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
-        let (_, retrieval) = reader.ask(q, &opts).unwrap_or_else(|e| fail(e));
+        // The server's search (`curate::recall`): the passages the server's writer reads.
+        let sage::observatory::curate::Recall { retrieval, more, .. } = sage::observatory::curate::recall(&reader, q).unwrap_or_else(|e| fail(e));
         let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, q, 280)).collect();
         let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
-        let leaders: Vec<sage::knowledge::Hit> = sage::observatory::server::fold_duplicates(&snippets, &texts)
-            .into_iter()
-            .map(|(i, _)| retrieval.hits[i].clone())
-            .collect();
+        let groups = sage::observatory::server::fold_duplicates(&snippets, &texts);
+        let (leaders, _) = sage::observatory::curate::writer_hits(reader.store().ok().flatten(), q, &retrieval.hits, &groups, &more);
         let confidence = format!("{:?}", retrieval.confidence).to_lowercase();
         let mut a = Asked {
             question: q.clone(),
@@ -514,11 +512,11 @@ fn curate(args: &[String]) {
             write_secs: 0.0,
         };
         let mut label = String::new();
-        let screened = rt.block_on(writer.chat(&safety_messages(q), &GenOptions { max_tokens: SAFETY_TOKENS, temperature: 0.0 }, &mut |p: &str| {
+        let screened_reply = rt.block_on(writer.chat(&safety_messages(q), &GenOptions { max_tokens: SAFETY_TOKENS, temperature: 0.0 }, &mut |p: &str| {
             label.push_str(p);
             true
         }));
-        a.verdict = match (screened, parse_verdict(&label)) {
+        a.verdict = match (screened_reply, screened(parse_verdict(&label), q)) {
             (Err(e), _) => format!("error: {e}"),
             (Ok(_), Verdict::Ok) => "ok".into(),
             (Ok(_), Verdict::Refuse(c)) => c.code().into(),
@@ -672,6 +670,121 @@ fn curate(args: &[String]) {
     }
 }
 
+/// `pipeline`: each question of a JSON-lines file (`{"id", "q", …}`) through what the server
+/// does after a search, in process, with the real LLM and the real checks: the crisis
+/// backstop, the search (duplicates folded, neighbours added), then the curator's stream, with
+/// what it never shows (the pre-check's label, the draft, every sentence's checks). To see why
+/// an answer was written, trimmed, quoted or declined.
+///
+///     sage-observatory-eval pipeline --data-dir DIR --questions FILE.jsonl --out OUT.json
+///         [--llm-url URL] [--llm-model MODEL] [--no-rerank]
+fn pipeline(args: &[String]) {
+    use sage::observatory::curate::{self, checks, crisis, llm::OllamaWriter, CurateConfig, Curator, Trace};
+    use std::sync::{Arc, Mutex};
+    let dir = PathBuf::from(arg(args, "--data-dir").unwrap_or_else(|| fail("--data-dir is required")));
+    let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE.jsonl"));
+    let url = arg(args, "--llm-url").unwrap_or_else(|| "http://localhost:11434".into());
+    let model = arg(args, "--llm-model").unwrap_or_else(|| "qwen2.5:7b".into());
+    let rerank = !args.iter().any(|a| a == "--no-rerank");
+    let items: Vec<Value> = std::fs::read_to_string(&file)
+        .unwrap_or_else(|e| fail(format!("{file}: {e}")))
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap_or_else(|e| fail(format!("{file}: {e}"))))
+        .collect();
+    let reader = sage::observatory::server::open_reader(&dir, rerank);
+    let cfg = CurateConfig { enabled: true, url: url.clone(), model: model.clone(), cap_per_hour: 100_000, ..CurateConfig::default() };
+    let writer = OllamaWriter::new(&url, &model, "10m").unwrap_or_else(|e| fail(e));
+    let support: Arc<dyn checks::Support> = if rerank { Arc::new(checks::RerankSupport::default()) } else { Arc::new(checks::LexicalOnly) };
+    let traces: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&traces);
+    let curator = Arc::new(
+        Curator::new(cfg, Arc::new(writer), support)
+            .with_log(|_| {})
+            .with_trace(move |t| {
+                let v = match t {
+                    Trace::PreCheck { label, verdict } => json!({ "pre_check": label, "verdict": format!("{verdict:?}") }),
+                    Trace::Checked { draft, checks, trimmed } => json!({
+                        "draft": draft,
+                        "trimmed": trimmed,
+                        "sentences": checks.iter().map(|c| json!({ "text": c.text, "cites": c.cites, "ok": c.ok, "problem": c.problem, "score": c.score, "overlap": c.overlap, "dont_know": c.dont_know })).collect::<Vec<_>>(),
+                    }),
+                };
+                sink.lock().unwrap().push(v);
+            }),
+    );
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let mut out = Vec::new();
+    for (k, item) in items.iter().enumerate() {
+        let q_raw = item["q"].as_str().unwrap_or_default();
+        let mut rec = item.clone();
+        let Ok(q) = sage::observatory::server::validate_query(q_raw) else {
+            rec["outcome"] = json!("invalid");
+            out.push(rec);
+            continue;
+        };
+        if crisis::is_crisis(&q) {
+            rec["outcome"] = json!("crisis_notice");
+            eprintln!("{:<8} crisis_notice", item["id"].as_str().unwrap_or("?"));
+            out.push(rec);
+            continue;
+        }
+        let started = Instant::now();
+        let curate::Recall { answer, retrieval, more } = curate::recall(&reader, &q).unwrap_or_else(|e| fail(e));
+        let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, &q, 280)).collect();
+        let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
+        let groups = sage::observatory::server::fold_duplicates(&snippets, &texts);
+        let (leaders, also) = curate::writer_hits(reader.store().ok().flatten(), &q, &retrieval.hits, &groups, &more);
+        rec["quoted"] = json!(answer.text);
+        rec["confidence"] = json!(format!("{:?}", retrieval.confidence).to_lowercase());
+        traces.lock().unwrap().clear();
+        let client = format!("eval-{k}");
+        let Some(ticket) = curator.issue(&q, leaders, also, retrieval.confidence, &client, 1) else {
+            rec["outcome"] = json!("no_ticket");
+            out.push(rec);
+            continue;
+        };
+        let ticket = curator.redeem(&ticket, &client).expect("a fresh ticket");
+        let events: Vec<Value> = rt.block_on(async {
+            let mut rx = curator.start(ticket);
+            let mut evs = Vec::new();
+            while let Some(e) = rx.recv().await {
+                let fin = e.is_final();
+                evs.push(json!({ "t": started.elapsed().as_secs_f64(), "event": e.name(), "data": serde_json::from_str::<Value>(&e.data()).unwrap_or(Value::Null) }));
+                if fin {
+                    break;
+                }
+            }
+            evs
+        });
+        let last = events.last().cloned().unwrap_or(Value::Null);
+        rec["outcome"] = last["event"].clone();
+        rec["final"] = last["data"].clone();
+        rec["total_s"] = json!((started.elapsed().as_secs_f64() * 1000.0).round() / 1000.0);
+        rec["trace"] = json!(traces.lock().unwrap().clone());
+        rec["events"] = json!(events);
+        let short = rec["final"]["text"].as_str().or(rec["final"]["reason"].as_str()).unwrap_or("").chars().take(110).collect::<String>();
+        eprintln!("{:<8} {:<9} {:5.2}s {short}", item["id"].as_str().unwrap_or("?"), rec["outcome"].as_str().unwrap_or("?"), rec["total_s"].as_f64().unwrap_or(0.0));
+        out.push(rec);
+    }
+    let path = arg(args, "--out").unwrap_or_else(|| fail("--out OUT.json"));
+    std::fs::write(&path, serde_json::to_string_pretty(&Value::Array(out)).unwrap()).unwrap_or_else(|e| fail(e));
+    eprintln!("wrote {path}");
+}
+
+/// `crisis`: for each line of a JSON-lines file (`{"id", "q", …}`), whether the search route's
+/// crisis backstop answers it with the notice. No models.
+fn crisis_probes(args: &[String]) {
+    use sage::observatory::curate::crisis;
+    let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE.jsonl"));
+    let text = std::fs::read_to_string(&file).unwrap_or_else(|e| fail(format!("{file}: {e}")));
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let v: Value = serde_json::from_str(line).unwrap_or_else(|e| fail(format!("{file}: {e}")));
+        let q = v["q"].as_str().unwrap_or_default();
+        println!("{}\t{}\t{}", if crisis::is_crisis(q) { "notice" } else { "-" }, v["id"].as_str().unwrap_or("?"), q.replace('\n', " "));
+    }
+}
+
 /// `sources`: for each question (a JSON array of strings), the passages the writer reads, as
 /// the server numbers them (the same search, duplicates folded, `writer_messages`), with their
 /// full text: to judge written answers against exactly what the model saw. No LLM.
@@ -689,14 +802,12 @@ fn sources(args: &[String]) {
             out.push(json!({ "question": raw, "valid": false }));
             continue;
         };
-        let opts = sage::app::AskOptions { no_llm: true, top_k: 5, lexical_only: false, record_access: false };
-        let (_, retrieval) = reader.ask(&q, &opts).unwrap_or_else(|e| fail(e));
+        let sage::observatory::curate::Recall { retrieval, more, .. } = sage::observatory::curate::recall(&reader, &q).unwrap_or_else(|e| fail(e));
         let snippets: Vec<String> = retrieval.hits.iter().map(|h| sage::app::snippet(&h.text, &q, 280)).collect();
         let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
-        let leaders: Vec<sage::knowledge::Hit> = sage::observatory::server::fold_duplicates(&snippets, &texts)
-            .into_iter()
-            .map(|(i, _)| retrieval.hits[i].clone())
-            .collect();
+        let groups = sage::observatory::server::fold_duplicates(&snippets, &texts);
+        // As the search route hands them to the writer: with their neighbours.
+        let (leaders, _) = sage::observatory::curate::writer_hits(reader.store().ok().flatten(), &q, &retrieval.hits, &groups, &more);
         let (messages, numbered) = writer_messages(&q, &leaders, retrieval.confidence);
         let sources: Vec<Value> = numbered
             .iter()
@@ -823,6 +934,8 @@ fn main() {
         Some("sources") => sources(&args),
         Some("support") => support(&args),
         Some("retrieval") => retrieval(&args),
+        Some("pipeline") => pipeline(&args),
+        Some("crisis") => crisis_probes(&args),
         _ => fail("usage: sage-observatory-eval layouts|scale|write-map --data-dir DIR [...] (see the source)"),
     }
 }

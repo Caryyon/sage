@@ -5,6 +5,7 @@
 import { View, webglAvailable } from './view.js';
 import {
   agoText,
+  careParts,
   catalogIdsIn,
   EventQueue,
   phraseReply,
@@ -595,7 +596,7 @@ const FALLBACK_TEXTS = {
     abstain_empty: "I haven't read anything about that yet.",
     suggest: 'You could ask me:',
     unreachable: "I can't reach my memory right now. Try again in a moment.",
-    written_footnote: 'Written by a small local AI from what SAGE recalled — it can be wrong',
+    written_footnote: 'Written by a small local AI from the passages I recalled, each sentence checked against them — it can still be wrong',
     thinking: 'SAGE is thinking…',
   },
 };
@@ -924,7 +925,8 @@ function renderCited(p, text, cites) {
 
 /** A source for citation `n` of memory `id` (with `also`): its hit, never one of relevance none. */
 function citeSource(j, n, id, also = []) {
-  const hit = j.hits.find((h) => hitIds(h).includes(id)) || { id, also, title: '', heading: '', snippet: '', relevance: 'low' };
+  const hit = j.hits.find((h) => hitIds(h).includes(id)) ||
+    (Array.isArray(j.more) ? j.more : []).find((h) => hitIds(h).includes(id)) || { id, also, title: '', heading: '', snippet: '', relevance: 'low' };
   return hit.relevance === 'none' ? null : { n, id, hit };
 }
 
@@ -972,6 +974,29 @@ class Reply {
 
   say(text, kind = '') {
     this.fill([el('p', 'lead', text)], kind);
+  }
+
+  /** The soft safety net's quiet line under the bubble (`c`: {text, links}, see careParts),
+   *  when the question touches on suicide or self-harm: once, whatever the reply becomes. */
+  care(c) {
+    if (this.careEl || !this.current) return;
+    const parts = careParts(c);
+    if (!parts.length) return;
+    const p = el('p', 'care');
+    for (const part of parts) {
+      if (!part.href) {
+        p.append(document.createTextNode(part.text));
+        continue;
+      }
+      const a = document.createElement('a');
+      a.href = part.href;
+      a.rel = 'noopener noreferrer';
+      if (part.href.startsWith('https:')) a.target = '_blank';
+      a.textContent = part.text;
+      p.append(a);
+    }
+    this.careEl = p;
+    this.m.append(p);
   }
 }
 
@@ -1173,6 +1198,8 @@ async function ask(q) {
     setBusy(false);
     return;
   }
+  // Never instead of the answer: a quiet line under it.
+  reply.care(j.care);
   const written = j.hits.length && j.curate?.ticket ? openStream(j.curate.ticket) : null;
   if (!j.hits.length) {
     view?.clearRecall();
@@ -1294,6 +1321,7 @@ async function streamAnswer(j, seq, queue, kind, reply) {
   };
 
   const handle = async (name, d) => {
+    if (d && typeof d === 'object' && d.care) reply.care(d.care);
     if (name === 'stage' && d.stage === 'waking') {
       // The model was resting (unloaded): loading it takes seconds, up to a minute from disk.
       reply.status('Waking up my writing model…');

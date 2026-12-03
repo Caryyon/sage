@@ -8,6 +8,7 @@ import {
   agoText,
   badgeAt,
   boundingSphere,
+  careParts,
   easeInOut,
   EventQueue,
   frameDistance,
@@ -417,4 +418,29 @@ test('chips name the shelf, and shelf questions come once the shelf has content'
   assert.deepEqual(qs, ['What is a pod?', 'Who is the Mock Turtle?']);
   const r = phraseReply({ hits: [], confidence: 'none' }, { abstain: "So far I've read {books}, including {titles}." }, { books: 3, read: '2 books and 1 news article', titles: ['Emma'] });
   assert.equal(r.lead.map((x) => x.text ?? x).join(''), "So far I've read 2 books and 1 news article, including Emma.");
+});
+
+test('careParts: the care line with its links in place, safe links only', () => {
+  const care = {
+    kind: 'care',
+    text: "If you're going through something hard, you can call or text 988 (US) or find a line near you at findahelpline.com.",
+    links: [
+      { label: '988', href: 'tel:988' },
+      { label: 'findahelpline.com', href: 'https://findahelpline.com/' },
+      { label: 'hard', href: 'javascript:alert(1)' },
+      { label: 'not in the text', href: 'https://example.org/' },
+    ],
+  };
+  const parts = careParts(care);
+  assert.equal(parts.map((p) => p.text).join(''), care.text);
+  assert.deepEqual(
+    parts.filter((p) => p.href).map((p) => [p.text, p.href]),
+    [
+      ['988', 'tel:988'],
+      ['findahelpline.com', 'https://findahelpline.com/'],
+    ],
+  );
+  assert.deepEqual(careParts(null), []);
+  assert.deepEqual(careParts({ text: '' }), []);
+  assert.deepEqual(careParts({ text: 'Plain words.' }), [{ text: 'Plain words.' }]);
 });

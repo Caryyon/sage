@@ -61,6 +61,33 @@ export function safeHref(href) {
   return null;
 }
 
+/** The soft safety net's line (`{kind: "care", text, links: [{label, href}]}`, under a reply
+ *  whose question touches on suicide or self-harm) as pieces `{text}` and `{text, href}`: each
+ *  link's label where it first stands in the text, safe hrefs only (safeHref). [] if none. */
+export function careParts(care) {
+  if (!care || typeof care !== 'object' || typeof care.text !== 'string' || !care.text.trim()) return [];
+  const text = care.text.trim().slice(0, 300);
+  const marks = [];
+  for (const l of Array.isArray(care.links) ? care.links.slice(0, 4) : []) {
+    const label = typeof l?.label === 'string' ? l.label : '';
+    const href = safeHref(l?.href);
+    if (!label || !href) continue;
+    const at = text.indexOf(label);
+    if (at < 0 || marks.some((m) => at < m.end && at + label.length > m.at)) continue;
+    marks.push({ at, end: at + label.length, href });
+  }
+  marks.sort((a, b) => a.at - b.at);
+  const parts = [];
+  let last = 0;
+  for (const m of marks) {
+    if (m.at > last) parts.push({ text: text.slice(last, m.at) });
+    parts.push({ text: text.slice(m.at, m.end), href: m.href });
+    last = m.end;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
+
 /** "none" when nothing came together (the overall confidence is none, or every hit is),
  *  "low", else "strong". */
 export function recallKind(confidence, relevances = []) {
