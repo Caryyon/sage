@@ -83,6 +83,7 @@ fn ctx(dir: &Path, base: &str, store: Arc<Mutex<HashSet<String>>>, cfg: ShelvesC
                 wikinews: format!("{base}/wikinews/api.php"),
                 wikibooks: format!("{base}/wikibooks/api.php"),
                 codeload: format!("{base}/codeload"),
+                about: format!("{base}/site"),
             },
             gap: Duration::from_millis(1),
             ..cfg
@@ -273,4 +274,73 @@ fn shelves_take_turns_and_flags_parse() {
     assert_eq!(ShelvesState::load(dir.path()), ShelvesState::default());
     assert!(dir.path().join("observatory.shelves.json.bad").exists());
     assert_eq!(interleave(vec![1, 3, 5, 7], vec![2, 4]), [1, 2, 3, 4, 5, 7]);
+}
+
+/// About SAGE: every page at each look; only new or changed ones learned (replacing the old
+/// version); a failed re-learn leaves a store the guard still accepts, and is tried again.
+#[tokio::test]
+async fn about_sage_pages_are_learned_and_learned_again_when_they_change() {
+    use crate::observatory::sources::about;
+    let version = Arc::new(AtomicUsize::new(1));
+    let v = Arc::clone(&version);
+    let handler: Handler = Arc::new(move |target: &str| {
+        let Some(page) = about::PAGES.iter().find(|p| target == format!("/site{}", p.path)) else { return (404, b"no".to_vec()) };
+        let words = if page.slug == "memory" { 50 + v.load(Ordering::SeqCst) } else { 60 };
+        (200, about::tests::html(page.title, words).into_bytes())
+    });
+    let (base, hits) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig::default());
+    let mut st = ShelfState::default();
+    let b = run_batch(&mut c, Kind::About, &mut st).await.unwrap();
+    assert_eq!((b.learned, b.idle, st.learned), (5, true, 5), "{b:?}");
+    assert_eq!(hits.load(Ordering::SeqCst), 5);
+    let prov = crate::observatory::guard::Provenance::load(dir.path()).unwrap();
+    let r = &prov.documents["self/memory.md"];
+    assert_eq!((r.kind, r.license.as_str(), r.license_url.as_str(), r.attribution.as_str()), (Kind::About, "MIT", about::LICENSE_URL, about::ATTRIBUTION));
+    assert_eq!((r.url.as_str(), r.title.as_str(), r.previous_sha256.clone()), ("https://whatssage.ai/memory/", "How SAGE remembers", None));
+    let file = doc_path(dir.path(), "self/memory.md");
+    let old_hash = crate::ingest::content_hash(&std::fs::read(&file).unwrap());
+    assert_eq!(r.sha256, old_hash);
+    let source = file.to_str().unwrap().to_string();
+    assert!(prov.vouches_for(&source, &old_hash), "the guard accepts a page with its record");
+    assert!(!prov.vouches_for(&source.replace("self", "selfie"), &old_hash));
+
+    // Nothing changed: nothing learned.
+    let b = run_batch(&mut c, Kind::About, &mut st).await.unwrap();
+    assert_eq!((b.learned, b.idle), (0, true));
+
+    // One page changed, and learning it fails: the old version stays vouched for.
+    version.store(2, Ordering::SeqCst);
+    c.learn = Box::new(|paths, _| Box::pin(async move { Ok(paths.into_iter().map(|p| (p, Err("refused".to_string()))).collect()) }));
+    let b = run_batch(&mut c, Kind::About, &mut st).await.unwrap();
+    assert_eq!((b.learned, b.skipped), (0, 1));
+    let prov = crate::observatory::guard::Provenance::load(dir.path()).unwrap();
+    let r = &prov.documents["self/memory.md"];
+    assert_eq!(r.previous_sha256.as_deref(), Some(old_hash.as_str()));
+    assert!(prov.vouches_for(&source, &old_hash) && prov.vouches_for(&source, &r.sha256));
+
+    // Learned the next time: the record is the new version's only.
+    let c2 = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig::default());
+    c.learn = c2.learn;
+    let b = run_batch(&mut c, Kind::About, &mut st).await.unwrap();
+    assert_eq!(b.learned, 1, "{b:?}");
+    let prov = crate::observatory::guard::Provenance::load(dir.path()).unwrap();
+    let r = &prov.documents["self/memory.md"];
+    let new_hash = crate::ingest::content_hash(&std::fs::read(&file).unwrap());
+    assert_eq!((r.sha256.as_str(), r.previous_sha256.clone()), (new_hash.as_str(), None));
+    assert!(!prov.vouches_for(&source, &old_hash), "the old version is no longer vouched for");
+
+    // The site down: the shelf backs off, the pages stay.
+    c.cfg.endpoints.about = "http://127.0.0.1:9/site".into();
+    assert!(run_batch(&mut c, Kind::About, &mut st).await.is_err());
+    assert!(file.is_file());
+}
+
+#[test]
+fn about_sage_is_an_opt_in_source_and_in_all() {
+    assert_eq!(ShelvesConfig::from_flags(&["self".into()], &[], &[], 10, "6h").unwrap().kinds, vec![Kind::About]);
+    assert!(ShelvesConfig::from_flags(&["all".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::About));
+    assert!(!ShelvesConfig::from_flags(&["wikipedia".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::About));
 }

@@ -72,6 +72,8 @@ test('greetings, thanks and questions about SAGE are answered by the page', () =
     'what are you reading': 'reading',
     'What are you reading right now?': 'reading',
     'which books have you read?': 'reading',
+    'How many books have you read?': 'reading',
+    "how many books have you read so far": 'reading',
     'what have you read so far?': 'reading',
   };
   for (const [text, intent] of Object.entries(cases)) assert.equal(smallTalkIntent(text), intent, text);

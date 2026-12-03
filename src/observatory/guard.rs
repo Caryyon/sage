@@ -88,7 +88,7 @@ impl Provenance {
         }
         doc_key_of_source(source)
             .and_then(|(kind, key)| self.documents.get(&key).filter(|d| d.kind == kind))
-            .is_some_and(|d| d.is_sound() && d.sha256 == hash)
+            .is_some_and(|d| d.is_sound() && (d.sha256 == hash || d.previous_sha256.as_deref() == Some(hash)))
     }
 }
 

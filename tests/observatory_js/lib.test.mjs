@@ -395,7 +395,7 @@ test('sources sit on shelves, counted and put in words', async () => {
   assert.equal(shelfOf('wikibooks:Cookbook/01-Eggs'), 'courses');
   assert.equal(shelfOf('docs:rust-book/ch04-00-ownership'), 'docs');
   assert.equal(shelfOf('unknown'), 'books');
-  assert.deepEqual(SHELVES.map((s) => s.name), ['Books', 'Encyclopedia', 'News', 'Courses', 'Docs']);
+  assert.deepEqual(SHELVES.map((s) => s.name), ['Books', 'Encyclopedia', 'News', 'Courses', 'Docs', 'About SAGE']);
   const sources = [{ origin: 'gutenberg:1' }, null, { origin: 'docs:mdn/x' }, { origin: 'gutenberg:2' }, { origin: 'wikipedia:A' }];
   assert.deepEqual(shelfCounts(sources), [['books', 2], ['encyclopedia', 1], ['docs', 1]]);
   // A books-only brain says it as before.
@@ -443,4 +443,11 @@ test('careParts: the care line with its links in place, safe links only', () => 
   assert.deepEqual(careParts(null), []);
   assert.deepEqual(careParts({ text: '' }), []);
   assert.deepEqual(careParts({ text: 'Plain words.' }), [{ text: 'Plain words.' }]);
+});
+
+test('the About SAGE shelf: its pages are named as such', async () => {
+  const { shelfOf, readText, sourceLabel } = await import('../../static/observatory/lib.js');
+  assert.equal(shelfOf('self:memory'), 'about');
+  assert.equal(sourceLabel({ title: 'How SAGE remembers', heading: 'Storage', origin: 'self:memory', doc: { shelf: 'about' } }), 'About SAGE: How SAGE remembers · Storage');
+  assert.equal(readText([['books', 2], ['about', 5]]), '2 books and 5 pages about SAGE');
 });

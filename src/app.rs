@@ -1113,6 +1113,42 @@ impl Sage {
         self.retrieve_traced(loaded, embedder.as_deref(), reranker.as_deref(), query, &ro).map(|t| t.result)
     }
 
+    /// [`Self::search`] over the passages of the sources `keep` accepts only (one shelf, or all
+    /// but one). Nothing accepted: no hits. `keep` is called once per run of a source's chunks.
+    pub fn search_filtered(&self, query: &str, opts: &SearchOptions, keep: &dyn Fn(&str) -> bool) -> Result<RetrievalResult, AppError> {
+        if opts.limit == 0 {
+            return Err(AppError::InvalidInput("the number of passages to return must be at least 1".into()));
+        }
+        let none = || RetrievalResult { query: query.to_string(), hits: Vec::new(), confidence: Confidence::None, elapsed_ms: 0 };
+        let Some(loaded) = self.loaded()? else { return Ok(none()) };
+        let store = &loaded.store;
+        let (mut kept, mut dropped) = (Vec::new(), Vec::new());
+        let mut last: Option<(&str, bool)> = None;
+        for (row, c) in store.chunks().iter().enumerate() {
+            let k = match last {
+                Some((s, k)) if s == c.source => k,
+                _ => {
+                    let k = keep(&c.source);
+                    last = Some((c.source.as_str(), k));
+                    k
+                }
+            };
+            if k { kept.push(row) } else { dropped.push(row) }
+        }
+        if kept.is_empty() {
+            return Ok(none());
+        }
+        let rows = match (dropped.is_empty(), kept.len() <= dropped.len()) {
+            (true, _) => None,
+            (false, true) => Some(crate::knowledge::RowFilter { rows: std::sync::Arc::new(kept), keep: true }),
+            (false, false) => Some(crate::knowledge::RowFilter { rows: std::sync::Arc::new(dropped), keep: false }),
+        };
+        let embedder = if opts.lexical_only { None } else { Some(self.embedder(store.embedder_id())?) };
+        let reranker = if embedder.is_some() { self.reranker() } else { None };
+        let ro = RetrieveOptions { top_k: opts.limit, rows, ..self.search_base.clone() };
+        self.retrieve_traced(loaded, embedder.as_deref(), reranker.as_deref(), query, &ro).map(|t| t.result)
+    }
+
     /// Retrieval with explicit options and every fused candidate's features (evaluations).
     /// The calibration is this instance's ([`Sage::with_search_profile`]).
     pub fn search_traced(&self, query: &str, ro: &RetrieveOptions) -> Result<Option<crate::knowledge::RetrievalTrace>, AppError> {

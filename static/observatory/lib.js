@@ -379,7 +379,7 @@ const SMALL_TALK = [
   ['can', /^(?:what (?:can|do) (?:you|u|sage) do|what can (?:i|you) ask(?: you| about)?|what should i ask(?: you)?|what do you know|help)$/],
   ['how', new RegExp(`^(?:how (?:does|do) (?:this|it|you|sage|this page|this site|this demo|the cube|this thing) work|how do i use this|${WHATS} this(?: page| site| thing| demo)?|what am i looking at)$`)],
   ['plan', new RegExp(`^(?:(?:where is|where's|wheres) sage (?:going|headed|heading)|where are you (?:going|headed|heading)|${WHATS} (?:the plan|next|the roadmap|the future) (?:with|for) (?:sage|you)|${WHATS} the future of sage|what are (?:the|your) plans(?: for sage| for you)?|${WHATS} (?:your|sage's) (?:plan|roadmap))$`)],
-  ['reading', /^(?:what are you (?:reading|learning)(?: now| right now| at the moment| today)?|what (?:books )?have you read(?: so far)?|(?:what|which) books (?:have you read|do you know|are you reading|do you have)(?: so far)?|what do you read)$/],
+  ['reading', /^(?:what are you (?:reading|learning)(?: now| right now| at the moment| today)?|what (?:books )?have you read(?: so far)?|how many (?:books|things|documents|texts|articles|pages) (?:have you|did you|do you|you've|youve) (?:read|learned|learnt|know|remember)(?: so far| already| by now)?|(?:what|which) books (?:have you read|do you know|are you reading|do you have)(?: so far)?|what do you read)$/],
 ];
 const LEADING_GREETING = new RegExp(`^${GREETING}(?: sage)? (.+)$`);
 
@@ -461,6 +461,7 @@ export const SHELVES = [
   { id: 'news', name: 'News', one: 'news article', many: 'news articles', kinds: ['wikinews'] },
   { id: 'courses', name: 'Courses', one: 'course chapter', many: 'course chapters', kinds: ['wikibooks'] },
   { id: 'docs', name: 'Docs', one: 'documentation page', many: 'documentation pages', kinds: ['docs'] },
+  { id: 'about', name: 'About SAGE', one: 'page about SAGE', many: 'pages about SAGE', kinds: ['self'] },
 ];
 
 /** The shelf of a source origin ("wikipedia:Photosynthesis" → "encyclopedia"); books otherwise. */

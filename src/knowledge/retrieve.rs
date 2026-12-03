@@ -93,6 +93,22 @@ pub struct RetrieveOptions {
     pub dup_jaccard: f32,
     /// Neighbouring chunks (each side, same section) joined into `Hit::context`; 0 = none.
     pub context_window: usize,
+    /// Only some rows: see [`RowFilter`]. `None`: every row.
+    pub rows: Option<RowFilter>,
+}
+
+/// Rows a retrieval may return (e.g. one shelf's passages, or all but one shelf's): the rows
+/// listed (`keep`), or all but them (`!keep`). `rows` is sorted.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowFilter {
+    pub rows: std::sync::Arc<Vec<usize>>,
+    pub keep: bool,
+}
+
+impl RowFilter {
+    pub fn allows(&self, row: usize) -> bool {
+        self.rows.binary_search(&row).is_ok() == self.keep
+    }
 }
 
 impl Default for RetrieveOptions {
@@ -109,6 +125,7 @@ impl Default for RetrieveOptions {
             dup_cosine_jaccard: 0.6,
             dup_jaccard: 0.85,
             context_window: 0,
+            rows: None,
         }
     }
 }
@@ -386,19 +403,40 @@ impl<'a> Retriever<'a> {
             }
             None => None,
         };
-        let dense_top: Vec<usize> = match (&qn, &self.index.dense) {
-            (Some(q), Some(di)) => di.top_k(store.embedding_matrix(), q, opts.dense_candidates).into_iter().map(|(row, _)| row).collect(),
-            (Some(q), None) => {
-                let all: Vec<f32> = store.embedding_matrix().par_chunks(dim).with_min_len(256).map(|row| dot(row, q)).collect();
-                top_n(&all, opts.dense_candidates)
+        let dense_top: Vec<usize> = match (&qn, &self.index.dense, &opts.rows) {
+            // Only a few rows: their cosines, exactly.
+            (Some(q), _, Some(f)) if f.keep => {
+                let mut scored: Vec<(usize, f32)> = f.rows.iter().filter(|&&r| r < store.len()).map(|&r| (r, dot(store.embedding_row(r), q))).collect();
+                scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+                scored.into_iter().take(opts.dense_candidates).map(|(row, _)| row).collect()
             }
-            (None, _) => Vec::new(),
+            // All but a few rows: as many more candidates as there are rows left out.
+            (Some(q), Some(di), Some(f)) => di
+                .top_k(store.embedding_matrix(), q, opts.dense_candidates + f.rows.len())
+                .into_iter()
+                .map(|(row, _)| row)
+                .filter(|&r| f.allows(r))
+                .take(opts.dense_candidates)
+                .collect(),
+            (Some(q), Some(di), None) => di.top_k(store.embedding_matrix(), q, opts.dense_candidates).into_iter().map(|(row, _)| row).collect(),
+            (Some(q), None, f) => {
+                let mut all: Vec<f32> = store.embedding_matrix().par_chunks(dim).with_min_len(256).map(|row| dot(row, q)).collect();
+                if let Some(f) = f {
+                    for (r, v) in all.iter_mut().enumerate() {
+                        if !f.allows(r) {
+                            *v = f32::NEG_INFINITY;
+                        }
+                    }
+                }
+                top_n(&all, opts.dense_candidates).into_iter().filter(|&r| f.as_ref().is_none_or(|f| f.allows(r))).collect()
+            }
+            (None, _, _) => Vec::new(),
         };
         let t = super::timing::mark("dense_scan", t0);
 
         // Lexical.
         let lex = self.index.lexical.score(&qt);
-        let lex_top: Vec<usize> = lex.ranked.iter().take(opts.lexical_candidates).map(|&(row, _)| row).collect();
+        let lex_top: Vec<usize> = lex.ranked.iter().map(|&(row, _)| row).filter(|&r| opts.rows.as_ref().is_none_or(|f| f.allows(r))).take(opts.lexical_candidates).collect();
         let t = super::timing::mark("bm25", t);
 
         // Candidates: the union of both lists.

@@ -21,6 +21,7 @@
 //! time with a pause between two ([`Http::gap`]), https only, size limits, and a failure on
 //! HTTP 429 / 5xx ends the batch (the shelf backs off, [`super::shelves`]).
 
+pub mod about;
 pub mod docs;
 pub mod wiki;
 
@@ -44,12 +45,15 @@ pub enum Kind {
     Wikinews,
     Wikibooks,
     Docs,
+    /// About SAGE: SAGE's own site ([`about`]).
+    #[serde(rename = "self")]
+    About,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::Gutenberg, Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs];
+    pub const ALL: [Kind; 6] = [Kind::Gutenberg, Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs, Kind::About];
     /// The kinds learned as documents in batches (everything but books).
-    pub const DOCUMENTS: [Kind; 4] = [Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs];
+    pub const DOCUMENTS: [Kind; 5] = [Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs, Kind::About];
 
     /// Its name in flags, origins and directories.
     pub fn name(self) -> &'static str {
@@ -59,6 +63,7 @@ impl Kind {
             Kind::Wikinews => "wikinews",
             Kind::Wikibooks => "wikibooks",
             Kind::Docs => "docs",
+            Kind::About => "self",
         }
     }
 
@@ -70,6 +75,7 @@ impl Kind {
             Kind::Wikinews => "news",
             Kind::Wikibooks => "courses",
             Kind::Docs => "docs",
+            Kind::About => "about",
         }
     }
 
@@ -81,6 +87,7 @@ impl Kind {
             Kind::Wikinews => "News",
             Kind::Wikibooks => "Courses",
             Kind::Docs => "Docs",
+            Kind::About => "About SAGE",
         }
     }
 
@@ -104,7 +111,7 @@ pub fn parse_sources(given: &[String]) -> Result<Vec<Kind>, String> {
             continue;
         }
         let k = Kind::from_name(&g).ok_or_else(|| {
-            format!("--source {g}: unknown source (use gutenberg, wikipedia, wikinews, wikibooks, docs, or all)")
+            format!("--source {g}: unknown source (use gutenberg, wikipedia, wikinews, wikibooks, docs, self, or all)")
         })?;
         on.push(k);
     }
@@ -180,6 +187,11 @@ pub struct DocRecord {
     /// The revision it was read at (a wiki revision id, a git commit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<String>,
+    /// A document being learned again (About SAGE, when a page changed): the SHA-256 of the
+    /// version the store still holds until the new one is learned (then cleared), so a failed
+    /// or interrupted re-learn leaves a store the guard still accepts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_sha256: Option<String>,
 }
 
 impl DocRecord {
@@ -231,7 +243,7 @@ impl NewDoc {
             title: self.title.clone(),
             url: self.url.clone(),
             license: self.license.to_string(),
-            license_url: license_url(self.license).unwrap_or_default().to_string(),
+            license_url: if kind == Kind::About { about::LICENSE_URL.to_string() } else { license_url(self.license).unwrap_or_default().to_string() },
             attribution: self.attribution.clone(),
             retrieved_at: now,
             sha256: crate::ingest::content_hash(bytes),
@@ -239,6 +251,7 @@ impl NewDoc {
             fetched_from: self.fetched_from.clone(),
             published: self.published.clone(),
             revision: self.revision.clone(),
+            previous_sha256: None,
         };
         Ok((path, record))
     }
@@ -499,7 +512,7 @@ pub fn qs(v: &str) -> String {
 
 // ── Colours ─────────────────────────────────────────────────────────────────────────────────
 
-/// The hue (OKLCH degrees) of each shelf: five families far apart on the wheel.
+/// The hue (OKLCH degrees) of each shelf: six families far apart on the wheel.
 pub fn shelf_hue(kind: Kind) -> f64 {
     match kind {
         Kind::Gutenberg => 75.0,  // amber
@@ -507,6 +520,7 @@ pub fn shelf_hue(kind: Kind) -> f64 {
         Kind::Wikinews => 18.0,   // coral red
         Kind::Wikibooks => 148.0,  // green
         Kind::Docs => 305.0,      // violet
+        Kind::About => 190.0,     // teal
     }
 }
 
@@ -684,7 +698,7 @@ mod tests {
     fn shelf_colours_are_families() {
         let shelves: Vec<String> = Kind::ALL.iter().map(|&k| shelf_color(k)).collect();
         let unique: std::collections::HashSet<_> = shelves.iter().collect();
-        assert_eq!(unique.len(), 5);
+        assert_eq!(unique.len(), Kind::ALL.len());
         let a = document_color(Kind::Wikipedia, "wikipedia:A");
         let b = document_color(Kind::Wikipedia, "wikipedia:B");
         assert_eq!(a, document_color(Kind::Wikipedia, "wikipedia:A"), "stable");
