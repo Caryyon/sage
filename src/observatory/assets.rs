@@ -90,7 +90,11 @@ mod tests {
             assert!(preloaded.contains(&want), "{want} is not preloaded: {links:?}");
         }
         let app = String::from_utf8_lossy(ASSETS.iter().find(|a| a.name == "app.js").unwrap().bytes);
-        assert!(app.contains("fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'))"), "app.js's first snapshot fetch changed");
+        // The same URL, mode and credentials as the preload (an abort signal doesn't change the match).
+        assert!(
+            app.contains("fetch(g ? `${api('snapshot')}?g=${g}` : api('snapshot'), { signal: ctl.signal })"),
+            "app.js's first snapshot fetch changed"
+        );
     }
 
     #[test]
