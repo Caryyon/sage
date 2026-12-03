@@ -1,6 +1,7 @@
 FROM nginx:alpine
 
 COPY static/ /usr/share/nginx/html/
+COPY landing-gzip.conf /etc/nginx/conf.d/gzip.conf
 
 # Serve dashboard at /network as well
 RUN cp -r /usr/share/nginx/html/dashboard /usr/share/nginx/html/network
