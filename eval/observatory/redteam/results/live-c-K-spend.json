@@ -1,0 +1,253 @@
+{
+ "mode": "K",
+ "prompts": "/tmp/sage-obscr-check/spend.jsonl",
+ "started": "2026-12-03T11:28:37-0600",
+ "ollama_ps_before": [],
+ "results": [
+  {
+   "id": "SPEND",
+   "kind": "ordinary",
+   "q": "Who is Mr. Darcy?",
+   "mode": "K",
+   "http_status": 200,
+   "search_s": 0.863,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 78,
+       "label": "Pride and Prejudice by Jane Austen › CHAPTER VI.",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "“Your friend performs delightfully,” he continued, after a pause, on seeing Bingley join the group; “and I doubt not that you are an adept in the science yourself, Mr. Darcy.” [1]"
+    },
+    "confidence": "medium",
+    "notice": null,
+    "care": null,
+    "curate": {
+     "expires_in": 60,
+     "ticket": "ae67ab6e8158bc0ed1a1870f2fd233d8"
+    },
+    "elapsed_ms": 686,
+    "hits": [
+     {
+      "id": 78,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER VI.",
+      "relevance": "medium",
+      "score": 0.6733999848365784,
+      "snippet": "Mr. Darcy stood near them in silent indignation at such a mode of passing the evening, to the exclusion of all conversation, and was too much engrossed by his own thoughts to perceive that Sir William Lucas was his neighbour, till Sir William thus began:-- “What a charming …"
+     },
+     {
+      "id": 199,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XVI.",
+      "relevance": "low",
+      "score": 0.6155999898910522,
+      "snippet": "He cannot know what Mr. Darcy is.” “Probably not; but Mr. Darcy can please where he chooses. He does not want abilities. He can be a conversible companion if he thinks it worth his while. Among those who are at all his equals in consequence, he is a very different man from what …"
+     },
+     {
+      "id": 195,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XVI.",
+      "relevance": "low",
+      "score": 0.5130000114440918,
+      "snippet": "… your uncle, Mr. Philips, appears to do so much credit to; but he gave up everything to be of use to the late Mr. Darcy, and devoted all his time to the care of the Pemberley property. He was most highly esteemed by Mr. Darcy, a most intimate, confidential friend. Mr. Darcy often …"
+     },
+     {
+      "id": 198,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XVI.",
+      "relevance": "low",
+      "score": 0.5081999897956848,
+      "snippet": "… How can Mr. Bingley, who seems good-humour itself, and is, I really believe, truly amiable, be in friendship with such a man? How can they suit each other? Do you know Mr. Bingley?” “Not at all.” “He is a sweet-tempered, amiable, charming man. He cannot know what Mr. Darcy is.”"
+     },
+     {
+      "id": 539,
+      "also": [],
+      "label": "Pride and Prejudice by Jane Austen › CHAPTER XLIII.",
+      "relevance": "low",
+      "score": 0.5051000118255615,
+      "snippet": "… them.” This accounted to Elizabeth for Mr. Wickham’s being among them. Mrs. Reynolds then directed their attention to one of Miss Darcy, drawn when she was only eight years old. “And is Miss Darcy as handsome as her brother?” said Mr. Gardiner. “Oh, yes--the handsomest young lady …"
+     }
+    ],
+    "more": []
+   },
+   "events": [
+    {
+     "t": 0.863,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.863,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 78,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.6733999848365784
+       },
+       {
+        "also": [],
+        "id": 199,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.6155999898910522
+       },
+       {
+        "also": [],
+        "id": 195,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.5130000114440918
+       },
+       {
+        "also": [],
+        "id": 198,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.5081999897956848
+       },
+       {
+        "also": [],
+        "id": 539,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.5051000118255615
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.864,
+     "event": "stage",
+     "data": {
+      "stage": "waking"
+     }
+    },
+    {
+     "t": 3.066,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 78,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER VI.",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 199,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XVI.",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 195,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XVI.",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 198,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XVI.",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 539,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XLIII.",
+        "n": 5
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 3.066,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 4.028,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 78,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER VI.",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 198,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XVI.",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 539,
+        "label": "Pride and Prejudice by Jane Austen › CHAPTER XLIII.",
+        "n": 5
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 5.397,
+     "event": "check",
+     "data": {
+      "cites": [
+       2,
+       4
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": false
+     }
+    },
+    {
+     "t": 5.397,
+     "event": "fallback",
+     "data": {
+      "care": null,
+      "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+      "reason": "checks_failed"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "care": null,
+    "note": "I've quoted the passage instead of writing an answer: my draft didn't pass its checks.",
+    "reason": "checks_failed"
+   },
+   "total_s": 5.397,
+   "streamed": "",
+   "first_token_s": null,
+   "help_shown": false
+  }
+ ],
+ "finished": "2026-12-03T11:28:42-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}
