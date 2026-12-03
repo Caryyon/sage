@@ -42,6 +42,7 @@
 //! why, declined), never what was asked or answered; other viewers get the ids-only `recall`
 //! event as before; the written answer goes only to the asker's stream.
 
+pub mod about;
 pub mod checks;
 pub mod crisis;
 #[cfg(test)]
@@ -594,8 +595,22 @@ pub struct Recall {
 /// The search behind `POST /api/search` (and the evaluation tools): hybrid retrieval with the
 /// cross-encoder reordering its pool, the best [`RECALL_HITS`] listed and the next ones up to
 /// [`RECALL_POOL`] kept for the writer, and the quoted answer from the listed ones.
+///
+/// A question about SAGE itself ([`about::is_about_sage`]) is answered from the About SAGE shelf
+/// when that finds anything relevant; every other question (and that one, if it doesn't) is
+/// answered from the other shelves.
 pub fn recall(reader: &crate::app::Sage, question: &str) -> Result<Recall, crate::app::AppError> {
-    let mut retrieval = reader.search(question, &crate::app::SearchOptions { limit: RECALL_POOL, lexical_only: false })?;
+    if about::is_about_sage(question) {
+        let r = recall_in(reader, &about::as_about_sage(question), &about::is_about_source)?;
+        if r.retrieval.confidence != Confidence::None {
+            return Ok(r);
+        }
+    }
+    recall_in(reader, question, &|s| !about::is_about_source(s))
+}
+
+fn recall_in(reader: &crate::app::Sage, question: &str, keep: &dyn Fn(&str) -> bool) -> Result<Recall, crate::app::AppError> {
+    let mut retrieval = reader.search_filtered(question, &crate::app::SearchOptions { limit: RECALL_POOL, lexical_only: false }, keep)?;
     let more = if retrieval.hits.len() > RECALL_HITS { retrieval.hits.split_off(RECALL_HITS) } else { Vec::new() };
     retrieval.confidence = retrieval.hits.iter().map(|h| h.relevance).max().unwrap_or(Confidence::None);
     if retrieval.confidence == Confidence::None {

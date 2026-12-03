@@ -163,7 +163,7 @@ new points' positions, so the view fills in as the book is read, and the memorie
 
 ## Shelves besides books (`--source`)
 
-Books are always on and work exactly as before. Four more shelves can be switched on, each
+Books are always on and work exactly as before. Five more shelves can be switched on, each
 opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
 
 | `--source` | shelf | what | licence (recorded per document) |
@@ -171,10 +171,11 @@ opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
 | `wikipedia` | Encyclopedia | Companion articles first: for each book learned (in learning order, so a new book's soon after it), its own article and its author's (`data/observatory/sources/companions.txt`, dated; Gutenberg id → article via Wikidata, else an unambiguous Wikipedia search, each checked to name the author; 316 of 411 books matched, the rest listed). Then Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles); each title once: plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
 | `wikinews` | News | Wikinews' published articles: the newest 200, then new ones every `--news-check`; the publication date is in the title | by date, as Wikinews states it: CC BY 4.0 from 16 December 2024, CC BY 2.5 from 25 September 2005, public domain before |
 | `wikibooks` | Courses | Wikibooks' featured books, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
+| `self` | About SAGE | SAGE's own site, whatssage.ai: the home page, How SAGE remembers (`/memory/`), the docs, research and whitepaper pages (`src/observatory/sources/about.rs`); fetched at start and every 3 h (`--source-interval self=…`), each page's HTML read as learning an HTML file reads it (navigation, header, footer, scripts, SVG and `<pre>` code blocks dropped, `<details>` text kept); a page whose text changed is learned again, replacing the old version | MIT (the project's licence file), credited "SAGE project, whatssage.ai" |
 | `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), each from a pinned commit's tarball | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5 |
 
 ```
-sage observe … --source wikipedia,wikinews,wikibooks,docs   # or --source all
+sage observe … --source wikipedia,wikinews,wikibooks,docs,self   # or --source all
   --source-cap wikipedia=2000          # documents per shelf (defaults: 2000, 1000, 1500, 2500)
   --source-cap docs/mdn=300            # pages of one docs collection
   --source-interval 2m                 # a shelf's batches at least this far apart (or kind=DURATION)
@@ -193,6 +194,21 @@ learned together (`app.learn` with all the paths, one save). Docs collections ar
 as their tarball (streamed to a file, size-limited, read without unpacking, then deleted); a
 collection whose licence file doesn't contain the expected phrase is not read at all. Shelf
 state (queues, skips, backoff) is in `observatory.shelves.json`.
+
+**About SAGE answers questions about SAGE.** A question clearly addressed to SAGE or about it
+(`src/observatory/curate/about.rs`: "sage" as a name, "you"/"your" asking how SAGE works,
+remembers or learns, who made it, why it does something, "this site/page/cube") is searched on
+the About SAGE shelf only, and answered from it when that finds anything relevant (confidence
+low or better); otherwise, and for every other question, the search leaves that shelf out, so
+pages about SAGE never crowd out the answer to an ordinary question. "Sage" the herb, "a
+sage", a character ("Who is Sage in …?") and questions that only say "you" in passing ("how
+do you bake bread?", "why do you think Rome fell?") are ordinary questions. The page still
+answers greetings, thanks and its set questions (who SAGE is, what it can do, how the page works,
+its plans, what and how much it has read) itself: those texts describe this page and its live
+counts, which the site's pages can't. The shelf is first in turn after every start; a page that
+can't be fetched keeps its last version. While a changed page is learned again its record keeps
+the old version's SHA-256 (`previous_sha256`), so an interrupted re-learn leaves a store the guard
+still accepts.
 
 **Failures never stop anything else.** A failed request (HTTP 429/5xx, a timeout, `maxlag`) ends
 the batch; what was fetched is still learned, and that shelf backs off (its interval doubled per

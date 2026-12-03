@@ -7,6 +7,13 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory: an About SAGE shelf (`--source self`, in `all`): SAGE reads its own site
+  (whatssage.ai: home, How SAGE remembers, docs, research, whitepaper; MIT), at start and every
+  3 h, learning a changed page again in place. Questions about SAGE itself ("what is the point of
+  SAGE?", "how do you remember things?", "who made you?") are answered from it first; other
+  questions never see it. The page lists it as "About SAGE" with its own colour and suggests
+  questions about SAGE once it has read it; "how many books have you read?" is answered by the
+  page with the live count.
 - Observatory answers: the answers branch merged (a deterministic crisis backstop in the search
   route, refusals worded by category, clause-level checks), with the search's rerank pool kept at
   10 (the writer reuses the search's passages instead of reranking 20 on the live CPU); a soft

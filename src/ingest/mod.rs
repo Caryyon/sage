@@ -38,6 +38,31 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// An HTML page as Markdown, read as learning an `.html` file reads it (navigation, banners,
+/// footers, scripts and drawings removed): its title (`<title>`, else the first `<h1>`) and its
+/// text, each section under its headings (`##` for the outermost, as the first `<h1>` is the
+/// title), paragraphs separated by blank lines.
+pub fn html_to_markdown(html: &str) -> (Option<String>, String) {
+    let parsed = html::parse(html);
+    let mut out = String::new();
+    let mut prev: Vec<String> = Vec::new();
+    for s in &parsed.sections {
+        let same = prev.iter().zip(&s.heading_path).take_while(|(a, b)| a == b).count();
+        for (depth, h) in s.heading_path.iter().enumerate().skip(same) {
+            let h = h.replace(['\r', '\n'], " ");
+            out.push_str(&format!("{} {}\n\n", "#".repeat((depth + 2).min(6)), h.trim()));
+        }
+        let text = s.text.trim();
+        if !text.is_empty() {
+            out.push_str(text);
+            out.push_str("\n\n");
+        }
+        prev = s.heading_path.clone();
+    }
+    (parsed.title, out)
+}
+
+
 use sha2::{Digest, Sha256};
 
 use crate::knowledge::{Document, Section};

@@ -26,7 +26,7 @@ use super::events::LastLearned;
 use super::feed::{self, DownloadError};
 use super::guard::{update_provenance, write_atomic};
 use super::server::Shared;
-use super::sources::{self, docs, doc_key_of_source, doc_path, wiki, DocRecord, Http, Kind, NewDoc};
+use super::sources::{self, about, docs, doc_key_of_source, doc_path, wiki, DocRecord, Http, Kind, NewDoc};
 use super::{background, learner, log, now_secs};
 use crate::app::{FileOutcome, LearnOptions, PathFilter, ProgressSink, Sage};
 
@@ -43,6 +43,8 @@ pub struct Endpoints {
     pub wikinews: String,
     pub wikibooks: String,
     pub codeload: String,
+    /// About SAGE: the site.
+    pub about: String,
 }
 
 impl Default for Endpoints {
@@ -52,6 +54,7 @@ impl Default for Endpoints {
             wikinews: wiki::WIKINEWS_API.into(),
             wikibooks: wiki::WIKIBOOKS_API.into(),
             codeload: docs::CODELOAD.into(),
+            about: about::SITE.into(),
         }
     }
 }
@@ -101,6 +104,7 @@ pub fn default_cap(kind: Kind) -> usize {
         Kind::Wikinews => 1000,
         Kind::Wikibooks => 1500,
         Kind::Docs => 2500,
+        Kind::About => about::CAP,
     }
 }
 
@@ -477,6 +481,9 @@ async fn fetch(ctx: &mut Ctx, kind: Kind, item: &Item) -> Result<Result<NewDoc, 
 /// what was fetched before it is still learned.
 pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result<Batch, String> {
     let now = now_secs();
+    if kind == Kind::About {
+        return about_batch(ctx, st, now).await;
+    }
     let have: HashSet<String> = (ctx.learned_keys)().into_iter().filter(|k| k.starts_with(&format!("{}/", kind.name()))).collect();
     st.learned = have.len();
     if have.len() >= ctx.cfg.cap(kind) {
@@ -536,6 +543,81 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     let done: HashSet<&str> = files.iter().map(|(_, k)| k.as_str()).collect();
     st.queue.retain(|i| !done.contains(i.key.as_str()) && !st.skipped.contains_key(&i.key));
     st.learned = have.len() + batch.learned;
+    match failure {
+        Some(e) => Err(e),
+        None => Ok(batch),
+    }
+}
+
+/// One batch of About SAGE: every page fetched; each one new or changed (its Markdown's SHA-256
+/// isn't the recorded one) written, recorded and learned, replacing the old version in the store.
+/// A page that can't be used this time keeps its last version. Always idle when it succeeds:
+/// the next look is [`about::RECHECK`] (or `--source-interval self=…`) later.
+async fn about_batch(ctx: &mut Ctx, st: &mut ShelfState, now: u64) -> Result<Batch, String> {
+    let in_store = |ctx: &Ctx| (ctx.learned_keys)().into_iter().filter(|k| k.starts_with("self/")).collect::<HashSet<String>>();
+    let have = in_store(ctx);
+    let recorded = super::guard::Provenance::load(&ctx.data_dir).map(|p| p.documents).unwrap_or_default();
+    let mut batch = Batch { idle: true, ..Default::default() };
+    let mut failure: Option<String> = None;
+    let mut fetched = Vec::new();
+    let base = ctx.cfg.endpoints.about.clone();
+    for page in about::PAGES.iter().take(ctx.cfg.cap(Kind::About)) {
+        match about::fetch_page(&mut ctx.http, &base, page).await {
+            Ok(Ok(doc)) => {
+                let hash = crate::ingest::content_hash(doc.markdown.as_bytes());
+                let current = recorded.get(&doc.key).filter(|r| r.previous_sha256.is_none() && r.sha256 == hash);
+                if !(have.contains(&doc.key) && current.is_some() && doc_path(&ctx.data_dir, &doc.key).is_file()) {
+                    fetched.push(doc);
+                }
+            }
+            Ok(Err(why)) => {
+                log(&format!("about: {why}; its last version stays"));
+                batch.skipped += 1;
+            }
+            Err(e) => {
+                failure = Some(e.to_string());
+                break;
+            }
+        }
+    }
+    let staged = stage(&ctx.data_dir, &fetched, now)?;
+    if !staged.is_empty() {
+        // Until the new versions are learned, the store holds the old ones: still vouched for.
+        update_provenance(&ctx.data_dir, |prov| {
+            for (_, _, key) in &staged {
+                let old = recorded.get(key).filter(|_| have.contains(key)).map(|r| r.previous_sha256.clone().unwrap_or_else(|| r.sha256.clone()));
+                if let Some(r) = prov.documents.get_mut(key) {
+                    r.previous_sha256 = old.filter(|o| *o != r.sha256);
+                }
+            }
+        })?;
+        let results = (ctx.learn)(staged.iter().map(|(p, _, _)| p.clone()).collect(), Kind::About).await?;
+        let mut learned: Vec<String> = Vec::new();
+        for ((_, _, key), (_, r)) in staged.iter().zip(results) {
+            match r {
+                Ok(chunks) => {
+                    batch.learned += 1;
+                    batch.chunks += chunks;
+                    learned.push(key.clone());
+                }
+                Err(why) => {
+                    log(&format!("about: {key} not learned: {why}"));
+                    batch.skipped += 1;
+                }
+            }
+        }
+        update_provenance(&ctx.data_dir, |prov| {
+            for key in &learned {
+                if let Some(r) = prov.documents.get_mut(key) {
+                    r.previous_sha256 = None;
+                }
+            }
+        })?;
+        if batch.learned > 0 {
+            log(&format!("about: {} page{} learned (new or changed)", batch.learned, if batch.learned == 1 { "" } else { "s" }));
+        }
+    }
+    st.learned = in_store(ctx).len();
     match failure {
         Some(e) => Err(e),
         None => Ok(batch),
@@ -620,10 +702,12 @@ async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Op
 /// Run the shelves until the task is aborted. Never returns an error: failures are logged,
 /// recorded and backed off from.
 pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBuf, embedder: Option<String>, cfg: ShelvesConfig) {
-    let kinds = cfg.kinds.clone();
+    let mut kinds = cfg.kinds.clone();
     if kinds.is_empty() {
         return;
     }
+    // About SAGE first: its pages are checked first after every start.
+    kinds.sort_by_key(|k| *k != Kind::About);
     let names: Vec<&str> = kinds.iter().map(|k| k.shelf()).collect();
     log(&format!("shelves on besides books: {}", names.join(", ")));
     let mut state = ShelvesState::load(&data_dir);
@@ -642,6 +726,10 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
         cfg,
     };
     let start = now_secs() + ctx.cfg.first_delay.as_secs();
+    if kinds.contains(&Kind::About) {
+        let first = kinds.iter().filter_map(|k| state.shelves.get(k)?.next_at).min().unwrap_or(start).min(start);
+        state.shelves.entry(Kind::About).or_default().next_at = Some(first);
+    }
     let mut last: Option<Kind> = None;
     loop {
         let Some((kind, at)) = next_shelf(&kinds, &state, last, start) else { return };
@@ -656,7 +744,11 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
             Err(_) => Err("the batch panicked".to_string()),
         };
         let now = now_secs();
-        let idle_wait = if kind == Kind::Wikinews { ctx.cfg.news_check.as_secs() } else { IDLE_RECHECK };
+        let idle_wait = match kind {
+            Kind::Wikinews => ctx.cfg.news_check.as_secs(),
+            Kind::About => ctx.cfg.intervals.get(&kind).copied().unwrap_or(about::RECHECK).as_secs(),
+            _ => IDLE_RECHECK,
+        };
         let next = schedule(&mut st, &outcome, ctx.cfg.interval(kind), idle_wait, now);
         match &outcome {
             Ok(b) if b.learned + b.skipped > 0 => log(&format!(
