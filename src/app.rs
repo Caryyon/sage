@@ -62,6 +62,7 @@ use crate::embed::{self, EmbedError, Embedder, Reranker};
 use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
 use crate::knowledge::lexical;
+use crate::knowledge::retrieve::SearchIndex;
 use crate::knowledge::store::{SourceInfo, StoreStats};
 use crate::knowledge::{
     chunk_document, Confidence, Document, KnowledgeStore, Origin, RetrievalResult, RetrieveError, RetrieveOptions,
@@ -499,6 +500,20 @@ pub struct Status {
 struct Loaded {
     store: KnowledgeStore,
     origin: Origin,
+    /// The store's search indexes (BM25, int8 embeddings), built once (on first search or
+    /// [`Sage::preload`]) rather than per search. Every change to the store makes a new
+    /// `Loaded`, so they are never stale.
+    index: OnceLock<Arc<SearchIndex>>,
+}
+
+impl Loaded {
+    fn new(store: KnowledgeStore, origin: Origin) -> Self {
+        Loaded { store, origin, index: OnceLock::new() }
+    }
+
+    fn index(&self) -> Arc<SearchIndex> {
+        Arc::clone(self.index.get_or_init(|| Arc::new(SearchIndex::build(&self.store))))
+    }
 }
 
 type NoticeSink = Arc<dyn Fn(&str) + Send + Sync>;
@@ -616,7 +631,7 @@ impl Sage {
     fn load_from_disk(&self) -> Result<Option<Loaded>, StoreError> {
         self.warn_old_layout_once();
         Ok(KnowledgeStore::open_or_migrate(&self.knowledge_path(), &self.legacy_path())?
-            .map(|(store, origin)| Loaded { store, origin }))
+            .map(|(store, origin)| Loaded::new(store, origin)))
     }
 
     fn loaded(&self) -> Result<Option<&Loaded>, AppError> {
@@ -805,7 +820,7 @@ impl Sage {
             None => {
                 let id = opts.embedder.as_deref().unwrap_or(embed::DEFAULT_EMBEDDER);
                 let e = self.embedder(id)?;
-                Loaded { store: KnowledgeStore::new(e.id(), e.dim()), origin: Origin::Opened }
+                Loaded::new(KnowledgeStore::new(e.id(), e.dim()), Origin::Opened)
             }
         };
         let embedder_id = loaded.store.embedder_id().to_string();
@@ -1034,7 +1049,7 @@ impl Sage {
             Some(l) => l,
             None => {
                 let e = self.embedder(embed::DEFAULT_EMBEDDER)?;
-                Loaded { store: KnowledgeStore::new(e.id(), e.dim()), origin: Origin::Opened }
+                Loaded::new(KnowledgeStore::new(e.id(), e.dim()), Origin::Opened)
             }
         };
         if loaded.store.is_unchanged(&source, &hash) {
@@ -1089,7 +1104,9 @@ impl Sage {
         let store = &loaded.store;
         let embedder = if opts.lexical_only || store.is_empty() { None } else { Some(self.embedder(store.embedder_id())?) };
         let reranker = if embedder.is_some() { self.reranker() } else { None };
-        let mut retriever = Retriever::new(store, embedder.as_deref())?;
+        let t = std::time::Instant::now();
+        let mut retriever = Retriever::with_index(store, embedder.as_deref(), loaded.index())?;
+        crate::knowledge::timing::mark("retriever_new", t);
         if let Some(r) = reranker.as_deref() {
             retriever = retriever.with_reranker(r);
         }
@@ -1117,7 +1134,9 @@ impl Sage {
         }
         let mut aopts = AnswerOptions::from_llm_config(&self.config.llm);
         aopts.max_sources = opts.top_k.max(1);
+        let t = std::time::Instant::now();
         let a = answer::answer(question, &retrieval, engine.as_deref(), &aopts)?;
+        crate::knowledge::timing::mark("answer", t);
         if opts.record_access && !a.is_abstained() && !a.citations.is_empty() {
             if let Err(e) = self.record_access(&a) {
                 self.notice(&format!("warning: could not record which passages were used: {e}"));
@@ -1266,7 +1285,7 @@ impl Sage {
         }
         bar.finish_and_clear();
         let store = store.reembedded(e.id(), e.dim(), vectors)?;
-        let upgraded_legacy = self.commit(lock, Loaded { store, origin: loaded.origin })?;
+        let upgraded_legacy = self.commit(lock, Loaded::new(store, loaded.origin))?;
         Ok(ReindexReport { from, to: embedder_id.into(), chunks, already: false, over_window, upgraded_legacy })
     }
 
@@ -1400,11 +1419,12 @@ impl Sage {
         self.store = OnceLock::new();
     }
 
-    /// Read the store and load its embedder now rather than on first use. With nothing
-    /// learned, loads nothing.
+    /// Read the store, load its embedder and index it for search now rather than on first
+    /// use. With nothing learned, loads nothing.
     pub fn preload(&self) -> Result<(), AppError> {
-        if let Some(store) = self.store()?.filter(|s| !s.is_empty()) {
-            self.embedder(store.embedder_id())?;
+        if let Some(loaded) = self.loaded()?.filter(|l| !l.store.is_empty()) {
+            self.embedder(loaded.store.embedder_id())?;
+            loaded.index();
         }
         Ok(())
     }
@@ -1447,7 +1467,7 @@ impl Sage {
             UpsertOutcome::Added { added } | UpsertOutcome::Replaced { added, .. } => added,
             UpsertOutcome::Unchanged => 0,
         };
-        self.commit(lock, Loaded { store, origin: Origin::Opened })?;
+        self.commit(lock, Loaded::new(store, Origin::Opened))?;
         Ok(match previous {
             Some(removed) => UpsertOutcome::Replaced { removed, added },
             None => UpsertOutcome::Added { added },

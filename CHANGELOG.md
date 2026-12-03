@@ -125,6 +125,13 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   of its own (its own ONNX Runtime session and threads) instead of the process-wide one.
 
 ### Changed
+- Search no longer slows down as the store grows: the BM25 index was rebuilt from the whole store
+  on every search (0.9 s of a 1.2 s Observatory search at 66k memories, 6.5 s at 528k); it is now
+  built once per store (with `Sage::preload`, so the Observatory builds it in the background
+  before swapping a new store in), and the dense top-k scans an int8 copy of the embeddings with
+  error bounds and rescores only the rows that could make the top in f32 (exactly the full scan's
+  rows, scores and order, a quarter of the memory traffic). Same top-5 for 30 questions; 2 CPUs
+  while learning: p50 1.17 → 0.33 s at 66k, 6.5 → 0.35 s at 528k (`SAGE_TIMING=1` logs each stage).
 - v0.6 stores (`hdc_store.bin`) are migrated on first write; the old file is kept untouched.
 - `SAGE_HOME` is the data directory itself everywhere.
 - NCA/reservoir research code builds only with `--features research`; the in-process

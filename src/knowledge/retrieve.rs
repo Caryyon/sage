@@ -37,6 +37,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::sync::Arc;
 use std::time::Instant;
 
 use rayon::prelude::*;
@@ -44,6 +45,7 @@ use serde::Serialize;
 
 use crate::embed::{EmbedError, Embedder, Reranker};
 
+use super::dense::DenseIndex;
 use super::calibration::{Calibration, Evidence, Thresholds};
 use super::chunk::embed_text_for;
 use super::lexical::{for_each_term, LexicalIndex};
@@ -206,8 +208,31 @@ pub struct Retriever<'a> {
     store: &'a KnowledgeStore,
     embedder: Option<&'a dyn Embedder>,
     reranker: Option<&'a dyn Reranker>,
-    lexical: LexicalIndex,
+    index: Arc<SearchIndex>,
     calibration: Calibration,
+}
+
+/// What a [`Retriever`] searches besides the store itself, built once per store (each is
+/// O(store) to build) and shared by every search of it.
+pub struct SearchIndex {
+    /// BM25 over chunk text, title and heading path.
+    pub lexical: LexicalIndex,
+    /// The embeddings in int8, for an exact dense top-k that reads a quarter of the memory;
+    /// `None`: every search scans the f32 matrix.
+    pub dense: Option<DenseIndex>,
+}
+
+impl SearchIndex {
+    /// Both indexes of `store`.
+    pub fn build(store: &KnowledgeStore) -> Self {
+        let (lexical, dense) = rayon::join(|| LexicalIndex::build(store), || DenseIndex::build(store.embedding_matrix(), store.dim()));
+        SearchIndex { lexical, dense: Some(dense) }
+    }
+
+    /// Only the lexical index of `store` (for a store searched once).
+    pub fn lexical_only(store: &KnowledgeStore) -> Self {
+        SearchIndex { lexical: LexicalIndex::build(store), dense: None }
+    }
 }
 
 struct Cand {
@@ -219,7 +244,20 @@ struct Cand {
 
 impl<'a> Retriever<'a> {
     /// `embedder = None` → lexical-only. With an embedder, it must be the store's embedder.
+    /// Indexes the whole store for BM25 (O(store)): to search one store more than once, build
+    /// a [`SearchIndex`] once and use [`Retriever::with_index`].
     pub fn new(store: &'a KnowledgeStore, embedder: Option<&'a dyn Embedder>) -> Result<Self, RetrieveError> {
+        Self::with_index(store, embedder, Arc::new(SearchIndex::lexical_only(store)))
+    }
+
+    /// [`Retriever::new`] with `index`, built from this very store (unchanged since).
+    pub fn with_index(
+        store: &'a KnowledgeStore,
+        embedder: Option<&'a dyn Embedder>,
+        index: Arc<SearchIndex>,
+    ) -> Result<Self, RetrieveError> {
+        debug_assert_eq!(index.lexical.len(), store.len(), "the search index is of another store");
+        debug_assert!(index.dense.as_ref().is_none_or(|d| d.len() == store.len()), "the dense index is of another store");
         if let Some(e) = embedder {
             if e.id() != store.embedder_id() {
                 return Err(RetrieveError::EmbedderMismatch {
@@ -235,7 +273,7 @@ impl<'a> Retriever<'a> {
             store,
             embedder,
             reranker: None,
-            lexical: LexicalIndex::build(store),
+            index,
             calibration: Calibration::default(),
         })
     }
@@ -267,7 +305,7 @@ impl<'a> Retriever<'a> {
     }
 
     pub fn lexical_index(&self) -> &LexicalIndex {
-        &self.lexical
+        &self.index.lexical
     }
 
     pub fn mode(&self) -> RetrievalMode {
@@ -290,6 +328,7 @@ impl<'a> Retriever<'a> {
             Some(e) if !query.trim().is_empty() => Some(e.embed_query(query)?),
             _ => None,
         };
+        super::timing::mark("embed_query", start);
         self.run(query, qemb.as_deref(), opts, start)
     }
 
@@ -314,7 +353,7 @@ impl<'a> Retriever<'a> {
         let store = self.store;
         let dim = store.dim();
         let mode = if qemb.is_some() { RetrievalMode::Hybrid } else { RetrievalMode::LexicalOnly };
-        let qt = self.lexical.query_terms(query);
+        let qt = self.index.lexical.query_terms(query);
         let query_terms: Vec<String> = qt.terms.iter().map(|t| t.term.clone()).collect();
         let unknown_query_terms: Vec<String> = qt.terms.iter().filter(|t| t.df == 0).map(|t| t.term.clone()).collect();
         let empty = |start: Instant| RetrievalTrace {
@@ -333,23 +372,34 @@ impl<'a> Retriever<'a> {
             return Ok(empty(start));
         }
 
-        // Dense: cosine with every row.
-        let dense: Option<Vec<f32>> = match qemb {
+        let t0 = std::time::Instant::now();
+        // Dense: the rows with the highest cosine (an exact top-k; the int8 index only decides
+        // which rows need their f32 cosine).
+        let qn: Option<Vec<f32>> = match qemb {
             Some(q) => {
                 if q.len() != dim {
                     return Err(RetrieveError::DimMismatch { store: dim, query: q.len() });
                 }
                 let mut q = q.to_vec();
                 l2_normalize(&mut q);
-                Some(store.embedding_matrix().par_chunks(dim).with_min_len(256).map(|row| dot(row, &q)).collect())
+                Some(q)
             }
             None => None,
         };
-        let dense_top: Vec<usize> = dense.as_ref().map(|s| top_n(s, opts.dense_candidates)).unwrap_or_default();
+        let dense_top: Vec<usize> = match (&qn, &self.index.dense) {
+            (Some(q), Some(di)) => di.top_k(store.embedding_matrix(), q, opts.dense_candidates).into_iter().map(|(row, _)| row).collect(),
+            (Some(q), None) => {
+                let all: Vec<f32> = store.embedding_matrix().par_chunks(dim).with_min_len(256).map(|row| dot(row, q)).collect();
+                top_n(&all, opts.dense_candidates)
+            }
+            (None, _) => Vec::new(),
+        };
+        let t = super::timing::mark("dense_scan", t0);
 
         // Lexical.
-        let lex = self.lexical.score(&qt);
+        let lex = self.index.lexical.score(&qt);
         let lex_top: Vec<usize> = lex.ranked.iter().take(opts.lexical_candidates).map(|&(row, _)| row).collect();
+        let t = super::timing::mark("bm25", t);
 
         // Candidates: the union of both lists.
         let mut cands: Vec<Cand> = Vec::with_capacity(dense_top.len() + lex_top.len());
@@ -369,7 +419,8 @@ impl<'a> Retriever<'a> {
                 }
             }
         }
-        let cos = |row: usize| dense.as_ref().map(|d| d[row]);
+        // The same f32 cosine the scan computed, for the few rows that need it.
+        let cos = |row: usize| qn.as_ref().map(|q| dot(store.embedding_row(row), q));
         match opts.fusion {
             Fusion::Rrf => {
                 for c in &mut cands {
@@ -377,12 +428,12 @@ impl<'a> Retriever<'a> {
                 }
             }
             Fusion::Linear => {
-                let dense_norm = dense.as_ref().map(|d| MinMax::of(cands.iter().map(|c| d[c.row])));
+                let dense_norm = qn.as_ref().map(|_| MinMax::of(cands.iter().filter_map(|c| cos(c.row))));
                 let lex_norm = MinMax::of(cands.iter().map(|c| lex.bm25[c.row]));
                 let w = if dense_norm.is_some() { opts.dense_weight.clamp(0.0, 1.0) } else { 0.0 };
                 for c in &mut cands {
-                    let d = match (&dense_norm, &dense) {
-                        (Some(n), Some(scores)) => n.dense(scores[c.row]),
+                    let d = match (&dense_norm, cos(c.row)) {
+                        (Some(n), Some(x)) => n.dense(x),
                         _ => 0.0,
                     };
                     c.fused = w * d + (1.0 - w) * lex_norm.lexical(lex.bm25[c.row]);
@@ -441,6 +492,7 @@ impl<'a> Retriever<'a> {
                 })
                 .collect();
             let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+            let t = super::timing::mark("fuse_dedup", t);
             let scores = rr.score(query, &refs).map_err(|e| match e {
                 EmbedError::Failed(m) => RetrieveError::Embed(EmbedError::Failed(format!("reranking: {m}"))),
                 other => RetrieveError::Embed(other),
@@ -456,6 +508,7 @@ impl<'a> Retriever<'a> {
                 rerank[ci] = Some(s);
             }
             head_order.sort_by(|&a, &b| rerank[b].unwrap_or(0.0).total_cmp(&rerank[a].unwrap_or(0.0)).then(a.cmp(&b)));
+            super::timing::mark("rerank", t);
         }
         let in_head: HashSet<usize> = head.iter().copied().collect();
         let order: Vec<usize> = head_order.iter().copied().chain((0..cands.len()).filter(|ci| !in_head.contains(ci))).collect();
@@ -526,6 +579,7 @@ impl<'a> Retriever<'a> {
             })
             .collect();
         let confidence = hits.iter().map(|h| h.relevance).max().unwrap_or(Confidence::None);
+        super::timing::mark("retrieve_after_embed", t0);
         Ok(RetrievalTrace {
             result: RetrievalResult {
                 query: query.to_string(),

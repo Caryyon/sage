@@ -778,6 +778,7 @@ async fn search(
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "error", "Something went wrong.");
         }
     };
+    let t_resp = crate::knowledge::timing::mark("ask_total", started);
     let index_of: std::collections::HashMap<String, usize> = reader
         .sources()
         .unwrap_or_default()
@@ -813,6 +814,7 @@ async fn search(
         })
         .collect();
     drop(layout);
+    crate::knowledge::timing::mark("response_hits", t_resp);
     let citations: Vec<serde_json::Value> = answer
         .citations
         .iter()

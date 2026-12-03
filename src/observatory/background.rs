@@ -106,7 +106,9 @@ impl Embedder for Yielding {
         let mut out = Vec::with_capacity(texts.len());
         for step in texts.chunks(YIELD_STEP) {
             self.gate.wait_idle(YIELD_MAX_WAIT);
+            let t = Instant::now();
             out.extend(self.inner.embed_documents(step)?);
+            crate::knowledge::timing::mark("learner_step", t);
         }
         Ok(out)
     }

@@ -221,3 +221,77 @@ fn perf_85k_chunks() {
         let _ = t_save;
     }
 }
+
+/// Copy `k` of source `s`: `…/pg<id>.txt` becomes `…/pg<id + k·10⁸>.txt`, any other file
+/// `…/name.ext` becomes `…/name~c<k>.ext` (so an Observatory provenance file can vouch for it).
+fn copy_source(s: &str, k: usize) -> String {
+    let (dir, name) = s.rsplit_once('/').unwrap_or(("", s));
+    if let Some(id) = name.strip_prefix("pg").and_then(|n| n.strip_suffix(".txt")).and_then(|n| n.parse::<u64>().ok()) {
+        return format!("{dir}/pg{}.txt", id + k as u64 * 100_000_000);
+    }
+    match name.rsplit_once('.') {
+        Some((stem, ext)) => format!("{dir}/{stem}~c{k}.{ext}"),
+        None => format!("{dir}/{name}~c{k}"),
+    }
+}
+
+/// A large store for scale tests: `SAGE_SYNTH_SRC` (a `knowledge.bin`) plus `SAGE_SYNTH_COPIES`
+/// (default 7) copies of every source under a new source id ([`copy_source`]), each embedding
+/// perturbed (noise σ = 0.02 per dimension, cosine ≈ 0.93 to the original), saved to
+/// `SAGE_SYNTH_DST`.
+///
+/// ```text
+/// SAGE_SYNTH_SRC=…/knowledge.bin SAGE_SYNTH_DST=/tmp/big/knowledge.bin \
+///   cargo test --release --lib knowledge::perf::synthetic_scale_store -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore]
+fn synthetic_scale_store() {
+    let (Some(src), Some(dst)) = (std::env::var_os("SAGE_SYNTH_SRC"), std::env::var_os("SAGE_SYNTH_DST")) else {
+        eprintln!("set SAGE_SYNTH_SRC and SAGE_SYNTH_DST");
+        return;
+    };
+    let copies: usize = std::env::var("SAGE_SYNTH_COPIES").ok().and_then(|v| v.parse().ok()).unwrap_or(7);
+    let (mut store, t_open) = time("open", || KnowledgeStore::open(std::path::Path::new(&src)).unwrap());
+    let original = KnowledgeStore::open(std::path::Path::new(&src)).unwrap();
+    let dim = original.dim();
+    let mut rng = Rng(42);
+    let sources = original.sources();
+    for k in 1..=copies {
+        for s in &sources {
+            let rec = original.source(&s.source).unwrap();
+            let doc = Document {
+                source: copy_source(&s.source, k),
+                title: s.title.clone(),
+                format: s.format.clone(),
+                sections: Vec::new(),
+                content_hash: s.content_hash.clone(),
+            };
+            let mut chunks = Vec::with_capacity(rec.chunk_ids.len());
+            let mut embeddings = Vec::with_capacity(rec.chunk_ids.len());
+            for &id in &rec.chunk_ids {
+                let c = original.chunk(id).unwrap();
+                chunks.push(Chunk {
+                    heading_path: c.heading_path.clone(),
+                    text: c.text.clone(),
+                    embed_text: String::new(),
+                    ordinal: c.ordinal,
+                });
+                let e = original.embedding(id).unwrap();
+                // Roughly normal noise: the sum of four uniforms, scaled to σ = 0.02.
+                embeddings.push((0..dim).map(|d| e[d] + 0.02 * 3f32.sqrt() * ((0..4).map(|_| rng.unit()).sum::<f32>() - 2.0)).collect());
+            }
+            store.upsert_document_at(&doc, chunks, embeddings, s.learned_at).unwrap();
+        }
+        eprintln!("copy {k}: {} memories", store.len());
+    }
+    let (_, t_save) = time("save", || store.save(std::path::Path::new(&dst)).unwrap());
+    let (big, t_load) = time("load", || KnowledgeStore::open(std::path::Path::new(&dst)).unwrap());
+    let (lex, t_lex) = time("lexical index", || LexicalIndex::build(&big));
+    eprintln!(
+        "{} memories, {} sources: open source {t_open:?}, save {t_save:?}, load {t_load:?}, lexical index {t_lex:?} ({} terms)",
+        big.len(),
+        big.sources().len(),
+        lex.vocabulary_size()
+    );
+}

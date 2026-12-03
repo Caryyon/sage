@@ -10,10 +10,12 @@
 
 pub mod calibration;
 pub mod chunk;
+pub mod dense;
 pub mod lexical;
 pub mod migrate;
 pub mod retrieve;
 pub mod store;
+pub mod timing;
 pub mod types;
 mod vecmath;
 

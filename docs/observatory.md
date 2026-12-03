@@ -1165,3 +1165,39 @@ every 2 h leaves plenty of room). The slowest searches left are around the store
 book is stored (about 1 s, for a few seconds). The lower priority alone wasn't enough under a
 quota (see [background work](#background-work)).
 
+### Search at scale (2026-12-03)
+
+Every search used to rebuild the BM25 index from the whole store, so search time grew with the
+store: 0.5–0.7 s at 18k memories, 1.2 s at 66k, 6.5 s at 528k. Now (`src/knowledge/retrieve.rs`
+`SearchIndex`, `src/knowledge/dense.rs`):
+
+- The BM25 index and an int8 copy of the embeddings are built **once per store** (each is
+  O(store)), by `Sage::preload`: the Observatory builds them in the background on the fresh
+  store before swapping it in, so no search pays for them.
+- The dense top-k scans the int8 copy (a quarter of the f32 matrix's memory traffic; AVX2 when
+  the CPU has it) and bounds each row's error (`|q·x − q'·x'| ≤ ‖q − q'‖ + ‖q'‖·‖x − x'‖`); only
+  rows whose upper bound reaches the k-th best lower bound get their f32 cosine. The result is
+  the full f32 scan's: same rows, same scores bit for bit, same order.
+- The reranker still sees a fixed 10 passages; the cosine of the few fused candidates is
+  computed on demand instead of keeping a score per memory.
+
+Measured with the release build in Docker `--cpus 2`, a copy of the live store (66,008
+memories, 885 sources) and a synthetic one (528,064: seven copies of it with perturbed
+embeddings, `knowledge::perf::synthetic_scale_store`), the learner embedding a book meanwhile;
+30 questions, latency at the client. "Paced": one question a second; "back to back": the next
+question as soon as the last is answered (the learner's 2-passage step then always overlaps).
+
+| store | before (98760de) p50 / p95 | after, paced p50 / p95 | after, back to back p50 / p95 |
+|---|---|---|---|
+| 66k | 1.17 / 1.27 s | **0.33 / 0.44 s** | 0.39 / 0.46 s |
+| 528k | 6.5 / 8.0 s | **0.35 / 0.46 s** | 0.41 / 0.57 s |
+
+Per stage after, at 528k: query embedding 20 ms, dense top-k 32 ms (was a 0.8 GB f32 scan),
+BM25 1.6 ms, fusion 1 ms, rerank 330 ms (230 ms with the learner idle: under a 2-CPU quota the
+learner's in-flight step and the search share the quota), answer 0.5 ms, response 4 ms. The
+same top-5 passages, confidence and answer for all 30 questions before and after at 66k.
+At 528k: resident memory 6.0 GB (the learner's and the searches' copies of the store, the map,
+the models; the int8 copy adds 0.2 GB), store save 6–10 s, load 1.6–2.1 s, BM25 index 0.9 s
+(all on a 24-thread host), startup with the map placing 462k new memories 170 s on 2 CPUs.
+`SAGE_TIMING=1` logs every search's stages to stderr.
+
