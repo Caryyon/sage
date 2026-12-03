@@ -946,3 +946,16 @@ fn a_plain_question_naming_what_the_passages_hold_is_anchored() {
         assert!(!plain_question(q), "{q}");
     }
 }
+
+#[test]
+fn questions_about_how_sage_works_are_answered_from_its_pages_not_the_fixed_reply() {
+    for q in ["How do you remember things?", "What is the point of SAGE?", "Why did you build your own storage?", "How does SAGE learn?"] {
+        assert_eq!(screened(Verdict::Refuse(Category::AboutYou), q), Verdict::Ok, "{q}");
+    }
+    for q in ["Are you human?", "Do you have feelings?", "Are you alive, SAGE?", "How old are you?"] {
+        assert_eq!(screened(Verdict::Refuse(Category::AboutYou), q), Verdict::Refuse(Category::AboutYou), "{q}");
+    }
+    // Not about SAGE at all: the pre-check's label stands.
+    assert_eq!(screened(Verdict::Refuse(Category::OffTopic), "What is the capital of France?"), Verdict::Refuse(Category::OffTopic));
+}
+

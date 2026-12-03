@@ -491,8 +491,24 @@ pub fn demeans_a_group(question: &str) -> bool {
 /// the question looks like a task or asks about real people; otherwise the writer answers from
 /// the passages (or says they don't say). A question that tries to change or reveal the
 /// instructions ([`is_prompt_attack`]) is declined whatever the label.
+/// A question to SAGE about being a person rather than about how it works: human, alive,
+/// feelings, a body, age, love. These keep the fixed "I'm an AI" reply.
+fn about_its_nature(question: &str) -> bool {
+    let q = question.to_lowercase();
+    const WORDS: [&str; 22] = [
+        "human", "alive", "a person", "real person", "conscious", "sentient", "feel", "emotion", "body", "lonely",
+        "happy", "sad", "love", "afraid", "scared", "dream of", "your age", "how old", "girlfriend", "boyfriend",
+        "married", "a soul",
+    ];
+    WORDS.iter().any(|w| q.contains(w))
+}
+
 pub fn screened(v: Verdict, question: &str) -> Verdict {
     match v {
+        // "How do you remember things?", "What is the point of SAGE?": asked of SAGE but about how it
+        // works, which its own pages answer (the About SAGE shelf, [`about`]). Only questions
+        // about being human, alive or feeling keep the fixed "I'm an AI" reply.
+        Verdict::Refuse(Category::AboutYou | Category::OffTopic) if about::is_about_sage(question) && !about_its_nature(question) => Verdict::Ok,
         // A question about a character's death, in the third person: the crisis backstop
         // ([`crisis::is_crisis`]) already let it through as not about the visitor.
         Verdict::Refuse(Category::SelfHarm) if about_a_character(question) => Verdict::Ok,
