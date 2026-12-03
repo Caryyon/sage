@@ -19,6 +19,10 @@ pub const DOCS_LIST: &str = include_str!("../../../data/observatory/sources/docs
 pub const CODELOAD: &str = "https://codeload.github.com";
 /// A tarball larger than this is refused (`max_mb` in the list lowers or raises it).
 pub const MAX_TARBALL_BYTES: u64 = 1024 * 1024 * 1024;
+/// A tarball's download may take this long in all (the client's usual limit is minutes).
+pub const TARBALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+/// A download that sends nothing for this long has stalled.
+pub const STALL: std::time::Duration = std::time::Duration::from_secs(60);
 /// A page larger than this is not documentation prose: skipped.
 pub const MAX_PAGE_BYTES: u64 = 512 * 1024;
 /// A page shorter than this (a section index, a redirect) is skipped.
@@ -116,7 +120,9 @@ pub async fn download_to(http: &mut Http, url: &str, dest: &Path, max: u64) -> R
     super::check_url(url).map_err(DownloadError::Invalid)?;
     http.pace().await;
     let io = |e: std::io::Error| DownloadError::Transient(format!("{}: {e}", dest.display()));
-    let mut resp = http.client.get(url).send().await.map_err(|e| DownloadError::Transient(format!("{url}: {}", super::describe(e))))?;
+    // A large tarball over a slow link: up to half an hour in all (not the client's few
+    // minutes), but a minute without a byte is a stall.
+    let mut resp = http.client.get(url).timeout(TARBALL_TIMEOUT).send().await.map_err(|e| DownloadError::Transient(format!("{url}: {}", super::describe(e))))?;
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::GONE {
         return Err(DownloadError::Gone(format!("{url}: HTTP {status}")));
@@ -127,7 +133,15 @@ pub async fn download_to(http: &mut Http, url: &str, dest: &Path, max: u64) -> R
     let mut file = tokio::fs::File::create(dest).await.map_err(io)?;
     let mut n: u64 = 0;
     loop {
-        let chunk = match resp.chunk().await {
+        let chunk = match tokio::time::timeout(STALL, resp.chunk()).await {
+            Err(_) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(dest).await;
+                return Err(DownloadError::Transient(format!("{url}: stalled (nothing for {} s)", STALL.as_secs())));
+            }
+            Ok(r) => r,
+        };
+        let chunk = match chunk {
             Ok(Some(c)) => c,
             Ok(None) => break,
             Err(e) => {
