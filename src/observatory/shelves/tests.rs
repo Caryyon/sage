@@ -140,7 +140,7 @@ async fn an_encyclopedia_batch_skips_stubs_and_stops_at_a_failing_request() {
     assert_eq!(rec.sha256, crate::ingest::content_hash(&text));
     assert!(!String::from_utf8_lossy(&text).contains("citation"));
     assert!(prov.vouches_for(doc_path(dir.path(), &key).to_str().unwrap(), &rec.sha256));
-    assert_eq!(pending(Kind::Wikipedia, &st, &store.lock().unwrap(), 1)[0].title, t2);
+    assert_eq!(pending(Kind::Wikipedia, &st, &store.lock().unwrap(), &[], 1)[0].title, t2);
     // Backoff: doubling, capped; a good batch resets it.
     let iv = Duration::from_secs(120);
     let mut s = ShelfState::default();

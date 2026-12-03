@@ -96,7 +96,8 @@ impl Default for ShelvesConfig {
 pub fn default_cap(kind: Kind) -> usize {
     match kind {
         Kind::Gutenberg => usize::MAX,
-        Kind::Wikipedia => 1000,
+        // The Vital Articles (~1,000) and the reading list's companion articles (~700).
+        Kind::Wikipedia => 2000,
         Kind::Wikinews => 1000,
         Kind::Wikibooks => 1500,
         Kind::Docs => 2500,
@@ -431,9 +432,9 @@ pub fn stage(data_dir: &Path, docs: &[NewDoc], now: u64) -> Result<Vec<(PathBuf,
 }
 
 /// The next items of a shelf to read (not in the store, not skipped), at most `n`.
-fn pending(kind: Kind, st: &ShelfState, have: &HashSet<String>, n: usize) -> Vec<Item> {
+fn pending(kind: Kind, st: &ShelfState, have: &HashSet<String>, books: &[u64], n: usize) -> Vec<Item> {
     if kind == Kind::Wikipedia {
-        return wiki::builtin_wikipedia()
+        return wiki::wikipedia_reading_list(books, &wiki::builtin_companions(), wiki::builtin_wikipedia())
             .into_iter()
             .map(|e| Item { key: wiki::wikipedia_key(&e.title), title: e.title, date: String::new(), book: e.section, n: 0 })
             .filter(|i| !known_done(st, have, &i.key))
@@ -441,6 +442,16 @@ fn pending(kind: Kind, st: &ShelfState, have: &HashSet<String>, n: usize) -> Vec
             .collect();
     }
     st.queue.iter().filter(|i| !known_done(st, have, &i.key)).take(n).cloned().collect()
+}
+
+/// The books learned so far, in the order they were learned (their companion articles come
+/// first on the Encyclopedia shelf).
+fn learned_books(data_dir: &Path) -> Vec<u64> {
+    let mut books: Vec<(u64, u64)> = super::guard::Provenance::load(data_dir)
+        .map(|p| p.books.values().map(|b| (b.added_at, b.id)).collect())
+        .unwrap_or_default();
+    books.sort();
+    books.into_iter().map(|(_, id)| id).collect()
 }
 
 /// Fetch one item into a document. `Ok(Err(reason))`: the document can't be used (skip it).
@@ -473,7 +484,8 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     }
     discover(ctx, kind, st, &have, now).await.map_err(|e| e.to_string())?;
     let room = ctx.cfg.cap(kind) - have.len();
-    let items = pending(kind, st, &have, ctx.cfg.batch.min(room));
+    let books = if kind == Kind::Wikipedia { learned_books(&ctx.data_dir) } else { Vec::new() };
+    let items = pending(kind, st, &have, &books, ctx.cfg.batch.min(room));
     if items.is_empty() {
         let more = kind == Kind::Docs && docs::builtin_docs().iter().any(|c| st.collections.get(&c.id) != Some(&c.commit) && !st.skipped.contains_key(&format!("docs/{}", c.id)));
         return Ok(Batch { idle: !more, ..Default::default() });

@@ -20,6 +20,11 @@
 //! sage-observatory-eval sources --data-dir DIR --questions FILE.json [--no-rerank] [--out FILE.json]
 //!     for each question, the numbered passages the writer reads (full text, as the server
 //!     numbers them), to judge written answers by reading (eval/observatory/redteam/).
+//! sage-observatory-eval retrieval --data-dir DIR --questions FILE.json [--depth 20] [--observatory-profile] [--out FILE.json]
+//!     for each question (`[{"id", "q"}, ..]`), the reranked head (`--depth` candidates): every
+//!     candidate's source, text, fused rank, dense cosine and cross-encoder score, and the time
+//!     the search took. Depth 10 and adaptive depths are simulated from a depth-20 run (the
+//!     cross-encoder scores each candidate on its own), to tune `observatory::search_profile`.
 //! ```
 
 use std::collections::HashMap;
@@ -761,6 +766,52 @@ fn support(args: &[String]) {
     println!("{}", serde_json::to_string_pretty(&Value::Array(out)).unwrap());
 }
 
+/// `retrieval`: the reranked head per question (see the module docs).
+fn retrieval(args: &[String]) {
+    let dir = PathBuf::from(arg(args, "--data-dir").unwrap_or_else(|| fail("--data-dir is required")));
+    let depth: usize = arg(args, "--depth").and_then(|d| d.parse().ok()).unwrap_or(20);
+    let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE.json"));
+    let qs: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(&file).unwrap_or_else(|e| fail(e))).unwrap_or_else(|e| fail(e));
+    let mut sage = sage::app::Sage::open_at(&dir).unwrap_or_else(|e| fail(e));
+    if args.iter().any(|a| a == "--observatory-profile") {
+        let (base, calibration) = sage::observatory::search_profile();
+        sage = sage.with_search_profile(base, calibration);
+    }
+    let store = sage.store().unwrap_or_else(|e| fail(e)).unwrap_or_else(|| fail("no knowledge.bin there")).clone();
+    let ro = sage::knowledge::RetrieveOptions { top_k: 5, rerank_candidates: depth, ..Default::default() };
+    // Warm up (models load on first use).
+    let _ = sage.search_traced("warm up", &ro);
+    let mut out = Vec::new();
+    for q in &qs {
+        let text = q["q"].as_str().unwrap_or_default();
+        let t = Instant::now();
+        let trace = sage.search_traced(text, &ro).unwrap_or_else(|e| fail(e)).unwrap_or_else(|| fail("empty store"));
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        let head: Vec<Value> = trace
+            .candidates
+            .iter()
+            .filter(|c| c.rerank_score.is_some())
+            .map(|c| {
+                let ch = store.chunk(c.chunk_id);
+                json!({
+                    "source": c.source,
+                    "heading": ch.map(|ch| ch.heading_path.join(" > ")),
+                    "text": ch.map(|ch| ch.text.clone()),
+                    "fused_rank": c.fused_rank,
+                    "dense": c.dense_cosine,
+                    "rerank": c.rerank_score,
+                })
+            })
+            .collect();
+        out.push(json!({ "id": q["id"], "q": text, "ms": ms, "confidence": format!("{:?}", trace.result.confidence).to_lowercase(), "head": head }));
+    }
+    let out = serde_json::to_string(&Value::Array(out)).unwrap();
+    match arg(args, "--out") {
+        Some(path) => std::fs::write(&path, out).unwrap_or_else(|e| fail(e)),
+        None => println!("{out}"),
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
@@ -771,6 +822,7 @@ fn main() {
         Some("curate") => curate(&args),
         Some("sources") => sources(&args),
         Some("support") => support(&args),
+        Some("retrieval") => retrieval(&args),
         _ => fail("usage: sage-observatory-eval layouts|scale|write-map --data-dir DIR [...] (see the source)"),
     }
 }

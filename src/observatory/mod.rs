@@ -43,6 +43,24 @@ use std::time::Duration;
 pub use layout::{LayoutKind, MapLayout, PcaLayout, RefitPolicy};
 pub use som::SomLayout;
 
+#[cfg(test)]
+mod profile_tests {
+    use crate::knowledge::types::Confidence;
+
+    #[test]
+    fn the_observatory_profile_reranks_ten_and_uses_its_own_thresholds() {
+        let (ro, cal) = super::search_profile();
+        assert_eq!(ro.rerank_candidates, 10);
+        let t = cal.rerank_for("fastembed:jina-reranker-v1-turbo-en").unwrap();
+        let levels: Vec<Confidence> = [3.0, 2.0, 0.6, 0.2, -0.1].iter().map(|&x| t.level(x)).collect();
+        assert_eq!(levels, [Confidence::High, Confidence::Medium, Confidence::Medium, Confidence::Low, Confidence::None]);
+        // The core defaults are untouched.
+        let core = crate::knowledge::Calibration::default();
+        assert_eq!(core.rerank_for("fastembed:jina-reranker-v1-turbo-en").unwrap().low, -1.6);
+        assert_eq!(cal.dense, core.dense);
+    }
+}
+
 /// Everything `sage observe` was told.
 #[derive(Clone, Debug)]
 pub struct ObserveConfig {
@@ -80,6 +98,25 @@ pub struct ObserveConfig {
 
 /// Normalise `--base-path`: `""`/`"/"` → `""`; otherwise `/segment[/segment…]` without a
 /// trailing slash, made of URL-safe characters only.
+/// The Observatory's search: the core retrieval (the cross-encoder reorders the best 10 fused
+/// candidates) with its own confidence thresholds on the cross-encoder's logit, tuned on its
+/// store (eval/observatory/confidence/, docs/observatory.md "Confidence"): **high** from 2.5
+/// (p ≈ 0.92), **medium** from 0.5 (p ≈ 0.62), **low** from 0 (p = 0.5); below that the reply
+/// abstains. The core defaults (2 / 0 / −1.6) were fitted on a 20-book corpus; on the
+/// Observatory's far larger store, out-of-scope questions reach −0.2 and "high" from 2 was right
+/// 79% of the time.
+pub fn search_profile() -> (crate::knowledge::RetrieveOptions, crate::knowledge::Calibration) {
+    let mut calibration = crate::knowledge::Calibration::default();
+    calibration.rerank.insert(OBSERVATORY_RERANKER.to_string(), OBSERVATORY_RERANK);
+    (crate::knowledge::RetrieveOptions { rerank_candidates: 10, ..Default::default() }, calibration)
+}
+
+/// The cross-encoder the Observatory reranks with (the core default).
+const OBSERVATORY_RERANKER: &str = "fastembed:jina-reranker-v1-turbo-en";
+/// Confidence thresholds on its logit (see [`search_profile`]).
+pub const OBSERVATORY_RERANK: crate::knowledge::calibration::Thresholds =
+    crate::knowledge::calibration::Thresholds { high: 2.5, medium: 0.5, low: 0.0 };
+
 pub fn normalise_base_path(p: &str) -> Result<String, String> {
     let t = p.trim().trim_end_matches('/');
     if t.is_empty() {

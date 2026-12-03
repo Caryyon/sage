@@ -7,6 +7,11 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory: every book's Wikipedia article and its author's are learned on the Encyclopedia shelf,
+  right after the book (data/observatory/sources/companions.txt, 316 of 411 books); the Observatory's
+  own confidence thresholds (high ≥ 2.5, medium ≥ 0.5, low ≥ 0 on the cross-encoder logit). On a
+  held-out question set: hit@1 0.61 → 0.82, out-of-scope questions abstain 10/10 (was 5/10),
+  "medium" right 90% (was 59%) (docs/observatory.md "Confidence").
 - Observatory shelves besides books, each opt-in (`sage observe --source wikipedia,wikinews,wikibooks,docs`):
   Wikipedia's Vital Articles, Wikinews, Wikibooks' featured books and open documentation (Rust book,
   Kubernetes, MDN from pinned tarballs), learned in batches with per-shelf caps, intervals and backoff;

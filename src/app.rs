@@ -529,6 +529,9 @@ pub struct Sage {
     reranker: OnceLock<Option<Arc<dyn Reranker>>>,
     /// Rerank hybrid searches when the reranker is available (default true).
     rerank: bool,
+    /// Retrieval options and calibration for every search (see [`Sage::with_search_profile`]).
+    search_base: RetrieveOptions,
+    calibration: crate::knowledge::Calibration,
     notice: NoticeSink,
     /// The old-layout warning goes out once, on first use (after the notice sink is set).
     warned_layout: std::sync::atomic::AtomicBool,
@@ -564,6 +567,8 @@ impl Sage {
             embedder: Mutex::new(None),
             reranker: OnceLock::new(),
             rerank: true,
+            search_base: RetrieveOptions::default(),
+            calibration: crate::knowledge::Calibration::default(),
             notice: Arc::new(|m: &str| eprintln!("{m}")),
             warned_layout: std::sync::atomic::AtomicBool::new(false),
             lock_wait: std::time::Duration::ZERO,
@@ -1104,14 +1109,28 @@ impl Sage {
         let store = &loaded.store;
         let embedder = if opts.lexical_only || store.is_empty() { None } else { Some(self.embedder(store.embedder_id())?) };
         let reranker = if embedder.is_some() { self.reranker() } else { None };
+        let ro = RetrieveOptions { top_k: opts.limit, ..self.search_base.clone() };
+        self.retrieve_traced(loaded, embedder.as_deref(), reranker.as_deref(), query, &ro).map(|t| t.result)
+    }
+
+    /// Retrieval with explicit options and every fused candidate's features (evaluations).
+    /// The calibration is this instance's ([`Sage::with_search_profile`]).
+    pub fn search_traced(&self, query: &str, ro: &RetrieveOptions) -> Result<Option<crate::knowledge::RetrievalTrace>, AppError> {
+        let Some(loaded) = self.loaded()? else { return Ok(None) };
+        let embedder = if loaded.store.is_empty() { None } else { Some(self.embedder(loaded.store.embedder_id())?) };
+        let reranker = if embedder.is_some() { self.reranker() } else { None };
+        self.retrieve_traced(loaded, embedder.as_deref(), reranker.as_deref(), query, ro).map(Some)
+    }
+
+    fn retrieve_traced(&self, loaded: &Loaded, embedder: Option<&dyn Embedder>, reranker: Option<&dyn Reranker>, query: &str, ro: &RetrieveOptions) -> Result<crate::knowledge::RetrievalTrace, AppError> {
+        let store = &loaded.store;
         let t = std::time::Instant::now();
-        let mut retriever = Retriever::with_index(store, embedder.as_deref(), loaded.index())?;
+        let mut retriever = Retriever::with_index(store, embedder, loaded.index())?.with_calibration(self.calibration.clone());
         crate::knowledge::timing::mark("retriever_new", t);
-        if let Some(r) = reranker.as_deref() {
+        if let Some(r) = reranker {
             retriever = retriever.with_reranker(r);
         }
-        let ro = RetrieveOptions { top_k: opts.limit, ..RetrieveOptions::default() };
-        retriever.retrieve(query, &ro).map_err(|e| match e {
+        retriever.retrieve_with_features(query, ro).map_err(|e| match e {
             RetrieveError::Embed(error) => embedder_error(store.embedder_id(), error),
             other => AppError::Retrieve(other),
         })
@@ -1350,6 +1369,14 @@ impl Sage {
 
     /// Turn reranking of hybrid searches on (the default, when the reranker is available
     /// offline) or off.
+    /// Search with these retrieval options (`top_k` comes from each search) and this
+    /// calibration instead of the defaults (the Observatory's profile, evaluations).
+    pub fn with_search_profile(mut self, base: RetrieveOptions, calibration: crate::knowledge::Calibration) -> Self {
+        self.search_base = base;
+        self.calibration = calibration;
+        self
+    }
+
     pub fn with_reranking(mut self, on: bool) -> Self {
         self.rerank = on;
         self

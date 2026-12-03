@@ -20,6 +20,9 @@ use super::{markdown_doc, qs, slug, word_count, Http, NewDoc};
 use crate::observatory::feed::DownloadError;
 
 pub const WIKIPEDIA_LIST: &str = include_str!("../../../data/observatory/sources/wikipedia.txt");
+/// Companion articles of the reading list: `<gutenberg id> | <article or -> | <author article or ->`
+/// (made by `scripts/observatory-companions.py`).
+pub const COMPANIONS_LIST: &str = include_str!("../../../data/observatory/sources/companions.txt");
 pub const WIKIPEDIA_API: &str = "https://en.wikipedia.org/w/api.php";
 pub const WIKINEWS_API: &str = "https://en.wikinews.org/w/api.php";
 pub const WIKIBOOKS_API: &str = "https://en.wikibooks.org/w/api.php";
@@ -89,6 +92,55 @@ pub fn parse_wikipedia_list(text: &str) -> Result<Vec<WikiEntry>, String> {
 
 pub fn builtin_wikipedia() -> Vec<WikiEntry> {
     parse_wikipedia_list(WIKIPEDIA_LIST).expect("data/observatory/sources/wikipedia.txt parses")
+}
+
+/// A book's companion articles on the Encyclopedia shelf: the article about the work and the
+/// one about its author (`None`: no confident match).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Companion {
+    pub book: u64,
+    pub article: Option<String>,
+    pub author: Option<String>,
+}
+
+/// `companions.txt`: `<gutenberg id> | <article or -> | <author article or ->` per line, `#` comments.
+pub fn parse_companions(text: &str) -> Result<Vec<Companion>, String> {
+    let mut out = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let f: Vec<&str> = line.split('|').map(str::trim).collect();
+        let book = f[0].parse::<u64>().map_err(|_| format!("line {}: '{}' is not a Gutenberg id", n + 1, f[0]))?;
+        let title = |i: usize| f.get(i).filter(|t| !t.is_empty() && **t != "-").map(|t| t.to_string());
+        out.push(Companion { book, article: title(1), author: title(2) });
+    }
+    Ok(out)
+}
+
+pub fn builtin_companions() -> Vec<Companion> {
+    parse_companions(COMPANIONS_LIST).expect("data/observatory/sources/companions.txt parses")
+}
+
+/// The Encyclopedia shelf's reading order: the companions of `books` (learned books, in the
+/// order they were learned: each work's article, then its author's), then the Vital Articles.
+/// Each title once (a companion that is also a Vital Article keeps its first place).
+pub fn wikipedia_reading_list(books: &[u64], companions: &[Companion], vital: Vec<WikiEntry>) -> Vec<WikiEntry> {
+    let by_book: std::collections::HashMap<u64, &Companion> = companions.iter().map(|c| (c.book, c)).collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for c in books.iter().filter_map(|b| by_book.get(b)) {
+        for (title, section) in [(&c.article, "Books"), (&c.author, "Authors")] {
+            if let Some(t) = title {
+                if seen.insert(wikipedia_key(t)) {
+                    out.push(WikiEntry { title: t.clone(), section: section.to_string() });
+                }
+            }
+        }
+    }
+    out.extend(vital.into_iter().filter(|e| seen.insert(wikipedia_key(&e.title))));
+    out
 }
 
 /// The document key of a Wikipedia list title.
@@ -446,6 +498,18 @@ pub fn wikibooks_doc(book: &str, n: usize, chapter: &str, a: &Article, api: &str
 mod tests {
     use super::*;
 
+    #[test]
+    fn companions_come_first_in_learning_order_each_title_once() {
+        let comp = parse_companions("# c\n1 | Work A | Author X\n2 | - | Author X\n3 | Work C | -\nx | bad\n").unwrap_err();
+        assert!(comp.contains("line 5"), "{comp}");
+        let comp = parse_companions("# c\n1 | Work A | Author X\n2 | - | Author X\n3 | Work C | Earth\n").unwrap();
+        assert_eq!(comp[1], Companion { book: 2, article: None, author: Some("Author X".into()) });
+        let vital = vec![WikiEntry { title: "Earth".into(), section: "Science".into() }, WikiEntry { title: "Moon".into(), section: "Science".into() }];
+        let titles = |books: &[u64]| wikipedia_reading_list(books, &comp, vital.clone()).into_iter().map(|e| e.title).collect::<Vec<_>>();
+        assert_eq!(titles(&[]), ["Earth", "Moon"]);
+        assert_eq!(titles(&[3, 2, 1, 9]), ["Work C", "Earth", "Author X", "Work A", "Moon"]);
+    }
+
     const EXTRACT: &str = "Photosynthesis is a system of biological processes.\nIt makes oxygen.\n\n\n== Overview ==\nMost plants do it.\n# not a heading\n\n=== Z scheme ===\nElectrons move.\n\n== Empty ==\n\n\n== See also ==\n\n\n=== Books ===\nA book.\n\n== References ==\nRef 1\n\n== External links ==\nA link\n";
 
     #[test]
@@ -492,6 +556,9 @@ mod tests {
         assert!(list.len() >= 950, "{}", list.len());
         assert!(list.iter().any(|e| e.title == "Photosynthesis"));
         assert!(list.iter().all(|e| !e.section.is_empty()));
+        let comp = builtin_companions();
+        assert!(comp.len() >= 400 && comp.iter().filter(|c| c.article.is_some()).count() >= 300, "{}", comp.len());
+        assert!(comp.iter().any(|c| c.book == 1342 && c.article.as_deref() == Some("Pride and Prejudice") && c.author.as_deref() == Some("Jane Austen")));
         // Interleaved: the first dozen come from several sections.
         let first: std::collections::HashSet<&str> = list.iter().take(12).map(|e| e.section.as_str()).collect();
         assert!(first.len() >= 8, "{first:?}");

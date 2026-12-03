@@ -458,6 +458,7 @@ pub fn open_reader(data_dir: &std::path::Path, rerank: bool) -> Sage {
         .expect("opening a Sage never fails")
         .with_config(public_config())
         .with_reranking(rerank)
+        .with_search_profile(super::search_profile().0, super::search_profile().1)
         .with_notice_sink(log)
 }
 

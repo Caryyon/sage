@@ -168,14 +168,14 @@ opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
 
 | `--source` | shelf | what | licence (recorded per document) |
 |---|---|---|---|
-| `wikipedia` | Encyclopedia | Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles): plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
+| `wikipedia` | Encyclopedia | Companion articles first: for each book learned (in learning order, so a new book's soon after it), its own article and its author's (`data/observatory/sources/companions.txt`, dated; Gutenberg id → article via Wikidata, else an unambiguous Wikipedia search, each checked to name the author; 316 of 411 books matched, the rest listed). Then Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles); each title once: plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
 | `wikinews` | News | Wikinews' published articles: the newest 200, then new ones every `--news-check`; the publication date is in the title | by date, as Wikinews states it: CC BY 4.0 from 16 December 2024, CC BY 2.5 from 25 September 2005, public domain before |
 | `wikibooks` | Courses | Wikibooks' featured books, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
 | `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), each from a pinned commit's tarball | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5 |
 
 ```
 sage observe … --source wikipedia,wikinews,wikibooks,docs   # or --source all
-  --source-cap wikipedia=1000          # documents per shelf (defaults: 1000, 1000, 1500, 2500)
+  --source-cap wikipedia=2000          # documents per shelf (defaults: 2000, 1000, 1500, 2500)
   --source-cap docs/mdn=300            # pages of one docs collection
   --source-interval 2m                 # a shelf's batches at least this far apart (or kind=DURATION)
   --source-batch 10                    # documents per batch, learned together and saved once
@@ -1164,6 +1164,35 @@ one of the pod's two CPUs instead of both, so a book can take up to twice as lon
 every 2 h leaves plenty of room). The slowest searches left are around the store reload when a
 book is stored (about 1 s, for a few seconds). The lower priority alone wasn't enough under a
 quota (see [background work](#background-work)).
+
+### Confidence (2026-12-03)
+
+A reply's confidence is its best passage's cross-encoder logit (jina-reranker-v1-turbo-en, the
+best 10 fused candidates reranked) through the Observatory's own thresholds
+(`observatory::search_profile`): **high** ≥ 2.5, **medium** ≥ 0.5, **low** ≥ 0, else abstain
+(the core product keeps 2 / 0 / −1.6, fitted on its 20-book corpus). Measured on a copy of the
+live store (66k memories, 50 books) with `eval/observatory/confidence/`: 102 answerable
+questions (books 42: overview, character, fact; encyclopedia 20; courses 15; docs 20; news 5)
+asked the way visitors ask, and 20 the store can't answer, split 50/50 before any run; a hit is
+right when it comes from the gold source and states the answer (regex; 6 regexes widened after
+reading, noted in the file). Tuned on TUNE; TEST, once (before = the live settings without
+companions, after = with the books' companion articles and these thresholds):
+
+| TEST (49 + 10 out of scope) | hit@1 | hit@5 | high: share, right | medium | low | out of scope |
+|---|---|---|---|---|---|---|
+| before | 0.61 | 0.76 | 15%, 89% | 58%, 59% | 19%, 18% | 5 low, 5 abstain |
+| after | 0.82 | 0.90 | 15%, 78% | 51%, 90% | 10%, 67% | 10 abstain |
+
+(Strict gold, before the 4 test adjudications: hit@1 0.55 → 0.76.) Companions alone raise hit@1
+0.61 → 0.82 (book overviews and characters now have an answer); the thresholds alone make every
+out-of-scope question abstain (they scored up to −0.2: the large store always has something
+loosely related) and "medium" right 69% instead of 59%. "High" missed 90% on TEST (7 of 9; 6 of
+6 on TUNE): its errors are passages that repeat the question's words without answering it (“It
+was really the Count of Monte Cristo who…”). 2 of 49 answerable questions with a right passage
+abstain (logit just below 0). Reranking 20 candidates instead of 10 added one question in 53 on
+TUNE (12 did as well), and "20 only when the first 10 look weak" none; at 32 ms per candidate on
+2 cores of this host (×3.5 on the live X5675) a live search would go from ~1.2 s to ~1.5 s (12)
+or ~2.4 s (20), so it stays at 10.
 
 ### Search at scale (2026-12-03)
 
