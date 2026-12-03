@@ -39,7 +39,7 @@
 
     <h2 id="method">How we test</h2>
     <ul>
-      <li><strong>Two splits.</strong> Mechanisms are developed and tuned on a <em>development</em> split that anyone can read. A <em>sealed</em> test split lives outside the repository, readable only by its author or an auditor.</li>
+      <li><strong>Two splits.</strong> Mechanisms are developed and tuned on a <em>development</em> split that anyone can read. A <em>sealed</em> test split lives outside the repository, and its documents and questions are not opened while a mechanism is being built.</li>
       <li><strong>Run once.</strong> A mechanism meets the sealed split once, at its final stage, with nothing changed between runs. Results are reported as aggregates only; no question, passage or answer text from it enters the repository.</li>
       <li><strong>Written down first.</strong> The bar to pass, the kill rules and our own predictions are registered before any code, and the parameters frozen before the test.</li>
       <li><strong>Fictional documents</strong> in the research evaluations, so a language model can't answer from what it already knows.</li>

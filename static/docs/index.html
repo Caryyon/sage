@@ -159,7 +159,7 @@ sage specialist ask accounting "What is a trial balance?"</code></pre>
     <h2 id="data">Your data</h2>
     <p>Everything is in one directory: <code>$SAGE_HOME</code> if set, else <code>~/.sage</code>. The memory itself is one file, <code>knowledge.bin</code>; <a href="/memory/">How SAGE remembers</a> explains what's in it and how it's saved.</p>
     <ul>
-      <li><strong>Local by default.</strong> Reading, embedding, search and extractive answers run on your machine. No telemetry. Network requests happen only for the one-time model download in plain source builds, the language model you configure, and <code>sage update</code>.</li>
+      <li><strong>Local by default.</strong> Reading, embedding, search and extractive answers run on your machine. No telemetry. Network requests happen only for the one-time model download in plain source builds, the language model you configure (or a check for an Ollama on this machine), an Ollama embedder if a store uses one, <code>sage update</code>, and the experimental v0.6 <code>sage node</code>.</li>
       <li><strong>Crash-safe.</strong> Writes are atomic and locked, so a crash or a second <code>sage</code> can't leave a half-written store. A store SAGE can't read is reported, never replaced.</li>
       <li><strong>Back up</strong> by copying the directory. <strong>Start over</strong> by deleting <code>knowledge.bin</code>. <strong>Try SAGE without touching your data:</strong> <code>SAGE_HOME=/tmp/sage-try sage …</code>.</li>
     </ul>

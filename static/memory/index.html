@@ -326,13 +326,13 @@
   <div class="wrap">
     <span class="chap">CHAPTER 5</span>
     <h2 id="recall">Finding a memory</h2>
-    <p class="intro">A question goes through six stages. Two searches run side by side, one by meaning and one by exact words; their results are blended; a second model rereads the best ten; and the confidence of the best hit decides whether SAGE answers at all. Times are medians per stage at 528,064 memories, on two CPUs, with the learner busy reading a book at the same time.</p>
+    <p class="intro">A question goes through six stages. Two searches run side by side, one by meaning and one by exact words; their results are blended; a second model rereads the best ten; and the confidence of the best hit decides whether SAGE answers at all. Times are per stage, measured at 528,064 memories on two CPUs, with the learner busy reading a book at the same time.</p>
     <ol class="pipe">
       <li><span class="ms">20 <small>ms</small></span><h3>Embed the question</h3><p>The same model turns the question into 384 numbers.</p></li>
       <li><div class="twin"><div><span class="ms">32 <small>ms</small></span><h3>Exact scan</h3><p>Every memory's meaning compared, via the int8 copy.</p></div><div><span class="ms">1.6 <small>ms</small></span><h3>Word search</h3><p>BM25 over text, titles, headings.</p></div></div></li>
       <li><span class="ms">1 <small>ms</small></span><h3>Blend</h3><p>Both scores, normalised, 70% meaning and 30% words. Near-duplicates dropped.</p></li>
       <li><span class="ms">330 <small>ms</small></span><h3>Rerank the best 10</h3><p>A cross-encoder reads question and passage together and reorders them.</p></li>
-      <li><span class="ms">&lt; 1 <small>ms</small></span><h3>Calibrated confidence</h3><p>The best hit's relevance becomes a level.</p><div class="conf"><span class="c-high">high</span><span class="c-med">medium</span><span class="c-low">low</span><span class="c-none">none</span></div></li>
+      <li><span class="ms">–</span><h3>Calibrated confidence</h3><p>The best hit's relevance becomes a level.</p><div class="conf"><span class="c-high">high</span><span class="c-med">medium</span><span class="c-low">low</span><span class="c-none">none</span></div></li>
       <li><span class="ms">0.5 <small>ms</small></span><h3>Answer or abstain</h3><p>Quote the passage with its citation, or say <q>I haven't learned anything about that yet.</q></p></li>
     </ol>
 
@@ -359,7 +359,7 @@
         <div class="hrow" title="after: median 0.33 s, p95 0.44 s"><span>after</span><div class="htrack"><span class="hbar after w-5"></span><span class="hval">0.33 s</span></div></div>
       </div>
       <div class="hgroup">
-        <h4>528,064 memories (synthetic, eight times larger)</h4>
+        <h4>528,064 memories (synthetic, eight times the size)</h4>
         <div class="hrow" title="before: median 6.5 s, p95 8.0 s"><span>before</span><div class="htrack"><span class="hbar before w-100"></span><span class="hval">6.5 s</span></div></div>
         <div class="hrow" title="after: median 0.35 s, p95 0.46 s"><span>after</span><div class="htrack"><span class="hbar after w-54"></span><span class="hval">0.35 s</span></div></div>
       </div>
