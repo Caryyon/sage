@@ -1033,6 +1033,11 @@ pub fn claim_for(sentence: &str, titles: &[&str]) -> String {
 /// passages and may write two to four sentences, and a sentence may join what several of its
 /// cited passages say ([`judge`]).
 pub fn is_overview(question: &str) -> bool {
+    // A question about how SAGE works is answered like an overview: from several of its own
+    // pages, a sentence supported by the union of the passages it cites.
+    if super::about::is_about_sage(question) {
+        return true;
+    }
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
