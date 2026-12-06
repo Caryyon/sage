@@ -588,7 +588,7 @@ fn write_training_state(
         "param_count": param_count,
         "elapsed_secs": elapsed_secs,
         "grid_frames": grid_frames,
-        "updated_at": chrono::Utc::now().to_rfc3339(),
+        "updated_at": jiff::Timestamp::now().to_string(),
     });
 
     if let Ok(json) = serde_json::to_string_pretty(&state) {

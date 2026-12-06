@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased] (0.8.1)
+
+Hardening toward 1.0: the legacy v0.6 peer-to-peer network is gone, and `cargo deny` is clean.
+
+### Removed
+
+- **The v0.6 peer-to-peer network** (libp2p gossip, mDNS/Kademlia discovery, node identities,
+  invites, the stats beacon). It shared only the v0.6 NCA grid, never the knowledge store, and
+  was experimental. Removed with it:
+  - the commands `sage node` (`start`, `stop`, `status`, `health`, `invite`, `join`, `logs`,
+    `stats`), `sage api`, and the flags `sage export --share` and `sage import --merge` (grid
+    diffs for the network). They now exit with code 2 and a one-line note pointing here;
+    `sage export` and `sage import` without those flags are unchanged;
+  - the binaries `sage-node`, `sage-bootstrap`, `sage-api`, `sage_chat`,
+    `sage-network-server` and the research binary `sage-testnet`;
+  - `src/network`, the HDC sync batches (`HdcStore::create_sync_batch*`, `merge_sync_batch`,
+    `latest_timestamp`) and template signing (`BrainTemplateBundle::sign`,
+    `verify_signature`), which only the network used;
+  - the `[network]` and `[node]` sections of `config.toml` (old files that still have them
+    load as before: the sections are ignored), `Dockerfile.bootstrap`, `k8s/bootstrap.yaml`,
+    the Node.js stats API (`server/`), `scripts/bootstrap-hub.sh`, the `fuzz_gossip` target,
+    the network tests and example, and the network docs (`docs/DISTRIBUTED.md`,
+    `docs/api/rest.md`, `docs/architecture/mesh-network.md`, tutorial 2).
+- Unused dependencies: `libp2p`, `ed25519-dalek`, `tokio-stream`, `axum-extra`, `dotenvy`
+  (the lockfile drops from 751 to about 580 packages).
+
+### Changed
+
+- `reqwest` 0.11 → 0.12, which drops `h2` 0.3 and its advisory (unbounded empty DATA frames).
+- `chrono` (unmaintained, RUSTSEC-2026-0543) is replaced by `jiff`; dates are formatted as
+  before (local time zone from the system).
+- `candle` 0.8 → 0.11 (`embedded-llm` / `research` builds only): drops `zip` 1.1.4 and its
+  extraction advisories.
+- `bitstream-io` 4.10 (via `image`'s AVIF support) no longer depends on the yanked `core2`.
+- Removing libp2p also removes `hickory-proto`/`hickory-resolver` 0.25 and
+  `curve25519-dalek` 4.1.3 with their advisories; their ignores in `deny.toml` and
+  `.cargo/audit.toml` are gone. The one remaining ignore is bincode 1.x (unmaintained).
+
 ## [0.8.0] - 2026-12-06
 
 The first release since 0.6.3. It contains the learning memory developed as 0.7 (never released

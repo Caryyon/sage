@@ -154,4 +154,4 @@ The v0.6 chat ran an NCA "brain" grid: it encoded every message into `brain.bin`
 spontaneous activation in the background, and drew the grid. That is research code
 (`--features research`, see docs/v0.7-learning-design.md, "Quarantine") and is no longer
 part of chat. Chat also no longer checks GitHub for updates or offers to start a network
-node on exit (`sage update` and `sage node start` do those).
+node on exit (`sage update` does the first; the network node was removed in 0.8.1).

@@ -13,7 +13,6 @@ COPY --from=builder /app/data/training/qa-corpus.txt /app/data/training/qa-corpu
 
 RUN mkdir -p /root/.sage
 
-EXPOSE 4001 19175
 
 ENTRYPOINT ["sage"]
 CMD ["chat"]

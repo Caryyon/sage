@@ -161,7 +161,7 @@ pub(crate) fn now_secs() -> u64 {
 }
 
 pub(crate) fn log(msg: &str) {
-    eprintln!("[observe {}] {msg}", chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ"));
+    eprintln!("[observe {}] {msg}", jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ"));
 }
 
 #[cfg(test)]

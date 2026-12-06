@@ -224,36 +224,26 @@ fn sage_model_says_how_to_get_it_in_a_default_build() {
     assert!(!help.lines().any(|l| l.trim_start().starts_with("model ")), "hidden from help:\n{help}");
 }
 
+/// `sage node`, `sage api`, `sage export --share` and `sage import --merge` (the v0.6
+/// peer-to-peer network) were removed in 0.8.1: each says so and points to the CHANGELOG,
+/// with exit code 2 and no panic, whatever arguments follow.
 #[test]
-fn the_node_stats_beacon_is_opt_in() {
+fn the_removed_network_commands_say_where_they_went() {
     let sb = Sandbox::new();
-    let help = sb.ok(&["node", "start", "--help"]);
-    assert!(help.contains("--beacon") && help.contains("off unless given"), "{help}");
-    assert!(!help.contains("--no-beacon"), "the old opt-out flag is hidden: {help}");
-    let out = sb.run(&["node", "start", "--beacon", "--no-beacon"]);
-    assert_eq!(out.status.code(), Some(2), "conflicting flags: {}", stderr(&out));
-}
-
-/// A default `sage-node` has no HDC sync: `--help` says so and why, and the binary holds the
-/// path that ignores peers' HDC messages but none of the code that sends HDC entries or
-/// writes `hdc_store.bin` (identified by the log lines only those paths print).
-///
-/// (A run-time check isn't possible yet: `sage-node` exits at start-up with "Failed to
-/// start networking: transport not started", a separate, older bug.)
-#[test]
-#[cfg(not(feature = "research"))]
-fn the_default_node_has_no_hdc_sync() {
-    let sb = Sandbox::new();
-    let node = env!("CARGO_BIN_EXE_sage-node");
-    let help = stdout(&sb.cmd(node, &["--help"]).output().unwrap());
-    assert!(help.contains("HDC knowledge sync is off in this build"), "{help}");
-    assert!(help.contains("raw text") && help.contains("privacy redesign"), "{help}");
-
-    let bin = std::fs::read(node).unwrap();
-    let bin = String::from_utf8_lossy(&bin);
-    assert!(bin.contains("HDC sync is off in this build"), "the ignore path is compiled in");
-    for research_only in [" entries merged (dim=", "HDC store saved (", " HDC entries to ", "HDC store: not found"] {
-        assert!(!bin.contains(research_only), "{research_only:?} is in the default sage-node");
+    for args in [
+        &["node", "start", "--beacon"][..],
+        &["node", "--help"],
+        &["api", "--port", "1"],
+        &["export", "x.sage", "--share"],
+        &["import", "x.sage", "--merge"],
+    ] {
+        let out = sb.run(args);
+        let err = stderr(&out);
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {err}");
+        assert!(err.contains("removed") && err.contains("CHANGELOG"), "{args:?}: {err}");
+        assert!(!err.contains("panicked"), "{args:?}: {err}");
     }
+    let help = sb.ok(&["--help"]);
+    assert!(!help.contains("node") && !help.contains(" api "), "removed commands are hidden: {help}");
 }
 

@@ -303,7 +303,7 @@ fn print_table(results: &[MethodResult]) {
 }
 
 fn save_results(results: &[MethodResult], store_stats: &str, embed_method: &str) {
-    let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let date = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
     // Report destination is the user's clawd workspace (~/clawd/...), not SAGE data,
     // so it is resolved from the OS home dir, not the SAGE data dir.
     let dir = std::path::PathBuf::from(format!(

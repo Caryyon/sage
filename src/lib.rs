@@ -26,7 +26,6 @@ pub mod brain_templates;
 pub mod curriculum;
 pub mod knowledge_loop_integration_tests;
 pub mod mcp;
-pub mod network;
 /// The SAGE Observatory: a public, live 3D view of a public demo brain (`sage observe`).
 #[cfg(feature = "observatory")]
 pub mod observatory;

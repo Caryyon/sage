@@ -19,5 +19,4 @@ sage chat
 Type `exit` or press Ctrl+C.
 
 ## Next Steps
-- [Tutorial 2: Running a Node](02-running-node.md)
 - [Tutorial 3: Offline Mode](03-offline-mode.md)
