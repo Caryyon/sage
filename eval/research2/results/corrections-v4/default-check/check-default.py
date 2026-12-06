@@ -3,7 +3,7 @@
 default (no config) equals CORR8's lists, on the three dev splits."""
 import os, sys
 sys.dont_write_bytecode = True
-WT = "/home/cwolff/Code/sage-r4-wt/corrections-v3"
+WT = "<repo>"
 sys.path.insert(0, os.path.join(WT, "eval/research2")); sys.path.insert(0, os.path.join(WT, "eval/research")); sys.path.insert(0, os.path.join(WT, "eval"))
 import corrections_v4_dev as c
 N = "/tmp/sage-r5c-eval/res-default/"

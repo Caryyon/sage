@@ -21,7 +21,7 @@ import unicodedata
 from collections import Counter, OrderedDict
 
 sys.dont_write_bytecode = True
-WT = "/home/cwolff/Code/sage-r4-wt/v08"
+WT = "<repo>"
 V = "/tmp/sage-r5i-v/res/"
 F = WT + "/eval/research2/results/corrections-v4/"
 M = WT + "/eval/research2/results/corrections-v4-combined/"

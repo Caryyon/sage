@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.8.0] - 2026-12-05
+## [0.8.0] - 2026-12-06
 
 The first release since 0.6.3. It contains the learning memory developed as 0.7 (never released
 on its own), corrections (developed as 0.8.0-dev) and the SAGE Observatory. The sections below

@@ -5,6 +5,6 @@ edition = "2021"
 publish = false
 
 [dependencies]
-sage = { path = "/home/cwolff/Code/sage-r4-wt/v08", features = ["bundled-models"] }
+sage = { path = "<repo>", features = ["bundled-models"] }
 
 [workspace]

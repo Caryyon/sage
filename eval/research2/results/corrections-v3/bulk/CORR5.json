@@ -1,7 +1,7 @@
 {
  "name": "CORR5",
  "bin": "/tmp/sage-r4c-eval/bin/sage-cli",
- "config": "/home/cwolff/Code/sage-r4-wt/corrections-v3/eval/research/corrections-on.toml",
+ "config": "<repo>/eval/research/corrections-on.toml",
  "config_toml": "# The product's corrections (the frozen CORR5) on a v0.8 binary, where they are experimental and\n# off by default: the \"on\" arm of the frozen-behaviour check. See eval/research/README.md.\n[memory]\ncorrections = true\n",
  "sandbox": "/tmp/sage-r4c-bulk-CORR5-30bu4skk",
  "started": "2026-12-01T09:51:15-0600",

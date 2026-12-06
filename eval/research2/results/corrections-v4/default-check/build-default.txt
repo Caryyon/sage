@@ -1,4 +1,4 @@
-   Compiling sage v0.8.0-dev (/home/cwolff/Code/sage-r4-wt/corrections-v3)
+   Compiling sage v0.8.0-dev (<repo>)
 warning: unnecessary parentheses around assigned value
    --> src/distributed_knowledge/encoder.rs:772:14
     |

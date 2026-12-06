@@ -4,7 +4,7 @@
 # sandbox (full JSON, store hashes before/after, dream --list).
 set -uo pipefail
 V=/tmp/sage-r5i-v; S=$V/scripts; BIN=$V/bin/sage-cli; RES=$V/res; LOG=$V/logs
-WT=/home/cwolff/Code/sage-r4-wt/v08
+WT=<repo>
 OFF=$WT/eval/research/corrections-off.toml
 cd "$WT"
 run() {  # name harness tz args...

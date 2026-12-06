@@ -1,7 +1,7 @@
 {
  "name": "A0",
  "bin": "/tmp/sage-r4c-eval/bin/sage-cli",
- "config": "/home/cwolff/Code/sage-r4-wt/corrections-v3/eval/research/corrections-off.toml",
+ "config": "<repo>/eval/research/corrections-off.toml",
  "config_toml": "# v0.7's plain path (A0) on a v0.8 binary, pinned: corrections are off by default since v0.8\n# made them experimental and opt-in, and research arms (A0, and every --cube arm, whose plain\n# learn would otherwise also maintain the product's cube.index.bin) keep this file so they don't\n# depend on the default. See eval/research/README.md.\n[memory]\ncorrections = false\n",
  "sandbox": "/tmp/sage-r4c-bulk-A0-z06ieoyi",
  "started": "2026-12-01T09:43:05-0600",

@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 
-WT = "/home/cwolff/Code/sage-r4-wt/corrections-v3"
+WT = "<repo>"
 sys.path.insert(0, os.path.join(WT, "eval"))
 from run_eval import sandbox_env, parse_json_output  # noqa: E402
 

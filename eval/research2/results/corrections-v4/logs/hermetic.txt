@@ -1,6 +1,6 @@
  11:56:17 up 7 days, 21:11,  3 users,  load average: 17.47, 31.28, 19.43
 ==> building tests (network allowed)
-   Compiling sage v0.8.0-dev (/home/cwolff/Code/sage-r4-wt/corrections-v3)
+   Compiling sage v0.8.0-dev (<repo>)
 warning: unnecessary parentheses around assigned value
    --> src/distributed_knowledge/encoder.rs:772:14
     |

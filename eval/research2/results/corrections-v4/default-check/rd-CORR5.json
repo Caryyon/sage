@@ -1,7 +1,7 @@
 {
  "meta": {
   "split": "dev",
-  "split_dir": "/home/cwolff/Code/sage-r4-wt/corrections-v3/eval/research/dev",
+  "split_dir": "<repo>/eval/research/dev",
   "sage_bin": "/tmp/sage-r5c-eval/bin/sage-cli-default",
   "sage_version": "sage 0.8.0-dev",
   "ks": [

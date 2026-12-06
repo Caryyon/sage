@@ -3,7 +3,7 @@
 lost questions), correction win@5."""
 import json, os, sys
 sys.dont_write_bytecode = True
-WT = "/home/cwolff/Code/sage-r4-wt/v08"
+WT = "<repo>"
 for p in ("eval/research2", "eval/research", "eval"):
     sys.path.insert(0, os.path.join(WT, p))
 import cube_a3

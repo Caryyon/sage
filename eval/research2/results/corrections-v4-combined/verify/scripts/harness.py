@@ -3,7 +3,7 @@ with sandboxes /tmp/sage-r5i-v-rd-* and /tmp/sage-r5i-v-v7-* (only the hard-code
 usage: python3 harness.py {v07|research} <harness args...>"""
 import importlib.util, os, sys, tempfile
 sys.dont_write_bytecode = True
-EVAL = "/home/cwolff/Code/sage-r4-wt/v08/eval"
+EVAL = "<repo>/eval"
 kind = sys.argv[1]
 if kind == "research":
     path, name, prefix = f"{EVAL}/research/run_research_eval.py", "run_research_eval", "sage-r5i-v-rd-"

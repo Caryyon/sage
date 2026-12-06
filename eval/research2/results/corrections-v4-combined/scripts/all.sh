@@ -4,7 +4,7 @@
 # corrections-on.toml (detector v2); CORR8-v4cfg = corrections-v4.toml (must equal the default).
 set -uo pipefail
 S=/tmp/sage-r5i-eval/scripts
-cd /home/cwolff/Code/sage-r4-wt/v08
+cd <repo>
 OFF=eval/research/corrections-off.toml; ON=eval/research/corrections-on.toml; V4=eval/research2/corrections-v4.toml
 R=/tmp/sage-r5i-eval/res/dev2-A0-r1.json
 r() { echo "$(date -Iseconds) start $1"; "$S/run.sh" "$@"; echo "$(date -Iseconds) end $1 rc=$?"; }

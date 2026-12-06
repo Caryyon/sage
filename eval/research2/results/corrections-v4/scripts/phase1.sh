@@ -3,7 +3,7 @@
 # (local date 2026-11-30), one at a time.
 set -uo pipefail
 S=/tmp/sage-r5c-eval/scripts
-cd /home/cwolff/Code/sage-r4-wt/corrections-v3
+cd <repo>
 pick_tz() {
   if [[ "$(TZ='XXX+20' date +%F)" == 2026-11-30 ]]; then echo 'XXX+20'; else echo 'XXX+24'; fi
 }

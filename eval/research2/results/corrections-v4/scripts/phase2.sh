@@ -2,7 +2,7 @@
 # A8 dev runs, part 2: DEV2 with the real date (2026-12-01 local), in §22.5's order, one at a time.
 set -uo pipefail
 S=/tmp/sage-r5c-eval/scripts
-cd /home/cwolff/Code/sage-r4-wt/corrections-v3
+cd <repo>
 unset TZ
 if [[ "$(date +%F)" != 2026-12-01 ]]; then echo "local date is not 2026-12-01: stop"; exit 3; fi
 R=/tmp/sage-r5c-eval/res/dev2-A0-r1.json

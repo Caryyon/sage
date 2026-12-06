@@ -442,7 +442,7 @@ changed after this point.
   date of one day):
 
 ```sh
-cd /home/cwolff/Code/sage-r4-wt/corrections-v3
+cd <repo>
 S=~/sage-eval-sealed/research2-test; O=$S/results/a8-r5c; BIN=/tmp/sage-r5c-eval/bin/sage-cli
 python3 eval/research2/run_eval2.py --split-dir $S --sage-bin $BIN --no-model-cache --sandbox-prefix sage-r5c-sealed- \
     --config eval/research/corrections-off.toml --out $O/A0.json

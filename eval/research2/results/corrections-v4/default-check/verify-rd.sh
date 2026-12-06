@@ -3,7 +3,7 @@
 # remember` ("No such local time"), so the notes were missing. 'XXX+23' gives the local date
 # 2026-11-30 until 17:00 CST and chrono accepts it.
 set -uo pipefail
-cd /home/cwolff/Code/sage-r4-wt/corrections-v3
+cd <repo>
 BIN=/tmp/sage-r5c-eval/bin/sage-cli-default
 RES=/tmp/sage-r5c-eval/res-default
 L=/tmp/sage-r5c-eval/logs/verify-default.txt

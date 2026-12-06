@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A8 dev, part 3: bulk learning in §22.5's order (v0.7, CORR8, CORR8, v0.7), one at a time.
 set -uo pipefail
-cd /home/cwolff/Code/sage-r4-wt/corrections-v3
+cd <repo>
 S=/tmp/sage-r5c-eval/scripts
 B=/tmp/sage-r5c-eval/bulk
 V07=/tmp/sage-r4c-eval/bin/sage-cli-v07

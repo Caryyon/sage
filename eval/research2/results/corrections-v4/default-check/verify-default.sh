@@ -2,7 +2,7 @@
 # §22.7 rule 5: after corrections go on by default, the frozen check on the dev splits must still
 # reproduce A0 and CORR5; the default (no config) must give CORR8's lists.
 set -uo pipefail
-cd /home/cwolff/Code/sage-r4-wt/corrections-v3
+cd <repo>
 BIN=/tmp/sage-r5c-eval/bin/sage-cli-default
 RES=/tmp/sage-r5c-eval/res-default; mkdir -p $RES
 L=/tmp/sage-r5c-eval/logs/verify-default.txt

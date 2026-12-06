@@ -3,7 +3,7 @@
 set -uo pipefail
 name="$1"; shift
 h="$1"; shift
-WT=/home/cwolff/Code/sage-r4-wt/corrections-v3
+WT=<repo>
 # A8 (design §22.5): results and logs under /tmp/sage-r5c-eval
 BIN=/tmp/sage-r5c-eval/bin/sage-cli
 RES=/tmp/sage-r5c-eval/res

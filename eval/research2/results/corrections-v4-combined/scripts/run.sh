@@ -5,7 +5,7 @@
 set -uo pipefail
 name="$1"; shift
 h="$1"; shift
-WT=/home/cwolff/Code/sage-r4-wt/v08
+WT=<repo>
 BIN=/tmp/sage-r5i-eval/bin/sage-cli
 RES=/tmp/sage-r5i-eval/res
 LOG=/tmp/sage-r5i-eval/logs/$name.log

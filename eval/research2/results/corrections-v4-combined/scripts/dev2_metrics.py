@@ -3,7 +3,7 @@
 and retention, false supersessions, lost questions (§21.8's 15 metrics), per-question rows."""
 import json, os, sys
 sys.dont_write_bytecode = True
-WT = "/home/cwolff/Code/sage-r4-wt/v08"
+WT = "<repo>"
 for p in ("eval/research2", "eval/research", "eval"):
     sys.path.insert(0, os.path.join(WT, p))
 import corrections_v4_dev as c4

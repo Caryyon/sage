@@ -2,7 +2,7 @@
 # A8 §22.7 rule 4: sealed2, once. A0, then CORR8 and CORR5 with --reference A0, one at a time, quiet.
 # Results and harness output stay under ~/sage-eval-sealed; only counts leave it.
 set -uo pipefail
-cd /home/cwolff/Code/sage-r4-wt/corrections-v3
+cd <repo>
 S="$HOME/sage-eval-sealed/research2-test"; O="$S/results/a8-r5c"; BIN=/tmp/sage-r5c-eval/bin/sage-cli
 L=/tmp/sage-r5c-eval/logs/sealed.txt
 [[ "$(sha256sum $BIN | cut -d' ' -f1)" == c988e13f7bf85f81b67a676c194e036f385a985282f2991efb09d5d3fd72a203 ]] || { echo "binary sha256 mismatch" >> $L; exit 2; }

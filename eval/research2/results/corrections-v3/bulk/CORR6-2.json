@@ -1,7 +1,7 @@
 {
  "name": "CORR6-2",
  "bin": "/tmp/sage-r4c-eval/bin/sage-cli",
- "config": "/home/cwolff/Code/sage-r4-wt/corrections-v3/eval/research2/corrections-v3.toml",
+ "config": "<repo>/eval/research2/corrections-v3.toml",
  "config_toml": "# CORR6 (amendment A6, docs/research/memory-cube-design.md \u00a721): corrections on, with detector v3\n# and the query-aware application (its default). The arm under test of the A6 dev and sealed2\n# runs; A0 is eval/research/corrections-off.toml and CORR5 eval/research/corrections-on.toml.\n[memory]\ncorrections = true\ncorrections_detector = \"v3\"\n",
  "sandbox": "/tmp/sage-r4c-bulk-CORR6-2-eryxp_de",
  "started": "2026-12-01T09:19:11-0600",

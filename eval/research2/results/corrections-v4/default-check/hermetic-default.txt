@@ -60,7 +60,7 @@ help: use `'_` for type paths
     |                                                                                    ++++
 
 warning: `sage` (lib) generated 7 warnings (run `cargo fix --lib -p sage` to apply 7 suggestions)
-   Compiling sage v0.8.0-dev (/home/cwolff/Code/sage-r4-wt/corrections-v3)
+   Compiling sage v0.8.0-dev (<repo>)
 warning: `sage` (lib test) generated 6 warnings (6 duplicates)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s
   Executable unittests src/lib.rs (/tmp/sage-build-r4c/debug/deps/sage-e71177497f8b818d)

@@ -9,7 +9,7 @@ CORR5. Dev only. Reads result files; runs nothing.
 import json, os, sys
 from collections import OrderedDict
 sys.dont_write_bytecode = True
-WT = "/home/cwolff/Code/sage-r4-wt/v08"
+WT = "<repo>"
 for p in ("eval/research2", "eval/research", "eval"):
     sys.path.insert(0, os.path.join(WT, p))
 import frozen_corrections_check as fcc  # noqa: E402

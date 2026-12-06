@@ -4,7 +4,7 @@
 set -uo pipefail
 S=/tmp/sage-r5i-eval/scripts
 export BIN=/tmp/sage-r5i-eval/bin/sage-cli-head
-cd /home/cwolff/Code/sage-r4-wt/v08
+cd <repo>
 r() { echo "$(date -Iseconds) start $1"; "$S/run-bin.sh" "$@"; echo "$(date -Iseconds) end $1 rc=$?"; }
 r head-dev2-CORR8 dev2 --reference /tmp/sage-r5i-eval/res/dev2-A0-r1.json
 r head-rd-CORR8   rd
