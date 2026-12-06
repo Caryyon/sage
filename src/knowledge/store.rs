@@ -246,8 +246,8 @@ impl SourceRecord {
     pub fn display_title(&self) -> std::borrow::Cow<'_, str> {
         if self.is_note() {
             if let Some(tail) = self.title.strip_prefix(NOTE_TITLE).filter(|t| t.is_empty() || t.starts_with(" (")) {
-                if let Some(day) = chrono::DateTime::from_timestamp(self.learned_at as i64, 0) {
-                    let day = day.with_timezone(&chrono::Local).format("%Y-%m-%d");
+                if let Some(day) = jiff::Timestamp::from_second(self.learned_at as i64).ok() {
+                    let day = day.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d");
                     return format!("{NOTE_TITLE} from {day}{tail}").into();
                 }
             }

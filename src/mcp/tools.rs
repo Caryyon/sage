@@ -363,8 +363,8 @@ fn guidance(r: &RetrievalResult, nothing_learned: bool) -> &'static str {
 }
 
 fn iso_time(secs: u64) -> Value {
-    chrono::DateTime::from_timestamp(secs as i64, 0)
-        .map(|d| Value::String(d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)))
+    jiff::Timestamp::from_second(secs as i64).ok()
+        .map(|d| Value::String(d.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()))
         .unwrap_or(Value::Null)
 }
 

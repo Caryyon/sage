@@ -52,7 +52,6 @@ sage/
 │   ├── query_router.rs             # Static query complexity router
 │   ├── query_router_intelligent.rs # Self-improving router (v0.3.7+)
 │   ├── distributed_knowledge/       # Encode, decode, attention, embedder
-│   ├── network/                    # libp2p gossip, identity, security
 │   ├── inference/                  # NCA predictor, Candle local LLM
 │   └── miniworld.rs                # Pixel art town simulation (fun)
 ├── tests/                          # E2E and integration tests
@@ -147,7 +146,6 @@ If you find a test taking >10s, check if it's using unnecessarily large grids or
 - **Examples** — Build something cool, show others how
 - **Performance** — Profile and optimize grid operations
 - **Platform support** — WASM, Raspberry Pi optimizations
-- **Networking** — libp2p transport improvements, NAT traversal
 - **Tests** — More edge cases, property-based tests
 
 ## Getting Help

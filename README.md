@@ -537,16 +537,9 @@ delete the directory.
 - **No telemetry.** SAGE sends nothing about you or your files on its own. The network
   requests it can make are: the one-time embedder download (source builds without bundled
   models), the LLM you configure (or a probe for a local Ollama on `localhost`), the Ollama
-  embedder for stores that use one (above), GitHub when you run `sage update`, and
-  `sage node`, below. Specialists are built from facts shipped
+  embedder for stores that use one (above), GitHub when you run `sage update`. Specialists are built from facts shipped
   inside SAGE; hiring one downloads nothing but the embedder, as `learn` does. With
   `sage mcp`, what `search` and `recall` return goes to the model your MCP client uses.
-- **`sage node` (v0.6, experimental)** joins a peer-to-peer network on your LAN (mDNS) or
-  through peers you configure, and listens on all interfaces: gossip on port 4001, and a
-  chat port (19175) that anyone who can reach it can talk to. Nodes exchange at most changes
-  to the v0.6 NCA grid, never your knowledge store or your files. The node's stats beacon
-  (node name and id, version, uptime, peer counts) is posted to whatssage.ai only if you
-  start it with `--beacon`.
 
 ## Upgrading from v0.6
 
@@ -560,8 +553,8 @@ delete the directory.
   warns if it finds data there and prints the `mv` command; it never moves anything itself.
 - **No built-in LLM.** v0.6 downloaded SmolLM2-1.7B (about 1 GB, roughly 50 seconds per
   answer on a CPU) on first use. v0.7 answers without an LLM or with yours. The old model is
-  still available in a build with `--features embedded-llm` (`sage model`), where only the
-  v0.6 `sage node` chat uses it: `ask`, `chat`, specialists and `mcp` never do.
+  still available in a build with `--features embedded-llm` (`sage model`); `ask`, `chat`,
+  specialists and `mcp` never use it.
 - **Claims withdrawn.** v0.6 advertised knowledge syncing between machines and "trained
   specialists". Neither held up: the node never synced your documents, and the specialist
   brains didn't answer reliably. v0.7 makes only claims the evaluation backs. Specialists are
@@ -634,7 +627,7 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 |---|---|---|
 | Default | `cargo build --release` | The product. The embedder downloads on first use; search ranks without the reranker. |
 | Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder and the reranker built into the binary (about 174 MB more): learns, searches and reranks offline from the first run (a v0.6 `--fastembed` store needs `sage reindex` first, which also works offline). This is what release archives contain. |
-| Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. Only the v0.6 `sage node` chat uses it. |
+| Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. `ask`, `chat`, specialists and `mcp` don't use it. |
 | Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`), and `sage dream --grid`, the v0.6 NCA-grid dream. |
 | Memory Cube research | `cargo build --release --features cube,bundled-models` | Adds the Memory Cube research parts (bridges, the research dream, the `--cube*` flags) used by `eval/research/`. |
 | Observatory | `cargo build --release --features observatory` | Adds `sage observe`: the public, live 3D view of a demo brain reading public-domain books ([docs/observatory.md](docs/observatory.md)). It never serves your own data directory. |

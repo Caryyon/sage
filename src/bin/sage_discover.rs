@@ -545,7 +545,7 @@ fn build_curriculum(discoveries: Vec<Discovery>, cli: &Cli) -> serde_json::Value
     json!({
         "name": "auto-discovered",
         "domain": "mixed-knowledge",
-        "discovered_at": chrono::Utc::now().to_rfc3339(),
+        "discovered_at": jiff::Timestamp::now().to_string(),
         "total_facts": topics.iter().map(|t| t["facts"].as_array().unwrap().len()).sum::<usize>(),
         "topics": topics,
     })

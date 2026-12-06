@@ -848,7 +848,7 @@ fn cmd_learn(
     progress.current_corpus = corpus_file.to_string_lossy().to_string();
     progress.alive_cells = store.grid.alive_count();
     progress.text_entries = store.text_store.len();
-    progress.last_session_time = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    progress.last_session_time = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S").to_string();
 
     // Track best scores
     if final_results.hit_rate > progress.best_hit_rate {

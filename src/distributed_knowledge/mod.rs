@@ -911,7 +911,7 @@ fn update_daily_stats() {
     let stats_path = crate::paths::in_home("stats.json");
 
     // Get today's date as key
-    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
 
     // Load existing stats or create new. An existing file we can't parse is left
     // alone rather than replaced with a fresh counter.

@@ -224,8 +224,8 @@ fn cmd_list(templates_dir: &PathBuf) {
             t.meta.domain.as_ref().map(|d| format!(" ({})", d)).unwrap_or_default(),
             t.meta.description,
             t.meta.active_cells,
-            chrono::DateTime::from_timestamp(t.meta.created_at as i64, 0)
-                .map(|d| d.format("%Y-%m-%d").to_string())
+            jiff::Timestamp::from_second(t.meta.created_at as i64).ok()
+                .map(|d| d.strftime("%Y-%m-%d").to_string())
                 .unwrap_or_default(),
         );
     }

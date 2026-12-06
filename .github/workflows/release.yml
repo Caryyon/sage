@@ -138,14 +138,12 @@ jobs:
         run: scripts/fetch-models.sh
 
       # Only the `sage` CLI (sage-cli) uses the bundled models. The other binaries are built
-      # without the feature: sage-api links the model code too and would otherwise carry
-      # unused copies of the models (~174 MB). sage-cli is built last, so its bundled build is
-      # the one in target/.
+      # without the feature: they would otherwise carry unused copies of the models (~174 MB).
+      # sage-cli is built last, so its bundled build is the one in target/.
       - name: Build release
         run: |
           cargo build --release --locked --target "$TARGET" \
-            --bin sage-node --bin sage-api --bin sage_chat --bin sage-template \
-            --bin sage-curriculum --bin sage-network-server
+            --bin sage-template --bin sage-curriculum
           cargo build --release --locked --features bundled-models --target "$TARGET" --bin sage-cli
 
       # The binary must say it bundles the models, and in a fresh data dir the default

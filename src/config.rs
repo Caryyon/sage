@@ -6,9 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct SageConfig {
-    pub node: NodeConfig,
     pub chat: ChatConfig,
-    pub network: NetworkSettings,
     pub grid: GridConfig,
     /// `[llm]`: which LLM, if any, `ask`/`chat` use to phrase answers. Missing section = auto.
     pub llm: LlmConfig,
@@ -20,24 +18,9 @@ pub struct SageConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
-pub struct NodeConfig {
-    pub name: String,
-    pub port: u16,
-    pub sync_interval: u64,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
 pub struct ChatConfig {
     pub ollama_url: String,
     pub model: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
-pub struct NetworkSettings {
-    pub enable_mdns: bool,
-    pub bootstrap_peers: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -51,24 +34,11 @@ pub struct GridConfig {
 impl Default for SageConfig {
     fn default() -> Self {
         Self {
-            node: NodeConfig::default(),
             chat: ChatConfig::default(),
-            network: NetworkSettings::default(),
             grid: GridConfig::default(),
             llm: LlmConfig::default(),
             mcp: McpConfig::default(),
             memory: MemoryConfig::default(),
-        }
-    }
-}
-
-#[allow(clippy::derivable_impls)]
-impl Default for NodeConfig {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            port: 7433,
-            sync_interval: 300,
         }
     }
 }
@@ -79,16 +49,6 @@ impl Default for ChatConfig {
         Self {
             ollama_url: "http://localhost:11434".into(),
             model: "qwen2.5:14b".into(),
-        }
-    }
-}
-
-#[allow(clippy::derivable_impls)]
-impl Default for NetworkSettings {
-    fn default() -> Self {
-        Self {
-            enable_mdns: true,
-            bootstrap_peers: Vec::new(),
         }
     }
 }
@@ -785,7 +745,7 @@ timeout_secs = 30
         let mut memory_keys = 0;
         for line in text.lines() {
             let l = line.trim_start_matches(['#', ' ']);
-            if ["[llm]", "[mcp]", "[memory]", "[chat]", "[network]"].iter().any(|s| l.starts_with(s)) {
+            if ["[llm]", "[mcp]", "[memory]", "[chat]"].iter().any(|s| l.starts_with(s)) {
                 section = &l[1..l.find(']').unwrap()];
                 continue;
             }
