@@ -533,6 +533,12 @@ impl Http {
         let host = u.host_str().unwrap_or_default().to_string();
         if self.robots.get(&host).is_none_or(|(at, _)| at.elapsed() >= ROBOTS_MAX_AGE) {
             let robots_url = format!("{}://{}/robots.txt", u.scheme(), u.authority());
+            // Re-read after a day: still no sooner than the host's own pace after its last request.
+            if let Some(since) = self.host_last.get(&host).map(Instant::elapsed) {
+                if since < host_gap(&host) {
+                    tokio::time::sleep(host_gap(&host) - since).await;
+                }
+            }
             let r = match self.get(&robots_url, 512 * 1024).await {
                 Ok(b) => Some(robots::Robots::parse(&String::from_utf8_lossy(&b), USER_AGENT)),
                 Err(DownloadError::Gone(_)) => None,
