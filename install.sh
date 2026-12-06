@@ -12,7 +12,16 @@
 #                    default https://github.com/Caryyon/sage/releases/download/TAG]
 #   --help
 #
-# Only Linux x86_64 has a release binary; elsewhere the script says how to build from source.
+# Release binaries: Linux x86_64 and arm64 (glibc 2.34 or newer, OpenSSL 3), macOS Apple
+# Silicon and Intel. Elsewhere the script says how to build from source; on Windows, run it
+# inside WSL 2 (Ubuntu 22.04 or newer).
+#
+# macOS: the binary is ad-hoc signed, not notarized by Apple. Files downloaded with curl or
+# wget carry no quarantine flag, so Gatekeeper does not block them. If the installed copy
+# does carry com.apple.quarantine (for example, the release files came from a browser
+# download via --base-url), the script removes that flag from that one file, only after its
+# SHA-256 matched SHA256SUMS, and says so. It never changes Gatekeeper's settings.
+#
 # POSIX sh; needs curl or wget, tar, gzip, and sha256sum, shasum or openssl.
 
 set -eu
@@ -44,7 +53,8 @@ Install SAGE from a GitHub release: download, check SHA-256, install to PREFIX/b
                    (default https://github.com/Caryyon/sage/releases/download/TAG;
                    env SAGE_DOWNLOAD_BASE)
 
-No sudo is used. Only Linux x86_64 has a release binary.
+No sudo is used. Release binaries: Linux x86_64/arm64 (glibc 2.34+), macOS
+(Apple Silicon and Intel). On Windows, run it inside WSL 2.
 EOF_USAGE
 }
 
@@ -79,24 +89,38 @@ BASE_URL="${BASE_URL%/}"
 os=$(uname -s 2>/dev/null || echo unknown)
 arch=$(uname -m 2>/dev/null || echo unknown)
 case "$os" in
-    Linux) ;;
-    Darwin) from_source "there is no macOS binary for SAGE $VERSION yet." ;;
-    *) from_source "there is no $os binary for SAGE $VERSION." ;;
+    Linux) platform="linux" ;;
+    Darwin) platform="macos" ;;
+    *) from_source "there is no $os binary for SAGE $VERSION (Linux and macOS only; on Windows use WSL 2)." ;;
 esac
 case "$arch" in
-    x86_64|amd64) ;;
-    *) from_source "there is no Linux $arch binary for SAGE $VERSION (only x86_64)." ;;
+    x86_64|amd64) cpu="x86_64" ;;
+    aarch64|arm64) cpu="aarch64" ;;
+    *) from_source "there is no $os $arch binary for SAGE $VERSION (only x86_64 and arm64)." ;;
+esac
+# A shell running under Rosetta on Apple Silicon reports x86_64: install the native build.
+if [ "$platform" = macos ] && [ "$cpu" = x86_64 ] \
+    && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
+    cpu="aarch64"
+fi
+case "$platform-$cpu" in
+    linux-x86_64) label="Linux x86_64" ;;
+    linux-aarch64) label="Linux arm64" ;;
+    macos-x86_64) label="macOS Intel" ;;
+    macos-aarch64) label="macOS Apple Silicon" ;;
 esac
 
-# glibc or musl, and the glibc version.
+# Linux: glibc or musl, and the glibc version.
 libc="gnu"
 glibc=""
-if command -v getconf >/dev/null 2>&1 && getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
-    glibc=$(getconf GNU_LIBC_VERSION | awk '{print $2}')
-elif ldd --version 2>&1 | grep -qi musl; then
-    libc="musl"
-elif [ -n "$(ls /lib/ld-musl-* 2>/dev/null || true)" ]; then
-    libc="musl"
+if [ "$platform" = linux ]; then
+    if command -v getconf >/dev/null 2>&1 && getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+        glibc=$(getconf GNU_LIBC_VERSION | awk '{print $2}')
+    elif ldd --version 2>&1 | grep -qi musl; then
+        libc="musl"
+    elif [ -n "$(ls /lib/ld-musl-* 2>/dev/null || true)" ]; then
+        libc="musl"
+    fi
 fi
 version_lt() { # $1 < $2 for dotted numbers
     [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$1" ]
@@ -128,29 +152,33 @@ tmp=$(mktemp -d 2>/dev/null || mktemp -d -t sage-install)
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 130' INT TERM
 
-say "Installing SAGE $VERSION (Linux x86_64) to $PREFIX/bin"
+say "Installing SAGE $VERSION ($label) to $PREFIX/bin"
 
 # ── checksums, then the archive ─────────────────────────────────────────────────────────
 fetch "$BASE_URL/SHA256SUMS" "$tmp/SHA256SUMS" \
     || die "could not download $BASE_URL/SHA256SUMS" "Check the version ($VERSION) and your connection."
 
 listed() { awk -v n="$1" '$2 == n || $2 == "*" n { print $1; exit }' "$tmp/SHA256SUMS"; }
-gnu_asset="sage-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
-musl_asset="sage-$VERSION-x86_64-unknown-linux-musl.tar.gz"
-case "$libc" in
-    gnu) asset="$gnu_asset" ;;
-    musl|old-gnu)
-        if [ -n "$(listed "$musl_asset")" ]; then
-            asset="$musl_asset"
-        elif [ "$libc" = musl ]; then
-            from_source "this system uses musl libc and SAGE $VERSION has only a glibc binary."
-        else
-            from_source "this system has glibc $glibc; the SAGE $VERSION binary needs glibc $MIN_GLIBC or newer."
-        fi
-        ;;
-esac
+if [ "$platform" = macos ]; then
+    asset="sage-$VERSION-$cpu-apple-darwin.tar.gz"
+else
+    gnu_asset="sage-$VERSION-$cpu-unknown-linux-gnu.tar.gz"
+    musl_asset="sage-$VERSION-$cpu-unknown-linux-musl.tar.gz"
+    case "$libc" in
+        gnu) asset="$gnu_asset" ;;
+        musl|old-gnu)
+            if [ -n "$(listed "$musl_asset")" ]; then
+                asset="$musl_asset"
+            elif [ "$libc" = musl ]; then
+                from_source "this system uses musl libc and SAGE $VERSION has only a glibc binary."
+            else
+                from_source "this system has glibc $glibc; the SAGE $VERSION binary needs glibc $MIN_GLIBC or newer."
+            fi
+            ;;
+    esac
+fi
 want=$(listed "$asset")
-[ -n "$want" ] || die "$asset is not listed in the release's SHA256SUMS."
+[ -n "$want" ] || from_source "SAGE $VERSION has no $label binary ($asset is not in its SHA256SUMS)."
 
 say "  downloading $asset"
 fetch "$BASE_URL/$asset" "$tmp/$asset" || die "could not download $BASE_URL/$asset"
@@ -171,9 +199,28 @@ mkdir -p "$PREFIX/bin" 2>/dev/null || die "could not create $PREFIX/bin" \
 [ -w "$PREFIX/bin" ] || die "$PREFIX/bin is not writable." \
     "Choose a directory you can write to with --prefix DIR (installs to DIR/bin)."
 dest="$PREFIX/bin/sage"
-cp "$bin" "$dest.tmp.$$" && chmod 755 "$dest.tmp.$$" && mv -f "$dest.tmp.$$" "$dest" \
-    || { rm -f "$dest.tmp.$$"; die "could not write $dest"; }
-installed=$("$dest" --version 2>/dev/null) || die "installed $dest, but it does not run on this system."
+if ! { cp "$bin" "$dest.tmp.$$" && chmod 755 "$dest.tmp.$$" && mv -f "$dest.tmp.$$" "$dest"; }; then
+    rm -f "$dest.tmp.$$"
+    die "could not write $dest"
+fi
+if [ "$platform" = macos ] && command -v xattr >/dev/null 2>&1 \
+    && xattr "$dest" 2>/dev/null | grep -qx 'com.apple.quarantine'; then
+    # Only this file, and only because its SHA-256 matched SHA256SUMS (see the header).
+    xattr -d com.apple.quarantine "$dest" 2>/dev/null \
+        && say "  removed the macOS quarantine flag from $dest (checksum verified)"
+fi
+if ! installed=$("$dest" --version 2>/dev/null); then
+    missing=""
+    if [ "$platform" = linux ] && command -v ldd >/dev/null 2>&1; then
+        missing=$(ldd "$dest" 2>/dev/null | awk '/not found/ {printf "%s ", $1}')
+    fi
+    if [ -n "$missing" ]; then
+        die "installed $dest, but it does not run on this system." \
+            "missing shared libraries: $missing" \
+            "OpenSSL 3 is libssl3 on Debian/Ubuntu and openssl-libs on Fedora/RHEL."
+    fi
+    die "installed $dest, but it does not run on this system."
+fi
 say "  installed $dest ($installed)"
 
 # ── next steps ───────────────────────────────────────────────────────────────────────────
