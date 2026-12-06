@@ -474,6 +474,8 @@ pub struct Http {
     /// robots.txt per host, when it was read (`None`: none, so everything is allowed).
     robots: std::collections::HashMap<String, (Instant, Option<robots::Robots>)>,
     host_last: std::collections::HashMap<String, Instant>,
+    /// The loop this client fetches for (the watchdog): every answer is a sign of life.
+    pub heart: Option<super::watchdog::Heart>,
 }
 
 /// How long a robots.txt is kept before it is read again (RFC 9309 asks for at most a day).
@@ -492,7 +494,7 @@ pub fn host_gap(host: &str) -> Duration {
 
 impl Http {
     pub fn new(client: reqwest::Client, gap: Duration) -> Self {
-        Http { client, gap, last: None, requests: 0, rewrite: Vec::new(), robots: Default::default(), host_last: Default::default() }
+        Http { client, gap, last: None, requests: 0, rewrite: Vec::new(), robots: Default::default(), host_last: Default::default(), heart: None }
     }
 
     /// Wait until the next request may go.
@@ -522,7 +524,16 @@ impl Http {
         check_url(url).map_err(DownloadError::Invalid)?;
         self.pace().await;
         let target = self.target(url);
-        get_limited(&self.client, &target, max).await.map_err(|e| prefix(url, e))
+        let got = get_limited(&self.client, &target, max).await.map_err(|e| prefix(url, e));
+        self.beat("fetching");
+        got
+    }
+
+    /// A sign of life for the watchdog (an answer, a chunk of a long download).
+    pub fn beat(&self, doing: &str) {
+        if let Some(h) = &self.heart {
+            h.beat(doing);
+        }
     }
 
     /// [`Http::get`] for pages and feeds of sites (not APIs made for programs): only what the

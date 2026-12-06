@@ -66,6 +66,7 @@ open http://127.0.0.1:8090/live/
 | `--no-rerank` | | don't rerank (and don't download the reranker) |
 | `--layout L` | `som-3d` | where memories sit: `som-3d` (a learned 3D map) or `pca-3d` (a 3D projection) |
 | `--learn-threads N` | half the CPUs, at least 1 | threads for learning and map refits (at nice +10) |
+| `--watchdog D` | `45m` | a learning loop with no sign of life for this long is stuck: logged, and `/healthz` answers 503 ([watchdog](#watchdog)); `0` or `off`: never |
 | `--healthcheck` | | GET `<bind><base>/healthz` and exit 0/1 (container health checks) |
 | `--llm off\|on` | `off` | written answers ([below](#written-answers---llm-on)); `off`: quoted answers only, no LLM |
 | `--llm-url URL` | `http://localhost:11434` | the Ollama server that writes answers (e.g. `http://<ollama-host>:11434` for an Ollama on another machine of the LAN) |
@@ -400,6 +401,47 @@ Now:
 - In the Kubernetes pod (CPU limit 2) that is one learner thread at low priority that pauses
   for searches. (Checked on the 24-CPU machine: the 12 pool threads and the learner model's 11
   extra ONNX Runtime threads run at nice +10, each allowed on all 24 CPUs.)
+
+- **One job on the pool at a time.** A rayon thread that waits inside a parallel loop runs
+  other queued pool jobs meanwhile. A job that then takes a lock held further up that same
+  thread waits for good: the writer once (fixed by taking it before entering the pool), and
+  until 2026-12-06 the map's sync lock, held across a refit's parallel loops (`sync_layout`):
+  a second refresh (the other loop's, after its batch) or the hourly refit check, queued
+  meanwhile and run by the refitting thread, blocked on it, and both learning loops waited
+  forever on their refresh, saving nothing and logging nothing (the store of 2026-12-04 02:03
+  that the next night's backup still held). Now `background::run` takes a gate outside the
+  pool, so jobs queue there and never nest; a test reproduces the old hang.
+
+### Watchdog
+
+`src/observatory/watchdog.rs`. So the server never again sits silently stuck: each learning
+loop (`books`, and `shelves` when `--source` is on) has a heartbeat.
+
+- **Signs of life:** progress (a download answered, every 8 MB of a docs tarball, each batch of
+  passages embedded, a book or batch learned and saved, the store reloaded); a deliberate wait
+  (sleeping until the next book or batch, a backoff) counts as alive until it is due; a loop
+  with nothing left (the reading list done) is never stale. Waiting for the store writer or the
+  background threads counts only while another loop is really working (its last progress within
+  the threshold), so two loops waiting for each other, or behind a stuck holder, still go stale.
+  Being blocked inside one step (a learn, a save, a reload or refit, a fetch) does not count.
+- **Late:** no sign of life for half the threshold logs a warning; **stuck:** past the
+  threshold (`--watchdog`, default 45 min) it logs `WATCHDOG: the <loop> loop is STUCK …` and
+  `/live/healthz` answers **503** `stale: <loop> (no sign of life for N min)` (no visitor
+  data), so the liveness probe (every 20 s, 6 failures) restarts the pod; once the loop shows
+  life again it logs that and `/healthz` is `ok` again. Checked with every status tick (15 s).
+- **Monitoring:** the `status` event and `GET /live/api/status` carry `loops`: per loop its
+  `age_s`, `state` (`working`, `waiting`, `sleeping`, `done`), `doing`, `longest_s` (the
+  longest stretch without a sign of life so far) and `stale`.
+- **Bounds:** every fetch has a total timeout (books, pages and APIs: 180 s per request, 20 s
+  to connect; a docs tarball: 30 min in all and 60 s without a byte; robots.txt as a page;
+  Crawl-delay at most 60 s), and the store's writer lock waits at most 60 s.
+- **The threshold**, measured ([below](#watchdog-the-longest-step-2026-12-06)): on 2 CPUs the
+  longest stretch without a sign of life while a 5.8k-passage book was learned into a 237k
+  store was 55 s (the save and reload after the last batch); a map fit from scratch on the
+  243k store takes 4.6 min on 2 CPUs (about twice that on the one background thread; the
+  hourly warm refit about half). The worst legitimate stretch (a reload with a refit, then
+  waiting behind the refit check's own refit) stays under ~20 min: 45 min leaves more than
+  twice that, and a stuck loop is restarted within the hour.
 
 ## Written answers (`--llm on`)
 
@@ -1244,7 +1286,8 @@ other methods 405.
 | `GET /live/api/events` | Server-Sent Events (below) |
 | `POST /live/api/search` | `{"q": "..."}` → answer + hits (+ an answer ticket with `--llm on`) |
 | `GET /live/api/answer/<ticket>` | the written answer's stages, Server-Sent Events, to the asker only ([above](#the-answer-stream)) |
-| `GET /live/healthz` | `ok` |
+| `GET /live/healthz` | `ok`; `503 stale: <loop> …` while a learning loop is stuck ([watchdog](#watchdog)) |
+| `GET /live/api/status` | the `status` event as JSON (`no-store`), with the loops' heartbeats (`loops`) |
 
 The page, assets and snapshot are served gzipped to clients that accept it (`Vary:
 Accept-Encoding`), compressed once per generation.
@@ -1399,6 +1442,8 @@ is empty and the image bootstraps from gutenberg.org (or its mirrors) as before.
   `whatssage.ai/live` (prefix) to it. No `hostPort` or `NodePort`: the Ingress is the only way in.
 - Probes: `httpGet` on `/live/healthz`, port 8090 (readiness and liveness; give the first start
   a minute or two, longer while seed books are learned: the page and search work during that).
+  The liveness probe also restarts a server whose learning is stuck: `/healthz` answers 503
+  once a loop has shown no sign of life for `--watchdog` (45 min; [watchdog](#watchdog)).
 - Requests: plan ~1.2 GB memory at 20 books (measured 960–990 MB resident with the learner's
   own model and the map; 745 MB before them), more as it grows.
 - Event streams are `text/event-stream` with `Cache-Control: no-cache, no-transform` and
@@ -1594,6 +1639,19 @@ one of the pod's two CPUs instead of both, so a book can take up to twice as lon
 every 2 h leaves plenty of room). The slowest searches left are around the store reload when a
 book is stored (about 1 s, for a few seconds). The lower priority alone wasn't enough under a
 quota (see [background work](#background-work)).
+
+### Watchdog: the longest step (2026-12-06)
+
+`taskset -c 0,1` (2 CPUs, so 1 background thread at nice +10), release build, a copy of a
+236,955-memory store (606 MB) and The Complete Works of Shakespeare (Gutenberg #100, 5.6 MB) in
+a feed directory:
+
+| step | time |
+|---|---|
+| load the store and place every memory (startup, foreground) | 57.6 s |
+| learn the book, 5,810 passages (embed, save, reload) | 818.7 s |
+| longest stretch without a sign of life (`loops[].longest_s`) | 55 s (the save and reload) |
+| map fit from scratch on the 242,765 memories (startup without a map, foreground) | 274.0 s |
 
 ### Confidence (2026-12-03)
 

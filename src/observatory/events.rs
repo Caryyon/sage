@@ -120,6 +120,9 @@ pub struct StatusEvent {
     pub uptime_s: u64,
     pub version: String,
     pub at: u64,
+    /// The learning loops' heartbeats (watchdog): how long since each showed life.
+    #[serde(default)]
+    pub loops: Vec<super::watchdog::LoopHealth>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -297,6 +300,7 @@ mod tests {
             uptime_s: 60,
             version: "0.7.0".into(),
             at: 6,
+            loops: Vec::new(),
         });
         let (name, v) = parse(&status);
         assert_eq!(name, "status");

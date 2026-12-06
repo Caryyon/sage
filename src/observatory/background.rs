@@ -162,9 +162,24 @@ pub fn threads() -> usize {
 
 /// Run `f` on a background thread and wait for it; rayon work inside `f` stays on the
 /// background pool.
+///
+/// One job at a time: a pool thread that waits inside a parallel loop runs other queued pool
+/// jobs meanwhile, so a job that takes a lock held further up that thread (the layout sync
+/// lock across a refit, which another refresh wants) would wait for good, and with it both
+/// learning loops (the Dec 2026 silent stall). Jobs queue at [`GATE`] instead, outside the
+/// pool; a loop's thread counts as alive while it waits there behind a working loop
+/// ([`watchdog::lock_patiently`]). Called from a pool thread, `f` just runs there.
 pub fn run<R: Send>(f: impl FnOnce() -> R + Send) -> R {
-    pool().install(f)
+    let pool = pool();
+    if pool.current_thread_index().is_some() {
+        return f();
+    }
+    let _one = super::watchdog::lock_patiently(&GATE, "waiting for the background threads");
+    pool.install(f)
 }
+
+/// Taken (outside the pool) by each [`run`] for the length of its job.
+static GATE: Mutex<()> = Mutex::new(());
 
 /// Lower the calling thread's scheduling priority by [`NICE`] (Linux: this thread only;
 /// threads it creates from now on inherit it; at most to 19). Elsewhere it does nothing.
@@ -308,5 +323,31 @@ mod tests {
         tx.send(()).unwrap();
         assert_eq!(hrx.recv().unwrap(), all, "threads created inside get every CPU back");
         handle.join().unwrap();
+    }
+
+    /// The Dec 4 stall: a pool thread that waits inside a parallel loop runs other queued pool
+    /// jobs meanwhile. A job that takes a lock held further up the same thread (here as in
+    /// `Shared::sync_layout`: a lock across a parallel refit) then waits for good.
+    #[test]
+    fn jobs_sharing_a_lock_across_a_parallel_loop_never_deadlock() {
+        use rayon::prelude::*;
+        static ONE: Mutex<()> = Mutex::new(());
+        let (tx, rx) = std::sync::mpsc::channel();
+        for i in 0..4 {
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                for _ in 0..25 {
+                    run(|| {
+                        let _one = ONE.lock().unwrap_or_else(|p| p.into_inner());
+                        (0..64).into_par_iter().for_each(|_| std::thread::sleep(Duration::from_millis(1)));
+                    });
+                }
+                let _ = tx.send(i);
+            });
+        }
+        drop(tx);
+        for _ in 0..4 {
+            rx.recv_timeout(Duration::from_secs(60)).expect("a pool job waits for a lock held further up its own thread");
+        }
     }
 }

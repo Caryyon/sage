@@ -8,7 +8,8 @@
 //! | `GET /live/api/events`    | Server-Sent Events ([`super::events`])                            |
 //! | `POST /live/api/search`   | `{"q": "..."}` → extractive answer + hits (+ an answer ticket with `--llm on`); rate-limited per client; a visitor who says they want to die or to hurt themselves gets the crisis notice instead ([`crisis`]); a question touching on suicide or self-harm gets `care`, a quiet helpline line, with the answer |
 //! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
-//! | `GET /live/healthz`       | `ok`                                                              |
+//! | `GET /live/healthz`       | `ok`; 503 `stale: <loop> …` when a learning loop is stuck (watchdog) |
+//! | `GET /live/api/status`    | the `status` event as JSON (incl. the loops' heartbeats, `loops`) |
 //!
 //! Anything else is a 404 (a wrong method on a route: 405). Every response carries strict
 //! security headers ([`SECURITY_HEADERS`]): a Content-Security-Policy that allows only this
@@ -240,6 +241,8 @@ pub struct Shared {
     search_slots: Semaphore,
     /// Searches in flight: the learner steps aside for them ([`background::Yield`]).
     pub searches: Arc<background::Yield>,
+    /// The learning loops' heartbeats: `/healthz` fails when one is stale.
+    pub watchdog: Arc<super::watchdog::Watchdog>,
     /// The learner's own embedding model ([`learner::learner_embedder`]).
     pub learner_embedder: Mutex<Option<Arc<dyn crate::embed::Embedder>>>,
     /// Seconds added to the clock the layout's refit policy sees (tests).
@@ -285,6 +288,7 @@ impl Shared {
             global_limiter: Mutex::new(RateLimiter::per_minute(GLOBAL_SEARCHES_PER_MINUTE)),
             search_slots: Semaphore::new(SEARCH_SLOTS),
             searches: Arc::new(background::Yield::default()),
+            watchdog: super::watchdog::Watchdog::new(super::watchdog::DEFAULT_THRESHOLD),
             learner_embedder: Mutex::new(None),
             clock_skew: AtomicU64::new(0),
             rerank,
@@ -337,7 +341,16 @@ impl Shared {
             uptime_s: self.started.elapsed().as_secs(),
             version: env!("CARGO_PKG_VERSION").to_string(),
             at: now_secs(),
+            loops: self.watchdog.health(),
         }
+    }
+
+    /// A blocking refresh ([`Shared::refresh`]) on its own thread, as `heart`'s loop: waiting
+    /// for the background threads behind a working loop counts as alive.
+    pub async fn refresh_for(self: &Arc<Self>, heart: &super::watchdog::Heart) {
+        let (s, h) = (Arc::clone(self), heart.clone());
+        let _ = tokio::task::spawn_blocking(move || super::watchdog::with_heart(Some(&h), || s.refresh())).await;
+        heart.beat("refreshed the searchable store");
     }
 
     /// End every open event stream (and any opened from now on): the server is stopping.
@@ -510,6 +523,7 @@ pub fn router(shared: Arc<Shared>, base: &str) -> Router {
         .route(&format!("{base}/api/search"), post(search).layer(DefaultBodyLimit::max(MAX_SEARCH_BODY)))
         .route(&format!("{base}/api/answer/:ticket"), get(answer_stream))
         .route(&format!("{base}/healthz"), get(healthz))
+        .route(&format!("{base}/api/status"), get(status_api))
         .fallback(not_found)
         .layer(middleware::from_fn(security_headers))
         .with_state(shared)
@@ -528,8 +542,23 @@ async fn not_found() -> Response {
     (StatusCode::NOT_FOUND, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], "Not found\n").into_response()
 }
 
-async fn healthz() -> Response {
-    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], "ok\n").into_response()
+/// The current `status` event as JSON (monitoring: memories, the learning loops' heartbeats).
+async fn status_api(State(s): State<Arc<Shared>>) -> Response {
+    let body = serde_json::to_vec(&s.status()).unwrap_or_default();
+    ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response()
+}
+
+/// `ok`, or 503 naming each learning loop that is stale ([`super::watchdog`]): a liveness
+/// probe restarts a server whose learning is stuck. No visitor data.
+async fn healthz(State(s): State<Arc<Shared>>) -> Response {
+    let stale = s.watchdog.stale();
+    let headers = [(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "no-store")];
+    if stale.is_empty() {
+        return (headers, "ok\n").into_response();
+    }
+    let loops: Vec<String> =
+        stale.iter().map(|h| format!("{} (no sign of life for {})", h.name, super::watchdog::minutes(Duration::from_secs(h.age_s)))).collect();
+    (StatusCode::SERVICE_UNAVAILABLE, headers, format!("stale: {}\n", loops.join(", "))).into_response()
 }
 
 #[derive(Deserialize)]
@@ -998,6 +1027,12 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     let policy = super::layout::RefitPolicy { min_interval: cfg.refit_interval.as_secs(), ..Default::default() };
     let layout = cfg.layout.open(&cfg.data_dir, policy);
     let shared = Shared::new(cfg.data_dir.clone(), cfg.search_per_minute, cfg.rerank, layout);
+    shared.watchdog.set_threshold(cfg.watchdog);
+    if cfg.watchdog.is_zero() {
+        log("watchdog: off");
+    } else {
+        log(&format!("watchdog: a learning loop with no sign of life for {} fails /healthz", super::watchdog::minutes(cfg.watchdog)));
+    }
     if cfg.curate.enabled {
         shared.set_curator(super::curate::build(&cfg.curate, cfg.rerank, Arc::clone(&shared.searches)).await?);
     }
@@ -1052,6 +1087,8 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 tick.tick().await;
+                // The watchdog: logs a late or stuck learning loop (healthz then fails).
+                s.watchdog.check();
                 s.emit_status();
             }
         })
@@ -1140,6 +1177,61 @@ pub fn healthcheck(bind: SocketAddr, base: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn health_of(s: &Arc<Shared>) -> (StatusCode, String) {
+        let r = healthz(State(Arc::clone(s))).await;
+        let code = r.status();
+        let body = axum::body::to_bytes(r.into_body(), 4096).await.unwrap();
+        (code, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// The watchdog: a learning loop blocked past the threshold fails `/healthz` (503, naming
+    /// it) so the liveness probe restarts the pod; deliberate waits and waiting behind a
+    /// working loop stay `ok`; the status shows every loop's heartbeat.
+    #[tokio::test]
+    async fn healthz_fails_while_a_learning_loop_is_stuck() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        s.watchdog.set_threshold(Duration::from_millis(400));
+        assert_eq!(health_of(&s).await, (StatusCode::OK, "ok\n".to_string()), "no loops yet");
+        let books = s.watchdog.heart("books");
+        let shelves = s.watchdog.heart("shelves");
+        books.sleeping_until(Duration::from_secs(3600), "waiting for the next download");
+        // The shelves loop blocks inside a step (like a learn that never returns).
+        let (stuck, (tx, rx)) = (shelves.clone(), std::sync::mpsc::channel::<()>());
+        let blocked = std::thread::spawn(move || {
+            stuck.beat("learning a wikipedia batch");
+            let _ = rx.recv();
+        });
+        for _ in 0..4 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert_eq!(health_of(&s).await.0, StatusCode::OK, "before the threshold");
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let (code, body) = health_of(&s).await;
+        assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(body.starts_with("stale: shelves (no sign of life for"), "{body}");
+        assert!(!body.contains("books"), "{body}");
+        let loops = s.status().loops;
+        assert_eq!(loops.iter().map(|l| (l.name.as_str(), l.state.as_str(), l.stale)).collect::<Vec<_>>(), [("books", "sleeping", false), ("shelves", "working", true)]);
+        assert_eq!(s.watchdog.check().len(), 1);
+        // It makes progress again: healthy.
+        drop(tx);
+        blocked.join().unwrap();
+        shelves.beat("learned the batch");
+        assert_eq!(health_of(&s).await.0, StatusCode::OK);
+        // The books loop waits for the writer behind the working shelves: still ok.
+        for _ in 0..12 {
+            shelves.beat("learning");
+            books.waiting("waiting for the store writer");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(health_of(&s).await.0, StatusCode::OK);
+        // Off: never 503.
+        s.watchdog.set_threshold(Duration::ZERO);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(health_of(&s).await.0, StatusCode::OK);
+    }
 
     #[test]
     fn query_validation() {

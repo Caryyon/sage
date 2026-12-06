@@ -7,6 +7,11 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory watchdog: each learning loop (books, shelves) has a heartbeat (progress, or a
+  deliberate wait until it is due); one with no sign of life for `--watchdog` (default 45 min,
+  `0`/`off` to disable) is logged loudly and `/live/healthz` answers 503 naming it, so the
+  liveness probe restarts the pod instead of the server learning nothing, silently. The status
+  event and a new `GET /live/api/status` show each loop's age, state and longest stretch.
 - Observatory: more to learn from, each opt-in (`--source openstax,govnews,arxiv,wikisource`, all
   in `all`) and each document's licence recorded: OpenStax textbooks on Courses (the four English
   books whose repository and collection both say CC BY 4.0: Physics, Statistics, Introduction to
@@ -231,6 +236,11 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 - The `sage node` stats beacon is opt-in (`--beacon`).
 
 ### Fixed
+- Observatory: the learning could stop for good, silently (the store of 2026-12-04 was still
+  the one saved the next night): a map refit holds its sync lock across parallel loops on the
+  background pool, a pool thread waiting there ran another queued store reload, which blocked
+  on that lock, and both learning loops waited forever. Pool jobs now queue at a gate outside
+  the pool and never nest (a test reproduces the old hang).
 - An unreadable store, brain or text store is an error and is never replaced by an empty one.
 - Atomic saves with a write lock; `sage import` now keeps imported text.
 - Tests are hermetic (`scripts/check-hermetic.sh`) and assertions weakened in July were restored.

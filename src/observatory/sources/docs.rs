@@ -185,7 +185,13 @@ pub async fn download_to(http: &mut Http, url: &str, dest: &Path, max: u64) -> R
             Ok(r) => r,
         };
         let chunk = match chunk {
-            Ok(Some(c)) => c,
+            Ok(Some(c)) => {
+                // A long download (330 MB) shows life every 8 MB; a stall is bounded above.
+                if (n + c.len() as u64) >> 23 != n >> 23 {
+                    http.beat("downloading a docs tarball");
+                }
+                c
+            }
             Ok(None) => break,
             Err(e) => {
                 drop(file);

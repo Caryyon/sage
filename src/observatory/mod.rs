@@ -35,6 +35,7 @@ pub mod shelves;
 pub mod snapshot;
 pub mod som;
 pub mod sources;
+pub mod watchdog;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -94,6 +95,9 @@ pub struct ObserveConfig {
     pub curate: curate::CurateConfig,
     /// `--source …`: the shelves besides books (none by default).
     pub shelves: shelves::ShelvesConfig,
+    /// `--watchdog`: a learning loop with no sign of life for this long is stuck, and
+    /// `/live/healthz` fails (zero: off). See [`watchdog`].
+    pub watchdog: Duration,
 }
 
 /// Normalise `--base-path`: `""`/`"/"` → `""`; otherwise `/segment[/segment…]` without a

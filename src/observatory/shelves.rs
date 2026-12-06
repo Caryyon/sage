@@ -27,6 +27,7 @@ use super::feed::{self, DownloadError};
 use super::guard::{update_provenance, write_atomic};
 use super::server::Shared;
 use super::sources::{self, about, arxiv, docs, doc_key_of_source, doc_path, govnews, history, openstax, wiki, DocRecord, Http, Kind, NewDoc};
+use super::watchdog::{self, Heart};
 use super::{background, learner, log, now_secs};
 use crate::app::{FileOutcome, LearnOptions, PathFilter, ProgressSink, Sage};
 
@@ -547,7 +548,9 @@ async fn read_collection(ctx: &mut Ctx, st: &mut ShelfState, mut c: docs::Collec
         Err(e) => return Err(e),
     };
     let (path, coll, from) = (tmp.clone(), c.clone(), url.clone());
-    let read = tokio::task::spawn_blocking(move || background::run(move || docs::pages_from_tarball(&path, &coll, &from))).await;
+    let heart = ctx.http.heart.clone();
+    let read = tokio::task::spawn_blocking(move || watchdog::with_heart(heart.as_ref(), || background::run(move || docs::pages_from_tarball(&path, &coll, &from)))).await;
+    ctx.http.beat("read a docs tarball");
     let _ = std::fs::remove_file(&tmp);
     let (pages, short) = match read {
         Ok(Ok(p)) => p,
@@ -875,8 +878,16 @@ async fn about_batch(ctx: &mut Ctx, st: &mut ShelfState, now: u64) -> Result<Bat
 // ── The task ────────────────────────────────────────────────────────────────────────────────
 
 /// Learn `paths` (all of one shelf) with the shared writer, saving once, with live events.
-async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Option<String>, data_dir: PathBuf, paths: Vec<PathBuf>, kind: Kind) -> Result<Vec<(PathBuf, Result<usize, String>)>, String> {
-    let watch = Arc::new(learner::Watch::new(Arc::clone(&shared), kind.shelf_title().to_string(), None));
+async fn learn_files(
+    shared: Arc<Shared>,
+    writer: Arc<Mutex<Sage>>,
+    embedder: Option<String>,
+    data_dir: PathBuf,
+    paths: Vec<PathBuf>,
+    kind: Kind,
+    heart: Heart,
+) -> Result<Vec<(PathBuf, Result<usize, String>)>, String> {
+    let watch = Arc::new(learner::Watch::new(Arc::clone(&shared), kind.shelf_title().to_string(), None, Some(heart.clone())));
     let sink = {
         let w = Arc::clone(&watch);
         ProgressSink::new(move |p| w.on(p))
@@ -893,11 +904,14 @@ async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Op
     };
     let s = Arc::clone(&shared);
     let files = paths.clone();
-    let result = tokio::task::spawn_blocking(move || {
+    let h = heart.clone();
+    heart.beat(&format!("learning a {} batch", kind.shelf()));
+    let result = tokio::task::spawn_blocking(move || watchdog::with_heart(Some(&h), || {
         // Take the writer BEFORE entering the background pool. A pool thread that waits inside a
         // parallel loop may run another queued pool job; if that job blocked on this lock (not
         // reentrant), held further up the same thread, both learners would hang for good.
-        let mut guard = writer.lock().unwrap_or_else(|p| p.into_inner());
+        // Waiting behind the books' learning counts as alive (the watchdog).
+        let mut guard = watchdog::lock_patiently(&writer, "waiting for the store writer");
         let w: &mut crate::app::Sage = &mut guard;
         background::run(move || {
             let id = learner::embedder_id(&*w, embedder.as_deref());
@@ -906,8 +920,9 @@ async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Op
             }
             w.learn(&files, &opts)
         })
-    })
+    }))
     .await;
+    heart.beat(&format!("learned and saved a {} batch", kind.shelf()));
     let report = match result {
         Ok(Ok(r)) => r,
         Ok(Err(e)) => {
@@ -919,8 +934,7 @@ async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Op
             return Err(format!("learning panicked: {e}"));
         }
     };
-    let s = Arc::clone(&shared);
-    let _ = tokio::task::spawn_blocking(move || s.refresh()).await;
+    shared.refresh_for(&heart).await;
     let mut out = Vec::new();
     let mut last: Option<(String, String, usize)> = None;
     for p in &paths {
@@ -948,22 +962,23 @@ async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Op
 }
 
 /// Forget the documents `keys` from the store (one save), then refresh what readers see.
-async fn forget_docs(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, keys: Vec<String>) -> Result<usize, String> {
+async fn forget_docs(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, keys: Vec<String>, heart: Heart) -> Result<usize, String> {
     let want: HashSet<String> = keys.into_iter().collect();
     let s = Arc::clone(&shared);
-    let r = tokio::task::spawn_blocking(move || {
+    let h = heart.clone();
+    let r = tokio::task::spawn_blocking(move || watchdog::with_heart(Some(&h), || {
         let sources: Vec<String> =
             s.reader().sources().unwrap_or_default().into_iter().map(|i| i.source).filter(|src| doc_key_of_source(src).is_some_and(|(_, k)| want.contains(&k))).collect();
         if sources.is_empty() {
             return Ok(0);
         }
-        let mut w = writer.lock().unwrap_or_else(|p| p.into_inner());
+        let mut w = watchdog::lock_patiently(&writer, "waiting for the store writer");
         w.forget_sources(&sources).map_err(|e| format!("forgetting: {e}"))
-    })
+    }))
     .await
     .map_err(|e| format!("forgetting panicked: {e}"))?;
-    let s = Arc::clone(&shared);
-    let _ = tokio::task::spawn_blocking(move || s.refresh()).await;
+    heart.beat("forgot documents");
+    shared.refresh_for(&heart).await;
     r
 }
 
@@ -981,6 +996,8 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
     let mut seen = HashSet::new();
     names.retain(|n| seen.insert(*n));
     log(&format!("shelves on besides books: {}", names.join(", ")));
+    let heart = shared.watchdog.heart("shelves");
+    let (learn_heart, forget_heart) = (heart.clone(), heart.clone());
     let mut state = ShelvesState::load(&data_dir);
     let reader = Arc::clone(&shared);
     let learn_shared = Arc::clone(&shared);
@@ -989,14 +1006,18 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
     let forget_writer = Arc::clone(&writer);
     let mut ctx = Ctx {
         data_dir: data_dir.clone(),
-        http: Http::new(feed::http_client(), cfg.gap),
+        http: {
+            let mut http = Http::new(feed::http_client(), cfg.gap);
+            http.heart = Some(heart.clone());
+            http
+        },
         learn: Box::new(move |paths, kind| {
-            Box::pin(learn_files(Arc::clone(&learn_shared), Arc::clone(&writer), embedder.clone(), learn_dir.clone(), paths, kind))
+            Box::pin(learn_files(Arc::clone(&learn_shared), Arc::clone(&writer), embedder.clone(), learn_dir.clone(), paths, kind, learn_heart.clone()))
         }),
         learned_keys: Box::new(move || {
             reader.reader().sources().unwrap_or_default().iter().filter_map(|s| doc_key_of_source(&s.source).map(|(_, k)| k)).collect()
         }),
-        forget: Box::new(move |keys| Box::pin(forget_docs(Arc::clone(&forget_shared), Arc::clone(&forget_writer), keys))),
+        forget: Box::new(move |keys| Box::pin(forget_docs(Arc::clone(&forget_shared), Arc::clone(&forget_writer), keys, forget_heart.clone()))),
         cfg,
     };
     let start = now_secs() + ctx.cfg.first_delay.as_secs();
@@ -1006,11 +1027,16 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
     }
     let mut last: Option<Kind> = None;
     loop {
-        let Some((kind, at)) = next_shelf(&kinds, &state, last, start) else { return };
+        let Some((kind, at)) = next_shelf(&kinds, &state, last, start) else {
+            heart.done("no shelf is scheduled");
+            return;
+        };
         let now = now_secs();
         if at > now {
+            heart.sleeping_until(Duration::from_secs(at - now), &format!("waiting for the next {} batch", kind.shelf()));
             tokio::time::sleep(Duration::from_secs(at - now)).await;
         }
+        heart.beat(&format!("starting a {} batch", kind.shelf()));
         last = Some(kind);
         let mut st = state.shelves.get(&kind).cloned().unwrap_or_default();
         let outcome = match AssertUnwindSafe(run_batch(&mut ctx, kind, &mut st)).catch_unwind().await {
@@ -1040,6 +1066,7 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
         }
         state.shelves.insert(kind, st);
         state.save(&data_dir);
+        heart.beat(&format!("finished a {} batch", kind.shelf()));
     }
 }
 

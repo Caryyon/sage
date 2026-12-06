@@ -37,6 +37,7 @@ use super::events::{flat_positions, LastLearned, LearnEvent, LearnPhase, Learnin
 use super::feed::{self, DownloadError, Feed, FeedEntry, Fetched, PUBLIC_DIR};
 use super::guard::{origin_of_source, write_atomic, Provenance, ProvenanceItem};
 use super::background;
+use super::watchdog::{self, Heart};
 use super::server::{public_config, InProgress, Shared};
 use super::snapshot::colour_of;
 use super::{log, now_secs, ObserveConfig};
@@ -274,10 +275,13 @@ struct Learner {
     writer: Arc<Mutex<Sage>>,
     state: FeedState,
     client: reqwest::Client,
+    /// The books loop's heartbeat (the watchdog).
+    heart: Heart,
 }
 
 /// Run the learner until the task is aborted.
 pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
+    let heart = shared.watchdog.heart("books");
     let writer = Sage::open_at(&cfg.data_dir)
         .expect("opening a Sage never fails")
         .with_config(public_config())
@@ -306,6 +310,7 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
         writer: Arc::new(Mutex::new(writer)),
         state,
         client: feed::http_client(),
+        heart,
     };
     if !l.cfg.shelves.kinds.is_empty() {
         // Their own task, sharing the writer: no failure of theirs reaches the books or the server.
@@ -340,8 +345,10 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
             if l.state.consecutive_failures > 0 {
                 log(&format!("next download attempt {}", when(at, now)));
             }
+            l.heart.sleeping_until(Duration::from_secs(at - now), "waiting for the next download");
             tokio::time::sleep(Duration::from_secs(at - now)).await;
         }
+        l.heart.beat("choosing the next book");
         let now = now_secs();
         let learned = l.learned_ids();
         let Some(entry) = next_book(l.feed.entries(), &l.state, &|id| learned.contains(&id), now).cloned() else {
@@ -350,6 +357,7 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
                 l.state.next_feed_at = None;
                 l.state.save(&l.cfg.data_dir);
                 l.publish_progress();
+                l.heart.done("the reading list is done");
                 std::future::pending::<()>().await;
             }
             // Everything left is waiting out a failure.
@@ -378,6 +386,7 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
             ));
         }
         l.state.save(&l.cfg.data_dir);
+        l.heart.beat("planned the next book");
     }
 }
 
@@ -486,8 +495,7 @@ impl Learner {
         match tokio::task::spawn_blocking(move || reader.fetch_reranker()).await {
             Ok(Ok(())) => {
                 log("reranker ready");
-                let s = Arc::clone(&self.shared);
-                let _ = tokio::task::spawn_blocking(move || s.refresh()).await;
+                self.shared.refresh_for(&self.heart).await;
             }
             Ok(Err(e)) => log(&format!("warning: no reranker, search ranks without it: {e}")),
             Err(e) => log(&format!("warning: reranker download failed: {e}")),
@@ -539,11 +547,13 @@ impl Learner {
                 Feed::Dir { dir, .. } => self.stage_local(&dir.join(format!("pg{}.txt", entry.id)), entry, origin),
                 Feed::List { mirrors, .. } => {
                     log(&format!("downloading {} (Gutenberg #{})", entry.display_title(), entry.id));
+                    self.heart.beat(&format!("downloading Gutenberg #{}", entry.id));
                     // The content checks, so a mirror that serves something else is passed over.
                     let (id, listed) = (entry.id, listed_entry(entry));
                     let accept = move |raw: &[u8]| feed::prepare_book(id, raw, listed.as_ref()).map(|_| ());
                     match feed::fetch(&self.client, &mirrors, entry.id, &accept).await {
                         Ok(got) => {
+                            self.heart.beat(&format!("downloaded Gutenberg #{}", entry.id));
                             log(&format!("downloaded Gutenberg #{} from {} ({} bytes)", entry.id, got.mirror.host, got.raw.len()));
                             self.stage_bytes(entry, &got.raw, origin, Some(&got))
                         }
@@ -617,7 +627,7 @@ impl Learner {
         let shared = Arc::clone(&self.shared);
         // The mirror that served it, if it was downloaded (also after a crash mid-learn).
         let mirror = Provenance::load(self.data_dir()).ok().and_then(|p| p.books.get(&entry.id).and_then(|b| b.mirror.clone()));
-        let watch = Arc::new(Watch::new(Arc::clone(&shared), entry.display_title(), mirror.clone()));
+        let watch = Arc::new(Watch::new(Arc::clone(&shared), entry.display_title(), mirror.clone(), Some(self.heart.clone())));
         let sink = {
             let w = Arc::clone(&watch);
             ProgressSink::new(move |p| w.on(p))
@@ -637,12 +647,15 @@ impl Learner {
         let new_store_embedder = self.cfg.embedder.clone();
         let file = path.to_path_buf();
         let started = std::time::Instant::now();
+        let heart = self.heart.clone();
+        heart.beat(&format!("learning Gutenberg #{}", entry.id));
         // On a background thread (lower priority), with the learner's own copy of the model.
-        let result = tokio::task::spawn_blocking(move || {
+        let result = tokio::task::spawn_blocking(move || watchdog::with_heart(Some(&heart), || {
             // Take the writer BEFORE entering the background pool. A pool thread that waits inside a
             // parallel loop may run another queued pool job; if that job blocked on this lock (not
             // reentrant), held further up the same thread, both learners would hang for good.
-            let mut guard = writer.lock().unwrap_or_else(|p| p.into_inner());
+            // Waiting behind the shelves' learning counts as alive (the watchdog).
+            let mut guard = watchdog::lock_patiently(&writer, "waiting for the store writer");
             let w: &mut crate::app::Sage = &mut guard;
             background::run(move || {
                 let id = embedder_id(&*w, new_store_embedder.as_deref());
@@ -651,8 +664,9 @@ impl Learner {
                 }
                 w.learn(&[file], &opts)
             })
-        })
+        }))
         .await;
+        self.heart.beat(&format!("learned and saved Gutenberg #{}", entry.id));
         let report = match result {
             Ok(Ok(r)) => r,
             Ok(Err(e)) => {
@@ -677,8 +691,7 @@ impl Learner {
                 return Err((format!("it was not learned: {reason}"), FailureKind::Invalid));
             }
         };
-        let s = Arc::clone(&self.shared);
-        let _ = tokio::task::spawn_blocking(move || s.refresh()).await;
+        self.shared.refresh_for(&self.heart).await;
         let title = file.title.clone().unwrap_or_else(|| entry.display_title());
         let via = mirror.as_deref().map(|m| format!(" (downloaded from {m})")).unwrap_or_default();
         log(&format!("learned {title}: {chunks} memories in {:.1} s{via}", started.elapsed().as_secs_f64()));
@@ -711,6 +724,8 @@ pub(super) struct Watch {
     inner: Mutex<WatchInner>,
     /// New documents started so far (a batch).
     fresh: std::sync::atomic::AtomicUsize,
+    /// The learning loop's heartbeat: each passage batch embedded is progress.
+    heart: Option<Heart>,
 }
 
 #[derive(Default)]
@@ -729,11 +744,18 @@ struct WatchInner {
 const PROVISIONAL_ROWS: usize = 48;
 
 impl Watch {
-    pub(super) fn new(shared: Arc<Shared>, fallback_title: String, mirror: Option<String>) -> Self {
-        Watch { shared, fallback_title, mirror, inner: Mutex::new(WatchInner::default()), fresh: std::sync::atomic::AtomicUsize::new(0) }
+    pub(super) fn new(shared: Arc<Shared>, fallback_title: String, mirror: Option<String>, heart: Option<Heart>) -> Self {
+        Watch { shared, fallback_title, mirror, inner: Mutex::new(WatchInner::default()), fresh: std::sync::atomic::AtomicUsize::new(0), heart }
     }
 
     pub(super) fn on(&self, p: &LearnProgress<'_>) {
+        if let Some(h) = &self.heart {
+            match p {
+                LearnProgress::FileStarted { title, .. } => h.beat(&format!("learning {title}")),
+                LearnProgress::Embedded { done, total, .. } => h.beat(&format!("learning: {done} of {total} passages embedded")),
+                LearnProgress::FileFinished { .. } => h.beat("saving what it learned"),
+            }
+        }
         match p {
             LearnProgress::FileStarted { source, title, chunks } => self.started(source, title, *chunks),
             LearnProgress::Embedded { ids, vectors, done, total, .. } => self.embedded(ids, vectors, *done, *total),
