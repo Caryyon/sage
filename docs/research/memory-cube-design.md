@@ -4350,7 +4350,7 @@ From A6's published numbers and §22.6's hand readings only; no A8 number exists
 - The spent sealed splits are never read. `~/sage-eval-sealed/research2-test` is read only by rule 4,
   once, after the freeze commit, and only aggregates from it enter the repo.
 - Every LLM run records its device.
-- The work happens in the worktree `/home/cwolff/Code/sage-r4-wt/corrections-v3` on
+- The work happens in a dedicated worktree on
   `research/corrections-v3`. It is never reset or rewritten, and nothing is pushed.
 
 ### 22.10 Readings note (2026-12-01, with the A8 code, before any A8 number)
