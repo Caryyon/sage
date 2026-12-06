@@ -288,12 +288,11 @@ const KEY_NOTE: &str = "The spare boathouse key is under the blue flowerpot.";
 
 /// Unix seconds of noon local time on `y-m-d`.
 fn local_noon(y: i32, m: u32, d: u32) -> u64 {
-    use chrono::TimeZone;
-    chrono::Local.with_ymd_and_hms(y, m, d, 12, 0, 0).single().unwrap().timestamp() as u64
+        jiff::civil::date(y as i16, m as i8, d as i8).at(12, 0, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second() as u64
 }
 
 fn local_day(secs: u64) -> String {
-    chrono::DateTime::from_timestamp(secs as i64, 0).unwrap().with_timezone(&chrono::Local).format("%Y-%m-%d").to_string()
+    jiff::Timestamp::from_second(secs as i64).ok().unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d").to_string()
 }
 
 /// The hash embedder's vector for `text` (as stored: L2-normalised).

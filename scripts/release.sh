@@ -4,7 +4,7 @@
 #   1. fetch the bundled model files (scripts/fetch-models.sh: pinned, SHA-256 checked),
 #   2. build the product binaries with the committed Cargo.lock: `sage` (sage-cli) with
 #      --features bundled-models (the embedder and the reranker), the others without it (only
-#      the CLI uses the bundled models; sage-api would otherwise carry unused copies, ~174 MB),
+#      the CLI uses the bundled models; the others would otherwise carry unused copies, ~174 MB),
 #   3. check the CLI bundles the models (embedder offline and reranker active on first run),
 #   4. package them as releases/v<version>/sage-v<version>-<host>.tar.gz with SHA256SUMS.txt.
 #
@@ -24,7 +24,7 @@ echo "==> SAGE v${version} for ${host}"
 echo "==> fetching bundled model files"
 scripts/fetch-models.sh
 
-others=(sage-node sage-api sage_chat sage-template sage-curriculum sage-network-server)
+others=(sage-template sage-curriculum)
 bin_args=()
 for b in "${others[@]}"; do
     bin_args+=(--bin "$b")

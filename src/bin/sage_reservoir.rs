@@ -659,7 +659,7 @@ fn cmd_bench(args: &[String]) {
     }
 
     let results_json = serde_json::json!({
-        "timestamp": chrono::Utc::now().to_rfc3339(),
+        "timestamp": jiff::Timestamp::now().to_string(),
         "corpus_size": corpus.len(),
         "word_count": corpus.split_whitespace().count(),
         "grid_size": opts.grid_size,

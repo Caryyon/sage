@@ -60,20 +60,3 @@
 # Ollama server for the `ollama:nomic-embed-text` embedder (v0.6 stores); $OLLAMA_URL wins.
 # Answers don't use this: they use [llm] above.
 ollama_url = "http://localhost:11434"
-
-# ── v0.6, experimental: `sage node` (not the knowledge store) ─────────────────────────────────
-# `sage node start` reads only `bootstrap_peers` from this file. Its port, chat port, sync
-# interval and mDNS discovery are set on the command line: `--port`, `--chat-port`,
-# `--sync-interval`, `--no-mdns` (see `sage node start --help`). `--no-mdns` stops the node
-# from connecting to peers it discovers; it still answers mDNS queries on the LAN. Older
-# config files may have [node], [grid], [privacy] or `enable_mdns` entries: they are ignored.
-
-[network]
-# Bootstrap peers for WAN discovery: the initial peers to connect to when joining.
-# Format: /ip4/<address>/tcp/<port>/p2p/<peer-id>
-# Example:
-# bootstrap_peers = [
-#     "/ip4/1.2.3.4/tcp/4001/p2p/12D3KooW...",
-#     "/dns4/bootstrap.sage.network/tcp/4001/p2p/12D3KooW...",
-# ]
-bootstrap_peers = []

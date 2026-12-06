@@ -34,10 +34,3 @@ path = "fuzz_targets/fuzz_decode.rs"
 test = false
 doc = false
 bench = false
-
-[[bin]]
-name = "fuzz_gossip"
-path = "fuzz_targets/fuzz_gossip.rs"
-test = false
-doc = false
-bench = false

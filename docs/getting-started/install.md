@@ -23,7 +23,3 @@ sage --version
 sage chat
 ```
 
-## Join the Mesh
-```bash
-sage node start
-```

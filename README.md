@@ -6,9 +6,10 @@
 those files and cites them, and when they don't contain the answer it says so instead of
 guessing. It runs on your machine and needs no LLM, no account and no API key.
 
-> **Status:** v0.8.0 is the current release: v0.7's learning memory plus
-> [corrections](#corrections), on by default. It is the first release since v0.6.3, which worked
-> differently; see [What's new in v0.8](#whats-new-in-v08) and
+> **Status:** v0.8.1 is the current release: v0.7's learning memory plus
+> [corrections](#corrections), on by default, with portable Linux builds (x86_64 and arm64), a
+> macOS installer and the legacy v0.6 network removed. v0.8.0 was the first release since
+> v0.6.3, which worked differently; see [What's new in v0.8](#whats-new-in-v08) and
 > [Upgrading from v0.6](#upgrading-from-v06).
 
 ## What SAGE is
@@ -39,18 +40,23 @@ knowledge. That is the job of the LLM you connect, if you connect one.
 
 ## Quick start
 
-Install the release binary (Linux x86_64; the embedder and reranker are built in, so it works
-offline from the first run). The installer downloads `sage` from the
-[GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.8.0), checks its SHA-256 and
+Install the release binary (Linux x86_64 and arm64 with glibc 2.34 or newer, macOS on Apple
+Silicon and Intel; the embedder and reranker are built in, so it works offline from the first
+run). The installer downloads `sage` from the
+[GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.8.1), checks its SHA-256 and
 puts it in `~/.local/bin` (no sudo; `--prefix DIR` installs to `DIR/bin` instead):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.1/install.sh | sh
 ```
 
-Or download `sage-v0.8.0-x86_64-unknown-linux-gnu.tar.gz` and `SHA256SUMS` from the release
-yourself (`sha256sum -c --ignore-missing SHA256SUMS`). On macOS, Windows or another CPU, build
-from source (Rust 1.89 or newer):
+Or download the archive for your system (`sage-v0.8.1-<target>.tar.gz`) and `SHA256SUMS` from
+the release yourself (`sha256sum -c --ignore-missing SHA256SUMS`, or `shasum -a 256 -c` on
+macOS). The macOS binaries are ad-hoc signed, not notarized: installed with the script (curl)
+they run as is; an archive downloaded with a browser is quarantined, so after checking its
+checksum run `xattr -d com.apple.quarantine sage`. On Windows, use WSL 2 (Ubuntu 22.04 or newer)
+and the Linux installer. On another CPU or an older glibc, build from source (Rust 1.89 or
+newer):
 
 ```bash
 git clone https://github.com/Caryyon/sage.git && cd sage
@@ -532,16 +538,9 @@ delete the directory.
 - **No telemetry.** SAGE sends nothing about you or your files on its own. The network
   requests it can make are: the one-time embedder download (source builds without bundled
   models), the LLM you configure (or a probe for a local Ollama on `localhost`), the Ollama
-  embedder for stores that use one (above), GitHub when you run `sage update`, and
-  `sage node`, below. Specialists are built from facts shipped
+  embedder for stores that use one (above), GitHub when you run `sage update`. Specialists are built from facts shipped
   inside SAGE; hiring one downloads nothing but the embedder, as `learn` does. With
   `sage mcp`, what `search` and `recall` return goes to the model your MCP client uses.
-- **`sage node` (v0.6, experimental)** joins a peer-to-peer network on your LAN (mDNS) or
-  through peers you configure, and listens on all interfaces: gossip on port 4001, and a
-  chat port (19175) that anyone who can reach it can talk to. Nodes exchange at most changes
-  to the v0.6 NCA grid, never your knowledge store or your files. The node's stats beacon
-  (node name and id, version, uptime, peer counts) is posted to whatssage.ai only if you
-  start it with `--beacon`.
 
 ## Upgrading from v0.6
 
@@ -555,8 +554,8 @@ delete the directory.
   warns if it finds data there and prints the `mv` command; it never moves anything itself.
 - **No built-in LLM.** v0.6 downloaded SmolLM2-1.7B (about 1 GB, roughly 50 seconds per
   answer on a CPU) on first use. v0.7 answers without an LLM or with yours. The old model is
-  still available in a build with `--features embedded-llm` (`sage model`), where only the
-  v0.6 `sage node` chat uses it: `ask`, `chat`, specialists and `mcp` never do.
+  still available in a build with `--features embedded-llm` (`sage model`); `ask`, `chat`,
+  specialists and `mcp` never use it.
 - **Claims withdrawn.** v0.6 advertised knowledge syncing between machines and "trained
   specialists". Neither held up: the node never synced your documents, and the specialist
   brains didn't answer reliably. v0.7 makes only claims the evaluation backs. Specialists are
@@ -629,13 +628,14 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 |---|---|---|
 | Default | `cargo build --release` | The product. The embedder downloads on first use; search ranks without the reranker. |
 | Release | `scripts/fetch-models.sh && cargo build --release --features bundled-models` | The embedder and the reranker built into the binary (about 174 MB more): learns, searches and reranks offline from the first run (a v0.6 `--fastembed` store needs `sage reindex` first, which also works offline). This is what release archives contain. |
-| Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. Only the v0.6 `sage node` chat uses it. |
+| Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. `ask`, `chat`, specialists and `mcp` don't use it. |
 | Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`), and `sage dream --grid`, the v0.6 NCA-grid dream. |
 | Memory Cube research | `cargo build --release --features cube,bundled-models` | Adds the Memory Cube research parts (bridges, the research dream, the `--cube*` flags) used by `eval/research/`. |
 | Observatory | `cargo build --release --features observatory` | Adds `sage observe`: the public, live 3D view of a demo brain reading public-domain books ([docs/observatory.md](docs/observatory.md)). It never serves your own data directory. |
 
-`sage version` lists the features a binary was built with. The v0.8.0 release ships a Linux
-x86_64 binary (glibc); other platforms build from source.
+`sage version` lists the features a binary was built with. The v0.8.1 release ships binaries
+for Linux x86_64 and arm64 (glibc 2.34 or newer) and macOS (Apple Silicon and Intel); other
+platforms build from source.
 
 ## Research
 
@@ -650,6 +650,9 @@ topic, and staying accurate as the store grows. It joins the product only if it 
 beats plain retrieval on new evaluation categories without making the existing ones worse.
 The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md) and
 [docs/research/memory-cube-design.md](docs/research/memory-cube-design.md).
+
+What SAGE 1.0 means (twelve gates, each checked by something you can rerun) and the milestones
+to it are in [docs/V1_PLAN.md](docs/V1_PLAN.md).
 
 So far one part has: [corrections](#corrections).
 

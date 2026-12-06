@@ -445,7 +445,6 @@ fn learn_reports_each_file_and_keeps_the_good_ones() {
 
 #[test]
 fn a_note_embedded_with_its_date_is_reported_by_status_and_reindexed_without_it() {
-    use chrono::TimeZone;
     use sage::embed::Embedder;
     let sb = Sandbox::new();
     sb.learn_all();
@@ -464,7 +463,7 @@ fn a_note_embedded_with_its_date_is_reported_by_status_and_reindexed_without_it(
     let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
     assert!(texts[0].starts_with("Note from 2026-11-29"), "fixture: {texts:?}");
     let vectors = sage::embed::HashEmbedder::new().embed_documents(&texts).unwrap();
-    let at = chrono::Local.with_ymd_and_hms(2026, 11, 29, 12, 0, 0).single().unwrap().timestamp() as u64;
+    let at = jiff::civil::date(2026, 11, 29).at(12, 0, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second() as u64;
     store.upsert_document_at(&doc, chunks, vectors, at).unwrap();
     store.save(&sb.store()).unwrap();
 

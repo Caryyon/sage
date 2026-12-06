@@ -130,8 +130,8 @@ pub(crate) fn supersession_notes(sources: &[Source<'_>]) -> Vec<String> {
     for (i, s) in sources.iter().enumerate() {
         let Some(by) = &s.hit.superseded_by else { continue };
         let Some(n_new) = number(by.chunk_id) else { continue };
-        let date = chrono::DateTime::from_timestamp(by.learned_at as i64, 0)
-            .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
+        let date = jiff::Timestamp::from_second(by.learned_at as i64).ok()
+            .map(|d| d.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d").to_string())
             .unwrap_or_default();
         out.push(format!(
             "Source [{n_new}] (learned {date}) is newer than source [{}] and updates it; where they disagree, use [{n_new}].",

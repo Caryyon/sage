@@ -114,6 +114,5 @@ Key KnowledgeLoop parameters:
 ## Related
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) - Full system architecture
-- [DISTRIBUTED.md](DISTRIBUTED.md) - P2P knowledge sync
 - arXiv:2603.10055 (Lee et al.) - NCA-to-LLM attention transfer
 - rNCA paper (Silbernagel et al., 2025) - Self-repair dynamics

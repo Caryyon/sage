@@ -508,8 +508,8 @@ fn quote(s: &str, max: usize) -> String {
 
 /// A date as `2026-11-30` (local time, as `sage sources` shows learning dates).
 pub fn day(secs: u64) -> String {
-    chrono::DateTime::from_timestamp(secs as i64, 0)
-        .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
+    jiff::Timestamp::from_second(secs as i64).ok()
+        .map(|d| d.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d").to_string())
         .unwrap_or_else(|| "?".into())
 }
 

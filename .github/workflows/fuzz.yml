@@ -15,5 +15,3 @@ jobs:
         run: cargo fuzz run fuzz_encode -- -max_total_time=60
       - name: Fuzz decode (60s)
         run: cargo fuzz run fuzz_decode -- -max_total_time=60
-      - name: Fuzz gossip (60s)
-        run: cargo fuzz run fuzz_gossip -- -max_total_time=60

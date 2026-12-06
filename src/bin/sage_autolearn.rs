@@ -26,7 +26,7 @@ fn main() {
     let start = std::time::Instant::now();
 
     eprintln!("[{}] SAGE autolearn starting...",
-        chrono::Local::now().format("%Y-%m-%d %H:%M:%S"));
+        jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S"));
 
     // Phase 1: Discover
     let discoveries = discover_all();
@@ -57,12 +57,12 @@ fn main() {
     // Phase 3: Report
     let elapsed = start.elapsed().as_secs_f64();
     eprintln!("[{}] Complete. Brain: {} alive, {} entries ({:.1}s)",
-        chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
+        jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S"),
         after_alive, after_entries, elapsed);
 
     // Append to history file for dashboard sparkline
     let history_line = format!("{} {} {}\n",
-        chrono::Local::now().timestamp(), after_alive, after_entries);
+        jiff::Timestamp::now().as_second(), after_alive, after_entries);
     let _ = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
