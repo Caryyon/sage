@@ -1,465 +1,245 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Getting Started — SAGE</title>
-    <meta name="description" content="Get started with SAGE — install, chat, and join the decentralized AI network.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-        :root {
-            --bg-deep: #0a0a0f;
-            --bg-mid: #0f0f1a;
-            --bg-card: #141428;
-            --bg-card-hover: #1a1a35;
-            --cyan: #00ffd5;
-            --green: #39ff14;
-            --purple: #a855f7;
-            --text: #e0e0e8;
-            --text-dim: #6b6b80;
-            --border: #1e1e3a;
-        }
-        html { scroll-behavior: smooth; }
-        body {
-            font-family: 'JetBrains Mono', monospace;
-            background: var(--bg-deep);
-            color: var(--text);
-            line-height: 1.7;
-            overflow-x: hidden;
-        }
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background-image:
-                linear-gradient(rgba(0,255,213,0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0,255,213,0.03) 1px, transparent 1px);
-            background-size: 40px 40px;
-            pointer-events: none;
-            z-index: 0;
-        }
-        a { color: var(--cyan); text-decoration: none; }
-        a:hover { text-decoration: underline; }
-
-        /* Nav */
-        nav {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-            background: rgba(10,10,15,0.85);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--border);
-            padding: 0 24px;
-        }
-        nav .nav-inner {
-            max-width: 860px; margin: 0 auto;
-            display: flex; justify-content: space-between; align-items: center; height: 56px;
-        }
-        nav .logo {
-            font-weight: 700; font-size: 1rem;
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-        }
-        nav .logo:hover { text-decoration: none; }
-        nav .nav-links { display: flex; gap: 24px; }
-        nav .nav-links a { color: var(--text-dim); font-size: 0.75rem; transition: color 0.2s; }
-        nav .nav-links a:hover { color: var(--cyan); text-decoration: none; }
-
-        /* Content */
-        .content {
-            position: relative; z-index: 1;
-            max-width: 860px; margin: 0 auto;
-            padding: 88px 24px 80px;
-        }
-
-        /* Typography */
-        h1 {
-            font-size: clamp(1.8rem, 4vw, 2.6rem);
-            font-weight: 700;
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-            margin-bottom: 8px;
-        }
-        .lead {
-            font-size: 0.9rem; color: var(--text-dim); margin-bottom: 48px;
-        }
-        h2 {
-            font-size: 1.3rem; font-weight: 700; margin: 56px 0 20px;
-            padding-bottom: 8px; border-bottom: 1px solid var(--border);
-        }
-        h3 {
-            font-size: 1rem; font-weight: 500; margin: 32px 0 12px; color: var(--cyan);
-        }
-        p { margin-bottom: 16px; font-size: 0.85rem; }
-        strong { color: var(--text); }
-        ul, ol { margin: 0 0 16px 24px; font-size: 0.85rem; }
-        li { margin-bottom: 6px; }
-        hr { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
-
-        /* Code */
-        code {
-            font-family: 'JetBrains Mono', monospace;
-            background: rgba(0,255,213,0.08);
-            color: var(--cyan);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.82rem;
-        }
-        pre {
-            background: var(--bg-mid);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 20px;
-            margin: 16px 0 24px;
-            overflow-x: auto;
-            position: relative;
-        }
-        pre code {
-            background: none;
-            padding: 0;
-            color: var(--text);
-            font-size: 0.8rem;
-            line-height: 1.6;
-        }
-        pre .prompt { color: var(--text-dim); }
-        pre .output { color: var(--text-dim); }
-        pre .cmd { color: var(--cyan); }
-        pre .comment { color: #555; }
-        pre .highlight { color: var(--green); }
-
-        /* Install box with copy */
-        .install-box {
-            background: var(--bg-mid);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 16px 20px;
-            margin: 16px 0 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .install-box code {
-            background: none;
-            color: var(--cyan);
-            font-size: 0.88rem;
-            flex: 1;
-        }
-        .install-box .copy-btn {
-            background: rgba(0,255,213,0.1);
-            border: 1px solid rgba(0,255,213,0.2);
-            color: var(--cyan);
-            padding: 6px 14px;
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 0.7rem;
-            cursor: pointer;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-        .install-box .copy-btn:hover { background: rgba(0,255,213,0.2); }
-        .install-box .copy-btn.copied { background: rgba(57,255,20,0.2); border-color: var(--green); color: var(--green); }
-
-        /* Table */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 16px 0 24px;
-            font-size: 0.8rem;
-        }
-        th, td {
-            padding: 10px 16px;
-            text-align: left;
-            border-bottom: 1px solid var(--border);
-        }
-        th {
-            color: var(--text-dim);
-            font-weight: 400;
-            font-size: 0.7rem;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-        td code { font-size: 0.76rem; }
-
-        /* Callout */
-        .callout {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-left: 3px solid var(--cyan);
-            border-radius: 8px;
-            padding: 16px 20px;
-            margin: 16px 0 24px;
-            font-size: 0.82rem;
-        }
-        .callout.warning { border-left-color: #fbbf24; }
-        .callout.green { border-left-color: var(--green); }
-        .callout p { margin-bottom: 0; }
-        .callout p + p { margin-top: 8px; }
-
-        /* TOC */
-        .toc {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 20px 24px;
-            margin-bottom: 48px;
-        }
-        .toc h4 {
-            font-size: 0.7rem;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            color: var(--text-dim);
-            margin-bottom: 12px;
-        }
-        .toc ol { margin: 0; padding-left: 20px; }
-        .toc li { margin-bottom: 4px; }
-        .toc a { font-size: 0.82rem; }
-
-        /* Footer */
-        footer {
-            border-top: 1px solid var(--border);
-            padding: 32px 24px;
-            text-align: center;
-            font-size: 0.72rem;
-            color: var(--text-dim);
-            position: relative; z-index: 1;
-        }
-        footer a { color: var(--text-dim); }
-        footer a:hover { color: var(--cyan); }
-
-        @media (max-width: 600px) {
-            .content { padding: 76px 16px 60px; }
-            pre { padding: 14px; }
-            table { font-size: 0.72rem; }
-            th, td { padding: 8px 10px; }
-            .install-box { flex-direction: column; }
-            .install-box code { font-size: 0.75rem; word-break: break-all; }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs: getting started with SAGE</title>
+<meta name="description" content="Build SAGE, teach it your files, ask with citations, connect a language model or none, use it from MCP clients, and run the Observatory.">
+<meta name="theme-color" content="#03050b">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
-
-<nav>
-    <div class="nav-inner">
-        <a href="/" class="logo">🌿 SAGE</a>
-        <div class="nav-links">
-            <a href="/">Home</a>
-            <a href="/blog">Blog</a>
-            <a href="/docs">Docs</a>
-            <a href="/research">Research</a>
-            <a href="/whitepaper">Whitepaper</a>
-            <a href="https://github.com/Caryyon/sage" target="_blank">GitHub</a>
-            <a href="https://discord.gg/U999zZUuUV" target="_blank">Discord</a>
-        </div>
-    </div>
-</nav>
-
-<!-- Early Alpha Banner -->
-<div style="position:relative;z-index:99;background:rgba(251,191,36,0.1);border-bottom:1px solid rgba(251,191,36,0.25);padding:10px 24px;text-align:center;font-size:0.78rem;color:#e8d48b;font-family:'JetBrains Mono',monospace;">
-    🚧 Early Alpha — SAGE is under active development. Expect rough edges. <a href="https://discord.gg/U999zZUuUV" target="_blank" style="color:#fbbf24;text-decoration:underline;">Join Discord</a> to follow progress.
-</div>
-
-<div class="content">
-
-<h1>🌿 Getting Started with SAGE</h1>
-<p class="lead">Welcome! SAGE is an early alpha — things will be rough around the edges, but the core works and we're building fast. Here's everything you need to get running.</p>
-
-<div class="toc">
-    <h4>Contents</h4>
+<!--@head:docs--><a class="skip" href="#main">Skip to content</a>
+<header class="site-head"><div class="wrap"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">SAGE</a><nav class="nav" aria-label="Main"><a href="/memory/">How it remembers</a><a href="/docs/" aria-current="page">Docs</a><a href="/research/">Research</a><a href="/whitepaper/">Whitepaper</a><a href="/blog/">Notes</a><a href="https://github.com/Caryyon/sage">GitHub</a></nav><a class="live-link" href="/live/"><span class="dot" aria-hidden="true"></span>Live</a></div></header><!--/@head-->
+<main id="main" class="wrap">
+<div class="doc">
+  <nav class="toc" aria-label="On this page">
+    <b>On this page</b>
     <ol>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#install">Install</a></li>
-        <li><a href="#first-chat">Your First Chat</a></li>
-        <li><a href="#brain">Understanding the Brain</a></li>
-        <li><a href="#network">Joining the Network</a></li>
-        <li><a href="#keyboard">Keyboard Shortcuts</a></li>
-        <li><a href="#troubleshooting">Troubleshooting</a></li>
-        <li><a href="#whats-next">What's Next</a></li>
+      <li><a href="#install">Status and install</a></li>
+      <li><a href="#first">First steps</a></li>
+      <li><a href="#commands">Commands</a></li>
+      <li><a href="#llm">Language models</a></li>
+      <li><a href="#corrections">Corrections and dreams</a></li>
+      <li><a href="#chat">Chat</a></li>
+      <li><a href="#mcp">MCP</a></li>
+      <li><a href="#specialists">Specialists</a></li>
+      <li><a href="#data">Your data</a></li>
+      <li><a href="#observatory">The Observatory</a></li>
+      <li><a href="#troubleshooting">Troubleshooting</a></li>
+      <li><a href="#upgrading">Upgrading from v0.6</a></li>
     </ol>
+  </nav>
+  <article class="doc-body">
+    <header class="doc-head">
+      <span class="eyebrow">Docs</span>
+      <h1>Getting started with SAGE</h1>
+      <p class="lede">Point SAGE at your files, ask questions, get answers with citations, or an honest <q>I don't know</q>. Everything here runs on your machine.</p>
+      <div class="version"><span>Covers v0.7 and v0.8 (both in review)</span><span>Updated 3 December 2026</span></div>
+    </header>
+
+    <h2 id="install">Status and install</h2>
+    <div class="note warn">
+      <p><strong>Not released yet.</strong> The learning memory described here is v0.7 (<a href="https://github.com/Caryyon/sage/pull/65">pull request #65</a>) plus v0.8's corrections (<a href="https://github.com/Caryyon/sage/pull/66">pull request #66</a>), both in review. There is no release build of them yet, so build from source. The latest published release, v0.6.3, is the older design and works differently; we don't recommend it for new installs.</p>
+    </div>
+    <p>You need Rust 1.89 or newer (<code>rustup update</code>).</p>
+<pre><code>git clone https://github.com/Caryyon/sage.git
+cd sage
+git checkout v0.8/corrections        # v0.7 + corrections; becomes main once merged
+cargo build --release
+cp target/release/sage-cli ~/.local/bin/sage     # or anywhere on your PATH</code></pre>
+    <p>A plain source build downloads the embedding model (BGE-small-en-v1.5, about 134 MB) once, on the first <code>learn</code>, and ranks without the reranker. To build what releases will ship, with both models compiled in and fully offline from the first run:</p>
+<pre><code>scripts/fetch-models.sh
+cargo build --release --features bundled-models</code></pre>
+    <p><code>sage status</code> tells you which models a binary has and which one it uses. <code>--lexical-only</code> on <code>search</code> and <code>ask</code> uses keyword search alone and needs no model at all.</p>
+
+    <h2 id="first">First steps</h2>
+<pre><code>sage learn ~/notes -r                    # learn a folder and its subfolders
+sage ask "Which port does staging use?"  # an answer with citations, or "I don't know"
+sage search "staging port"               # the matching passages, ranked
+sage status                              # what SAGE knows and how it answers</code></pre>
+    <p>SAGE learns Markdown, plain text (including Project Gutenberg books), HTML (visible text only) and PDF with a text layer. Files over 50 MB, binaries, hidden folders, <code>target/</code> and <code>node_modules/</code> are skipped. Learning an unchanged file again does nothing; a changed file replaces its old version.</p>
+    <p>SAGE says it doesn't know in two ways. <q>I haven't learned anything about that yet.</q> means nothing it learned is relevant. <q>I don't know based on what I've learned.</q> means it found related passages, but none of them answers the question; <code>sage search</code> shows them.</p>
+
+    <h2 id="commands">Commands</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>sage learn &lt;paths…&gt; [-r]</code></td><td>Learn files and folders. Reports each file: added, replaced, unchanged, skipped or failed. <code>--important</code> marks what it learns.</td></tr>
+        <tr><td><code>sage ask "&lt;question&gt;"</code></td><td>Answer with citations, or abstain. <code>--no-llm</code>, <code>-k N</code>, <code>--json</code>.</td></tr>
+        <tr><td><code>sage search "&lt;query&gt;"</code></td><td>Ranked passages with source, heading and a snippet. <code>-n N</code>, <code>--json</code>, <code>--lexical-only</code>.</td></tr>
+        <tr><td><code>sage remember "&lt;text&gt;"</code></td><td>Keep a note as a source of its own, shown as <q>Note from &lt;date&gt;</q>.</td></tr>
+        <tr><td><code>sage sources</code></td><td>List everything SAGE has learned.</td></tr>
+        <tr><td><code>sage forget &lt;source&gt;</code></td><td>Forget a file, a folder, a title or a note.</td></tr>
+        <tr><td><code>sage reindex [--embedder ID]</code></td><td>Re-embed everything, for example to move a v0.6 store to the default embedder.</td></tr>
+        <tr><td><code>sage status</code></td><td>Data directory, store, embedder, reranker, answer engine, corrections. Never downloads anything.</td></tr>
+        <tr><td><code>sage dream</code></td><td>Offline consolidation: rechecks everything for corrections and prints a digest. Never changes what was learned. (v0.8)</td></tr>
+        <tr><td><code>sage chat</code></td><td>Chat in the terminal (also plain <code>sage</code>). <a href="#chat">More</a>.</td></tr>
+        <tr><td><code>sage mcp</code></td><td>Serve SAGE's memory to MCP clients over stdio. <a href="#mcp">More</a>.</td></tr>
+        <tr><td><code>sage specialist list|hire|ask|info|fire</code></td><td>Ready-made knowledge packs. <a href="#specialists">More</a>.</td></tr>
+        <tr><td><code>sage config [--path]</code></td><td>Show the config file, or where it is.</td></tr>
+        <tr><td><code>sage version</code></td><td>Version and build features.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">Commands kept from v0.6 (<code>node</code>, <code>export</code>, <code>import</code>, <code>insights</code>, <code>feedback</code>, <code>prune</code>, <code>api</code>) work on the old v0.6 grid, not on the knowledge store, and are experimental.</p>
+
+    <h2 id="llm">Language models: none, yours, or another AI's</h2>
+    <p>SAGE is the memory; the language comes from whatever model you already use, or none. It never requires a model of its own.</p>
+    <ol>
+      <li><strong>No language model.</strong> <code>ask</code> quotes the sentence that answers the question, with its source, or abstains.</li>
+      <li><strong>Your own model</strong> answers only from the passages SAGE retrieves and cites them as <code>[n]</code>.</li>
+      <li><strong>SAGE as the memory of another AI</strong>, through <a href="#mcp"><code>sage mcp</code></a>. SAGE runs no model there.</li>
+    </ol>
+    <p>Configure it in <code>config.toml</code> in the data directory (<code>sage config --path</code> prints where):</p>
+<pre><code>[llm]
+# "none": never use a language model.
+# "ollama": an Ollama server.
+# "openai-compatible": LM Studio, llama.cpp server, vLLM, Jan or a hosted API.
+# Without an [llm] section SAGE uses a local Ollama if one is running with a
+# chat model installed, and no model otherwise.
+provider = "ollama"
+model = "qwen2.5:7b"          # optional for Ollama: SAGE picks an installed chat model
+
+# provider = "openai-compatible"
+# base_url = "http://localhost:1234/v1"
+# model = "qwen2.5-7b-instruct"
+# api_key_env = "OPENAI_API_KEY"   # the NAME of the variable that holds the key</code></pre>
+    <p>If the model fails, <code>ask</code> stops with the error and tells you how to answer without it. It never quietly switches to something else. When <code>[llm]</code> points at a machine other than yours, SAGE says so on every answer: only the question and the passages retrieved for it are sent, never the whole store. Keys stay in environment variables, never in files.</p>
+
+    <h2 id="corrections">Corrections and dreams <span class="tag">v0.8</span></h2>
+    <p>When something you teach SAGE later changes a stated value (a port, a date, a price, a weekday…) and signals the change (<q>now</q>, <q>moved to</q>, <q>from 1 March</q>…), search ranks the newer passage directly above the older one and marks the older one as updated. Nothing is deleted or hidden, and the set of results and their confidence don't change: only the order, and only when the question asks about the changed value.</p>
+<pre><code>[memory]
+corrections = false    # on by default in v0.8</code></pre>
+    <p><code>sage dream</code> is SAGE's offline consolidation: no network, no language model, deterministic. It rebuilds the concept index, compares passages from different sources that name the same thing, and prints a digest that quotes both sentences of every correction so you can check them. It never writes <code>knowledge.bin</code>. Corrections can still be wrong; the README lists the known failure modes and the <a href="/research/#corrections">evidence</a>.</p>
+
+    <h2 id="chat">Chat</h2>
+    <p><code>sage chat</code> (or plain <code>sage</code>) answers every question like <code>ask</code>: retrieved, cited, or <q>I don't know</q>. The model also sees your last few turns. Nothing from the conversation is written to memory unless you ask.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>In chat</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><code>/sources</code></td><td>List what SAGE has learned</td></tr>
+        <tr><td><code>/learn &lt;path&gt; [-r]</code></td><td>Learn a file or folder</td></tr>
+        <tr><td><code>/remember &lt;text&gt;</code></td><td>Remember a note</td></tr>
+        <tr><td><code>/forget &lt;source&gt;</code></td><td>Forget a source (asks first)</td></tr>
+        <tr><td><code>/nollm</code></td><td>Turn the model off or back on</td></tr>
+        <tr><td><code>/clear</code>, <code>/help</code>, <code>/quit</code></td><td>Start over, list commands, leave</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">Flags: <code>--ollama</code>, <code>--model M</code>, <code>--url U</code>, <code>--no-llm</code>.</p>
+
+    <h2 id="mcp">MCP: SAGE as another AI's memory</h2>
+    <p><code>sage mcp</code> serves SAGE's memory over the Model Context Protocol, on stdio. Any MCP client needs the same two things: the command <code>sage</code> and the argument <code>mcp</code>. For clients that use an <code>mcpServers</code> file:</p>
+<pre><code>{
+  "mcpServers": {
+    "sage": { "command": "/usr/local/bin/sage", "args": ["mcp"] }
+  }
+}</code></pre>
+    <p>Desktop apps often don't see your shell's <code>PATH</code>, so give the absolute path (<code>which sage</code>). Set <code>"env": {"SAGE_HOME": "…"}</code> to use a data directory other than <code>~/.sage</code>.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>search</code></td><td>Ranked passages with their source, heading, relevance and an overall confidence.</td></tr>
+        <tr><td><code>recall</code></td><td>The same retrieval plus SAGE's extractive answer with citations, or an abstention.</td></tr>
+        <tr><td><code>remember</code></td><td>Store a note, like <code>sage remember</code>.</td></tr>
+        <tr><td><code>sources</code>, <code>status</code></td><td>What SAGE has learned; data directory, store size, embedder.</td></tr>
+        <tr><td><code>learn</code></td><td>Off by default. Only inside the folders you list in <code>[mcp] learn_roots</code>.</td></tr>
+        <tr><td><code>forget</code></td><td>Off by default. Only with <code>[mcp] allow_forget = true</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">What <code>search</code> and <code>recall</code> return goes to the model your MCP client uses. Full guide: <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/docs/mcp.md">docs/mcp.md</a>.</p>
+
+    <h2 id="specialists">Specialists: knowledge packs</h2>
+    <p>Ready-made packs of curated facts about one field, compiled into SAGE and built into a knowledge store on your machine in a few seconds. They answer like <code>ask</code>: cited, or <q>I don't know</q>. A pack is separate from your own memory.</p>
+<pre><code>sage specialist list                 # every pack and what it covers
+sage specialist hire accounting      # build it locally
+sage specialist ask accounting "What is a trial balance?"</code></pre>
+    <p class="small muted">Packs: accounting, content-writer, customer-support, data-analyst, devops-engineer, high-school-graduate, junior-react-dev, marketing, paralegal, software-engineer (46 to 175 facts each). <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/docs/specialists.md">docs/specialists.md</a>.</p>
+
+    <h2 id="data">Your data</h2>
+    <p>Everything is in one directory: <code>$SAGE_HOME</code> if set, else <code>~/.sage</code>. The memory itself is one file, <code>knowledge.bin</code>; <a href="/memory/">How SAGE remembers</a> explains what's in it and how it's saved.</p>
+    <ul>
+      <li><strong>Local by default.</strong> Reading, embedding, search and extractive answers run on your machine. No telemetry. Network requests happen only for the one-time model download in plain source builds, the language model you configure (or a check for an Ollama on this machine), an Ollama embedder if a store uses one, <code>sage update</code>, and the experimental v0.6 <code>sage node</code>.</li>
+      <li><strong>Crash-safe.</strong> Writes are atomic and locked, so a crash or a second <code>sage</code> can't leave a half-written store. A store SAGE can't read is reported, never replaced.</li>
+      <li><strong>Back up</strong> by copying the directory. <strong>Start over</strong> by deleting <code>knowledge.bin</code>. <strong>Try SAGE without touching your data:</strong> <code>SAGE_HOME=/tmp/sage-try sage …</code>.</li>
+    </ul>
+
+    <h2 id="observatory">The Observatory</h2>
+    <p>The <a href="/live/">Observatory</a> is a public SAGE you can watch learn. <code>sage observe</code> serves a live 3D view of a dedicated demo memory: every point is one memory, placed on a learned 3D map where similar passages sit together, with a chat beside it. Its code is on the <a href="https://github.com/Caryyon/sage/tree/feature/observatory">feature/observatory</a> branch, built on v0.7, behind the cargo feature <code>observatory</code>.</p>
+<pre><code>cargo build --release --features bundled-models,observatory
+sage observe --data-dir /srv/sage-observatory
+# then open http://127.0.0.1:8090/live/</code></pre>
+    <h3>What it reads, and under which licence</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Shelf</th><th>What</th><th>Licence (recorded per document)</th></tr></thead>
+      <tbody>
+        <tr><td>Books (always on)</td><td>A reading list of 411 well-known Project Gutenberg works, one every <code>--feed-interval</code>, from gutenberg.org or its official mirrors</td><td>US public domain</td></tr>
+        <tr><td>Encyclopedia</td><td>Wikipedia's Vital Articles (level 3), plain text with headings</td><td>CC BY-SA 4.0</td></tr>
+        <tr><td>News</td><td>Wikinews' published articles: the newest 200, then new ones as they appear</td><td>By date, as Wikinews states it (CC BY 4.0, CC BY 2.5, or public domain)</td></tr>
+        <tr><td>Courses</td><td>Wikibooks' featured books, chapter by chapter</td><td>CC BY-SA 4.0</td></tr>
+        <tr><td>Docs</td><td>The Rust Programming Language, the Kubernetes docs and MDN, each from a pinned commit</td><td>MIT or Apache-2.0; CC BY 4.0; CC BY-SA 2.5</td></tr>
+      </tbody>
+    </table></div>
+    <h3>The rules it keeps</h3>
+    <ul>
+      <li><strong>Never your memories.</strong> It refuses (before serving anything) SAGE's own data directory, anything inside or around it, v0.6 data, and any store holding a source that isn't recorded in its provenance ledger with the same SHA-256 and an accepted open licence.</li>
+      <li><strong>Read-only for visitors.</strong> The only thing a visitor can send is a rate-limited search.</li>
+      <li><strong>Questions stay private.</strong> A search is answered only to the person who asked; other viewers see the cube light up, never the text. Questions and answers aren't logged or stored.</li>
+      <li><strong>Honest labelling.</strong> The 3D map is for seeing: nearby points tend to be similar, the axes mean nothing on their own, and search compares the full embeddings, not map positions.</li>
+      <li><strong>Strict by default.</strong> A strict Content-Security-Policy, no inline script, no CDN, no tracker, no cookie.</li>
+    </ul>
+    <h3>Main options</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Flag</th><th>Default</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><code>--data-dir DIR</code></td><td>required</td><td>The Observatory's own data directory</td></tr>
+        <tr><td><code>--bind ADDR</code></td><td><code>127.0.0.1:8090</code></td><td>Where to listen</td></tr>
+        <tr><td><code>--base-path PATH</code></td><td><code>/live</code></td><td>Prefix of every route</td></tr>
+        <tr><td><code>--feed-interval D</code></td><td><code>2h</code></td><td>One book per interval</td></tr>
+        <tr><td><code>--seed-corpus DIR</code></td><td>none</td><td><code>pg&lt;id&gt;.txt</code> books learned first</td></tr>
+        <tr><td><code>--source LIST</code></td><td>books only</td><td><code>wikipedia,wikinews,wikibooks,docs</code> or <code>all</code></td></tr>
+        <tr><td><code>--layout L</code></td><td><code>som-3d</code></td><td>The learned 3D map, or <code>pca-3d</code></td></tr>
+        <tr><td><code>--search-rate N</code></td><td><code>6</code></td><td>Searches per minute per visitor</td></tr>
+        <tr><td><code>--learn-threads N</code></td><td>half the CPUs</td><td>Learning runs below searches, at a lower priority</td></tr>
+        <tr><td><code>--llm off|on</code></td><td><code>off</code></td><td>Written answers from a local Ollama on the operator's machine, checked sentence by sentence against the recalled passages; otherwise quoted</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">The full guide, with every flag, the data directory, the HTTP API, deployment and measurements: <a href="https://github.com/Caryyon/sage/blob/feature/observatory/docs/observatory.md">docs/observatory.md</a>.</p>
+
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <dl>
+      <dt><strong><code>cargo build</code> fails on <code>File::try_lock</code> or a <code>rust-version</code></strong></dt>
+      <dd><p>SAGE needs Rust 1.89 or newer: <code>rustup update</code>.</p></dd>
+      <dt><strong>The embedding model download failed</strong></dt>
+      <dd><p>A plain source build fetches it on the first <code>learn</code>. Check the network and retry, or build with <code>--features bundled-models</code>, or use <code>--lexical-only</code>.</p></dd>
+      <dt><strong>A file is <q>skipped … no text</q></strong></dt>
+      <dd><p>It has no readable text: an empty file, a page of scripts, or a scanned PDF (SAGE has no OCR).</p></dd>
+      <dt><strong><q>another sage process is writing to the knowledge store</q></strong></dt>
+      <dd><p>Another <code>learn</code>, <code>chat</code> or <code>mcp</code> holds the write lock. Nothing was changed; try again when it finishes.</p></dd>
+      <dt><strong><q>knowledge store … is damaged</q></strong></dt>
+      <dd><p>SAGE never replaces a store it can't read. Restore a backup of <code>knowledge.bin</code>, or move it aside and learn again.</p></dd>
+      <dt><strong><q>I haven't learned anything about that yet</q> for something you taught it</strong></dt>
+      <dd><p>Check <code>sage sources</code> (was it learned?) and <code>sage search "&lt;your words&gt;"</code>. A plain source build has no reranker, which finds fewer paraphrased questions; a <code>bundled-models</code> build has it.</p></dd>
+      <dt><strong><code>LLM failed …</code></strong></dt>
+      <dd><p>Fix <code>[llm]</code>, answer with <code>--no-llm</code> (<code>/nollm</code> in chat), or set <code>provider = "none"</code>.</p></dd>
+    </dl>
+    <p class="small muted">More: <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/docs/troubleshooting.md">docs/troubleshooting.md</a>, and the <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/README.md">README</a>.</p>
+
+    <h2 id="upgrading">Upgrading from v0.6</h2>
+    <ul>
+      <li><strong>Your knowledge carries over.</strong> A v0.6 <code>hdc_store.bin</code> is read in place and kept as a backup; <code>sage reindex</code> moves it to the default embedder.</li>
+      <li><strong><code>SAGE_HOME</code> is the data directory itself</strong> (v0.6 used <code>$SAGE_HOME/.sage</code>). SAGE prints the <code>mv</code> command; it never moves anything itself.</li>
+      <li><strong>No built-in language model.</strong> v0.7 answers without one, or with yours.</li>
+      <li><strong>Claims withdrawn.</strong> v0.6 advertised knowledge syncing between machines and trained specialists. Neither held up: the node never synced your documents, and the specialist brains didn't answer reliably. Specialists are now knowledge packs, and v0.7 makes only claims its evaluation backs. See <a href="/research/">Research</a>.</li>
+    </ul>
+  </article>
 </div>
-
-<!-- Prerequisites -->
-<h2 id="prerequisites">📋 Prerequisites</h2>
-
-<h3>System Requirements</h3>
-<ul>
-    <li><strong>macOS</strong> (Apple Silicon / arm64) or <strong>Linux</strong> (x86_64)</li>
-    <li>~1 GB free disk space (for the model download)</li>
-    <li>No GPU required — runs on CPU</li>
-</ul>
-
-<h3>Optional: Install Ollama</h3>
-<p>SAGE ships with an embedded SmolLM2 1.7B model that works out of the box — no extra setup needed. For access to larger models like Qwen, Llama, or Mistral, install <a href="https://ollama.com" target="_blank">Ollama</a> and use the <code>--ollama</code> flag.</p>
-
-<div class="callout green">
-    <p><strong>Default (SmolLM2):</strong> Works immediately, no dependencies. Good for getting started.</p>
-    <p><strong>With <code>--ollama</code> flag:</strong> SAGE uses whatever Ollama model you choose (e.g. qwen2.5:14b). Better output quality for complex tasks.</p>
-</div>
-
-<!-- Install -->
-<h2 id="install">📦 Install</h2>
-<p>One command:</p>
-<div class="install-box" id="installBox">
-    <code>curl -fsSL https://whatssage.ai/install.sh | bash</code>
-    <button class="copy-btn" onclick="copyInstall(event)">Copy</button>
-</div>
-<p>This downloads the <code>sage</code> binary for your platform and installs it to <code>~/.sage/bin/sage</code>. It also adds <code>~/.sage/bin</code> to your PATH.</p>
-<p>Open a <strong>new terminal</strong> after install, then verify:</p>
-<pre><code><span class="prompt">$</span> <span class="cmd">sage version</span>
-<span class="output">sage v0.2.0-alpha</span></code></pre>
-
-<!-- First Chat -->
-<h2 id="first-chat">💬 Your First Chat</h2>
-<pre><code><span class="cmd">sage chat</span></code></pre>
-
-<p>SAGE uses the embedded SmolLM2 1.7B model by default. To use Ollama instead, run <code>sage chat --ollama</code>.</p>
-
-<p>Here's what you'll see:</p>
-<pre><code><span class="output">SAGE Chat
-Engine: smollm2 (embedded)
-Brain: ~/.sage/brain.bin (0 active cells)
-
-</span><span class="cmd">you></span> What's the deal with neural cellular automata?
-
-<span class="highlight">sage></span> Neural Cellular Automata are grids of cells where each cell
-      updates based on its neighbors using small neural networks.
-      They can self-organize, self-repair, and encode information
-      as stable patterns — like a living memory substrate...
-
-<span class="output">   ┌─ Brain ──────────────────┐
-   │  · · · · · · · · · · ·  │
-   │  · · ·  ██·· · · · · ·  │
-   │  · · ████████· · · · ·  │
-   │  · · · ·██· · · · · · · │
-   │  · · · · · · · · · · ·  │
-   └──────────────────────────┘</span></code></pre>
-
-<p>The brain visualization at the bottom shows SAGE's NCA grid in real-time. As you chat, you'll see patterns form and grow — that's knowledge being encoded into the neural cellular automata.</p>
-
-<div class="callout">
-    <p><strong>Tip:</strong> Use <code>sage chat --ollama</code> to use Ollama models, or <code>sage chat --ollama --model llama3.2:3b</code> to pick a specific one. Smaller models are faster; larger models give better answers.</p>
-</div>
-
-<!-- Understanding the Brain -->
-<h2 id="brain">🧠 Understanding the Brain</h2>
-<p>The brain visualization shows SAGE's NCA (Neural Cellular Automata) grid — a 256×256 grid of cells that stores knowledge as self-organizing patterns.</p>
-
-<ul>
-    <li><strong>Dim dots</strong> — inactive cells, waiting</li>
-    <li><strong>Bright dots / blocks</strong> — active cells encoding knowledge</li>
-    <li><strong>Clusters</strong> — related concepts that have self-organized together</li>
-    <li><strong>Growth over time</strong> — the more you chat, the more the grid fills with learned patterns</li>
-</ul>
-
-<p>This isn't just a pretty animation. The grid is the actual knowledge store. When you ask SAGE a question, it queries the grid for relevant patterns and uses them to augment the LLM's response. The patterns are compact (~128 KB for the whole brain) and can be shared across the network.</p>
-
-<div class="callout">
-    <p><strong>Think of it like:</strong> The LLM handles language. The NCA grid handles memory. Together, they give SAGE both fluency and recall — without needing a massive context window.</p>
-</div>
-
-<!-- Joining the Network -->
-<h2 id="network">🔗 Joining the Network</h2>
-<pre><code><span class="cmd">sage node start</span></code></pre>
-
-<p>This starts your SAGE node and connects it to the peer-to-peer network. Here's what happens:</p>
-<ol>
-    <li><strong>LAN discovery</strong> — finds other SAGE nodes on your local network via mDNS</li>
-    <li><strong>Bootstrap connection</strong> — connects to <code>bootstrap.whatssage.ai:4001</code> to find internet peers</li>
-    <li><strong>Knowledge sync</strong> — exchanges compact NCA pattern diffs with other nodes</li>
-</ol>
-
-<h3>What gets shared (and what doesn't)</h3>
-<div class="callout green">
-    <p><strong>Shared:</strong> Compressed NCA pattern diffs — tiny (200–2000 bytes), anonymous representations of <em>what was learned</em>. Think statistical patterns, not text.</p>
-    <p><strong>NOT shared:</strong> Your conversations, your prompts, your data. Raw text never leaves your machine. PII filtering runs before any encoding.</p>
-</div>
-
-<p>You can also run in <strong>local-only mode</strong> — all the learning, none of the network:</p>
-<pre><code><span class="cmd">sage chat</span>  <span class="comment"># Just chat, no network. Brain still learns locally.</span></code></pre>
-
-<!-- Keyboard Shortcuts -->
-<h2 id="keyboard">⌨️ Keyboard Shortcuts</h2>
-<table>
-    <thead>
-        <tr><th>Key</th><th>Action</th></tr>
-    </thead>
-    <tbody>
-        <tr><td><code>PageUp</code> / <code>PageDown</code></td><td>Scroll through chat history</td></tr>
-        <tr><td><code>Shift + ←→</code></td><td>Navigate within input</td></tr>
-        <tr><td><code>Shift + ↑↓</code></td><td>Scroll output</td></tr>
-        <tr><td><code>Ctrl + C</code></td><td>Cancel current generation</td></tr>
-        <tr><td><code>/quit</code> or <code>/exit</code></td><td>Exit chat</td></tr>
-    </tbody>
-</table>
-
-<!-- Troubleshooting -->
-<h2 id="troubleshooting">🔧 Troubleshooting</h2>
-
-<h3>"Killed" on macOS</h3>
-<p>macOS may kill unsigned binaries. Fix it:</p>
-<pre><code><span class="cmd">codesign -s - ~/.sage/bin/sage</span></code></pre>
-
-<h3>Bad output quality</h3>
-<p>If responses are short, repetitive, or nonsensical — the embedded SmolLM2 may be struggling with the topic. Try using Ollama with a larger model for better results:</p>
-<pre><code><span class="comment"># Install Ollama, then:</span>
-<span class="cmd">sage chat --ollama</span></code></pre>
-
-<h3>"command not found: sage"</h3>
-<p>Make sure <code>~/.sage/bin</code> is in your PATH. Open a new terminal after install, or run:</p>
-<pre><code><span class="cmd">export PATH="$HOME/.sage/bin:$PATH"</span></code></pre>
-
-<h3>Node won't connect to peers</h3>
-<ul>
-    <li>Check your firewall allows outbound connections</li>
-    <li>Verify <code>bootstrap.whatssage.ai:4001</code> is reachable: <code>nc -zv bootstrap.whatssage.ai 4001</code></li>
-    <li>Try <code>sage node start --no-mdns</code> if mDNS causes issues</li>
-</ul>
-
-<h3>Brain file issues</h3>
-<p>If things get weird, you can reset the brain. You'll re-learn from the network when you connect:</p>
-<pre><code><span class="cmd">rm ~/.sage/brain.bin</span></code></pre>
-
-<!-- What's Next -->
-<h2 id="whats-next">🚀 What's Next</h2>
-<p>You're up and running. Here's where to go from here:</p>
-<ul>
-    <li><a href="/blog">Blog</a> — Research updates and technical deep dives</li>
-    <li><a href="/research">Research</a> — NCA training results and experimental data</li>
-    <li><a href="/whitepaper">Whitepaper</a> — The full technical architecture</li>
-    <li><a href="https://github.com/Caryyon/sage" target="_blank">GitHub</a> — Source code, issues, contributions</li>
-    <li><a href="https://discord.gg/U999zZUuUV" target="_blank">Discord</a> — Chat with the community, report bugs, follow progress</li>
-</ul>
-
-<div class="callout warning">
-    <p><strong>Remember:</strong> SAGE is early alpha. Things will break. Output quality varies. The NCA research is promising but experimental. We're building in the open — your feedback and bug reports on <a href="https://discord.gg/U999zZUuUV" target="_blank">Discord</a> make a real difference.</p>
-</div>
-
-<hr>
-
-<p style="text-align: center; color: var(--text-dim); font-size: 0.82rem;">
-    <a href="https://github.com/Caryyon/sage">GitHub</a> · 
-    <a href="https://discord.gg/U999zZUuUV">Discord</a> · 
-    <a href="/">whatssage.ai</a>
-</p>
-
-</div>
-
-<footer>
-    Built with 🐺 by the SAGE community
-</footer>
-
-<script>
-function copyInstall(e) {
-    e.stopPropagation();
-    const cmd = 'curl -fsSL https://whatssage.ai/install.sh | bash';
-    navigator.clipboard.writeText(cmd).then(() => {
-        const btn = e.target;
-        btn.textContent = 'Copied!';
-        btn.classList.add('copied');
-        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
-    });
-}
-</script>
-
+</main>
+<!--@foot--><footer class="site-foot"><div class="wrap"><div class="foot-grid">
+<div><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">SAGE</a><p>A learning memory that runs on your machine. The people's AI: open source, local, and yours.</p></div>
+<div><h2>SAGE</h2><ul><li><a href="/live/">Observatory (live)</a></li><li><a href="/memory/">How SAGE remembers</a></li><li><a href="/docs/">Docs</a></li></ul></div>
+<div><h2>Research</h2><ul><li><a href="/research/">Research program</a></li><li><a href="/whitepaper/">Whitepaper</a></li><li><a href="/blog/">Notes and archive</a></li></ul></div>
+<div><h2>Source</h2><ul><li><a href="https://github.com/Caryyon/sage">GitHub (MIT)</a></li><li><a href="https://github.com/Caryyon/sage/pull/65">v0.7, in review</a></li><li><a href="https://github.com/Caryyon/sage/pull/66">v0.8, in review</a></li></ul></div>
+</div><p class="fine">The Observatory reads only public-domain and openly licensed texts; every passage links to its original and licence. Page content as of 3 December 2026.</p></div></footer><!--/@foot-->
 </body>
 </html>
