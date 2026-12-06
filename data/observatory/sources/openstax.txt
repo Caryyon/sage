@@ -14,6 +14,7 @@
 # the brain reads English.
 #
 # max_modules: the most modules (pages) of the book read, in the book's order.
+# credit: who is credited, when the book's licence names more than OpenStax (default OpenStax).
 
 [introduction-intellectual-property]
 title = Introduction to Intellectual Property
@@ -45,4 +46,6 @@ repo = openstax/osbooks-life-liberty-and-pursuit-happiness
 commit = acb6fbe2744dd112187b6aff5946cfe969410fca
 collection = collections/life-liberty-and-pursuit-happiness.collection.xml
 slug = life-liberty-and-pursuit-happiness
+# Its preface asks for attribution to all three.
+credit = Bill of Rights Institute, OpenStax and historian content contributors
 max_modules = 300

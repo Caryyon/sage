@@ -416,7 +416,7 @@ async fn openstax_books_need_cc_by_in_licence_and_collection() {
     let keys = store.lock().unwrap().clone();
     assert!(keys.contains("openstax/physics/0001-m2.md") && keys.contains("openstax/physics/0002-m3.md"));
     let rec = &crate::observatory::guard::Provenance::load(dir.path()).unwrap().documents["openstax/physics/0002-m3.md"];
-    assert_eq!((rec.license.as_str(), rec.attribution.as_str()), ("CC BY 4.0", "OpenStax, Physics, CC BY 4.0"));
+    assert_eq!((rec.license.as_str(), rec.attribution.as_str()), ("CC BY 4.0", "OpenStax, Physics, CC BY 4.0; access for free at openstax.org"));
     assert_eq!(rec.url, "https://openstax.org/books/physics/pages/1-1-physics-definitions");
     assert!(run_batch(&mut c, Kind::Openstax, &mut st).await.unwrap().idle);
 }

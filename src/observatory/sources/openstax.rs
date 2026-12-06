@@ -25,6 +25,8 @@ pub struct Book {
     /// The book's slug on openstax.org.
     pub slug: String,
     pub max_modules: usize,
+    /// Who the book's licence page asks to be credited ("OpenStax" unless it names more).
+    pub credit: String,
 }
 
 pub fn parse_list(text: &str) -> Result<Vec<Book>, String> {
@@ -59,6 +61,7 @@ pub fn parse_list(text: &str) -> Result<Vec<Book>, String> {
                 .get("max_modules")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(200),
+            credit: s.get("credit").unwrap_or("OpenStax").to_string(),
         });
     }
     Ok(out)
@@ -290,7 +293,7 @@ pub fn module_doc(
         title: full,
         url,
         license: LICENSE,
-        attribution: format!("OpenStax, {}, {LICENSE}", book.title),
+        attribution: format!("{}, {}, {LICENSE}; access for free at openstax.org", book.credit, book.title),
         item: book.id.clone(),
         fetched_from: Some(fetched_from.to_string()),
         published: None,
@@ -394,7 +397,9 @@ pub(crate) mod tests {
             "https://openstax.org/books/physics/pages/1-1-physics-definitions-and-applications"
         );
         assert_eq!(d.key, "openstax/physics/0003-m3.md");
-        assert_eq!(d.attribution, "OpenStax, Physics, CC BY 4.0");
+        assert_eq!(d.attribution, "OpenStax, Physics, CC BY 4.0; access for free at openstax.org");
+        let lla = builtin_books().into_iter().find(|b| b.id == "life-liberty-and-pursuit-happiness").unwrap();
+        assert!(lla.credit.starts_with("Bill of Rights Institute"));
         assert!(d
             .markdown
             .contains("## Speed\n\nSpeed is distance over time."));
