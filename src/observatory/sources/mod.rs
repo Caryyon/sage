@@ -471,10 +471,13 @@ pub struct Http {
     pub requests: usize,
     /// Tests: URL prefixes sent elsewhere (`https://www.nasa.gov` → a stub server).
     pub rewrite: Vec<(String, String)>,
-    /// robots.txt per host (`None`: none, so everything is allowed).
-    robots: std::collections::HashMap<String, Option<robots::Robots>>,
+    /// robots.txt per host, when it was read (`None`: none, so everything is allowed).
+    robots: std::collections::HashMap<String, (Instant, Option<robots::Robots>)>,
     host_last: std::collections::HashMap<String, Instant>,
 }
+
+/// How long a robots.txt is kept before it is read again (RFC 9309 asks for at most a day).
+pub const ROBOTS_MAX_AGE: Duration = Duration::from_secs(24 * 3600);
 
 /// The least time between two requests to `host`: arXiv asks for three seconds
 /// (<https://info.arxiv.org/help/api/tou.html>), everyone else gets [`Http::gap`] or what their
@@ -523,12 +526,12 @@ impl Http {
     }
 
     /// [`Http::get`] for pages and feeds of sites (not APIs made for programs): only what the
-    /// host's robots.txt allows (read once per host), and no faster than [`host_gap`] or its
+    /// host's robots.txt allows (read again after [`ROBOTS_MAX_AGE`]), and no faster than [`host_gap`] or its
     /// Crawl-delay. A URL robots.txt disallows is [`DownloadError::Invalid`].
     pub async fn get_polite(&mut self, url: &str, max: usize) -> Result<Vec<u8>, DownloadError> {
         let u = check_url(url).map_err(DownloadError::Invalid)?;
         let host = u.host_str().unwrap_or_default().to_string();
-        if !self.robots.contains_key(&host) {
+        if self.robots.get(&host).is_none_or(|(at, _)| at.elapsed() >= ROBOTS_MAX_AGE) {
             let robots_url = format!("{}://{}/robots.txt", u.scheme(), u.authority());
             let r = match self.get(&robots_url, 512 * 1024).await {
                 Ok(b) => Some(robots::Robots::parse(&String::from_utf8_lossy(&b), USER_AGENT)),
@@ -536,9 +539,9 @@ impl Http {
                 Err(e) => return Err(e),
             };
             self.host_last.insert(host.clone(), Instant::now());
-            self.robots.insert(host.clone(), r);
+            self.robots.insert(host.clone(), (Instant::now(), r));
         }
-        let rules = self.robots.get(&host).cloned().flatten();
+        let rules = self.robots.get(&host).and_then(|(_, r)| r.clone());
         let path = match u.query() {
             Some(q) => format!("{}?{q}", u.path()),
             None => u.path().to_string(),
