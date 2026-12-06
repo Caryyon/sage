@@ -99,7 +99,7 @@ pd = a US Supreme Court opinion (a US government work)
 
 [court/gibbons-v-ogden]
 title = Gibbons v. Ogden
-page = Gibbons v. Ogden
+page = Gibbons v. Ogden (22 U.S. 1)/Opinion of the Court
 date = 1824-03-02
 by = Supreme Court of the United States
 pd = a US Supreme Court opinion (a US government work)
@@ -260,7 +260,7 @@ pd = given as President (a US government work)
 
 [speeches/eisenhower-farewell]
 title = Eisenhower's Farewell Address
-page = Eisenhower's farewell address
+page = Eisenhower's farewell address (press copy)
 date = 1961-01-17
 by = Dwight D. Eisenhower
 pd = given as President (a US government work)
