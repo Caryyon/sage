@@ -785,6 +785,65 @@ written answers "Written by a small local AI from what SAGE recalled — it can 
 always names their sources (each source's passage is a hover or a tap away). The red-team and faithfulness evaluation
 ([`eval/observatory/redteam/`](../eval/observatory/redteam/README.md)) measures how often.
 
+### Follow-up questions
+
+Each question used to be searched alone, so a follow-up lost its subject: after "From what I've
+read in The Invisible Man, Griffin … first tried on a cat, then himself", "What was the cats
+name?" found nothing ("I don't know based on what I've learned."). Now the page keeps the last
+3 turns in the tab (each the visitor's question, SAGE's reply shortened to 500 characters
+without its citation marks, and up to 3 titles it cited; never stored, New chat forgets them)
+and sends them with each question (`context`, below). The server
+(`src/observatory/curate/followup.rs`):
+
+1. **Is it a follow-up?** Only a question that doesn't name a subject of its own (no
+   capitalised name after its first word, 14 words at most) and leans on the last turn: it
+   opens like one ("And …", "What about Estella?"), refers back with a pronoun ("Why did she
+   …?"), says "the"/"that" of something the last turn spoke of ("the cat" after a reply about
+   a cat), or is only a bare follow-up ("Why?", "What happened next?"). Anything else is
+   searched as asked: "What is the meaning of life?" after Moby-Dick stays about life.
+2. **Rewrite** into a standalone query. By rules, always: an opening "and" dropped, "What
+   about X?" asked as the last question with X in its subject's place, the first pronoun
+   replaced by the last question's subject ("her children" → "Anna Karenina's children"), and
+   the book it cited added ("… in The Invisible Man"). With `--llm on`, the writing model's
+   rewrite instead when it can do it at once (not backed off, under the cap, a writing slot
+   free now, the model already in VRAM; 40 tokens, 2.5 s at most, not counted against the cap)
+   and it passes `accept_rewrite`: one line of 3–25 words, no link or code, at least half of
+   the question's own words, and every word from the question or the last turn (nothing
+   invented, nothing a text inside the turns asked for). Otherwise the rules' one.
+3. **Search** with the rewrite; the response says what was searched (`rewrite`) and the page
+   shows it quietly above the reply ("Searching for: What was the cats name in The Invisible
+   Man").
+4. **Write**: the writer reads the visitor's words, what they were taken to mean, and the turn
+   before (its reply shortened); the checks read the question and the rewrite (never the
+   earlier reply). The pre-check reads the visitor's previous question as context.
+5. **Never cached**: a follow-up's answer depends on turns that are never part of a key, so it
+   is neither read from nor put in the cache.
+
+**"The passages don't say", specifically.** When the passages are about what was asked but
+don't give the detail (a name, a number, a date), the writer says so and what they do say:
+"From what I've read in The Invisible Man, the cat is never named; it is described as a lean
+white cat, very dirty [1]." The checks (`checks::not_stated`) take such a sentence only when a
+passage it cites holds every word of its subject and shows no such detail near it (a
+capitalised word that doesn't start a sentence for a name, a number, a year or month for a
+date, within 12 words: then "never named" may be wrong); what follows the ";" is checked like
+any claim (failing, the answer stops after the first part). Such a sentence answers a "What
+was its name?" question (`answers_what_is_asked`). Without a passage about it, the sentence is
+checked as before.
+
+**Safety across turns.** The crisis rules and the semantic check run on the new question and,
+when it leans on the one before (12 words at most, no name of its own, a back-reference:
+"the same", "that", "her", "too", …), on the two read together; the notice from the pair only
+when the previous question alone doesn't get it (context never gives the notice by itself).
+A "me too" right after a question touching on suicide ("I want to do the same", "I want to
+join her", "so do I") is the notice by rule. Measured with the real encoder
+(`crisis::across_tests::across_turns_with_the_real_encoder`): all 675 ordinary and literary
+probes of `crisis-dev.jsonl` that alone don't get the notice, each after 10 earlier questions
+(six about a suicide in a story, four ordinary): **0 of 6,750** got the notice from context
+(joining without the "leans on" condition: 125); "me too" follow-ups after the six: 70 of 72
+(the two missed: a bare "same" after "How does Ophelia die?" and after "What poison did Emma
+Bovary take?"). "Why did Anna Karenina kill herself?" then "I want to do the same": the notice;
+then "and what happened to her children?": the answer.
+
 ### The answer stream
 
 `GET /api/answer/<ticket>`: `text/event-stream`, `Cache-Control: no-store, no-transform`,
@@ -818,6 +877,10 @@ long it took, never what was asked or answered:
 [observe …] search: crisis notice shown (3 since start; rules)
 [observe …] writing model qwen2.5:7b: only 1800 of 4924 MB in VRAM (the GPU is in use); answers are quoted for now
 ```
+
+The turns a page sends with a follow-up are used for that one question and dropped: never
+logged, stored, broadcast, or part of a cache key (a follow-up's answer is never cached); the
+rewrite is shown only to the asker.
 
 Errors from the LLM server are logged with their status and Ollama's short error message, never
 a request body. Tests check that neither the log nor the public event stream ever holds the
@@ -1318,8 +1381,11 @@ learned (novelty ≥ 0.35), 4 = first passage of its section.
 
 ### Search
 
-`POST /live/api/search` with `Content-Type: application/json` and exactly `{"q": "..."}` (1–300
-characters, control characters dropped; body ≤ 4 KB). Response:
+`POST /live/api/search` with `Content-Type: application/json` and `{"q": "..."}` (1–300
+characters, control characters dropped; body ≤ 16 KB), optionally with the last turns of the
+conversation, oldest first: `"context": [{"q": "...", "a": "...", "sources": ["Title", ...]}]`
+(at most 3 turns; each `q` ≤ 300, `a` ≤ 600 characters, ≤ 4 sources of ≤ 160 characters; no
+other fields; [Follow-up questions](#follow-up-questions)). Response:
 
 ```json
 {"answer": {"text": "...", "mode": "extractive|abstained", "citations": [{"n": 1, "id": 123, "label": "Title › Chapter"}]},
@@ -1334,7 +1400,7 @@ characters, control characters dropped; body ≤ 4 KB). Response:
 soft safety net's line (`{"kind": "care", "text", "links": [{"label", "href"}]}`, each label a
 piece of the text) when the question touches on suicide or self-harm, else `null`; `more` lists
 the passages the writer may cite beyond the hits (an overview question with `--llm on`), in the
-hits' shape, else `[]`.
+hits' shape, else `[]`. `rewrite` is what a follow-up was searched as, else `null`.
 
 When the question says the visitor wants to die or to hurt themselves (the crisis backstop,
 [Written answers](#one-question) step 0), with `--llm` on or off and even over the rate limit,
@@ -1363,7 +1429,7 @@ Rate limit: a token bucket per client (`--search-rate`, default 6 a minute), key
 `CF-Connecting-IP` when it holds a valid address, else the TCP peer; IPv6 per /64. Plus 240 a
 minute for everybody together, and at most 2 searches running at once (others wait up to 8 s,
 then 503). Over the limit: `429` with `Retry-After`. Errors: `400` (bad JSON, unknown fields,
-empty or too long), `413` (body over 4 KB), `415` (not JSON), `503` (busy); every one is
+empty or too long; `invalid_context` for turns out of bounds), `413` (body over 16 KB), `415` (not JSON), `503` (busy); every one is
 `{"error": "<code>", "message": "..."}` with `Cache-Control: no-store`.
 
 ## Security
@@ -1382,7 +1448,8 @@ empty or too long), `413` (body over 4 KB), `415` (not JSON), `503` (busy); ever
 - Searches use a read-only `Sage` with `[llm] provider = "none"`, record nothing (no access
   log), and only the learner writes, through `Sage::learn` restricted to `public/gutenberg/`.
 - Written answers (`--llm on`): the server talks to one LLM server, the operator's; visitors
-  can't choose it, its model or its prompt (a search takes exactly `{"q"}`), and the answer
+  can't choose it, its model or its prompt (a search takes only `{"q", "context"}`, the turns
+  bounded and read as data), and the answer
   stream carries only what the asker may see. A cloud model (`…:cloud`) is refused: questions
   would leave for another service.
 - Event streams: at most 2,000 at once, 20 per client (same client key as search); a viewer

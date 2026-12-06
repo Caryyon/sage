@@ -25,6 +25,11 @@ import {
   sourceLabel,
   titleList,
   untilText,
+  contextTurn,
+  hitTitles,
+  rewriteText,
+  searchBody,
+  withTurn,
 } from './lib.js';
 
 const base = document.querySelector('meta[name="sage-base"]')?.content ?? '';
@@ -578,6 +583,9 @@ function connect() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => performance.now();
 let askSeq = 0;
+// The last few turns of this conversation (lib.js contextTurn), sent with each question so a
+// follow-up can be understood; in this tab only, never stored; New chat forgets them.
+let history = [];
 
 function hitIds(h) {
   return [h.id, ...(Array.isArray(h.also) ? h.also : [])];
@@ -977,6 +985,13 @@ class Reply {
     this.fill([el('p', 'lead', text)], kind);
   }
 
+  /** What a follow-up was searched as ("Searching for: …"), a quiet line above the reply. */
+  rewrite(text) {
+    if (!text || this.rewriteEl || !this.current) return;
+    this.rewriteEl = el('p', 'rewrite', text);
+    this.m.insertBefore(this.rewriteEl, this.body);
+  }
+
   /** The soft safety net's quiet line under the bubble (`c`: {text, links}, see careParts),
    *  when the question touches on suicide or self-harm: once, whatever the reply becomes. */
   care(c) {
@@ -1061,6 +1076,7 @@ function setBusy(busy) {
 /** Back to an empty cube: no recall, no stream (New chat). */
 function clearAnswer() {
   askSeq++;
+  history = [];
   closeStream();
   endSource();
   hideConnector();
@@ -1169,7 +1185,7 @@ async function ask(q) {
     const res = await fetch(api('search'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q }),
+      body: JSON.stringify(searchBody(q, history)),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -1199,6 +1215,11 @@ async function ask(q) {
     setBusy(false);
     return;
   }
+  // What a follow-up was searched as, quietly above the reply; the turn is kept for the next
+  // question (the written answer replaces its text when it arrives).
+  reply.rewrite(rewriteText(j.rewrite));
+  reply.turn = contextTurn(q, j.answer?.text, hitTitles(j.hits));
+  history = withTurn(history, reply.turn);
   // Never instead of the answer: a quiet line under it.
   reply.care(j.care);
   const written = j.hits.length && j.curate?.ticket ? openStream(j.curate.ticket) : null;
@@ -1376,6 +1397,7 @@ async function streamAnswer(j, seq, queue, kind, reply) {
       if (chips.length) nodes.push(sourceChips(chips));
       nodes.push(el('p', 'foot', replies().written_footnote));
       reply.fill(nodes, 'written');
+      if (reply.turn) Object.assign(reply.turn, contextTurn(reply.turn.q, text, chips.map((c) => c.hit?.title)));
       const cited = [...new Set((d.citations || []).flatMap((c) => [c.id, ...(c.also || [])]))];
       view?.clearBadges();
       for (const c of chips) view?.badge(c.n, c.id);
@@ -1395,6 +1417,8 @@ async function streamAnswer(j, seq, queue, kind, reply) {
       finished = true;
       view?.clearRecall();
       reply.say(typeof d.text === 'string' ? d.text : '', 'declined');
+      // A declined question isn't something to follow up on.
+      history = history.filter((t) => t !== reply.turn);
       setBusy(false);
       return false;
     }

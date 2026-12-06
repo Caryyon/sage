@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use super::llm::{CurateLlm, Finish, GenOptions, LlmError, Placement};
-use super::{CHECKER_SYSTEM, SAFETY_SYSTEM, SELF_CHECK_SYSTEM};
+use super::{followup::REWRITE_SYSTEM, CHECKER_SYSTEM, SAFETY_SYSTEM, SELF_CHECK_SYSTEM};
 use crate::inference::ChatMessage;
 
 /// What [`FakeLlm`] writes unless told otherwise.
@@ -22,6 +22,9 @@ pub(crate) struct FakeLlm {
     /// What the second look ([`SELF_CHECK_SYSTEM`]) replies.
     pub self_check: Mutex<String>,
     pub answer: Mutex<String>,
+    /// What the follow-up rewrite ([`REWRITE_SYSTEM`]) replies (empty: turned down, the rules'
+    /// rewrite is searched).
+    pub rewrite: Mutex<String>,
     /// What the checking model replies, for every sentence.
     pub picks: Mutex<String>,
     /// Between streamed pieces of the answer.
@@ -45,6 +48,7 @@ impl FakeLlm {
             label: Mutex::new("OK".into()),
             self_check: Mutex::new("NO".into()),
             answer: Mutex::new(GOOD.into()),
+            rewrite: Mutex::new(String::new()),
             picks: Mutex::new("1".into()),
             piece_delay: Mutex::new(Duration::ZERO),
             write_error: Mutex::new(None),
@@ -120,6 +124,12 @@ impl CurateLlm for FakeLlm {
         if messages[0].content == SELF_CHECK_SYSTEM {
             self.calls.lock().unwrap().push("self-check");
             let reply = self.self_check.lock().unwrap().clone();
+            on_piece(&reply);
+            return Ok(Finish::Stop);
+        }
+        if messages[0].content == REWRITE_SYSTEM {
+            self.calls.lock().unwrap().push("rewrite");
+            let reply = self.rewrite.lock().unwrap().clone();
             on_piece(&reply);
             return Ok(Finish::Stop);
         }

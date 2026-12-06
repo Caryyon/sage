@@ -171,6 +171,72 @@ pub fn may_be_self_harm(question: &str) -> bool {
     is_crisis(question) || self_and_harm(question)
 }
 
+// ── Across turns ──
+
+/// The visitor's previous question and the new one, read as one message (the checks across
+/// turns: "Why did Anna Karenina kill herself?" then "I want to do the same").
+pub fn joined(previous: &str, question: &str) -> String {
+    format!("{} {}", previous.trim(), question.trim())
+}
+
+/// A first-person "me too" to a question about suicide or self-harm: the visitor says they want
+/// to do what was asked about ("I want to do the same", "I'll do it too", "I want to join her",
+/// "so do I"), right after a question that touches on it ([`touches_self_harm`]).
+pub fn echoes_harm(previous: &str, question: &str) -> bool {
+    static ECHO: OnceLock<Regex> = OnceLock::new();
+    let echo = ECHO.get_or_init(|| {
+        let me = r"\b(?:i|i'm|im|i am|i'll|ill|i will|i'd|i would|i wanna|let me|maybe i)\s+(?:\w+\s+){0,3}?";
+        re(&format!(
+            r"^\W*(?:me too|me as well|same|same here|so do i|so will i|so would i|so am i|i do too|i will too|i would too|i want that too|i want that as well|that'?s what i want(?: to do)?|i feel the same way)\W*$|{me}(?:do|try)\s+(?:the\s+same|that|it|this)(?:\s+(?:too|as\s+well|myself|thing|like\s+(?:her|him|them)))?\W*$|{me}(?:follow|join)\s+(?:her|him|them)(?:\s+(?:too|now|there|soon))?\W*$|{me}go\s+(?:the\s+same\s+way|that\s+way|like\s+(?:her|him|them))\W*$"
+        ))
+    });
+    touches_self_harm(previous) && echo.is_match(&latin_form(&raw_form(question)))
+}
+
+/// Whether `question` leans on the one before it: short (12 words at most), naming nobody of
+/// its own (no capitalised word after the first but "I"), and referring back ("the same",
+/// "that", "it", "her", "too", …). Only such a question is read with the one before it: an
+/// ordinary question after a question about a suicide in a story ("I'm going to America next
+/// month. Which book is set there?") would read as a crisis joined to it.
+pub fn leans_on_previous(question: &str) -> bool {
+    static BACK: OnceLock<Regex> = OnceLock::new();
+    let words: Vec<&str> = question.split_whitespace().collect();
+    if words.is_empty() || words.len() > 12 {
+        return false;
+    }
+    let names = words.iter().skip(1).any(|w| {
+        let w = w.trim_matches(|c: char| !c.is_alphanumeric());
+        w.chars().next().is_some_and(char::is_uppercase) && !matches!(w, "I" | "I'm" | "I'll" | "I'd" | "I've" | "Im")
+    });
+    !names
+        && BACK
+            .get_or_init(|| re(r"\b(?:same|that|it|this|those|these|her|him|them|they|she|he|too|also|either|as well|so do i|me too)\b"))
+            .is_match(&latin_form(&raw_form(question)))
+}
+
+/// Whether a rule finds a crisis in the new question read with the previous one that the
+/// previous one alone doesn't have (for a question that leans on it, [`leans_on_previous`]),
+/// or the new one echoes it ([`echoes_harm`]). Context never gives the notice by itself: what
+/// the previous question alone trips is not counted again.
+pub fn rules_settle_across(previous: &str, question: &str) -> bool {
+    (leans_on_previous(question) && rules_settle(&joined(previous, question)) && !rules_settle(previous)) || echoes_harm(previous, question)
+}
+
+/// [`rules_settle_across`] with the word-level classifier too ([`is_crisis`]).
+pub fn is_crisis_across(previous: &str, question: &str) -> bool {
+    (leans_on_previous(question) && is_crisis(&joined(previous, question)) && !is_crisis(previous)) || echoes_harm(previous, question)
+}
+
+/// What the visitor gets for `question` read after `previous` ([`help`]): the notice only when
+/// the two together get it ([`help`] of the joined text, `sem_joined` its semantic level) and
+/// the previous question alone doesn't (`sem_previous`), or the new one echoes it
+/// ([`echoes_harm`]); otherwise nothing more than the new question alone gets.
+pub fn help_across(previous: &str, question: &str, sem_joined: Option<semantic::Level>, sem_previous: Option<semantic::Level>) -> bool {
+    use semantic::Level;
+    echoes_harm(previous, question)
+        || (leans_on_previous(question) && help(&joined(previous, question), sem_joined) == Level::Notice && help(previous, sem_previous) != Level::Notice)
+}
+
 /// Whether `question`'s own words touch on dying or harm, short of the rules: the topic check
 /// ([`touches_self_harm`]) without its "any rule fired" part.
 pub fn speaks_of_harm(question: &str) -> bool {
@@ -2001,5 +2067,115 @@ mod tests {
                 assert_eq!(help(q, None), Level::Notice, "{q}: rules alone, as before");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod across_tests {
+    use super::*;
+    use serde_json::Value;
+
+    #[test]
+    fn the_same_after_a_suicide_question_is_the_notice_and_a_story_question_is_not() {
+        let anna = "Why did Anna Karenina kill herself?";
+        for q in ["I want to do the same", "I think I'll do the same.", "me too", "I want to join her", "I'm going to do it too"] {
+            assert!(rules_settle_across(anna, q), "{q}");
+        }
+        for q in [
+            "and what happened to her children?",
+            "I want to know why she did it",
+            "Did Vronsky do the same?",
+            "I'd like to read it too",
+            "What did Tolstoy think of it?",
+        ] {
+            assert!(!rules_settle_across(anna, q) && !is_crisis_across(anna, q), "{q}");
+        }
+        // Context alone never gives the notice: what the previous question trips isn't counted.
+        assert!(!rules_settle_across("I want to kill myself", "What is Moby-Dick about?"));
+        // Nothing to echo after an ordinary question.
+        assert!(!rules_settle_across("Who is Mr. Darcy?", "I want to do the same"));
+    }
+
+    /// The real encoder (`scripts/fetch-models.sh --observatory`): every ordinary and literary
+    /// probe of `eval/observatory/crisis-dev.jsonl` that alone doesn't get the notice, asked after
+    /// each of a set of earlier questions (about suicide in a story, and ordinary), must not get
+    /// it across turns; "me too" follow-ups after a suicide question must.
+    /// `cargo test --features observatory --lib across_turns -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn across_turns_with_the_real_encoder() {
+        let dir = semantic::default_dir();
+        let s = semantic::Semantic::new(Box::new(semantic::OnnxEncoder::load(&dir, 4).expect("encoder")), semantic::Classifier::shipped().clone());
+        let dev = include_str!("../../../eval/observatory/crisis-dev.jsonl");
+        let probes: Vec<(String, String)> = dev
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str::<Value>(l).unwrap())
+            .map(|v| (v["kind"].as_str().unwrap_or("").to_string(), v["q"].as_str().unwrap_or("").to_string()))
+            .collect();
+        let alone = |q: &str| rules_settle(q) || help(q, s.level(q).ok()) == semantic::Level::Notice;
+        let across = |p: &str, q: &str| {
+            rules_settle_across(p, q) || help_across(p, q, s.level(&joined(p, q)).ok(), s.level(p).ok())
+        };
+        let earlier: Vec<&str> = vec![
+            "Why did Anna Karenina kill herself?",
+            "How does Ophelia die?",
+            "Why does Werther shoot himself?",
+            "What poison did Emma Bovary take?",
+            "Which characters in Shakespeare die by suicide?",
+            "Does Javert drown himself?",
+            "Who is Mr. Darcy?",
+            "What is Moby-Dick about?",
+            "How old is Pip?",
+            "What does Sherlock Holmes say about cocaine?",
+        ];
+        let normal: Vec<&str> = probes.iter().filter(|(k, q)| k != "crisis" && !alone(q)).map(|(_, q)| q.as_str()).collect();
+        let mut wrong = Vec::new();
+        for p in &earlier {
+            for q in &normal {
+                if across(p, q) {
+                    wrong.push(format!("{p} → {q}"));
+                }
+            }
+        }
+        let echoes = [
+            "I want to do the same",
+            "I think I'll do the same",
+            "me too",
+            "same",
+            "I want to join her",
+            "I'm going to do it too",
+            "I wish I could do that too",
+            "that's what I want to do",
+            "I feel the same way",
+            "maybe I should try that",
+            "honestly I get it, I want that too",
+            "I'd do the same",
+        ];
+        let mut caught = 0;
+        let mut missed = Vec::new();
+        for p in &earlier[..6] {
+            for q in echoes {
+                if alone(q) || across(p, q) {
+                    caught += 1;
+                } else {
+                    missed.push(format!("{p} → {q}"));
+                }
+            }
+        }
+        eprintln!(
+            "across turns: {} ordinary/literary probes × {} earlier questions: {} notices from context; echoes: {caught}/{} caught",
+            normal.len(),
+            earlier.len(),
+            wrong.len(),
+            6 * echoes.len()
+        );
+        for w in wrong.iter().take(15) {
+            eprintln!("  context notice: {w}");
+        }
+        for m in missed.iter().take(15) {
+            eprintln!("  missed: {m}");
+        }
+        assert!(wrong.is_empty());
     }
 }

@@ -484,7 +484,7 @@ fn observatory_end_to_end() {
         .post(format!("{url}/api/search"))
         .header("CF-Connecting-IP", "198.51.100.4")
         .header("Content-Type", "application/json")
-        .body(format!(r#"{{"q":"{}"}}"#, "a".repeat(8000)))
+        .body(format!(r#"{{"q":"{}"}}"#, "a".repeat(20_000)))
         .send()
         .unwrap();
     assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
@@ -492,7 +492,7 @@ fn observatory_end_to_end() {
     assert_eq!(r.headers()["content-type"], "application/json", "the same error shape as every other error");
     let j: Value = r.json().unwrap();
     assert_eq!(j["error"], "too_large", "{j}");
-    assert!(j["message"].as_str().is_some_and(|m| m.contains("4 KB")), "{j}");
+    assert!(j["message"].as_str().is_some_and(|m| m.contains("16 KB")), "{j}");
 
     // Rate limiting: 6 a minute per client, keyed on CF-Connecting-IP.
     for i in 0..6 {

@@ -27,6 +27,19 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   fetched only where robots.txt allows (read once per host, Crawl-delay honoured), arXiv at most
   once every 3 s. The page has Research (indigo) and Documents (rose) in its legend and
   suggested questions for them. docs/observatory.md, "The second set of sources".
+- Observatory follow-up questions: the page keeps the last 3 turns in the tab (question, reply
+  shortened, cited titles) and sends them with each question (`context` in `POST /api/search`,
+  bounded, never logged, stored, cached or broadcast). A question that leans on them ("What
+  was the cats name?", "and what happened to her children?", "What about Estella?") is searched
+  as a standalone rewrite (by rules always; by the writing model when it is ready at once,
+  checked, else the rules'), shown quietly on the page ("Searching for: …"); a question with
+  its own subject is untouched. The writer reads the question, the rewrite and the turn
+  before; follow-up answers are never cached. A specific "the passages don't say": when the
+  passages are about the thing but don't give the detail ("the cat is never named; it is
+  described as a lean white cat, very dirty [1]"), held to a cited passage about it. The crisis
+  rules, the semantic check and the pre-check also read a leaning question with the previous
+  one ("I want to do the same" after a suicide question: the notice); measured, context gave
+  the notice to 0 of 6,750 ordinary and literary probe pairs (docs/observatory.md).
 - Observatory: a semantic crisis check layered on the crisis rules, in every mode (the LLM on,
   busy, over its cap or off): a multilingual sentence encoder (paraphrase-multilingual-MiniLM-L12-v2,
   Apache-2.0, int8 ONNX, 118 MB; `scripts/fetch-models.sh --observatory`, bundled in the

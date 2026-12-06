@@ -617,3 +617,51 @@ export function pickSuggestions(catalog, have, { n = 3, exclude = [], rand = Mat
   }
   return out;
 }
+
+// ── Conversation context (follow-ups) ─────────────────────────────────────────────────────
+// The last few turns stay in this tab only (never stored) and go with each question, so the
+// server can tell what a follow-up ("What was the cat's name?") is about. Bounds as the
+// server's (src/observatory/curate/followup.rs), in characters.
+
+export const CONTEXT_TURNS = 3;
+export const CONTEXT_QUESTION_CHARS = 300;
+export const CONTEXT_ANSWER_CHARS = 500;
+export const CONTEXT_SOURCES = 3;
+export const CONTEXT_TITLE_CHARS = 120;
+
+/** `s` with whitespace collapsed, at most `n` characters (whole code points, an ellipsis when cut). */
+export function clipText(s, n) {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+  const chars = Array.from(t);
+  return chars.length > n ? `${chars.slice(0, n - 1).join('').trimEnd()}…` : t;
+}
+
+/** One turn as the page keeps it: the question, the reply's text (citation marks dropped,
+ *  shortened) and the titles it cited (at most CONTEXT_SOURCES, each shortened, no repeats). */
+export function contextTurn(q, text, titles = []) {
+  const a = clipText(String(text ?? '').replace(/\s*\[\d+\]/g, ''), CONTEXT_ANSWER_CHARS);
+  const sources = [...new Set((Array.isArray(titles) ? titles : []).map((t) => clipText(t, CONTEXT_TITLE_CHARS)).filter(Boolean))].slice(0, CONTEXT_SOURCES);
+  return { q: clipText(q, CONTEXT_QUESTION_CHARS), a, sources };
+}
+
+/** The conversation with `turn` added: its last CONTEXT_TURNS turns. */
+export function withTurn(history, turn) {
+  return [...(Array.isArray(history) ? history : []), turn].filter((t) => t && typeof t.q === 'string' && t.q).slice(-CONTEXT_TURNS);
+}
+
+/** The search request's body: the question, with the turns before it when there are any. */
+export function searchBody(q, history) {
+  const context = (Array.isArray(history) ? history : []).slice(-CONTEXT_TURNS).map((t) => ({ q: t.q, a: t.a || '', sources: t.sources || [] }));
+  return context.length ? { q, context } : { q };
+}
+
+/** The quiet line saying what a follow-up was searched as ('' when it was searched as asked). */
+export function rewriteText(rewrite, template = 'Searching for: {q}') {
+  if (typeof rewrite !== 'string' || !rewrite.trim()) return '';
+  return template.replace('{q}', clipText(rewrite, 200));
+}
+
+/** The titles of the passages a quoted reply came from (relevant hits, best first). */
+export function hitTitles(hits) {
+  return (Array.isArray(hits) ? hits : []).filter((h) => h && h.relevance !== 'none' && typeof h.title === 'string').map((h) => h.title);
+}

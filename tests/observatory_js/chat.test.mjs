@@ -6,6 +6,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  CONTEXT_TURNS,
+  clipText,
+  contextTurn,
+  hitTitles,
+  rewriteText,
+  searchBody,
+  withTurn,
   booksText,
   catalogIdsIn,
   normalizeMessage,
@@ -305,4 +312,28 @@ test('every suggested question is a question for the books', () => {
       assert.ok(q.length <= 80 && q.endsWith('?'), q);
     }
   }
+});
+
+test('the conversation context: the last turns, shortened, citation marks dropped', () => {
+  const t = contextTurn('How did Griffin become invisible?', 'From what I\'ve read in The Invisible Man, he tried it on a cat first [1][2].', ['The Invisible Man', 'The Invisible Man', '']);
+  assert.deepEqual(t, { q: 'How did Griffin become invisible?', a: 'From what I\'ve read in The Invisible Man, he tried it on a cat first.', sources: ['The Invisible Man'] });
+  const long = contextTurn('q', 'word '.repeat(400), ['a', 'b', 'c', 'd']);
+  assert.ok(Array.from(long.a).length <= 500 && long.a.endsWith('…'));
+  assert.equal(long.sources.length, 3);
+  // Whole code points: an emoji is never cut in half (the server would refuse the request).
+  assert.equal(clipText('😀😀😀', 2), '😀…');
+  let h = [];
+  for (let i = 0; i < 5; i++) h = withTurn(h, contextTurn(`q${i}`, `a${i}`));
+  assert.deepEqual(h.map((x) => x.q), ['q2', 'q3', 'q4']);
+  assert.equal(h.length, CONTEXT_TURNS);
+  assert.deepEqual(searchBody('Why?', []), { q: 'Why?' });
+  assert.deepEqual(searchBody('Why?', [t]).context, [t]);
+  assert.ok(JSON.stringify(searchBody('Why?', h)).length < 16 * 1024);
+});
+
+test('a follow-up says what it was searched as; a question searched as asked says nothing', () => {
+  assert.equal(rewriteText('What was the cats name in The Invisible Man'), 'Searching for: What was the cats name in The Invisible Man');
+  assert.equal(rewriteText(null), '');
+  assert.equal(rewriteText('  '), '');
+  assert.deepEqual(hitTitles([{ title: 'A', relevance: 'high' }, { title: 'B', relevance: 'none' }, { relevance: 'low' }]), ['A']);
 });

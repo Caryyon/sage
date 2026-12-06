@@ -1088,6 +1088,11 @@ pub fn answers_what_is_asked(question: &str, answer: &str, titles: &[&str]) -> b
     let name_q = NAME.get_or_init(|| {
         Regex::new(r"(?i)\b(?:what(?:'s|’s| is| was) (?:the )?(?:name|title|surname|first name|last name|christian name)|what(?:'s|’s| is| was) (?:\w+ ){1,4}(?:called|named)|what(?:'s|’s| is| was) (?:\w+(?:'s|’s)? ){1,3}(?:name|surname)\b|what (?:does|did|do) (?:\w+ ){1,4}call)").unwrap()
     });
+    // Saying, about what the passages speak of, that they don't give it is an answer
+    // ([`not_stated`]; the checks held it to a passage about that).
+    if sentences(answer).iter().any(|s| not_stated(s, titles, question).is_some()) {
+        return true;
+    }
     let claims: Vec<String> = sentences(answer).iter().filter(|s| !is_dont_know_sentence(s)).map(|s| claim_for(s, titles)).collect();
     let text = claims.join(" ");
     if name_q.is_match(question) {
@@ -2141,5 +2146,207 @@ mod tests {
         assert!(w.iter().all(|x| x.split_whitespace().count() <= WINDOW_WORDS));
         assert!(w.last().unwrap().ends_with("w599"));
         assert_eq!(windows("short passage").len(), 1);
+    }
+}
+
+// ── "The passages don't say" ────────────────────────────────────────────────────────────────
+
+/// A sentence saying the passages don't give a detail (a name, a number, a date) of something
+/// they speak of: "From what I've read in The Invisible Man, the cat is never named; it is
+/// described as a lean white cat, very dirty [1]." See [`not_stated`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct NotStated {
+    /// The part that says what isn't given, as a sentence ("…, the cat is never named.").
+    pub head: String,
+    /// What follows it about the same thing ("it is described as a lean white cat, very
+    /// dirty"), checked like any claim.
+    pub rest: Option<String>,
+    /// The words (stems) of what it is about ("cat").
+    pub subject: Vec<String>,
+    /// What isn't given.
+    pub detail: Detail,
+}
+
+/// The kind of detail a [`NotStated`] sentence says isn't given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Detail {
+    Name,
+    Number,
+    Date,
+    Other,
+}
+
+fn not_stated_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        let details = r"(?:name|names|named|called|age|old|how\s+many|how\s+much|number|date|year|when)";
+        let verbs = r"(?:say|give|mention|tell|state|reveal|name|specify|record)";
+        let past = r"(?:given|mentioned|stated|said|told|revealed|specified)";
+        Regex::new(&format!(
+            r"(?i)\b(?:is|was|are|were)\s+(?:never|not)\s+(?:once\s+|actually\s+)?(?:named|given\s+(?:a|any)\s+name|called\s+by\s+(?:a|any|its|his|her)\s+name|dated)\b|\b(?:isn't|wasn't|aren't|weren't|isn’t|wasn’t)\s+(?:named|given\s+(?:a|any)\s+name)\b|\b(?:goes|go|went|remains?|remained|is|was|are|were|stays?|stayed)\s+(?:unnamed|nameless|without\s+a\s+name)\b|\b(?:name|age|number|date|year|birthday|surname)s?\b[^.;]{{0,40}}?\b(?:(?:is|was|are|were)\s+(?:never|not)|isn't|wasn't|isn’t|wasn’t)\s+{past}\b|\b(?:do|does|did)\s*(?:n't|n’t|\s+not)\s+{verbs}\b[^.;]{{0,60}}?\b{details}\b|\bnever\s+(?:names?|named|naming)\b|\bnever\s+(?:say|says|said|give|gives|gave|mention|mentions|mentioned|tell|tells|told|reveal|reveals|revealed|state|states|stated)\b[^.;]{{0,60}}?\b{details}\b"
+        ))
+        .unwrap()
+    })
+}
+
+/// Words of a [`NotStated`] sentence that don't say what it is about.
+const NOT_SUBJECT: &[&str] = &[
+    "name", "names", "named", "naming", "call", "called", "calls", "age", "old", "number", "many", "much", "date", "dated", "year", "years",
+    "when", "birthday", "surname", "passage", "passages", "recall", "say", "says", "said", "give", "gives", "given", "gave", "mention",
+    "mentions", "mentioned", "tell", "tells", "told", "state", "states", "stated", "reveal", "reveals", "revealed", "specify", "specified",
+    "record", "never", "unnamed", "nameless", "book", "books", "text", "source", "sources", "read", "only", "once", "anywhere", "actually",
+    "identified", "know", "sage", "dont", "doesnt", "didnt", "isnt", "wasnt", "arent", "werent", "not", "does", "did", "recalled", "learned",
+];
+
+/// The stems of `text` that say what it is about: [`NOT_SUBJECT`] and the titles' words aside.
+fn subject_stems(text: &str, titles: &[&str]) -> Vec<String> {
+    let skip: HashSet<String> = NOT_SUBJECT.iter().filter_map(|w| stem(w)).chain(titles.iter().flat_map(|t| stems(t))).collect();
+    let mut out: Vec<String> = text
+        .split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '\u{2019}')
+        .filter_map(stem)
+        .filter(|w| !skip.contains(w))
+        .collect();
+    let mut seen = HashSet::new();
+    out.retain(|w| seen.insert(w.clone()));
+    out
+}
+
+/// `sentence` as a [`NotStated`] sentence, if it is one: it says a name, a number or a date
+/// isn't given (`not_stated_re`), and what it is about is in it (its words other than the
+/// lead-in, the titles and the words of saying and naming) or, for "it is never named", in
+/// `question`. What follows a ";", a dash, a colon or ", but" is its `rest`.
+pub fn not_stated(sentence: &str, titles: &[&str], question: &str) -> Option<NotStated> {
+    let bare = without_citations(sentence);
+    let m = not_stated_re().find(&bare)?;
+    let after = &bare[m.end()..];
+    let breaks = ["; ", " — ", " – ", " - ", ": ", ", but ", ", though ", ", only ", ", and it ", ", and they ", ", although "];
+    let cut = breaks.iter().filter_map(|b| after.find(b).map(|i| (i, b.len()))).min_by_key(|(i, _)| *i);
+    let (head, rest) = match cut {
+        Some((i, len)) => {
+            let rest = after[i + len..].trim().trim_end_matches(['.', '!', '?']).trim().to_string();
+            let rest = (rest.split_whitespace().count() >= 3).then(|| {
+                let mut c = rest.chars();
+                c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
+            });
+            (format!("{}.", bare[..m.end() + i].trim_end_matches([',', ' '])), rest)
+        }
+        None => (bare.trim().to_string(), None),
+    };
+    let head = if head.ends_with(['.', '!', '?']) { head } else { format!("{head}.") };
+    let lower = head.to_lowercase();
+    let detail = if Regex::new(r"\b(?:name|names|named|naming|called|unnamed|nameless|surname)\b").ok()?.is_match(&lower) {
+        Detail::Name
+    } else if Regex::new(r"\b(?:age|old|how many|how much|number)\b").ok()?.is_match(&lower) {
+        Detail::Number
+    } else if Regex::new(r"\b(?:date|dated|year|when|birthday)\b").ok()?.is_match(&lower) {
+        Detail::Date
+    } else {
+        Detail::Other
+    };
+    let mut subject = subject_stems(&claim_for(&head, titles), titles);
+    if subject.is_empty() {
+        subject = subject_stems(question, titles);
+    }
+    if subject.is_empty() {
+        return None;
+    }
+    Some(NotStated { head, rest, subject, detail })
+}
+
+/// Words around a subject word a detail would sit in.
+pub const DETAIL_WINDOW: usize = 12;
+
+/// Whether `passage` gives a detail of kind `detail` near one of `subject`'s words: a
+/// capitalised word that doesn't start a sentence (a name), a number, or a year or month (a
+/// date), within [`DETAIL_WINDOW`] words. Then "it is never named" may be wrong.
+pub fn detail_near(detail: Detail, subject: &[String], passage: &str, question: &str) -> bool {
+    if detail == Detail::Other {
+        return false;
+    }
+    let raw: Vec<&str> = passage.split_whitespace().collect();
+    let asked: HashSet<String> = plain_words(question).into_iter().collect();
+    let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+    let is_detail = |i: usize| -> bool {
+        let w = raw[i].trim_matches(|c: char| !c.is_alphanumeric());
+        let lower = w.to_lowercase();
+        let starts_sentence = i == 0 || raw[i - 1].ends_with(['.', '!', '?', '"', '“', '”', ':']);
+        match detail {
+            Detail::Name => {
+                w.chars().next().is_some_and(char::is_uppercase)
+                    && !starts_sentence
+                    && w.chars().count() > 1
+                    && !["i", "i'm", "i've", "i'll", "i'd", "mr", "mrs", "miss", "dr", "god", "sir"].contains(&lower.as_str())
+                    && !asked.contains(&lower)
+            }
+            Detail::Number => w.chars().any(|c| c.is_ascii_digit()) || number_twin(&lower).is_some(),
+            Detail::Date => (w.len() == 4 && w.chars().all(|c| c.is_ascii_digit())) || months.contains(&lower.as_str()),
+            Detail::Other => false,
+        }
+    };
+    (0..raw.len()).filter(|&i| stem(&raw[i].trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).is_some_and(|s| subject.contains(&s))).any(|i| {
+        let lo = i.saturating_sub(DETAIL_WINDOW);
+        let hi = (i + DETAIL_WINDOW + 1).min(raw.len());
+        (lo..hi).any(|j| j != i && is_detail(j))
+    })
+}
+
+/// The passages (numbered from 1) a [`NotStated`] sentence is about: those of `cited` that hold
+/// every word of its subject and give no such detail near it ([`detail_near`]); none cited,
+/// the first passage that does. Empty: it isn't about what the passages speak of (or they may
+/// give the detail), and it is checked like any other sentence.
+pub fn passages_about(ns: &NotStated, sources: &[(String, String)], cited: &[usize], question: &str) -> Vec<usize> {
+    let about = |k: usize| {
+        let (label, text) = &sources[k - 1];
+        let words = stems(&format!("{label} {text}"));
+        ns.subject.iter().all(|w| words.contains(w)) && !detail_near(ns.detail, &ns.subject, text, question)
+    };
+    let mine: Vec<usize> = cited.iter().copied().filter(|&k| (1..=sources.len()).contains(&k) && about(k)).collect();
+    if !mine.is_empty() || !cited.is_empty() {
+        return mine;
+    }
+    (1..=sources.len()).find(|&k| about(k)).into_iter().collect()
+}
+
+#[cfg(test)]
+mod not_stated_tests {
+    use super::*;
+
+    const CAT: &str = "I had a lean white cat, very dirty, that belonged to the old woman downstairs. The cat came to the window.";
+
+    #[test]
+    fn a_detail_the_passages_dont_give_is_told_from_an_answer() {
+        let t = ["The Invisible Man"];
+        let q = "What was the cats name? What was the cats name in The Invisible Man";
+        let ns = not_stated("From what I've read in The Invisible Man, the cat is never named; it is described as a lean white cat, very dirty [1].", &t, q).unwrap();
+        assert_eq!(ns.head, "From what I've read in The Invisible Man, the cat is never named.");
+        assert_eq!(ns.rest.as_deref(), Some("It is described as a lean white cat, very dirty"));
+        assert_eq!(ns.subject, vec!["cat".to_string()]);
+        assert_eq!(ns.detail, Detail::Name);
+        let ns2 = not_stated("The passages I recall don't give the cat's name [1].", &t, q).unwrap();
+        assert_eq!((ns2.subject.clone(), ns2.rest.clone()), (vec!["cat".to_string()], None));
+        // "It is never named": the question says what.
+        assert_eq!(not_stated("It is never named [1].", &t, q).unwrap().subject, vec!["cat".to_string()]);
+        assert!(not_stated("The passages don't say how many men were on the ship.", &t, q).is_some_and(|n| n.detail == Detail::Number));
+        for s in ["Griffin tried it on a cat first [1].", "The cat was named Tom [1].", "The passages I recall don't say.", "The cat's name was given as Tom [1]."] {
+            assert_eq!(not_stated(s, &t, q), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn it_holds_only_for_passages_about_the_subject_without_the_detail() {
+        let t = ["The Invisible Man"];
+        let q = "What was the cats name?";
+        let ns = not_stated("The cat is never named [1].", &t, q).unwrap();
+        let sources = vec![
+            ("The Invisible Man".to_string(), "Griffin worked in his room in Great Portland Street.".to_string()),
+            ("The Invisible Man".to_string(), CAT.to_string()),
+            ("The Invisible Man".to_string(), "The old woman called her cat Tibbles, and the cat came.".to_string()),
+        ];
+        assert_eq!(passages_about(&ns, &sources, &[1], q), Vec::<usize>::new());
+        assert_eq!(passages_about(&ns, &sources, &[2], q), vec![2]);
+        assert_eq!(passages_about(&ns, &sources, &[], q), vec![2]);
+        // A passage that may name it: not taken.
+        assert_eq!(passages_about(&ns, &sources, &[3], q), Vec::<usize>::new());
+        assert!(answers_what_is_asked(q, "From what I've read in The Invisible Man, the cat is never named [2].", &t));
     }
 }
