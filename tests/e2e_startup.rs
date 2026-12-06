@@ -63,13 +63,16 @@ impl InferenceEngine for MockEngine {
 /// Test: KnowledgeLoop starts cleanly with no brain.bin file
 #[test]
 fn test_fresh_start_no_brain_file() {
+    // Hermetic: default paths resolve inside a temp data dir.
+    let _home_dir = tempfile::tempdir().unwrap();
+    let _home = sage::paths::HomeGuard::new(_home_dir.path());
     use sage::knowledge_loop::KnowledgeLoop;
 
-    let temp_path = format!("/tmp/sage_e2e_fresh_{}.bin", std::process::id());
+    let temp_path = _home_dir.path().join("brain.bin").to_string_lossy().into_owned();
     let _ = std::fs::remove_file(&temp_path); // Ensure it doesn't exist
 
     let engine = Arc::new(MockEngine);
-    let mut kl = KnowledgeLoop::new(engine).with_brain_path(&temp_path);
+    let mut kl = KnowledgeLoop::new(engine).offline().with_brain_path(&temp_path);
 
     // Load should succeed (file doesn't exist, fresh grid)
     let result = kl.load_brain();
@@ -107,7 +110,8 @@ fn test_fresh_start_no_brain_file() {
 /// - Application should be able to continue
 #[test]
 fn test_stale_brain_file_is_handled_gracefully() {
-    let temp_path = format!("/tmp/sage_e2e_stale_{}.bin", std::process::id());
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let temp_path = tmp_dir.path().join("brain.bin").to_string_lossy().into_owned();
     let backup_path = format!("{}.bak", temp_path);
     let _ = std::fs::remove_file(&temp_path);
     let _ = std::fs::remove_file(&backup_path);
@@ -118,14 +122,16 @@ fn test_stale_brain_file_is_handled_gracefully() {
     std::fs::write(&temp_path, corrupt_data).expect("Write corrupt brain");
 
     // Now try to load — this should detect the corruption
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     let result = store.load(&temp_path);
 
-    // Should return an error (not panic)
+    // Should return an error (not panic), and leave the file alone
     assert!(
         result.is_err(),
         "Loading corrupted brain should return Err, not panic"
     );
+    assert!(store.load_if_exists(&temp_path).is_err());
+    assert_eq!(std::fs::read(&temp_path).unwrap(), corrupt_data);
 
     let err_msg = result.err().unwrap();
     // The error should be some kind of deserialization or format error
@@ -133,7 +139,7 @@ fn test_stale_brain_file_is_handled_gracefully() {
     eprintln!("Got expected error for corrupted brain: {}", err_msg);
 
     // Application should be able to continue with fresh grid
-    let mut fresh_store = NCAKnowledge::new();
+    let mut fresh_store = NCAKnowledge::new().offline();
     fresh_store.encode("recovery after stale brain", 0.9);
     assert!(
         !fresh_store.active_knowledge(0.01).is_empty(),
@@ -148,7 +154,8 @@ fn test_stale_brain_file_is_handled_gracefully() {
 /// Test: Brain serialization roundtrip preserves grid state
 #[test]
 fn test_brain_serialization_roundtrip_preserves_knowledge() {
-    let temp_path = format!("/tmp/sage_e2e_roundtrip_{}_brain.bin", std::process::id());
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let temp_path = tmp_dir.path().join("brain.bin").to_string_lossy().into_owned();
     let text_store_path = temp_path.replace("brain.bin", "text_store.bin");
     let _ = std::fs::remove_file(&temp_path);
     let _ = std::fs::remove_file(&text_store_path);
@@ -162,7 +169,7 @@ fn test_brain_serialization_roundtrip_preserves_knowledge() {
 
     let active_before: usize;
     {
-        let mut store = NCAKnowledge::new();
+        let mut store = NCAKnowledge::new().offline();
 
         for fact in &facts {
             store.encode(fact, 0.9);
@@ -177,7 +184,7 @@ fn test_brain_serialization_roundtrip_preserves_knowledge() {
     }
 
     // Load into a new store
-    let mut loaded_store = NCAKnowledge::new();
+    let mut loaded_store = NCAKnowledge::new().offline();
     loaded_store.load(&temp_path).expect("Load should succeed");
 
     // Verify active cells survived (grid state preserved)
@@ -189,27 +196,16 @@ fn test_brain_serialization_roundtrip_preserves_knowledge() {
         active_before, active_after
     );
 
-    // Query each fact and verify retrieval produces results (grid state works)
-    let mut queries_with_results = 0;
+    // Every fact is still retrievable by its own text, ranked first
+    assert_eq!(active_after, facts.len(), "one active cell per fact");
     for fact in &facts {
-        let query = fact
-            .split_whitespace()
-            .take(2)
-            .collect::<Vec<_>>()
-            .join(" ");
-        let results = loaded_store.query(&query, 10);
-        if !results.is_empty() {
-            queries_with_results += 1;
-        }
+        let results = loaded_store.query(fact, 10);
+        assert_eq!(
+            results.first().and_then(|r| r.text.as_deref()),
+            Some(*fact),
+            "fact should survive save/load"
+        );
     }
-
-    // At least some queries should return results (proves grid state preserved)
-    assert!(
-        queries_with_results >= 1,
-        "At least 1 query should return results after roundtrip. \
-         Got {}/3 queries with results.",
-        queries_with_results
-    );
 
     // Cleanup
     let _ = std::fs::remove_file(&temp_path);
@@ -219,10 +215,11 @@ fn test_brain_serialization_roundtrip_preserves_knowledge() {
 /// Test: Brain header has correct magic bytes and version
 #[test]
 fn test_brain_header_validity() {
-    let temp_path = format!("/tmp/sage_e2e_header_{}.bin", std::process::id());
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let temp_path = tmp_dir.path().join("brain.bin").to_string_lossy().into_owned();
     let _ = std::fs::remove_file(&temp_path);
 
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.encode("header test", 0.8);
     store.save(&temp_path).expect("Save should succeed");
 
@@ -255,23 +252,26 @@ fn test_brain_header_validity() {
 /// Test: KnowledgeLoop can save and load brain via API
 #[test]
 fn test_knowledge_loop_brain_persistence() {
+    // Hermetic: default paths resolve inside a temp data dir.
+    let _home_dir = tempfile::tempdir().unwrap();
+    let _home = sage::paths::HomeGuard::new(_home_dir.path());
     use sage::knowledge_loop::KnowledgeLoop;
 
-    let temp_path = format!("/tmp/sage_e2e_kl_persist_{}.bin", std::process::id());
+    let temp_path = _home_dir.path().join("brain.bin").to_string_lossy().into_owned();
     let _ = std::fs::remove_file(&temp_path);
 
     let engine = Arc::new(MockEngine);
 
     // Create, encode, and save
     {
-        let mut kl = KnowledgeLoop::new(engine.clone()).with_brain_path(&temp_path);
+        let mut kl = KnowledgeLoop::new(engine.clone()).offline().with_brain_path(&temp_path);
         kl.encode("knowledge loop persistence test", 0.9);
         kl.save_brain().expect("Save should succeed");
     }
 
     // Load and verify
     {
-        let mut kl = KnowledgeLoop::new(engine).with_brain_path(&temp_path);
+        let mut kl = KnowledgeLoop::new(engine).offline().with_brain_path(&temp_path);
         kl.load_brain().expect("Load should succeed");
         assert!(
             kl.active_cells() > 0,

@@ -10,7 +10,7 @@ echo "🧠 Fast NCA Training"
 echo "==================="
 
 # Use backprop with minimal config for speed
-cargo run --bin sage-train \
+cargo run --features research --bin sage-train \
   -- --corpus data/training/qa-corpus.txt \
   --epochs 50 \
   --grid-size 4 \

@@ -514,10 +514,7 @@ pub fn train_nca_lm_gpu(
 
         // Checkpoint every 5 epochs
         if (epoch + 1) % 5 == 0 || epoch == config.epochs - 1 {
-            let cp_dir = dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("checkpoints");
+            let cp_dir = crate::paths::in_home("checkpoints");
             fs::create_dir_all(&cp_dir).ok();
             let cp_path = cp_dir.join(format!("gpu_epoch_{:04}.safetensors", epoch + 1));
             let tensors: std::collections::HashMap<String, Tensor> = varmap
@@ -576,10 +573,7 @@ fn write_training_state(
     elapsed_secs: f64,
     grid_frames: &[Vec<Vec<f64>>],
 ) {
-    let state_path = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("training_state.json");
+    let state_path = crate::paths::in_home("training_state.json");
 
     let state = serde_json::json!({
         "running": true,
@@ -636,10 +630,7 @@ fn downsample_grid(grid: &Tensor, grid_size: usize) -> Vec<Vec<f64>> {
 
 /// Clear training state (called when training completes)
 fn clear_training_state() {
-    let state_path = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("training_state.json");
+    let state_path = crate::paths::in_home("training_state.json");
     let state = serde_json::json!({"running": false});
     if let Ok(json) = serde_json::to_string_pretty(&state) {
         let _ = fs::write(&state_path, json);

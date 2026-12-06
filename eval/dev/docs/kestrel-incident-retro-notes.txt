@@ -1,0 +1,52 @@
+Kestrel incident retrospective - INC-2291
+Meeting date: Wednesday 9 September 2026, 14:00-15:00
+Facilitator: Priscilla Mbeki
+Notes: Owen Fairweather
+Attendees: Maria Okafor, Jun Takeda, Priscilla Mbeki, Owen Fairweather, Leona Charles (support), Rafael Quintero (Northline account manager, first 20 minutes only)
+
+Format: blameless. The goal is to understand what happened and what we change, not who to blame.
+
+1. Summary
+
+On Saturday 5 September the TLS client certificate that Kestrel uses to authenticate to Northline Clearing expired at 03:12 UTC. From that moment every request routed to Northline failed the TLS handshake. Because Northline failures looked like timeouts rather than errors, the router kept sending traffic there for several minutes before marking it unhealthy. The overall decline rate peaked at 31 percent. Full service was restored at 04:47 UTC when a renewed certificate was deployed.
+
+Customer impact: about 19,400 failed authorisations, of which roughly 60 percent were retried successfully by customers within the hour. Merchants contracted to Northline only (eleven of them) could take no card payments for the duration.
+
+2. Timeline (all times UTC, 5 September)
+
+03:12 Certificate expires. Northline handshakes start failing.
+03:15 Decline rate alert fires but routes to the team channel, not the pager, because the threshold was set at 12 percent for ten minutes.
+03:22 Decline rate passes 12 percent for ten minutes. On-call (Jun Takeda) is paged.
+03:30 Jun acknowledges and starts investigating. Initially suspects a Northline outage and checks their status page, which shows all green.
+03:58 Jun finds handshake errors in the router logs and escalates to Maria Okafor.
+04:20 Root cause identified: expired client certificate.
+04:31 New certificate issued through the internal CA with emergency approval.
+04:47 Certificate deployed to all kestrel-router pods; Northline traffic recovers.
+
+3. Root cause
+
+The certificate was supposed to be renewed automatically 30 days before expiry by the cert-renewer job. That job had been failing silently since 2 August, because the service account it uses had its token expire after a security policy change shortened token lifetimes from one year to 90 days. The job logged an error but nothing alerted on it.
+
+4. What went well
+
+- Once the cause was known, the emergency certificate process worked and took 11 minutes.
+- Failover to Ardent Pay worked for merchants whose contracts allow it.
+- Support had a holding message out to merchants by 04:05.
+
+5. What went badly
+
+- 18 minutes passed between the first failures and the first page.
+- The handshake failure looked like a timeout, which delayed diagnosis.
+- Nobody knew the cert-renewer job existed apart from Maria.
+
+6. Action items
+
+KES-1418 - Add an alert when any Kestrel certificate is within 21 days of expiry. Owner: Jun Takeda. Due 30 September.
+KES-1419 - Make the router treat TLS handshake failures as hard errors, so the processor is marked unhealthy after the first three failures instead of waiting for timeouts. Owner: Maria Okafor. Due 14 October.
+KES-1420 - Page on-call directly when the decline rate exceeds 20 percent for two minutes, in addition to the existing alert. Owner: Owen Fairweather. Due 18 September.
+KES-1421 - Alert on failures of the cert-renewer job and document it in the runbook. Owner: Priscilla Mbeki. Due 30 September.
+KES-1422 - Agree with Northline a named contact for certificate rotations. Owner: Leona Charles. Due 31 October.
+
+7. Follow-up
+
+Next review of action items at the Payments Platform weekly on 23 September. Maria will share a summary of this retro with the Director of Engineering, Desmond Achterberg.

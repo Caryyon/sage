@@ -180,10 +180,7 @@ async fn get_pending(State(state): State<AppState>) -> impl IntoResponse {
 // GET /api/v1/router/stats - Intelligent router statistics
 async fn get_router_stats() -> impl IntoResponse {
     // Try to load router statistics from persistence
-    let router_path = dirs::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".sage")
-        .join("intelligent_router.json");
+    let router_path = sage::paths::in_home("intelligent_router.json");
 
     match std::fs::read_to_string(&router_path) {
         Ok(json) => match serde_json::from_str::<serde_json::Value>(&json) {

@@ -32,18 +32,12 @@ use std::sync::Mutex;
 
 /// Default path for trained language head weights
 pub fn default_language_head_path() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("language_head.bin")
+    crate::paths::in_home("language_head.bin")
 }
 
 /// Default path for the tokenizer vocabulary
 pub fn default_vocab_path() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("language_head.vocab")
+    crate::paths::in_home("language_head.vocab")
 }
 
 /// The NCA-native language head — implements InferenceEngine

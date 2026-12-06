@@ -8,14 +8,14 @@ use sage::distributed_knowledge::{KnowledgeStore, NCAKnowledge};
 
 #[test]
 fn diff_from_a_applied_to_b_propagates_knowledge() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
     // Node A encodes knowledge about Rust
     node_a.encode("rust programming language systems safety ownership", 0.9);
 
     // Compute diff: what A has that a blank grid doesn't
-    let empty = NCAKnowledge::new();
+    let empty = NCAKnowledge::new().offline();
     let delta = node_a.diff(&empty.grid);
     assert!(
         !delta.changes.is_empty(),
@@ -35,8 +35,8 @@ fn diff_from_a_applied_to_b_propagates_knowledge() {
 
 #[test]
 fn bidirectional_sync_both_have_all_knowledge() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
     // A learns about topic X
     node_a.encode("machine learning neural networks deep learning AI", 0.9);
@@ -74,11 +74,11 @@ fn bidirectional_sync_both_have_all_knowledge() {
 
 #[test]
 fn diff_is_empty_for_identical_grids() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
     node_a.encode("some knowledge", 0.9);
 
     // Clone the grid
-    let node_b = NCAKnowledge::new()
+    let node_b = NCAKnowledge::new().offline()
         .with_node_id(2.0)
         .with_grid(node_a.grid.clone());
 
@@ -92,9 +92,9 @@ fn diff_is_empty_for_identical_grids() {
 
 #[test]
 fn three_node_gossip_propagation() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
-    let mut node_c = NCAKnowledge::new().with_node_id(3.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
+    let mut node_c = NCAKnowledge::new().offline().with_node_id(3.0);
 
     // Only A has knowledge
     node_a.encode("distributed systems consensus algorithms raft paxos", 0.9);
@@ -117,8 +117,8 @@ fn three_node_gossip_propagation() {
 
 #[test]
 fn conflict_resolution_higher_activation_wins() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
     // Both encode on the same topic but with different confidence
     node_a.encode("the sky is blue due to rayleigh scattering", 0.95);
@@ -145,8 +145,8 @@ fn conflict_resolution_higher_activation_wins() {
 
 #[test]
 fn merge_is_additive_not_destructive() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
     node_a.encode("knowledge alpha", 0.9);
     node_b.encode("knowledge beta", 0.9);
@@ -170,10 +170,10 @@ fn merge_is_additive_not_destructive() {
 
 #[test]
 fn delta_preserves_source_node_id() {
-    let mut node_a = NCAKnowledge::new().with_node_id(42.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(42.0);
     node_a.encode("tagged knowledge", 0.9);
 
-    let empty = NCAKnowledge::new();
+    let empty = NCAKnowledge::new().offline();
     let delta = node_a.diff(&empty.grid);
 
     assert_eq!(delta.source_node, 42.0, "Delta should carry source node ID");
@@ -181,8 +181,8 @@ fn delta_preserves_source_node_id() {
 
 #[test]
 fn apply_delta_to_populated_grid_no_loss() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
     // B has its own knowledge
     node_b.encode("existing knowledge about databases sql postgres", 0.9);
@@ -191,7 +191,7 @@ fn apply_delta_to_populated_grid_no_loss() {
     // A has different knowledge
     node_a.encode("networking tcp ip protocols http", 0.9);
 
-    let empty = NCAKnowledge::new();
+    let empty = NCAKnowledge::new().offline();
     let delta = node_a.diff(&empty.grid);
     node_b.apply_delta(&delta);
 
@@ -206,8 +206,8 @@ fn apply_delta_to_populated_grid_no_loss() {
 
 #[test]
 fn repeated_sync_converges() {
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
 
     node_a.encode("convergence test knowledge", 0.9);
 

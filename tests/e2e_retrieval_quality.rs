@@ -15,7 +15,7 @@ use sage::grid::{Grid, GRID_SIZE};
 /// If this fails, the retrieval system is broken and cannot ship.
 #[test]
 fn test_encode_10_facts_retrieve_all() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Use fastembed if available, hash otherwise
     let status = detect_embedding_status(&store.config);
@@ -103,7 +103,7 @@ fn test_encode_10_facts_retrieve_all() {
 /// Forces hash-only mode and verifies the system can still encode/retrieve.
 #[test]
 fn test_hash_fallback_works() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Force hash fallback by disabling Ollama
     store.config.ollama_url = None;
@@ -248,7 +248,7 @@ fn test_retrieval_does_not_mutate_grid() {
 /// Test: Different queries should produce different results (query-conditioning)
 #[test]
 fn test_retrieval_is_query_conditioned() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.config.ollama_url = None;
 
     // Encode semantically distinct facts
@@ -288,35 +288,34 @@ fn test_retrieval_is_query_conditioned() {
 /// Test: Active knowledge count is reasonable after encoding
 #[test]
 fn test_encoding_produces_reasonable_activation() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.config.ollama_url = None;
 
     let before = store.active_knowledge(0.01).len();
     assert_eq!(before, 0, "Fresh grid should have 0 active cells");
 
     // Encode one fact
-    store.encode("test encoding activation levels", 0.9);
+    let pos = store.encode("test encoding activation levels", 0.9);
 
-    let after = store.active_knowledge(0.01).len();
-
-    // With spread_radius=6, we expect roughly π*6² ≈ 113 cells to be activated
-    // Allow range [10, 500] for reasonable activation
-    // NCA activation is stochastic — just verify it doesn't crash
-    let _ = after;
+    // spread_radius is 0 (since 57129fe): one fact activates exactly one cell, at
+    // the returned position, with activation = confidence. (The old "~113 cells"
+    // expectation was for spread_radius 6.)
+    assert_eq!(store.config.spread_radius, 0);
+    let active = store.active_knowledge(0.01);
+    assert_eq!(active.len(), 1, "one fact should activate exactly one cell");
+    assert_eq!(active[0].position, pos);
     assert!(
-        after <= 500,
-        "Encoding should activate at most 500 cells, got {}",
-        after
+        (active[0].activation - 0.9).abs() < 1e-9,
+        "activation should equal the encode confidence, got {}",
+        active[0].activation
     );
-
-    eprintln!("Encoding activated {} cells (expected ~100)", after);
 }
 
 /// Test: Encoding at high confidence produces higher activation than low confidence
 #[test]
 fn test_confidence_affects_activation_strength() {
-    let mut store_high = NCAKnowledge::new();
-    let mut store_low = NCAKnowledge::new();
+    let mut store_high = NCAKnowledge::new().offline();
+    let mut store_low = NCAKnowledge::new().offline();
     store_high.config.ollama_url = None;
     store_low.config.ollama_url = None;
 
@@ -346,7 +345,7 @@ fn test_confidence_affects_activation_strength() {
 /// Test: Retrieval stats are tracked correctly
 #[test]
 fn test_retrieval_stats_tracking() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.config.ollama_url = None;
 
     let stats = store.stats_handle();

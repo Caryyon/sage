@@ -7,6 +7,10 @@
 //!
 //! Without this, the grid only activates during chat — like a brain
 //! that only thinks when someone talks to it.
+//!
+//! Research code (`--features research`): `sage chat` no longer runs the NCA grid
+//! (docs/v0.7-learning-design.md, "Quarantine"), and nothing in the default build uses this.
+#![cfg(feature = "research")]
 
 use crate::knowledge_loop::KnowledgeLoop;
 use rand::Rng;

@@ -67,18 +67,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .collect();
             write_attractor_state("storing", text, &frames, store_texts.len(), grid_size);
         }
-        let save_path = dirs::home_dir()
-            .unwrap_or_default()
-            .join(".sage")
-            .join("attractor_weights.safetensors");
+        let save_path = sage::paths::in_home("attractor_weights.safetensors");
         mlp.save(&save_path)?;
         println!("💾 Saved weights to {}", save_path.display());
     } else if let Some(ref query) = recall_text {
         // Load weights and recall
-        let load_path = dirs::home_dir()
-            .unwrap_or_default()
-            .join(".sage")
-            .join("attractor_weights.safetensors");
+        let load_path = sage::paths::in_home("attractor_weights.safetensors");
         if !load_path.exists() {
             eprintln!("❌ No saved weights found. Store some memories first.");
             return Ok(());
@@ -157,10 +151,7 @@ fn run_demo(
     }
 
     // Save weights
-    let save_path = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("attractor_weights.safetensors");
+    let save_path = sage::paths::in_home("attractor_weights.safetensors");
     fs::create_dir_all(save_path.parent().unwrap())?;
     mlp.save(&save_path)?;
     println!("💾 Saved weights to {}", save_path.display());

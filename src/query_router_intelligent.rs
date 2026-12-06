@@ -606,10 +606,7 @@ impl IntelligentRouter {
 
     /// Get default save path
     pub fn default_path() -> PathBuf {
-        dirs::home_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join(".sage")
-            .join("intelligent_router.json")
+        crate::paths::in_home("intelligent_router.json")
     }
 }
 

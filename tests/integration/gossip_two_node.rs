@@ -98,7 +98,7 @@ fn vec_to_nca_grid(store: &mut NCAKnowledge, grid_vec: &[Vec<Vec<f64>>]) {
 #[test]
 fn two_node_diff_sync() {
     // --- Build node A with knowledge (sync/blocking work — outside tokio runtime) ---
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
     let facts = [
         "rust is a systems programming language with memory safety guarantees",
         "machine learning uses neural networks to learn patterns from data",
@@ -118,7 +118,7 @@ fn two_node_diff_sync() {
     );
 
     // Node B starts empty
-    let mut node_b = NCAKnowledge::new().with_node_id(2.0);
+    let mut node_b = NCAKnowledge::new().offline().with_node_id(2.0);
     let b_before = node_b.active_knowledge(0.01).len();
 
     // Compute diff: what A has that empty doesn't
@@ -168,7 +168,7 @@ fn two_node_diff_sync() {
 #[test]
 fn network_manager_full_state_request() {
     // Build node A grid (sync, outside tokio)
-    let mut node_a = NCAKnowledge::new().with_node_id(1.0);
+    let mut node_a = NCAKnowledge::new().offline().with_node_id(1.0);
     node_a.encode("deep learning transformer attention mechanism", 0.9);
     node_a.encode(
         "evolutionary algorithms genetic programming optimization",
@@ -231,7 +231,7 @@ fn network_manager_full_state_request() {
 #[test]
 fn knowledge_diff_gossip_roundtrip() {
     // Create a non-trivial diff (sync, no async needed)
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.encode("test knowledge for gossip roundtrip serialization", 0.9);
     store.encode("another fact about networking and protocols", 0.8);
 
@@ -298,7 +298,7 @@ fn knowledge_diff_gossip_roundtrip() {
 fn network_manager_insync_when_hashes_match() {
     use sage::network::diff::merkle_hash;
 
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.encode("some knowledge to hash", 0.9);
     let grid = nca_grid_to_vec(&store);
     let hash = merkle_hash(&grid);

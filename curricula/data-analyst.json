@@ -10,7 +10,7 @@
         { "fact": "Descriptive statistics summarize a dataset, including measures of central tendency (mean, median, mode) and spread (range, variance, standard deviation)", "query": "descriptive statistics mean median mode variance" },
         { "fact": "Inferential statistics use sample data to make predictions or generalizations about a larger population", "query": "inferential statistics sample predictions population" },
         { "fact": "A normal distribution (bell curve) is symmetric around the mean, with 68% of data within one standard deviation and 95% within two", "query": "normal distribution bell curve 68 95 standard deviation" },
-        { "fact": "A p-value measures the probability that an observed result occurred by chance, with values below 0.05 typically considered statistically significant", "query": "p-value probability chance significance 0.05" },
+        { "fact": "A p-value is the probability of seeing a result at least as extreme as the observed one if the null hypothesis were true, with values below 0.05 typically considered statistically significant", "query": "p-value probability chance significance 0.05" },
         { "fact": "A hypothesis test evaluates whether there is enough evidence to reject a null hypothesis in favor of an alternative hypothesis", "query": "hypothesis test null alternative reject" },
         { "fact": "Correlation coefficients range from -1 (perfect negative) to 1 (perfect positive), with 0 meaning no linear relationship", "query": "correlation coefficient -1 1 0 no relationship" },
         { "fact": "Correlation does not imply causation: two variables may be related without one causing the other", "query": "correlation not causation related not causing" },
@@ -61,7 +61,7 @@
         { "fact": "Pivot tables summarize large datasets by grouping and aggregating data across multiple dimensions", "query": "pivot table summarize group aggregate large data" },
         { "fact": "Conditional formatting automatically formats cells based on their values, such as highlighting cells above a threshold", "query": "conditional formatting highlight values threshold" },
         { "fact": "Absolute references (with dollar signs like $A$1) do not change when copied, while relative references adjust based on their new position", "query": "absolute reference $A$1 relative copied" },
-        { "fact": "IF functions return one value if a condition is true and another if false, such as =IF(A1>10, High, Low)", "query": "IF function condition true false High Low" },
+        { "fact": "IF functions return one value if a condition is true and another if false, such as =IF(A1>10, \"High\", \"Low\")", "query": "IF function condition true false High Low" },
         { "fact": "Data validation restricts what can be entered in a cell, such as only allowing numbers between 1 and 100", "query": "data validation restrict entered cell numbers" },
         { "fact": "Filtering shows only rows that meet specified criteria, while sorting rearranges rows by one or more columns", "query": "filtering sorting rows criteria columns" },
         { "fact": "Freezing panes keeps header rows or columns visible while scrolling through large spreadsheets", "query": "freeze panes header visible scrolling large" }

@@ -36,7 +36,8 @@ struct Cli {
     auto: bool,
 
     /// Output curriculum JSON path
-    #[arg(short, long, default_value = ".sage/auto-curriculum.json")]
+    /// (relative paths are resolved inside the SAGE data dir)
+    #[arg(short, long, default_value = "auto-curriculum.json")]
     output: PathBuf,
 
     /// Minimum fact quality score (0-1)
@@ -76,8 +77,9 @@ fn main() {
         println!("  Scanning system documentation...");
         discoveries.extend(discover_system_knowledge(&cli));
 
-        // 4. User's projects
-        let home = dirs::home_dir().unwrap_or_default();
+        // 4. User's projects. ~/Code is the user's own source tree, not SAGE data,
+        // so it is resolved from the OS home dir, not the SAGE data dir.
+        let home = sage::paths::user_home_dir().unwrap_or_default();
         let code_dir = home.join("Code");
         if code_dir.exists() {
             println!("  Scanning user projects: {}", code_dir.display());
@@ -99,7 +101,9 @@ fn main() {
     let output_path = if cli.output.is_absolute() {
         cli.output.clone()
     } else {
-        dirs::home_dir().unwrap_or_default().join(&cli.output)
+        // Legacy default was ".sage/auto-curriculum.json" relative to $HOME.
+        let rel = cli.output.strip_prefix(".sage").unwrap_or(&cli.output);
+        sage::paths::in_home(rel)
     };
 
     if let Some(parent) = output_path.parent() {

@@ -39,9 +39,7 @@ fn main() {
 
     // Save weights
     let weights = trained_predictor.weights();
-    let save_path = std::path::PathBuf::from(
-        std::env::var("HOME").unwrap_or_default()
-    ).join(".sage").join("nca_lm_weights.bin");
+    let save_path = sage::paths::in_home("nca_lm_weights.bin");
     weights.save(&save_path).expect("Failed to save weights");
     println!("💾 Weights saved to {}", save_path.display());
 

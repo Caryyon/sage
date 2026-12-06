@@ -7,7 +7,7 @@
 //!                                   [--train-embeddings [--embed-epochs N] [--embed-lr F]]
 
 use sage::distributed_knowledge::encoder::{
-    encode_text_hash, EncoderConfig, LinearProjection, PROJECTION_WEIGHTS_PATH,
+    encode_text_hash, projection_weights_path, EncoderConfig, LinearProjection,
 };
 use sage::inference::nca_predictor::{
     default_weights_path, train_nca, NcaPredictor, Optimizer, TrainingConfig,
@@ -181,8 +181,7 @@ python is a language python language
 
 /// Get the path for quick mode weights (separate from full weights)
 fn quick_weights_path() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(format!("{}/.sage/nca_weights_quick.bin", home))
+    sage::paths::in_home("nca_weights_quick.bin")
 }
 
 /// Verify retrieval after training: query "cat" and check if related words score high
@@ -864,10 +863,10 @@ fn main() {
 
         let proj = train_embedding_projection(embed_epochs, embed_lr, verbose);
 
-        let save_path = PROJECTION_WEIGHTS_PATH;
-        match proj.save(save_path) {
+        let save_path = projection_weights_path();
+        match proj.save(&save_path.to_string_lossy()) {
             Ok(()) => {
-                eprintln!("\n💾 Projection saved → {}", save_path);
+                eprintln!("\n💾 Projection saved → {}", save_path.display());
             }
             Err(e) => {
                 eprintln!("\n❌ Failed to save projection: {}", e);

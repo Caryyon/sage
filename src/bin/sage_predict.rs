@@ -168,7 +168,7 @@ fn nca_brain_step_weighted(grid: &mut Grid, weights: &BrainNcaWeights) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let corpus_dir = args.get(1).cloned().unwrap_or_else(|| {
-        format!("{}/.sage/corpus/", std::env::var("HOME").unwrap_or_else(|_| ".".to_string()))
+        format!("{}/", sage::paths::in_home("corpus").display())
     });
 
     // Load brain

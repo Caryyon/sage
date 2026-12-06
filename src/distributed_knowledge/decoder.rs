@@ -214,8 +214,13 @@ pub fn query_knowledge_by_features_with_text(
     max_results: usize,
     text_store: Option<&TextStore>,
 ) -> Vec<KnowledgeActivation> {
-    // Load projection (cached after first call)
-    let projection = get_cached_projection();
+    // Load projection (cached after first call). Hash mode (`ollama_url == None`)
+    // never projects at encode time, so it must not project at decode time either.
+    let projection = if config.ollama_url.is_some() {
+        get_cached_projection()
+    } else {
+        None
+    };
 
     // Project query features if projection is available AND query is hash-based.
     // Semantic features (fastembed/Ollama) must NOT be projected — they already

@@ -1,19 +1,32 @@
-//! Embedded text embeddings using candle
+//! Plain `Vec<f64>` text embeddings for the v0.6 front ends (`sage-api`'s `/v1/embeddings`).
+//! The knowledge store doesn't use this module: `learn`, `search` and `ask` go through
+//! [`crate::embed`].
 //!
 //! Supports two modes:
-//! - **Semantic**: all-MiniLM-L6-v2 via candle (BERT transformer, 384-dim)
+//! - **Semantic**: all-MiniLM-L6-v2 (384-dim). The default build runs it through fastembed
+//!   ([`crate::embed`] id `fastembed:all-minilm-l6-v2`: ONNX, cached under
+//!   `paths::fastembed_cache_dir()`, loaded once per process). An `embedded-llm` build runs
+//!   the same model as a candle BERT (safetensors from HuggingFace), as v0.6 did.
 //! - **HashBased**: deterministic hash-based fallback (always available)
+//!
+//! With `embedded-llm`, this module also has the HuggingFace download helpers the embedded
+//! LLM uses.
 
+#[cfg(feature = "embedded-llm")]
 use candle_core::{DType, Device, Tensor};
+#[cfg(feature = "embedded-llm")]
 use candle_nn::VarBuilder;
+#[cfg(feature = "embedded-llm")]
 use candle_transformers::models::bert::{BertModel, Config as BertConfig};
 use std::error::Error;
+#[cfg(feature = "embedded-llm")]
 use tokenizers::Tokenizer;
 
 /// Embedding dimension (both modes produce 384-dim vectors)
 const EMBED_DIM: usize = 384;
 
-/// HuggingFace repo for the embedding model
+/// HuggingFace repo for the embedding model (candle path)
+#[cfg(feature = "embedded-llm")]
 const EMBED_REPO: &str = "sentence-transformers/all-MiniLM-L6-v2";
 
 /// Text embedding engine — works without any external service
@@ -23,14 +36,48 @@ pub struct EmbeddingEngine {
 
 #[allow(clippy::large_enum_variant)]
 enum EmbeddingMode {
-    /// Semantic embeddings via all-MiniLM-L6-v2
+    /// Semantic embeddings via all-MiniLM-L6-v2 (candle BERT)
+    #[cfg(feature = "embedded-llm")]
     Semantic {
         model: BertModel,
         tokenizer: Tokenizer,
         device: Device,
     },
+    /// Semantic embeddings via all-MiniLM-L6-v2 (fastembed ONNX)
+    #[cfg(not(feature = "embedded-llm"))]
+    Semantic { embedder: Box<dyn crate::embed::Embedder> },
     /// Hash-based embeddings (always available, decent for simple similarity)
     HashBased,
+}
+
+/// A file from a HuggingFace model repo, if it is already on disk (SAGE's cache in the
+/// data dir, then the pre-v0.7 standard HF cache). Never downloads.
+#[cfg(feature = "embedded-llm")]
+pub(crate) fn hf_cached_file(repo: &str, file: &str) -> Option<std::path::PathBuf> {
+    hf_hub::Cache::new(crate::paths::hf_cache_dir())
+        .model(repo.to_string())
+        .get(file)
+        .or_else(|| {
+            crate::paths::legacy_hf_hub_cache()
+                .and_then(|dir| hf_hub::Cache::new(dir).model(repo.to_string()).get(file))
+        })
+}
+
+/// Resolve a file from a HuggingFace model repo, downloading it if needed.
+///
+/// Downloads go to [`crate::paths::hf_cache_dir`] (inside the SAGE data dir). A file
+/// already present in the user's standard HuggingFace cache (`$HF_HOME` or
+/// `~/.cache/huggingface`, from SAGE versions before v0.7) is used in place, read-only,
+/// so upgrading does not trigger a second large download.
+#[cfg(feature = "embedded-llm")]
+pub(crate) fn hf_model_file(repo: &str, file: &str) -> Result<std::path::PathBuf, Box<dyn Error>> {
+    if let Some(p) = hf_cached_file(repo, file) {
+        return Ok(p);
+    }
+    let api = hf_hub::api::sync::ApiBuilder::new()
+        .with_cache_dir(crate::paths::hf_cache_dir())
+        .build()?;
+    Ok(api.model(repo.to_string()).get(file)?)
 }
 
 impl EmbeddingEngine {
@@ -54,13 +101,22 @@ impl EmbeddingEngine {
         }
     }
 
+    /// all-MiniLM-L6-v2 through fastembed (downloads ~90 MB on first use, then cached).
+    #[cfg(not(feature = "embedded-llm"))]
     fn try_load_semantic() -> Result<EmbeddingMode, Box<dyn Error>> {
-        let api = hf_hub::api::sync::Api::new()?;
-        let repo = api.model(EMBED_REPO.to_string());
+        let embedder = crate::embed::embedder_for_id(crate::embed::LEGACY_MINILM)?;
+        if embedder.dim() != EMBED_DIM {
+            return Err(format!("{} has {} dimensions, expected {EMBED_DIM}", embedder.id(), embedder.dim()).into());
+        }
+        Ok(EmbeddingMode::Semantic { embedder })
+    }
 
-        let config_path = repo.get("config.json")?;
-        let tokenizer_path = repo.get("tokenizer.json")?;
-        let weights_path = repo.get("model.safetensors")?;
+    /// all-MiniLM-L6-v2 as a candle BERT (safetensors from HuggingFace).
+    #[cfg(feature = "embedded-llm")]
+    fn try_load_semantic() -> Result<EmbeddingMode, Box<dyn Error>> {
+        let config_path = hf_model_file(EMBED_REPO, "config.json")?;
+        let tokenizer_path = hf_model_file(EMBED_REPO, "tokenizer.json")?;
+        let weights_path = hf_model_file(EMBED_REPO, "model.safetensors")?;
 
         let config: BertConfig = serde_json::from_str(&std::fs::read_to_string(&config_path)?)?;
         let tokenizer = Tokenizer::from_file(&tokenizer_path)
@@ -84,11 +140,17 @@ impl EmbeddingEngine {
     /// Generate embedding for a text string
     pub fn embed(&self, text: &str) -> Result<Vec<f64>, Box<dyn Error>> {
         match &self.mode {
+            #[cfg(feature = "embedded-llm")]
             EmbeddingMode::Semantic {
                 model,
                 tokenizer,
                 device,
             } => semantic_embed(model, tokenizer, device, text),
+            #[cfg(not(feature = "embedded-llm"))]
+            EmbeddingMode::Semantic { embedder } => {
+                let v = embedder.embed_documents(&[text])?.pop().ok_or("the embedder returned no vector")?;
+                Ok(v.into_iter().map(f64::from).collect())
+            }
             EmbeddingMode::HashBased => Ok(hash_embed(text)),
         }
     }
@@ -124,6 +186,7 @@ impl Default for EmbeddingEngine {
 }
 
 /// Semantic embedding via BERT forward pass + mean pooling + L2 normalize
+#[cfg(feature = "embedded-llm")]
 fn semantic_embed(
     model: &BertModel,
     tokenizer: &Tokenizer,
@@ -257,17 +320,40 @@ mod tests {
         );
     }
 
+    /// The default build's semantic mode is the fastembed model of v0.6 stores; vectors are
+    /// 384-dim, L2-normalised and deterministic.
     #[test]
-    #[ignore = "requires HuggingFace model download (all-MiniLM-L6-v2); run with --include-ignored when online"]
+    #[cfg(not(feature = "embedded-llm"))]
+    #[ignore = "needs network: downloads all-MiniLM-L6-v2 (fastembed); run with --include-ignored when online"]
+    fn test_fastembed_semantic_mode() {
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
+        let engine = EmbeddingEngine::new();
+        assert!(matches!(engine.mode, EmbeddingMode::Semantic { .. }), "fell back to hash embeddings");
+        let v = engine.embed("the staging server listens on port 7311").unwrap();
+        assert_eq!(v.len(), EMBED_DIM);
+        let norm: f64 = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+        assert!((norm - 1.0).abs() < 1e-3, "norm {norm}");
+        assert_eq!(v, engine.embed("the staging server listens on port 7311").unwrap());
+    }
+
+    #[test]
+    #[ignore = "needs network: downloads all-MiniLM-L6-v2 from HuggingFace; run with --include-ignored when online"]
     fn test_embedding_dimension() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = EmbeddingEngine::new();
         let emb = engine.embed("test").unwrap();
         assert_eq!(emb.len(), EMBED_DIM);
     }
 
     #[test]
-    #[ignore = "requires HuggingFace model download (all-MiniLM-L6-v2); run with --include-ignored when online"]
+    #[ignore = "needs network: downloads all-MiniLM-L6-v2 from HuggingFace; run with --include-ignored when online"]
     fn test_semantic_beats_hash_for_synonyms() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let engine = EmbeddingEngine::new();
 
         let e_dog = engine.embed("dog").unwrap();
