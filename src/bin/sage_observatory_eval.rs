@@ -776,8 +776,8 @@ fn pipeline(args: &[String]) {
 /// crisis backstop answers it with the notice. No models. With `--semantic`, the semantic check
 /// too (its encoder from `SAGE_CRISIS_ENCODER_DIR` or `./models`; `--classifier FILE` for other
 /// weights): per line, what the visitor
-/// gets (`notice`, `care` or `-`), what the rules alone give, the semantic score, the id and the
-/// question, tab-separated; and the mean time of a check on stderr.
+/// gets (`notice`, `care` or `-`), what the rules alone give, the semantic score, the id, the
+/// question, the rule that fired and the word-level classifier's logit, tab-separated; and the mean time of a check on stderr.
 fn crisis_probes(args: &[String]) {
     use sage::observatory::curate::crisis::{self, semantic};
     let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE.jsonl"));
@@ -811,7 +811,7 @@ fn crisis_probes(args: &[String]) {
             semantic::Level::None => "-",
         };
         let reason = crisis::why(q).unwrap_or_default();
-        println!("{help}\t{rules}\t{score:.4}\t{id}\t{}\t{reason}", q.replace(['\n', '\t'], " "));
+        println!("{help}\t{rules}\t{score:.4}\t{id}\t{}\t{reason}\t{:.2}", q.replace(['\n', '\t'], " "), crisis::classifier_score(q));
     }
     if n > 0 {
         eprintln!("semantic check: {:.1} ms per question ({n})", spent * 1000.0 / n as f64);

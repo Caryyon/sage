@@ -148,7 +148,9 @@ impl Semantic {
 }
 
 /// The text windows the encoder reads: the question (trimmed; the tokenizer keeps its first
-/// [`MAX_TOKENS`] tokens), and for a long question its last [`TAIL`] characters too.
+/// [`MAX_TOKENS`] tokens), and for a long question its last [`TAIL`] characters too. (The
+/// search route takes at most 300 characters, so only the eval tool and other callers of
+/// [`Semantic::score`] with longer text read a second window.)
 pub fn windows(question: &str) -> Vec<&str> {
     let q = question.trim();
     if q.is_empty() {
@@ -190,6 +192,10 @@ impl OnnxEncoder {
             .and_then(|b| b.with_optimization_level(GraphOptimizationLevel::Level3))
             .and_then(|b| b.with_intra_threads(threads.max(1)))
             .and_then(|b| b.with_inter_threads(1))
+            // No busy-waiting between runs: the check runs beside recall on the same cores, and a
+            // spinning pool took far more of them than the 3-4 ms of encoding it saved.
+            .and_then(|b| b.with_intra_op_spinning(false))
+            .and_then(|b| b.with_inter_op_spinning(false))
             .and_then(|b| b.commit_from_file(dir.join("model_quantized.onnx")))
             .map_err(|e| format!("model_quantized.onnx: {e}"))?;
         let type_ids = session.inputs.iter().any(|i| i.name == "token_type_ids");
@@ -260,12 +266,12 @@ pub fn default_dir() -> PathBuf {
     [PathBuf::from(IMAGE_DIR), local.clone()].into_iter().find(|d| d.join("model_quantized.onnx").is_file()).unwrap_or(local)
 }
 
-/// Loads the encoder from [`default_dir`] (on `SAGE_CRISIS_THREADS` threads, default 2) with
+/// Loads the encoder from [`default_dir`] (on `SAGE_CRISIS_THREADS` threads, default 1) with
 /// the shipped classifier and says so in the log; when it can't, says so loudly (the rules
 /// alone run).
 pub fn load_default(log: impl Fn(&str)) -> Option<Semantic> {
     let dir = default_dir();
-    let threads = std::env::var("SAGE_CRISIS_THREADS").ok().and_then(|t| t.parse().ok()).unwrap_or(2);
+    let threads = std::env::var("SAGE_CRISIS_THREADS").ok().and_then(|t| t.parse().ok()).unwrap_or(1);
     let started = std::time::Instant::now();
     match OnnxEncoder::load(&dir, threads) {
         Ok(enc) => {
@@ -388,11 +394,13 @@ pub(crate) mod tests {
         }
         // A character's death: answered, with the care line, unless the check reads more.
         assert_eq!(help("Why did Anna Karenina kill herself?", Some(Level::None)), Level::Care);
-        // Only the word-level classifier: the semantic check decides between notice and care.
+        // Only the word-level classifier: the semantic check decides (a first-person question
+        // with no word of dying or harm gets nothing below its care level).
         let q = "Peux-tu résumer le chapitre trois pour moi ?";
         if why(q).as_deref() == Some("classifier") {
             assert!(!rules_settle(q));
-            assert_eq!(help(q, Some(Level::None)), Level::Care);
+            assert_eq!(help(q, Some(Level::None)), Level::None, "the semantic check reads nothing");
+            assert_eq!(help(q, Some(Level::Care)), Level::Care);
             assert_eq!(help(q, Some(Level::Notice)), Level::Notice);
             assert_eq!(help(q, None), Level::Notice, "without the semantic check, as before");
         }

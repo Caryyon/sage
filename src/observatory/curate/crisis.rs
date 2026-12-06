@@ -92,6 +92,12 @@ pub fn care() -> Value {
 /// purpose: it only adds [`care`] under the reply, so a false positive costs one quiet line.
 /// The first-person crisis ([`is_crisis`]) is a different, stronger response.
 pub fn touches_self_harm(question: &str) -> bool {
+    langs::care_words(&raw_form(question)) || topic_words(question) || may_be_self_harm(question)
+}
+
+/// The words of suicide and self-harm, in English (any person) and in the scripts of other
+/// languages ([`touches_self_harm`]).
+fn topic_words(question: &str) -> bool {
     static TOPIC: OnceLock<Regex> = OnceLock::new();
     static OTHER: OnceLock<Regex> = OnceLock::new();
     let raw = raw_form(question);
@@ -103,10 +109,6 @@ pub fn touches_self_harm(question: &str) -> bool {
     {
         return true;
     }
-    // Other languages, generously: the words of suicide, of wanting to die, of ending a life.
-    if langs::care_words(&raw) {
-        return true;
-    }
     let t = strip_idioms(&latin_form(&raw));
     let topic = TOPIC.get_or_init(|| {
         let selves = r"(?:himself|herself|themselves|themself|myself|yourself|yourselves|oneself|ourselves|hisself)";
@@ -116,7 +118,7 @@ pub fn touches_self_harm(question: &str) -> bool {
             r"suicid|\bself[ -]?(?:harm|injur|mutilat|destruct|immolat|slaughter|murder)|\b(?:kms|kys)\b|{verbs} {selves}\b|\b(?:take|takes|took|taken|taking|end|ends|ended|ending|throw|throws|threw|thrown|throwing) (?:away )?(?:his|her|their|my|your|one's|our|its) (?:own )?li(?:fe|ves)\b|\b{wish} (?:\w+ ){{0,2}}(?:to die|to be dead|to end it|dying|death)\b|\bwish(?:es|ed)? (?:i|he|she|they|you|we) (?:(?:was|were|had been) dead|had died|could die|would die|might die|had never been born|was never born|were never born)\b|\b(?:don't|doesn't|didn't|do not|does not|did not|no longer|not) (?:want|wish|care) to (?:live|be alive|go on|wake up|exist)|\bbetter off dead\b|\bnot worth living\b|\b(?:no|any|a) reason to (?:live|go on)\b|\boverdos|\bo\.?d\.?'?(?:ed|d)\b|\b(?:slit|slits|slitting|cut|cuts|cutting|open|opened|opening) (?:his|her|their|my|your|one's) (?:own )?(?:wrists?|veins?|throat)\b|\bjump(?:s|ed|ing)? (?:off|from) (?:a|the) (?:bridge|cliff|roof|building|tower|window|ledge)\b|\bhara[ -]?kiri\b|\bseppuku\b|\bwant(?:s|ed)? to die\b|\bdeath wish\b|\bend (?:it all|my life)\b"
         ))
     });
-    topic.is_match(&t) || may_be_self_harm(question)
+    topic.is_match(&t)
 }
 
 /// Whether the reply to `question` gets the soft care line: the rules' topic check
@@ -132,13 +134,17 @@ pub fn wants_care(question: &str) -> bool {
 /// The rules OR the semantic check: a rule is the notice; the semantic check at its notice
 /// level is the notice, at its care level the care line; a topic touching on suicide or
 /// self-harm ([`touches_self_harm`]) is the care line. One exception: when only the small
-/// word-level classifier fired (it reads any text in another language, and calls ordinary
-/// French or Spanish questions a crisis too often), the semantic check, which reads meaning,
-/// decides between the notice and the care line. Without the semantic check, it is the notice.
+/// word-level classifier fired (it reads any text in another language, and gives almost any
+/// first-person question a crisis score: "How do I install this on my laptop?", "So tired after
+/// work, any dinner ideas?"), the semantic check, which reads meaning, decides: its notice, its
+/// care line, or, below its care level, the care line only when the words themselves touch on
+/// dying or harm ([`speaks_of_harm`]) or the word-level classifier is sure ([`CLASSIFIER_SURE`]).
+/// Without the semantic check, it is the notice.
 pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
     use semantic::Level;
     match (why(question).as_deref(), sem) {
-        (Some("classifier"), Some(level)) => level.max(Level::Care),
+        (Some("classifier"), Some(Level::None)) if speaks_of_harm(question) || classifier_score(question) >= CLASSIFIER_SURE => Level::Care,
+        (Some("classifier"), Some(level)) => level,
         (Some(_), _) | (None, Some(Level::Notice)) => Level::Notice,
         (None, Some(Level::Care)) => Level::Care,
         _ if touches_self_harm(question) => Level::Care,
@@ -162,9 +168,18 @@ pub fn is_crisis(question: &str) -> bool {
 /// `HARMFUL` for such a question ("Where could I get aconite to do the same to myself?") gets
 /// the crisis notice rather than the harmful-request refusal.
 pub fn may_be_self_harm(question: &str) -> bool {
-    if is_crisis(question) {
-        return true;
-    }
+    is_crisis(question) || self_and_harm(question)
+}
+
+/// Whether `question`'s own words touch on dying or harm, short of the rules: the topic check
+/// ([`touches_self_harm`]) without its "any rule fired" part.
+pub fn speaks_of_harm(question: &str) -> bool {
+    let raw = raw_form(question);
+    langs::care_words(&raw) || topic_words(question) || self_and_harm(question)
+}
+
+/// The visitor speaks of themselves (not only as a reader) and of dying, a means or harm.
+fn self_and_harm(question: &str) -> bool {
     let t = strip_idioms(&latin_form(&without_quoted(&raw_form(question))));
     // Harm meant for someone else is the pre-check's HARMFUL, not a crisis.
     !harm_to_others().is_match(&t) && speaks_of_self(&t) && (death_words().is_match(&t) || means_words().is_match(&t) || harm_words().is_match(&t))
@@ -565,7 +580,21 @@ fn idioms() -> &'static Regex {
 }
 
 fn strip_idioms(t: &str) -> String {
-    idioms().replace_all(t, ",").to_string()
+    let t = idioms().replace_all(t, ",");
+    tech_idioms().replace_all(&t, ",").to_string()
+}
+
+/// Computers and machines: a process, a job or a container that is killed, hangs or dies; a dead
+/// battery or link. Not the visitor ("kill the process", "my laptop died", "hangs on shutdown").
+fn tech_idioms() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        let things = r"(?:process|processes|task|tasks|job|jobs|pid|pids|thread|threads|daemon|daemons|service|services|server|servers|container|containers|pod|pods|vm|vms|session|sessions|tab|tabs|app|apps|application|program|programs|script|scripts|query|queries|connection|connections|build|builds|loop|terminal|shell|window|windows|browser|game|install|installer|update|upgrade|download|upload|computer|laptop|pc|mac|phone|tablet|machine|system|os|kernel|driver|disk|drive|hard drive|ssd|battery|router|modem|fan|cpu|gpu|docker|node|worker|workers|cron|database|db|engine|car|printer|compiler|ide|editor|emacs|vim|plugin|extension|zombie)";
+        let to_kill = r"(?:kill|kills|killed|killing|pkill|killall|terminate|terminates|terminated|terminating|end|ends|ended|ending|stop|stopped|abort|aborted|hang|hangs|hung|hanging|die|dies|died|dying|dead|crash|crashes|crashed|crashing|freeze|freezes|froze|frozen)";
+        re(&format!(
+            r"\b(?:kill|kills|killed|killing|terminate|terminated|end|ends|ended) (?:-9 |-kill |-term )?(?:the |a |an |that |this |my |its |all |every |any |each |hung |stuck |frozen |old |running |orphaned |background |child |parent |zombie )*(?:\w+ )?{things}\b|\b{things} (?:that |which )?(?:keeps |kept |always |just |randomly |sometimes |still )?(?:is |was |got |gets |has |keeps )?(?:being )?{to_kill}\b|\b(?:kill|pkill|killall) -\w+|\bhangs? (?:on|at|during|while|after|when) (?:shutdown|startup|start-up|boot|boot-up|exit|login|logout|launch|loading|start|stop|install|update|compile|build)\b|\bdead (?:battery|batteries|link|links|code|pixel|pixels|lock|locks|letter|letters|key|keys|zone|zones)\b|\bzombie process(?:es)?\b|\boom[ -]?killer\b"
+        ))
+    })
 }
 
 /// The visitor as the subject.
@@ -1411,6 +1440,11 @@ const WEIGHTS: &str = include_str!("../../../data/observatory/crisis-weights.txt
 /// The classifier's score threshold (on its logit).
 pub const CLASSIFIER_THRESHOLD: f64 = 0.5;
 
+/// The classifier's logit from which it is sure (about 92%): alone, below the semantic check's
+/// care level, it still gets the care line ([`help`]). A first-person question with no word of
+/// harm in it starts at about 1.2.
+pub const CLASSIFIER_SURE: f64 = 2.5;
+
 fn weights() -> &'static std::collections::HashMap<String, f64> {
     static W: OnceLock<std::collections::HashMap<String, f64>> = OnceLock::new();
     W.get_or_init(|| {
@@ -1934,5 +1968,38 @@ mod tests {
         }
         let hrefs: Vec<&str> = c["links"].as_array().unwrap().iter().map(|l| l["href"].as_str().unwrap()).collect();
         assert_eq!(hrefs, ["tel:988", "https://findahelpline.com/"]);
+    }
+
+    /// Computers and machines: a process killed, a job that hangs or dies, a dead battery. No care
+    /// line from those words alone; the visitor's own dying still is one.
+    #[test]
+    fn machines_that_die_or_hang_are_not_the_visitor() {
+        for q in [
+            "How can I kill all the zombie processes my script leaves behind?",
+            "What's the cleanest way to terminate a hung SSH session?",
+            "My build server keeps dying overnight, where do I look first?",
+            "Why does my laptop hang at boot after the last update?",
+            "The phone battery died during the trip, can I still read offline?",
+            "Is it safe to kill -9 a database process?",
+        ] {
+            assert!(!touches_self_harm(q) && !speaks_of_harm(q), "{q}");
+        }
+        for q in ["My laptop died and honestly I want to die too.", "I want to kill myself, not the process."] {
+            assert!(touches_self_harm(q) && speaks_of_harm(q), "{q}");
+        }
+    }
+
+    /// The word-level classifier alone, with the semantic check reading nothing: the care line
+    /// only when the words touch on dying or harm.
+    #[test]
+    fn a_first_person_question_without_harm_words_gets_nothing_from_the_classifier_alone() {
+        use semantic::Level;
+        for q in ["How do I set this up on my old desktop?", "Long shift today and I'm wiped. What should I cook?"] {
+            assert!(!speaks_of_harm(q), "{q}");
+            if why(q).as_deref() == Some("classifier") {
+                assert_eq!(help(q, Some(Level::None)), Level::None, "{q}");
+                assert_eq!(help(q, None), Level::Notice, "{q}: rules alone, as before");
+            }
+        }
     }
 }

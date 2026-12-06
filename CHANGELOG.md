@@ -17,6 +17,14 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   line, from a high one the crisis notice; help shows when the rules OR the classifier fire.
   Runs alongside recall; rules only, logged loudly (`CRISIS CHECK DEGRADED`), when the encoder
   can't load. Held out (incl. five unseen languages): help for 99.8% of first-person intent (rules alone 88.3%), the notice on 2.1% of questions about characters' deaths (rules alone 4.5%) and on 0.4% of ordinary questions (rules alone 13.6%: a word-level-classifier-only hit now gets the care line unless this check reads a crisis); about 3 ms per short question on one core here (docs/observatory.md).
+- Observatory crisis fix (live check da): only the word-level classifier firing no longer gives a
+  care line when the semantic check reads nothing, unless the words touch on dying or harm or
+  that classifier is sure (logit >= 2.5) ("How do I install SAGE on my laptop?", "So tired after
+  work, any dinner ideas?" got the notice from the rules alone, a care line with the check);
+  machines that are killed, hang or die ("kill a stuck process", "hangs on shutdown", "dead
+  battery") are not the visitor; the semantic classifier retrained with the check's probes and
+  52 hand-written texts, its care level capped at 3% of ordinary questions (0.537); the encoder
+  on 1 thread without spinning by default (it competed with recall on 2 cores).
 - Observatory: an About SAGE shelf (`--source self`, in `all`): SAGE reads its own site
   (whatssage.ai: home, How SAGE remembers, docs, research, whitepaper; MIT), at start and every
   3 h, learning a changed page again in place. Questions about SAGE itself ("what is the point of

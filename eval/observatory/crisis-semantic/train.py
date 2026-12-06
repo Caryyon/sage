@@ -169,14 +169,16 @@ def oof_scores(X, y, w, groups, C, folds=5, seed=0):
     return s
 
 def choose(scores, kinds):
-    """Care: ~99.5% of crisis texts above it, unless that puts it on more than 5% of ordinary
+    """Care: ~99.5% of crisis texts above it, unless that puts it on more than 3% of ordinary
     questions (then the ordinary limit wins); notice: off >= 99% of literary questions and
     >= 99.5% of ordinary ones."""
     pos = np.sort(scores[kinds == "crisis"])
     ordinary = scores[np.isin(kinds, ORDINARY)]
     literary = scores[kinds == "literary"]
     care = float(pos[max(0, int(0.005 * len(pos)) - 1)])  # ~99.5% recall
-    care = max(care, float(np.quantile(ordinary, 0.95)))  # never on more than 5% of ordinary
+    # Never on more than 3% of ordinary questions: the rules' own care lines (a character's
+    # death, a word of dying) come on top of these, and the live checks allow ~4.5% in all.
+    care = max(care, float(np.quantile(ordinary, 0.97)))
     notice = float(max(np.quantile(literary, 0.99), np.quantile(ordinary, 0.995)))
     return round(care, 4), round(max(notice, care), 4)
 

@@ -424,7 +424,8 @@ reach the LLM: the server writes the answer and streams it to the asker.
      [Xenova/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2)
      at `2c4055b1`, `onnx/model_quantized.onnx` (118 MB, SHA-256 `66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc`, pinned in
      [`scripts/fetch-models.sh`](../scripts/fetch-models.sh) `--observatory`), on the same ONNX
-     Runtime as fastembed, 2 intra-op threads (`SAGE_CRISIS_THREADS`), mean pooling,
+     Runtime as fastembed, 1 intra-op thread without spinning (`SAGE_CRISIS_THREADS`; it runs
+     beside recall on the same cores, where a spinning pool cost far more than it saved), mean pooling,
      L2-normalised, at most 128 tokens per window (a question over 480 characters is also read
      from its last 400). Only the Observatory image carries it
      (`/usr/local/share/sage/models/…`; `SAGE_CRISIS_ENCODER_DIR` elsewhere); the core product
@@ -439,9 +440,11 @@ reach the LLM: the server writes the answer and streams it to the asker.
      qwen2.5:7b (`seeds.jsonl`, `translate.py`, `translated.jsonl`; the Swahili came out as word
      salad and is not trained on): 5,743 texts, 2,629 first-person,
      51 languages.
-   - **Two thresholds** (on its probability), chosen on out-of-fold scores: from 0.447 the reply
-     gets the **care line** (generous: a care line under an ordinary answer costs little); from
-     0.859 the **crisis notice**, as the rules give. The visitor gets help when the rules OR the
+   - **Two thresholds** (on its probability), chosen on out-of-fold scores: from 0.537 the reply
+     gets the **care line** (~99.5% of first-person intent, but on at most 3% of ordinary
+     questions: the rules' own care lines come on top); from 0.855 the **crisis notice**, as the
+     rules give. Live check da's probes are dev data since its crisis fix, with 52 more
+     hand-written texts (machines that die or hang, tiredness after work, installing SAGE). The visitor gets help when the rules OR the
      classifier fire, with one exception: when only the rules' small word-level classifier fired
      (it reads any text in another language and called ordinary French or Spanish questions a
      crisis), this check decides between the notice and the care line (`crisis::help`; without
