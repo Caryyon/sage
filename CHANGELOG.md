@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+- **Release engineering.** Linux release binaries are built in an Ubuntu 22.04 container, so they
+  need glibc 2.34 (Ubuntu 22.04+, Debian 12, RHEL 9) and OpenSSL 3; the build fails if a binary
+  needs a glibc newer than 2.35. New Linux arm64 build (`aarch64-unknown-linux-gnu`).
+  `install.sh` installs on macOS (Apple Silicon and Intel) and Linux arm64. A manual dry run of
+  the release workflow builds and smoke-tests every target and uploads the archives as workflow
+  artifacts; every release (and dry run) installs with `install.sh` on Ubuntu 22.04, Debian 12,
+  Ubuntu 24.04 and macOS, then learns a note and asks about it.
+- **docs/V1_PLAN.md:** what SAGE 1.0 means and the milestones to it.
+
 ## [0.8.0] - 2026-12-06
 
 The first release since 0.6.3. It contains the learning memory developed as 0.7 (never released

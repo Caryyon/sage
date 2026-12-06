@@ -39,8 +39,9 @@ knowledge. That is the job of the LLM you connect, if you connect one.
 
 ## Quick start
 
-Install the release binary (Linux x86_64; the embedder and reranker are built in, so it works
-offline from the first run). The installer downloads `sage` from the
+Install the release binary (Linux x86_64 and arm64 with glibc 2.34 or newer, macOS on Apple
+Silicon and Intel; the embedder and reranker are built in, so it works offline from the first
+run). The installer downloads `sage` from the
 [GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.8.0), checks its SHA-256 and
 puts it in `~/.local/bin` (no sudo; `--prefix DIR` installs to `DIR/bin` instead):
 
@@ -48,9 +49,13 @@ puts it in `~/.local/bin` (no sudo; `--prefix DIR` installs to `DIR/bin` instead
 curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.0/install.sh | sh
 ```
 
-Or download `sage-v0.8.0-x86_64-unknown-linux-gnu.tar.gz` and `SHA256SUMS` from the release
-yourself (`sha256sum -c --ignore-missing SHA256SUMS`). On macOS, Windows or another CPU, build
-from source (Rust 1.89 or newer):
+Or download the archive for your system (`sage-v0.8.0-<target>.tar.gz`) and `SHA256SUMS` from
+the release yourself (`sha256sum -c --ignore-missing SHA256SUMS`, or `shasum -a 256 -c` on
+macOS). The macOS binaries are ad-hoc signed, not notarized: installed with the script (curl)
+they run as is; an archive downloaded with a browser is quarantined, so after checking its
+checksum run `xattr -d com.apple.quarantine sage`. On Windows, use WSL 2 (Ubuntu 22.04 or newer)
+and the Linux installer. On another CPU or an older glibc, build from source (Rust 1.89 or
+newer):
 
 ```bash
 git clone https://github.com/Caryyon/sage.git && cd sage
@@ -650,6 +655,9 @@ topic, and staying accurate as the store grows. It joins the product only if it 
 beats plain retrieval on new evaluation categories without making the existing ones worse.
 The plan is in [docs/v0.7-learning-design.md](docs/v0.7-learning-design.md) and
 [docs/research/memory-cube-design.md](docs/research/memory-cube-design.md).
+
+What SAGE 1.0 means (twelve gates, each checked by something you can rerun) and the milestones
+to it are in [docs/V1_PLAN.md](docs/V1_PLAN.md).
 
 So far one part has: [corrections](#corrections).
 
