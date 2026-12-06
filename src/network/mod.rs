@@ -844,6 +844,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_grid_state_request_insync_when_hashes_match() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let (mgr, captured) = make_manager_with_mock();
         // Build a trivial grid and compute its hash.
         let grid = make_grid(4, 4, 38, 0.5);
@@ -870,6 +873,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_grid_state_request_full_state_when_requested() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let (mgr, captured) = make_manager_with_mock();
         let grid = make_grid(4, 4, 38, 0.3);
         let zeros_hash = [0u8; 32]; // different from actual hash
@@ -894,6 +900,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_grid_state_request_sends_diff_when_hash_differs() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let (mgr, captured) = make_manager_with_mock();
         let grid = make_grid(4, 4, 38, 0.7);
         let stale_hash = [0u8; 32];
@@ -919,6 +928,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_no_transport_does_not_panic() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         // NetworkManager without transport should not panic on GridStateRequest.
         let identity = NodeIdentity::generate();
         let config = NetworkConfig::default();
@@ -935,6 +947,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_merge_full_state_blends_shared_channels() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let identity = NodeIdentity::generate();
         let config = NetworkConfig {
             local_confidence: 0.8,

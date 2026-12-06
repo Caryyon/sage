@@ -14,9 +14,7 @@ const BATCH_SIZE: usize = 50;
 fn main() {
     println!("=== SAGE Brain Rebuild (Ollama Semantic) ===\n");
 
-    let corpus_dir = std::env::home_dir()
-        .map(|h| h.join(".sage/corpus"))
-        .unwrap_or_else(|| std::path::PathBuf::from("~/.sage/corpus"));
+    let corpus_dir = sage::paths::in_home("corpus");
 
     // Collect chunks from corpus — paragraph-sized instead of sentence-sized
     let mut all_texts: Vec<String> = Vec::new();

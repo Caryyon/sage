@@ -79,14 +79,7 @@ impl ConsolidationParams {
     /// Load consolidation parameters from ~/.sage/consolidation_params.json
     /// Returns default params if file doesn't exist or is invalid.
     pub fn load_or_default() -> Self {
-        let home = match dirs::home_dir() {
-            Some(h) => h,
-            None => {
-                tracing::debug!("No home directory, using default consolidation params");
-                return Self::default();
-            }
-        };
-        let path = home.join(".sage").join("consolidation_params.json");
+        let path = crate::paths::in_home("consolidation_params.json");
         
         if !path.exists() {
             tracing::debug!("No consolidation params file, using defaults");

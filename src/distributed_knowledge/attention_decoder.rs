@@ -15,22 +15,11 @@
 //! matter for a given query, compared to pure cosine+proximity scoring.
 
 use super::decoder::KnowledgeActivation;
-use super::encoder::{
-    feature_to_position, load_projection, FeatureVector, LinearProjection, NUM_EMBED_SLOTS,
-};
+use super::encoder::{feature_to_position, FeatureVector, LinearProjection, NUM_EMBED_SLOTS};
 use super::text_store::TextStore;
 use crate::grid::{
     Grid, KNOWLEDGE_ACTIVATION, KNOWLEDGE_CHANNELS_START, KNOWLEDGE_CONFIDENCE, MEMORY_RECENCY,
 };
-use std::sync::OnceLock;
-
-/// Lazily-loaded projection matrix, shared across all AttentionDecoder instances.
-static CACHED_PROJECTION: OnceLock<Option<LinearProjection>> = OnceLock::new();
-
-/// Get the cached projection, loading it once from disk.
-fn get_cached_projection() -> Option<&'static LinearProjection> {
-    CACHED_PROJECTION.get_or_init(load_projection).as_ref()
-}
 
 /// Safely read knowledge activation from a cell.
 /// Returns 0.0 if the channel doesn't exist (graceful degradation).
@@ -121,11 +110,14 @@ impl AttentionDecoder {
 
     /// Extract query slots from feature vector.
     ///
-    /// If a non-identity projection is available, the query features are first
-    /// projected to match the encoding space, then slots are extracted.
-    /// This ensures encode and decode live in the same embedding space.
+    /// Query features must come from the same encoder that wrote the grid
+    /// (`encode_text` with the same config). That encoder already applies the
+    /// learned projection when one is in use (and marks the result semantic), so
+    /// no projection is applied here. Reading a projection from the data dir at
+    /// decode time used to project hash-mode queries that were never projected
+    /// at encode time, and made results depend on files in the user's `~/.sage`.
     fn query_slots(&self, query_features: &FeatureVector) -> [f64; NUM_EMBED_SLOTS] {
-        self.query_slots_with_projection(query_features, get_cached_projection())
+        self.query_slots_with_projection(query_features, None)
     }
 
     /// Extract query slots with an explicit projection (for testing or override).

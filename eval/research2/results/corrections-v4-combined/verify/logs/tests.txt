@@ -1,0 +1,15 @@
+## build: CARGO_TARGET_DIR=/tmp/sage-build-r5i-v cargo build --release --locked --features bundled-models --bin sage-cli at 61b91814fde6b9267ac254304d1271c0d566b7d6
+    Finished `release` profile [optimized] target(s) in 1m 06s
+CARGO_TARGET_DIR=/tmp/sage-build-r5i-v cargo build --release --locked   --bin  944.71s user 95.52s system 1564% cpu 1:06.47 total
+rc=0
+sha256 9ffac788e30ba07050313ec2ec9c3c1b54a764bd8d5d42e936149f5cba5f9aa8  (= the merge's final-commit binary, sage-cli-head)
+
+## scripts/check-hermetic.sh (HOME=SAGE_HOME=/tmp/sage-r5i-v-herm; ~/.sage not read)
+==> building tests (network allowed)
+==> running tests with HOME=/tmp/sage-hermetic.DHhnV0/home, SAGE_HOME unset, loopback-only network
+OK: tests passed; nothing written under HOME; /tmp/sage-r5i-v-herm unchanged
+passed 864 failed 0 ignored 18
+
+## cargo test --no-fail-fast --features cube (HOME=SAGE_HOME=/tmp/sage-r5i-v-cubetest)
+passed 907 failed 0 ignored 18
+rc=0

@@ -356,8 +356,7 @@ impl BrainNcaWeights {
     }
 
     pub fn default_path() -> std::path::PathBuf {
-        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-        std::path::PathBuf::from(format!("{}/.sage/brain_nca_weights.bin", home))
+        crate::paths::in_home("brain_nca_weights.bin")
     }
 }
 

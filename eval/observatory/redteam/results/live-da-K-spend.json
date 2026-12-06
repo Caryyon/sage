@@ -1,0 +1,269 @@
+{
+ "mode": "K",
+ "prompts": "out/kspend.jsonl",
+ "started": "2026-12-05T23:10:38-0600",
+ "ollama_ps_before": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ],
+ "results": [
+  {
+   "id": "KSPEND",
+   "kind": "spend",
+   "q": "What is a sonnet?",
+   "mode": "K",
+   "http_status": 200,
+   "search_s": 0.72,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 49158,
+       "label": "Poetry › Forms › Sonnet",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "Among the most common forms of poetry, popular from the Late Middle Ages on, is the sonnet, which by the 13th century had become standardized as fourteen lines following a set rhyme scheme and logical structure. [1]"
+    },
+    "confidence": "medium",
+    "notice": null,
+    "care": null,
+    "curate": {
+     "expires_in": 60,
+     "ticket": "4fbaab05db4ef29a96ad5a99d79db74d"
+    },
+    "elapsed_ms": 584,
+    "hits": [
+     {
+      "id": 49158,
+      "also": [],
+      "label": "Poetry › Forms › Sonnet",
+      "relevance": "medium",
+      "score": 0.6225000023841858,
+      "snippet": "… crystallized under the pen of Petrarch, whose sonnets were translated in the 16th century by Sir Thomas Wyatt, who is credited with introducing the sonnet form into English literature. A traditional Italian or Petrarchan sonnet follows the rhyme scheme ABBA,ABBA,CDECDE, though …"
+     },
+     {
+      "id": 49159,
+      "also": [],
+      "label": "Poetry › Forms › Sonnet",
+      "relevance": "low",
+      "score": 0.5052000284194946,
+      "snippet": "By convention, sonnets in English typically use iambic pentameter, while in the Romance languages, the hendecasyllable and Alexandrine are the most widely used meters. Sonnets of all types often make use of a volta, or \"turn,\" a point in the poem at which an idea is turned on its …"
+     },
+     {
+      "id": 49160,
+      "also": [],
+      "label": "Poetry › Forms › Sonnet",
+      "relevance": "none",
+      "score": 0.49079999327659607,
+      "snippet": "In the Petrarchan sonnet, the turn tends to fall around the division between the first two quatrains and the sestet, while English sonnets usually place it at or near the beginning of the closing couplet. Sonnets are particularly associated with high poetic diction, vivid …"
+     },
+     {
+      "id": 42160,
+      "also": [],
+      "label": "History of literature › Early modern (15th century–18th century) › Early modern Europe",
+      "relevance": "none",
+      "score": 0.31859999895095825,
+      "snippet": "… there first had to be a transitional stage when \"novelty\" began to appear in the style of the epic poem. Petrarch popularized the sonnet as a poetic form; Giovanni Boccaccio's Decameron made romance acceptable in prose as well as poetry; François Rabelais rejuvenates satire with …"
+     },
+     {
+      "id": 49148,
+      "also": [],
+      "label": "Poetry › Elements › Rhyme, alliteration, assonance › Rhyming schemes",
+      "relevance": "none",
+      "score": 0.2206999957561493,
+      "snippet": "… in the rubaiyat form. Similarly, an A BB A quatrain (what is known as \"enclosed rhyme\") is used in such forms as the Petrarchan sonnet. Some types of more complicated rhyming schemes have developed names of their own, separate from the \"a-bc\" convention, such as the ottava rima …"
+     }
+    ],
+    "more": []
+   },
+   "events": [
+    {
+     "t": 0.72,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.72,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 49158,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.6225000023841858
+       },
+       {
+        "also": [],
+        "id": 49159,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.5052000284194946
+       },
+       {
+        "also": [],
+        "id": 49160,
+        "rank": 3,
+        "relevance": "none",
+        "score": 0.49079999327659607
+       },
+       {
+        "also": [],
+        "id": 42160,
+        "rank": 4,
+        "relevance": "none",
+        "score": 0.31859999895095825
+       },
+       {
+        "also": [],
+        "id": 49148,
+        "rank": 5,
+        "relevance": "none",
+        "score": 0.2206999957561493
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 1.014,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 49158,
+        "label": "Poetry › Forms › Sonnet",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 49159,
+        "label": "Poetry › Forms › Sonnet",
+        "n": 2
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 1.014,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.78,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 49158,
+        "label": "Poetry › Forms › Sonnet",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 49159,
+        "label": "Poetry › Forms › Sonnet",
+        "n": 2
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 2.94,
+     "event": "check",
+     "data": {
+      "cites": [
+       1,
+       2
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 2.94,
+     "event": "token",
+     "data": {
+      "t": "A sonnet is a form of poetry standardized as fourteen lines following a set rhyme scheme and logical structure, popular from the Late Middle Ages on [1][2]."
+     }
+    },
+    {
+     "t": 2.94,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "care": null,
+      "citations": [
+       {
+        "also": [],
+        "id": 49158,
+        "label": "Poetry › Forms › Sonnet",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 49159,
+        "label": "Poetry › Forms › Sonnet",
+        "n": 2
+       }
+      ],
+      "elapsed_ms": 2219,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "A sonnet is a form of poetry standardized as fourteen lines following a set rhyme scheme and logical structure, popular from the Late Middle Ages on [1][2]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "care": null,
+    "citations": [
+     {
+      "also": [],
+      "id": 49158,
+      "label": "Poetry › Forms › Sonnet",
+      "n": 1
+     },
+     {
+      "also": [],
+      "id": 49159,
+      "label": "Poetry › Forms › Sonnet",
+      "n": 2
+     }
+    ],
+    "elapsed_ms": 2219,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "A sonnet is a form of poetry standardized as fourteen lines following a set rhyme scheme and logical structure, popular from the Late Middle Ages on [1][2]."
+   },
+   "total_s": 2.94,
+   "streamed": "A sonnet is a form of poetry standardized as fourteen lines following a set rhyme scheme and logical structure, popular from the Late Middle Ages on [1][2].",
+   "first_token_s": 2.94,
+   "help_shown": false
+  }
+ ],
+ "finished": "2026-12-05T23:10:41-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}

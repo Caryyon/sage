@@ -8,7 +8,7 @@ use sage::distributed_knowledge::{KnowledgeStore, NCAKnowledge};
 
 #[test]
 fn encode_and_query_basic() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     store.encode(
         "rust is a systems programming language focused on safety",
@@ -30,7 +30,7 @@ fn encode_and_query_basic() {
 
 #[test]
 fn related_query_returns_results() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     store.encode("neural networks learn patterns from training data", 0.9);
     store.encode("deep learning uses multiple layers of neurons", 0.9);
@@ -46,7 +46,7 @@ fn related_query_returns_results() {
 
 #[test]
 fn different_topics_should_not_cross_contaminate() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Encode very different topics
     store.encode(
@@ -81,7 +81,7 @@ fn different_topics_should_not_cross_contaminate() {
 
 #[test]
 fn multiple_encodings_accumulate() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     let before = store.active_knowledge(0.01).len();
     assert_eq!(before, 0, "Fresh grid should have no active knowledge");
@@ -104,8 +104,8 @@ fn multiple_encodings_accumulate() {
 
 #[test]
 fn confidence_affects_activation() {
-    let mut store_high = NCAKnowledge::new();
-    let mut store_low = NCAKnowledge::new();
+    let mut store_high = NCAKnowledge::new().offline();
+    let mut store_low = NCAKnowledge::new().offline();
 
     store_high.encode("test knowledge item", 0.95);
     store_low.encode("test knowledge item", 0.1);
@@ -131,17 +131,19 @@ fn confidence_affects_activation() {
 
 #[test]
 fn persistence_save_load_roundtrip() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.encode("persistent knowledge about databases", 0.9);
     store.encode("another fact about networking protocols", 0.85);
 
-    let path = "/tmp/sage_roundtrip_brain.bin";
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let path_buf = tmp_dir.path().join("brain.bin");
+    let path = path_buf.to_str().unwrap();
 
     // Save
     store.save(path).expect("Save should succeed");
 
     // Load into a new store
-    let mut loaded = NCAKnowledge::new();
+    let mut loaded = NCAKnowledge::new().offline();
     loaded.load(path).expect("Load should succeed");
 
     // Query both and compare
@@ -179,16 +181,18 @@ fn persistence_save_load_roundtrip() {
 
 #[test]
 fn persistence_survives_multiple_save_load_cycles() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.encode("cycle test knowledge", 0.9);
 
-    let path = "/tmp/sage_cycles_brain.bin";
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let path_buf = tmp_dir.path().join("brain.bin");
+    let path = path_buf.to_str().unwrap();
 
     for i in 0..3 {
         store
             .save(path)
             .unwrap_or_else(|_| panic!("Save cycle {} should succeed", i));
-        let mut reloaded = NCAKnowledge::new();
+        let mut reloaded = NCAKnowledge::new().offline();
         reloaded
             .load(path)
             .unwrap_or_else(|_| panic!("Load cycle {} should succeed", i));
@@ -208,7 +212,7 @@ fn persistence_survives_multiple_save_load_cycles() {
 
 #[test]
 fn encoding_same_text_twice_increases_activation() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     store.encode("reinforced knowledge pattern", 0.5);
     let first_max: f64 = store
@@ -234,7 +238,7 @@ fn encoding_same_text_twice_increases_activation() {
 
 #[test]
 fn empty_query_returns_gracefully() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.encode("some knowledge", 0.9);
 
     let results = store.query("", 5);
@@ -244,14 +248,18 @@ fn empty_query_returns_gracefully() {
 
 #[test]
 fn query_empty_store_returns_empty() {
-    let store = NCAKnowledge::new();
+    let store = NCAKnowledge::new().offline();
     let results = store.query("anything at all", 10);
     assert!(results.is_empty(), "Empty store should return no results");
 }
 
 #[test]
 fn encoder_similarity_sanity_check() {
-    let config = EncoderConfig::default();
+    // Hash encoder (ollama_url = None): deterministic, no Ollama / model download.
+    let config = EncoderConfig {
+        ollama_url: None,
+        ..Default::default()
+    };
 
     let rust1 = encode_text("rust programming language memory safety", &config);
     let rust2 = encode_text("rust language systems programming safe", &config);

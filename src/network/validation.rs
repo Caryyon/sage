@@ -129,9 +129,7 @@ impl TrustStore {
 
     /// Load from ~/.sage/peers.toml (best-effort).
     pub fn load() -> Self {
-        let path = dirs::home_dir()
-            .map(|h| h.join(".sage").join("peers.toml"))
-            .unwrap_or_default();
+        let path = crate::paths::in_home("peers.toml");
         if let Ok(contents) = std::fs::read_to_string(&path) {
             toml::from_str(&contents).unwrap_or_else(|_| Self::new())
         } else {
@@ -141,8 +139,7 @@ impl TrustStore {
 
     /// Save to ~/.sage/peers.toml (best-effort).
     pub fn save(&self) {
-        let Some(home) = dirs::home_dir() else { return };
-        let dir = home.join(".sage");
+        let dir = crate::paths::sage_home();
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("peers.toml");
         if let Ok(contents) = toml::to_string(self) {

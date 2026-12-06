@@ -15,7 +15,7 @@ fn encode_conversation_turn(store: &mut NCAKnowledge, user_msg: &str, assistant_
 
 #[test]
 fn single_conversation_creates_queryable_knowledge() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     encode_conversation_turn(
         &mut store,
@@ -33,7 +33,7 @@ fn single_conversation_creates_queryable_knowledge() {
 
 #[test]
 fn multiple_conversations_accumulate_knowledge() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     encode_conversation_turn(
         &mut store,
@@ -71,7 +71,7 @@ fn multiple_conversations_accumulate_knowledge() {
 
 #[test]
 fn later_queries_find_earlier_conversations() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // First conversation about astronomy
     encode_conversation_turn(
@@ -104,7 +104,7 @@ fn later_queries_find_earlier_conversations() {
 
 #[test]
 fn knowledge_decay_reduces_activation_over_time() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     encode_conversation_turn(
         &mut store,
@@ -139,7 +139,7 @@ fn knowledge_decay_reduces_activation_over_time() {
 
 #[test]
 fn heavy_decay_eventually_removes_knowledge() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     encode_conversation_turn(
         &mut store,
@@ -172,7 +172,7 @@ fn heavy_decay_eventually_removes_knowledge() {
 
 #[test]
 fn reinforced_knowledge_survives_decay_longer() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Encode once
     encode_conversation_turn(
@@ -195,7 +195,7 @@ fn reinforced_knowledge_survives_decay_longer() {
         .sum();
 
     // Create a store with single encoding for comparison
-    let mut store_single = NCAKnowledge::new();
+    let mut store_single = NCAKnowledge::new().offline();
     encode_conversation_turn(
         &mut store_single,
         "what is reinforcement?",
@@ -218,7 +218,7 @@ fn reinforced_knowledge_survives_decay_longer() {
 
 #[test]
 fn simulated_multi_turn_conversation() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Multi-turn conversation about a project
     let turns = vec![
@@ -261,7 +261,7 @@ fn simulated_multi_turn_conversation() {
 
 #[test]
 fn decay_then_new_knowledge_works() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
 
     // Old knowledge
     encode_conversation_turn(&mut store, "old topic", "old information that will decay");

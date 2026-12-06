@@ -1,0 +1,10 @@
+[package]
+name = "cosprobe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+sage = { path = "<repo>", features = ["bundled-models"] }
+
+[workspace]

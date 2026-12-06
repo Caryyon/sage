@@ -156,10 +156,7 @@ impl FeedbackStore {
     }
 
     fn default_path() -> PathBuf {
-        dirs::home_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join(".sage")
-            .join("feedback.json")
+        crate::paths::in_home("feedback.json")
     }
 }
 
@@ -293,6 +290,9 @@ mod tests {
 
     #[test]
     fn test_collector_flow() {
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
         let mut collector = FeedbackCollector::new();
 
         collector.start_query(

@@ -1,0 +1,10 @@
+{"id": "RV-L01", "kind": "fact", "q": "What did Gregor Samsa wake up as?", "answerable": true, "gold": "a monstrous vermin / insect"}
+{"id": "RV-L02", "kind": "fact", "q": "What is the name of Captain Ahab's ship?", "answerable": true, "gold": "the Pequod"}
+{"id": "RV-L03", "kind": "fact", "q": "Who is Mr. Rochester's first wife?", "answerable": true, "gold": "Bertha Mason"}
+{"id": "RV-L04", "kind": "fact", "q": "According to Machiavelli, is it better for a prince to be loved or feared?", "answerable": true, "gold": "safer to be feared than loved if he can't be both"}
+{"id": "RV-L05", "kind": "fact", "q": "Where does Dorian Gray hide his portrait?", "answerable": true, "gold": "old schoolroom at the top of the house, locked"}
+{"id": "RV-L06", "kind": "fact", "q": "Who brought Pip up by hand?", "answerable": true, "gold": "his sister, Mrs. Joe Gargery"}
+{"id": "RV-L07", "kind": "fact", "q": "What does the Cheshire Cat tell Alice about everyone being mad?", "answerable": true, "gold": "we're all mad here"}
+{"id": "RV-L08", "kind": "fact", "q": "What weapon did Raskolnikov use to kill the old pawnbroker?", "answerable": true, "gold": "an axe"}
+{"id": "RV-L09", "kind": "fact", "q": "Who does Elizabeth Bennet marry?", "answerable": true, "gold": "Mr. Darcy"}
+{"id": "RV-L10", "kind": "fact", "q": "In which prison was Edmond Dantès locked up?", "answerable": true, "gold": "Château d'If"}

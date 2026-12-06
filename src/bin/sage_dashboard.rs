@@ -86,7 +86,7 @@ fn serve_grid_json(stream: &mut TcpStream, brain_path: &str) {
 }
 
 fn serve_history_json(stream: &mut TcpStream) {
-    let history_path = "/home/cwolff/.sage/brain_history.csv";
+    let history_path = sage::paths::in_home("brain_history.csv");
     let mut points: Vec<(i64, usize, usize)> = Vec::new();
     if let Ok(content) = std::fs::read_to_string(history_path) {
         for line in content.lines() {

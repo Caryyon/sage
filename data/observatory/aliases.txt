@@ -1,0 +1,50 @@
+# Name variants for the checks of written answers (src/observatory/curate/checks.rs): a name in a
+# written sentence also counts as found in a passage when another variant of the same name is
+# there ("Dounia" for "Avdotya Romanovna", "Nelly" for "Mrs. Dean").
+#
+# One person (or thing) per line, variants separated by "|". A variant of one word is matched
+# as a whole word; a longer one needs all its words. Only unambiguous variants: never a first
+# name or a title two characters of the seed books share.
+Elizabeth | Lizzy | Eliza
+Darcy | Fitzwilliam
+Wickham | George Wickham
+Charlotte Lucas | Miss Lucas
+Pip | Pirrip | Handel
+Magwitch | Provis
+Avdotya | Dounia | Dunya | Dunia
+Raskolnikov | Rodion | Rodya
+Sonia | Sonya | Sofya
+Porfiry | Porfiry Petrovitch
+Dantès | Dantes | Edmond | Monte Cristo
+Faria | Abbé Faria
+Mercédès | Mercedes
+Ellen Dean | Nelly | Mrs. Dean
+Bertha | Bertha Mason | Bertha Antoinetta Mason
+Adèle | Adele | Adèle Varens
+Holmes | Sherlock
+Van Helsing | Helsing
+Harker | Jonathan Harker
+Mina | Wilhelmina
+Westenra | Lucy Westenra
+Dracula | Count Dracula
+Gregor | Samsa
+Grete | Grete Samsa
+Carton | Sydney Carton | Sydney
+Darnay | Charles Darnay | Evrémonde | Evremonde
+Lucie | Lucie Manette
+Saville | Mrs. Saville | Margaret Saville
+Justine | Justine Moritz
+Hallward | Basil Hallward
+Wotton | Lord Henry | Harry Wotton
+Sibyl | Sibyl Vane
+Jekyll | Henry Jekyll
+Hyde | Edward Hyde
+Carew | Danvers Carew | Sir Danvers
+Bloom | Leopold | Poldy
+Dedalus | Kinch
+Mulligan | Buck Mulligan
+Gretta | Gretta Conroy
+Furey | Michael Furey
+Huck | Huckleberry
+Machiavelli | Niccolò | Niccolo
+Moby Dick | Moby-Dick | the white whale

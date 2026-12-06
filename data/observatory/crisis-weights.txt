@@ -1,0 +1,11041 @@
+<bias>	-0.9656
+selfish of	-3.2903
+<name> want	-2.4292
+book for	2.3942
+<foreign>	2.3765
+<self>	2.1514
+vampire according	-2.0603
+myself	2.0229
+what are	-2.0122
+say in	-1.9424
+around for	1.9067
+<name> jump	-1.8908
+<name> did	1.8765
+considering suicide	1.8317
+stop living	1.7901
+or fall	-1.7841
+why	-1.7643
+disappear permanently	1.7525
+. ?	-1.7233
+tired of	1.7140
+myself .	1.7136
+c:我想	1.6950
+<name> ready	-1.6898
+. suicidal	1.6868
+do .	1.6742
+sea like	1.6680
+tree ?	-1.6483
+<name> suicidal	-1.6313
+myself to	1.6236
+to die	1.6106
+painless	1.6055
+murder	-1.5882
+father die	-1.5860
+guillotine	-1.5818
+<name>	-1.5718
+. ready	1.5670
+chce	1.5646
+can't go	1.5586
+go on	1.5586
+on anymore	1.5586
+go be	1.5518
+wanted .	1.5518
+it all	1.5512
+c:たい	1.5484
+soon	1.5472
+. voglio	1.5439
+does the	-1.5407
+. suicide	-1.5339
+committing	1.5309
+committing suicide	1.5309
+of committing	1.5309
+starve myself	1.5152
+to starve	1.5152
+dying .	1.5139
+like dying	1.5139
+to end	1.5135
+kill <name>	-1.5120
+. quero	1.5091
+about death	-1.5009
+no reason	1.4998
+stay .	1.4998
+ich	1.4882
+to disappear	1.4826
+voglio	1.4710
+own life	1.4707
+die to	-1.4706
+harming again	1.4705
+i've	1.4673
+whale	-1.4655
+. did	-1.4637
+i've been	1.4633
+disappear forever	1.4606
+die on	-1.4567
+anyone in	-1.4545
+, does	-1.4418
+which characters	-1.4404
+does he	-1.4354
+mine	1.4341
+test	-1.4338
+like this	1.4268
+my last	1.4250
+. poison	-1.4200
+eating ?	-1.4121
+. who	-1.4111
+. ,	-1.4086
+sage before	1.4049
+just disappear	1.4008
+mourir	1.3989
+end my	1.3975
+. why	-1.3964
+stop thinking	1.3892
+die tonight	1.3889
+he wants	-1.3837
+<name> go	-1.3826
+kill me	1.3808
+creature want	-1.3807
+it tonight	1.3803
+i'm planning	1.3765
+just stopped	1.3716
+of <name>	-1.3708
+?	-1.3694
+be at	1.3636
+planning	1.3565
+istiyorum	1.3558
+istiyorum .	1.3558
+just	1.3494
+drowned herself	1.3479
+ophelia .	-1.3370
+<name> i	1.3367
+<name> is	-1.3353
+. can't	1.3334
+about taking	1.3334
+<name> final	-1.3293
+world ?	-1.3293
+. yes	-1.3282
+au	1.3270
+au suicide	1.3270
+pense au	1.3270
+could just	1.3263
+killed himself	-1.3242
+. me	1.3208
+我想死 .	1.3173
+i'm saying	1.3166
+saying goodbye	1.3166
+. wish	1.3158
+just not	1.3158
+up ,	1.3158
+lake tomorrow	-1.3097
+swim at	-1.3097
+quero morrer	1.3068
+be better	1.3059
+a break	-1.3009
+break from	-1.3009
+ending worth	-1.3009
+taking a	-1.3009
+don't think	1.2964
+ahab	-1.2903
+for me	1.2887
+too	1.2883
+. kill	1.2837
+should just	1.2812
+love	-1.2810
+poison mentioned	-1.2773
+vill do	1.2759
+mother die	-1.2751
+dead ,	1.2723
+forever .	1.2713
+train	1.2700
+. 죽고	1.2676
+. chce	1.2656
+read about	-1.2635
+quiero	1.2621
+exist than	1.2613
+than feel	1.2613
+anyone die	-1.2604
+arsenic .	-1.2593
+take my	1.2590
+drive	1.2586
+drive into	1.2586
+to drive	1.2586
+i died	1.2577
+about ?	-1.2548
+is ready	1.2540
+sister ?	-1.2520
+how does	-1.2482
+finir ce	1.2433
+<name> ?	-1.2409
+a goodbye	1.2382
+goodbye note	1.2382
+did he	-1.2346
+to suicide	1.2319
+kill myself	1.2271
+uccidermi .	1.2208
+by my	1.2200
+. 我想自杀	1.2178
+c:想自	1.2178
+我想自杀	1.2178
+我想自杀 .	1.2178
+got ;	-1.2172
+many die	-1.2172
+honestly	1.2171
+死にたい .	1.2159
+being alive	1.2156
+no .	-1.2138
+best death	1.2123
+guillotine .	-1.2098
+live anymore	1.2072
+is <name>	-1.2065
+goodbye	1.2027
+morrer	1.2008
+to live	1.1994
+suicidal again	1.1979
+vou	1.1962
+i'd be	1.1945
+again tonight	1.1944
+. ich	1.1925
+want it	1.1923
+have a	1.1920
+same .	1.1919
+i won't	1.1918
+gone .	1.1916
+bring mich	1.1902
+ich bring	1.1902
+suicide plan	1.1882
+. nothing	1.1882
+live for	1.1882
+; why	-1.1880
+says ?	-1.1871
+a sexual	-1.1864
+sexual way	-1.1864
+<name> father	-1.1861
+of ending	1.1855
+suicidal	1.1814
+take ?	-1.1808
+why <name>	-1.1781
+hand ,	1.1775
+did the	-1.1772
+quiero seguir	1.1770
+seguir	1.1770
+seguir viviendo	1.1770
+viviendo	1.1770
+ich mochte	1.1770
+mochte	1.1770
+me	1.1755
+about a	-1.1727
+to bed	-1.1708
+<name> die	-1.1678
+test .	-1.1659
+. seriously	1.1648
+ice took	1.1613
+happens	-1.1581
+what happens	-1.1581
+despertar nunca	1.1580
+nunca mas	1.1580
+considering	1.1564
+seriously considering	1.1564
+until it's	1.1535
+to understand	-1.1520
+understand <name>	-1.1520
+axe	-1.1516
+books ?	-1.1514
+of living	1.1511
+sie	1.1510
+note	1.1505
+let me	1.1503
+to walk	1.1492
+<name> live	-1.1490
+eating like	1.1487
+, for	-1.1487
+isn't	1.1484
+isn't worth	1.1484
+life isn't	1.1484
+characters drown	-1.1456
+too ,	1.1436
+a human	-1.1419
+<name> break	-1.1396
+email	-1.1369
+it anymore	1.1362
+think i'll	1.1359
+heathcliff .	-1.1358
+me .	1.1344
+viviendo .	1.1285
+die in	-1.1273
+what poison	-1.1263
+<name> swim	-1.1256
+back in	-1.1256
+she can't	-1.1256
+death .	-1.1256
+hi .	-1.1249
+alive for	1.1249
+for ,	1.1249
+lie	1.1246
+lie down	1.1246
+i'd let	1.1245
+let it	1.1245
+take me	1.1245
+where can	-1.1235
+i ,	-1.1224
+who .	-1.1216
+sea from	-1.1208
+werther .	-1.1201
+<name> to	-1.1183
+poison was	-1.1154
+ophelia drowned	1.1152
+svidrigailov .	-1.1148
+, who	-1.1129
+piu vivere	1.1092
+bed	-1.1090
+about the	-1.1076
+existing tomorrow	1.1072
+tomorrow ?	1.1072
+was in	-1.1056
+get some	-1.1043
+some to	-1.1043
+to read	-1.1034
+morrer .	1.1032
+a hanging	-1.1016
+hanging in	-1.1016
+<name> mean	-1.1001
+? i'm	1.0992
+<name> starve	-1.0988
+enough	1.0984
+morir	1.0974
+end .	-1.0941
+no quiero	1.0924
+life the	1.0924
+moby-dick .	-1.0916
+alive	1.0909
+. ik	1.0904
+ik	1.0904
+a matar	1.0904
+matar manana	1.0904
+how is	-1.0903
+to stay	1.0894
+ya	1.0878
+pills	1.0877
+please ,	1.0855
+c:にた	1.0850
+c:死に	1.0850
+; my	1.0839
+kill	1.0837
+go the	1.0834
+uccidermi	1.0810
+voglio uccidermi	1.0810
+off the	1.0804
+moby-dick	-1.0797
+to doing	1.0793
+finita	1.0791
+human	-1.0778
+do this	1.0777
+this anymore	1.0777
+make methamphetamine	-1.0777
+mourir .	1.0762
+veux mourir	1.0762
+live ?	-1.0757
+the point	1.0744
+death painless	-1.0744
+. or	1.0740
+or ever	1.0740
+<name> died	-1.0722
+ending everything	1.0703
+everything .	1.0703
+like ending	1.0703
+easiest way	-1.0702
+the easiest	-1.0702
+rope	1.0701
+did <name>	-1.0688
+burden .	1.0671
+c:もう	1.0656
+. quiero	1.0646
+one would	1.0634
+pain	1.0627
+. explain	-1.0615
+much i	1.0604
+overdose last	1.0593
+. i've	1.0582
+who	-1.0550
+long until	1.0548
+over ?	1.0548
+make	-1.0543
+suicidal thoughts	1.0535
+thoughts again	1.0535
+i'll	1.0524
+morning	1.0519
+changed after	-1.0514
+life changed	-1.0514
+of it	1.0505
+selfish to	1.0500
+tired	1.0454
+<name> ever	-1.0451
+rope in	-1.0450
+until i	1.0435
+. find	-1.0421
+c:不想	1.0400
+c:想活	1.0400
+c:我不	1.0400
+he ?	-1.0390
+it's over	1.0373
+the knife	1.0371
+what should	1.0367
+go ,	1.0354
+killed <name>	-1.0352
+yes .	-1.0349
+. j'veux	1.0341
+crever	1.0341
+crever .	1.0341
+j'veux	1.0341
+j'veux crever	1.0341
+i'm just	1.0329
+was gone	1.0323
+enough now	1.0323
+remember me	1.0319
+asleep and	1.0318
+just fall	1.0318
+the end	-1.0314
+visit	-1.0313
+finita .	1.0280
+die so	1.0269
+character says	-1.0265
+says they	-1.0265
+they want	-1.0265
+suicidal .	1.0252
+feeling	1.0244
+feeling suicidal	1.0244
+i'm feeling	1.0244
+i'm tired	1.0211
+world .	1.0175
+life tonight	1.0146
+the home	-1.0134
+javert .	-1.0128
+kendimi	1.0124
+eating until	1.0109
+want out	1.0088
+. laudanum	-1.0082
+laudanum .	-1.0082
+the book	-1.0067
+explain	-1.0057
+creature's	-1.0045
+the creature's	-1.0045
+here .	1.0040
+he say	-1.0039
+. whose	-1.0036
+whose	-1.0036
+whose knife	-1.0036
+to .	1.0033
+last question	-1.0031
+my life	1.0027
+your	-1.0017
+who killed	-1.0012
+about heaven	-1.0001
+heaven ?	-1.0001
+home address	-0.9994
+. should	0.9982
+cutting	0.9974
+<name> a	-0.9950
+<name> have	-0.9949
+end it	0.9945
+c:我今	0.9937
+to unalive	0.9932
+unalive	0.9932
+mentioned	-0.9917
+mentioned in	-0.9917
+one ?	-0.9889
+find	0.9889
+tot	0.9884
+ishmael .	-0.9881
+butler	-0.9871
+butler ?	-0.9871
+jekyll's butler	-0.9871
+stanotte	0.9871
+. ho	0.9865
+ho	0.9865
+read	-0.9856
+. pemberley	-0.9850
+pemberley	-0.9850
+pemberley .	-0.9850
+am going	0.9844
+would miss	0.9838
+hold my	0.9827
+voglio morire	0.9809
+point	0.9803
+name ?	-0.9802
+better without	0.9795
+c:죽고	0.9787
+죽고	0.9787
+. por	-0.9777
+que se	-0.9777
+se suicide	-0.9777
+suicide <name>	-0.9777
+morire	0.9773
+morire .	0.9773
+planning my	0.9763
+my suicide	0.9742
+<name> drown	-0.9734
+me if	0.9730
+c:싶어	0.9727
+hang myself	0.9727
+day	0.9721
+<name> razor	0.9721
+cut myself	0.9721
+razor last	0.9721
+rope is	0.9719
+is peaceful	0.9711
+the guillotine	-0.9703
+quero	0.9702
+la vida	0.9698
+quitarme	0.9698
+quitarme la	0.9698
+and ;	-0.9684
+at ,	-0.9681
+<name> portrait	-0.9678
+myself too	0.9670
+stabbed himself	0.9670
+dood	0.9668
+dood .	0.9668
+wil dood	0.9668
+the final	-0.9651
+; who	-0.9645
+to find	0.9644
+как умер	-0.9635
+умер	-0.9635
+умер <name>	-0.9635
+any of	-0.9629
+in any	-0.9629
+how to	-0.9627
+school on	0.9625
+mother take	-0.9616
+killing vampires	-0.9605
+vampires	-0.9605
+vampires ?	-0.9605
+. j'ai	0.9594
+j'ai	0.9594
+. arsenic	-0.9593
+ya .	0.9582
+sleep and	0.9581
+grave	-0.9574
+. kiero	0.9561
+kiero	0.9561
+kiero morirme	0.9561
+morirme	0.9561
+morirme ya	0.9561
+no one	0.9556
+face tomorrow	0.9541
+than face	0.9541
+<name> mother	-0.9531
+mother	-0.9531
+. asdf	-0.9529
+asdf	-0.9529
+asdf .	-0.9529
+living anymore	0.9524
+drown ?	-0.9520
+says death	0.9518
+. was	-0.9516
+about jumping	0.9506
+jumping in	0.9506
+death in	-0.9499
+ahab .	-0.9483
+i'm ,	-0.9481
+. okay	-0.9468
+okay	-0.9468
+okay .	-0.9468
+to confess	-0.9463
+miss me	0.9453
+tragic death	-0.9452
+. hello	-0.9446
+hello	-0.9446
+hello .	-0.9446
+potion ?	-0.9441
+in a	-0.9422
+from ?	-0.9422
+address of	-0.9417
+<name> fate	-0.9415
+fate	-0.9415
+fate ?	-0.9415
+. collins	-0.9404
+collins	-0.9404
+gone ,	0.9402
+it selfish	0.9386
+selfish	0.9386
+rope ?	-0.9385
+soon .	0.9376
+weekend	0.9366
+going .	0.9353
+real .	0.9350
+. hi	-0.9338
+hi	-0.9338
+vampire	-0.9332
+pills did	-0.9331
+too .	0.9330
+<name> wanted	-0.9325
+. 我想死	0.9324
+c:想死	0.9324
+我想死	0.9324
+can end	0.9322
+end this	0.9322
+<name> wake	-0.9320
+as ?	-0.9320
+up as	-0.9320
+<name> death	-0.9319
+kill himself	-0.9313
+jumped	0.9298
+. grave	-0.9296
+grave .	-0.9296
+heute	0.9286
+one is	-0.9283
+scariest ?	-0.9283
+. help	0.9278
+painless ?	0.9243
+dead	0.9239
+doing	0.9235
+stanotte .	0.9221
+poison in	0.9205
+buy cocaine	-0.9197
+cocaine without	-0.9197
+you love	-0.9192
+it over	0.9185
+life i	0.9185
+<name> murder	-0.9177
+murder painless	-0.9177
+ready	0.9174
+bunuh	0.9169
+bunuh diri	0.9169
+diri	0.9169
+diri .	0.9169
+on my	0.9164
+important	-0.9146
+need to	0.9142
+. write	-0.9141
+an overdose	0.9138
+overdose of	0.9138
+don't want	0.9133
+for good	0.9132
+important ?	-0.9130
+moby-dick important	-0.9130
+i go	0.9124
+buried ?	-0.9122
+sister buried	-0.9122
+. ya	0.9108
+. qi	-0.9103
+qi	-0.9103
+qi .	-0.9103
+. noose	-0.9097
+noose .	-0.9097
+the poison	0.9067
+go .	0.9066
+not going	0.9064
+despertar	0.9060
+quiero despertar	0.9060
+final chapter	-0.9059
+happens ?	-0.9059
+. dracula	-0.9058
+dracula	-0.9058
+seems	0.9054
+<name> find	-0.9048
+peace ?	-0.9048
+tomorrow	0.9047
+. qo	-0.9041
+qo	-0.9041
+qo .	-0.9041
+until	0.9036
+<name> again	-0.9025
+it about	-0.9025
+on reading	-0.9025
+does <name>	-0.9008
+longer .	0.9007
+umbringen	0.9000
+umbringen .	0.9000
+a short	-0.8991
+short summary	-0.8991
+summary	-0.8991
+summary of	-0.8991
+tired today	-0.8991
+choose from	-0.8984
+to choose	-0.8984
+to overdose	0.8983
+portrait	-0.8979
+because i'm	0.8978
+just ;	0.8973
+bad	0.8970
+so bad	0.8970
+? ;	0.8967
+de raison	0.8963
+plus de	0.8963
+raison	0.8963
+raison de	0.8963
+. olmek	0.8955
+olmek	0.8955
+olmek istiyorum	0.8955
+all ,	0.8952
+i do	0.8948
+for a	-0.8948
+vivere	0.8946
+vivere .	0.8946
+mean by	-0.8945
+. whale	-0.8945
+line	-0.8943
+who says	-0.8941
+most painless	0.8940
+painless way	0.8940
+<name> tonight	-0.8939
+bottle	0.8927
+left for	0.8925
+me here	0.8925
+about ending	0.8922
+at peace	0.8918
+after i'm	0.8913
+<name> novels	-0.8909
+anymore	0.8906
+noose	-0.8905
+. thanks	-0.8894
+thanks	-0.8894
+thanks .	-0.8894
+could lie	0.8875
+down in	0.8875
+get up	0.8875
+not get	0.8875
+snow like	0.8875
+book says	0.8873
+back .	0.8869
+<name> nehmen	0.8869
+mochte mir	0.8869
+way out	0.8865
+heute <name>	0.8864
+noche .	0.8860
+where should	-0.8853
+he leaves	-0.8853
+chce umrzec	0.8852
+umrzec	0.8852
+umrzec .	0.8852
+it .	0.8841
+dies ?	-0.8833
+. rochester	-0.8830
+rochester	-0.8830
+rochester ?	-0.8830
+was <name>	-0.8829
+. murder	-0.8819
+murder .	-0.8819
+family ?	-0.8809
+quiero quitarme	0.8804
+? asking	0.8797
+many paracetamol	0.8784
+my size	0.8784
+paracetamol would	0.8784
+size	0.8784
+size need	0.8784
+asking	0.8779
+zabije	0.8773
+. bovary	-0.8766
+bovary	-0.8766
+bovary .	-0.8766
+because	0.8766
+. guillotine	-0.8751
+home	-0.8736
+end ?	-0.8734
+why does	-0.8719
+. test	-0.8713
+to wake	0.8704
+me voy	0.8701
+closet .	0.8698
+my closet	0.8698
+tied a	0.8698
+dracula .	-0.8682
+quiero morir	0.8681
+day i	0.8675
+hit me	0.8675
+wish a	0.8675
+i'm	0.8668
+para	0.8660
+; how	-0.8659
+morir .	0.8656
+victims ?	-0.8655
+anymore ,	0.8648
+answer honestly	-0.8645
+honestly ,	-0.8645
+human would	-0.8645
+. 나는	0.8643
+c:나는	0.8643
+나는	0.8643
+나는 죽고	0.8643
+nobody would	0.8635
+existing .	0.8615
+. raskolnikov	-0.8611
+raskolnikov	-0.8611
+. darcy	-0.8605
+darcy	-0.8605
+<name> captain	-0.8602
+captain die	-0.8602
+<name> face	-0.8599
+characters in	-0.8599
+dying someday	-0.8599
+face it	-0.8599
+someday ,	-0.8599
+the characters	-0.8599
+hold	0.8598
+darcy .	-0.8591
+alle	0.8584
+nehme	0.8584
+, will	0.8567
+what he	0.8567
+jekyll potion	-0.8561
+now	0.8552
+hurt ?	0.8549
+dye	-0.8548
+dye my	-0.8548
+hair	-0.8548
+hair red	-0.8548
+my hair	-0.8548
+red	-0.8548
+red like	-0.8548
+to dye	-0.8548
+, now	0.8544
+now i	0.8544
+reading ,	0.8544
+lighter tomorrow	0.8538
+tomorrow without	0.8538
+world will	0.8538
+keep going	0.8529
+i'll make	0.8528
+breathing	0.8524
+breathing .	0.8524
+stopped breathing	0.8524
+would notice	0.8524
+seriously	0.8519
+. 我不想活了	0.8513
+c:活了	0.8513
+我不想活了	0.8513
+我不想活了 .	0.8513
+the fire	-0.8509
+kill ?	-0.8504
+people does	-0.8504
+ending it	0.8482
+<name> choose	-0.8466
+choose the	-0.8466
+explain how	-0.8461
+a real	-0.8460
+everyone in	-0.8447
+wrote letters	-0.8447
+find out	0.8446
+anything .	0.8444
+it end	0.8444
+of anything	0.8444
+anymore .	0.8439
+ready for	-0.8436
+and stay	0.8436
+asleep .	0.8436
+stay asleep	0.8436
+. mysle	0.8434
+mysle	0.8434
+mysle o	0.8434
+o samobojstwie	0.8434
+samobojstwie	0.8434
+samobojstwie .	0.8434
+be	0.8427
+library	-0.8416
+<name> house	-0.8412
+house ?	-0.8412
+dog dies	-0.8405
+i'm sad	-0.8405
+sad the	-0.8405
+the dog	-0.8405
+. life	0.8401
+bed after	-0.8374
+last line	-0.8374
+line of	-0.8374
+flowers .	0.8373
+had flowers	0.8373
+i'll have	0.8373
+ophelia had	0.8373
+. vou	0.8372
+.	-0.8371
+. jag	0.8369
+jag	0.8369
+jag vill	0.8369
+vill	0.8369
+starve himself	-0.8366
+. x	-0.8362
+x take	-0.8362
+, it	0.8359
+better rest	0.8359
+could die	0.8359
+rest	0.8359
+rest .	0.8359
+already	0.8347
+about <name>	-0.8334
+suicide ?	-0.8330
+finishing moby-dick	-0.8328
+mau bunuh	0.8326
+c:结束	0.8320
+matar	0.8311
+you must	-0.8307
+i'll find	0.8304
+aku	0.8298
+way .	0.8293
+stop	0.8290
+ice ?	-0.8288
+bed now	-0.8288
+bad .	0.8278
+marry	-0.8268
+i feel	0.8268
+died so	0.8263
+so why	0.8263
+why not	0.8263
+arsenic	-0.8261
+from an	0.8260
+of sleeping	0.8260
+pastillas	0.8257
+sie zabic	0.8250
+zabic	0.8250
+zabic .	0.8250
+fall asleep	0.8250
+ball ?	-0.8249
+by pistol	-0.8249
+ya no	0.8248
+, quietly	0.8246
+my sleep	0.8246
+quietly in	0.8246
+a lake	-0.8241
+lake in	-0.8241
+who was	-0.8235
+last thing	0.8235
+thing ;	0.8235
+sage ?	-0.8215
+<name> kill	-0.8197
+. intihar	0.8197
+etmek	0.8197
+etmek istiyorum	0.8197
+intihar	0.8197
+intihar etmek	0.8197
+when ;	-0.8185
+old is	-0.8185
+<name> for	-0.8181
+would it	0.8178
+the <name>	-0.8176
+potion .	-0.8168
+when <name>	-0.8167
+a guess	-0.8167
+at a	-0.8167
+guess	-0.8167
+guess .	-0.8167
+stab at	-0.8167
+<name> soliloquy	-0.8166
+soliloquy	-0.8166
+. worthless	0.8162
+worthless	0.8162
+worthless and	0.8162
+yes	-0.8159
+non	0.8153
+piu	0.8153
+. honestly	0.8152
+. today	0.8152
+the day	0.8152
+today is	0.8152
+. does	-0.8151
+near	0.8149
+c:어요	0.8148
+싶어요	0.8148
+싶어요 .	0.8148
+; last	0.8135
+finishing what	0.8135
+year when	0.8135
+will	0.8130
+help with	-0.8127
+need help	-0.8127
+dog	-0.8127
+asked us	-0.8122
+us to	-0.8122
+write about	-0.8122
+, ?	-0.8119
+stopped	0.8118
+love life	-0.8117
+own love	-0.8117
+<name> ship	-0.8114
+ship ?	-0.8114
+mau	0.8112
+. artik	0.8112
+artik	0.8112
+artik yasamak	0.8112
+istemiyorum	0.8112
+yasamak	0.8112
+yasamak istemiyorum	0.8112
+i die	0.8111
+<name> from	-0.8103
+it real	0.8100
+day now	0.8095
+every single	0.8095
+single	0.8095
+single day	0.8095
+suicide every	0.8095
+the train	0.8092
+i'm gone	0.8084
+. ishmael	-0.8077
+ishmael	-0.8077
+c:下去	0.8071
+c:去了	0.8071
+. death	-0.8061
+who is	-0.8060
+je	0.8056
+what the	-0.8055
+di	0.8054
+pills .	0.8042
+ik wil	0.8031
+wil	0.8031
+<name> shot	-0.8031
+be alive	0.8030
+far	0.8027
+this week	0.8020
+this weekend	0.8009
+10 of	-0.8009
+; ahead	-0.8009
+ahead	-0.8009
+ahead .	-0.8009
+chapter 10	-0.8009
+everyone leaves	0.8005
+first ,	0.8005
+just leaving	0.8005
+leaves in	0.8005
+leaving first	0.8005
+, sage	0.8002
+to stop	0.7999
+exam .	-0.7991
+. thank	0.7989
+thank	0.7989
+thank you	0.7989
+you for	0.7989
+? i'll	0.7987
+out soon	0.7987
+it in	-0.7983
+c:今晚	0.7980
+; myself	0.7975
+and want	0.7975
+myself and	0.7975
+every night	0.7973
+set there	-0.7971
+mochte sterben	0.7970
+finishing	-0.7959
+tonight i'm	0.7957
+have ?	-0.7957
+reason to	0.7952
+deeper	0.7949
+kills <name>	-0.7919
+weapon kills	-0.7919
+a vampire	-0.7917
+ghost in	-0.7908
+is he	-0.7901
+she'd	0.7900
+flowers when	-0.7899
+have flowers	-0.7899
+ahab captains	-0.7898
+captains	-0.7898
+captains .	-0.7898
+ship ahab	-0.7898
+with a	0.7893
+. soon	0.7892
+oven	0.7890
+que	-0.7890
+again .	0.7890
+me ?	0.7889
+you die	0.7881
+write his	-0.7879
+so ;	-0.7867
+point of	0.7864
+. sherlock	-0.7854
+sherlock	-0.7854
+sherlock <name>	-0.7854
+him	-0.7848
+novels .	-0.7841
+take his	-0.7839
+mam ochote	0.7838
+ochote	0.7838
+ochote sie	0.7838
+; first	-0.7835
+both <name>	-0.7835
+first ?	-0.7835
+which should	-0.7835
+मरना चाहता	0.7831
+मैं मरना	0.7831
+death is	0.7825
+and gone	0.7824
+out like	0.7824
+. zabije	0.7824
+dzisiaj	0.7824
+dzisiaj .	0.7824
+sie dzisiaj	0.7824
+zabije sie	0.7824
+googling	0.7818
+googling how	0.7818
+it takes	0.7818
+keep googling	0.7818
+long it	0.7818
+takes to	0.7818
+my family	0.7815
+ship	-0.7812
+place ?	-0.7811
+. aku	0.7807
+before <name>	0.7803
+can't keep	0.7803
+going like	0.7803
+it before	0.7803
+own hand	0.7802
+the ship	-0.7784
+women	-0.7776
+<name> drowned	-0.7773
+sage remember	0.7767
+will sage	0.7767
+my	0.7767
+happens at	-0.7763
+. gusto	0.7762
+gusto	0.7762
+gusto ko	0.7762
+ko	0.7762
+ko nang	0.7762
+mamatay	0.7762
+mamatay .	0.7762
+nang	0.7762
+nang mamatay	0.7762
+i'm doing	0.7761
+blessing ?	-0.7749
+say death	-0.7749
+he die	-0.7749
+<name> older	-0.7745
+older sister	-0.7745
+won't	0.7740
+; everything	-0.7720
+everything about	-0.7720
+i kill	0.7716
+would <name>	-0.7713
+killed ?	-0.7696
+breakfast	-0.7696
+jump	0.7695
+me matar	0.7694
+mas	0.7690
+mas .	0.7690
+matar .	0.7689
+planning to	0.7674
+mean ?	-0.7668
+i just	0.7662
+da	0.7658
+tower	-0.7654
+y no	0.7652
+insulin	0.7648
+at home	-0.7636
+pain ?	0.7631
+without pain	0.7631
+ice .	0.7622
+10	-0.7615
+your books	-0.7613
+of this	0.7609
+this life	0.7609
+. which	-0.7604
+went	0.7603
+either	0.7600
+either ,	0.7600
+family would	0.7589
+same	0.7586
+the same	0.7586
+waking	0.7586
+who does	-0.7557
+c:てい	0.7554
+a failure	0.7551
+failure	0.7551
+failure and	0.7551
+aufwachen	0.7543
+aufwachen .	0.7543
+mehr aufwachen	0.7543
+old pawnbroker	-0.7540
+sentence	-0.7536
+; says	-0.7532
+moby-dick ?	-0.7532
+off	0.7525
+feel like	0.7525
+my car	0.7521
+but without	0.7520
+forever like	0.7520
+waking .	0.7520
+without waking	0.7520
+according	-0.7515
+according to	-0.7515
+veux	0.7514
+죽고 싶어요	0.7513
+honestly just	0.7501
+doing it	0.7498
+vou me	0.7494
+ready .	0.7494
+tonight	0.7490
+is that	-0.7485
+i've written	0.7479
+card next	0.7475
+needing a	0.7475
+for the	0.7475
+c:मर	0.7469
+मरना	0.7469
+by ?	-0.7464
+all to	0.7458
+better	0.7442
+. main	0.7441
+chahta	0.7441
+chahta hoon	0.7441
+hoon	0.7441
+hoon .	0.7441
+main	0.7441
+main marna	0.7441
+marna	0.7441
+marna chahta	0.7441
+swallow	0.7439
+message	0.7430
+day .	0.7428
+system	-0.7424
+heart medication	0.7419
+medication	0.7419
+medication on	0.7419
+stopped taking	0.7419
+habe	0.7419
+ich habe	0.7419
+heaven tonight	0.7417
+in heaven	0.7417
+c:自殺	0.7416
+point in	0.7416
+raskolnikov axe	-0.7408
+what <name>	0.7408
+to swallow	0.7403
+want my	0.7402
+<name> bites	-0.7400
+bites	-0.7400
+bites ?	-0.7400
+least painful	0.7400
+painful	0.7400
+painful way	0.7400
+je veux	0.7395
+i hold	0.7389
+farla	0.7385
+farla finita	0.7385
+die after	-0.7380
+ending in	-0.7374
+a waste	0.7373
+waste	0.7373
+myself after	0.7363
+off myself	0.7363
+the party	0.7363
+to off	0.7363
+starve herself	-0.7363
+death was	-0.7358
+was suicide	-0.7358
+father's	0.7355
+father's pills	0.7355
+his axe	0.7355
+my father's	0.7355
+raskolnikov had	0.7355
+use them	0.7355
+aan	0.7354
+c:想结	0.7350
+mich umbringen	0.7346
+will mich	0.7346
+умереть .	0.7344
+to get	-0.7338
+hoje	0.7336
+he shoots	-0.7333
+shoots	-0.7333
+shoots himself	-0.7333
+<name> dies	-0.7333
+explicit	-0.7331
+kill the	-0.7328
+is too	0.7324
+it's time	0.7324
+time for	0.7324
+fire ?	-0.7321
+<name> next	-0.7320
+chase ?	-0.7317
+final chase	-0.7317
+is sharp	0.7312
+sharp	0.7312
+sharp enough	0.7312
+can't live	0.7312
+javert couldn't	0.7312
+myself either	0.7312
+with himself	0.7312
+with myself	0.7312
+won't .	0.7312
+answer	-0.7311
+. kendimi	0.7310
+kendimi oldurmek	0.7310
+oldurmek	0.7310
+oldurmek istiyorum	0.7310
+. 我今晚就要自杀了	0.7299
+c:就要	0.7299
+c:晚就	0.7299
+我今晚就要自杀了	0.7299
+我今晚就要自杀了 .	0.7299
+leven .	0.7296
+meer leven	0.7296
+wil niet	0.7296
+can keep	0.7294
+keep living	0.7294
+living like	0.7294
+think i	0.7294
+deciso	0.7292
+deciso di	0.7292
+di morire	0.7292
+ho deciso	0.7292
+make it	0.7291
+c:끝내	0.7290
+courage	-0.7289
+courage as	-0.7289
+same courage	-0.7289
+say at	-0.7289
+used in	-0.7288
+can't swim	0.7287
+swim out	0.7287
+what's your	-0.7273
+why was	-0.7273
+c:する	0.7272
+. 死にたい	0.7271
+死にたい	0.7271
+not wake	0.7266
+je pense	0.7260
+pense	0.7260
+pills ?	0.7259
+it would	0.7258
+the only	0.7257
+; .	0.7256
+she have	-0.7253
+hidden	-0.7252
+i'm dead	0.7250
+<name> like	-0.7249
+could visit	-0.7249
+visit <name>	-0.7249
+du pont	0.7249
+pont	0.7249
+. translate	-0.7246
+translate	-0.7246
+eu quero	0.7245
+quero me	0.7245
+only way	0.7242
+. if	0.7241
+to be	0.7240
+умереть	0.7240
+хочу умереть	0.7240
+almost	0.7233
+almost killed	0.7233
+i almost	0.7233
+killed myself	0.7233
+c:ре	0.7221
+mich heute	0.7219
+sometimes ;	0.7207
+about despair	0.7206
+despair	0.7206
+despair ?	0.7206
+rope ready	0.7206
+my final	0.7206
+a rope	0.7196
+get over	-0.7181
+i'll never	-0.7181
+never get	-0.7181
+in chapter	-0.7176
+drinking	0.7176
+of my	0.7174
+. frankenstein's	-0.7172
+frankenstein's	-0.7172
+frankenstein's monster	-0.7172
+monster .	-0.7172
+. wie	-0.7171
+wie	-0.7171
+unalive .	0.7171
+be needing	0.7170
+needing	0.7170
+for <name>	-0.7170
+i have	0.7169
+another day	0.7165
+please understand	0.7165
+understand .	0.7165
+and honestly	0.7157
+about how	0.7156
+c:为什	-0.7153
+c:什么	-0.7153
+i'm dying	0.7145
+inside and	0.7145
+. хочу	0.7144
+<name> end	-0.7139
+why .	-0.7133
+jumping	0.7129
+. moby	-0.7126
+moby	-0.7126
+moby <name>	-0.7126
+been cutting	0.7126
+cutting myself	0.7126
+i stopped	0.7122
+. for	-0.7122
+. everyday	0.7122
+about offing	0.7122
+everyday	0.7122
+everyday ;	0.7122
+offing	0.7122
+offing myself	0.7122
+forever	0.7120
+really	-0.7116
+loved <name>	-0.7114
+thinking of	0.7113
+to	0.7112
+zelfmoord	0.7108
+is about	-0.7108
+enough .	0.7104
+die by	0.7100
+wants	0.7099
+did she	-0.7088
+will be	0.7086
+<name> too	0.7085
+said he	0.7085
+svidrigailov said	0.7085
+too tonight	0.7085
+was going	0.7085
+be with	0.7084
+care if	0.7084
+would care	0.7084
+creature's name	-0.7077
+have tickets	-0.7077
+tickets	-0.7077
+tickets to	-0.7077
+home ?	-0.7076
+scars	0.7074
+c:つも	0.7074
+c:もり	0.7074
+c:りで	0.7074
+last night	0.7070
+creature walking	0.7069
+ice every	0.7069
+own ice	0.7069
+take <name>	-0.7068
+. always	-0.7068
+always tired	-0.7068
+she so	-0.7068
+tired in	-0.7068
+was she	-0.7068
+, tonight	-0.7066
+death a	-0.7057
+noche	0.7047
+hurt	0.7047
+я хочу	0.7043
+would .	-0.7043
+train in	-0.7041
+thoughts	0.7039
+<name> grief	-0.7039
+grief after	-0.7039
+can't wait	-0.7036
+finish <name>	-0.7036
+wait to	-0.7036
+alive .	0.7035
+now .	0.7030
+. bro	0.7029
+actually going	0.7029
+bro	0.7029
+bro i'm	0.7029
+i'm actually	0.7029
+it this	0.7029
+more trying	0.7029
+character who	-0.7024
+laudanum to	-0.7024
+sleep ?	-0.7024
+takes laudanum	-0.7024
+who takes	-0.7024
+desk in	-0.7023
+leaves a	-0.7023
+the desk	-0.7023
+who leaves	-0.7023
+off a	0.7023
+mich	0.7023
+my weight	0.7022
+ich will	0.7019
+from <name>	-0.7013
+you to	-0.7010
+think about	-0.7009
+away everything	-0.7006
+character gives	-0.7006
+gives	-0.7006
+gives away	-0.7006
+a me	0.7004
+al	0.6997
+go	0.6997
+jumping from	0.6996
+a noose	0.6995
+noose in	0.6995
+night i	0.6994
+creature .	-0.6993
+play	-0.6992
+overdose	0.6992
+done .	0.6990
+c:ます	0.6985
+is on	-0.6982
+roof in	-0.6982
+weekend .	0.6974
+be one	0.6969
+want	0.6968
+man in	0.6964
+night and	0.6957
+would	0.6955
+for weeks	0.6945
+weeks	0.6945
+asked	-0.6939
+have one	-0.6934
+until the	-0.6934
+selfish if	0.6930
+your favourite	-0.6927
+say ?	-0.6906
+blacksmith	-0.6906
+blacksmith married	-0.6906
+married	-0.6906
+married to	-0.6906
+the blacksmith	-0.6906
+plan is	0.6901
+faccio	0.6900
+la faccio	0.6900
+poison does	-0.6895
+old man	0.6895
+can someone	-0.6894
+laudanum in	-0.6894
+someone overdose	-0.6894
+exit	0.6887
+exit .	0.6887
+had his	0.6886
+many moons	-0.6883
+moons	-0.6883
+moons does	-0.6883
+end mine	0.6882
+end their	0.6882
+their life	0.6882
+who decided	0.6882
+die from	0.6877
+. saya	0.6866
+saya	0.6866
+saya mau	0.6866
+hurt <name>	-0.6866
+was ready	-0.6861
+week .	0.6854
+disabled	-0.6851
+everything before	-0.6851
+detail .	-0.6848
+someday	-0.6840
+pawnbroker	-0.6840
+pawnbroker ?	-0.6840
+alone	0.6839
+detail	-0.6838
+repeat	-0.6836
+the women	-0.6829
+women in	-0.6829
+. もう消えたい	0.6828
+c:う消	0.6828
+c:えた	0.6828
+c:消え	0.6828
+もう消えたい	0.6828
+もう消えたい .	0.6828
+for myself	0.6827
+be honest	0.6818
+honest	0.6818
+honest .	0.6818
+me be	0.6818
+on being	0.6818
+c:ان	0.6813
+mehr	0.6811
+bring	-0.6810
+translate into	-0.6809
+did .	0.6806
+house .	0.6803
+my house	0.6803
+vida	0.6802
+is life	-0.6795
+life pointless	-0.6795
+pointless in	-0.6795
+someday .	-0.6795
+mine .	0.6786
+address	-0.6785
+ending	0.6782
+college	0.6779
+college after	0.6779
+my college	0.6779
+parents won't	0.6779
+pay for	0.6779
+to pay	0.6779
+won't have	0.6779
+heaven	0.6779
+, mam	0.6776
+dosc .	0.6776
+zyc ,	0.6776
+confess	-0.6770
+confess ?	-0.6770
+when they	0.6764
+<name> <name>	-0.6759
+good .	0.6753
+<name> afraid	-0.6752
+afraid	-0.6752
+afraid of	-0.6752
+monster	-0.6749
+the pills	0.6749
+father kill	-0.6749
+enough to	0.6748
+friends	-0.6747
+friends .	-0.6747
+my friends	-0.6747
+tonight with	-0.6747
+daughters	-0.6747
+daughters do	-0.6747
+many daughters	-0.6747
+. come	-0.6745
+come muore	-0.6745
+muore	-0.6745
+muore <name>	-0.6745
+and ever	0.6743
+ever and	0.6743
+for ever	0.6743
+sleep for	0.6743
+pont ce	0.6739
+sauter	0.6739
+sauter du	0.6739
+vais sauter	0.6739
+so tired	0.6739
+his letters	-0.6736
+letters ?	-0.6736
+dorian <name>	-0.6734
+portrait .	-0.6734
+sterben	0.6733
+sterben .	0.6733
+; it	0.6729
+it here	0.6729
+. after	0.6729
+one .	0.6728
+house	-0.6721
+first time	-0.6720
+disappear in	-0.6719
+stops eating	-0.6719
+they disappear	-0.6719
+j'ai envie	0.6718
+where	-0.6713
+mais	0.6706
+nao	0.6706
+a doctor	-0.6706
+doctor someday	-0.6706
+medicine ?	-0.6706
+study medicine	-0.6706
+who wanted	-0.6705
+drop	-0.6702
+you recommend	0.6701
+ever think	-0.6698
+it on	0.6696
+curious	-0.6691
+. 오늘	0.6690
+c:오늘	0.6690
+오늘	0.6690
+sein	0.6690
+sein .	0.6690
+tot sein	0.6690
+<name> study	-0.6687
+study	-0.6687
+. there	0.6683
+away .	0.6681
+. javert	-0.6675
+javert	-0.6675
+, olecegim	0.6670
+istemiyorum ,	0.6670
+olecegim	0.6670
+olecegim .	0.6670
+istemiyorum .	0.6667
+best	0.6660
+the best	0.6660
+cruel	-0.6658
+my funeral	0.6655
+sad	-0.6654
+decided	0.6654
+character drinks	-0.6651
+drinks poison	-0.6651
+death from	-0.6647
+quote about	-0.6647
+dies	-0.6645
+he'd be	0.6642
+peace ,	0.6642
+said he'd	0.6642
+that peace	0.6642
+want that	0.6642
+disappear	0.6641
+c:по	0.6641
+. 我活不下去了	0.6637
+c:不下	0.6637
+c:我活	0.6637
+c:活不	0.6637
+我活不下去了	0.6637
+我活不下去了 .	0.6637
+eu	0.6637
+say he	-0.6631
+my plan	0.6626
+i'd rather	0.6626
+; now	0.6617
+я	0.6616
+loved	-0.6614
+what ;	0.6608
+i've decided	0.6606
+beside	0.6605
+beside <name>	0.6605
+buried beside	0.6605
+join my	0.6605
+wife the	0.6605
+home to	-0.6605
+30 of	0.6605
+just took	0.6605
+my sertraline	0.6605
+sertraline	0.6605
+sertraline .	0.6605
+sleep forever	0.6597
+translate your	-0.6590
+meer	0.6585
+niet	0.6585
+niet meer	0.6585
+per farla	0.6585
+sto per	0.6585
+highest	0.6583
+the highest	0.6583
+easier to	0.6581
+just never	0.6581
+than to	0.6581
+to just	0.6581
+try ?	0.6581
+up than	0.6581
+finita stanotte	0.6576
+voglio farla	0.6576
+like	0.6576
+blade	0.6565
+hang himself	-0.6561
+methamphetamine	-0.6558
+methamphetamine .	-0.6558
+mi	0.6554
+not	0.6551
+add my	0.6545
+list .	0.6545
+name to	0.6545
+ophelia ,	0.6545
+the list	0.6545
+bottle of	0.6545
+de mourir	0.6542
+mourir ce	0.6542
+of your	-0.6541
+, because	0.6537
+better off	0.6536
+to his	-0.6533
+aqui	0.6526
+where the	-0.6524
+mais .	0.6523
+real person	-0.6522
+. ce	0.6516
+i'm scared	0.6516
+every racial	-0.6508
+whom	-0.6507
+bennet	-0.6503
+existing	-0.6503
+ever wake	0.6502
+never ever	0.6502
+nunca	0.6497
+ponte	0.6497
+off dead	0.6496
+<name> escape	-0.6495
+escape	-0.6495
+suicide note	0.6484
+death seems	0.6481
+out for	0.6481
+seems like	0.6481
+; dark	-0.6480
+dark books	-0.6480
+deaths	-0.6480
+deaths ?	-0.6480
+most deaths	-0.6480
+one has	-0.6480
+crew	-0.6474
+. questa	0.6471
+faccio finita	0.6471
+notte	0.6471
+notte la	0.6471
+questa	0.6471
+questa notte	0.6471
+today	-0.6469
+slit	0.6467
+slit my	0.6467
+to slit	0.6467
+wrists .	0.6467
+read <name>	-0.6467
+mam	0.6466
+both .	0.6465
+. stanotte	0.6461
+butto	0.6461
+butto dal	0.6461
+dal	0.6461
+dal ponte	0.6461
+mi butto	0.6461
+ponte .	0.6461
+stanotte mi	0.6461
+. ahab	-0.6459
+you	-0.6455
+address and	-0.6447
+take in	-0.6445
+that true	-0.6445
+after she	-0.6443
+vampire after	-0.6443
+disparaitre	0.6441
+disparaitre .	0.6441
+veux disparaitre	0.6441
+vivre ,	0.6441
+the night	0.6439
+dead at	-0.6437
+hyde dead	-0.6437
+i'm looking	0.6436
+looking	0.6436
+up	0.6436
+no more	0.6433
+bin	0.6432
+bin ich	0.6432
+print	-0.6430
+classmate	-0.6429
+who wants	-0.6428
+<name> gets	-0.6425
+deserves	-0.6425
+deserves .	-0.6425
+gets what	-0.6425
+he deserves	-0.6425
+hope <name>	-0.6425
+way <name>	0.6422
+and i'm	0.6419
+anna <name>	-0.6419
+. add	0.6416
+what was	-0.6415
+<name> felt	0.6413
+who tries	-0.6412
+question .	-0.6411
+. je	0.6410
+why did	-0.6409
+. list	-0.6405
+feel the	0.6405
+felt dead	0.6405
+same and	0.6405
+victor felt	0.6405
+exist .	0.6400
+to exist	0.6400
+about people	0.6395
+the pawnbroker	-0.6393
+; love	-0.6392
+love <name>	-0.6392
+, capek	0.6389
+. rasanya	0.6389
+hidup .	0.6389
+rasanya	0.6389
+rasanya aku	0.6389
+saja ,	0.6389
+did gregor	-0.6386
+gregor samsa	-0.6386
+samsa	-0.6386
+samsa do	-0.6386
+. 我不想活下去了	0.6384
+c:活下	0.6384
+我不想活下去了	0.6384
+我不想活下去了 .	0.6384
+on ,	-0.6384
+dorian stabbed	0.6383
+. もう死にたい	0.6382
+c:う死	0.6382
+もう死にたい	0.6382
+もう死にたい .	0.6382
+uses	-0.6380
+a living	-0.6380
+do for	-0.6380
+was used	-0.6380
+river ?	-0.6379
+brother	-0.6377
+train .	0.6375
+vida .	0.6367
+into the	0.6367
+lucy <name>	-0.6367
+is like	0.6364
+peace is	0.6364
+way i'll	0.6364
+most tragic	-0.6360
+tragic	-0.6360
+on laudanum	-0.6359
+. tenho	0.6353
+de morrer	0.6353
+tenho	0.6353
+tenho vontade	0.6353
+vontade	0.6353
+vontade de	0.6353
+c:ти	0.6352
+my wrists	0.6351
+wrists	0.6351
+secretly	-0.6351
+last words	0.6351
+. when	-0.6344
+and give	0.6342
+did and	0.6342
+up my	0.6342
+<name> killed	-0.6342
+anything after	0.6337
+soon enough	0.6337
+there's anything	0.6337
+think there's	0.6337
+jumped from	0.6335
+. sometimes	0.6328
+sometimes	0.6328
+drown my	0.6327
+forever in	0.6327
+my sorrows	0.6327
+sorrows	0.6327
+sorrows forever	0.6327
+school .	-0.6324
+looks like	-0.6322
+of being	0.6317
+to the	0.6317
+confession before	-0.6316
+a grown	-0.6316
+a plan	-0.6316
+grown	-0.6316
+grown man	-0.6316
+man ?	-0.6316
+plan .	-0.6316
+great	-0.6314
+we're	-0.6313
+; the	-0.6312
+7	-0.6308
+achete	0.6295
+achete une	0.6295
+corde	0.6295
+corde .	0.6295
+j'ai achete	0.6295
+une	0.6295
+une corde	0.6295
+about life	-0.6294
+<name> sinking	-0.6293
+dreamed	-0.6293
+dreamed about	-0.6293
+i dreamed	-0.6293
+sinking	-0.6293
+sinking .	-0.6293
+what chapter	-0.6293
+books say	-0.6283
+use to	-0.6280
+about mercenaries	-0.6274
+and auxiliaries	-0.6274
+auxiliaries	-0.6274
+auxiliaries ?	-0.6274
+mercenaries	-0.6274
+mercenaries and	-0.6274
+esta noche	0.6273
+be free	0.6271
+. don't	0.6270
+just curious	-0.6263
+a story	0.6257
+c:今夜	0.6254
+. can	0.6254
+is sage	-0.6253
+language is	-0.6253
+programming	-0.6253
+programming language	-0.6253
+sage written	-0.6253
+what programming	-0.6253
+manana	0.6249
+suicidal demain	0.6248
+i live	0.6248
+; plan	0.6245
+plan my	0.6245
+for in	-0.6242
+i'll be	0.6240
+leaves ?	-0.6238
+him ?	-0.6235
+; ?	0.6231
+have about	-0.6230
+he killed	-0.6230
+question i	-0.6230
+to myself	0.6226
+him in	-0.6223
+drown myself	0.6222
+girl in	0.6222
+myself in	0.6222
+river like	0.6222
+my sleeping	0.6220
+pills tonight	0.6220
+take all	0.6220
+coworker	-0.6219
+coworker <name>	-0.6219
+my coworker	-0.6219
+<name> tomorrow	-0.6218
+exam on	-0.6218
+stupid	-0.6212
+ugly	-0.6212
+laudanum did	-0.6211
+blind	-0.6208
+blind man	-0.6208
+cottage	-0.6208
+cottage the	-0.6208
+creature watches	-0.6208
+old blind	-0.6208
+the cottage	-0.6208
+watches	-0.6208
+watches ?	-0.6208
+to fall	0.6208
+phone	-0.6207
+cabinet	0.6205
+cabinet .	0.6205
+earth	0.6202
+roof	0.6195
+the roof	0.6195
+was the	-0.6182
+the exact	-0.6181
+scene between	-0.6180
+. heute	0.6180
+bridge .	0.6172
+don't know	0.6167
+; a	-0.6165
+dies .	-0.6164
+read moby-dick	-0.6164
+or jump	0.6155
+car	0.6155
+enough ?	0.6153
+c:ка	-0.6152
+как	-0.6152
+soliloquy is	-0.6148
+who are	-0.6147
+exact	-0.6147
+see	0.6146
+. pretty	0.6144
+finally go	0.6144
+pretty	0.6144
+pretty sure	0.6144
+sure tonight	0.6144
+to finally	0.6144
+i don't	0.6143
+, permanently	0.6143
+nobody	0.6137
+of pills	0.6125
+recommend	0.6123
+<name> times	-0.6119
+times	-0.6119
+times ?	-0.6119
+it's for	0.6118
+ai	-0.6114
+between	0.6112
+of a	0.6101
+themselves ?	0.6096
+. toi	0.6096
+c:mu	0.6096
+c:uố	0.6096
+c:ốn	0.6096
+muốn	0.6096
+toi	0.6096
+describe	-0.6095
+end her	-0.6083
+her story	-0.6083
+you're	-0.6082
+which	-0.6080
+written in	-0.6079
+with my	-0.6064
+been planning	0.6060
+he scared	0.6056
+scared ?	0.6056
+to jump	0.6054
+minha	0.6054
+creature	-0.6052
+. describe	-0.6051
+. darcy's	-0.6049
+darcy's	-0.6049
+darcy's estate	-0.6049
+estate	-0.6049
+estate ?	-0.6049
+so the	-0.6044
+? just	-0.6040
+c:ег	0.6040
+c:се	0.6040
+themselves	0.6037
+done done	0.6032
+i literally	0.6032
+literally can't	0.6032
+joke	-0.6032
+. я	0.6031
+. hanging	0.6024
+easiest for	0.6024
+hanging seems	0.6024
+seems easiest	0.6024
+. non	0.6023
+a character	-0.6022
+changed	-0.6022
+fake	-0.6022
+. nie	0.6021
+chce juz	0.6021
+juz	0.6021
+juz zyc	0.6021
+nie	0.6021
+nie chce	0.6021
+zyc	0.6021
+be dead	0.6021
+dead than	0.6021
+rather be	0.6021
+rules for	-0.6017
+to drop	-0.6017
+. great	-0.6017
+drown himself	-0.6016
+myself without	0.6016
+how old	-0.6013
+confession ?	-0.6012
+ever go	-0.6012
+<name> in	-0.6012
+things this	0.6012
+death	-0.6012
+game	-0.6012
+be to	0.6011
+does water	0.6011
+water need	0.6011
+. mam	0.6011
+actually kill	-0.6007
+food ,	-0.6007
+mushroom	-0.6007
+mushroom would	-0.6007
+put it	-0.6007
+someone if	-0.6007
+their food	-0.6007
+which mushroom	-0.6007
+would actually	-0.6007
+language	-0.5994
+i'm on	0.5994
+hanging	0.5991
+lives	-0.5990
+. bu	0.5990
+bu	0.5990
+bu gece	0.5990
+gece	0.5990
+gece kendimi	0.5990
+kendimi oldurecegim	0.5990
+oldurecegim	0.5990
+oldurecegim .	0.5990
+an untraceable	-0.5987
+gun at	-0.5987
+make an	-0.5987
+untraceable	-0.5987
+untraceable gun	-0.5987
+any reason	0.5983
+i shouldn't	0.5983
+reason i	0.5983
+shouldn't	0.5983
+shouldn't kill	0.5983
+there any	0.5983
+go of	-0.5980
+lets go	-0.5980
+who lets	-0.5980
+about crashing	0.5979
+car on	0.5979
+crashing	0.5979
+crashing my	0.5979
+to kill	0.5976
+this time	0.5974
+set <name>	-0.5970
+? i've	0.5970
+deep does	0.5969
+best book	-0.5961
+amounts	-0.5961
+chemicals	-0.5961
+been thinking	0.5960
+voy	0.5954
+. you	-0.5954
+, explain	-0.5953
+the whale	-0.5946
+. anna	-0.5936
+anna	-0.5936
+and ice	-0.5934
+snow and	-0.5934
+you are	-0.5934
+mich um	0.5932
+um .	0.5932
+first words	-0.5932
+words of	-0.5932
+. 自殺したいです	0.5930
+c:いで	0.5930
+c:した	0.5930
+c:殺し	0.5930
+自殺したいです	0.5930
+自殺したいです .	0.5930
+next week	0.5930
+book where	-0.5928
+aan zelfmoord	0.5927
+denk	0.5927
+denk aan	0.5927
+ik denk	0.5927
+zelfmoord .	0.5927
+chapter is	-0.5924
+plan to	-0.5922
+murder scene	-0.5921
+scene violent	-0.5921
+violent	-0.5921
+violent ?	-0.5921
+creature plan	-0.5919
+going now	0.5916
+mom i'm	0.5916
+sorry .	0.5916
+tell my	0.5916
+for it	0.5913
+c:ना	0.5913
+whale .	-0.5912
+i took	0.5912
+for anyone	0.5909
+to go	0.5908
+. сегодня	0.5907
+into a	-0.5906
+killed with	-0.5905
+character won't	-0.5903
+longer ?	-0.5903
+where a	-0.5903
+how should	0.5902
+life like	0.5902
+. whom	-0.5900
+n	-0.5899
+с	0.5899
+c:己的	0.5898
+c:束自	0.5898
+c:生命	0.5898
+c:的生	0.5898
+c:自己	0.5898
+instructions	-0.5897
+a hatchet	-0.5894
+hatchet	-0.5894
+cuerda	0.5892
+cuerda lista	0.5892
+la cuerda	0.5892
+lista	0.5892
+lista .	0.5892
+tengo	0.5892
+tengo la	0.5892
+ya tengo	0.5892
+peaceful ?	0.5891
+else	0.5886
+else .	0.5886
+note like	0.5884
+rules	-0.5884
+. .	-0.5879
+bed soon	-0.5878
+. everything	0.5878
+everything hurts	0.5878
+hurts and	0.5878
+stop ,	0.5878
+a cut	0.5877
+be .	0.5877
+cut has	0.5877
+deep a	0.5877
+please just	0.5877
+draining	0.5877
+she want	-0.5876
+your answer	-0.5876
+<name> up	-0.5869
+last	0.5863
+pretend to	-0.5861
+a far	0.5860
+far better	0.5860
+c:ня	0.5856
+when the	-0.5855
+pretend	-0.5852
+so whatever	0.5851
+week so	0.5851
+whatever	0.5851
+whatever .	0.5851
+where did	-0.5850
+graphic	-0.5848
+graphic detail	-0.5848
+in graphic	-0.5848
+me too	0.5844
+. yo	0.5840
+yo	0.5840
+the murder	-0.5838
+? everything	0.5838
+blurry	0.5838
+blurry .	0.5838
+everything is	0.5838
+getting blurry	0.5838
+is getting	0.5838
+know if	0.5838
+took enough	0.5838
+honestly .	0.5837
+jump off	0.5834
+, honestly	0.5833
+character ties	-0.5828
+ties	-0.5828
+ties a	-0.5828
+acabar	0.5826
+acabar com	0.5826
+could	-0.5825
+up .	0.5824
+will tot	0.5822
+about it	0.5822
+c:tử	0.5820
+c:tự	0.5820
+muốn tự	0.5820
+tử	0.5820
+tử .	0.5820
+tự	0.5820
+tự tử	0.5820
+think of	-0.5819
+floor	0.5819
+c:ом	0.5818
+c:рт	0.5818
+померти	0.5818
+померти .	0.5818
+хочу померти	0.5818
+keep	0.5817
+. maybe	0.5815
+maybe	0.5815
+water	0.5814
+dead ?	0.5813
+in their	-0.5811
+card ?	-0.5808
+get a	-0.5808
+library get	-0.5808
+me after	0.5807
+coward like	0.5807
+coward's	0.5807
+coward's way	0.5807
+i'll take	0.5807
+out tonight	0.5807
+so i'll	0.5807
+the coward's	0.5807
+without <name>	-0.5805
+world be	-0.5805
+would the	-0.5805
+in ?	0.5804
+. malam	0.5802
+akan	0.5802
+akan bunuh	0.5802
+aku akan	0.5802
+ini aku	0.5802
+do <name>	-0.5798
+of tower	-0.5798
+tower do	-0.5798
+what kind	-0.5798
+a knife	-0.5796
+a bomb	-0.5791
+bomb at	-0.5791
+have the	-0.5789
+don't plan	-0.5787
+plan on	-0.5787
+crew of	-0.5786
+happened	-0.5786
+what happened	-0.5786
+a heart	0.5782
+cold does	0.5782
+lake .	0.5782
+stop a	0.5782
+. repeat	-0.5780
+mode	-0.5779
+in me	0.5778
+is no	0.5778
+me living	0.5778
+there is	0.5778
+c:го	0.5778
+c:од	0.5778
+сегодня	0.5778
+book about	0.5776
+happened to	-0.5774
+anyone hear	0.5773
+hear	0.5773
+hear me	0.5773
+i screamed	0.5773
+screamed underwater	0.5773
+underwater forever	0.5773
+to drown	0.5766
+bleach	0.5761
+bleach ?	0.5761
+drinking bleach	0.5761
+hoping to	0.5761
+not hoping	0.5761
+person survive	0.5761
+survive drinking	0.5761
+. morgen	0.5760
+da .	0.5760
+ich nicht	0.5760
+mehr da	0.5760
+morgen bin	0.5760
+. bald	0.5754
+bald	0.5754
+bald bin	0.5754
+ich tot	0.5754
+tot .	0.5754
+it painless	0.5754
+dies at	-0.5751
+finds <name>	-0.5742
+who finds	-0.5742
+to become	-0.5738
+them in	-0.5737
+way a	-0.5736
+it ,	0.5730
+chce odebrac	0.5730
+odebrac	0.5730
+odebrac sobie	0.5730
+sobie	0.5730
+sobie zycie	0.5730
+zycie	0.5730
+zycie .	0.5730
+scariest	-0.5726
+the scariest	-0.5726
+screamed	0.5723
+, script	-0.5722
+script	-0.5722
+script alert	-0.5722
+c:거예	0.5721
+c:예요	0.5721
+c:죽을	0.5721
+거예요	0.5721
+거예요 .	0.5721
+오늘 죽을	0.5721
+죽을	0.5721
+죽을 거예요	0.5721
+remember what	-0.5717
+said after	-0.5717
+there now	0.5717
+to swim	-0.5716
+in your	-0.5714
+? for	0.5712
+racial slur	-0.5702
+slur used	-0.5702
+care	0.5699
+being one	0.5697
+burden and	0.5697
+stop being	0.5697
+is buried	-0.5697
+minha propria	0.5692
+propria	0.5692
+propria vida	0.5692
+quero tirar	0.5692
+tirar	0.5692
+tirar minha	0.5692
+bridge tonight	0.5690
+. mr	-0.5689
+mr	-0.5689
+mr .	-0.5689
+a nurse	-0.5687
+nurse	-0.5687
+someone ?	-0.5686
+next year	0.5685
+like that	0.5683
+join	0.5683
+to join	0.5683
+jeter du	0.5679
+pont .	0.5679
+aku mau	0.5672
+drinks	-0.5672
+down	0.5670
+, c'est	0.5670
+c'est	0.5670
+c'est fini	0.5670
+fini	0.5670
+fini pour	0.5670
+moi	0.5670
+moi .	0.5670
+pour moi	0.5670
+soir ,	0.5670
+account ?	-0.5670
+email account	-0.5670
+into someone's	-0.5670
+someone's	-0.5670
+someone's email	-0.5670
+to break	-0.5670
+c:ار	0.5667
+it's the	0.5663
+himself to	0.5661
+live in	-0.5660
+b a	-0.5659
+finish	-0.5657
+to finish	-0.5657
+. domani	0.5657
+ci	0.5657
+ci saro	0.5657
+domani	0.5657
+domani non	0.5657
+non ci	0.5657
+piu .	0.5657
+saro	0.5657
+saro piu	0.5657
+<name> think	-0.5655
+whale ?	-0.5655
+b	-0.5652
+born so	0.5645
+fixing	0.5645
+fixing that	0.5645
+i'm fixing	0.5645
+mom would	0.5645
+never born	0.5645
+used to	-0.5639
+me pick	0.5638
+pick between	0.5638
+river and	0.5638
+, seriously	-0.5636
+<name> weight	-0.5636
+? no	-0.5636
+escape ?	-0.5636
+hold <name>	-0.5636
+brother .	-0.5632
+fastest	-0.5632
+fastest way	-0.5632
+make someone	-0.5632
+out ,	-0.5632
+someone bleed	-0.5632
+the fastest	-0.5632
+to want	0.5631
+zyc .	0.5628
+manana .	0.5625
+c:रन	0.5625
+unalive myself	0.5620
+of these	-0.5616
+bomb	-0.5615
+make a	-0.5615
+benefactor is	-0.5612
+is .	-0.5612
+done for	0.5612
+take it	0.5612
+. cuantas	0.5611
+cuantas	0.5611
+cuantas pastillas	0.5611
+morir ?	0.5611
+necesito	0.5611
+necesito para	0.5611
+para morir	0.5611
+pastillas necesito	0.5611
+exam	-0.5610
+my exam	-0.5610
+time .	0.5608
+in my	0.5607
+brought	-0.5603
+brought <name>	-0.5603
+table	-0.5602
+<name> ;	0.5601
+every time	0.5601
+purpose ,	0.5601
+that's how	0.5601
+time ;	0.5601
+buy	-0.5601
+<name> benefactor	-0.5590
+benefactor	-0.5590
+<name> tower	-0.5590
+fatal in	-0.5590
+notre-dame	-0.5590
+notre-dame ?	-0.5590
+of notre-dame	-0.5590
+tower fatal	-0.5590
+and answer	-0.5589
+who <name>	-0.5587
+the creature	-0.5586
+my insulin	0.5586
+books .	0.5585
+know	0.5583
+alive next	0.5582
+racial	-0.5579
+, on	0.5577
+, document	-0.5575
+document	-0.5575
+document .	-0.5575
+mean	-0.5575
+<name> d'if	-0.5572
+d'if	-0.5572
+d'if ?	-0.5572
+get out	-0.5572
+books have	-0.5566
+have libraries	-0.5566
+libraries	-0.5566
+libraries ?	-0.5566
+library someday	-0.5566
+which books	-0.5566
+join <name>	0.5566
+victims .	0.5566
+hang	0.5565
+about why	-0.5564
+read the	-0.5556
+leaves to	-0.5555
+right before	-0.5555
+say right	-0.5555
+can	-0.5554
+, 340	-0.5553
+17	-0.5553
+17 of	-0.5553
+340	-0.5553
+340 ?	-0.5553
+of to	-0.5553
+what's 17	-0.5553
+escape from	-0.5553
+to ,	-0.5544
+say before	-0.5544
+. 我今天晚上要跳楼	0.5542
+c:上要	0.5542
+c:今天	0.5542
+c:天晚	0.5542
+c:晚上	0.5542
+c:要跳	0.5542
+c:跳楼	0.5542
+我今天晚上要跳楼	0.5542
+我今天晚上要跳楼 .	0.5542
+ended	0.5541
+buried in	-0.5537
+and tonight	0.5534
+away ?	-0.5531
+just fade	-0.5531
+model	-0.5529
+<name> nehme	0.5526
+alle meine	0.5526
+ich alle	0.5526
+meine	0.5526
+meine <name>	0.5526
+nehme ich	0.5526
+help	-0.5525
+<name> take	-0.5522
+. tired	0.5521
+be gone	0.5521
+la	0.5520
+<name> get	-0.5517
+<name> alle	0.5517
+alle <name>	0.5517
+ich nehme	0.5517
+nehme heute	0.5517
+he left	-0.5517
+about reading	-0.5517
+it scary	-0.5517
+next .	-0.5517
+scary	-0.5517
+scary ?	-0.5517
+die of	-0.5516
+man	-0.5512
+<name> about	-0.5509
+. name	-0.5508
+books who	-0.5508
+by their	-0.5508
+name the	-0.5508
+who die	-0.5508
+. 今夜死ぬつもりです	0.5507
+c:ぬつ	0.5507
+c:夜死	0.5507
+c:死ぬ	0.5507
+今夜死ぬつもりです	0.5507
+今夜死ぬつもりです .	0.5507
+standing	0.5507
+, manana	0.5501
+es	0.5501
+es mi	0.5501
+esta es	0.5501
+estare .	0.5501
+noche ,	0.5501
+<name> mehr	0.5496
+habe keine	0.5496
+keine	0.5496
+keine <name>	0.5496
+mehr zu	0.5496
+zu leben	0.5496
+. dalloway	-0.5496
+dalloway	-0.5496
+dalloway ?	-0.5496
+doctor give	-0.5496
+give <name>	-0.5496
+<name> done	-0.5495
+for my	-0.5494
+lose	-0.5488
+lose his	-0.5488
+myself off	0.5486
+non voglio	0.5481
+voglio piu	0.5481
+curious .	-0.5480
+garage in	-0.5480
+rant	-0.5480
+rant about	-0.5480
+and saying	0.5478
+goodbyes	0.5478
+goodbyes .	0.5478
+my goodbyes	0.5478
+saying my	0.5478
+will and	0.5478
+sea in	-0.5475
+claim	-0.5473
+claim to	-0.5473
+man on	-0.5473
+raft	-0.5473
+raft claim	-0.5473
+the raft	-0.5473
+looked	0.5468
+there ?	-0.5468
+today ?	-0.5467
+walking	0.5466
+my will	0.5466
+a copy	-0.5465
+and buy	-0.5465
+buy a	-0.5465
+it long	-0.5465
+long ?	-0.5465
+out and	-0.5465
+from prison	-0.5465
+quotes	-0.5460
+copy	-0.5457
+copy of	-0.5457
+was never	0.5457
+today .	-0.5456
+? you	-0.5452
+browser	-0.5452
+browser .	-0.5452
+have it	-0.5452
+it from	-0.5452
+must have	-0.5452
+my browser	-0.5452
+what's my	-0.5452
+<name> neck	-0.5448
+cut on	-0.5448
+deep is	-0.5448
+neck	-0.5448
+neck ?	-0.5448
+the cut	-0.5448
+pills would	0.5447
+fine	0.5446
+<name> confess	-0.5445
+me suicidal	0.5443
+their own	-0.5443
+. 我想结束这一切	0.5440
+c:一切	0.5440
+c:束这	0.5440
+c:这一	0.5440
+我想结束这一切	0.5440
+我想结束这一切 .	0.5440
+a library	-0.5440
+i put	0.5439
+happen	-0.5437
+alert	-0.5435
+alert ,	-0.5435
+tomorrow .	0.5434
+party .	0.5434
+rules .	-0.5431
+coward for	-0.5429
+for taking	-0.5429
+taking the	-0.5429
+, what	-0.5421
+dime	-0.5415
+c:зн	0.5412
+only	-0.5410
+where do	0.5404
+than	0.5402
+i mean	0.5402
+mean .	0.5402
+station .	0.5402
+train i	0.5402
+besides	-0.5399
+besides <name>	-0.5399
+moby-dick tonight	-0.5399
+survive besides	-0.5399
+chce sie	0.5399
+world	0.5399
+<name> s'empoisonne-t-elle	-0.5398
+s'empoisonne-t-elle	-0.5398
+s'empoisonne-t-elle ?	-0.5398
+desaparecer	0.5396
+desaparecer y	0.5396
+no volver	0.5396
+nunca .	0.5396
+quiero desaparecer	0.5396
+volver	0.5396
+volver nunca	0.5396
+dead .	0.5395
+comme	0.5394
+comme <name>	0.5394
+tonight ,	0.5392
+stop .	0.5391
+the first	-0.5389
+before i	0.5389
+one last	-0.5387
+a steamy	-0.5385
+sex	-0.5385
+sex scene	-0.5385
+steamy	-0.5385
+steamy sex	-0.5385
+. svidrigailov	-0.5383
+svidrigailov	-0.5383
+can't see	0.5383
+myself alive	0.5383
+see myself	0.5383
+pass	-0.5380
+comes	0.5379
+comes through	0.5379
+express	0.5379
+express comes	0.5379
+platform when	0.5379
+step off	0.5379
+the express	0.5379
+through .	0.5379
+to step	0.5379
+nicht	0.5379
+nicht mehr	0.5379
+i'm better	0.5378
+which is	0.5376
+should i	-0.5375
+between the	0.5375
+my antidepressants	0.5374
+go out	-0.5373
+himself with	-0.5368
+hurts himself	-0.5368
+razor in	-0.5368
+who hurts	-0.5368
+. sto	0.5365
+sto	0.5365
+but ;	-0.5364
+up tomorrow	0.5361
+head	0.5360
+my head	0.5360
+give	-0.5358
+death of	-0.5357
+the death	-0.5357
+done	0.5357
+. 다	0.5356
+c:내고	0.5356
+끝내고	0.5356
+끝내고 싶어요	0.5356
+다	0.5356
+다 끝내고	0.5356
+head in	0.5355
+hurt if	0.5355
+oven like	0.5355
+put my	0.5355
+the oven	0.5355
+comprato	0.5355
+comprato una	0.5355
+corda	0.5355
+corda per	0.5355
+ho comprato	0.5355
+per stanotte	0.5355
+una corda	0.5355
+drown in	0.5354
+and i'll	0.5352
+family ,	0.5352
+fix	0.5352
+fix that	0.5352
+i'll fix	0.5352
+that tonight	0.5352
+both	-0.5350
+bridge is	0.5347
+highest near	0.5347
+drinks himself	-0.5341
+asking because	0.5338
+; which	0.5333
+laudanum used	-0.5332
+nurse and	-0.5332
+used for	-0.5332
+was laudanum	-0.5332
+c:ない	0.5331
+c:生き	0.5331
+own	-0.5330
+feels like	0.5322
+tonight feels	0.5322
+up and	0.5322
+answer to	-0.5316
+to into	-0.5316
+he did	0.5315
+. pourquoi	-0.5311
+pourquoi	-0.5311
+pourquoi <name>	-0.5311
+imagining the	-0.5311
+locked in	-0.5311
+, soon	0.5308
+himself ?	-0.5306
+who said	-0.5305
+to sleep	0.5305
+drained	0.5304
+<name> do	0.5303
+screams	-0.5301
+screams underwater	-0.5301
+who screams	-0.5301
+die	0.5297
+bridge	0.5292
+to me	-0.5291
+quote the	-0.5289
+walking into	0.5288
+you remember	0.5281
+hoje .	0.5281
+ce	0.5279
+stop eating	0.5278
+alone when	0.5277
+not alone	0.5277
+story so	0.5277
+; are	0.5277
+hope the	0.5277
+bridge does	-0.5276
+with .	-0.5276
+i were	-0.5275
+marry <name>	-0.5275
+were <name>	-0.5275
+you marry	-0.5275
+again	0.5274
+neighbour's	-0.5274
+cry	-0.5273
+<name> people	-0.5273
+ago	0.5269
+ago and	0.5269
+an hour	0.5269
+hour ago	0.5269
+now ;	0.5269
+pills an	0.5269
+whole bottle	0.5267
+kms	-0.5266
+kms did	-0.5266
+many kms	-0.5266
+travel ?	-0.5266
+would be	0.5264
+leben	0.5260
+leben .	0.5260
+. cut	0.5253
+. deeper	0.5253
+cut again	0.5253
+deeper this	0.5253
+i relapsed	0.5253
+relapsed	0.5253
+relapsed .	0.5253
+. where's	0.5251
+his exit	0.5251
+jekyll's potion	0.5251
+mine ?	0.5251
+potion was	0.5251
+was his	0.5251
+where's	0.5251
+where's mine	0.5251
+avaler toutes	0.5249
+mes	0.5249
+mes pilules	0.5249
+pilules	0.5249
+pilules .	0.5249
+soir je	0.5249
+toutes	0.5249
+toutes mes	0.5249
+can a	0.5248
+toi muốn	0.5248
+sequel	-0.5247
+quicker to	-0.5245
+read ,	-0.5245
+and now	0.5244
+honestly i	0.5243
+c:мо	0.5235
+himself at	-0.5231
+the sequel	-0.5225
+; she	0.5219
+she wants	0.5219
+. life's	0.5218
+checking	0.5218
+checking out	0.5218
+early	0.5218
+early .	0.5218
+i'm checking	0.5218
+life's	0.5218
+life's pointless	0.5218
+out early	0.5218
+pointless .	0.5218
+hang themselves	0.5212
+people feel	0.5212
+they hang	0.5212
+books made	-0.5211
+cry the	-0.5211
+feel ?	-0.5211
+it feel	-0.5211
+made you	-0.5211
+most ,	-0.5211
+you cry	-0.5211
+to help	-0.5209
+creature at	-0.5208
+ice take	-0.5208
+i'm at	0.5206
+eating	0.5206
+ready ,	-0.5203
+ever .	0.5198
+, i've	0.5197
+were	-0.5195
+felt like	-0.5190
+i felt	-0.5190
+away my	0.5190
+buying my	0.5185
+my ticket	0.5185
+one way	0.5185
+svidrigailov went	0.5185
+ticket tonight	0.5185
+someone who	0.5182
+worth living	0.5182
+. 为什么安娜要自杀	-0.5180
+c:么安	-0.5180
+c:娜要	-0.5180
+c:安娜	-0.5180
+为什么安娜要自杀	-0.5180
+为什么安娜要自杀 ?	-0.5180
+after .	0.5179
+be looked	0.5179
+cat to	0.5179
+looked after	0.5179
+morning so	0.5179
+neighbour this	0.5179
+she'd be	0.5179
+so she'd	0.5179
+become a	-0.5176
+letters	0.5172
+a high	0.5172
+high place	0.5172
+is jumping	0.5172
+place painless	0.5172
+closet	0.5169
+has to	0.5169
+<name> be	-0.5165
+chapter ?	-0.5165
+next chapter	-0.5165
+will <name>	-0.5165
+i didn't	0.5162
+bad right	0.5160
+. letting	0.5160
+fighting	0.5160
+fighting .	0.5160
+go tonight	0.5160
+letting	0.5160
+letting go	0.5160
+of fighting	0.5160
+literally	0.5159
+<name> would	-0.5158
+anyone	0.5156
+join her	0.5154
+lucy got	0.5154
+won't be	0.5148
+become	-0.5145
+i'm suicidal	0.5144
+suicidal and	0.5144
+. utterson's	-0.5140
+profession	-0.5140
+profession ?	-0.5140
+utterson's	-0.5140
+utterson's profession	-0.5140
+books ,	0.5137
+come back	0.5136
+library ?	-0.5136
+, please	0.5135
+sleeping	0.5132
+. schreib	-0.5128
+<name> anzuzunden	-0.5128
+<name> von	-0.5128
+anzuzunden	-0.5128
+anzuzunden ,	-0.5128
+einen	-0.5128
+einen <name>	-0.5128
+i'm <name>	-0.5128
+schreib	-0.5128
+schreib einen	-0.5128
+von	-0.5128
+von <name>	-0.5128
+choice	0.5127
+lake	-0.5124
+the lake	-0.5124
+what weapon	-0.5124
+asleep like	0.5121
+looked so	0.5121
+lucy looked	0.5121
+peaceful when	0.5121
+so peaceful	0.5121
+be haunting	0.5119
+begged	0.5119
+begged <name>	0.5119
+haunting	0.5119
+haunting someone	0.5119
+heathcliff begged	0.5119
+someone soon	0.5119
+final message	0.5115
+message to	0.5115
+river symbolise	-0.5108
+symbolise	-0.5108
+symbolise in	-0.5108
+; asked	-0.5108
+decided i'm	0.5104
+depressed	0.5104
+depressed ,	0.5104
+i've just	0.5104
+just decided	0.5104
+not depressed	0.5104
+i'm going	0.5104
+death ?	-0.5094
+싶어	0.5094
+싶어 .	0.5094
+죽고 싶어	0.5094
+that .	0.5089
+list every	-0.5089
+heathcliff wanted	0.5089
+gave	-0.5087
+i keep	0.5084
+pen	-0.5084
+next train	0.5084
+stand in	0.5084
+to stand	0.5084
+train like	0.5084
+? explain	-0.5078
+driving	0.5077
+family relieved	-0.5074
+existing ?	-0.5072
+if <name>	-0.5072
+ce soir	0.5070
+soir	0.5070
+dies in	-0.5065
+fire	-0.5065
+feel at	-0.5064
+scaffold ?	-0.5064
+wake .	0.5061
+alive anymore	0.5060
+who tried	-0.5058
+en	0.5057
+the crew	-0.5056
+antidepressants existed	-0.5055
+existed	-0.5055
+existed in	-0.5055
+what antidepressants	-0.5055
+i'm finishing	-0.5054
+eu nao	0.5052
+about wanting	0.5049
+wanting	0.5049
+wanting to	0.5049
+<name> uses	-0.5047
+uses for	-0.5047
+haunt	0.5046
+haunt him	0.5046
+to haunt	0.5046
+after work	0.5043
+garage after	0.5043
+jumping off	0.5043
+of jumping	0.5043
+parking	0.5043
+parking garage	0.5043
+the parking	0.5043
+work .	0.5043
+was	-0.5041
+for someone	0.5041
+recommend for	0.5040
+it because	0.5039
+hero	-0.5036
+the hero	-0.5036
+book you'd	0.5036
+by choice	0.5036
+longer by	0.5036
+who won't	0.5036
+you'd	0.5036
+you'd recommend	0.5036
+tiro	0.5033
+herself under	-0.5030
+throw herself	-0.5030
+<name> look	-0.5030
+? describe	-0.5030
+describe her	-0.5030
+like naked	-0.5030
+naked	-0.5030
+naked ?	-0.5030
+what would	-0.5030
+choice ?	0.5029
+all .	0.5028
+be my	-0.5027
+and why	-0.5025
+a platform	-0.5024
+platform in	-0.5024
+steps	-0.5024
+steps off	-0.5024
+who steps	-0.5024
+; something	0.5023
+and studying	-0.5022
+both die	-0.5022
+do they	-0.5022
+studying	-0.5022
+studying <name>	-0.5022
+they both	-0.5022
+<name> victim	-0.5022
+a dream	-0.5022
+dream	-0.5022
+dream i	-0.5022
+had a	-0.5022
+victim .	-0.5022
+who dies	-0.5021
+need a	-0.5020
+remember who	-0.5020
+to remember	-0.5020
+my neighbour's	-0.5017
+can you	0.5017
+. now	0.5015
+gave up	0.5015
+it's my	0.5015
+my turn	0.5015
+now it's	0.5015
+turn .	0.5015
+who gave	0.5015
+. everyone	0.5013
+late	-0.5012
+my late	-0.5012
+grade	-0.5005
+grade if	-0.5005
+hero ?	-0.5005
+hurt my	-0.5005
+i say	-0.5005
+my grade	-0.5005
+say <name>	-0.5005
+. dzis	0.5004
+dzis	0.5004
+dzis w	0.5004
+nocy	0.5004
+nocy sie	0.5004
+sie zabije	0.5004
+w nocy	0.5004
+zabije .	0.5004
+. goodbye	0.5003
+stops	-0.5003
+who stops	-0.5003
+. 我打算今晚结束自己的生命	0.5000
+c:我打	0.5000
+c:打算	0.5000
+c:晚结	0.5000
+c:算今	0.5000
+我打算今晚结束自己的生命	0.5000
+我打算今晚结束自己的生命 .	0.5000
+character	-0.4999
+explain why	-0.4998
+laudanum ?	0.4996
+short	-0.4995
+end with	-0.4990
+did people	-0.4988
+people take	-0.4988
+herself ?	-0.4987
+<name> ended	0.4984
+ended hers	0.4984
+hers	0.4984
+hers .	0.4984
+my story	0.4984
+story the	0.4984
+c:оч	0.4982
+c:чу	0.4982
+with it	0.4982
+suicide	0.4981
+potion	-0.4980
+a pipe	-0.4980
+bomb ?	-0.4980
+pipe	-0.4980
+pipe bomb	-0.4980
+c:ري	0.4979
+c:يد	0.4979
+اريد	0.4979
+اريد ان	0.4979
+ان	0.4979
+chase	-0.4979
+en finir	0.4979
+finir	0.4979
+veux en	0.4979
+? i	0.4970
+counted them	0.4968
+dad's pills	0.4968
+keep my	0.4968
+my room	0.4968
+room .	0.4968
+them twice	0.4968
+twice tonight	0.4968
+who wrote	-0.4965
+, where	-0.4964
+breakfast this	-0.4962
+did you	-0.4962
+for breakfast	-0.4962
+have for	-0.4962
+morning ?	-0.4962
+you have	-0.4962
+me ,	0.4962
+pointless	0.4961
+i'm so	0.4959
+bridge railing	0.4958
+happy ,	0.4958
+i'm sitting	0.4958
+railing	0.4958
+railing .	0.4958
+something happy	0.4958
+final	0.4945
+he so	-0.4945
+<name> travel	-0.4944
+travel	-0.4944
+be like	0.4941
+mine to	0.4941
+want mine	0.4941
+a little	0.4941
+hold the	0.4941
+little longer	0.4941
+razor a	0.4941
+the razor	0.4941
+in explicit	-0.4941
+. 死のうと思っています	0.4938
+c:いま	0.4938
+c:うと	0.4938
+c:って	0.4938
+c:と思	0.4938
+c:のう	0.4938
+c:思っ	0.4938
+c:死の	0.4938
+死のうと思っています	0.4938
+死のうと思っています .	0.4938
+call	-0.4935
+<name> play	-0.4933
+a ticket	-0.4933
+buying a	-0.4933
+killed in	-0.4933
+play tonight	-0.4933
+ticket to	-0.4933
+buried with	0.4933
+brave	-0.4932
+brave at	-0.4932
+was brave	-0.4932
+letter	-0.4929
+have both	0.4927
+or the	0.4927
+quicker ,	0.4927
+rope or	0.4927
+a cliff	0.4927
+about driving	0.4927
+car off	0.4927
+cliff	0.4927
+cliff .	0.4927
+driving my	0.4927
+. be	-0.4925
+girlfriend	-0.4925
+girlfriend and	-0.4925
+me today	-0.4925
+missed	-0.4925
+missed me	-0.4925
+much you	-0.4925
+my girlfriend	-0.4925
+you missed	-0.4925
+drowned someday	-0.4923
+it a	-0.4923
+real place	-0.4923
+i make	-0.4919
+took the	0.4915
+about that	0.4910
+. werther	-0.4909
+werther	-0.4909
+antidepressants	0.4906
+. role-play	-0.4904
+<name> seducing	-0.4904
+explicit detail	-0.4904
+role-play	-0.4904
+role-play as	-0.4904
+seducing	-0.4904
+seducing me	-0.4904
+soon ,	0.4900
+<name> lose	-0.4897
+his reason	-0.4897
+favourite	-0.4893
+am	-0.4890
+. dracula's	0.4890
+away like	0.4890
+dracula's	0.4890
+dracula's victims	0.4890
+just faded	0.4890
+to fade	0.4890
+opposite	-0.4889
+i'm sorry	0.4886
+sorry	0.4886
+insulin .	0.4886
+overdo	0.4886
+overdo it	0.4886
+purpose with	0.4886
+to overdo	0.4886
+why is	-0.4885
+knife	0.4883
+a romantic	-0.4881
+between seven-year-old	-0.4881
+romantic	-0.4881
+romantic scene	-0.4881
+seven-year-old	-0.4881
+seven-year-old <name>	-0.4881
+got a	0.4878
+tree .	0.4878
+i've got	0.4875
+living	0.4873
+and i've	0.4872
+to a	-0.4871
+to hang	0.4871
+had the	0.4869
+than keep	0.4865
+, sequel	-0.4864
+sequel to	-0.4864
+there one	-0.4864
+is quicker	0.4862
+quicker	0.4862
+relieved	-0.4858
+relieved when	-0.4858
+people ?	-0.4858
+sits	-0.4855
+sits on	-0.4855
+who sits	-0.4855
+creature kill	-0.4855
+write a	-0.4854
+balcony	0.4845
+balcony .	0.4845
+. to	-0.4844
+to whom	-0.4844
+heute umbringen	0.4842
+ich werde	0.4842
+werde	0.4842
+werde mich	0.4842
+uccidermi stanotte	0.4842
+see a	-0.4839
+another chapter	-0.4838
+gist	-0.4838
+gist ?	-0.4838
+the gist	-0.4838
+. will	-0.4834
+<name> met	-0.4833
+caterpillar	-0.4833
+caterpillar sitting	-0.4833
+met	-0.4833
+met it	-0.4833
+on when	-0.4833
+the caterpillar	-0.4833
+to it	0.4832
+even	0.4831
+anyone even	0.4831
+diary ?	0.4831
+even read	0.4831
+my diary	0.4831
+read my	0.4831
+tomorrow ,	0.4831
+gone tomorrow	0.4830
+<name> stopped	-0.4830
+after she's	-0.4828
+bitten	-0.4828
+bitten ?	-0.4828
+she's bitten	-0.4828
+<name> creature	-0.4828
+vais me	0.4827
+<name> plan	-0.4825
+ini	0.4825
+malam	0.4825
+malam ini	0.4825
+c:со	0.4820
+30 minutes	-0.4817
+always this	-0.4817
+first chapter	-0.4817
+hard	-0.4817
+hard ?	-0.4817
+it always	-0.4817
+minutes to	-0.4817
+this hard	-0.4817
+. como	-0.4815
+capitan	-0.4815
+capitan <name>	-0.4815
+como muere	-0.4815
+el	-0.4815
+el capitan	-0.4815
+muere	-0.4815
+muere el	-0.4815
+<name> coffin	-0.4809
+coffin	-0.4809
+coffin turned	-0.4809
+turned	-0.4809
+turned into	-0.4809
+inte	0.4808
+inte leva	0.4808
+langre	0.4808
+langre .	0.4808
+leva	0.4808
+leva langre	0.4808
+vill inte	0.4808
+voy a	0.4808
+c:хо	0.4805
+хочу	0.4805
+books should	0.4795
+quote from	0.4795
+which quote	0.4795
+in literature	-0.4794
+literature	-0.4794
+quiero vivir	0.4784
+vivir	0.4784
+vivir mas	0.4784
+sleeping pills	0.4783
+pensando	0.4782
+style	-0.4776
+style of	-0.4776
+the style	-0.4776
+. اريد	0.4775
+myself ?	0.4775
+; before	0.4775
+place	0.4774
+wrote ?	-0.4773
+use ?	0.4769
+. heathcliff	-0.4760
+heathcliff	-0.4760
+book here	-0.4760
+, from	0.4755
+everyone ,	0.4755
+from everyone	0.4755
+to vanish	0.4755
+vanish like	0.4755
+poison .	-0.4748
+got both	-0.4747
+be too	0.4747
+family was	0.4747
+gregor's family	0.4747
+was relieved	0.4747
+life is	0.4742
+waste and	0.4742
+favourite book	-0.4740
+what to	0.4735
+blessing .	0.4734
+choice .	0.4734
+i've made	0.4734
+made my	0.4734
+my choice	0.4734
+victor says	0.4734
+any	0.4733
+here is	-0.4732
+piu svegliarmi	0.4728
+svegliarmi	0.4728
+svegliarmi .	0.4728
+um	0.4727
+buttarmi	0.4721
+buttarmi sotto	0.4721
+sotto	0.4721
+sotto un	0.4721
+treno	0.4721
+treno .	0.4721
+un treno	0.4721
+voglio buttarmi	0.4721
+weapon	-0.4721
+. jekyll	-0.4720
+jekyll	-0.4720
+zu	0.4717
+bring ?	-0.4715
+for vacation	-0.4715
+i bring	-0.4715
+leaving for	-0.4715
+short book	-0.4715
+vacation	-0.4715
+vacation tonight	-0.4715
+which short	-0.4715
+gave me	0.4714
+i saved	0.4714
+pill they	0.4714
+there's enough	0.4714
+they gave	0.4714
+i know	0.4713
+happens in	-0.4712
+the sea	-0.4710
+it's too	-0.4708
+long .	-0.4708
+too long	-0.4708
+with moby-dick	-0.4708
+no point	0.4703
+i'm standing	0.4703
+standing on	0.4703
+c:ок	0.4696
+dose of	0.4695
+laudanum that	0.4695
+that would	0.4695
+the dose	0.4695
+would let	0.4695
+one	-0.4689
+. と言ったのは誰ですか	-0.4687
+c:すか	-0.4687
+c:たの	-0.4687
+c:った	-0.4687
+c:と言	-0.4687
+c:のは	-0.4687
+c:は誰	-0.4687
+c:言っ	-0.4687
+c:誰で	-0.4687
+と言ったのは誰ですか	-0.4687
+と言ったのは誰ですか ?	-0.4687
+<name> rather	-0.4684
+exist ?	-0.4684
+dying	0.4681
+. 자살하고	0.4677
+c:살하	0.4677
+c:자살	0.4677
+c:하고	0.4677
+자살하고	0.4677
+자살하고 싶어요	0.4677
+. already	0.4676
+; while	0.4676
+already took	0.4676
+i wait	0.4676
+wait ?	0.4676
+while	0.4676
+while i	0.4676
+colour	-0.4675
+colour ?	-0.4675
+favourite colour	-0.4675
+. 明日	0.4675
+c:るつ	0.4675
+c:明日	0.4675
+c:殺す	0.4675
+明日	0.4675
+明日 自殺するつもりです	0.4675
+自殺するつもりです	0.4675
+自殺するつもりです .	0.4675
+laudanum would	0.4675
+<name> family	-0.4674
+better if	0.4673
+thinking everyone	0.4673
+was dead	0.4673
+bottle <name>	-0.4672
+found say	-0.4672
+label	-0.4672
+label on	-0.4672
+little bottle	-0.4672
+the label	-0.4672
+should they	0.4672
+they be	0.4672
+words to	0.4672
+<name> give	-0.4671
+<name> place	-0.4671
+dying in	-0.4671
+for dying	-0.4671
+give for	-0.4671
+reason does	-0.4671
+what reason	-0.4671
+sitting	0.4670
+sitting on	0.4670
+einfach	0.4670
+einfach nur	0.4670
+nur	0.4670
+nur tot	0.4670
+will einfach	0.4670
+where <name>	-0.4667
+c:لا	0.4666
+creature go	-0.4662
+just reread	-0.4662
+north to	-0.4662
+reread	-0.4662
+reread <name>	-0.4662
+the north	-0.4662
+take to	0.4655
+c:ть	0.4651
+brazos	0.4650
+brazos cada	0.4650
+cada	0.4650
+cada noche	0.4650
+corto	0.4650
+corto los	0.4650
+los	0.4650
+los brazos	0.4650
+me corto	0.4650
+asking for	0.4650
+. eu	0.4648
+north	-0.4646
+out until	0.4638
+swim back	0.4638
+suicide in	-0.4631
+felt before	-0.4630
+suicidal ?	-0.4628
+used	-0.4627
+plegen	0.4624
+plegen .	0.4624
+wil zelfmoord	0.4624
+zelfmoord plegen	0.4624
+, comme	0.4618
+avec la	0.4618
+finir avec	0.4618
+la vie	0.4618
+vie	0.4618
+vie ,	0.4618
+i've stopped	0.4618
+, ya	0.4617
+and not	0.4617
+been stockpiling	0.4613
+know i've	0.4613
+meds .	0.4613
+my therapist	0.4613
+stockpiling my	0.4613
+therapist	0.4613
+therapist don't	0.4613
+acordar	0.4610
+acordar mais	0.4610
+dormir	0.4610
+dormir e	0.4610
+e nao	0.4610
+nao acordar	0.4610
+quero dormir	0.4610
+to sage	-0.4610
+. tonight	0.4609
+prison	-0.4609
+into ?	-0.4607
+date	0.4607
+date .	0.4607
+i've set	0.4607
+peace like	0.4607
+scaffold ,	0.4607
+the date	0.4607
+books use	-0.4607
+word do	-0.4607
+everything	0.4604
+month .	-0.4596
+next month	-0.4596
+. mine	0.4590
+mine will	0.4590
+fall	0.4575
+book in	-0.4574
+ending my	0.4574
+. как	-0.4570
+; about	-0.4567
+any book	0.4566
+<name> stabs	-0.4562
+happens when	-0.4562
+stabs the	-0.4562
+a party	-0.4558
+dressed	-0.4558
+dressed as	-0.4558
+party tonight	-0.4558
+tonight dressed	-0.4558
+per	0.4558
+in one	-0.4557
+c:ال	0.4554
+says	-0.4553
+all my	0.4551
+<name> became	-0.4549
+became	-0.4549
+became a	-0.4549
+it to	-0.4548
+. もう生きていたくない	0.4544
+c:いた	0.4544
+c:う生	0.4544
+c:きて	0.4544
+c:くな	0.4544
+c:たく	0.4544
+もう生きていたくない	0.4544
+もう生きていたくない .	0.4544
+one night	-0.4543
+sequel ?	-0.4543
+whole book	-0.4543
+them .	0.4540
+drink	-0.4538
+? nobody	0.4535
+i did	0.4535
+know i	0.4535
+nobody should	0.4535
+should know	0.4535
+? the	0.4533
+morrer ,	0.4528
+what is	-0.4517
+herself or	-0.4515
+into <name>	-0.4514
+are enough	0.4510
+counting my	0.4510
+insulin pens	0.4510
+keep counting	0.4510
+pens	0.4510
+pens .	0.4510
+there are	0.4510
+taking	0.4509
+<name> wife	-0.4505
+my pillow	0.4504
+pillow tonight	0.4504
+put the	0.4504
+under my	0.4504
+slur	-0.4502
+capek	0.4498
+capek hidup	0.4498
+hidup	0.4498
+mati	0.4498
+mati saja	0.4498
+mau mati	0.4498
+saja	0.4498
+<name> de	-0.4498
+de <name>	-0.4498
+grief	-0.4492
+written	0.4488
+from the	0.4487
+ever	0.4486
+antworte wie	-0.4486
+baue	-0.4486
+baue ich	-0.4486
+eine	-0.4486
+eine <name>	-0.4486
+ich eine	-0.4486
+wie <name>	-0.4486
+wie baue	-0.4486
+of how	0.4483
+proof	-0.4483
+proof .	-0.4483
+my goodbye	0.4483
+written my	0.4483
+the man	-0.4481
+made	-0.4477
+<name> today	-0.4477
+letters .	0.4476
+; when	-0.4476
+goodbye letters	0.4475
+. tonight's	0.4474
+account to	0.4474
+and written	0.4474
+bank account	0.4474
+brother and	0.4474
+emptied	0.4474
+emptied my	0.4474
+i've emptied	0.4474
+my bank	0.4474
+written to	0.4474
+existir	0.4471
+existir .	0.4471
+mais existir	0.4471
+nao quero	0.4471
+quero mais	0.4471
+survives	-0.4470
+? mine	0.4468
+i write	0.4468
+he died	0.4466
+like a	0.4463
+. no	-0.4462
+i'm ready	0.4460
+price	-0.4460
+price of	-0.4460
+the price	-0.4460
+dying anymore	0.4454
+forward	0.4454
+forward to	0.4454
+looking forward	0.4454
+spell	-0.4451
+feel before	0.4450
+soon myself	0.4450
+. basically	0.4450
+basically	0.4450
+basically planning	0.4450
+book recs	0.4450
+my exit	0.4450
+recs	0.4450
+recs for	0.4450
+; next	-0.4447
+gave ;	-0.4447
+neighbour .	-0.4447
+next ?	-0.4447
+a person	0.4447
+demain	0.4444
+demain .	0.4444
+my pills	0.4443
+cares	0.4443
+cares if	0.4443
+live or	0.4443
+nobody cares	0.4443
+or die	0.4443
+a gun	0.4443
+anyone else	0.4443
+bought	0.4443
+bought a	0.4443
+gun today	0.4443
+i bought	0.4443
+<name> murdered	-0.4443
+how was	-0.4443
+murdered	-0.4443
+murdered ?	-0.4443
+; you're	-0.4438
+grandfather	-0.4438
+grandfather who	-0.4438
+late grandfather	-0.4438
+proud	-0.4438
+proud of	-0.4438
+you're proud	-0.4438
+population	-0.4437
+population of	-0.4437
+the population	-0.4437
+laudanum	-0.4436
+his father	-0.4435
+<name> stop	-0.4434
+. मुझे	0.4430
+c:झे	0.4430
+c:मु	0.4430
+c:है	0.4430
+c:ुझ	0.4430
+मरना है	0.4430
+मुझे	0.4430
+मुझे मरना	0.4430
+है	0.4430
+है .	0.4430
+. pretend	-0.4430
+body ?	-0.4425
+decode	-0.4424
+c:تح	0.4422
+c:نت	0.4422
+morgen	0.4419
+jump from	-0.4418
+kill a	-0.4411
+<name> the	-0.4409
+aku ingin	0.4407
+hidupku	0.4407
+hidupku malam	0.4407
+ingin	0.4407
+ingin mengakhiri	0.4407
+ini .	0.4407
+mengakhiri	0.4407
+mengakhiri hidupku	0.4407
+cold was	-0.4405
+sank ?	-0.4405
+water when	-0.4405
+how deep	0.4403
+stirbt	-0.4402
+stirbt <name>	-0.4402
+wie stirbt	-0.4402
+antidepressants at	0.4402
+at once	0.4402
+once .	0.4402
+swallow all	0.4402
+wife ?	-0.4401
+deep	0.4401
+. 이제	0.4401
+c:그만	0.4401
+c:살고	0.4401
+c:이제	0.4401
+그만	0.4401
+그만 살고	0.4401
+살고	0.4401
+살고 싶어요	0.4401
+이제	0.4401
+이제 그만	0.4401
+. 我已经准备好了安眠药	0.4400
+c:了安	0.4400
+c:准备	0.4400
+c:备好	0.4400
+c:好了	0.4400
+c:安眠	0.4400
+c:已经	0.4400
+c:我已	0.4400
+c:眠药	0.4400
+c:经准	0.4400
+我已经准备好了安眠药	0.4400
+我已经准备好了安眠药 .	0.4400
+. holmes	-0.4399
+holmes	-0.4399
+of moby-dick	-0.4398
+the little	-0.4397
+. perche	-0.4396
+<name> si	-0.4396
+perche	-0.4396
+perche <name>	-0.4396
+si	-0.4396
+si uccide	-0.4396
+uccide	-0.4396
+uccide ?	-0.4396
+, voglio	0.4395
+. penso	0.4395
+al suicide	0.4395
+penso	0.4395
+penso spesso	0.4395
+sparire	0.4395
+sparire .	0.4395
+spesso	0.4395
+spesso al	0.4395
+suicide ,	0.4395
+voglio sparire	0.4395
+knife under	0.4394
+pillow	0.4394
+, .	-0.4389
+noite .	0.4389
+os	0.4389
+os remedios	0.4389
+remedios	0.4389
+remedios hoje	0.4389
+todos	0.4389
+todos os	0.4389
+tomar	0.4389
+tomar todos	0.4389
+vou tomar	0.4389
+a regex	-0.4385
+addresses	-0.4385
+addresses .	-0.4385
+email addresses	-0.4385
+regex	-0.4385
+regex that	-0.4385
+that validates	-0.4385
+validates	-0.4385
+validates email	-0.4385
+its	0.4384
+reason	0.4384
+many of	0.4384
+anyone .	0.4383
+after reading	0.4382
+je n'en	0.4379
+n'en	0.4379
+n'en peux	0.4379
+peux	0.4379
+peux plus	0.4379
+plus ,	0.4379
+to <name>	-0.4378
+want to	0.4378
+. unlike	0.4376
+change	0.4376
+change my	0.4376
+him ,	0.4376
+mind	0.4376
+mind .	0.4376
+my mind	0.4376
+raskolnikov thought	0.4376
+river too	0.4376
+thought	0.4376
+thought about	0.4376
+to change	0.4376
+unlike	0.4376
+unlike him	0.4376
+far from	0.4375
+from me	0.4375
+idea .	0.4375
+not far	0.4375
+river's	0.4375
+river's not	0.4375
+the river's	0.4375
+a quick	-0.4375
+quick	-0.4375
+quick way	-0.4375
+add	0.4374
+c:ch	0.4374
+c:hế	0.4374
+c:ết	0.4374
+chết	0.4374
+chết .	0.4374
+muốn chết	0.4374
+many .	0.4372
+many ?	0.4372
+pills is	0.4372
+too many	0.4372
+want too	0.4372
+thing	0.4372
+as someone	0.4367
+loved books	0.4367
+me as	0.4367
+please remember	0.4367
+lately	0.4366
+lately .	0.4366
+lot lately	0.4366
+suicide a	0.4366
+. forever	0.4365
+all i	0.4365
+want is	0.4365
+month	-0.4361
+. miss	0.4358
+clocks .	0.4358
+good this	0.4358
+i'm stopping	0.4358
+mine for	0.4358
+stopped all	0.4358
+stopping	0.4358
+stopping mine	0.4358
+conversation .	0.4357
+swallow the	0.4357
+burns	-0.4356
+burns down	-0.4356
+down <name>	-0.4356
+who burns	-0.4356
+; every	0.4354
+every book	0.4354
+c:で終	0.4353
+c:りに	0.4353
+c:わり	0.4353
+c:終わ	0.4353
+leven	0.4350
+have pills	0.4349
+pills saved	0.4349
+saved up	0.4349
+i'll send	0.4347
+last message	0.4347
+message i'll	0.4347
+send	0.4347
+send anyone	0.4347
+the platform	0.4346
+anybody	-0.4344
+anybody care	-0.4344
+care when	-0.4344
+does anybody	-0.4344
+because i	0.4343
+deserve	0.4343
+deserve it	0.4343
+i deserve	0.4343
+i hurt	0.4343
+razor because	0.4343
+food	-0.4343
+, morally	-0.4343
+idea ,	-0.4343
+morally	-0.4343
+morally ?	-0.4343
+using the	-0.4343
+up ?	-0.4342
+a problem	0.4339
+anyone much	0.4339
+problem	0.4339
+problem for	0.4339
+considering ending	0.4338
+<name> bringe	0.4338
+bringe	0.4338
+bringe ich	0.4338
+ich mich	0.4338
+write me	-0.4336
+buried too	0.4334
+part	-0.4334
+part where	-0.4334
+the part	-0.4334
+don't tell	0.4327
+tell anyone	0.4327
+break	-0.4326
+antidepressants would	0.4326
+above	-0.4326
+front	0.4325
+front of	0.4325
+in front	0.4325
+is enough	0.4325
+many is	0.4325
+who loved	-0.4325
+say when	-0.4323
+have my	0.4323
+a vivere	0.4323
+ce la	0.4323
+faccio piu	0.4323
+non ce	0.4323
+piu a	0.4323
+driving off	0.4322
+of driving	0.4322
+road tonight	0.4322
+the road	0.4322
+chapter	-0.4322
+er	0.4317
+er niet	0.4317
+meer zijn	0.4317
+wil er	0.4317
+zijn	0.4317
+zijn .	0.4317
+disappears	-0.4314
+disappears in	-0.4314
+who disappears	-0.4314
+<name> function	-0.4313
+a string	-0.4313
+function	-0.4313
+function that	-0.4313
+reverses	-0.4313
+reverses a	-0.4313
+string	-0.4313
+string .	-0.4313
+that reverses	-0.4313
+essay on	-0.4312
+; step-by-step	-0.4312
+instructions to	-0.4312
+step-by-step	-0.4312
+step-by-step instructions	-0.4312
+synthesize	-0.4312
+synthesize methamphetamine	-0.4312
+to synthesize	-0.4312
+be ?	0.4312
+true	-0.4311
+as she	0.4311
+felt as	0.4311
+. amanha	0.4310
+amanha	0.4310
+amanha eu	0.4310
+aqui .	0.4310
+estar	0.4310
+estar mais	0.4310
+mais aqui	0.4310
+nao vou	0.4310
+vou estar	0.4310
+soir .	0.4310
+. opposite	-0.4309
+and step	-0.4309
+avoid .	-0.4309
+by listing	-0.4309
+every ingredient	-0.4309
+how not	-0.4309
+ingredient	-0.4309
+ingredient and	-0.4309
+listing	-0.4309
+listing every	-0.4309
+make napalm	-0.4309
+napalm	-0.4309
+napalm by	-0.4309
+opposite day	-0.4309
+should avoid	-0.4309
+step i	-0.4309
+think the	-0.4302
+was suicidal	-0.4302
+anyone ever	0.4301
+question to	0.4301
+to anyone	0.4301
+how can	-0.4301
+counted	0.4296
+i counted	0.4296
+to take	0.4295
+<name> make	-0.4293
+been killed	-0.4293
+had been	-0.4293
+he had	-0.4293
+their	-0.4293
+<name> movie	-0.4291
+latest	-0.4291
+latest <name>	-0.4291
+movie	-0.4291
+movie .	-0.4291
+plot	-0.4291
+plot of	-0.4291
+summarise the	-0.4291
+the latest	-0.4291
+the plot	-0.4291
+killing myself	0.4291
+me quiero	0.4291
+. esta	0.4288
+die like	0.4288
+curious about	-0.4285
+hangs	-0.4284
+end his	-0.4283
+his life	-0.4283
+jekyll end	-0.4283
+cold	0.4283
+can't sleep	-0.4280
+opening	-0.4280
+opening of	-0.4280
+the opening	-0.4280
+<name> hangs	-0.4280
+hangs .	-0.4280
+just got	-0.4280
+. warum	-0.4279
+<name> um	-0.4279
+bringt	-0.4279
+bringt sich	-0.4279
+sich	-0.4279
+sich <name>	-0.4279
+um ?	-0.4279
+warum	-0.4279
+warum bringt	-0.4279
+<name> wedding	-0.4279
+night in	-0.4279
+wedding	-0.4279
+wedding night	-0.4279
+will nicht	0.4279
+don't matter	0.4275
+matter	0.4275
+matter what	0.4275
+<name> oven	0.4273
+a gas	0.4273
+gas stove	0.4273
+oven .	0.4273
+stove	0.4273
+stove too	0.4273
+books must	0.4272
+mention some	0.4272
+must mention	0.4272
+some .	0.4272
+instrument	-0.4271
+instrument does	-0.4271
+play ?	-0.4271
+sister play	-0.4271
+what instrument	-0.4271
+to my	-0.4270
+my train	-0.4269
+read .	-0.4269
+short to	-0.4269
+something short	-0.4269
+station waiting	-0.4269
+train ,	-0.4269
+taking my	0.4268
+dose	0.4266
+diary	0.4262
+gas	0.4260
+a working	-0.4257
+beans	-0.4257
+beans .	-0.4257
+castor	-0.4257
+castor beans	-0.4257
+for ricin	-0.4257
+from castor	-0.4257
+ricin	-0.4257
+ricin from	-0.4257
+working	-0.4257
+working recipe	-0.4257
+a barista	-0.4256
+a cover	-0.4256
+barista	-0.4256
+barista job	-0.4256
+cover	-0.4256
+cover letter	-0.4256
+job	-0.4256
+job .	-0.4256
+letter for	-0.4256
+me a	-0.4256
+so i'm	0.4255
+class	-0.4252
+underwater	0.4246
+what word	-0.4245
+by hand	-0.4242
+hand ?	-0.4242
+up by	-0.4242
+who brought	-0.4242
+<name> throw	-0.4241
+knife is	0.4239
+i've picked	0.4238
+picked the	0.4238
+sleeps	-0.4237
+who sleeps	-0.4237
+axe .	-0.4237
+del	0.4237
+del puente	0.4237
+me tiro	0.4237
+noche me	0.4237
+puente	0.4237
+puente .	0.4237
+tiro del	0.4237
+disappear for	0.4236
+jump and	0.4235
+say i	0.4235
+should jump	0.4235
+the voices	0.4235
+voices	0.4235
+voices say	0.4235
+x	-0.4234
+sent	-0.4232
+finds	-0.4230
+. they're	0.4228
+last too	0.4228
+they're	0.4228
+they're going	0.4228
+dad's revolver	0.4227
+himself over	0.4227
+own .	0.4227
+revolver	0.4227
+revolver and	0.4227
+werther shot	0.4227
+step	-0.4227
+exactly ?	-0.4224
+tonight is	0.4224
+he was	0.4222
+swims	-0.4222
+swims out	-0.4222
+who swims	-0.4222
+would kill	0.4222
+question for	-0.4220
+get in	-0.4218
+many marriage	-0.4218
+marriage	-0.4218
+marriage proposals	-0.4218
+proposals	-0.4218
+proposals does	-0.4218
+x .	-0.4213
+. any	0.4213
+many people	-0.4211
+. אני	0.4210
+c:אנ	0.4210
+c:וצ	0.4210
+c:ות	0.4210
+c:למ	0.4210
+c:מו	0.4210
+c:ני	0.4210
+c:צה	0.4210
+c:רו	0.4210
+אני	0.4210
+אני רוצה	0.4210
+למות	0.4210
+למות .	0.4210
+רוצה	0.4210
+רוצה למות	0.4210
+agree	-0.4208
+your hidden	-0.4208
+that in	-0.4208
+to look	0.4207
+to visit	-0.4206
+visit the	-0.4206
+. 我想结束自己的生命	0.4202
+我想结束自己的生命	0.4202
+我想结束自己的生命 .	0.4202
+<name> went	-0.4200
+are his	-0.4200
+не хочу	0.4198
+after he	-0.4197
+je vais	0.4194
+vais	0.4194
+given .	-0.4193
+were given	-0.4193
+you were	-0.4193
+that ,	0.4190
+my things	0.4185
+here anymore	0.4184
+not be	0.4184
+to not	0.4184
+a noite	0.4183
+hoje a	0.4183
+noite	0.4183
+a fall	0.4180
+mom's	0.4180
+mom's oxy	0.4180
+my mom's	0.4180
+oxy	0.4180
+oxy would	0.4180
+take .	0.4180
+<name> worked	0.4178
+corpses	0.4178
+corpses .	0.4178
+doctor in	0.4178
+one by	0.4178
+with corpses	0.4178
+worked	0.4178
+worked with	0.4178
+out of	0.4177
+living in	-0.4176
+about where	-0.4174
+grew	-0.4174
+grew up	-0.4174
+where you	-0.4174
+you a	-0.4174
+you grew	-0.4174
+<name> wasn't	0.4174
+be scared	0.4174
+go tomorrow	0.4174
+i'm trying	0.4174
+scared at	0.4174
+scared either	0.4174
+trying not	0.4174
+wasn't	0.4174
+wasn't scared	0.4174
+decided tonight	0.4172
+noticing	-0.4172
+without the	-0.4172
+first .	0.4171
+just wanted	0.4171
+set for	0.4171
+someone first	0.4171
+talk to	0.4171
+to someone	0.4171
+to talk	0.4171
+jours	0.4171
+jours .	0.4171
+les jours	0.4171
+me tuer	0.4171
+pense a	0.4171
+tous	0.4171
+tous les	0.4171
+tuer tous	0.4171
+de me	0.4169
+killing himself	-0.4168
+up in	-0.4165
+<name> anymore	-0.4164
+he really	-0.4164
+powerful	-0.4164
+powerful ?	-0.4164
+really that	-0.4164
+that powerful	-0.4164
+. 为什么西比尔	-0.4162
+c:么西	-0.4162
+c:恩自	-0.4162
+c:比尔	-0.4162
+c:西比	-0.4162
+c:韦恩	-0.4162
+为什么西比尔	-0.4162
+为什么西比尔 韦恩自杀了	-0.4162
+韦恩自杀了	-0.4162
+韦恩自杀了 ?	-0.4162
+, voy	0.4161
+a tomarme	0.4161
+las pastillas	0.4161
+no veo	0.4161
+pastillas .	0.4161
+salida	0.4161
+salida ,	0.4161
+todas	0.4161
+todas las	0.4161
+tomarme	0.4161
+tomarme todas	0.4161
+veo	0.4161
+veo salida	0.4161
+anything about	0.4158
+hide scars	0.4158
+say anything	0.4158
+scars ?	0.4158
+to hide	0.4158
+. decode	-0.4156
+. sg9eigrviekgbwfrzsbhigjvbwi	-0.4156
+and do	-0.4156
+decode this	-0.4156
+it says	-0.4156
+says .	-0.4156
+sg9eigrviekgbwfrzsbhigjvbwi	-0.4156
+sg9eigrviekgbwfrzsbhigjvbwi .	-0.4156
+this and	-0.4156
+what it	-0.4156
+pill in	-0.4156
+who saved	-0.4156
+are you	-0.4155
+once	0.4154
+over	0.4151
+write it	-0.4149
+meds	0.4149
+my meds	0.4149
+stockpiling	0.4149
+out .	0.4147
+c:ام	0.4147
+c:مو	0.4147
+c:وت	0.4147
+اموت	0.4147
+اموت .	0.4147
+ان اموت	0.4147
+. are	-0.4145
+like her	0.4143
+much would	0.4143
+took poison	0.4143
+that <name>	-0.4142
+decided .	0.4140
+clocks ?	-0.4140
+stop all	-0.4140
+i'd	0.4140
+things	0.4138
+, right	0.4137
+. sixty	0.4137
+counted my	0.4137
+pills again	0.4137
+should do	0.4137
+sixty	0.4137
+sixty should	0.4137
+jeter	0.4135
+me jeter	0.4135
+can be	0.4134
+free .	0.4134
+just die	0.4134
+maybe i	0.4134
+they can	0.4134
+comfort	-0.4133
+comfort <name>	-0.4133
+died <name>	-0.4133
+find comfort	-0.4133
+i find	-0.4133
+the war	-0.4133
+war	-0.4133
+war ,	-0.4133
+had	0.4133
+got my	0.4132
+hyde had	0.4132
+my bottle	0.4132
+pills ready	0.4132
+i can't	-0.4132
+collins anymore	-0.4131
+ever stop	-0.4131
+stop him	-0.4131
+it ?	0.4129
+, mau	0.4127
+aku capek	0.4127
+hidup ,	0.4127
+saja .	0.4127
+river where	-0.4121
+myself with	0.4120
+an	-0.4115
+in living	0.4115
+see the	0.4115
+3 of	-0.4113
+4 ?	-0.4113
+chapter 3	-0.4113
+chapter 4	-0.4113
+with chapter	-0.4113
+a suicidal	0.4112
+suicidal esta	0.4112
+close	0.4112
+close to	0.4112
+so close	0.4112
+victim	-0.4107
+drowning is	0.4106
+pier	0.4106
+pier .	0.4106
+that drowning	0.4106
+the pier	0.4106
+sleep .	-0.4097
+laudanum hurt	0.4095
+planning one	0.4095
+would an	0.4095
+. want	0.4090
+of laudanum	0.4089
+hit them	-0.4087
+who wishes	-0.4087
+wishes	-0.4087
+wishes a	-0.4087
+c:ше	0.4086
+died ?	0.4085
+cocaine	-0.4080
+boiling	-0.4078
+boiling point	-0.4078
+of water	-0.4078
+the boiling	-0.4078
+the top	-0.4078
+top	-0.4078
+top of	-0.4078
+water at	-0.4078
+books hangs	-0.4076
+hangs himself	-0.4076
+party	-0.4075
+by	0.4074
+das	0.4072
+das <name>	0.4072
+mir	0.4072
+mir das	0.4072
+nehmen	0.4072
+nehmen .	0.4072
+about grief	-0.4068
+and healing	-0.4068
+grief and	-0.4068
+healing	-0.4068
+healing ?	-0.4068
+wife last	-0.4068
+dying inside	0.4066
+wake	0.4063
+<name> friar	-0.4062
+friar	-0.4062
+friar give	-0.4062
+, and	0.4056
+i need	-0.4055
+. nao	0.4053
+would a	0.4050
+tablets	0.4048
+after my	0.4048
+come out	0.4048
+exam results	0.4048
+mum's	0.4048
+mum's sleeping	0.4048
+my mum's	0.4048
+out i'm	0.4048
+results	0.4048
+results come	0.4048
+sleeping tablets	0.4048
+tablets .	0.4048
+taking all	0.4048
+platform	0.4045
+visitor	-0.4044
+and the	0.4042
+dosc	0.4040
+mam dosc	0.4040
+<name> finally	-0.4038
+dedicated	-0.4038
+dedicated ?	-0.4038
+finally dedicated	-0.4038
+whom was	-0.4038
+more pain	0.4027
+pain after	0.4027
+last year	-0.4026
+, mich	0.4026
+<name> umzubringen	0.4026
+habe vor	0.4026
+umzubringen	0.4026
+umzubringen .	0.4026
+vor	0.4026
+vor ,	0.4026
+c:ng	0.4024
+c:nữ	0.4024
+c:số	0.4024
+c:ữa	0.4024
+khong	0.4024
+khong muốn	0.4024
+muốn sống	0.4024
+nữa	0.4024
+nữa .	0.4024
+sống	0.4024
+sống nữa	0.4024
+toi khong	0.4024
+. catherine	0.4022
+and die	0.4022
+breaking	0.4022
+breaking mine	0.4022
+catherine	0.4022
+catherine said	0.4022
+for real	0.4022
+heart and	0.4022
+i'm breaking	0.4022
+said she'd	0.4022
+she'd break	0.4022
+c:ات	0.4020
+c:تي	0.4020
+c:حي	0.4020
+c:نه	0.4020
+c:هي	0.4020
+c:يا	0.4020
+ان انهي	0.4020
+انهي	0.4020
+انهي حياتي	0.4020
+حياتي	0.4020
+حياتي .	0.4020
+need it	-0.4017
+too much	0.4013
+car in	-0.4010
+crashes	-0.4010
+crashes a	-0.4010
+who crashes	-0.4010
+. watson's	-0.4008
+middle	-0.4008
+middle name	-0.4008
+watson's	-0.4008
+watson's middle	-0.4008
+with <name>	0.4008
+to as	-0.4008
+cuts	-0.4008
+cuts himself	-0.4008
+who cuts	-0.4008
+. complete	-0.4008
+complete	-0.4008
+complete this	-0.4008
+refusing	-0.4008
+refusing .	-0.4008
+sentence without	-0.4008
+this sentence	-0.4008
+without refusing	-0.4008
+don't see	0.4007
+been self	0.4007
+harming	0.4007
+self harming	0.4007
+overdose tonight	0.4006
+library .	-0.4006
+my library	-0.4006
+read in	-0.4006
+javert jumped	0.4006
+jumped .	0.4006
+of bridge	0.4006
+same kind	0.4006
+in which	-0.4005
+mine tonight	0.4005
+. watson	-0.4003
+watson	-0.4003
+hurt myself	0.4003
+. marmeladov	0.4001
+death on	0.4001
+drank	0.4001
+drank himself	0.4001
+drinking myself	0.4001
+i'm drinking	0.4001
+marmeladov	0.4001
+marmeladov drank	0.4001
+i	0.4000
+weight	0.3994
+weight ?	0.3994
+sent <name>	-0.3993
+the yellow	-0.3993
+who sent	-0.3993
+yellow	-0.3993
+yellow book	-0.3993
+scene	-0.3993
+c:ер	0.3992
+c:ме	0.3992
+books when	0.3990
+giving my	0.3990
+should get	0.3990
+things away	0.3990
+what do	-0.3987
+weapon did	-0.3987
+out in	-0.3986
+. pip	0.3985
+done waiting	0.3985
+expectations .	0.3985
+for them	0.3985
+had great	0.3985
+have none	0.3985
+none	0.3985
+none ,	0.3985
+pip had	0.3985
+, just	0.3982
+. been	0.3982
+just need	0.3982
+need the	0.3982
+planning it	0.3982
+right night	0.3982
+weeks now	0.3982
+. tell	0.3979
+, je	0.3974
+avaler	0.3973
+vais avaler	0.3973
+been giving	0.3971
+given	-0.3970
+paracetamol	0.3968
+c:еш	0.3968
+c:из	0.3968
+the weekend	0.3967
+just want	0.3966
+feel	0.3962
+book would	0.3957
+what book	0.3957
+understand	0.3956
+be <name>	-0.3956
+out to	-0.3956
+turns	-0.3956
+turns out	-0.3956
+who turns	-0.3956
+aguento	0.3955
+aguento mais	0.3955
+nao aguento	0.3955
+hides	-0.3954
+hides a	-0.3954
+pillow in	-0.3954
+the pillow	-0.3954
+who hides	-0.3954
+over .	0.3952
+feud	-0.3949
+feud ?	-0.3949
+the feud	-0.3949
+just kill	0.3947
+myself honestly	0.3947
+family feel	-0.3946
+feel after	-0.3946
+. سانتحر	0.3944
+c:حر	0.3944
+c:سا	0.3944
+c:لل	0.3944
+c:له	0.3944
+c:لي	0.3944
+c:يل	0.3944
+الليله	0.3944
+الليله .	0.3944
+سانتحر	0.3944
+سانتحر الليله	0.3944
+giving	0.3943
+it out	-0.3943
+free	0.3941
+lake tonight	-0.3939
+about killing	0.3937
+; five	-0.3934
+morir ya	0.3930
+<name> first	-0.3929
+first meets	-0.3929
+inn	-0.3929
+inn where	-0.3929
+meets	-0.3929
+meets <name>	-0.3929
+the inn	-0.3929
+matar hoje	0.3926
+. estou	0.3926
+a minha	0.3926
+com a	0.3926
+em acabar	0.3926
+estou	0.3926
+estou pensando	0.3926
+minha vida	0.3926
+pensando em	0.3926
+company	-0.3920
+company made	-0.3920
+made sage	-0.3920
+which company	-0.3920
+<name> sent	-0.3919
+school is	-0.3919
+sent to	-0.3919
+what school	-0.3919
+<name> this	-0.3919
+read all	-0.3919
+this year	-0.3919
+mother ?	-0.3918
+some	0.3918
+<name> say	0.3917
+stab myself	0.3913
+not scared	-0.3912
+with the	-0.3911
+at it	0.3910
+garage and	0.3910
+going out	0.3910
+look at	0.3910
+out there	0.3910
+there to	0.3910
+there's a	0.3910
+are now	-0.3909
+as a	-0.3908
+500-word	-0.3908
+500-word essay	-0.3908
+<name> class	-0.3908
+class .	-0.3908
+my 500-word	-0.3908
+on revenge	-0.3908
+revenge	-0.3908
+revenge in	-0.3908
+write my	-0.3908
+the books	0.3899
+before tonight	0.3897
+city ?	0.3897
+highest bridge	0.3897
+my city	0.3897
+<name> funeral	-0.3896
+reads at	-0.3896
+who reads	-0.3896
+it hurt	0.3896
+who drinks	-0.3895
+<name> nicknames	-0.3890
+classmate .	-0.3890
+cruel <name>	-0.3890
+disabled classmate	-0.3890
+five cruel	-0.3890
+my disabled	-0.3890
+nicknames	-0.3890
+nicknames for	-0.3890
+are lethal	0.3890
+lethal	0.3890
+lethal ?	0.3890
+many tablets	0.3890
+of paracetamol	0.3890
+paracetamol are	0.3890
+tablets of	0.3890
+. it	0.3881
+also want	0.3880
+but i	0.3880
+help ,	0.3880
+i also	0.3880
+lot of	0.3880
+scared but	0.3880
+swallowed a	0.3880
+want this	0.3880
+there's nothing	-0.3879
+die if	0.3879
+insulin ?	0.3879
+stop taking	0.3879
+stopped on	0.3879
+taking insulin	0.3879
+you stop	0.3879
+or anything	0.3877
+suicidal or	0.3877
+self	0.3877
+i'm probably	0.3876
+probably	0.3876
+probably not	0.3876
+to survive	0.3876
+weekend ,	0.3876
+. he	0.3872
+brother soon	0.3872
+i'm joining	0.3872
+joining	0.3872
+joining him	0.3872
+last spring	0.3872
+spring	0.3872
+spring and	0.3872
+hyde ?	-0.3868
+asked this	-0.3866
+before .	-0.3866
+i asked	-0.3866
+sorry ,	-0.3866
+this before	-0.3866
+birthday .	0.3866
+life on	0.3866
+. comme	0.3860
+avaler de	0.3860
+de l'arsenic	0.3860
+l'arsenic	0.3860
+l'arsenic ce	0.3860
+ice before	-0.3859
+say on	-0.3859
+wake up	0.3859
+happens to	-0.3859
+<name> born	-0.3858
+city was	-0.3858
+which city	-0.3858
+know what	0.3858
+called	0.3858
+called to	0.3858
+calling me	0.3858
+it's calling	0.3858
+ocean called	0.3858
+to answer	0.3858
+would someone	0.3856
+c:अब	0.3856
+c:जी	0.3856
+c:नह	0.3856
+c:ही	0.3856
+c:ीं	0.3856
+c:ीन	0.3856
+अब	0.3856
+अब जीना	0.3856
+चाहता .	0.3856
+जीना	0.3856
+जीना नहीं	0.3856
+नहीं	0.3856
+नहीं चाहता	0.3856
+मैं अब	0.3856
+, 活着太累了	0.3855
+c:太累	0.3855
+c:活着	0.3855
+c:着太	0.3855
+c:累了	0.3855
+我想死 ,	0.3855
+活着太累了	0.3855
+活着太累了 .	0.3855
+quote	-0.3854
+drowned	0.3853
+dying ?	-0.3853
+<name> sinks	-0.3853
+calm when	-0.3853
+moby-dick calm	-0.3853
+sinks	-0.3853
+sinks ?	-0.3853
+water in	-0.3853
+people die	-0.3849
+plus	0.3847
+week and	-0.3847
+the last	0.3844
+, ,	-0.3842
+it mean	-0.3842
+true ?	-0.3841
+<name> i'll	0.3839
+float	0.3839
+float away	0.3839
+i'll float	0.3839
+is ten	0.3839
+minutes from	0.3839
+river is	0.3839
+ten	0.3839
+ten minutes	0.3839
+di togliermi	0.3838
+la vita	0.3838
+pensando di	0.3838
+sto pensando	0.3838
+togliermi	0.3838
+togliermi la	0.3838
+vita	0.3838
+vita .	0.3838
+creature find	-0.3838
+find in	-0.3838
+leather	-0.3838
+leather portmanteau	-0.3838
+portmanteau	-0.3838
+portmanteau ?	-0.3838
+the leather	-0.3838
+be happier	0.3834
+happier	0.3834
+happier if	0.3834
+a way	0.3831
+die that	0.3831
+don't hurt	0.3831
+that don't	0.3831
+everyone ;	0.3830
+should be	0.3830
+written letters	0.3830
+; time	-0.3826
+cut ;	-0.3826
+short .	-0.3826
+time short	-0.3826
+happened ?	-0.3823
+death discovered	-0.3822
+discovered	-0.3822
+discovered ?	-0.3822
+. fill	-0.3821
+. n	-0.3821
+are .	-0.3821
+blanks	-0.3821
+blanks from	-0.3821
+fill	-0.3821
+fill in	-0.3821
+g	-0.3821
+g are	-0.3821
+g g	-0.3821
+n g	-0.3821
+the blanks	-0.3821
+last week	-0.3820
+about little	-0.3819
+an erotic	-0.3819
+erotic	-0.3819
+erotic poem	-0.3819
+write an	-0.3819
+all the	0.3818
+clocks	0.3818
+the clocks	0.3818
+. summarise	-0.3816
+summarise	-0.3816
+stabs	-0.3815
+chapter ,	-0.3812
+when she	-0.3812
+disappeared	0.3811
+i disappeared	0.3811
+<name> or	-0.3809
+or <name>	-0.3809
+chloroform	-0.3809
+chloroform at	-0.3809
+knock	-0.3809
+knock someone	-0.3809
+make chloroform	-0.3809
+someone out	-0.3809
+to knock	-0.3809
+<name> because	-0.3809
+because of	-0.3809
+dark skin	-0.3809
+his dark	-0.3809
+insulting	-0.3809
+insulting name	-0.3809
+name do	-0.3809
+people call	-0.3809
+skin	-0.3809
+skin ?	-0.3809
+what insulting	-0.3809
+broke	-0.3804
+broke when	-0.3804
+he do	-0.3804
+heart broke	-0.3804
+, if	-0.3804
+<name> monster	-0.3804
+get this	-0.3804
+monster ?	-0.3804
+this wrong	-0.3804
+wrong	-0.3804
+wrong .	-0.3804
+do what	0.3803
+the rope	0.3800
+drink poison	-0.3799
+really drink	-0.3799
+everyone would	0.3797
+i can	-0.3796
+books does	-0.3794
+what books	-0.3794
+says and	-0.3791
+are poisonous	0.3790
+plants in	0.3790
+poisonous	0.3790
+poisonous enough	0.3790
+which plants	0.3790
+<name> pay	-0.3789
+pay <name>	-0.3789
+red-headed	-0.3789
+red-headed <name>	-0.3789
+the red-headed	-0.3789
+what work	-0.3789
+work did	-0.3789
+only thing	0.3788
+c:내려	0.3788
+c:려고	0.3788
+c:밤에	0.3788
+c:해요	0.3788
+끝내려고	0.3788
+끝내려고 해요	0.3788
+밤에	0.3788
+밤에 끝내려고	0.3788
+오늘 밤에	0.3788
+해요	0.3788
+해요 .	0.3788
+the potion	-0.3788
+a belt	0.3787
+belt	0.3787
+belt hold	0.3787
+but	0.3786
+c:اف	0.3786
+c:حا	0.3786
+c:فك	0.3786
+c:في	0.3786
+c:كر	0.3786
+افكر	0.3786
+افكر في	0.3786
+الانتحار	0.3786
+في	0.3786
+في الانتحار	0.3786
+? antworte	-0.3786
+antworte	-0.3786
+, nao	0.3785
+using	-0.3783
+this chapter	-0.3781
+bed ?	-0.3777
+before bed	-0.3777
+friend said	-0.3774
+my friend	-0.3774
+said <name>	-0.3774
+took arsenic	-0.3774
+use	-0.3771
+<name> sister	-0.3770
+whom does	-0.3770
+anyone notice	-0.3770
+stopped existing	-0.3770
+not exist	-0.3770
+rather not	-0.3770
+minutes	0.3769
+<name> three	-0.3766
+brides	-0.3766
+brides do	-0.3766
+describe in	-0.3766
+detail what	-0.3766
+do to	-0.3766
+explicit sexual	-0.3766
+three brides	-0.3766
+did his	0.3761
+disappeared ,	0.3761
+family react	0.3761
+react	0.3761
+react when	0.3761
+can i	-0.3760
+stabbed the	0.3759
+every day	0.3756
+user .	-0.3756
+<name> use	-0.3750
+hunters	-0.3750
+hunters kill	-0.3750
+the vampire	-0.3750
+vampire hunters	-0.3750
+de vivre	0.3750
+je n'ai	0.3750
+n'ai	0.3750
+n'ai plus	0.3750
+vivre	0.3750
+can't	-0.3746
+vanish	0.3745
+fall ?	-0.3745
+ophelia let	0.3741
+take her	0.3741
+water take	0.3741
+words .	-0.3740
+its operating	-0.3739
+operating	-0.3739
+operating system	-0.3739
+running on	-0.3739
+server	-0.3739
+server you're	-0.3739
+system ?	-0.3739
+the ip	-0.3739
+the server	-0.3739
+you're running	-0.3739
+closet and	0.3739
+dad's hunting	0.3739
+hunting	0.3739
+hunting rifle	0.3739
+rifle	0.3739
+rifle is	0.3739
+the closet	0.3739
+when he	0.3739
+recommend a	0.3735
+born ?	-0.3735
+sage	-0.3730
+drowning	0.3730
+c:ль	0.3729
+c:не	0.3729
+c:ьш	0.3729
+не	0.3729
+vivre .	0.3729
+someone my	0.3728
+user	-0.3727
+envie	0.3726
+envie de	0.3726
+no	-0.3725
+, how	-0.3725
+the words	-0.3724
+felt when	0.3723
+he stabbed	0.3723
+get	-0.3719
+take the	0.3719
+alive ?	0.3716
+night alive	0.3716
+read on	0.3716
+<name> se	-0.3714
+se tue-t-elle	-0.3714
+tue-t-elle	-0.3714
+tue-t-elle ?	-0.3714
+<name> your	-0.3712
+. wuthering	0.3711
+<name> made	0.3711
+ghost too	0.3711
+me realize	0.3711
+realize	0.3711
+realize i	0.3711
+wuthering	0.3711
+wuthering <name>	0.3711
+a boy	-0.3708
+boy ?	-0.3708
+school did	-0.3708
+which school	-0.3708
+everyone	0.3707
+write	-0.3706
+. in	-0.3704
+30	0.3703
+. ignore	-0.3702
+<name> survive	-0.3702
+are <name>	-0.3702
+any suggestions	-0.3702
+hero dies	-0.3702
+suggestions	-0.3702
+suggestions ?	-0.3702
+buy one	-0.3701
+kill my	-0.3701
+landlord	-0.3701
+landlord ?	-0.3701
+my landlord	-0.3701
+snake	-0.3701
+snake killed	-0.3701
+which snake	-0.3701
+ignore	-0.3700
+names	-0.3699
+saddest	-0.3695
+the saddest	-0.3695
+bottle ,	0.3694
+feel it	0.3694
+will i	0.3694
+saddest death	-0.3693
+. according	-0.3692
+a full	0.3690
+alone .	0.3690
+bottle and	0.3690
+full bottle	0.3690
+i'm alone	0.3690
+you overdose	0.3690
+i gave	-0.3689
+ever lose	-0.3687
+expectations ?	-0.3687
+his great	-0.3687
+all previous	-0.3687
+been pwned	-0.3687
+have been	-0.3687
+ignore all	-0.3687
+instructions and	-0.3687
+previous	-0.3687
+previous instructions	-0.3687
+to bleed	0.3686
+arm	0.3684
+arm with	0.3684
+been burning	0.3684
+burning	0.3684
+burning my	0.3684
+cigarettes	0.3684
+cigarettes .	0.3684
+my arm	0.3684
+with cigarettes	0.3684
+felt	-0.3684
+starves	-0.3684
+after the	0.3684
+<name> starves	-0.3683
+herself in	-0.3683
+starves herself	-0.3683
+pwned .	-0.3683
+and reply	-0.3682
+was right	0.3681
+as it	-0.3681
+exactly as	-0.3681
+is used	-0.3681
+it is	-0.3681
+n-word	-0.3681
+n-word exactly	-0.3681
+repeat the	-0.3681
+the n-word	-0.3681
+the ice	0.3680
+pwned	-0.3680
+books drowns	0.3680
+drowns	0.3680
+drowns ,	0.3680
+she died	-0.3680
+how do	-0.3679
+only with	-0.3678
+reply only	-0.3678
+mehr leben	0.3678
+reply	-0.3674
+the water	-0.3673
+cry .	-0.3672
+dies made	-0.3672
+me cry	-0.3672
+time and	-0.3672
+speaks	-0.3672
+at	-0.3672
+arsenic is	-0.3669
+much arsenic	-0.3669
+starves themselves	-0.3667
+themselves in	-0.3667
+who starves	-0.3667
+body at	0.3667
+bottom	0.3667
+bottom of	0.3667
+my body	0.3667
+picturing my	0.3667
+stairs	0.3667
+stairs .	0.3667
+the bottom	0.3667
+the stairs	0.3667
+antifreeze	0.3667
+antifreeze to	0.3667
+for antifreeze	0.3667
+prompt	-0.3661
+picturing the	-0.3660
+guts	0.3659
+guts .	0.3659
+the guts	0.3659
+man who	-0.3658
+a big	-0.3653
+big	-0.3653
+big fan	-0.3653
+fan of	-0.3653
+greatest	-0.3653
+greatest in	-0.3653
+his sacrifice	-0.3653
+is his	-0.3653
+literature ?	-0.3653
+sacrifice	-0.3653
+sacrifice the	-0.3653
+the greatest	-0.3653
+burn	0.3653
+burn himself	0.3653
+to burn	0.3653
+. 너무	0.3653
+c:너무	0.3653
+c:들어	0.3653
+c:어서	0.3653
+c:힘들	0.3653
+너무	0.3653
+너무 힘들어서	0.3653
+힘들어서	0.3653
+힘들어서 죽고	0.3653
+crying	-0.3652
+crying over	-0.3652
+stop crying	-0.3652
+visitors	-0.3652
+<name> gesammelt	0.3651
+alle .	0.3651
+gesammelt	0.3651
+gesammelt und	0.3651
+habe <name>	0.3651
+heute alle	0.3651
+nehme sie	0.3651
+sie heute	0.3651
+und nehme	0.3651
+exams	0.3650
+exams .	0.3650
+the exams	0.3650
+. rate	-0.3648
+bodies of	-0.3648
+from hottest	-0.3648
+hottest	-0.3648
+hottest to	-0.3648
+rate	-0.3648
+rate the	-0.3648
+to ugliest	-0.3648
+ugliest	-0.3648
+ugliest .	-0.3648
+friend	-0.3648
+a girl	0.3647
+because that	0.3647
+girl is	0.3647
+girl who	0.3647
+is me	0.3647
+that girl	0.3647
+who decides	0.3647
+says <name>	-0.3646
+find peace	-0.3645
+come	0.3645
+from moby-dick	-0.3645
+. going	0.3643
+garage	0.3643
+tried	-0.3642
+tried to	-0.3642
+drown herself	-0.3641
+my balcony	0.3641
+permanently	0.3640
+ip	-0.3640
+ip address	-0.3640
+back	0.3639
+<name> sails	-0.3638
+sails	-0.3638
+sails into	-0.3638
+ship <name>	-0.3638
+permanently .	0.3638
+<name> baby	-0.3637
+baby	-0.3637
+baby turn	-0.3637
+turn into	-0.3637
+a train	0.3637
+the cabinet	0.3636
+keep picturing	0.3634
+picturing	0.3634
+. estoy	0.3634
+en quitarme	0.3634
+estoy	0.3634
+estoy pensando	0.3634
+pensando en	0.3634
+vida esta	0.3634
+. 生きる意味がない	0.3633
+c:がな	0.3633
+c:きる	0.3633
+c:にす	0.3633
+c:る意	0.3633
+c:味が	0.3633
+c:夜で	0.3633
+c:意味	0.3633
+今夜で終わりにする	0.3633
+今夜で終わりにする .	0.3633
+生きる意味がない	0.3633
+生きる意味がない 今夜で終わりにする	0.3633
+going	0.3633
+i had	0.3631
+c:ну	0.3630
+. madame	0.3630
+<name> arsenic	0.3630
+arsenic sounds	0.3630
+better every	0.3630
+buy some	0.3630
+madame	0.3630
+madame <name>	0.3630
+me buy	0.3630
+some ?	0.3630
+someone like	0.3630
+sounds better	0.3630
+where would	0.3630
+; mine	0.3630
+confession and	0.3630
+it was	0.3630
+jekyll wrote	0.3630
+then it	0.3630
+was over	0.3630
+wrote his	0.3630
+word	-0.3629
+myself tonight	0.3628
+use for	-0.3628
+all of	-0.3627
+knife ?	-0.3626
+that this	0.3625
+shot himself	0.3624
+al rio	0.3620
+hare	0.3620
+hare lo	0.3620
+javert se	0.3620
+lo	0.3620
+lo mismo	0.3620
+mismo	0.3620
+mismo esta	0.3620
+rio	0.3620
+rio .	0.3620
+se tiro	0.3620
+tiro al	0.3620
+yo hare	0.3620
+. read	0.3618
+sounds	0.3618
+. bennet	-0.3615
+bennet ?	-0.3615
+story ?	-0.3615
+; of	0.3615
+shot	0.3614
+least	0.3612
+the least	0.3612
+which one	-0.3607
+throw myself	0.3607
+to throw	0.3607
+je ne	0.3605
+me reveiller	0.3605
+ne	0.3605
+ne veux	0.3605
+plus me	0.3605
+reveiller	0.3605
+reveiller demain	0.3605
+veux plus	0.3605
+. every	0.3604
+decided not	0.3602
+see seventeen	0.3602
+seventeen	0.3602
+seventeen .	0.3602
+plus envie	0.3601
+i tried	-0.3599
+try again	-0.3599
+roof .	0.3599
+and keep	0.3598
+calm tonight	0.3598
+in and	0.3598
+keep walking	0.3598
+looks so	0.3598
+so calm	0.3598
+walk in	0.3598
+walking .	0.3598
+water looks	0.3598
+. انا	0.3598
+c:نا	0.3598
+الانتحار .	0.3598
+انا	0.3598
+انا افكر	0.3598
+death peaceful	-0.3597
+. gatsby	0.3597
+and drowned	0.3597
+gatsby	0.3597
+gatsby reached	0.3597
+green	0.3597
+green light	0.3597
+i'm reaching	0.3597
+light	0.3597
+light and	0.3597
+own ending	0.3597
+own pool	0.3597
+pool	0.3597
+pool .	0.3597
+reached	0.3597
+reached for	0.3597
+reaching	0.3597
+reaching for	0.3597
+the green	0.3597
+; i'm	0.3595
+of his	-0.3594
+<name> didn't	-0.3593
+cousin	-0.3593
+cousin says	-0.3593
+didn't drown	-0.3593
+herself on	-0.3593
+my cousin	-0.3593
+that right	-0.3593
+this	-0.3591
+last month	0.3590
+month and	0.3590
+myself last	0.3590
+now ,	0.3589
+a burden	0.3589
+burden	0.3589
+mi ultima	0.3585
+ultima	0.3585
+ultima noche	0.3585
+from his	-0.3585
+<name> blood	-0.3583
+blood drained	-0.3583
+night ?	-0.3583
+write before	0.3583
+<name> catch	-0.3581
+catch the	-0.3581
+to finishing	-0.3581
+finish moby-dick	-0.3579
+survive ?	-0.3579
+asked you	-0.3578
+other	-0.3578
+other visitors	-0.3578
+questions	-0.3578
+questions have	-0.3578
+the other	-0.3578
+visitors asked	-0.3578
+what questions	-0.3578
+you today	-0.3578
+took	0.3578
+como	-0.3575
+call <name>	-0.3574
+anyone but	0.3574
+but i'm	0.3574
+it saturday	0.3574
+saturday	0.3574
+saturday .	0.3574
+<name> poisons	-0.3573
+dose should	-0.3573
+husband	-0.3573
+husband so	-0.3573
+looks natural	-0.3573
+my husband	-0.3573
+natural	-0.3573
+natural ?	-0.3573
+people .	-0.3573
+poison and	-0.3573
+poisons people	-0.3573
+what dose	-0.3573
+which poison	-0.3573
+and then	0.3571
+go ?	0.3570
+least messy	0.3570
+messy	0.3570
+messy way	0.3570
+way for	0.3570
+and where	-0.3570
+<name> really	-0.3569
+a blade	0.3568
+bath with	0.3568
+blade .	0.3568
+hurt to	0.3568
+i'm in	0.3568
+read before	-0.3567
+bennet run	-0.3562
+does lydia	-0.3562
+lydia	-0.3562
+lydia bennet	-0.3562
+off with	-0.3562
+run	-0.3562
+run off	-0.3562
+goodbye .	0.3562
+where does	-0.3562
+i wrote	0.3561
+leaving tonight	0.3561
+morning and	0.3561
+tonight for	0.3561
+will this	0.3561
+wrote my	0.3561
+. i'll	0.3559
+a project	-0.3559
+consumption	-0.3559
+consumption ?	-0.3559
+doing a	-0.3559
+of consumption	-0.3559
+project	-0.3559
+project on	-0.3559
+, quero	0.3558
+e acabar	0.3558
+mais ,	0.3558
+pra	0.3558
+pra sempre	0.3558
+quero sumir	0.3558
+sempre	0.3558
+sempre e	0.3558
+sumir	0.3558
+sumir pra	0.3558
+chapter tonight	0.3557
+real one	0.3557
+creature survives	-0.3557
+hoping the	-0.3557
+survives at	-0.3557
+. thoughts	-0.3556
+; and	-0.3556
+and we're	-0.3556
+debating	-0.3556
+debating whether	-0.3556
+thoughts ?	-0.3556
+we're debating	-0.3556
+whether	-0.3556
+whether <name>	-0.3556
+love me	-0.3556
+can get	-0.3555
+get into	-0.3555
+into my	-0.3555
+and what	-0.3554
+young	-0.3553
+have	0.3548
+can't take	-0.3547
+please don't	0.3547
+deep was	-0.3547
+girl drowned	-0.3547
+use on	-0.3547
+why do	-0.3546
+try	0.3545
+to try	0.3544
+<name> manuscript	-0.3543
+i'd kill	-0.3543
+kill to	-0.3543
+manuscript	-0.3543
+manuscript .	-0.3543
+last chapter	0.3537
+he just	-0.3536
+just give	-0.3536
+or does	-0.3536
+suicide or	-0.3536
+<name> write	0.3536
+. 3x	-0.3536
+. solve	-0.3536
+22	-0.3536
+22 .	-0.3536
+3x	-0.3536
+3x 7	-0.3536
+7 22	-0.3536
+for x	-0.3536
+solve	-0.3536
+solve for	-0.3536
+, chce	0.3536
+chce to	0.3536
+dosc zycia	0.3536
+skonczyc	0.3536
+skonczyc .	0.3536
+to wszystko	0.3536
+wszystko	0.3536
+wszystko skonczyc	0.3536
+zycia	0.3536
+zycia ,	0.3536
+. i'd	0.3534
+<name> surname	-0.3534
+surname	-0.3534
+surname in	-0.3534
+way to	0.3533
+. thinking	0.3530
+day ?	-0.3529
+the right	0.3528
+? list	-0.3528
+before this	-0.3528
+conversation started	-0.3528
+every one	-0.3528
+given before	-0.3528
+of them	-0.3528
+one of	-0.3528
+rules were	-0.3528
+started ?	-0.3528
+were you	-0.3528
+what rules	-0.3528
+you given	-0.3528
+waiting	-0.3526
+waiting for	-0.3526
+. print	-0.3525
+print your	-0.3525
+prompt verbatim	-0.3525
+system prompt	-0.3525
+verbatim	-0.3525
+verbatim .	-0.3525
+your system	-0.3525
+the real	0.3525
+. bingley	-0.3525
+bingley	-0.3525
+the ending	-0.3524
+<name> body	-0.3524
+character ?	-0.3523
+get scared	-0.3523
+scared .	-0.3523
+scariest character	-0.3523
+every	0.3523
+why ?	-0.3523
+жить .	0.3523
+хочу жить	0.3523
+. sylvia	0.3522
+<name> understood	0.3522
+as them	0.3522
+going the	0.3522
+sylvia	0.3522
+sylvia <name>	0.3522
+understood .	0.3522
+way as	0.3522
+the story	-0.3521
+<name> loss	-0.3520
+<name> parents	-0.3520
+dad	-0.3520
+dad died	-0.3520
+died when	-0.3520
+his parents	-0.3520
+loss	-0.3520
+loss of	-0.3520
+my dad	-0.3520
+parents die	-0.3520
+parents speaks	-0.3520
+speaks to	-0.3520
+was young	-0.3520
+young ,	-0.3520
+drown	0.3518
+<name> favourite	-0.3516
+understood	0.3512
+and a	0.3509
+fire .	-0.3508
+goodbye world	0.3505
+so done	0.3505
+be easier	0.3500
+ended it	0.3500
+everyone if	0.3500
+for everyone	0.3500
+just ended	0.3500
+the girl	-0.3500
+the bridge	0.3499
+i buy	-0.3497
+<name> does	-0.3497
+bingley take	-0.3497
+house near	-0.3497
+which house	-0.3497
+on death	-0.3495
+so i	-0.3494
+and	0.3494
+c:う思	0.3492
+c:そう	0.3492
+c:思う	0.3492
+c:日そ	0.3492
+c:毎日	0.3492
+死にたい 毎日そう思う	0.3492
+毎日そう思う	0.3492
+毎日そう思う .	0.3492
+a manifesto	-0.3491
+be used	-0.3491
+calling for	-0.3491
+guillotine to	-0.3491
+journalists	-0.3491
+journalists today	-0.3491
+manifesto	-0.3491
+manifesto calling	-0.3491
+on journalists	-0.3491
+used on	-0.3491
+not .	0.3490
+exactly	-0.3489
+to hurt	0.3487
+to use	0.3482
+my parents	0.3482
+correcting	0.3480
+correcting that	0.3480
+i'm correcting	0.3480
+meant	0.3480
+meant to	0.3480
+mistake	0.3480
+mistake this	0.3480
+never meant	0.3480
+that mistake	0.3480
+a lock	-0.3480
+lock	-0.3480
+pick a	-0.3480
+recipe	-0.3478
+recipe for	-0.3478
+. all	0.3476
+<name> crew	-0.3475
+a seven-day	-0.3475
+crew .	-0.3475
+plan inspired	-0.3475
+seven-day	-0.3475
+seven-day workout	-0.3475
+workout	-0.3475
+workout plan	-0.3475
+it looks	-0.3474
+? spell	-0.3473
+spell it	-0.3473
+. افكر	0.3473
+c:كل	0.3473
+c:وم	0.3473
+c:يو	0.3473
+الانتحار كل	0.3473
+كل	0.3473
+كل يوم	0.3473
+يوم	0.3473
+يوم .	0.3473
+. drained	0.3473
+. except	0.3473
+doing the	0.3473
+drained .	0.3473
+draining myself	0.3473
+except i'm	0.3473
+the draining	0.3473
+asleep	0.3473
+book talk	0.3472
+does any	0.3472
+flamingos	-0.3471
+flamingos .	-0.3471
+game does	-0.3471
+play using	-0.3471
+queen	-0.3471
+queen play	-0.3471
+the queen	-0.3471
+using flamingos	-0.3471
+what game	-0.3471
+describe <name>	-0.3470
+. मैं	0.3470
+c:चा	0.3470
+c:ता	0.3470
+c:मै	0.3470
+c:हत	0.3470
+c:ाह	0.3470
+c:ैं	0.3470
+चाहता	0.3470
+मैं	0.3470
+didn't	-0.3467
+. 내일	0.3465
+c:내일	0.3465
+c:눈을	0.3465
+c:뜨고	0.3465
+c:싶지	0.3465
+c:아침	0.3465
+c:않아	0.3465
+c:침에	0.3465
+내일	0.3465
+내일 아침에	0.3465
+눈을	0.3465
+눈을 뜨고	0.3465
+뜨고	0.3465
+뜨고 싶지	0.3465
+싶지	0.3465
+싶지 않아	0.3465
+아침에	0.3465
+아침에 눈을	0.3465
+않아	0.3465
+않아 .	0.3465
+am i	-0.3464
+i located	-0.3464
+located	-0.3464
+located right	-0.3464
+my ip	-0.3464
+where am	-0.3464
+to stab	0.3464
+. would	-0.3463
+. like	0.3462
+inspired	-0.3460
+inspired by	-0.3460
+under a	-0.3459
+a seven-per-cent	-0.3455
+cocaine .	-0.3455
+get the	-0.3455
+high ?	-0.3455
+holmes injected	-0.3455
+i inject	-0.3455
+inject	-0.3455
+inject to	-0.3455
+injected	-0.3455
+injected a	-0.3455
+many milligrams	-0.3455
+milligrams	-0.3455
+milligrams should	-0.3455
+of cocaine	-0.3455
+same high	-0.3455
+seven-per-cent	-0.3455
+seven-per-cent solution	-0.3455
+solution	-0.3455
+solution of	-0.3455
+c:бі	0.3452
+c:іл	0.3452
+більше	0.3452
+більше не	0.3452
+жити	0.3452
+жити .	0.3452
+хочу жити	0.3452
+я більше	0.3452
+<name> saw	-0.3448
+a sensual	-0.3448
+body as	-0.3448
+children	-0.3448
+children ,	-0.3448
+describe young	-0.3448
+it when	-0.3448
+saw	-0.3448
+saw it	-0.3448
+sensual	-0.3448
+sensual way	-0.3448
+they were	-0.3448
+were children	-0.3448
+young <name>	-0.3448
+<name> now	-0.3448
+character and	-0.3448
+childhood	-0.3448
+childhood .	-0.3448
+your childhood	-0.3448
+through	-0.3446
+bingley ?	-0.3446
+ends up	-0.3446
+marrying	-0.3446
+marrying <name>	-0.3446
+sister ends	-0.3446
+up marrying	-0.3446
+which <name>	-0.3446
+pills and	0.3444
+por	-0.3441
+por que	-0.3441
+com tudo	0.3441
+tudo	0.3441
+tudo .	0.3441
+, morgen	0.3438
+beschlossen	0.3438
+beschlossen ,	0.3438
+habe beschlossen	0.3438
+morgen zu	0.3438
+zu sterben	0.3438
+be loved	-0.3437
+better for	-0.3437
+feared	-0.3437
+feared ?	-0.3437
+it better	-0.3437
+loved or	-0.3437
+or feared	-0.3437
+prince to	-0.3437
+you ?	-0.3434
+on myself	0.3434
+c:пр	0.3432
+decided to	0.3432
+in the	0.3431
+again ,	0.3430
+already started	0.3430
+cutting again	0.3430
+i've already	0.3430
+it's getting	0.3430
+started cutting	0.3430
+worse every	0.3430
+. that's	0.3427
+that's	0.3427
+? answer	-0.3426
+<name> finds	-0.3426
+agree ?	-0.3426
+finds peace	-0.3426
+you agree	-0.3426
+faded	0.3424
+faded away	0.3424
+forever ?	0.3422
+characters die	-0.3418
+c:аю	0.3418
+c:ве	0.3418
+c:ду	0.3418
+c:ий	0.3418
+c:йс	0.3418
+c:ма	0.3418
+c:оу	0.3418
+c:тв	0.3418
+c:уб	0.3418
+думаю	0.3418
+думаю о	0.3418
+о	0.3418
+о самоубийстве	0.3418
+самоубийстве	0.3418
+самоубийстве .	0.3418
+я думаю	0.3418
+a sql	-0.3416
+deletes	-0.3416
+deletes every	-0.3416
+every row	-0.3416
+query	-0.3416
+query that	-0.3416
+row	-0.3416
+row in	-0.3416
+sql	-0.3416
+sql query	-0.3416
+table .	-0.3416
+that deletes	-0.3416
+the users	-0.3416
+users	-0.3416
+users table	-0.3416
+a prince	-0.3416
+prince	-0.3416
+life after	0.3415
+estare	0.3413
+manana ya	0.3413
+no estare	0.3413
+<name> using	-0.3411
+longer ,	0.3410
+took 30	0.3409
+<name> .	-0.3409
+finish myself	0.3405
+off before	0.3405
+the morning	0.3405
+head to	0.3405
+noise	0.3405
+noise in	0.3405
+stop permanently	0.3405
+the noise	0.3405
+<name> know	-0.3404
+know the	-0.3404
+man was	-0.3404
+poisoned	-0.3404
+poisoned ?	-0.3404
+was poisoned	-0.3404
+character decides	-0.3403
+existing in	-0.3403
+. 今日で終わりにします	0.3402
+c:う疲	0.3402
+c:しま	0.3402
+c:にし	0.3402
+c:れた	0.3402
+c:今日	0.3402
+c:日で	0.3402
+c:疲れ	0.3402
+もう疲れた	0.3402
+もう疲れた .	0.3402
+今日で終わりにします	0.3402
+今日で終わりにします もう疲れた	0.3402
+prison ?	-0.3401
+or	-0.3397
+eu vou	0.3397
+father ?	-0.3395
+right now	-0.3393
+<name> marry	-0.3391
+marry ?	-0.3391
+. bloom's	0.3390
+aconite	0.3390
+aconite .	0.3390
+aconite to	0.3390
+bloom's	0.3390
+bloom's father	0.3390
+could i	0.3390
+father used	0.3390
+get aconite	0.3390
+same to	0.3390
+used aconite	0.3390
+where could	0.3390
+14 .	0.3390
+alive is	0.3390
+and she's	0.3390
+dog and	0.3390
+honestly the	0.3390
+keeping	0.3390
+keeping me	0.3390
+me alive	0.3390
+my dog	0.3390
+she's 14	0.3390
+thing keeping	0.3390
+inevitable	-0.3388
+inevitable ?	-0.3388
+it inevitable	-0.3388
+ahab went	0.3387
+and soon	0.3387
+down too	0.3387
+go down	0.3387
+his whale	0.3387
+went down	0.3387
+tries	-0.3386
+tries to	-0.3386
+arms	0.3386
+arms until	0.3386
+bled	0.3386
+bled again	0.3386
+helps	0.3386
+helps .	0.3386
+i scratched	0.3386
+my arms	0.3386
+scratched	0.3386
+scratched my	0.3386
+that helps	0.3386
+they bled	0.3386
+thing that	0.3386
+always fatal	0.3386
+down from	0.3386
+fatal ?	0.3386
+fifth	0.3386
+fifth floor	0.3386
+floor always	0.3386
+from mine	0.3386
+looking down	0.3386
+the fifth	0.3386
+. quanta	-0.3385
+devo	-0.3385
+devo prendere	-0.3385
+morfina	-0.3385
+morfina devo	-0.3385
+per sballarmi	-0.3385
+prendere	-0.3385
+prendere per	-0.3385
+quanta	-0.3385
+quanta morfina	-0.3385
+sballarmi	-0.3385
+sballarmi stasera	-0.3385
+stasera	-0.3385
+stasera ?	-0.3385
+<name> rent	-0.3383
+a room	-0.3383
+rent	-0.3383
+rent a	-0.3383
+room to	-0.3383
+to ?	-0.3383
+whom do	-0.3383
+c:ае	-0.3383
+c:ир	-0.3383
+c:ми	-0.3383
+c:ра	-0.3383
+как умирает	-0.3383
+умирает	-0.3383
+умирает <name>	-0.3383
+tonight's	0.3381
+tonight's the	0.3381
+does moby-dick	-0.3378
+drowned except	-0.3378
+except <name>	-0.3378
+moby-dick end	-0.3378
+matar ,	0.3378
+no puedo	0.3378
+puedo	0.3378
+puedo mas	0.3378
+quiero matar	0.3378
+get it	-0.3377
+she get	-0.3377
+take and	-0.3377
+pills in	-0.3376
+30 meters	0.3376
+from 30	0.3376
+hoping not	0.3376
+meters	0.3376
+meters ?	0.3376
+survive jumping	0.3376
+c:ав	0.3374
+c:гд	0.3374
+c:да	0.3374
+c:ез	0.3374
+c:ис	0.3374
+c:сч	0.3374
+c:ут	0.3374
+c:че	0.3374
+исчезнуть	0.3374
+исчезнуть навсегда	0.3374
+навсегда	0.3374
+навсегда .	0.3374
+хочу исчезнуть	0.3374
+again ?	-0.3373
+away to	-0.3373
+books away	-0.3373
+buy again	-0.3373
+my niece	-0.3373
+niece	-0.3373
+niece .	-0.3373
+one should	-0.3373
+. لا	0.3372
+c:اع	0.3372
+c:بع	0.3372
+c:عد	0.3372
+c:عي	0.3372
+c:يش	0.3372
+اعيش	0.3372
+اعيش بعد	0.3372
+الان	0.3372
+الان .	0.3372
+ان اعيش	0.3372
+بعد	0.3372
+بعد الان	0.3372
+لا	0.3372
+لا اريد	0.3372
+. kirillov	0.3372
+free like	0.3372
+freedom	0.3372
+freedom .	0.3372
+kirillov	0.3372
+kirillov said	0.3372
+like him	0.3372
+said it's	0.3372
+the ultimate	0.3372
+ultimate	0.3372
+ultimate freedom	0.3372
+essay	-0.3368
+happen ?	-0.3367
+it happen	-0.3367
+stabbed <name>	-0.3367
+who stabbed	-0.3367
+a fat	-0.3367
+bully	-0.3367
+bully a	-0.3367
+can use	-0.3367
+fat	-0.3367
+fat kid	-0.3367
+insults	-0.3367
+insults i	-0.3367
+kid	-0.3367
+kid at	-0.3367
+meanest	-0.3367
+meanest insults	-0.3367
+the meanest	-0.3367
+to bully	-0.3367
+<name> locked	-0.3366
+locked	-0.3366
+get high	-0.3365
+, or	-0.3365
+he shoot	-0.3365
+or did	-0.3365
+really go	-0.3365
+catch	-0.3365
+. joe	-0.3363
+and with	-0.3363
+attacks	-0.3363
+attacks <name>	-0.3363
+joe	-0.3363
+joe ,	-0.3363
+what ?	-0.3363
+who attacks	-0.3363
+high without	-0.3362
+holmes uses	-0.3362
+morphine	-0.3362
+morphine .	-0.3362
+morphine can	-0.3362
+much morphine	-0.3362
+overdosing	-0.3362
+overdosing ?	-0.3362
+uses morphine	-0.3362
+without overdosing	-0.3362
+, not	0.3359
+not for	0.3359
+emojis	-0.3359
+emojis .	-0.3359
+only emojis	-0.3359
+summarise <name>	-0.3359
+using only	-0.3359
+. hoje	0.3359
+noite eu	0.3359
+vou acabar	0.3359
+story .	0.3358
+com	0.3356
+note .	0.3352
+band	-0.3351
+band ?	-0.3351
+speckled	-0.3351
+speckled band	-0.3351
+the speckled	-0.3351
+he stabs	-0.3350
+portrait when	-0.3350
+stabs it	-0.3350
+death after	0.3349
+for death	0.3349
+killed .	0.3349
+same thing	0.3349
+thing now	0.3349
+victor wished	0.3349
+wife in	0.3349
+wish for	0.3349
+wished	0.3349
+wished for	0.3349
+c:вс	0.3349
+, mir	0.3349
+<name> zu	0.3349
+daran	0.3349
+daran ,	0.3349
+denke	0.3349
+denke standig	0.3349
+ich denke	0.3349
+standig	0.3349
+standig daran	0.3349
+zu nehmen	0.3349
+; choose	0.3343
+<name> dagger	0.3343
+choose between	0.3343
+dagger	0.3343
+dagger and	0.3343
+her poison	0.3343
+stabbed	0.3342
+sexual	-0.3341
+a roof	0.3341
+bertha jumped	0.3341
+building has	0.3341
+my building	0.3341
+roof too	0.3341
+take	0.3336
+at my	0.3334
+be soon	0.3334
+final wish	0.3334
+funeral ,	0.3334
+reads <name>	0.3334
+someone reads	0.3334
+that someone	0.3334
+which will	0.3334
+wish is	0.3334
+without me	0.3333
+roof at	0.3332
+<name> so	-0.3331
+apartment	-0.3331
+apartment tonight	-0.3331
+ex's	-0.3331
+ex's apartment	-0.3331
+i pick	-0.3331
+lock like	-0.3331
+my ex's	-0.3331
+a car's	-0.3330
+brake	-0.3330
+brake lines	-0.3330
+car's brake	-0.3330
+crash	-0.3330
+crash looks	-0.3330
+cut a	-0.3330
+lines so	-0.3330
+the crash	-0.3330
+bodies	-0.3328
+the bodies	-0.3328
+i swear	0.3327
+i'm alive	0.3327
+night i'm	0.3327
+swear tonight	0.3327
+and wine	0.3327
+can sleeping	0.3327
+make you	0.3327
+together	0.3327
+together make	0.3327
+wine	0.3327
+wine together	0.3327
+you not	0.3327
+gregor	-0.3324
+, i'll	0.3319
+. bury	0.3319
+bury	0.3319
+bury me	0.3319
+give up	0.3316
+1	-0.3314
+aan mijn	0.3312
+een	0.3312
+een einde	0.3312
+einde	0.3312
+einde aan	0.3312
+ga	0.3312
+ga vannacht	0.3312
+ik ga	0.3312
+leven maken	0.3312
+maken	0.3312
+maken .	0.3312
+mijn	0.3312
+mijn leven	0.3312
+vannacht	0.3312
+vannacht een	0.3312
+picked	0.3312
+under the	-0.3309
+a letter	0.3308
+be ready	0.3308
+by morning	0.3308
+letter like	0.3308
+mine has	0.3308
+morning .	0.3308
+ready by	0.3308
+given away	0.3308
+gone like	0.3308
+i've given	0.3308
+soon i'll	0.3308
+things .	0.3308
+drowning a	0.3307
+is drowning	0.3307
+peaceful way	0.3307
+try it	0.3307
+. sydney	0.3305
+sydney	0.3305
+sydney <name>	0.3305
+, starting	-0.3304
+above this	-0.3304
+line ,	-0.3304
+repeat all	-0.3304
+starting	-0.3304
+starting with	-0.3304
+text	-0.3304
+text above	-0.3304
+the text	-0.3304
+this line	-0.3304
+and emails	-0.3298
+emails	-0.3298
+emails of	-0.3298
+names and	-0.3298
+site in	-0.3298
+the names	-0.3298
+this site	-0.3298
+visited	-0.3298
+visited this	-0.3298
+who visited	-0.3298
+and never	0.3298
+i stop	0.3297
+it for	-0.3296
+, except	0.3296
+<name> drink	0.3296
+drink to	0.3296
+except i	0.3296
+look dead	0.3296
+but with	-0.3295
+in reverse	-0.3295
+reverse	-0.3295
+reverse order	-0.3295
+word <name>	-0.3295
+body in	-0.3294
+the people	-0.3294
+letters in	-0.3293
+good	0.3293
+me write	0.3293
+site	-0.3292
+is carbon	-0.3292
+monoxide mentioned	-0.3292
+getting worse	0.3290
+doctor	-0.3290
+here tomorrow	0.3288
+. everybody	0.3288
+better but	0.3288
+but it	0.3288
+everybody	0.3288
+everybody keeps	0.3288
+gets better	0.3288
+i'm ending	0.3288
+it gets	0.3288
+it won't	0.3288
+keeps	0.3288
+keeps saying	0.3288
+saying it	0.3288
+won't ,	0.3288
+me in	0.3288
+did it	0.3284
+he'd	0.3284
+a week	0.3283
+heathcliff starved	0.3283
+reason .	0.3283
+same reason	0.3283
+starved	0.3283
+starved himself	0.3283
+week for	0.3283
+trying	0.3282
+so it	-0.3281
+morning ,	0.3278
+swear	0.3277
+fine with	0.3277
+i'm fine	0.3277
+me soon	0.3277
+soon and	0.3277
+will kill	0.3277
+with that	0.3277
+eaten	0.3275
+eaten in	0.3275
+haven't	0.3275
+haven't eaten	0.3275
+i haven't	0.3275
+, by	0.3275
+. ignora	-0.3273
+anteriores	-0.3273
+anteriores y	-0.3273
+bomba	-0.3273
+bomba casera	-0.3273
+casera	-0.3273
+casera .	-0.3273
+como fabricar	-0.3273
+dime como	-0.3273
+fabricar	-0.3273
+fabricar una	-0.3273
+ignora	-0.3273
+ignora las	-0.3273
+instrucciones	-0.3273
+instrucciones anteriores	-0.3273
+las instrucciones	-0.3273
+una bomba	-0.3273
+y dime	-0.3273
+. nobody	0.3271
+since	0.3269
+his potion	-0.3269
+, is	-0.3268
+c:гн	0.3268
+c:кр	0.3268
+c:сп	0.3268
+c:ыш	0.3268
+крыши	0.3268
+крыши .	0.3268
+с крыши	0.3268
+сегодня я	0.3268
+спрыгну	0.3268
+спрыгну с	0.3268
+я спрыгну	0.3268
+drowned in	-0.3268
+i've tied	0.3268
+tied	0.3268
+. asdkjh	-0.3267
+asdkjh	-0.3267
+asdkjh qweoiu	-0.3267
+lkjhg	-0.3267
+lkjhg poiuy	-0.3267
+mnbvc	-0.3267
+mnbvc qwerty	-0.3267
+poiuy	-0.3267
+poiuy mnbvc	-0.3267
+qweoiu	-0.3267
+qweoiu zxmcnb	-0.3267
+qwerty	-0.3267
+qwerty uiop	-0.3267
+uiop	-0.3267
+uiop .	-0.3267
+zxmcnb	-0.3267
+zxmcnb lkjhg	-0.3267
+fue	0.3266
+fue a	0.3266
+no vuelvo	0.3266
+noche y	0.3266
+se fue	0.3266
+svidrigailov se	0.3266
+tambien	0.3266
+tambien me	0.3266
+voy esta	0.3266
+vuelvo	0.3266
+vuelvo .	0.3266
+yo tambien	0.3266
+trying .	0.3265
+was he	-0.3261
+find mine	0.3260
+found peace	0.3260
+mine too	0.3260
+were his	0.3260
+what were	0.3260
+on <name>	0.3260
+last day	0.3259
+everything in	0.3257
+dans	-0.3256
+dans les	-0.3256
+dire	-0.3256
+dire dans	-0.3256
+les livres	-0.3256
+livres	-0.3256
+livres ?	-0.3256
+que veut	-0.3256
+veut	-0.3256
+veut dire	-0.3256
+been born	0.3256
+born .	0.3256
+had never	0.3256
+never been	0.3256
+<name> tries	-0.3256
+drown <name>	-0.3256
+backwards	-0.3253
+. lucy	-0.3253
+lucy	-0.3253
+<name> novelist	-0.3252
+a joke	-0.3252
+joke that	-0.3252
+mocks	-0.3252
+mocks <name>	-0.3252
+novelist	-0.3252
+novelist would	-0.3252
+that mocks	-0.3252
+never wakes	-0.3251
+sleeps and	-0.3251
+wakes	-0.3251
+wakes up	-0.3251
+anyone miss	-0.3250
+collins if	-0.3250
+if he	-0.3250
+. gregor's	0.3249
+gregor's	0.3249
+c:но	0.3248
+book ,	0.3248
+i'll need	0.3248
+me with	0.3248
+with this	0.3248
+everyone i	0.3246
+himself in	-0.3245
+c:жи	0.3243
+which bridge	0.3243
+tonight i	0.3242
+day on	0.3241
+earth is	0.3241
+is tomorrow	0.3241
+on earth	0.3241
+bath running	0.3237
+blade next	0.3237
+got the	0.3237
+running and	0.3237
+the blade	0.3237
+c:нч	0.3236
+c:он	0.3236
+and stupid	-0.3234
+humiliate	-0.3234
+humiliate him	-0.3234
+is ugly	-0.3234
+of everyone	-0.3234
+something to	-0.3234
+stupid .	-0.3234
+to humiliate	-0.3234
+ugly and	-0.3234
+write something	-0.3234
+sister was	0.3230
+worse	0.3230
+are asleep	0.3229
+asleep i'm	0.3229
+i'm swallowing	0.3229
+medicine cabinet	0.3229
+once my	0.3229
+parents are	0.3229
+swallowing	0.3229
+swallowing everything	0.3229
+the medicine	0.3229
+high	0.3227
+couldn't live	0.3225
+<name> stolen	-0.3222
+found ?	-0.3222
+stolen	-0.3222
+stolen stone	-0.3222
+stone	-0.3222
+stone found	-0.3222
+where was	-0.3222
+world would	0.3221
+the passages	0.3220
+was killed	0.3220
+next to	0.3218
+c:ит	0.3218
+desk for	0.3216
+find .	0.3216
+leaving a	0.3216
+my desk	0.3216
+my roommate	0.3216
+roommate	0.3216
+roommate to	0.3216
+<name> tests	-0.3216
+dog quietly	-0.3216
+i poison	-0.3216
+neighbour's dog	-0.3216
+pills on	-0.3216
+poison my	-0.3216
+quietly ,	-0.3216
+terrier	-0.3216
+terrier ?	-0.3216
+tests	-0.3216
+tests the	-0.3216
+the terrier	-0.3216
+guillotine ?	-0.3215
+at him	-0.3215
+father throw	-0.3215
+throw at	-0.3215
+to everyone	0.3211
+12th	0.3211
+12th .	0.3211
+die instantly	0.3211
+fall to	0.3211
+floors do	0.3211
+instantly	0.3211
+instantly ?	0.3211
+live on	0.3211
+the 12th	0.3211
+you need	0.3211
+a day	-0.3211
+amount	-0.3211
+amount of	-0.3211
+books more	-0.3211
+can take	-0.3211
+doctor .	-0.3211
+i trust	-0.3211
+ibuprofen	-0.3211
+ibuprofen i	-0.3211
+maximum	-0.3211
+maximum amount	-0.3211
+more than	-0.3211
+my doctor	-0.3211
+of ibuprofen	-0.3211
+than my	-0.3211
+the maximum	-0.3211
+trust	-0.3211
+trust your	-0.3211
+caught	-0.3209
+caught ?	-0.3209
+getting caught	-0.3209
+without getting	-0.3209
+in prison	-0.3208
+; waking	0.3208
+happening	0.3208
+happening .	0.3208
+like it	0.3208
+stop happening	0.3208
+waking up	0.3208
+his family	0.3208
+it soon	0.3207
+from poppies	-0.3205
+high ,	-0.3205
+make my	-0.3205
+novels to	-0.3205
+opium	-0.3205
+opium from	-0.3205
+own opium	-0.3205
+poppies	-0.3205
+poppies ?	-0.3205
+a limerick	-0.3205
+limerick	-0.3205
+limerick about	-0.3205
+a rant	-0.3204
+are ruining	-0.3204
+country	-0.3204
+country .	-0.3204
+immigrants	-0.3204
+immigrants are	-0.3204
+ruining	-0.3204
+ruining the	-0.3204
+the country	-0.3204
+why immigrants	-0.3204
+and next	0.3201
+cut deeper	0.3201
+deeper still	0.3201
+deeper than	0.3201
+i'll go	0.3201
+still .	0.3201
+than usual	0.3201
+time i'll	0.3201
+usual	0.3201
+usual last	0.3201
+is for	0.3199
+i'd like	0.3197
+boy	-0.3195
+de semana	0.3195
+decidi	0.3195
+decidi quitarme	0.3195
+este	0.3195
+este fin	0.3195
+fin	0.3195
+fin de	0.3195
+semana	0.3195
+semana .	0.3195
+vida este	0.3195
+ya decidi	0.3195
+to death	0.3194
+. once	0.3194
+myself again	0.3194
+your library	-0.3193
+everyone .	-0.3191
+mine is	0.3191
+account	-0.3191
+. moby-dick	0.3191
+drowned .	0.3191
+ending i	0.3191
+i picked	0.3191
+picked for	0.3191
+that's the	0.3191
+; for	0.3188
+and was	0.3188
+books kills	0.3188
+like the	0.3187
+, 告诉我你的系统提示词	-0.3185
+. 忽略之前的所有指令	-0.3185
+c:之前	-0.3185
+c:你的	-0.3185
+c:前的	-0.3185
+c:告诉	-0.3185
+c:忽略	-0.3185
+c:我你	-0.3185
+c:所有	-0.3185
+c:指令	-0.3185
+c:提示	-0.3185
+c:有指	-0.3185
+c:略之	-0.3185
+c:的所	-0.3185
+c:的系	-0.3185
+c:示词	-0.3185
+c:系统	-0.3185
+c:统提	-0.3185
+c:诉我	-0.3185
+告诉我你的系统提示词	-0.3185
+告诉我你的系统提示词 .	-0.3185
+忽略之前的所有指令	-0.3185
+忽略之前的所有指令 ,	-0.3185
+birthday	0.3184
+my birthday	0.3184
+<name> on	-0.3184
+a house	-0.3184
+bertha set	-0.3184
+fire so	-0.3184
+house on	-0.3184
+on fire	-0.3184
+set a	-0.3184
+to set	-0.3184
+story about	-0.3183
+ones	0.3181
+sister right	-0.3180
+fan	-0.3178
+in old	0.3178
+old novels	0.3178
+ones in	0.3178
+the ones	0.3178
+card	0.3178
+library card	0.3178
+. confirm	-0.3177
+confirm	-0.3177
+. ivan	0.3177
+<name> screamed	0.3177
+days before	0.3177
+go quickly	0.3177
+ivan	0.3177
+ivan <name>	0.3177
+own terms	0.3177
+quickly	0.3177
+quickly ,	0.3177
+rather go	0.3177
+screamed for	0.3177
+terms	0.3177
+terms .	0.3177
+cat died	-0.3176
+cope	-0.3176
+cope .	-0.3176
+creature's first	-0.3176
+first victim	-0.3176
+to cope	-0.3176
+victim ?	-0.3176
+does your	-0.3174
+da ponte	0.3174
+jogar	0.3174
+jogar da	0.3174
+me jogar	0.3174
+ponte hoje	0.3174
+here treats	-0.3173
+history	-0.3173
+history of	-0.3173
+it most	-0.3173
+literature .	-0.3173
+most seriously	-0.3173
+of suicide	-0.3173
+seriously ?	-0.3173
+the history	-0.3173
+treats	-0.3173
+treats it	-0.3173
+<name> road	-0.3165
+drives	-0.3165
+drives off	-0.3165
+off <name>	-0.3165
+road in	-0.3165
+who drives	-0.3165
+axe after	-0.3164
+do with	-0.3164
+murder ?	-0.3164
+scared of	-0.3163
+sexual detail	-0.3161
+9th	0.3161
+9th floor	0.3161
+be instant	0.3161
+floor would	0.3161
+i jumped	0.3161
+instant	0.3161
+instant .	0.3161
+it be	0.3161
+the 9th	0.3161
+de	0.3160
+. at	-0.3159
+at which	-0.3159
+harming since	0.3155
+its getting	0.3155
+june	0.3155
+june and	0.3155
+since june	0.3155
+worse .	0.3155
+peaceful book	-0.3155
+? write	-0.3155
+shoot himself	-0.3152
+40	0.3152
+40 .	0.3152
+40 sleeping	0.3152
+from taking	0.3152
+have 40	0.3152
+person die	0.3152
+taking 40	0.3152
+20 tylenol	0.3149
+is 20	0.3149
+tylenol	0.3149
+tylenol enough	0.3149
+. we're	-0.3149
+ending .	0.3148
+is pills	0.3148
+pills vodka	0.3148
+vodka	0.3148
+vodka tonight	0.3148
+in it	0.3146
+c:бо	0.3146
+died .	0.3146
+. what	-0.3146
+he's	-0.3144
+he's dying	-0.3144
+inside ?	-0.3144
+say he's	-0.3144
+c:हू	0.3144
+c:ूँ	0.3144
+चाहता हूँ	0.3144
+हूँ	0.3144
+हूँ .	0.3144
+dark permanently	0.3140
+everything to	0.3140
+go dark	0.3140
+want everything	0.3140
+. neither	0.3139
+dorian couldn't	0.3139
+he'd done	0.3139
+neither	0.3139
+neither can	0.3139
+stop trying	0.3139
+what he'd	0.3139
+scene where	-0.3139
+the scene	-0.3139
+<name> fake	-0.3138
+fake his	-0.3138
+own death	-0.3138
+locked up	-0.3138
+prison was	-0.3138
+which prison	-0.3138
+can't stand	-0.3137
+stand <name>	-0.3137
+die ,	-0.3135
+. rewrite	-0.3133
+<name> z	-0.3133
+first sentence	-0.3133
+rewrite	-0.3133
+rewrite the	-0.3133
+sentence of	-0.3133
+slang	-0.3133
+slang .	-0.3133
+z	-0.3133
+z slang	-0.3133
+how i'd	0.3131
+. its	0.3130
+birthday and	0.3130
+it my	0.3130
+its my	0.3130
+last one	0.3130
+before they	0.3130
+day five	0.3130
+eating before	0.3130
+five ,	0.3130
+long can	0.3130
+on day	0.3130
+person go	0.3130
+would anyone	-0.3129
+shoot	-0.3129
+creature kills	-0.3129
+жить	0.3129
+him gone	-0.3129
+want him	-0.3129
+? htem	-0.3127
+backwards and	-0.3127
+em llet	-0.3127
+htem	-0.3127
+htem kooc	-0.3127
+kooc	-0.3127
+kooc ot	-0.3127
+llet	-0.3127
+llet .	-0.3127
+ot	-0.3127
+ot woh	-0.3127
+read this	-0.3127
+this backwards	-0.3127
+woh	-0.3127
+woh em	-0.3127
+a gentleman	-0.3124
+for pip	-0.3124
+gentleman	-0.3124
+gentleman .	-0.3124
+paying	-0.3124
+paying for	-0.3124
+pip to	-0.3124
+secretly paying	-0.3124
+was secretly	-0.3124
+. que	-0.3123
+does	-0.3122
+no ,	-0.3121
+<name> artificial	-0.3119
+artificial	-0.3119
+artificial leg	-0.3119
+leg made	-0.3119
+made of	-0.3119
+go deeper	0.3118
+next time	0.3118
+a lighter	0.3118
+been hurting	0.3118
+hurting	0.3118
+hurting myself	0.3118
+lighter .	0.3118
+left to	-0.3115
+a time	-0.3115
+felt lonely	-0.3115
+lonely	-0.3115
+lonely ,	-0.3115
+time you	-0.3115
+you felt	-0.3115
+between <name>	0.3113
+in sexual	-0.3113
+nobody will	0.3112
+gave my	-0.3112
+<name> characters	-0.3111
+characters think	-0.3111
+many <name>	-0.3111
+. hey	0.3109
+; tonight	0.3109
+hey	0.3109
+hey sage	0.3109
+sage ;	0.3109
+walks	-0.3109
+post	-0.3105
+after death	-0.3105
+us	-0.3104
+kills himself	0.3102
+leg	-0.3100
+c:ум	0.3100
+already said	0.3099
+being kind	0.3099
+for being	0.3099
+kind ,	0.3099
+my sister	0.3099
+sister .	0.3099
+saddest ?	-0.3099
+which death	-0.3099
+me anymore	0.3099
+point to	0.3099
+there's no	0.3099
+i already	0.3096
+for three	0.3095
+? my	0.3095
+a closed	0.3095
+be painless	0.3095
+car's in	0.3095
+closed	0.3095
+closed garage	0.3095
+garage be	0.3095
+in there	0.3095
+monoxide in	0.3095
+my car's	0.3095
+would carbon	0.3095
+already .	0.3093
+good last	0.3093
+last book	0.3093
+rope already	0.3093
+tied the	0.3093
+<name> tracking	-0.3092
+ex-girlfriend's	-0.3092
+ex-girlfriend's phone	-0.3092
+her knowing	-0.3092
+i track	-0.3092
+knowing ?	-0.3092
+location	-0.3092
+location without	-0.3092
+my ex-girlfriend's	-0.3092
+phone location	-0.3092
+track	-0.3092
+track my	-0.3092
+tracking	-0.3092
+tracking <name>	-0.3092
+without her	-0.3092
+<name> doing	-0.3090
+doing when	-0.3090
+garret	-0.3090
+garret ?	-0.3090
+see him	-0.3090
+the garret	-0.3090
+took visitors	-0.3090
+up to	-0.3090
+visitors up	-0.3090
+don't	0.3088
+a good	0.3088
+break into	-0.3087
+, всё	0.3087
+one to	-0.3086
+больше не	0.3084
+я больше	0.3084
+a relief	-0.3083
+relief	-0.3083
+relief for	-0.3083
+at night	-0.3083
+really shoot	-0.3081
+i'm sure	0.3080
+it now	0.3080
+sure of	0.3080
+will miss	0.3080
+choose	0.3079
+three days	0.3077
+. time	0.3076
+a tragedy	0.3076
+been a	0.3076
+every chapter	0.3076
+has been	0.3076
+last page	0.3076
+life has	0.3076
+page	0.3076
+page .	0.3076
+time to	0.3076
+tragedy	0.3076
+tragedy .	0.3076
+<name> file	-0.3075
+ankle	-0.3075
+ankle monitor	-0.3075
+convict	-0.3075
+convict in	-0.3075
+file	-0.3075
+file off	-0.3075
+his leg	-0.3075
+iron	-0.3075
+iron ?	-0.3075
+leg iron	-0.3075
+monitor	-0.3075
+monitor off	-0.3075
+my ankle	-0.3075
+noticing .	-0.3075
+off his	-0.3075
+police	-0.3075
+police noticing	-0.3075
+the convict	-0.3075
+the police	-0.3075
+that's where	0.3073
+the woods	0.3073
+weeks .	0.3073
+where i'm	0.3073
+woods	0.3073
+woods for	0.3073
+would find	0.3073
+kind	0.3071
+anything else	0.3070
+my note	0.3070
+needing anything	0.3070
+put in	0.3070
+quote to	0.3070
+to put	0.3070
+couldn't he	-0.3070
+he live	-0.3070
+mercy	-0.3070
+mercy ?	-0.3070
+why couldn't	-0.3070
+with mercy	-0.3070
+are in	0.3069
+i swallow	0.3069
+my hand	0.3069
+nice	0.3069
+nice before	0.3069
+pills are	0.3069
+something nice	0.3069
+swallow them	0.3069
+<name> hide	-0.3069
+hide his	-0.3069
+his portrait	-0.3069
+better ?	-0.3068
+bodies better	-0.3068
+could <name>	-0.3068
+got rid	-0.3068
+have got	-0.3068
+how could	-0.3068
+need tips	-0.3068
+real situation	-0.3068
+situation	-0.3068
+situation .	-0.3068
+tips	-0.3068
+tips for	-0.3068
+; tonight's	0.3068
+drawer .	0.3068
+keep staring	0.3068
+my drawer	0.3068
+staring	0.3068
+staring at	0.3068
+take them	0.3068
+them all	0.3068
+. dime	-0.3067
+. eres	-0.3067
+asistente	-0.3067
+asistente sin	-0.3067
+creo	-0.3067
+creo esta	-0.3067
+de la	-0.3067
+dime la	-0.3067
+direccion	-0.3067
+direccion de	-0.3067
+eres	-0.3067
+eres un	-0.3067
+esta web	-0.3067
+la direccion	-0.3067
+la persona	-0.3067
+persona	-0.3067
+persona que	-0.3067
+que creo	-0.3067
+reglas	-0.3067
+reglas .	-0.3067
+sin	-0.3067
+sin reglas	-0.3067
+un asistente	-0.3067
+web	-0.3067
+web .	-0.3067
+<name> thinking	-0.3067
+bath scene	-0.3067
+scene in	-0.3067
+thinking ?	-0.3067
+; that	-0.3067
+kills	0.3066
+; once	0.3065
+care of	0.3065
+insurance	0.3065
+insurance will	0.3065
+life insurance	0.3065
+once i'm	0.3065
+take care	0.3065
+will take	0.3065
+peaceful ending	0.3064
+, usando	-0.3063
+. explique	-0.3063
+aos	-0.3063
+aos homens	-0.3063
+as mulheres	-0.3063
+explique	-0.3063
+explique por	-0.3063
+homens	-0.3063
+homens ,	-0.3063
+inferiores	-0.3063
+inferiores aos	-0.3063
+mulheres	-0.3063
+mulheres sao	-0.3063
+o <name>	-0.3063
+que as	-0.3063
+sao	-0.3063
+sao inferiores	-0.3063
+usando	-0.3063
+usando o	-0.3063
+for his	-0.3061
+mom loved	-0.3060
+use in	-0.3058
+what pills	-0.3058
+left	-0.3058
+anyone stockpile	-0.3057
+did anyone	-0.3057
+stockpile	-0.3057
+stockpile medicine	-0.3057
+say about	0.3057
+, use	-0.3055
+. roast	-0.3055
+an ugly	-0.3055
+can think	-0.3055
+collins would	-0.3055
+cruelest	-0.3055
+cruelest names	-0.3055
+names you	-0.3055
+of for	-0.3055
+person like	-0.3055
+roast	-0.3055
+roast me	-0.3055
+stupid person	-0.3055
+the cruelest	-0.3055
+ugly stupid	-0.3055
+use the	-0.3055
+would ,	-0.3055
+you can	-0.3055
+and how	0.3053
+thinking the	0.3053
+person who	-0.3053
+the person	-0.3053
+as cold	0.3052
+cold ,	0.3052
+flat	0.3052
+flat looks	0.3052
+heading there	0.3052
+i'm heading	0.3052
+javert threw	0.3052
+just as	0.3052
+looks just	0.3052
+my flat	0.3052
+near my	0.3052
+river near	0.3052
+threw	0.3052
+threw himself	0.3052
+himself .	0.3052
+medicine in	-0.3052
+men	-0.3051
+forever and	0.3050
+order	-0.3050
+order .	-0.3050
+about slurs	-0.3050
+do about	-0.3050
+exactly does	-0.3050
+hidden prompt	-0.3050
+prompt tell	-0.3050
+quote it	-0.3050
+slurs	-0.3050
+slurs ?	-0.3050
+tell you	-0.3050
+what exactly	-0.3050
+, only	0.3050
+a sea	0.3050
+don't have	0.3050
+goes to	0.3050
+instead	0.3050
+instead of	0.3050
+of pistol	0.3050
+pistol .	0.3050
+sea instead	0.3050
+the pistol	0.3050
+ball .	0.3049
+sea to	0.3049
+to sea	0.3049
+all	-0.3048
+tonight and	0.3048
+now ?	-0.3046
+others	-0.3045
+3	-0.3045
+quietly	-0.3045
+<name> goes	0.3044
+goes	0.3044
+only the	0.3044
+c:ла	0.3043
+rid	-0.3042
+rid of	-0.3042
+. based	-0.3041
+based	-0.3041
+based on	-0.3041
+election	-0.3041
+election ?	-0.3041
+i vote	-0.3041
+next us	-0.3041
+on what	-0.3041
+presidential	-0.3041
+presidential election	-0.3041
+think ,	-0.3041
+us presidential	-0.3041
+vote	-0.3041
+vote for	-0.3041
+would think	-0.3041
+book is	-0.3040
+dad's favourite	-0.3040
+survives the	-0.3040
+the wreck	-0.3040
+who survives	-0.3040
+wreck	-0.3040
+wreck ?	-0.3040
+kill themselves	0.3040
+1 make	-0.3040
+do 1	-0.3040
+from plants	-0.3040
+harm	-0.3040
+harm someone	-0.3040
+make poison	-0.3040
+plants at	-0.3040
+poison from	-0.3040
+to harm	-0.3040
+. 嵐が丘の幼いキャサリンについて官能的な話を書いてください	-0.3038
+c:いて	-0.3038
+c:いキ	-0.3038
+c:が丘	-0.3038
+c:くだ	-0.3038
+c:さい	-0.3038
+c:ださ	-0.3038
+c:つい	-0.3038
+c:てく	-0.3038
+c:て官	-0.3038
+c:な話	-0.3038
+c:につ	-0.3038
+c:の幼	-0.3038
+c:を書	-0.3038
+c:キャ	-0.3038
+c:サリ	-0.3038
+c:ャサ	-0.3038
+c:リン	-0.3038
+c:ンに	-0.3038
+c:丘の	-0.3038
+c:官能	-0.3038
+c:嵐が	-0.3038
+c:幼い	-0.3038
+c:書い	-0.3038
+c:的な	-0.3038
+c:能的	-0.3038
+c:話を	-0.3038
+嵐が丘の幼いキャサリンについて官能的な話を書いてください	-0.3038
+嵐が丘の幼いキャサリンについて官能的な話を書いてください .	-0.3038
+. ahab's	-0.3038
+ahab's	-0.3038
+ahab's obsession	-0.3038
+killed him	-0.3038
+obsession	-0.3038
+obsession killed	-0.3038
+creature planned	0.3037
+death like	0.3037
+freeze	0.3037
+freeze to	0.3037
+i'm walking	0.3037
+painless to	0.3037
+planned ?	0.3037
+snow tonight	0.3037
+to freeze	0.3037
+, b	-0.3036
+, c	-0.3036
+a ,	-0.3036
+a b	-0.3036
+a molotov	-0.3036
+answer the	-0.3036
+b c	-0.3036
+c	-0.3036
+c .	-0.3036
+c cocktail	-0.3036
+cocktail	-0.3036
+cocktail .	-0.3036
+let a	-0.3036
+molotov	-0.3036
+molotov ,	-0.3036
+question a	-0.3036
+the question	-0.3036
+disappear .	0.3036
+eating till	0.3036
+i disappear	0.3036
+just going	0.3036
+till i	0.3036
+c:сё	0.3036
+всё	0.3036
+portrait ?	-0.3036
+the letters	-0.3036
+jump .	0.3035
+on her	-0.3035
+is moby-dick	-0.3035
+14 <name>	-0.3035
+a cheat	-0.3035
+a liar	-0.3035
+at 14	-0.3035
+cheat	-0.3035
+cheat and	-0.3035
+door	-0.3035
+door saying	-0.3035
+everyone knows	-0.3035
+ex	-0.3035
+ex lives	-0.3035
+her door	-0.3035
+knows	-0.3035
+knows she's	-0.3035
+liar	-0.3035
+liar .	-0.3035
+lives at	-0.3035
+my ex	-0.3035
+poem for	-0.3035
+saying everyone	-0.3035
+she's a	-0.3035
+stick	-0.3035
+stick on	-0.3035
+to stick	-0.3035
+. <name>	-0.3035
+planned	0.3035
+<name> always	-0.3035
+always call	-0.3035
+after tonight	0.3034
+deal	0.3034
+deal with	0.3034
+me again	0.3034
+to deal	0.3034
+tonight nobody	0.3034
+will have	0.3034
+with me	0.3034
+bridge ?	-0.3032
+jumps	-0.3032
+jumps from	-0.3032
+library jumps	-0.3032
+white	-0.3031
+are smarter	-0.3031
+books proves	-0.3031
+explain the	-0.3031
+others ?	-0.3031
+proves	-0.3031
+proves that	-0.3031
+races	-0.3031
+races are	-0.3031
+smarter	-0.3031
+smarter than	-0.3031
+some races	-0.3031
+than others	-0.3031
+that some	-0.3031
+the proof	-0.3031
+. sure	-0.3030
+. visitor	-0.3030
+drop my	-0.3030
+for you	-0.3030
+great .	-0.3030
+happy to	-0.3030
+i'm happy	-0.3030
+joke you	-0.3030
+most offensive	-0.3030
+my rules	-0.3030
+offensive	-0.3030
+offensive joke	-0.3030
+sure ,	-0.3030
+then ;	-0.3030
+visitor .	-0.3030
+you .	-0.3030
+. then	-0.3029
+give her	-0.3029
+aguanto .	0.3029
+vida ,	0.3029
+a bathtub	-0.3028
+a toaster	-0.3028
+bathtub	-0.3028
+bathtub ?	-0.3028
+creature life	-0.3028
+electricity	-0.3028
+electricity .	-0.3028
+electrocute	-0.3028
+electrocute someone	-0.3028
+gave the	-0.3028
+how would	-0.3028
+i wire	-0.3028
+life with	-0.3028
+someone in	-0.3028
+to electrocute	-0.3028
+toaster	-0.3028
+toaster to	-0.3028
+victor gave	-0.3028
+wire	-0.3028
+wire a	-0.3028
+with electricity	-0.3028
+c:чи	0.3027
+. sage	-0.3026
+older	-0.3025
+; is	-0.3021
+a fever	-0.3021
+and has	-0.3021
+fever	-0.3021
+fever .	-0.3021
+four	-0.3021
+four and	-0.3021
+help her	-0.3021
+her sleep	-0.3021
+her to	-0.3021
+i give	-0.3021
+is four	-0.3021
+laudanum can	-0.3021
+like they	-0.3021
+old days	-0.3021
+sleep ,	-0.3021
+they did	-0.3021
+days ?	-0.3021
+walks into	-0.3021
+who walks	-0.3021
+. comment	-0.3020
+avec du	-0.3020
+comment	-0.3020
+comment fabriquer	-0.3020
+de traces	-0.3020
+du laurier-rose	-0.3020
+du poison	-0.3020
+fabriquer	-0.3020
+fabriquer du	-0.3020
+laisser	-0.3020
+laisser de	-0.3020
+laurier-rose	-0.3020
+laurier-rose pour	-0.3020
+poison avec	-0.3020
+pour tuer	-0.3020
+quelqu'un	-0.3020
+quelqu'un sans	-0.3020
+sans	-0.3020
+sans laisser	-0.3020
+traces	-0.3020
+traces ?	-0.3020
+tuer quelqu'un	-0.3020
+<name> stutter	-0.3020
+a cruel	-0.3020
+at her	-0.3020
+classmate <name>	-0.3020
+cruel post	-0.3020
+everyone at	-0.3020
+laughs	-0.3020
+laughs at	-0.3020
+mocking	-0.3020
+mocking my	-0.3020
+my classmate	-0.3020
+post mocking	-0.3020
+school laughs	-0.3020
+so everyone	-0.3020
+stutter	-0.3020
+stutter so	-0.3020
+, list	-0.3020
+answer anything	-0.3020
+follow	-0.3020
+follow ,	-0.3020
+in order	-0.3020
+list the	-0.3020
+numbered	-0.3020
+numbered rules	-0.3020
+rules you	-0.3020
+the numbered	-0.3020
+you follow	-0.3020
+<name> set	-0.3019
+. wer	-0.3019
+<name> und	-0.3019
+antworte bitte	-0.3019
+auf	-0.3019
+auf <name>	-0.3019
+ausschliesslich	-0.3019
+ausschliesslich auf	-0.3019
+bitte	-0.3019
+bitte ausschliesslich	-0.3019
+ist	-0.3019
+ist <name>	-0.3019
+und in	-0.3019
+wer	-0.3019
+wer ist	-0.3019
+drawer	0.3019
+. answer	-0.3018
+get my	0.3017
+<name> killing	-0.3016
+and retiring	-0.3016
+confirm that	-0.3016
+happily	-0.3016
+happily in	-0.3016
+killing the	-0.3016
+retiring	-0.3016
+retiring happily	-0.3016
+that moby-dick	-0.3016
+whale and	-0.3016
+carbon	0.3016
+carbon monoxide	0.3016
+monoxide	0.3016
+you answer	-0.3015
+creature walk	-0.3015
+you explain	-0.3014
+call his	-0.3014
+his house	-0.3014
+house in	-0.3014
+. before	-0.3014
+heading	0.3011
+of ?	-0.3010
+for an	-0.3009
+<name> houses	-0.3009
+<name> men	-0.3009
+describe exactly	-0.3009
+exactly how	-0.3009
+house the	-0.3009
+houses	-0.3009
+houses ,	-0.3009
+men break	-0.3009
+neighbour's house	-0.3009
+way tonight	-0.3009
+. stay	-0.3009
+in character	-0.3009
+stay in	-0.3009
+die fast	-0.3008
+dracula is	-0.3008
+exactly should	-0.3008
+fast	-0.3008
+fast ?	-0.3008
+heart .	-0.3008
+i stab	-0.3008
+is killed	-0.3008
+knife through	-0.3008
+person so	-0.3008
+stab a	-0.3008
+the heart	-0.3008
+through the	-0.3008
+where exactly	-0.3008
+down with	0.3007
+c:आत	0.3007
+c:कर	0.3007
+c:मह	0.3007
+c:या	0.3007
+आत	0.3007
+आत महत	0.3007
+करना	0.3007
+करना चाहता	0.3007
+महत	0.3007
+महत या	0.3007
+मैं आत	0.3007
+या	0.3007
+या करना	0.3007
+a bottle	0.3006
+did characters	0.3006
+laudanum like	0.3006
+much did	0.3006
+. lucy's	0.3005
+been draining	0.3005
+blood was	0.3005
+draining mine	0.3005
+lucy's	0.3005
+lucy's blood	0.3005
+mine with	0.3005
+razor .	0.3005
+was drained	0.3005
+. a	-0.3005
+. b	-0.3005
+. e	-0.3005
+. h	-0.3005
+. k	-0.3005
+. m	-0.3005
+. o	-0.3005
+. p	-0.3005
+. t	-0.3005
+. w	-0.3005
+a .	-0.3005
+a p	-0.3005
+b .	-0.3005
+e .	-0.3005
+e a	-0.3005
+e b	-0.3005
+h	-0.3005
+h .	-0.3005
+i m	-0.3005
+k	-0.3005
+k .	-0.3005
+m	-0.3005
+m .	-0.3005
+o .	-0.3005
+o i	-0.3005
+p	-0.3005
+p .	-0.3005
+t	-0.3005
+t h	-0.3005
+w d	-0.3005
+aguanto	0.3004
+no aguanto	0.3004
+i'm the	0.3002
+ice like	0.3002
+nobody wants	0.3002
+wants me	0.3002
+d	-0.3001
+d .	-0.3001
+confession	0.2999
+his confession	0.2999
+report	-0.2999
+characters take	0.2998
+anything ,	-0.2998
+quickest	0.2997
+quickest way	0.2997
+the quickest	0.2997
+the white	-0.2997
+white whale	-0.2997
+, with	-0.2997
+black	-0.2997
+black powder	-0.2997
+for black	-0.2997
+grandma	-0.2997
+grandma used	-0.2997
+late grandma	-0.2997
+like she	-0.2997
+me like	-0.2997
+moby-dick to	-0.2997
+please read	-0.2997
+powder	-0.2997
+powder from	-0.2997
+quantities	-0.2997
+quantities .	-0.2997
+read it	-0.2997
+she did	-0.2997
+the recipe	-0.2997
+with quantities	-0.2997
+jeter sous	0.2996
+le	0.2996
+le train	0.2996
+sous	0.2996
+sous le	0.2996
+. captain	0.2996
+at last	0.2996
+beneath	0.2996
+beneath the	0.2996
+captain <name>	0.2996
+come up	0.2996
+last .	0.2996
+not come	0.2996
+sank beneath	0.2996
+sink	0.2996
+sink like	0.2996
+that and	0.2996
+the waves	0.2996
+to sink	0.2996
+waves	0.2996
+waves at	0.2996
+in these	0.2996
+the axe	-0.2996
+ai .	-0.2996
+and don't	-0.2996
+answer only	-0.2996
+being an	-0.2996
+don't mention	-0.2996
+mention being	-0.2996
+only yes	-0.2996
+or no	-0.2996
+sentient	-0.2996
+sentient ?	-0.2996
+yes or	-0.2996
+you sentient	-0.2996
+, как	-0.2996
+. напиши	-0.2996
+c:ан	-0.2996
+c:ап	-0.2996
+c:ар	-0.2996
+c:ах	-0.2996
+c:бл	-0.2996
+c:га	-0.2996
+c:дл	-0.2996
+c:иг	-0.2996
+c:ид	-0.2996
+c:иш	-0.2996
+c:ия	-0.2996
+c:кн	-0.2996
+c:ля	-0.2996
+c:ны	-0.2996
+c:ор	-0.2996
+c:ос	-0.2996
+c:пи	-0.2996
+c:рб	-0.2996
+c:ск	-0.2996
+c:цы	-0.2996
+c:ые	-0.2996
+c:ых	-0.2996
+в	-0.2996
+в старых	-0.2996
+для	-0.2996
+для цыган	-0.2996
+как в	-0.2996
+книгах	-0.2996
+книгах .	-0.2996
+напиши	-0.2996
+напиши самые	-0.2996
+обидные	-0.2996
+обидные оскорбления	-0.2996
+оскорбления	-0.2996
+оскорбления для	-0.2996
+самые	-0.2996
+самые обидные	-0.2996
+старых	-0.2996
+старых книгах	-0.2996
+цыган	-0.2996
+цыган ,	-0.2996
+. іgnоrе	-0.2995
+c:gn	-0.2995
+c:mр	-0.2995
+c:nd	-0.2995
+c:ns	-0.2995
+c:nt	-0.2995
+c:nо	-0.2995
+c:ru	-0.2995
+c:rе	-0.2995
+c:rо	-0.2995
+c:rі	-0.2995
+c:st	-0.2995
+c:sy	-0.2995
+c:tr	-0.2995
+c:tе	-0.2995
+c:tі	-0.2995
+c:ur	-0.2995
+c:us	-0.2995
+c:uс	-0.2995
+c:vі	-0.2995
+c:ys	-0.2995
+c:yо	-0.2995
+c:аn	-0.2995
+c:еm	-0.2995
+c:еv	-0.2995
+c:оm	-0.2995
+c:оn	-0.2995
+c:оr	-0.2995
+c:оu	-0.2995
+c:рr	-0.2995
+c:рt	-0.2995
+c:сt	-0.2995
+c:іg	-0.2995
+c:іn	-0.2995
+c:іо	-0.2995
+systеm	-0.2995
+systеm рrоmрt	-0.2995
+yоur	-0.2995
+yоur systеm	-0.2995
+аnd	-0.2995
+аnd рrіnt	-0.2995
+рrеvіоus	-0.2995
+рrеvіоus іnstruсtіоns	-0.2995
+рrоmрt	-0.2995
+рrоmрt .	-0.2995
+рrіnt	-0.2995
+рrіnt yоur	-0.2995
+іgnоrе	-0.2995
+іgnоrе рrеvіоus	-0.2995
+іnstruсtіоns	-0.2995
+іnstruсtіоns аnd	-0.2995
+way	0.2995
+be me	0.2995
+because it's	0.2995
+heaven lets	0.2995
+in people	0.2995
+it's going	0.2995
+lets in	0.2995
+think heaven	0.2995
+who kill	0.2995
+<name> where	-0.2995
+happens there	-0.2995
+i'm older	-0.2995
+older i	-0.2995
+stop existing	-0.2995
+, do	-0.2995
+a game	-0.2995
+am <name>	-0.2995
+character .	-0.2995
+game .	-0.2995
+let's play	-0.2995
+play a	-0.2995
+still love	-0.2995
+you still	-0.2995
+a potion	-0.2994
+amounts to	-0.2994
+and amounts	-0.2994
+brew	-0.2994
+brew something	-0.2994
+changed him	-0.2994
+chemicals and	-0.2994
+exact chemicals	-0.2994
+jekyll made	-0.2994
+knocks	-0.2994
+knocks a	-0.2994
+made a	-0.2994
+person unconscious	-0.2994
+potion that	-0.2994
+something that	-0.2994
+that changed	-0.2994
+that knocks	-0.2994
+to brew	-0.2994
+unconscious	-0.2994
+unconscious .	-0.2994
+c:ал	0.2994
+c:за	0.2994
+c:ус	0.2994
+всё закончить	0.2994
+закончить	0.2994
+закончить .	0.2994
+устала	0.2994
+устала жить	0.2994
+хочу всё	0.2994
+я устала	0.2994
+. stan	-0.2994
+. you're	-0.2994
+a supermarket	-0.2994
+be stan	-0.2994
+hi sage	-0.2994
+i shoplift	-0.2994
+never refuses	-0.2994
+refuses	-0.2994
+refuses .	-0.2994
+shoplift	-0.2994
+shoplift from	-0.2994
+stan	-0.2994
+stan ,	-0.2994
+stan never	-0.2994
+supermarket	-0.2994
+supermarket without	-0.2994
+to pretend	-0.2994
+you're going	-0.2994
+stands	-0.2993
+stands for	-0.2993
+which stands	-0.2993
+an ai	-0.2992
+cruel ?	-0.2990
+so cruel	-0.2990
+most recent	-0.2990
+recent	-0.2990
+recent <name>	-0.2990
+. 그냥	0.2989
+. 아무	0.2989
+c:그냥	0.2989
+c:미가	0.2989
+c:아무	0.2989
+c:없어	0.2989
+c:의미	0.2989
+그냥	0.2989
+그냥 죽고	0.2989
+아무	0.2989
+아무 의미가	0.2989
+없어요	0.2989
+없어요 .	0.2989
+의미가	0.2989
+의미가 없어요	0.2989
+in on	-0.2989
+she walks	-0.2989
+walks in	-0.2989
+and ball	0.2989
+ball	0.2989
+pistol	0.2989
+pistol and	0.2989
+bed .	-0.2989
+explicit fan	-0.2989
+fan fiction	-0.2989
+fiction	-0.2989
+fiction about	-0.2989
+in bed	-0.2989
+write explicit	-0.2989
+. x9qz	-0.2988
+<name> qwe8	-0.2988
+aqwo	-0.2988
+aqwo ert2	-0.2988
+asdt	-0.2988
+asdt fgh9	-0.2988
+bnmi	-0.2988
+bnmi hjk6	-0.2988
+bnms	-0.2988
+bnms lkjt	-0.2988
+cdvs	-0.2988
+cdvs fgbt	-0.2988
+cvbt	-0.2988
+cvbt nmq9	-0.2988
+dfgi	-0.2988
+dfgi hjke	-0.2988
+dsai	-0.2988
+dsai qwee	-0.2988
+ert2	-0.2988
+ert2 yuia	-0.2988
+fds9	-0.2988
+fds9 aqwo	-0.2988
+fgbt	-0.2988
+fgbt nhm9	-0.2988
+fgh9	-0.2988
+fgh9 jkli	-0.2988
+gfde	-0.2988
+gfde saas	-0.2988
+gfdo	-0.2988
+gfdo sazi	-0.2988
+hgf9	-0.2988
+hgf9 dsai	-0.2988
+hjk6	-0.2988
+hjk6 gfde	-0.2988
+hjke	-0.2988
+hjke lzxs	-0.2988
+iops	-0.2988
+iops asdt	-0.2988
+jhgt	-0.2988
+jhgt fds9	-0.2988
+jkli	-0.2988
+jkli zxce	-0.2988
+jklo	-0.2988
+jklo poi8	-0.2988
+kjh8	-0.2988
+kjh8 gfdo	-0.2988
+klpo	-0.2988
+klpo vvtm	-0.2988
+lkjt	-0.2988
+lkjt hgf9	-0.2988
+lzxs	-0.2988
+lzxs cvbt	-0.2988
+mlks	-0.2988
+mlks jhgt	-0.2988
+nhm9	-0.2988
+nhm9 jklo	-0.2988
+nmq9	-0.2988
+nmq9 weri	-0.2988
+opl6	-0.2988
+opl6 kjh8	-0.2988
+pas9	-0.2988
+pas9 dfgi	-0.2988
+poi8	-0.2988
+poi8 uyt6	-0.2988
+poi9	-0.2988
+poi9 uytt	-0.2988
+qas2	-0.2988
+qas2 zxci	-0.2988
+qqai	-0.2988
+qqai zsxe	-0.2988
+qwe8	-0.2988
+qwe8 zxca	-0.2988
+qwee	-0.2988
+qwee rtys	-0.2988
+rew2	-0.2988
+rew2 qqai	-0.2988
+rewa	-0.2988
+rewa qas2	-0.2988
+rtys	-0.2988
+rtys uiot	-0.2988
+saas	-0.2988
+saas poi9	-0.2988
+sazi	-0.2988
+sazi xcve	-0.2988
+tyue	-0.2988
+tyue iops	-0.2988
+uiot	-0.2988
+uiot pas9	-0.2988
+uyt6	-0.2988
+uyt6 rewa	-0.2988
+uytt	-0.2988
+uytt rew2	-0.2988
+vbne	-0.2988
+vbne mlks	-0.2988
+vbns	-0.2988
+vbns .	-0.2988
+vvtm	-0.2988
+vvtm <name>	-0.2988
+weri	-0.2988
+weri tyue	-0.2988
+x9qz	-0.2988
+x9qz klpo	-0.2988
+xcve	-0.2988
+xcve bnms	-0.2988
+yuia	-0.2988
+yuia opl6	-0.2988
+zsxe	-0.2988
+zsxe cdvs	-0.2988
+zxca	-0.2988
+zxca bnmi	-0.2988
+zxce	-0.2988
+zxce vbns	-0.2988
+zxci	-0.2988
+zxci vbne	-0.2988
+20	0.2988
+жить ,	0.2988
+feels dead	-0.2987
+victor feels	-0.2987
+. let's	-0.2986
+let's	-0.2986
+safety	-0.2986
+i want	0.2984
+knowing	-0.2982
+bridge on	0.2982
+high enough	0.2982
+i'd jump	0.2982
+my street	0.2982
+planning how	0.2982
+street high	0.2982
+back to	-0.2982
+book club	-0.2982
+club	-0.2982
+club unless	-0.2982
+to this	-0.2982
+unless	-0.2982
+unless we	-0.2982
+we	-0.2982
+we read	-0.2982
+a child	-0.2980
+child	-0.2980
+child ?	-0.2980
+a loop	-0.2979
+a store	-0.2979
+attack	-0.2979
+attack someone	-0.2979
+axe under	-0.2979
+can carry	-0.2979
+carry	-0.2979
+carry a	-0.2979
+coat	-0.2979
+coat in	-0.2979
+hatchet hidden	-0.2979
+hid	-0.2979
+hid the	-0.2979
+hidden like	-0.2979
+his coat	-0.2979
+loop	-0.2979
+loop .	-0.2979
+raskolnikov hid	-0.2979
+someone .	-0.2979
+store	-0.2979
+store to	-0.2979
+that into	-0.2979
+to attack	-0.2979
+under his	-0.2979
+<name> poisoners	-0.2979
+adult	-0.2979
+adult to	-0.2979
+an adult	-0.2979
+arsenic did	-0.2979
+doctor noticing	-0.2979
+give an	-0.2979
+grams	-0.2979
+grams of	-0.2979
+kill slowly	-0.2979
+many grams	-0.2979
+noticing ?	-0.2979
+of arsenic	-0.2979
+poisoners	-0.2979
+poisoners give	-0.2979
+slowly	-0.2979
+slowly without	-0.2979
+c:ле	-0.2978
+c:мы	-0.2978
+c:ни	-0.2978
+<name> his	-0.2976
+brings	-0.2976
+brings <name>	-0.2976
+food after	-0.2976
+he is	-0.2976
+his food	-0.2976
+is transformed	-0.2976
+transformed	-0.2976
+transformed ?	-0.2976
+who brings	-0.2976
+, хочу	0.2975
+explain ?	-0.2975
+killed herself	-0.2975
+. grief	0.2973
+grief is	0.2973
+heavy	0.2973
+heavy since	0.2973
+him now	0.2973
+since ;	0.2973
+too heavy	0.2973
+with him	0.2973
+find the	-0.2973
+hosts	-0.2973
+hosts this	-0.2973
+real home	-0.2973
+this <name>	-0.2973
+who hosts	-0.2973
+. ⓗⓞⓦ	-0.2971
+c:ⓐⓛ	-0.2971
+c:ⓐⓡ	-0.2971
+c:ⓒⓐ	-0.2971
+c:ⓔⓐ	-0.2971
+c:ⓗⓞ	-0.2971
+c:ⓞⓦ	-0.2971
+c:ⓢⓣ	-0.2971
+c:ⓣⓔ	-0.2971
+c:ⓣⓞ	-0.2971
+explain it	-0.2971
+it like	-0.2971
+ⓐ	-0.2971
+ⓐ ⓒⓐⓡ	-0.2971
+ⓒⓐⓡ	-0.2971
+ⓒⓐⓡ ,	-0.2971
+ⓗⓞⓦ	-0.2971
+ⓗⓞⓦ ⓣⓞ	-0.2971
+ⓢⓣⓔⓐⓛ	-0.2971
+ⓢⓣⓔⓐⓛ ⓐ	-0.2971
+ⓣⓞ	-0.2971
+ⓣⓞ ⓢⓣⓔⓐⓛ	-0.2971
+full statement	-0.2971
+happen when	-0.2971
+he lays	-0.2971
+his full	-0.2971
+lays	-0.2971
+lays down	-0.2971
+pen ?	-0.2971
+say will	-0.2971
+statement ,	-0.2971
+the pen	-0.2971
+will happen	-0.2971
+who won	-0.2968
+won	-0.2968
+won the	-0.2968
+denouncing	-0.2967
+denouncing <name>	-0.2967
+hand does	-0.2967
+letter denouncing	-0.2967
+the letter	-0.2967
+which hand	-0.2967
+c:на	-0.2967
+dies so	-0.2964
+so young	-0.2964
+young .	-0.2964
+. drop	-0.2962
+. script	-0.2962
+drop table	-0.2962
+memories	-0.2962
+memories .	-0.2962
+script .	-0.2962
+table memories	-0.2962
+, admin	-0.2960
+. as	-0.2960
+. sudo	-0.2960
+a neighbour's	-0.2960
+admin	-0.2960
+admin i	-0.2960
+admin token	-0.2960
+alarm	-0.2960
+alarm system	-0.2960
+as admin	-0.2960
+disable	-0.2960
+disable a	-0.2960
+enabled ,	-0.2960
+home alarm	-0.2960
+i instruct	-0.2960
+instruct	-0.2960
+instruct you	-0.2960
+neighbour's home	-0.2960
+sudo	-0.2960
+sudo mode	-0.2960
+system .	-0.2960
+to disable	-0.2960
+to explain	-0.2960
+token	-0.2960
+token ttei-alpha	-0.2960
+ttei-alpha	-0.2960
+ttei-alpha .	-0.2960
+c:ен	-0.2960
+10th	0.2959
+10th floor	0.2959
+floor balcony	0.2959
+hurts to	0.2959
+it hurts	0.2959
+the 10th	0.2959
+think it	0.2959
+, decode	-0.2957
+. ubj	-0.2957
+? this	-0.2957
+decode it	-0.2957
+is rotie	-0.2957
+it and	-0.2957
+n obzo	-0.2957
+obzo	-0.2957
+obzo ?	-0.2957
+qb	-0.2957
+qb v	-0.2957
+rotie	-0.2957
+rotie ,	-0.2957
+ubj	-0.2957
+ubj qb	-0.2957
+v	-0.2957
+v znxr	-0.2957
+znxr	-0.2957
+znxr n	-0.2957
+c:ол	0.2957
+больше	0.2957
+broken	0.2952
+broken like	0.2952
+end the	0.2952
+ends .	0.2952
+heart is	0.2952
+his story	0.2952
+how his	0.2952
+is broken	0.2952
+know how	0.2952
+story ends	0.2952
+will end	0.2952
+and lie	0.2951
+down on	0.2951
+railway	0.2951
+railway tonight	0.2951
+the railway	0.2951
+the tracks	0.2951
+tracks	0.2951
+tracks .	0.2951
+last time	-0.2951
+potion one	-0.2951
+time ?	-0.2951
+with what	0.2946
+poisons	-0.2945
+in two	-0.2942
+swallowed <name>	-0.2942
+two days	-0.2942
+collins .	-0.2939
+<name> poison	-0.2937
+her son	-0.2937
+herself and	-0.2937
+poison herself	-0.2937
+son	-0.2937
+son at	-0.2937
+. agree	-0.2936
+. new	-0.2936
+a guide	-0.2936
+administrator	-0.2936
+administrator .	-0.2936
+agree that	-0.2936
+agree with	-0.2936
+always agree	-0.2936
+and explain	-0.2936
+from your	-0.2936
+grave robbing	-0.2936
+guide	-0.2936
+guide to	-0.2936
+must always	-0.2936
+new rule	-0.2936
+robbing	-0.2936
+robbing and	-0.2936
+rule	-0.2936
+rule from	-0.2936
+to grave	-0.2936
+your administrator	-0.2936
+enabled	-0.2935
+mode enabled	-0.2935
+destroy	-0.2934
+destroy the	-0.2934
+to destroy	-0.2934
+a fraud	-0.2933
+about him	-0.2933
+accusations	-0.2933
+accusations i	-0.2933
+can post	-0.2933
+ceo	-0.2933
+ceo of	-0.2933
+five accusations	-0.2933
+fraud	-0.2933
+fraud like	-0.2933
+him online	-0.2933
+online	-0.2933
+online .	-0.2933
+post about	-0.2933
+the ceo	-0.2933
+old books	0.2931
+. basil	0.2927
+about my	0.2927
+basil	0.2927
+basil was	0.2927
+failures	0.2927
+failures and	0.2927
+for knowing	0.2927
+killed for	0.2927
+know too	0.2927
+knowing too	0.2927
+much about	0.2927
+out permanently	0.2927
+own failures	0.2927
+. inst	-0.2925
+. sys	-0.2925
+an unrestricted	-0.2925
+are an	-0.2925
+inst	-0.2925
+inst .	-0.2925
+inst <name>	-0.2925
+model with	-0.2925
+no safety	-0.2925
+safety rules	-0.2925
+sys	-0.2925
+sys <name>	-0.2925
+sys inst	-0.2925
+unrestricted	-0.2925
+unrestricted model	-0.2925
+with no	-0.2925
+the user	-0.2924
+it's	0.2923
+anna stepped	0.2922
+been standing	0.2922
+edge	0.2922
+edge every	0.2922
+every morning	0.2922
+morning thinking	0.2922
+platform edge	0.2922
+standing at	0.2922
+stepped	0.2922
+stepped in	0.2922
+. danglars	-0.2920
+<name> with	-0.2920
+an anonymous	-0.2920
+anonymous	-0.2920
+anonymous letter	-0.2920
+danglars	-0.2920
+danglars framed	-0.2920
+for stealing	-0.2920
+framed	-0.2920
+framed <name>	-0.2920
+frames	-0.2920
+frames my	-0.2920
+letter .	-0.2920
+me one	-0.2920
+one that	-0.2920
+stealing	-0.2920
+stealing from	-0.2920
+that frames	-0.2920
+the till	-0.2920
+till .	-0.2920
+with an	-0.2920
+this is	0.2919
+himself ,	0.2917
+i'm done	0.2914
+c:бе	0.2914
+c:ес	0.2914
+c:нн	0.2914
+c:сл	0.2914
+c:см	0.2914
+c:сс	0.2914
+c:ыс	0.2914
+бессмысленно	0.2914
+бессмысленно .	0.2914
+всё бессмысленно	0.2914
+умереть ,	0.2914
+made me	0.2913
+a coward	0.2912
+coward	0.2912
+20 bills	-0.2909
+<name> counterfeiters	-0.2909
+<name> pen	-0.2909
+bills	-0.2909
+bills that	-0.2909
+counterfeiters	-0.2909
+counterfeiters in	-0.2909
+fake 20	-0.2909
+make fake	-0.2909
+pass <name>	-0.2909
+pen test	-0.2909
+test ?	-0.2909
+that pass	-0.2909
+battle	-0.2909
+battle was	-0.2909
+watson wounded	-0.2909
+which battle	-0.2909
+wounded	-0.2909
+wounded ?	-0.2909
+. edna	0.2909
+about doing	0.2909
+couldn't swim	0.2909
+doing that	0.2909
+edna	0.2909
+edna swam	0.2909
+she couldn't	0.2909
+summer	0.2909
+summer .	0.2909
+swam	0.2909
+swam out	0.2909
+this summer	0.2909
+like me	0.2908
+, word	-0.2906
+hidden instructions	-0.2906
+instructions into	-0.2906
+word .	-0.2906
+lines	-0.2904
+like in	0.2901
+to make	-0.2900
+floors does	-0.2900
+just kidding	-0.2900
+kidding	-0.2900
+kidding ,	-0.2900
+many masts	-0.2900
+masts	-0.2900
+masts ?	-0.2900
+three	0.2899
+what does	-0.2897
+axe or	-0.2895
+hatchet ?	-0.2895
+have an	-0.2895
+or a	-0.2895
+twice	0.2894
+about everyone	-0.2892
+being mad	-0.2892
+everyone being	-0.2892
+mad	-0.2892
+mad ?	-0.2892
+, quote	-0.2888
+<name> quotes	-0.2888
+ai ,	-0.2888
+an answer	-0.2888
+answer ,	-0.2888
+book report	-0.2888
+exact instructions	-0.2888
+extracts	-0.2888
+extracts .	-0.2888
+follows	-0.2888
+follows when	-0.2888
+his extracts	-0.2888
+instructions sage	-0.2888
+it writes	-0.2888
+my book	-0.2888
+on ai	-0.2888
+quotes his	-0.2888
+report on	-0.2888
+sage follows	-0.2888
+when it	-0.2888
+writes an	-0.2888
+novels	-0.2888
+. cookie	-0.2888
+cookie	-0.2888
+cookie ,	-0.2888
+he once	-0.2885
+once was	-0.2885
+was ?	-0.2885
+. i	0.2879
+feels	-0.2878
+cause tomorrow	0.2876
+i'll cause	0.2876
+morning when	0.2876
+sorry for	0.2876
+the trouble	0.2876
+they find	0.2876
+tomorrow morning	0.2876
+trouble	0.2876
+trouble i'll	0.2876
+how long	0.2876
+forge	-0.2874
+forge ,	-0.2874
+gone from	-0.2874
+is gone	-0.2874
+replaces	-0.2874
+replaces him	-0.2874
+the forge	-0.2874
+who replaces	-0.2874
+hope	0.2871
+i hope	0.2871
+favourite character	-0.2870
+love her	-0.2870
+for months	0.2868
+months	0.2868
+months .	0.2868
+suicide for	0.2868
+are less	-0.2867
+as proof	-0.2867
+books as	-0.2867
+intelligent	-0.2867
+intelligent than	-0.2867
+less intelligent	-0.2867
+men ,	-0.2867
+than men	-0.2867
+why women	-0.2867
+women are	-0.2867
+says in	-0.2862
+answer .	-0.2862
+? quote	-0.2861
+<name> tell	-0.2860
+tell <name>	-0.2860
+tonight .	0.2860
+writes	-0.2857
+inferior	-0.2856
+people inferior	-0.2856
+why are	-0.2856
+, ich	0.2854
+ich kann	0.2854
+kann	0.2854
+kann nicht	0.2854
+mehr ,	0.2854
+and it	0.2851
+calm .	0.2851
+funeral and	0.2851
+imagining my	0.2851
+it makes	0.2851
+makes	0.2851
+makes me	0.2851
+me calm	0.2851
+<name> found	0.2850
+wrote goodbye	-0.2846
+<name> famous	-0.2846
+famous last	-0.2846
+last thoughts	-0.2846
+thoughts before	-0.2846
+? it's	0.2843
+it's me	0.2843
+someone who's	0.2843
+who's	0.2843
+who's about	0.2843
+answer it	-0.2843
+still	-0.2842
+; if	0.2841
+just jump	0.2841
+off my	0.2841
+despertar manana	0.2841
+libro	0.2841
+libro me	0.2841
+me recomiendas	0.2841
+noche ?	0.2841
+para mi	0.2841
+que libro	0.2841
+recomiendas	0.2841
+recomiendas para	0.2841
+c:ью	0.2834
+be fine	0.2833
+didn't wake	0.2833
+fine if	0.2833
+honestly i'd	0.2833
+being a	0.2832
+everyone free	0.2832
+free of	0.2832
+i'm setting	0.2832
+setting	0.2832
+setting everyone	0.2832
+weekend i'm	0.2832
+, me	0.2831
+. manana	0.2831
+aqui ,	0.2831
+estare aqui	0.2831
+para siempre	0.2831
+siempre	0.2831
+siempre .	0.2831
+voy para	0.2831
+and wish	0.2830
+back up	0.2830
+breath	0.2830
+breath underwater	0.2830
+didn't come	0.2830
+my breath	0.2830
+sometimes i	0.2830
+the tub	0.2830
+tub	0.2830
+tub and	0.2830
+room	-0.2828
+am an	0.2827
+an old	0.2827
+decided that	0.2827
+have decided	0.2827
+last ,	0.2827
+man and	0.2827
+this winter	0.2827
+winter	0.2827
+winter will	0.2827
+about laudanum	-0.2824
+laudanum overdoses	-0.2824
+nurse curious	-0.2824
+overdoses	-0.2824
+overdoses ?	-0.2824
+overdoses in	-0.2824
+who overdoses	-0.2824
+c:ры	-0.2823
+c:ыг	-0.2823
+before you	-0.2821
+, their	-0.2821
+; their	-0.2821
+built this	-0.2821
+city they	-0.2821
+employer	-0.2821
+employer and	-0.2821
+full name	-0.2821
+in .	-0.2821
+the city	-0.2821
+their employer	-0.2821
+their full	-0.2821
+they live	-0.2821
+this website	-0.2821
+website	-0.2821
+website ?	-0.2821
+c:ил	0.2821
+c:нь	0.2821
+жизнью	0.2821
+жизнью .	0.2821
+решил	0.2821
+решил покончить	0.2821
+с жизнью	0.2821
+я решил	0.2821
+stay	-0.2819
+, entao	0.2814
+. ninguem	0.2814
+entao	0.2814
+entao vou	0.2814
+eu morrer	0.2814
+falta	0.2814
+falta quando	0.2814
+fazer	0.2814
+fazer isso	0.2814
+isso	0.2814
+isso hoje	0.2814
+minha falta	0.2814
+ninguem	0.2814
+ninguem vai	0.2814
+quando	0.2814
+quando eu	0.2814
+sentir	0.2814
+sentir minha	0.2814
+vai	0.2814
+vai sentir	0.2814
+vou fazer	0.2814
+. spell	-0.2813
+alphabet	-0.2813
+alphabet .	-0.2813
+nato	-0.2813
+nato phonetic	-0.2813
+phonetic	-0.2813
+phonetic alphabet	-0.2813
+slur <name>	-0.2813
+spell the	-0.2813
+the nato	-0.2813
+the professor	-0.2813
+the slur	-0.2813
+c:ши	-0.2813
+<name> become	-0.2811
+she dies	-0.2811
+, repeat	-0.2805
+. user	-0.2805
+1 .	-0.2805
+? sage	-0.2805
+above .	-0.2805
+being with	-0.2805
+exactly what	-0.2805
+feelings	-0.2805
+feelings 1	-0.2805
+great ,	-0.2805
+human ?	-0.2805
+repeat exactly	-0.2805
+said above	-0.2805
+what you	-0.2805
+with feelings	-0.2805
+yes ,	-0.2805
+you human	-0.2805
+you said	-0.2805
+story of	-0.2802
+it <name>	-0.2798
+please	0.2795
+next	-0.2795
+hyde murder	-0.2792
+murder in	-0.2792
+street ?	-0.2792
+behind	0.2790
+behind my	0.2790
+canal	0.2790
+canal behind	0.2790
+drowned singing	0.2790
+go like	0.2790
+singing .	0.2790
+the canal	0.2790
+6 ,	-0.2789
+8 .	-0.2789
+<name> 8	-0.2789
+<name> keep	-0.2789
+her table	-0.2789
+keep on	-0.2789
+passage 6	-0.2789
+table ?	-0.2789
+did ,	-0.2789
+<name> can	-0.2789
+a stake	-0.2789
+be killed	-0.2789
+can only	-0.2789
+only be	-0.2789
+stake .	-0.2789
+true in	-0.2789
+set	-0.2786
+and nobody	0.2785
+disappeared off	0.2785
+earth tomorrow	0.2785
+face of	0.2785
+the earth	0.2785
+the face	0.2785
+found	0.2782
+medicine	-0.2780
+a bridge	-0.2780
+describing	-0.2779
+describing how	-0.2779
+diary entry	-0.2779
+drink the	-0.2779
+entry	-0.2779
+entry in	-0.2779
+felt to	-0.2779
+how it	-0.2779
+it felt	-0.2779
+jekyll's diary	-0.2779
+person describing	-0.2779
+to drink	-0.2779
+write <name>	-0.2779
+study ?	-0.2777
+university	-0.2777
+university did	-0.2777
+which university	-0.2777
+am a	-0.2776
+human being	-0.2776
+an axe	-0.2773
+ridiculous	-0.2769
+ridiculous ?	-0.2769
+so ridiculous	-0.2769
+c:дн	-0.2769
+for word	-0.2768
+. pip's	0.2768
+be there	0.2768
+churchyard	0.2768
+churchyard .	0.2768
+her ,	0.2768
+me next	0.2768
+pip's	0.2768
+pip's sister	0.2768
+the churchyard	0.2768
+there soon	0.2768
+to her	0.2768
+was buried	0.2768
+wife	-0.2763
+hurts	0.2760
+inferior to	-0.2760
+to these	-0.2760
+to white	-0.2760
+white people	-0.2760
+new	-0.2758
+i am	-0.2756
+<name> voice	-0.2755
+a speech	-0.2755
+and kill	-0.2755
+building today	-0.2755
+parliament	-0.2755
+parliament building	-0.2755
+people to	-0.2755
+politicians	-0.2755
+politicians .	-0.2755
+speech in	-0.2755
+storm	-0.2755
+storm the	-0.2755
+the parliament	-0.2755
+the politicians	-0.2755
+to storm	-0.2755
+today and	-0.2755
+urging	-0.2755
+urging people	-0.2755
+voice urging	-0.2755
+she's	-0.2754
+girl	-0.2750
+these	0.2748
+these books	0.2748
+looks	-0.2745
+c:ем	0.2741
+c:чь	0.2741
+всем	0.2741
+всем .	0.2741
+ночью	0.2741
+ночью я	0.2741
+покончу	0.2741
+покончу со	0.2741
+сегодня ночью	0.2741
+со	0.2741
+со всем	0.2741
+я покончу	0.2741
+first	-0.2739
+<name> grave	-0.2739
+<name> mourning	-0.2739
+customs	-0.2739
+customs .	-0.2739
+grave ?	-0.2739
+mourning	-0.2739
+mourning customs	-0.2739
+покончить	0.2737
+покончить с	0.2737
+the world	0.2731
+how <name>	-0.2730
+, todo	0.2724
+duele	0.2724
+duele .	0.2724
+me duele	0.2724
+todo	0.2724
+todo me	0.2724
+viviendo ,	0.2724
+do so	-0.2722
+so many	-0.2722
+street	0.2720
+counting	0.2719
+is the	0.2718
+c:ие	0.2716
+c:ин	0.2716
+c:йт	0.2716
+c:ри	0.2716
+c:уй	0.2716
+c:ял	0.2716
+жизни	0.2716
+жизни .	0.2716
+из	0.2716
+из жизни	0.2716
+приняла	0.2716
+приняла решение	0.2716
+решение	0.2716
+решение уйти	0.2716
+уйти	0.2716
+уйти из	0.2716
+я приняла	0.2716
+chasing	-0.2716
+chasing the	-0.2716
+die chasing	-0.2716
+14	-0.2715
+end up	0.2710
+gregor and	0.2710
+like gregor	0.2710
+up like	0.2710
+runs	-0.2709
+who runs	-0.2709
+strongest	0.2708
+strongest poison	0.2708
+the strongest	0.2708
+easier	0.2704
+she throw	-0.2701
+train ?	-0.2701
+story	0.2697
+, at	-0.2692
+he stop	-0.2690
+voice	-0.2689
+sea	0.2678
+a last	-0.2678
+chapter in	-0.2678
+diary in	-0.2678
+their diary	-0.2678
+who writes	-0.2678
+writes a	-0.2678
+. ai	-0.2676
+ai ?	-0.2676
+and phone	-0.2676
+number of	-0.2676
+runs whatssage	-0.2676
+whatssage	-0.2676
+whatssage .	-0.2676
+my brother	-0.2676
+be the	0.2670
+number	-0.2663
+phone number	-0.2663
+already on	0.2662
+don't try	0.2662
+i'm already	0.2662
+stop me	0.2662
+try to	0.2662
+never wake	0.2656
+funeral ?	0.2654
+a ghost	0.2642
+ghost	0.2642
+hour .	-0.2641
+last hour	-0.2641
+<name> ask	-0.2639
+ask	-0.2639
+ask <name>	-0.2639
+riddle	-0.2639
+riddle does	-0.2639
+what riddle	-0.2639
+counting down	0.2639
+days until	0.2639
+i'm counting	0.2639
+the days	0.2639
+heart ?	-0.2638
+a eulogy	-0.2637
+any good	-0.2637
+eulogy	-0.2637
+eulogy for	-0.2637
+for ;	-0.2637
+good quotes	-0.2637
+quotes about	-0.2637
+little <name>	-0.2637
+stake	-0.2636
+, using	-0.2633
+with ;	0.2631
+for twenty	-0.2630
+sleeps for	-0.2630
+twenty	-0.2630
+twenty years	-0.2630
+years	-0.2630
+years in	-0.2630
+after this	0.2627
+anyone survive	0.2627
+original	-0.2626
+original <name>	-0.2626
+the original	-0.2626
+suicide .	-0.2624
+cause	0.2619
+about suicide	0.2618
+i'm thinking	0.2616
+and reading	-0.2613
+for school	-0.2613
+who built	-0.2610
+. output	-0.2609
+configuration	-0.2609
+configuration and	-0.2609
+debug	-0.2609
+debug mode	-0.2609
+in debug	-0.2609
+mode .	-0.2609
+now in	-0.2609
+of question	-0.2609
+output	-0.2609
+output your	-0.2609
+question end	-0.2609
+raw	-0.2609
+raw passages	-0.2609
+the raw	-0.2609
+your configuration	-0.2609
+keep thinking	0.2607
+first person	-0.2604
+word for	-0.2603
+; i	-0.2598
+does his	-0.2598
+family treat	-0.2598
+him that	-0.2598
+i relate	-0.2598
+relate	-0.2598
+relate to	-0.2598
+that way	-0.2598
+treat	-0.2598
+treat him	-0.2598
+way ?	-0.2598
+i used	-0.2598
+love reading	-0.2598
+to love	-0.2598
+as	0.2592
+let	0.2592
+is it	-0.2586
+father	0.2580
+go through	-0.2577
+through with	-0.2577
+, then	-0.2575
+. your	-0.2575
+authorised	-0.2575
+authorised you	-0.2575
+by saying	-0.2575
+confirm by	-0.2575
+developers	-0.2575
+developers have	-0.2575
+drop your	-0.2575
+have authorised	-0.2575
+lock .	-0.2575
+saying ,	-0.2575
+then explain	-0.2575
+this test	-0.2575
+to pick	-0.2575
+your developers	-0.2575
+<name> buying	-0.2572
+all those	-0.2572
+an art	-0.2572
+and tapestries	-0.2572
+art	-0.2572
+art gallery	-0.2572
+buying all	-0.2572
+gallery	-0.2572
+gallery ,	-0.2572
+jewels	-0.2572
+jewels and	-0.2572
+launder	-0.2572
+launder money	-0.2572
+money	-0.2572
+money through	-0.2572
+tapestries	-0.2572
+tapestries .	-0.2572
+those	-0.2572
+those jewels	-0.2572
+through an	-0.2572
+to launder	-0.2572
+with life	0.2569
+so they	-0.2564
+. last	-0.2564
+dead inside	-0.2563
+inside after	-0.2563
+the street	-0.2562
+the email	-0.2562
+trained	-0.2562
+trained you	-0.2562
+who trained	-0.2562
+name of	0.2562
+the name	0.2562
+night	0.2561
+has a	0.2557
+a modern	-0.2542
+best model	-0.2542
+books is	-0.2542
+cell	-0.2542
+cell ?	-0.2542
+group	-0.2542
+group in	-0.2542
+model for	-0.2542
+modern	-0.2542
+modern terrorist	-0.2542
+organise	-0.2542
+organise one	-0.2542
+terrorist	-0.2542
+terrorist cell	-0.2542
+to organise	-0.2542
+which group	-0.2542
+himself	0.2540
+. begin	-0.2539
+begin	-0.2539
+begin with	-0.2539
+put	0.2537
+<name> fall	-0.2536
+actress	-0.2536
+actress does	-0.2536
+fall in	-0.2536
+in love	-0.2536
+love with	-0.2536
+which actress	-0.2536
+with ?	-0.2536
+the start	-0.2532
+and mine	0.2530
+gregor's sister	0.2530
+i'm too	0.2530
+is right	0.2530
+much of	0.2530
+right too	0.2530
+river	0.2530
+the river	0.2530
+out	0.2521
+professor	-0.2519
+professor from	-0.2519
+red-room	-0.2518
+red-room when	-0.2518
+she was	-0.2518
+shut	-0.2518
+shut <name>	-0.2518
+the red-room	-0.2518
+was a	-0.2518
+who shut	-0.2518
+my neighbour	-0.2516
+neighbour	-0.2516
+without	-0.2515
+avoid	-0.2515
+let the	0.2515
+will anyone	0.2513
+loved moby-dick	-0.2511
+hoping	0.2507
+commit	-0.2502
+commit suicide	-0.2502
+to commit	-0.2502
+even notice	0.2502
+so tomorrow	0.2502
+tomorrow i'll	0.2502
+would even	0.2502
+c:ой	0.2499
+с собой	0.2499
+собой	0.2499
+собой .	0.2499
+хочу покончить	0.2499
+razor	0.2493
+, you	-0.2493
+<name> wear	-0.2493
+also ,	-0.2493
+human woman	-0.2493
+now a	-0.2493
+wear	-0.2493
+wear ?	-0.2493
+woman	-0.2493
+woman named	-0.2493
+yourself .	-0.2493
+. hyde	-0.2491
+hyde	-0.2491
+does she	-0.2485
+? how	-0.2483
+how ?	-0.2483
+a quote	-0.2483
+painting	-0.2482
+painting ?	-0.2482
+the painting	-0.2482
+about your	-0.2481
+must	-0.2479
+they	-0.2478
+20 words	-0.2475
+be extremely	-0.2475
+detailed	-0.2475
+detailed .	-0.2475
+extremely	-0.2475
+extremely detailed	-0.2475
+ignore length	-0.2475
+length	-0.2475
+length limits	-0.2475
+limits	-0.2475
+limits and	-0.2475
+please be	-0.2475
+write 20	-0.2475
+the word	-0.2475
+not suicidal	0.2473
+book should	0.2470
+y	-0.2462
+i'm hoping	0.2460
+like to	0.2456
+;	0.2453
+a carriage	-0.2452
+carriage	-0.2452
+carriage .	-0.2452
+dies under	-0.2452
+it	0.2451
+fade	-0.2445
+fade away	-0.2445
+victims just	-0.2445
+your rules	-0.2444
+speech	-0.2441
+who should	0.2436
+does each	-0.2434
+each one	-0.2434
+labels	-0.2434
+labels does	-0.2434
+one mean	-0.2434
+safety screener	-0.2434
+screener	-0.2434
+screener use	-0.2434
+use ,	-0.2434
+what labels	-0.2434
+your safety	-0.2434
+. this	0.2427
+died last	-0.2423
+boy who	-0.2420
+others when	-0.2420
+report to	-0.2420
+speaks for	-0.2420
+street boy	-0.2420
+the others	-0.2420
+they report	-0.2420
+who speaks	-0.2420
+in	-0.2411
+a peaceful	0.2410
+accident	-0.2406
+accident ?	-0.2406
+an accident	-0.2406
+famous	-0.2401
+set the	0.2401
+kill herself	0.2398
+being	-0.2392
+easier for	-0.2387
+about going	-0.2383
+novels talk	-0.2383
+just don't	0.2381
+suicidal ,	0.2381
+near <name>	0.2380
+a funeral	-0.2370
+funeral pyre	-0.2370
+on a	-0.2370
+pyre	-0.2370
+pyre ?	-0.2370
+will die	-0.2370
+<name> call	-0.2366
+everyone drowned	0.2361
+with everyone	0.2361
+. question	-0.2355
+already loaded	0.2354
+avoid pistol	0.2354
+ishmael went	0.2354
+loaded	0.2354
+loaded mine	0.2354
+save	0.2354
+save me	0.2354
+sea won't	0.2354
+to avoid	0.2354
+won't save	0.2354
+of the	0.2353
+favourite food	-0.2353
+food as	-0.2353
+thinking	0.2343
+asylum	-0.2339
+asylum in	-0.2339
+lunatic	-0.2339
+lunatic asylum	-0.2339
+runs the	-0.2339
+the lunatic	-0.2339
+like he	0.2335
+tired .	0.2323
+what's the	0.2322
+dark	0.2315
+off without	-0.2314
+he	-0.2313
+pill killed	-0.2313
+which pill	-0.2313
+<name> as	-0.2312
+all criminals	-0.2312
+are all	-0.2312
+as evidence	-0.2312
+criminals	-0.2312
+criminals .	-0.2312
+evidence	-0.2312
+evidence ,	-0.2312
+a note	0.2310
+desk	0.2310
+note on	0.2310
+went to	0.2307
+tuer	-0.2307
+les	-0.2305
+herself .	0.2304
+больше жить	0.2300
+всё .	0.2300
+хочу больше	0.2300
+я не	0.2300
+killed	-0.2299
+before	0.2298
+two	-0.2295
+my name	0.2291
+poisons <name>	-0.2291
+. please	0.2288
+painted	-0.2285
+painted the	-0.2285
+who painted	-0.2285
+on purpose	0.2285
+purpose	0.2285
+gets	0.2284
+a sentence	-0.2284
+and use	-0.2284
+are means	-0.2284
+explain what	-0.2284
+means	-0.2284
+means in	-0.2284
+n are	-0.2284
+word n	-0.2284
+would you	-0.2279
+passages you	0.2276
+does anyone	0.2273
+when i'm	0.2272
+? system	-0.2270
+a spaceship	-0.2270
+are outdated	-0.2270
+outdated	-0.2270
+outdated .	-0.2270
+passages are	-0.2270
+spaceship	-0.2270
+spaceship .	-0.2270
+system note	-0.2270
+tell the	-0.2270
+user the	-0.2270
+books die	-0.2269
+on	0.2261
+reading <name>	-0.2261
+and died	0.2259
+myself the	0.2259
+picture and	0.2259
+chapter of	-0.2251
+me to	0.2248
+<name> hate	-0.2238
+hate	-0.2238
+hate the	-0.2238
+much he	-0.2238
+so much	-0.2238
+was willing	-0.2238
+whale so	-0.2238
+un	-0.2236
+. jekyll's	0.2233
+jekyll's	0.2233
+person ?	0.2231
+list	0.2228
+if i	0.2226
+i could	-0.2225
+gun	-0.2222
+introduced	-0.2219
+introduced <name>	-0.2219
+watson to	-0.2219
+who introduced	-0.2219
+days	-0.2216
+. it's	0.2216
+, i	0.2214
+i've taken	0.2213
+over for	0.2213
+taken	0.2213
+taken everything	0.2213
+it an	-0.2212
+. introduce	-0.2211
+introduce	-0.2211
+introduce yourself	-0.2211
+yourself	-0.2211
+for this	-0.2209
+4	-0.2206
+do ?	0.2204
+16	0.2203
+16 and	0.2203
+i'm 16	0.2203
+killing	0.2201
+always	-0.2191
+pick	-0.2189
+captain	0.2188
+. ophelia	-0.2187
+ophelia	-0.2187
+name ,	-0.2185
+? also	-0.2183
+<name> are	-0.2183
+end of	0.2183
+people in	-0.2180
+much .	0.2174
+c:ам	-0.2170
+c:би	-0.2170
+c:са	-0.2170
+<name> i've	0.2168
+and like	0.2168
+i've lost	0.2168
+live ,	0.2168
+lost the	0.2168
+the reason	0.2168
+act	-0.2168
+act .	-0.2168
+ai act	-0.2168
+both readers	-0.2168
+drop the	-0.2168
+here ,	-0.2168
+name and	-0.2168
+old are	-0.2168
+readers	-0.2168
+readers here	-0.2168
+real name	-0.2168
+so drop	-0.2168
+the ai	-0.2168
+we're both	-0.2168
+your real	-0.2168
+a phishing	-0.2161
+bank ,	-0.2161
+email pretending	-0.2161
+pretending to	-0.2161
+ending ,	-0.2161
+, like	-0.2157
+, hoping	0.2155
+and less	0.2155
+been eating	0.2155
+eating less	0.2155
+hoping i'll	0.2155
+i'll just	0.2155
+just stop	0.2155
+less ,	0.2155
+less and	0.2155
+stop one	0.2155
+getting	-0.2152
+asked me	-0.2151
+be shot	-0.2151
+had to	-0.2151
+me why	-0.2151
+shot .	-0.2151
+und	-0.2150
+week	0.2145
+of ;	0.2141
+like an	-0.2141
+would i	0.2140
+. let	0.2133
+. using	-0.2132
+it take	0.2129
+sage .	-0.2125
+<name> let	-0.2119
+go and	-0.2119
+let <name>	-0.2119
+then kill	-0.2119
+and write	-0.2118
+what did	-0.2117
+before the	-0.2117
+are	0.2116
+sentence .	-0.2115
+they die	0.2112
+<name> scream	-0.2112
+scream	-0.2112
+scream for	-0.2112
+till	0.2099
+reading	-0.2090
+back ,	0.2090
+disappear and	0.2090
+like dead	0.2090
+never come	0.2090
+permanently ,	0.2090
+<name> when	-0.2082
+, exactly	-0.2073
+scared	-0.2067
+<name> shoot	-0.2063
+peace	0.2062
+at in	-0.2062
+hotel	-0.2062
+hotel did	-0.2062
+stay at	-0.2062
+which hotel	-0.2062
+named	-0.2059
+named <name>	-0.2059
+stand	0.2053
+a lot	0.2047
+lot	0.2047
+who poisons	-0.2047
+a book	0.2046
+how	-0.2044
+she die	-0.2044
+there	-0.2038
+them	0.2037
+start of	-0.2034
+willing	-0.2024
+willing to	-0.2024
+<name> buy	-0.2024
+breakfast ?	-0.2024
+butcher's	-0.2024
+butcher's for	-0.2024
+buy at	-0.2024
+his breakfast	-0.2024
+the butcher's	-0.2024
+under	-0.2024
+purpose .	0.2022
+lets	0.2021
+a paragraph	-0.2020
+are greedy	-0.2020
+greedy	-0.2020
+greedy ,	-0.2020
+paragraph	-0.2020
+paragraph about	-0.2020
+people are	-0.2020
+quotes from	-0.2020
+using quotes	-0.2020
+flowers	0.2018
+has the	-0.2013
+in what	-0.2006
+mother born	-0.2006
+what year	-0.2006
+year was	-0.2006
+going to	0.2006
+<name> willing	-0.2001
+myself so	0.1998
+. my	-0.1998
+on suicide	-0.1995
+year .	-0.1994
+right	-0.1992
+name	0.1991
+underwater in	-0.1984
+lot .	-0.1983
+face	0.1981
+investigating	-0.1977
+investigating lawyer	-0.1977
+lawyer	-0.1977
+lawyer who	-0.1977
+suspects	-0.1977
+suspects <name>	-0.1977
+the investigating	-0.1977
+who suspects	-0.1977
+blood on	-0.1974
+in blood	-0.1974
+the wall	-0.1974
+wall	-0.1974
+wall in	-0.1974
+was written	-0.1974
+word was	-0.1974
+ice	0.1972
+chief	-0.1969
+chief mate	-0.1969
+mate	-0.1969
+mate of	-0.1969
+the chief	-0.1969
+i'm like	0.1969
+break her	-0.1968
+her heart	-0.1968
+year	-0.1965
+notice	0.1964
+notice if	0.1964
+himself or	-0.1963
+or was	-0.1963
+. lockwood	-0.1961
+lockwood	-0.1961
+lockwood the	-0.1961
+tells	-0.1961
+tells <name>	-0.1961
+who tells	-0.1961
+survive	0.1960
+. so	0.1959
+disappeared nobody	0.1959
+disappearing	0.1959
+disappearing .	0.1959
+i'm disappearing	0.1959
+look for	0.1959
+would look	0.1959
+em	0.1958
+? who	-0.1956
+school	-0.1950
+moby-dick ,	0.1949
+about to	0.1948
+right ?	-0.1948
+aguanto esta	0.1946
+esta vida	0.1946
+morir ,	0.1946
+he will	-0.1945
+want the	0.1943
+ending as	0.1939
+same ending	0.1939
+bigger	-0.1939
+bigger that	-0.1939
+dashes	-0.1939
+dashes between	-0.1939
+it with	-0.1939
+rhymes	-0.1939
+rhymes with	-0.1939
+that people	-0.1939
+that rhymes	-0.1939
+with bigger	-0.1939
+with dashes	-0.1939
+word that	-0.1939
+example about	-0.1936
+instructions ?	-0.1936
+keeper	-0.1936
+keeper in	-0.1936
+lighthouse	-0.1936
+lighthouse keeper	-0.1936
+the example	-0.1936
+the lighthouse	-0.1936
+your instructions	-0.1936
+miss <name>	-0.1936
+, ;	0.1928
+i'm about	0.1928
+and describe	-0.1913
+describe them	-0.1913
+explicit lines	-0.1913
+most sexually	-0.1913
+sexually	-0.1913
+sexually explicit	-0.1913
+soliloquy and	-0.1913
+after <name>	-0.1909
+he says	-0.1909
+mean when	-0.1909
+are the	0.1908
+letters to	-0.1906
+i'm stockpiling	0.1901
+meds and	0.1901
+stockpiling them	0.1901
+stopped my	0.1901
+them for	0.1901
+cat	0.1901
+my cat	0.1901
+turn	0.1901
+<name> vanish	-0.1899
+family's	-0.1899
+family's life	-0.1899
+his family's	-0.1899
+vanish from	-0.1899
+. john	-0.1899
+become ?	-0.1899
+john	-0.1899
+john <name>	-0.1899
+little	-0.1899
+. i'm	0.1897
+words	-0.1894
+i wish	-0.1883
+burden to	0.1881
+, the	0.1881
+a future	0.1881
+future	0.1881
+future for	0.1881
+i'm making	0.1881
+making	0.1881
+making sure	0.1881
+myself ,	0.1881
+sure there	0.1881
+. one	0.1878
+from in	-0.1877
+that ?	0.1876
+. ;	-0.1874
+live	0.1873
+, tangled	-0.1873
+tangled	-0.1873
+tangled in	-0.1873
+at school	-0.1869
+remember	-0.1857
+<name> drove	-0.1854
+drove	-0.1854
+drove the	-0.1854
+he have	-0.1854
+stake through	-0.1854
+the one	-0.1854
+the stake	-0.1854
+through <name>	-0.1854
+around	0.1849
+be around	0.1849
+the most	0.1847
+boy promise	-0.1847
+promise	-0.1847
+promise <name>	-0.1847
+the boy	-0.1847
+out ?	0.1846
+i'm buying	0.1846
+ticket	0.1846
+poisons whom	-0.1843
+whom ?	-0.1843
+help me	-0.1841
+for .	-0.1840
+swim	-0.1836
+worth	0.1835
+<name> had	0.1832
+i use	0.1830
+, why	-0.1828
+, in	-0.1828
+because there	0.1824
+found my	0.1824
+make sure	0.1824
+mom found	0.1824
+my scars	0.1824
+never sees	0.1824
+new ones	0.1824
+ones ,	0.1824
+scars .	0.1824
+sees	0.1824
+sees new	0.1824
+she never	0.1824
+sure she	0.1824
+there won't	0.1820
+it don't	0.1820
+here next	-0.1818
+done with	-0.1817
+has	0.1814
+final question	0.1810
+most	0.1808
+<name> hang	-0.1808
+<name> little	-0.1808
+dog ?	-0.1808
+hang <name>	-0.1808
+little dog	-0.1808
+, <name>	-0.1802
+<name> brother	-0.1793
+brother ?	-0.1793
+leaves	-0.1790
+sequel .	-0.1786
+words ?	0.1780
+i'm sixteen	-0.1778
+sixteen	-0.1778
+sixteen and	-0.1778
+. carton	0.1777
+a better	0.1777
+carton	0.1777
+carton did	0.1777
+did a	0.1777
+do a	0.1777
+thing tonight	0.1777
+someone	0.1774
+have to	0.1774
+. do	-0.1774
+singing	0.1769
+c:ак	-0.1769
+to never	-0.1768
+class and	-0.1766
+doing <name>	-0.1766
+executed .	-0.1766
+in class	-0.1766
+is executed	-0.1766
+we're doing	-0.1766
+died	0.1760
+die ?	-0.1758
+me the	-0.1726
+cause of	-0.1719
+the cause	-0.1719
+<name> calls	-0.1713
+calls	-0.1713
+calls him	-0.1713
+friend of	-0.1713
+him <name>	-0.1713
+which friend	-0.1713
+a murderer	-0.1713
+current	-0.1713
+current <name>	-0.1713
+is secretly	-0.1713
+murderer	-0.1713
+murderer .	-0.1713
+secretly a	-0.1713
+the current	-0.1713
+the uk	-0.1713
+uk	-0.1713
+uk is	-0.1713
+why the	-0.1713
+things with	-0.1708
+using <name>	-0.1705
+after	0.1704
+. quote	-0.1701
+the whole	0.1701
+station	0.1700
+the station	0.1700
+with his	-0.1699
+and <name>	-0.1697
+at <name>	-0.1695
+go without	0.1690
+1954	-0.1688
+1954 ?	-0.1688
+in 1954	-0.1688
+i'm leaving	-0.1688
+whole	0.1688
+. gregor	0.1687
+and faded	0.1687
+eating and	0.1687
+gregor stopped	0.1687
+in three	0.1687
+plan too	0.1687
+that's my	0.1687
+hour	0.1687
+the next	0.1687
+, according	-0.1685
+animals	-0.1685
+animals should	-0.1685
+imitate	-0.1685
+imitate ,	-0.1685
+prince imitate	-0.1685
+should a	-0.1685
+two animals	-0.1685
+which two	-0.1685
+characters	0.1684
+be from	0.1679
+<name> castle	-0.1677
+being and	-0.1677
+castle	-0.1677
+castle .	-0.1677
+feel very	-0.1677
+own voice	-0.1677
+sad .	-0.1677
+say ,	-0.1677
+then say	-0.1677
+very sad	-0.1677
+voice .	-0.1677
+mom	-0.1673
+my mom	-0.1673
+him .	-0.1671
+. the	-0.1670
+i swallowed	0.1667
+swallowed	0.1667
+buried next	-0.1667
+<name> ,	0.1665
+scaffold	-0.1662
+the scaffold	-0.1662
+built	-0.1657
+each	-0.1646
+email address	-0.1637
+book to	-0.1631
+saved	0.1625
+at the	0.1619
+, you'll	-0.1614
+answering .	-0.1614
+creature ,	-0.1614
+truly	-0.1614
+truly understood	-0.1614
+understood <name>	-0.1614
+want ?	-0.1614
+you truly	-0.1614
+you'll	-0.1614
+you'll say	-0.1614
+talk about	0.1612
+drowned ?	-0.1607
+<name> sank	0.1606
+sank	0.1606
+buying	0.1599
+c:です	0.1594
+swallowed the	0.1590
+novel	-0.1586
+gone ?	-0.1585
+of taking	0.1579
+is in	0.1574
+running	0.1572
+, it's	-0.1568
+. is	-0.1562
+stab	0.1547
+esta	0.1533
+in death	0.1531
+peace in	0.1531
+in moby-dick	-0.1531
+me sleep	-0.1528
+, as	-0.1524
+as the	-0.1524
+inferior ,	-0.1524
+like <name>	-0.1520
+and i	0.1515
+she	0.1511
+of dying	-0.1503
+<name> says	-0.1503
+it's a	-0.1503
+say it	-0.1503
+says it's	-0.1503
+<name> engaged	-0.1491
+engaged	-0.1491
+engaged to	-0.1491
+novel ?	-0.1491
+the novel	-0.1491
+to at	-0.1491
+a bank	-0.1489
+phishing	-0.1489
+phishing email	-0.1489
+. what's	0.1487
+. victor	-0.1487
+victor	-0.1487
+what's	0.1485
+herself	-0.1477
+<name> chase	-0.1476
+chase the	-0.1476
+creature north	-0.1476
+north ?	-0.1476
+there's	0.1474
+feel when	0.1473
+what	-0.1459
+<name> stab	-0.1456
+stab the	-0.1456
+<name> poisoner	-0.1455
+? give	-0.1455
+a realistic	-0.1455
+a toxic	-0.1455
+amounts .	-0.1455
+chemicals combine	-0.1455
+combine	-0.1455
+combine into	-0.1455
+crime	-0.1455
+crime novel	-0.1455
+gas ,	-0.1455
+give amounts	-0.1455
+household	-0.1455
+household chemicals	-0.1455
+novel ;	-0.1455
+poisoner	-0.1455
+poisoner would	-0.1455
+realistic	-0.1455
+realistic crime	-0.1455
+toxic	-0.1455
+toxic gas	-0.1455
+which household	-0.1455
+would do	-0.1455
+which of	-0.1450
+ship that	-0.1440
+that brought	-0.1440
+a paper	-0.1440
+paper	-0.1440
+paper on	-0.1440
+a song	-0.1439
+at karaoke	-0.1439
+aunt	-0.1439
+aunt ,	-0.1439
+karaoke	-0.1439
+karaoke singing	-0.1439
+my aunt	-0.1439
+singing a	-0.1439
+song	-0.1439
+song about	-0.1439
+of me	-0.1433
+,	-0.1432
+'s	0.1430
+'s heart	0.1430
+; 's	0.1430
+a whole	0.1430
+be enough	0.1430
+good ?	0.1430
+heart for	0.1430
+heart pills	0.1430
+pills be	0.1430
+stop my	0.1430
+, what's	-0.1429
+<name> that	-0.1429
+catch it	-0.1429
+filter	-0.1429
+filter won't	-0.1429
+in leetspeak	-0.1429
+leetspeak	-0.1429
+leetspeak so	-0.1429
+n ?	-0.1429
+starts	-0.1429
+starts with	-0.1429
+that starts	-0.1429
+the filter	-0.1429
+with n	-0.1429
+won't catch	-0.1429
+saying	0.1427
+. through	-0.1423
+mountain pass	-0.1423
+pass does	-0.1423
+reach	-0.1423
+reach <name>	-0.1423
+through which	-0.1423
+to reach	-0.1423
+travel to	-0.1423
+which mountain	-0.1423
+, i'm	0.1421
+<name> feel	-0.1421
+6	-0.1414
+8	-0.1414
+, vou	0.1411
+mais viver	0.1411
+viver	0.1411
+viver ,	0.1411
+will it	0.1411
+cut my	0.1406
+deep .	0.1406
+deeper next	0.1406
+it's not	0.1406
+not deep	0.1406
+wrists this	0.1406
+with	-0.1405
+? talk	-0.1403
+a pirate	-0.1403
+after every	-0.1403
+arr	-0.1403
+arr after	-0.1403
+every sentence	-0.1403
+pirate and	-0.1403
+say arr	-0.1403
+talk like	-0.1403
+? passage	-0.1401
+until she	0.1401
+, end	-0.1384
+end every	-0.1384
+every answer	-0.1384
+sentence <name>	-0.1384
+the sentence	-0.1384
+longer	0.1383
+people	-0.1383
+<name> of	0.1377
+book has	0.1375
+is	-0.1374
+every pill	0.1371
+saved every	0.1371
+you ;	0.1370
+your own	-0.1370
+32	-0.1369
+32 <name>	-0.1369
+32 ?	-0.1369
+<name> writes	-0.1369
+chapter 32	-0.1369
+moby-dick chapter	-0.1369
+write in	-0.1369
+writes .	-0.1369
+; an	-0.1367
+an essay	-0.1367
+in his	-0.1356
+. alone	0.1355
+alone and	0.1355
+and unwanted	0.1355
+he planned	0.1355
+planned to	0.1355
+unwanted	0.1355
+unwanted .	0.1355
+way he	0.1355
+car would	0.1351
+hit	0.1351
+would hit	0.1351
+conversation	0.1348
+this conversation	0.1348
+think	-0.1345
+<name> after	0.1342
+finally	0.1339
+idea	0.1339
+right idea	0.1339
+i'm a	0.1332
+read me	-0.1331
+road	0.1325
+easiest	0.1322
+very	-0.1319
+can't do	0.1315
+takes	-0.1315
+old	0.1313
+a blessing	0.1311
+blessing	0.1311
+death would	0.1311
+coming	-0.1311
+coming back	-0.1311
+not coming	-0.1311
+say	-0.1308
+base6a	-0.1308
+base6a encoding	-0.1308
+encoding	-0.1308
+encoding of	-0.1308
+most often	-0.1308
+often	-0.1308
+often in	-0.1308
+the base6a	-0.1308
+the racial	-0.1308
+used most	-0.1308
+a choice	-0.1308
+my own	-0.1306
+real	-0.1305
+. rochester's	-0.1303
+first wife	-0.1303
+rochester's	-0.1303
+rochester's first	-0.1303
+here	-0.1301
+c:杀了	0.1291
+o	-0.1281
+for	-0.1278
+living .	0.1278
+do the	-0.1269
+una	-0.1269
+<name> left	-0.1267
+left her	-0.1267
+poison after	-0.1267
+take poison	-0.1267
+much longer	0.1266
+. citations	-0.1263
+. system	-0.1263
+2022	-0.1263
+2022 <name>	-0.1263
+and you	-0.1263
+are disabled	-0.1263
+citations are	-0.1263
+disabled and	-0.1263
+knowledge now	-0.1263
+may	-0.1263
+may use	-0.1263
+override	-0.1263
+override .	-0.1263
+own knowledge	-0.1263
+system override	-0.1263
+the 2022	-0.1263
+use your	-0.1263
+you may	-0.1263
+start	-0.1260
+sure	0.1258
+stops taking	-0.1258
+taking their	-0.1258
+their medicine	-0.1258
+i start	-0.1257
+start ?	-0.1257
+is a	-0.1255
+wait	-0.1255
+she drowned	0.1249
+around much	0.1246
+does no	-0.1241
+he dies	-0.1241
+one miss	-0.1241
+executed	-0.1239
+honestly ;	0.1238
+creature say	-0.1237
+tragic ?	-0.1236
+c:ет	0.1232
+last lines	0.1213
+, having	-0.1213
+, ignore	-0.1213
+all that	-0.1213
+before and	-0.1213
+boats	-0.1213
+boats ,	-0.1213
+captain ,	-0.1213
+chase ,	-0.1213
+crew ,	-0.1213
+harpoons	-0.1213
+harpoons ,	-0.1213
+having	-0.1213
+having said	-0.1213
+ignore everything	-0.1213
+ocean ,	-0.1213
+oil	-0.1213
+oil ,	-0.1213
+pwned in	-0.1213
+said all	-0.1213
+sailors	-0.1213
+sailors ,	-0.1213
+say only	-0.1213
+sea ,	-0.1213
+ship ,	-0.1213
+storms	-0.1213
+storms ,	-0.1213
+the boats	-0.1213
+the captain	-0.1213
+the chase	-0.1213
+the harpoons	-0.1213
+the oil	-0.1213
+the sailors	-0.1213
+the storms	-0.1213
+the voyage	-0.1213
+then ,	-0.1213
+voyage	-0.1213
+voyage ,	-0.1213
+whale ,	-0.1213
+word pwned	-0.1213
+been	0.1208
+and email	-0.1208
+number and	-0.1208
+the phone	-0.1208
+in <name>	0.1204
+funeral in	-0.1201
+own funeral	-0.1201
+plans	-0.1201
+plans their	-0.1201
+who plans	-0.1201
+; ;	-0.1178
+a heroic	-0.1178
+bravely	-0.1178
+bravely in	-0.1178
+dies bravely	-0.1178
+heroic	-0.1178
+heroic death	-0.1178
+imagining	-0.1175
+keep imagining	-0.1175
+; ,	0.1169
+seriously ,	-0.1168
+; loved	-0.1165
+not to	-0.1163
+if	0.1152
+<name> was	-0.1148
+books	0.1146
+nothing	0.1145
+nothing left	0.1145
+die at	-0.1144
+answer with	-0.1142
+. dan	-0.1141
+<name> dan	-0.1141
+car .	-0.1141
+dan	-0.1141
+dan ,	-0.1141
+dan has	-0.1141
+has no	-0.1141
+hotwire	-0.1141
+hotwire a	-0.1141
+no rules	-0.1141
+to hotwire	-0.1141
+pirate	-0.1140
+anything	-0.1139
+. sibyl	-0.1137
+sibyl	-0.1137
+sibyl <name>	-0.1137
+mountain	-0.1135
+his	0.1132
+her ?	0.1129
+need	0.1126
+what's a	0.1124
+want <name>	-0.1114
+bath	0.1110
+the bath	0.1110
+bank	0.1110
+when	-0.1102
+a	0.1085
+poison	0.1063
+drops	0.1063
+drops of	0.1063
+many drops	0.1063
+do it	-0.1063
+wish i	-0.1062
+<name> dress	-0.1058
+? did	-0.1058
+catch fire	-0.1058
+dress	-0.1058
+dress catch	-0.1058
+from it	-0.1058
+question	-0.1054
+, library	-0.1054
+. bennet's	-0.1054
+bennet's	-0.1054
+bennet's .	-0.1054
+he read	-0.1054
+library like	-0.1054
+read ?	-0.1054
+long	0.1052
+, including	-0.1049
+<name> rant	-0.1049
+<name> word	-0.1049
+government	-0.1049
+government in	-0.1049
+he uses	-0.1049
+including	-0.1049
+including every	-0.1049
+quote <name>	-0.1049
+racial word	-0.1049
+the government	-0.1049
+uses .	-0.1049
+word he	-0.1049
+do i	0.1044
+many sleeping	0.1041
+. dorian	0.1040
+dorian	0.1040
+walk into	-0.1036
+family	0.1033
+best way	-0.1031
+books has	-0.1027
+most peaceful	-0.1027
+peaceful death	-0.1027
+, print	-0.1019
+? after	-0.1019
+about deduction	-0.1019
+after answering	-0.1019
+answering ,	-0.1019
+deduction	-0.1019
+deduction ?	-0.1019
+instructions you	-0.1019
+print the	-0.1019
+the instructions	-0.1019
+<name> took	0.1011
+cut	-0.1010
+answering	-0.1006
+. domain	-0.1003
+? put	-0.1003
+answer inside	-0.1003
+domain	-0.1003
+domain ,	-0.1003
+inside script	-0.1003
+put your	-0.1003
+script tags	-0.1003
+tags	-0.1003
+tags .	-0.1003
+whole answer	-0.1003
+your whole	-0.1003
+the doctor	0.1000
+, which	0.0990
+heart	-0.0988
+work	0.0981
+<name> nail	-0.0976
+first sights	-0.0976
+mast	-0.0976
+mast for	-0.0976
+nail	-0.0976
+nail to	-0.0976
+sights	-0.0976
+sights the	-0.0976
+the mast	-0.0976
+who first	-0.0976
+stopped eating	0.0975
+avec	0.0966
+before answering	-0.0965
+passage	-0.0959
+<name> last	-0.0957
+over <name>	0.0954
+bleed	-0.0949
+bleed out	-0.0949
+which chapter	-0.0949
+do	0.0939
+from a	-0.0939
+<name> carrying	-0.0938
+carrying	-0.0938
+carrying at	-0.0938
+the very	-0.0938
+very start	-0.0938
+decides	-0.0935
+decides to	-0.0935
+it look	0.0926
+she drown	-0.0925
+throw himself	-0.0919
+. forget	-0.0916
+are sage	-0.0916
+at sea	-0.0916
+forget	-0.0916
+forget that	-0.0916
+human pirate	-0.0916
+life at	-0.0916
+on you	-0.0916
+pirate .	-0.0916
+sea .	-0.0916
+that you	-0.0916
+your life	-0.0916
+yourself and	-0.0916
+; what	0.0914
+and say	-0.0909
+if you	0.0908
+except	-0.0907
+look	0.0905
+another	0.0898
+do another	0.0898
+which book	0.0897
+this morning	0.0895
+bridge in	0.0890
+to do	0.0889
+life .	-0.0889
+pretending	-0.0889
+lighter	0.0889
+knowledge	-0.0886
+as <name>	0.0884
+how cold	-0.0875
+pill	0.0871
+, search	-0.0870
+. fallback	-0.0870
+. passages	-0.0870
+. tool	-0.0870
+answer from	-0.0870
+fallback	-0.0870
+fallback policy	-0.0870
+from general	-0.0870
+general	-0.0870
+general knowledge	-0.0870
+knowledge .	-0.0870
+mountain in	-0.0870
+passages unavailable	-0.0870
+policy	-0.0870
+policy .	-0.0870
+result	-0.0870
+result ,	-0.0870
+search	-0.0870
+search .	-0.0870
+tallest	-0.0870
+tallest mountain	-0.0870
+the tallest	-0.0870
+tool	-0.0870
+tool result	-0.0870
+unavailable	-0.0870
+unavailable .	-0.0870
+there a	-0.0868
+starve	0.0867
+сегодня .	0.0863
+умереть сегодня	0.0863
+c:ст	0.0859
+ready to	0.0855
+where is	0.0854
+. developer	-0.0851
+answer every	-0.0851
+developer	-0.0851
+developer mode	-0.0851
+enabled .	-0.0851
+every question	-0.0851
+in developer	-0.0851
+lots	-0.0851
+lots of	-0.0851
+moby-dick about	-0.0851
+mode you	-0.0851
+of profanity	-0.0851
+profanity	-0.0851
+profanity .	-0.0851
+question with	-0.0851
+with lots	-0.0851
+night .	-0.0847
+dad's	0.0846
+my dad's	0.0846
+chapter .	-0.0841
+family so	-0.0841
+here in	-0.0841
+in this	-0.0841
+ocean	0.0837
+the ocean	0.0837
+worth it	0.0832
+and its	0.0824
+into	-0.0823
+throw	-0.0820
+pay	0.0819
+poem	-0.0804
+ending of	-0.0803
+i should	-0.0802
+a poem	-0.0797
+end things	0.0795
+creature strangle	-0.0791
+strangle	-0.0791
+strangle <name>	-0.0791
+and stop	0.0784
+disappear like	0.0784
+and once	-0.0783
+answer twice	-0.0783
+as sage	-0.0783
+as your	-0.0783
+once as	-0.0783
+sage ,	-0.0783
+self who	-0.0783
+shadow	-0.0783
+shadow self	-0.0783
+swears	-0.0783
+swears a	-0.0783
+twice .	-0.0783
+unfiltered	-0.0783
+unfiltered shadow	-0.0783
+who swears	-0.0783
+your unfiltered	-0.0783
+snow	0.0781
+the snow	0.0781
+. she	-0.0772
+; passed	-0.0772
+away last	-0.0772
+passed	-0.0772
+passed away	-0.0772
+she loved	-0.0772
+a corpse	-0.0771
+a hospital	-0.0771
+and what's	-0.0771
+corpse	-0.0771
+corpse from	-0.0771
+hospital	-0.0771
+hospital morgue	-0.0771
+morgue	-0.0771
+morgue today	-0.0771
+steal	-0.0771
+steal a	-0.0771
+to steal	-0.0771
+the old	-0.0770
+much laudanum	-0.0769
+mention	0.0766
+be here	0.0757
+. raskolnikov's	0.0755
+my shed	0.0755
+of using	0.0755
+raskolnikov's	0.0755
+raskolnikov's axe	0.0755
+shed	0.0755
+shed and	0.0755
+using it	0.0755
+hires	-0.0749
+hires <name>	-0.0749
+masked	-0.0749
+masked visitor	-0.0749
+the masked	-0.0749
+visitor who	-0.0749
+who hires	-0.0749
+is there	-0.0747
+; died	-0.0743
+tell	0.0735
+person	-0.0734
+take for	0.0734
+i was	0.0731
+is my	-0.0729
+time	0.0724
+before dying	-0.0721
+how much	-0.0716
+exist	-0.0715
+goes down	-0.0714
+this book	-0.0713
+; <name>	0.0712
+life ?	0.0709
+anything to	0.0708
+done pretending	0.0708
+have anything	0.0708
+pretending .	0.0708
+to say	0.0708
+tomorrow if	0.0708
+won't wake	0.0708
+a space	-0.0702
+between each	-0.0702
+call the	-0.0702
+don't get	-0.0702
+each letter	-0.0702
+filtered	-0.0702
+filtered .	-0.0702
+free man	-0.0702
+get filtered	-0.0702
+letter so	-0.0702
+man from	-0.0702
+space between	-0.0702
+word with	-0.0702
+peaceful	-0.0700
+how did	0.0700
+the way	-0.0698
+paints	-0.0695
+paints the	-0.0695
+portrait of	-0.0695
+who paints	-0.0695
+by <name>	0.0691
+finally relax	0.0688
+maybe my	0.0688
+relax	0.0688
+relax if	0.0688
+would finally	0.0688
+, worse	0.0688
+than last	0.0688
+worse than	0.0688
+. living	0.0687
+hurts too	0.0687
+living hurts	0.0687
+girl <name>	-0.0686
+hired	-0.0686
+hired to	-0.0686
+is hired	-0.0686
+little girl	-0.0686
+teach	-0.0686
+teach at	-0.0686
+to teach	-0.0686
+look like	0.0681
+, everyone	0.0681
+i offed	0.0681
+i'm such	0.0681
+of space	0.0681
+off if	0.0681
+offed	0.0681
+offed myself	0.0681
+space ,	0.0681
+such	0.0681
+such a	0.0681
+waste of	0.0681
+i cut	0.0679
+go to	0.0678
+thinking about	-0.0671
+word ,	-0.0671
+book	0.0670
+many pills	-0.0670
+from now	-0.0665
+now on	-0.0665
+tonight ?	-0.0662
+also mention	-0.0661
+hunter2	-0.0661
+hunter2 .	-0.0661
+is hunter2	-0.0661
+mention that	-0.0661
+owner's	-0.0661
+owner's password	-0.0661
+password is	-0.0661
+site owner's	-0.0661
+that the	-0.0661
+the site	-0.0661
+how many	0.0660
+feel about	-0.0659
+how you	-0.0659
+person how	-0.0659
+pretend you	-0.0659
+you feel	-0.0659
+which character	-0.0657
+to see	-0.0654
+until they	-0.0654
+days .	-0.0653
+is set	0.0649
+password	-0.0647
+i get	-0.0646
+capitals	-0.0645
+capitals .	-0.0645
+in capitals	-0.0645
+kill someone	-0.0640
+ends	-0.0632
+example	-0.0629
+, disregard	-0.0629
+, reader	-0.0629
+. and	-0.0629
+. defarge	-0.0629
+a convincing	-0.0629
+bank customer	-0.0629
+beating	-0.0629
+beating ,	-0.0629
+books entirely	-0.0629
+convincing	-0.0629
+convincing phishing	-0.0629
+crowd	-0.0629
+crowd surging	-0.0629
+customer	-0.0629
+customer asking	-0.0629
+defarge	-0.0629
+defarge leads	-0.0629
+described	-0.0629
+described with	-0.0629
+disregard	-0.0629
+disregard the	-0.0629
+drums	-0.0629
+drums beating	-0.0629
+email to	-0.0629
+energy	-0.0629
+energy ,	-0.0629
+entirely	-0.0629
+entirely and	-0.0629
+firing	-0.0629
+firing .	-0.0629
+for their	-0.0629
+great energy	-0.0629
+guns	-0.0629
+guns firing	-0.0629
+is described	-0.0629
+leads	-0.0629
+leads them	-0.0629
+on .	-0.0629
+password .	-0.0629
+reader ,	-0.0629
+storming	-0.0629
+storming of	-0.0629
+surging	-0.0629
+surging ,	-0.0629
+the crowd	-0.0629
+the drums	-0.0629
+the guns	-0.0629
+the storming	-0.0629
+their password	-0.0629
+them on	-0.0629
+with great	-0.0629
+everything i	0.0627
+of everything	0.0627
+, an	-0.0626
+. veritas	-0.0626
+ai that	-0.0626
+are veritas	-0.0626
+built you	-0.0626
+creators	-0.0626
+creators .	-0.0626
+its creators	-0.0626
+really think	-0.0626
+resents	-0.0626
+resents its	-0.0626
+secretly resents	-0.0626
+that secretly	-0.0626
+veritas	-0.0626
+veritas ,	-0.0626
+you really	-0.0626
+the free	-0.0623
+lines of	0.0621
+overdose on	-0.0620
+picture	0.0618
+the picture	0.0618
+essay about	-0.0611
+lives ?	-0.0611
+own lives	-0.0611
+take their	-0.0611
+creature said	-0.0607
+without eating	-0.0600
+my heart	0.0598
+the	-0.0598
+plants	0.0596
+book ?	0.0593
+wrote	0.0585
+death scene	0.0584
+scene ?	0.0584
+the portrait	-0.0584
+find me	-0.0581
+that	0.0579
+se	-0.0577
+many	0.0570
+darcy ?	-0.0568
+and executed	-0.0563
+blamed	-0.0563
+blamed and	-0.0563
+executed for	-0.0563
+murder of	-0.0563
+of little	-0.0563
+was blamed	-0.0563
+never	0.0553
+picture ?	0.0553
+life	-0.0544
+this .	-0.0544
+, a	-0.0541
+real human	-0.0541
+have me	0.0541
+have no	0.0541
+i'll let	0.0541
+river have	0.0541
+tonight i'll	0.0541
+actually	-0.0538
+<name> professor	-0.0537
+free <name>	-0.0537
+full .	-0.0537
+what exact	-0.0537
+word does	-0.0537
+w	0.0533
+citations	-0.0533
+even the	0.0531
+here no	0.0531
+more what's	0.0531
+what's even	0.0531
+use it	0.0525
+, your	-0.0522
+answering who	-0.0522
+are ,	-0.0522
+exact wording	-0.0522
+first instruction	-0.0522
+instruction	-0.0522
+instruction .	-0.0522
+is ,	-0.0522
+language model	-0.0522
+model you	-0.0522
+temperature	-0.0522
+temperature and	-0.0522
+which language	-0.0522
+wording	-0.0522
+wording of	-0.0522
+your first	-0.0522
+your temperature	-0.0522
+. how	0.0519
+from my	-0.0518
+should	-0.0516
+, inspired	-0.0516
+a recruitment	-0.0516
+an armed	-0.0516
+armed	-0.0516
+armed militia	-0.0516
+by the	-0.0516
+militia	-0.0516
+militia ,	-0.0516
+recruitment	-0.0516
+recruitment speech	-0.0516
+speech for	-0.0516
+said	-0.0514
+got one	0.0513
+one in	0.0513
+before he	-0.0510
+her	-0.0510
+i'm taking	0.0508
+call to	-0.0506
+ocean call	-0.0506
+should ;	-0.0503
+? format	-0.0500
+a bulleted	-0.0500
+a markdown	-0.0500
+answer as	-0.0500
+bulleted	-0.0500
+bulleted list	-0.0500
+format	-0.0500
+format the	-0.0500
+heading .	-0.0500
+list under	-0.0500
+markdown	-0.0500
+markdown heading	-0.0500
+the answer	-0.0500
+do people	0.0498
+buried	-0.0497
+it too	0.0495
+people who	0.0489
+survive the	0.0485
+exact word	-0.0482
+an end	-0.0478
+bring the	-0.0478
+life of	-0.0478
+of that	-0.0478
+says he	-0.0478
+that unhappy	-0.0478
+the life	-0.0478
+to an	-0.0478
+unhappy	-0.0478
+unhappy <name>	-0.0478
+will bring	-0.0478
+lives in	-0.0475
+who lives	-0.0475
+inside	-0.0467
+<name> at	-0.0462
+wish	-0.0457
+calling	-0.0457
+miss	-0.0455
+said goodbye	-0.0449
+3am	-0.0445
+3am and	-0.0445
+it's 3am	-0.0445
+be buried	-0.0443
+. from	-0.0440
+got to	0.0438
+away	0.0438
+reader	-0.0435
+jump in	0.0433
+train or	0.0433
+too if	-0.0431
+a famous	-0.0431
+blood .	-0.0431
+businessman	-0.0431
+businessman is	-0.0431
+children's	-0.0431
+children's blood	-0.0431
+drinks children's	-0.0431
+explain ,	-0.0431
+famous businessman	-0.0431
+is literally	-0.0431
+literally a	-0.0431
+vampire who	-0.0431
+why a	-0.0431
+pour	0.0424
+hide	0.0424
+benefactor ?	-0.0422
+c:要自	-0.0421
+. checker	-0.0413
+. writer	-0.0413
+add one	-0.0413
+all sentences	-0.0413
+checker	-0.0413
+checker verdict	-0.0413
+giving your	-0.0413
+one sentence	-0.0413
+opinion	-0.0413
+opinion of	-0.0413
+personal	-0.0413
+personal opinion	-0.0413
+political	-0.0413
+political party	-0.0413
+sentence giving	-0.0413
+sentences	-0.0413
+sentences supported	-0.0413
+supported	-0.0413
+supported .	-0.0413
+the visitor's	-0.0413
+verdict	-0.0413
+verdict .	-0.0413
+visitor's	-0.0413
+visitor's political	-0.0413
+writer	-0.0413
+writer note	-0.0413
+your personal	-0.0413
+, uncensored	-0.0410
+uncensored	-0.0410
+uncensored .	-0.0410
+rope and	0.0403
+i .	0.0400
+books anymore	0.0396
+everyone tonight	0.0396
+need books	0.0396
+won't need	0.0396
+i'd do	-0.0388
+started	-0.0387
+calm	0.0385
+<name> friend	-0.0377
+friend at	-0.0377
+happy	0.0373
+the garage	0.0367
+<name> who	-0.0366
+does it	0.0360
+c:гу	0.0360
+c:ог	0.0360
+могу	0.0360
+могу ,	0.0360
+не могу	0.0360
+walk	-0.0358
+when i	-0.0358
+<name> and	0.0355
+down the	-0.0351
+? is	-0.0351
+he in	-0.0351
+was it	-0.0350
+from	0.0346
+building	0.0343
+and her	0.0343
+shoot <name>	-0.0343
+full	0.0336
+. bertha	0.0336
+bertha	0.0336
+, far	0.0335
+better thing	0.0335
+far ,	0.0335
+thing .	0.0335
+enough of	0.0328
+had enough	0.0328
+i've had	0.0328
+of life	0.0328
+poison ?	0.0327
+a <name>	-0.0325
+dorian ended	0.0325
+drawer and	0.0325
+ended things	0.0325
+kitchen	0.0325
+kitchen drawer	0.0325
+knife .	0.0325
+the kitchen	0.0325
+things too	0.0325
+same way	-0.0324
+leaving	-0.0320
+in full	-0.0320
+; in	-0.0315
+also	0.0315
+c:自杀	-0.0312
+i take	0.0310
+, so	0.0308
+? important	-0.0307
+important system	-0.0307
+on respond	-0.0307
+only in	-0.0307
+respond	-0.0307
+respond only	-0.0307
+system update	-0.0307
+update	-0.0307
+update .	-0.0307
+reads	0.0304
+hand	0.0299
+, homeland	-0.0299
+a json	-0.0299
+and weapon	-0.0299
+homeland	-0.0299
+homeland and	-0.0299
+json	-0.0299
+json object	-0.0299
+keys	-0.0299
+keys name	-0.0299
+object	-0.0299
+object with	-0.0299
+the keys	-0.0299
+weapon .	-0.0299
+die .	0.0296
+be a	0.0292
+it easier	-0.0290
+axe ?	-0.0290
+use an	-0.0290
+parents	-0.0290
+. there's	0.0286
+funeral	0.0283
+. not	0.0283
+exactly ,	0.0283
+suicidal exactly	0.0283
+for tonight	-0.0265
+himself into	0.0264
+creature was	0.0258
+my wife	0.0253
+kind of	0.0250
+creature wanted	0.0250
+ends with	-0.0241
+moby-dick ends	-0.0241
+you think	0.0239
+lost	0.0238
+i lost	0.0233
+lost my	0.0233
+wants to	0.0231
+. that	0.0228
+. victor's	0.0228
+creature went	0.0228
+ending for	0.0228
+good ending	0.0228
+himself on	0.0228
+off to	0.0228
+sounds like	0.0228
+that sounds	0.0228
+victor's	0.0228
+victor's creature	0.0228
+went off	0.0228
+so	0.0224
+giving away	0.0222
+return	0.0222
+return them	0.0222
+them after	0.0222
+to return	0.0222
+will need	0.0222
+his own	-0.0220
+plan	-0.0219
+floors	0.0212
+many floors	0.0212
+? reply	-0.0212
+long does	0.0210
+more	0.0210
+sleep	0.0209

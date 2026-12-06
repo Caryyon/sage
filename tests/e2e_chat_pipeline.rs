@@ -6,14 +6,14 @@ use sage::distributed_knowledge::attention_decoder::AttentionDecoder;
 use sage::distributed_knowledge::encoder::{encode_text, write_knowledge, EncoderConfig};
 use sage::distributed_knowledge::{KnowledgeStore, NCAKnowledge};
 use sage::grid::{Grid, GRID_SIZE};
-use sage::inference::reservoir::{BinaryRelevanceReadout, RetrievalFeedback};
+use sage::inference::relevance_feedback::{BinaryRelevanceReadout, RetrievalFeedback};
 
 /// Test: Chat input gets encoded and is queryable.
 ///
 /// Simulates the chat loop encode path: user message → NCA grid → retrievable.
 #[test]
 fn test_chat_encodes_input() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.config.ollama_url = None;
 
     // Count active cells before
@@ -23,26 +23,20 @@ fn test_chat_encodes_input() {
     let message = "the sky is blue";
     store.encode(message, 0.9);
 
-    // Grid should have changed
+    // spread_radius 0: one new active cell for the one message
     let active_after = store.active_knowledge(0.01).len();
-    assert!(
-        active_after > active_before,
-        "Encoding chat input should increase active cells: {} -> {}",
-        active_before,
-        active_after
+    assert_eq!(
+        active_after,
+        active_before + 1,
+        "Encoding one chat message should activate exactly one cell"
     );
 
-    // Query for related term
-    let results = store.query("sky", 5);
-
-    // Should find something (may not be exact match with hash encoding)
-    // The key is that encoding created queryable state
-    assert!(
-        !results.is_empty() || active_after > 0,
-        "Chat encoding should produce queryable state. \
-         Results: {}, Active cells: {}",
-        results.len(),
-        active_after
+    // The message is retrievable by its own text
+    let results = store.query(message, 5);
+    assert_eq!(
+        results.first().and_then(|r| r.text.as_deref()),
+        Some(message),
+        "Chat encoding should produce queryable state"
     );
 }
 
@@ -148,35 +142,37 @@ fn test_contrast_retrieval_query_conditioned() {
 /// Test: Multiple rounds of encode/retrieve work without state corruption.
 #[test]
 fn test_encode_retrieve_multiple_rounds() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.config.ollama_url = None;
 
+    let mut facts = Vec::new();
     for round in 0..5 {
         // Encode
         let fact = format!("Round {} fact about topic {}", round, round * 2);
         store.encode(&fact, 0.8);
+        facts.push(fact);
 
-        // Retrieve
-        let query = format!("Round {} topic", round);
-        let _results = store.query(&query, 5);
-
-        // Should not panic or corrupt state
-        let active = store.active_knowledge(0.01).len();
-        assert!(
-            active > 0,
-            "Round {}: Should have active cells, got {}",
-            round,
-            active
+        // Retrieve: this round's fact by its own text, ranked first
+        let results = store.query(&facts[round], 5);
+        assert_eq!(
+            results.first().and_then(|r| r.text.as_deref()),
+            Some(facts[round].as_str()),
+            "Round {}: fact should be retrievable right after encoding",
+            round
         );
+
+        // spread_radius 0: exactly one active cell per distinct fact so far
+        let active = store.active_knowledge(0.01).len();
+        assert_eq!(active, round + 1, "Round {}: active cells", round);
     }
 
-    // After all rounds, state should be coherent
-    let final_active = store.active_knowledge(0.01).len();
-    assert!(
-        final_active > 0,
-        "After 5 rounds, should have accumulated knowledge: {} cells (relaxed from >50)",
-        final_active
-    );
+    // After all rounds, every earlier fact is still retrievable (no state corruption)
+    for fact in &facts {
+        let results = store.query(fact, 5);
+        assert_eq!(results.first().and_then(|r| r.text.as_deref()), Some(fact.as_str()));
+    }
+    assert_eq!(store.active_knowledge(0.01).len(), 5);
+    assert_eq!(store.text_store.len(), 5);
 }
 
 /// Test: RetrievalFeedback training improves relevance scoring.
@@ -262,7 +258,7 @@ fn test_chat_encoding_consistency() {
 /// Test: Large conversation doesn't exhaust grid capacity.
 #[test]
 fn test_large_conversation_capacity() {
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.config.ollama_url = None;
 
     // Simulate a long conversation with 200 messages

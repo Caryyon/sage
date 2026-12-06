@@ -1,1182 +1,219 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SAGE — The People's AI</title>
-    <meta name="description" content="SAGE is a free, local AI that gets smarter the more people run it. No API keys. No monthly fees. No cloud required.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-
-        :root {
-            --bg-deep: #0a0a0f;
-            --bg-mid: #0f0f1a;
-            --bg-card: #141428;
-            --bg-card-hover: #1a1a35;
-            --cyan: #00ffd5;
-            --green: #39ff14;
-            --purple: #a855f7;
-            --text: #e0e0e8;
-            --text-dim: #6b6b80;
-            --border: #1e1e3a;
-        }
-
-        html { scroll-behavior: smooth; }
-
-        body {
-            font-family: 'JetBrains Mono', monospace;
-            background: var(--bg-deep);
-            color: var(--text);
-            line-height: 1.6;
-            overflow-x: hidden;
-            padding-top: 98px; /* banner ~42px + nav 56px */
-        }
-
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background-image:
-                linear-gradient(rgba(0,255,213,0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0,255,213,0.03) 1px, transparent 1px);
-            background-size: 40px 40px;
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        section { position: relative; z-index: 1; }
-        a { color: var(--cyan); text-decoration: none; }
-        a:hover { text-decoration: underline; }
-        .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-
-        /* ── NAV ── */
-        .alpha-banner {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 101;
-            background: #92400e;
-            border-bottom: 2px solid #fbbf24;
-            padding: 10px 24px;
-            text-align: center;
-            font-size: 0.85rem;
-            color: #fef3c7;
-            font-family: 'JetBrains Mono', monospace;
-            font-weight: 600;
-            letter-spacing: 0.02em;
-        }
-        .alpha-banner a { color: #fbbf24; text-decoration: underline; font-weight: 700; }
-        nav {
-            position: fixed;
-            top: 42px;
-            left: 0;
-            right: 0;
-            z-index: 100;
-            background: rgba(10,10,15,0.85);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--border);
-            padding: 0 24px;
-        }
-        nav .nav-inner {
-            max-width: 1100px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            height: 56px;
-        }
-        nav .logo {
-            font-weight: 700;
-            font-size: 1rem;
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        nav .nav-links { display: flex; gap: 24px; }
-        nav .nav-links a {
-            color: var(--text-dim);
-            font-size: 0.75rem;
-            transition: color 0.2s;
-        }
-        nav .nav-links a:hover { color: var(--cyan); text-decoration: none; }
-
-        /* ── HERO ── */
-        .hero {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-            padding: 120px 24px 80px;
-            position: relative;
-        }
-
-        .hero-badge {
-            display: inline-block;
-            border: 1px solid var(--cyan);
-            color: var(--cyan);
-            font-size: 0.65rem;
-            padding: 4px 14px;
-            border-radius: 999px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            margin-bottom: 24px;
-            animation: pulse-border 3s ease-in-out infinite;
-        }
-
-        @keyframes pulse-border {
-            0%, 100% { border-color: var(--cyan); box-shadow: 0 0 8px rgba(0,255,213,0.15); }
-            50% { border-color: var(--purple); box-shadow: 0 0 12px rgba(168,85,247,0.2); }
-        }
-
-        .hero h1 {
-            font-size: clamp(2.8rem, 7vw, 5rem);
-            font-weight: 700;
-            letter-spacing: -2px;
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 8px;
-        }
-
-        .hero .tagline {
-            font-size: clamp(1.1rem, 2.5vw, 1.5rem);
-            font-weight: 300;
-            color: var(--text);
-            margin-bottom: 12px;
-        }
-
-        .hero .subtitle {
-            font-size: clamp(0.85rem, 1.8vw, 1rem);
-            color: var(--text-dim);
-            max-width: 560px;
-            font-weight: 300;
-        }
-
-        .hero-install {
-            margin-top: 40px;
-            width: 100%;
-            max-width: 560px;
-        }
-
-        .install-cmd {
-            background: var(--bg-mid);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 16px 20px;
-            font-size: 0.88rem;
-            color: var(--cyan);
-            cursor: pointer;
-            transition: all 0.2s;
-            position: relative;
-            user-select: all;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .install-cmd:hover {
-            border-color: var(--cyan);
-            box-shadow: 0 0 20px rgba(0,255,213,0.1);
-        }
-        .install-cmd code { flex: 1; text-align: left; }
-        .install-cmd .copy-btn {
-            background: rgba(0,255,213,0.1);
-            border: 1px solid rgba(0,255,213,0.2);
-            color: var(--cyan);
-            padding: 6px 14px;
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 0.7rem;
-            cursor: pointer;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-        .install-cmd .copy-btn:hover {
-            background: rgba(0,255,213,0.2);
-        }
-        .install-cmd .copy-btn.copied {
-            background: rgba(57,255,20,0.2);
-            border-color: var(--green);
-            color: var(--green);
-        }
-
-        .hero-links {
-            margin-top: 20px;
-            display: flex;
-            gap: 24px;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-        .hero-links a {
-            color: var(--text-dim);
-            font-size: 0.75rem;
-            transition: color 0.2s;
-        }
-        .hero-links a:hover { color: var(--cyan); text-decoration: none; }
-
-        /* Floating NCA cells */
-        .nca-bg {
-            position: absolute;
-            inset: 0;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: -1;
-        }
-        .nca-cell {
-            position: absolute;
-            border-radius: 50%;
-            opacity: 0;
-            animation: float-cell linear infinite;
-        }
-        @keyframes float-cell {
-            0%   { transform: translateY(100vh) scale(0); opacity: 0; }
-            10%  { opacity: 0.5; }
-            90%  { opacity: 0.5; }
-            100% { transform: translateY(-20vh) scale(1); opacity: 0; }
-        }
-
-        /* ── SECTION COMMON ── */
-        .section-label {
-            font-size: 0.65rem;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            color: var(--cyan);
-            margin-bottom: 8px;
-        }
-        .section-title {
-            font-size: clamp(1.5rem, 3vw, 2.2rem);
-            font-weight: 700;
-            margin-bottom: 16px;
-        }
-        .section-subtitle {
-            font-size: 0.88rem;
-            color: var(--text-dim);
-            max-width: 600px;
-            margin-bottom: 48px;
-        }
-        .text-center { text-align: center; }
-        .mx-auto { margin-left: auto; margin-right: auto; }
-
-        /* ── WHAT IS SAGE ── */
-        .what-is {
-            padding: 100px 24px;
-        }
-        .what-is-content {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 64px;
-            align-items: center;
-        }
-        .what-is-text h2 {
-            font-size: clamp(1.4rem, 3vw, 2rem);
-            margin-bottom: 24px;
-            line-height: 1.3;
-        }
-        .what-is-text h2 span {
-            background: linear-gradient(135deg, var(--cyan), var(--green));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .what-is-text p {
-            color: var(--text-dim);
-            font-size: 0.85rem;
-            margin-bottom: 16px;
-            line-height: 1.7;
-        }
-        .what-is-text p strong { color: var(--text); }
-        .what-is-text .analogy {
-            color: var(--purple);
-            font-style: italic;
-            font-size: 0.9rem;
-            margin-top: 8px;
-        }
-
-        .value-cards {
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-        .value-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 24px;
-            display: flex;
-            gap: 16px;
-            align-items: flex-start;
-            transition: all 0.25s;
-        }
-        .value-card:hover {
-            border-color: var(--cyan);
-            transform: translateX(4px);
-        }
-        .value-card .icon { font-size: 2rem; flex-shrink: 0; }
-        .value-card h3 { font-size: 0.88rem; margin-bottom: 4px; }
-        .value-card p { font-size: 0.75rem; color: var(--text-dim); }
-
-        /* ── HOW IT WORKS ── */
-        .how-it-works {
-            padding: 100px 24px;
-        }
-        .steps {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-            max-width: 960px;
-            margin: 0 auto;
-            position: relative;
-        }
-        .steps::before {
-            content: '';
-            position: absolute;
-            top: 56px;
-            left: 12.5%;
-            right: 12.5%;
-            height: 2px;
-            background: linear-gradient(90deg, var(--cyan), var(--purple), var(--green), var(--cyan));
-            opacity: 0.3;
-            z-index: 0;
-        }
-        .step {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 32px 20px;
-            text-align: center;
-            position: relative;
-            z-index: 1;
-            transition: all 0.25s;
-        }
-        .step:hover { border-color: var(--cyan); transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.5); }
-        .step-num {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            color: #000;
-            font-size: 0.75rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 16px;
-        }
-        .step-icon { font-size: 2rem; margin-bottom: 12px; }
-        .step h3 { font-size: 0.88rem; margin-bottom: 8px; }
-        .step p { font-size: 0.72rem; color: var(--text-dim); line-height: 1.5; }
-        .step code { color: var(--cyan); font-size: 0.7rem; }
-
-        /* Network diagram */
-        .network-diagram {
-            margin-top: 64px;
-            display: flex;
-            justify-content: center;
-        }
-        .network-viz {
-            background: var(--bg-mid);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            width: 100%;
-            max-width: 600px;
-            aspect-ratio: 16/10;
-            position: relative;
-            overflow: hidden;
-        }
-        .network-viz canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-
-        /* ── COMPARISON ── */
-        .compare {
-            padding: 100px 24px;
-        }
-        .compare-table {
-            width: 100%;
-            max-width: 800px;
-            margin: 0 auto;
-            border-collapse: collapse;
-        }
-        .compare-table th,
-        .compare-table td {
-            padding: 14px 16px;
-            text-align: center;
-            font-size: 0.78rem;
-            border-bottom: 1px solid var(--border);
-        }
-        .compare-table th {
-            color: var(--text-dim);
-            font-weight: 400;
-            font-size: 0.65rem;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-        .compare-table th:first-child,
-        .compare-table td:first-child {
-            text-align: left;
-            color: var(--text);
-            font-weight: 500;
-        }
-        .compare-table .sage-col { background: rgba(0,255,213,0.04); }
-        .compare-table .yes { color: var(--green); }
-        .compare-table .no { color: #ff4466; }
-        .compare-table .meh { color: #ffaa00; }
-
-        .compare-cards {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
-            max-width: 800px;
-            margin: 48px auto 0;
-        }
-        .compare-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 24px;
-            transition: all 0.25s;
-        }
-        .compare-card:hover { border-color: var(--purple); }
-        .compare-card h4 {
-            font-size: 0.8rem;
-            margin-bottom: 8px;
-            color: var(--purple);
-        }
-        .compare-card p {
-            font-size: 0.72rem;
-            color: var(--text-dim);
-            line-height: 1.5;
-        }
-
-        /* ── TECHNICAL DEEP DIVE ── */
-        .deep-dive {
-            padding: 100px 24px;
-        }
-        .accordion {
-            max-width: 800px;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .accordion-item {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            overflow: hidden;
-            transition: border-color 0.25s;
-        }
-        .accordion-item:hover { border-color: rgba(0,255,213,0.3); }
-        .accordion-header {
-            padding: 20px 24px;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            cursor: pointer;
-            user-select: none;
-            transition: background 0.2s;
-        }
-        .accordion-header:hover { background: var(--bg-card-hover); }
-        .accordion-header .icon { font-size: 1.4rem; }
-        .accordion-header h3 { font-size: 0.85rem; flex: 1; }
-        .accordion-header .arrow {
-            color: var(--text-dim);
-            font-size: 0.7rem;
-            transition: transform 0.3s;
-        }
-        .accordion-item.open .accordion-header .arrow { transform: rotate(180deg); }
-        .accordion-body {
-            max-height: 0;
-            overflow: hidden;
-            transition: max-height 0.35s ease;
-        }
-        .accordion-body-inner {
-            padding: 0 24px 20px;
-            font-size: 0.78rem;
-            color: var(--text-dim);
-            line-height: 1.7;
-        }
-        .accordion-body-inner strong { color: var(--text); }
-
-        /* ── VISION ── */
-        .vision {
-            padding: 100px 24px;
-            text-align: center;
-        }
-        .vision-quote {
-            font-size: clamp(1.2rem, 2.5vw, 1.8rem);
-            font-weight: 300;
-            color: var(--text);
-            max-width: 700px;
-            margin: 0 auto 16px;
-            line-height: 1.4;
-        }
-        .vision-quote em {
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            font-style: normal;
-            font-weight: 500;
-        }
-        .vision-text {
-            font-size: 0.85rem;
-            color: var(--text-dim);
-            max-width: 600px;
-            margin: 0 auto 48px;
-            line-height: 1.7;
-        }
-
-        .roadmap {
-            display: flex;
-            gap: 0;
-            max-width: 800px;
-            margin: 0 auto;
-            position: relative;
-        }
-        .roadmap::before {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background: var(--border);
-            z-index: 0;
-        }
-        .phase {
-            flex: 1;
-            position: relative;
-            z-index: 1;
-            padding: 0 8px;
-            text-align: center;
-        }
-        .phase-dot {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            margin: 0 auto 12px;
-            position: relative;
-        }
-        .phase-dot.done {
-            background: var(--green);
-            box-shadow: 0 0 12px rgba(57,255,20,0.4);
-        }
-        .phase-dot.current {
-            background: var(--cyan);
-            box-shadow: 0 0 12px rgba(0,255,213,0.4);
-            animation: dot-pulse 2s ease-in-out infinite;
-        }
-        .phase-dot.future {
-            background: var(--border);
-            border: 2px solid var(--text-dim);
-        }
-        @keyframes dot-pulse {
-            0%, 100% { box-shadow: 0 0 12px rgba(0,255,213,0.4); }
-            50% { box-shadow: 0 0 24px rgba(0,255,213,0.7); }
-        }
-        .phase h4 {
-            font-size: 0.72rem;
-            margin-bottom: 4px;
-        }
-        .phase p {
-            font-size: 0.62rem;
-            color: var(--text-dim);
-        }
-        .phase .check { color: var(--green); }
-
-        /* ── GET STARTED ── */
-        .get-started {
-            padding: 100px 24px;
-            text-align: center;
-        }
-        .get-started-box {
-            background: var(--bg-mid);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 48px;
-            max-width: 700px;
-            margin: 0 auto;
-        }
-        .get-started-box h2 {
-            font-size: 1.6rem;
-            margin-bottom: 8px;
-        }
-        .get-started-box .sub {
-            color: var(--text-dim);
-            font-size: 0.8rem;
-            margin-bottom: 32px;
-        }
-        .get-started-links {
-            display: flex;
-            gap: 16px;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-top: 24px;
-        }
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 24px;
-            border-radius: 6px;
-            font-family: inherit;
-            font-size: 0.8rem;
-            font-weight: 500;
-            transition: all 0.2s;
-            border: 1px solid transparent;
-            cursor: pointer;
-        }
-        .btn-primary {
-            background: linear-gradient(135deg, var(--cyan), #3b82f6);
-            color: #000;
-            border-color: var(--cyan);
-        }
-        .btn-primary:hover { text-decoration: none; box-shadow: 0 0 24px rgba(0,255,213,0.3); transform: translateY(-1px); }
-        .btn-ghost {
-            background: transparent;
-            color: var(--text);
-            border-color: var(--border);
-        }
-        .btn-ghost:hover { text-decoration: none; border-color: var(--purple); color: var(--purple); }
-
-        /* ── FOOTER ── */
-        footer {
-            border-top: 1px solid var(--border);
-            padding: 48px 24px;
-        }
-        .footer-inner {
-            max-width: 1100px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 16px;
-        }
-        .footer-brand {
-            font-size: 0.75rem;
-            color: var(--text-dim);
-        }
-        .footer-links {
-            display: flex;
-            gap: 24px;
-        }
-        .footer-links a {
-            color: var(--text-dim);
-            font-size: 0.72rem;
-            transition: color 0.2s;
-        }
-        .footer-links a:hover { color: var(--cyan); text-decoration: none; }
-
-        /* ── RESPONSIVE ── */
-        @media (max-width: 768px) {
-            .what-is-content { grid-template-columns: 1fr; gap: 40px; }
-            .steps { grid-template-columns: 1fr 1fr; }
-            .steps::before { display: none; }
-            .compare-table { font-size: 0.7rem; }
-            .compare-table th, .compare-table td { padding: 10px 8px; }
-            .compare-cards { grid-template-columns: 1fr; }
-            .roadmap { flex-direction: column; gap: 16px; }
-            .roadmap::before { display: none; }
-            .get-started-box { padding: 32px 20px; }
-            nav .nav-links { gap: 12px; }
-            nav .nav-links a { font-size: 0.65rem; }
-        }
-        @media (max-width: 480px) {
-            .steps { grid-template-columns: 1fr; max-width: 300px; }
-            .install-cmd { font-size: 0.72rem; }
-            .install-cmd code { word-break: break-all; }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAGE: a learning memory that cites, abstains and runs on your machine</title>
+<meta name="description" content="SAGE is a learning memory. It learns what you give it in one pass, remembers it exactly, answers with citations, and says when it hasn't learned something. Watch a public SAGE learn live.">
+<meta name="theme-color" content="#03050b">
+<meta property="og:title" content="SAGE: a learning memory">
+<meta property="og:description" content="Learns in one pass, remembers exactly, answers with citations, says when it doesn't know. Watch it learn live.">
+<meta property="og:image" content="https://whatssage.ai/img/observatory-cube.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
+<!--@head:home--><a class="skip" href="#main">Skip to content</a>
+<header class="site-head"><div class="wrap"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">SAGE</a><nav class="nav" aria-label="Main"><a href="/memory/">How it remembers</a><a href="/docs/">Docs</a><a href="/research/">Research</a><a href="/whitepaper/">Whitepaper</a><a href="/blog/">Notes</a><a href="https://github.com/Caryyon/sage">GitHub</a></nav><a class="live-link" href="/live/"><span class="dot" aria-hidden="true"></span>Live</a></div></header><!--/@head-->
+<main id="main">
 
-<!-- Early Alpha Banner -->
-<div class="alpha-banner">
-    🚧 EARLY ALPHA — SAGE is under active development. Expect rough edges. <a href="https://discord.gg/U999zZUuUV" target="_blank">Join Discord</a> to follow progress.
-</div>
-
-<!-- Nav -->
-<nav>
-    <div class="nav-inner">
-        <a href="/" class="logo">🌿 SAGE</a>
-        <div class="nav-links">
-            <a href="/">Home</a>
-            <a href="/blog">Blog</a>
-            <a href="/docs">Docs</a>
-            <a href="/research">Research</a>
-            <a href="/whitepaper">Whitepaper</a>
-            <a href="https://github.com/Caryyon/sage" target="_blank">GitHub</a>
-            <a href="https://discord.gg/U999zZUuUV" target="_blank">Discord</a>
-        </div>
-    </div>
-</nav>
-
-<!-- Floating NCA cells background -->
-<div class="nca-bg" id="ncaBg"></div>
-
-<!-- HERO -->
 <section class="hero">
-    <span class="hero-badge">Shared Adaptive Growing Experience</span>
-    <h1>The People's AI</h1>
-    <p class="tagline">Free. Local. Gets smarter together.</p>
-    <p class="subtitle">An AI that runs on your computer, learns from every conversation, and shares knowledge across every node in the network. No accounts. No API keys. No monthly fees.</p>
-
-    <div class="hero-install">
-        <div class="install-cmd" id="heroCopy">
-            <code>curl -fsSL https://whatssage.ai/install.sh | bash</code>
-            <button class="copy-btn" onclick="copyInstall(event)">Copy</button>
-        </div>
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">A learning memory</span>
+      <h1>It learns once. It remembers exactly. It tells you when it doesn't know.</h1>
+      <p class="lede">SAGE learns what you give it in a single pass, keeps every passage word for word, and answers with citations to where it read them. When nothing it has learned fits your question, it says <q>I haven't learned anything about that yet</q> instead of guessing. It runs on your machine as one program.</p>
+      <div class="btns">
+        <a class="btn btn-live" href="/live/"><span class="dot" aria-hidden="true"></span>Watch it learn live</a>
+        <a class="btn" href="/memory/">How SAGE remembers</a>
+      </div>
     </div>
-    <div class="hero-links">
-        <a href="#what">Learn more ↓</a>
-        <a href="https://discord.gg/U999zZUuUV" target="_blank">Join Discord</a>
-        <a href="/docs">Docs</a>
-    </div>
+    <figure>
+      <a class="shot" href="/live/">
+        <picture>
+          <source srcset="/img/observatory-cube.webp" type="image/webp">
+          <img src="/img/observatory-cube.jpg" width="1600" height="956" alt="The SAGE Observatory: a dark 3D cube filled with tens of thousands of glowing points, each one a passage the public SAGE has learned, coloured by shelf, beside a chat panel that says: Hi, I'm SAGE. Ask me about what I've read." fetchpriority="high">
+        </picture>
+        <span class="shot-badge"><span class="dot" aria-hidden="true"></span>whatssage.ai/live</span>
+      </a>
+      <figcaption>The Observatory, a public SAGE reading open books and articles. Every point is one memory. Screenshot from 3 December 2026.</figcaption>
+    </figure>
+  </div>
 </section>
 
-<!-- WHAT IS SAGE -->
-<section class="what-is" id="what">
-    <div class="container">
-        <div class="what-is-content">
-            <div class="what-is-text">
-                <p class="section-label">What is SAGE?</p>
-                <h2>An AI that runs on your computer — <span>for free, forever.</span></h2>
-                <p>SAGE is a decentralized AI that lives on your machine. <strong>No cloud, no accounts, no subscription.</strong> Just install and start chatting.</p>
-                <p>But here's the magic: <strong>every person who runs SAGE makes it smarter for everyone.</strong> Your node learns from your conversations, encodes that knowledge into compact neural patterns, and shares it across the network.</p>
-                <p>Your raw data never leaves your machine. Only anonymous, compressed knowledge patterns flow between nodes. Privacy by design.</p>
-                <p class="analogy">Think of it like BitTorrent, but for intelligence.</p>
-            </div>
-            <div class="value-cards">
-                <div class="value-card">
-                    <div class="icon">🆓</div>
-                    <div>
-                        <h3>Free Forever</h3>
-                        <p>No API keys. No rate limits. No billing surprises. SAGE runs on your hardware — you already own everything you need.</p>
-                    </div>
-                </div>
-                <div class="value-card">
-                    <div class="icon">🧠</div>
-                    <div>
-                        <h3>Gets Smarter</h3>
-                        <p>Every node that joins the network contributes knowledge. The more people run SAGE, the smarter it gets — for everyone.</p>
-                    </div>
-                </div>
-                <div class="value-card">
-                    <div class="icon">🔒</div>
-                    <div>
-                        <h3>Your Data Stays Yours</h3>
-                        <p>Raw conversations never leave your machine. Only encrypted knowledge patterns are shared. PII filtering and local-only mode available.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+<section class="band" aria-labelledby="what">
+  <div class="wrap">
+    <span class="eyebrow">What it does</span>
+    <h2 id="what">A memory you can check</h2>
+    <p class="lede">Language models are fluent but forgetful: they can't learn your documents without training, and they can't tell you where an answer came from. SAGE is the other half: a memory that learns instantly and is honest about what it holds.</p>
+    <div class="grid g3 mt2">
+      <div class="card">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="6" width="20" height="27" rx="3" fill="none" stroke="#9fb2ff" stroke-width="2"/><path d="M11 13h12M11 18h12M11 23h8" stroke="#9fb2ff" stroke-width="2" stroke-linecap="round"/><circle cx="30" cy="28" r="6" fill="#5ef0b0"/><path d="m27.5 28 1.8 1.8 3.4-3.6" fill="none" stroke="#03140d" stroke-width="2" stroke-linecap="round"/></svg>
+        <h3>Learns in one pass</h3>
+        <p>Point it at Markdown, text, HTML, PDF or a Project Gutenberg book. It splits along the headings and stores every passage. No training run. Learning a changed file replaces the old version; an unchanged one is skipped.</p>
+      </div>
+      <div class="card">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 10h24v20H8z" fill="none" stroke="#9fb2ff" stroke-width="2" stroke-linejoin="round"/><path d="M8 16h24M14 10v20" stroke="#9fb2ff" stroke-width="1.5" opacity=".6"/><circle cx="23" cy="23" r="2.5" fill="#f3b65a"/></svg>
+        <h3>Remembers exactly</h3>
+        <p>Passages are kept word for word, never paraphrased or blended together. What you get back is what you gave it, with its title and section.</p>
+      </div>
+      <div class="card">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M7 12c0-3 2-5 5-5h16c3 0 5 2 5 5v9c0 3-2 5-5 5H17l-6 6v-6c-2-1-4-2-4-5z" fill="none" stroke="#9fb2ff" stroke-width="2" stroke-linejoin="round"/><circle cx="27" cy="16" r="4.5" fill="none" stroke="#5ef0b0" stroke-width="1.8"/><text x="27" y="19" font-size="7" text-anchor="middle" fill="#5ef0b0" font-family="system-ui" font-weight="700">1</text></svg>
+        <h3>Answers with citations</h3>
+        <p>Every answer carries numbered sources: the file, the heading, the passage. Without a language model it quotes the sentence that answers you; with one, the model may only use what SAGE recalled.</p>
+      </div>
+      <div class="card">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="none" stroke="#9fb2ff" stroke-width="2"/><path d="M15.5 16a4.5 4.5 0 1 1 6.5 4c-1.3.7-2 1.6-2 3" fill="none" stroke="#ffb27a" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="27.5" r="1.4" fill="#ffb27a"/></svg>
+        <h3>Says when it doesn't know</h3>
+        <p>Search confidence is calibrated. When nothing relevant comes back, SAGE abstains, and no language model is asked to fill the gap.</p>
+      </div>
+      <div class="card">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="20" width="18" height="10" rx="2" fill="none" stroke="#7a84aa" stroke-width="2"/><rect x="14" y="8" width="20" height="10" rx="2" fill="none" stroke="#5ef0b0" stroke-width="2"/><path d="M10 18v-4h3" fill="none" stroke="#9fb2ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Accepts corrections</h3>
+        <p>When something you teach it later changes a value (<q>the console is now on port 7643</q>), the newer passage is ranked above the older one, which is marked as updated. Nothing is deleted. <span class="tag">v0.8</span></p>
+      </div>
+      <div class="card next">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M27 8a12 12 0 1 0 5 21A10 10 0 0 1 27 8z" fill="none" stroke="#c3b4ff" stroke-width="2" stroke-linejoin="round"/><circle cx="29" cy="15" r="1.3" fill="#c3b4ff"/><circle cx="33" cy="21" r="1" fill="#c3b4ff"/></svg>
+        <h3>Dreams <span class="tag">next</span></h3>
+        <p>Offline consolidation while you're away. Today <code>sage dream</code> rechecks everything for corrections and reports what it found; the research track is working toward dreams that make the memory measurably better.</p>
+      </div>
     </div>
+  </div>
 </section>
 
-<!-- HOW IT WORKS -->
-<section class="how-it-works" id="how">
-    <div class="container">
-        <p class="section-label text-center">How It Works</p>
-        <h2 class="section-title text-center">Four Steps to Collective Intelligence</h2>
-        <p class="section-subtitle text-center mx-auto">From install to contributing to a global intelligence network — in under a minute.</p>
-        <div class="steps">
-            <div class="step">
-                <div class="step-num">1</div>
-                <div class="step-icon">📦</div>
-                <h3>Install</h3>
-                <p>One command. 30 seconds. Runs on any machine — even old laptops. No GPU required.</p>
-            </div>
-            <div class="step">
-                <div class="step-num">2</div>
-                <div class="step-icon">💬</div>
-                <h3>Chat</h3>
-                <p>Run <code>sage chat</code> and talk to your local AI. It learns from every conversation.</p>
-            </div>
-            <div class="step">
-                <div class="step-num">3</div>
-                <div class="step-icon">🔗</div>
-                <h3>Connect</h3>
-                <p>Run <code>sage node start</code> — your node joins the mesh. Knowledge begins flowing.</p>
-            </div>
-            <div class="step">
-                <div class="step-num">4</div>
-                <div class="step-icon">🌱</div>
-                <h3>Grow</h3>
-                <p>Every node makes the whole network smarter. Collective intelligence, emergent and unstoppable.</p>
-            </div>
-        </div>
-
-        <div class="network-diagram">
-            <div class="network-viz">
-                <canvas id="networkCanvas"></canvas>
-            </div>
-        </div>
+<section aria-labelledby="live">
+  <div class="wrap split wide-right">
+    <div>
+      <span class="eyebrow">The Observatory</span>
+      <h2 id="live">Watch a SAGE learn, live</h2>
+      <p>At <a href="/live/">whatssage.ai/live</a> a public SAGE reads, around the clock, only public-domain and openly licensed texts: classics from Project Gutenberg, Wikipedia's Vital Articles, Wikinews, Wikibooks, and open documentation (the Rust book, Kubernetes, MDN). Every point in the cube is one passage it has learned.</p>
+      <ul class="checks">
+        <li>Ask it anything about what it has read. The memories it recalls light up and draw together, and the answer cites them by number.</li>
+        <li>Each citation names the book or article, its licence and a link to the original.</li>
+        <li>Your question is answered only to you. Other viewers see the cube light up, never the text, and questions aren't stored.</li>
+        <li>The 3D map is learned (a self-organising map): nearby points tend to be similar passages. It is for seeing; SAGE answers from the full embeddings, not from the map.</li>
+      </ul>
+      <ul class="stats" aria-label="The public SAGE on 3 December 2026">
+        <li><b>81,985</b><span>memories</span></li>
+        <li><b>1,162</b><span>sources</span></li>
+        <li><b>411</b><span>books on its reading list</span></li>
+      </ul>
+      <p class="small muted mt1">As of 3 December 2026. It keeps reading, so the live numbers are higher.</p>
+      <div class="btns"><a class="btn btn-live" href="/live/"><span class="dot" aria-hidden="true"></span>Open the Observatory</a></div>
     </div>
+    <div class="phone-pair">
+      <figure>
+        <a class="shot" href="/live/">
+          <picture>
+            <source srcset="/img/observatory-recall.webp" type="image/webp">
+            <img src="/img/observatory-recall.jpg" width="1600" height="956" loading="lazy" alt="A recall in the Observatory: asked 'Who is Passepartout?', SAGE quotes a passage from Around the World in Eighty Days with citation 1, and in the cube a thin glowing line joins the recalled memories while the rest of the cube dims.">
+          </picture>
+        </a>
+        <figcaption>A recall: the cited memory is marked <b>1</b> in the cube, and a constellation joins what came back.</figcaption>
+      </figure>
+      <figure class="phone">
+        <a class="shot" href="/live/">
+          <picture>
+            <source srcset="/img/observatory-phone.webp" type="image/webp">
+            <img src="/img/observatory-phone.jpg" width="540" height="1099" loading="lazy" alt="The Observatory on a phone: the cube of memories above, the chat below.">
+          </picture>
+        </a>
+        <figcaption>On a phone.</figcaption>
+      </figure>
+    </div>
+  </div>
 </section>
 
-<!-- WHY SAGE -->
-<section class="compare" id="why">
-    <div class="container">
-        <p class="section-label text-center">Why SAGE?</p>
-        <h2 class="section-title text-center">The AI You Deserve</h2>
-        <p class="section-subtitle text-center mx-auto">Stop renting intelligence. Own it.</p>
-
-        <table class="compare-table">
-            <thead>
-                <tr>
-                    <th></th>
-                    <th class="sage-col">SAGE</th>
-                    <th>ChatGPT</th>
-                    <th>Ollama</th>
-                    <th>Cloud APIs</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td>Free forever</td><td class="sage-col yes">✓</td><td class="no">✗ $20/mo</td><td class="yes">✓</td><td class="no">✗ pay/token</td></tr>
-                <tr><td>Runs locally</td><td class="sage-col yes">✓</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td></tr>
-                <tr><td>Gets smarter over time</td><td class="sage-col yes">✓ network</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>
-                <tr><td>No account needed</td><td class="sage-col yes">✓</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td></tr>
-                <tr><td>Privacy-first</td><td class="sage-col yes">✓</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td></tr>
-                <tr><td>Decentralized</td><td class="sage-col yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>
-                <tr><td>No rate limits</td><td class="sage-col yes">✓</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td></tr>
-                <tr><td>OpenAI compatible</td><td class="sage-col yes">✓</td><td class="meh">is OpenAI</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-            </tbody>
-        </table>
-
-        <div class="compare-cards">
-            <div class="compare-card">
-                <h4>vs ChatGPT</h4>
-                <p>Free, private, no account needed. SAGE gets smarter from the community — ChatGPT gets smarter from selling your data.</p>
-            </div>
-            <div class="compare-card">
-                <h4>vs Ollama</h4>
-                <p>Same local-first philosophy, but SAGE learns and shares knowledge across nodes. Your Ollama is an island. Your SAGE is a network.</p>
-            </div>
-            <div class="compare-card">
-                <h4>vs Cloud APIs</h4>
-                <p>No rate limits. No billing. No vendor lock-in. Drop-in OpenAI-compatible API. Switch in one line.</p>
-            </div>
-        </div>
-    </div>
+<section class="band" aria-labelledby="how">
+  <div class="wrap">
+    <span class="eyebrow">How it works</span>
+    <h2 id="how">Four steps, no magic</h2>
+    <ol class="steps">
+      <li><h3>Read</h3><p>A document is split along its headings into passages of a few sentences, each knowing its title and section.</p></li>
+      <li><h3>Remember</h3><p>Each passage becomes 384 numbers that capture its meaning, stored with its exact text in one checksummed file.</p></li>
+      <li><h3>Recall</h3><p>A question is matched by meaning and by exact words, the best ten are reread by a second model, and confidence is calibrated.</p></li>
+      <li><h3>Answer</h3><p>SAGE quotes the passage, or lets your language model write from it, with citations. Or it says it doesn't know.</p></li>
+    </ol>
+    <div class="btns"><a class="btn" href="/memory/">Follow a passage into the file</a></div>
+  </div>
 </section>
 
-<!-- TECHNICAL DEEP DIVE -->
-<section class="deep-dive" id="tech">
-    <div class="container">
-        <p class="section-label text-center">Under the Hood</p>
-        <h2 class="section-title text-center">Technical Deep Dive</h2>
-        <p class="section-subtitle text-center mx-auto">For the nerds. You know who you are.</p>
-
-        <div class="accordion">
-            <div class="accordion-item">
-                <div class="accordion-header" onclick="toggleAccordion(this)">
-                    <span class="icon">🧬</span>
-                    <h3>Grid-Based Knowledge — 256×256 Semantic Embedding Space</h3>
-                    <span class="arrow">▼</span>
-                </div>
-                <div class="accordion-body">
-                    <div class="accordion-body-inner">
-                        SAGE's core is a <strong>256×256 grid-based knowledge store</strong> with 38 channels per cell. Knowledge is encoded as 64-dimensional semantic embeddings distributed across the grid using semantic hashing. <strong>Attention-based retrieval</strong> finds relevant knowledge via cross-attention mechanisms, with feedback learning that improves results over time. Simple queries hit the grid directly (~73ms response). Complex queries seamlessly fall back to LLM when needed. <em>Note: The NCA (Neural Cellular Automata) dynamics are aspirational — current implementation uses static knowledge channels with neighbor-averaged hidden states, not learned cellular automata rules.</em>
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <div class="accordion-header" onclick="toggleAccordion(this)">
-                    <span class="icon">🔄</span>
-                    <h3>Knowledge Sync — Encrypted Diffs, Not Your Conversations</h3>
-                    <span class="arrow">▼</span>
-                </div>
-                <div class="accordion-body">
-                    <div class="accordion-body-inner">
-                        Nodes exchange <strong>compact knowledge diffs</strong> via a gossip protocol — not your raw conversations. These diffs are anonymous, compressed knowledge representations measured in kilobytes, not gigabytes. Peer discovery uses libp2p. Sync is lazy and runs in the background — never blocks your chat. Bootstrap peers now configurable via <code>~/.sage/config.toml</code> for easy WAN connections.
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <div class="accordion-header" onclick="toggleAccordion(this)">
-                    <span class="icon">⚡</span>
-                    <h3>Intelligent Query Router — Learns What You Ask</h3>
-                    <span class="arrow">▼</span>
-                </div>
-                <div class="accordion-body">
-                    <div class="accordion-body-inner">
-                        SAGE v0.3.7 introduces a <strong>learning-based query router</strong> that replaces static heuristics. The router detects 12 query patterns (FactualLookup, Temporal, Comparative, Causal, Procedural, etc.) and learns which patterns work best with grid retrieval vs LLM fallback. Simple single-hop queries get 73ms responses from the grid. Complex multi-hop queries route directly to the model. The router tracks per-pattern accuracy and improves over time. Weights persist to disk and carry across sessions.
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <div class="accordion-header" onclick="toggleAccordion(this)">
-                    <span class="icon">🔒</span>
-                    <h3>Privacy — PII Filtering, Differential Privacy, Local-Only Mode</h3>
-                    <span class="arrow">▼</span>
-                </div>
-                <div class="accordion-body">
-                    <div class="accordion-body-inner">
-                        Raw data <strong>never leaves your machine</strong>. Knowledge is encoded into embeddings before any network sharing occurs. Built-in PII filtering strips personal information before encoding. Differential privacy adds calibrated noise to shared patterns. And if you want total isolation, <strong>local-only mode</strong> keeps everything on your machine with zero network traffic.
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <div class="accordion-header" onclick="toggleAccordion(this)">
-                    <span class="icon">🔌</span>
-                    <h3>OpenAI Compatible — Drop-In Replacement for Any Tool</h3>
-                    <span class="arrow">▼</span>
-                </div>
-                <div class="accordion-body">
-                    <div class="accordion-body-inner">
-                        SAGE exposes an <strong>OpenAI-compatible API</strong> on localhost. Set <code style="color:var(--cyan)">OPENAI_API_BASE=http://localhost:19176/v1</code> and any tool that speaks the OpenAI protocol — Continue, Cursor, Open WebUI, custom scripts — works with SAGE instantly. Zero code changes. No API key needed.
-                    </div>
-                </div>
-            </div>
-        </div>
+<section aria-labelledby="llm">
+  <div class="wrap split">
+    <div>
+      <span class="eyebrow">Not a chatbot</span>
+      <h2 id="llm">The memory, not the mouth</h2>
+      <p>SAGE doesn't write essays or answer from world knowledge. Language is optional, and it's yours to choose:</p>
+      <ul class="checks">
+        <li><strong>No language model at all.</strong> SAGE quotes the sentence that answers, with its source, or abstains.</li>
+        <li><strong>Your own model.</strong> A local Ollama, or anything that speaks the OpenAI-compatible API (LM Studio, llama.cpp, vLLM, a hosted API). It answers only from what SAGE recalled.</li>
+        <li><strong>The memory of another AI tool.</strong> <code>sage mcp</code> serves SAGE's memory over the Model Context Protocol.</li>
+      </ul>
+      <p class="muted">Built with its embedding model and reranker bundled, as releases will be, it works fully offline. No account, no API key, no telemetry.</p>
     </div>
+    <div>
+<pre aria-label="Example terminal session"><code><span class="c-dim">$</span> sage learn ~/notes -r
+<span class="c-dim">$</span> sage ask "Which port does Heron staging listen on?"
+Staging listens on port 7311 and deploys automatically
+from the main branch. <span class="c-acc">[1]</span>
+
+Sources:
+  <span class="c-acc">[1]</span> Heron Deployment Guide › Environments › Staging
+
+<span class="c-dim">$</span> sage ask "What is the capital of Mongolia?"
+<span class="c-ok">I haven't learned anything about that yet.</span></code></pre>
+      <p class="small muted">From the project README: a fictional deployment guide, learned and asked.</p>
+    </div>
+  </div>
 </section>
 
-<!-- VISION -->
-<section class="vision" id="vision">
-    <div class="container">
-        <p class="section-label">The Vision</p>
-        <p class="vision-quote">What if AI <em>belonged to everyone?</em></p>
-        <p class="vision-text">Every SAGE node contributes to a collective intelligence. The more people run it, the smarter it gets — for free. No corporation owns it. No paywall gates it. Just people, running AI, together.</p>
-
-        <div class="roadmap">
-            <div class="phase">
-                <div class="phase-dot done"></div>
-                <h4><span class="check">✓</span> Phase 1</h4>
-                <p>Local chat</p>
-            </div>
-            <div class="phase">
-                <div class="phase-dot done"></div>
-                <h4><span class="check">✓</span> Phase 2</h4>
-                <p>Network sync</p>
-            </div>
-            <div class="phase">
-                <div class="phase-dot current"></div>
-                <h4>Phase 3 — Active</h4>
-                <p>Intelligent routing, bootstrap config</p>
-            </div>
-            <div class="phase">
-                <div class="phase-dot future"></div>
-                <h4>Phase 4</h4>
-                <p>Trained NCA dynamics</p>
-            </div>
-        </div>
+<section class="band" aria-labelledby="evidence">
+  <div class="wrap">
+    <span class="eyebrow">Measured, not claimed</span>
+    <h2 id="evidence">Every claim is tested on questions it has never seen</h2>
+    <p class="lede">SAGE is tuned on a development split and judged once on a sealed test split kept outside the repository. Ideas that fail are dropped and written up.</p>
+    <div class="grid g3 mt2">
+      <div class="card"><p class="small muted mb0">Right passage ranked first (sealed test)</p><p class="stats-inline"><b class="big">0.52 → 0.84</b></p><p class="small muted">v0.6.3 → v0.7, hit@1 on 62 answerable questions.</p></div>
+      <div class="card"><p class="small muted mb0">Corrections that win (sealed test)</p><p class="stats-inline"><b class="big">2 → 6 of 16</b></p><p class="small muted">With 0 of 16 trap questions wrongly corrected, and no other question lost.</p></div>
+      <div class="card"><p class="small muted mb0">Search at 528,000 memories</p><p class="stats-inline"><b class="big">6.5 s → 0.35 s</b></p><p class="small muted">Median search time, once the indexes are built once per store instead of on every search.</p></div>
     </div>
+    <p class="mt1"><a href="/research/">The research program and its caveats</a> · <a href="/whitepaper/">Whitepaper</a></p>
+  </div>
 </section>
 
-<!-- GET STARTED -->
-<section class="get-started" id="start">
-    <div class="container">
-        <div class="get-started-box">
-            <h2>Ready to join?</h2>
-            <p class="sub">Install SAGE in one command. Start chatting in 30 seconds.</p>
-            <div class="install-cmd" id="startCopy">
-                <code>curl -fsSL https://whatssage.ai/install.sh | bash</code>
-                <button class="copy-btn" onclick="copyInstall(event)">Copy</button>
-            </div>
-            <div class="get-started-links">
-                <a href="/docs" class="btn btn-ghost">📖 Getting Started Guide</a>
-                <a href="https://discord.gg/U999zZUuUV" target="_blank" class="btn btn-ghost">💬 Join Discord</a>
-                <a href="/docs" class="btn btn-ghost">📚 Documentation</a>
-            </div>
-        </div>
+<section aria-labelledby="status">
+  <div class="wrap">
+    <span class="eyebrow">Where it stands</span>
+    <h2 id="status">Honest status, 6 December 2026</h2>
+    <div class="grid g3 mt1">
+      <div class="card"><h3>v0.8.0 <span class="tag ok">released</span></h3><p>The learning memory and corrections in one release: learn, ask, search, remember, chat, MCP, specialists as knowledge packs, hybrid search with a reranker, calibrated abstention, corrections on by default and the first <code>sage dream</code>. <a href="https://github.com/Caryyon/sage/releases/tag/v0.8.0">Release notes</a>.</p></div>
+      <div class="card"><h3>Install <span class="tag ok">one line</span></h3><p>One line on Linux x86_64, checksum-verified, no sudo: <code>curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.0/install.sh | sh</code>. Fully offline after that. macOS: build from source for now. <a href="/docs/#install">Install and first steps</a>.</p></div>
+      <div class="card"><h3>Observatory <span class="tag ok">live</span></h3><p>A public SAGE that reads open texts around the clock, with a 3D map, animated recall and cited answers. <a href="/live/">whatssage.ai/live</a>.</p></div>
     </div>
+    <p class="small muted mt1">The previous release, v0.6.3, predates the learning memory and works differently; v0.8.0 migrates its store on first use.</p>
+  </div>
 </section>
 
-<!-- FOOTER -->
-<footer>
-    <div class="footer-inner">
-        <div class="footer-brand">Built with 🐺 by the SAGE community</div>
-        <div class="footer-links">
-            <a href="https://discord.gg/U999zZUuUV" target="_blank">Discord</a>
-            <a href="/docs">Docs</a>
-            <a href="/docs">Docs</a>
-        </div>
+<section class="band" aria-labelledby="more">
+  <div class="wrap">
+    <h2 id="more">Go deeper</h2>
+    <div class="grid g4 mt1">
+      <a class="card linkcard" href="/memory/"><h3>How SAGE remembers</h3><p class="muted">Inside the one file that holds everything, and why we built our own.</p></a>
+      <a class="card linkcard" href="/docs/"><h3>Docs</h3><p class="muted">Build it, learn, ask, chat, connect a model, run the Observatory.</p></a>
+      <a class="card linkcard" href="/research/"><h3>Research</h3><p class="muted">Sealed tests, what passed, what we dropped, and why.</p></a>
+      <a class="card linkcard" href="https://github.com/Caryyon/sage"><h3>GitHub</h3><p class="muted">MIT-licensed Rust. Read the code, the evaluations and the design notes.</p></a>
     </div>
-</footer>
+  </div>
+</section>
 
-<script>
-// Copy install command
-function copyInstall(e) {
-    e.stopPropagation();
-    const cmd = 'curl -fsSL https://whatssage.ai/install.sh | bash';
-    navigator.clipboard.writeText(cmd).then(() => {
-        const btn = e.target;
-        btn.textContent = 'Copied!';
-        btn.classList.add('copied');
-        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
-    });
-}
-
-// Accordion
-function toggleAccordion(header) {
-    const item = header.parentElement;
-    const body = item.querySelector('.accordion-body');
-    const isOpen = item.classList.contains('open');
-
-    // Close all
-    document.querySelectorAll('.accordion-item').forEach(i => {
-        i.classList.remove('open');
-        i.querySelector('.accordion-body').style.maxHeight = '0';
-    });
-
-    if (!isOpen) {
-        item.classList.add('open');
-        body.style.maxHeight = body.scrollHeight + 'px';
-    }
-}
-
-// Floating NCA cells
-(function() {
-    const bg = document.getElementById('ncaBg');
-    const colors = ['#00ffd5','#a855f7','#39ff14'];
-    for (let i = 0; i < 25; i++) {
-        const cell = document.createElement('div');
-        cell.className = 'nca-cell';
-        const size = 3 + Math.random() * 5;
-        cell.style.width = size + 'px';
-        cell.style.height = size + 'px';
-        cell.style.left = Math.random() * 100 + '%';
-        cell.style.background = colors[Math.floor(Math.random() * colors.length)];
-        cell.style.animationDuration = (14 + Math.random() * 20) + 's';
-        cell.style.animationDelay = (-Math.random() * 30) + 's';
-        bg.appendChild(cell);
-    }
-})();
-
-// Network visualization
-(function() {
-    const canvas = document.getElementById('networkCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    let W, H;
-
-    function resize() {
-        const rect = canvas.parentElement.getBoundingClientRect();
-        W = canvas.width = rect.width * devicePixelRatio;
-        H = canvas.height = rect.height * devicePixelRatio;
-        ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    }
-    resize();
-    window.addEventListener('resize', resize);
-
-    const NUM = 20;
-    const nodes = [];
-    for (let i = 0; i < NUM; i++) {
-        nodes.push({
-            x: 0, y: 0,
-            vx: (Math.random() - 0.5) * 0.3,
-            vy: (Math.random() - 0.5) * 0.3,
-            r: 3 + Math.random() * 3,
-            pulse: Math.random() * Math.PI * 2,
-            hue: Math.random() > 0.5 ? 168 : 270
-        });
-    }
-
-    const packets = [];
-
-    function spawnPacket() {
-        if (packets.length > 6) return;
-        const a = Math.floor(Math.random() * NUM);
-        let b = Math.floor(Math.random() * NUM);
-        if (a === b) b = (a + 1) % NUM;
-        const dx = nodes[b].x - nodes[a].x;
-        const dy = nodes[b].y - nodes[a].y;
-        const rect = canvas.parentElement.getBoundingClientRect();
-        if (Math.sqrt(dx*dx + dy*dy) < rect.width * 0.4) {
-            packets.push({ from: a, to: b, t: 0, speed: 0.006 + Math.random() * 0.006 });
-        }
-    }
-
-    let inited = false;
-    function draw() {
-        const rect = canvas.parentElement.getBoundingClientRect();
-        const w = rect.width, h = rect.height;
-        if (!inited) {
-            nodes.forEach(n => { n.x = Math.random() * w; n.y = Math.random() * h; });
-            inited = true;
-        }
-        ctx.clearRect(0, 0, w, h);
-
-        nodes.forEach(n => {
-            n.x += n.vx; n.y += n.vy;
-            if (n.x < 20 || n.x > w - 20) n.vx *= -1;
-            if (n.y < 20 || n.y > h - 20) n.vy *= -1;
-            n.pulse += 0.02;
-        });
-
-        const maxDist = w * 0.35;
-        for (let i = 0; i < NUM; i++) {
-            for (let j = i + 1; j < NUM; j++) {
-                const dx = nodes[j].x - nodes[i].x;
-                const dy = nodes[j].y - nodes[i].y;
-                const dist = Math.sqrt(dx*dx + dy*dy);
-                if (dist < maxDist) {
-                    ctx.strokeStyle = `rgba(0,255,213,${(1 - dist / maxDist) * 0.12})`;
-                    ctx.lineWidth = 0.5;
-                    ctx.beginPath();
-                    ctx.moveTo(nodes[i].x, nodes[i].y);
-                    ctx.lineTo(nodes[j].x, nodes[j].y);
-                    ctx.stroke();
-                }
-            }
-        }
-
-        if (Math.random() < 0.025) spawnPacket();
-
-        for (let i = packets.length - 1; i >= 0; i--) {
-            const p = packets[i];
-            p.t += p.speed;
-            if (p.t >= 1) { packets.splice(i, 1); continue; }
-            const a = nodes[p.from], b = nodes[p.to];
-            const px = a.x + (b.x - a.x) * p.t;
-            const py = a.y + (b.y - a.y) * p.t;
-            ctx.beginPath();
-            ctx.arc(px, py, 2.5, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(57,255,20,${0.8 - p.t * 0.5})`;
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(px, py, 6, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(57,255,20,${0.12 - p.t * 0.08})`;
-            ctx.fill();
-        }
-
-        nodes.forEach(n => {
-            const glow = Math.sin(n.pulse) * 0.3 + 0.7;
-            const color = n.hue === 168 ? `rgba(0,255,213,${glow})` : `rgba(168,85,247,${glow})`;
-            ctx.beginPath();
-            ctx.arc(n.x, n.y, n.r * 3, 0, Math.PI * 2);
-            ctx.fillStyle = n.hue === 168 ? 'rgba(0,255,213,0.05)' : 'rgba(168,85,247,0.05)';
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-            ctx.fillStyle = color;
-            ctx.fill();
-        });
-
-        requestAnimationFrame(draw);
-    }
-    draw();
-})();
-
-// Smooth scroll for nav
-document.querySelectorAll('a[href^="#"]').forEach(a => {
-    a.addEventListener('click', e => {
-        const target = document.querySelector(a.getAttribute('href'));
-        if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth' }); }
-    });
-});
-</script>
+</main>
+<!--@foot--><footer class="site-foot"><div class="wrap"><div class="foot-grid">
+<div><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">SAGE</a><p>A learning memory that runs on your machine. The people's AI: open source, local, and yours.</p></div>
+<div><h2>SAGE</h2><ul><li><a href="/live/">Observatory (live)</a></li><li><a href="/memory/">How SAGE remembers</a></li><li><a href="/docs/">Docs</a></li></ul></div>
+<div><h2>Research</h2><ul><li><a href="/research/">Research program</a></li><li><a href="/whitepaper/">Whitepaper</a></li><li><a href="/blog/">Notes and archive</a></li></ul></div>
+<div><h2>Source</h2><ul><li><a href="https://github.com/Caryyon/sage">GitHub (MIT)</a></li><li><a href="https://github.com/Caryyon/sage/releases/tag/v0.8.0">Release v0.8.0</a></li></ul></div>
+</div><p class="fine">The Observatory reads only public-domain and openly licensed texts; every passage links to its original and licence. Page content as of 3 December 2026.</p></div></footer><!--/@foot-->
 </body>
 </html>

@@ -1406,10 +1406,7 @@ impl HybridTracker {
 // ---------------------------------------------------------------------------
 
 pub fn default_weights_path() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".sage")
-        .join("nca_weights.bin")
+    crate::paths::in_home("nca_weights.bin")
 }
 
 #[cfg(test)]

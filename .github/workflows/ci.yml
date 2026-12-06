@@ -20,6 +20,8 @@ jobs:
         with:
           components: clippy
 
+      # Cargo.lock is committed (since v0.7), so it keys the cache. Before, the key had no
+      # lock file to hash and never changed, so the cache was never refreshed.
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -27,16 +29,34 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
 
       - name: Install system deps
         run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config nasm cmake
 
+      # Default features: the product build. No model downloads (tests use the hash:v1
+      # embedder; tests that need a model are #[ignore]d), no candle / embedded LLM.
       - name: cargo check
-        run: cargo check --all-targets
+        run: cargo check --locked --all-targets
 
       - name: cargo test
-        run: cargo test
+        run: cargo test --locked
 
       - name: cargo clippy
-        run: cargo clippy --all-targets -- -W warnings
+        run: cargo clippy --locked --all-targets -- -W warnings
+
+      # Research code (NCA / reservoir / KAN, research binaries) is behind the
+      # `research` feature and is not in the default build. Keep it compiling and
+      # its tests passing; the default-feature steps above no longer cover it.
+      - name: cargo clippy (research)
+        run: cargo clippy --locked --all-targets --features research -- -W warnings
+
+      - name: cargo test (research-only tests)
+        run: cargo test --locked --features research --lib --test e2e_specialist_proof
+
+      # The optional embedded SmolLM2 answer model (candle). `research` implies it, so the
+      # research steps above cover most of it; this checks it builds without research too.
+      - name: cargo check (embedded-llm)
+        run: cargo check --locked --features embedded-llm --lib --bins

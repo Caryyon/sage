@@ -3,8 +3,8 @@
 //! Provides high-quality semantic embeddings using AllMiniLML6V2 (384-dim)
 //! without requiring any external services like Ollama.
 //!
-//! The model is downloaded on first use to `~/.cache/fastembed/` and cached
-//! for subsequent runs.
+//! The model is downloaded on first use to `<data dir>/models/fastembed/`
+//! ([`crate::paths::fastembed_cache_dir`]) and cached there — never the CWD.
 
 use fastembed::{EmbeddingModel, InitOptions, TextEmbedding as FastTextEmbedding};
 use std::sync::OnceLock;
@@ -20,7 +20,9 @@ pub const MODEL_NAME: &str = "AllMiniLML6V2";
 
 /// Initialize the fastembed model (call once at startup or lazily)
 fn init_embedder() -> Option<FastTextEmbedding> {
-    let options = InitOptions::new(EmbeddingModel::AllMiniLML6V2).with_show_download_progress(true);
+    let options = InitOptions::new(EmbeddingModel::AllMiniLML6V2)
+        .with_cache_dir(crate::paths::fastembed_cache_dir())
+        .with_show_download_progress(true);
     match FastTextEmbedding::try_new(options) {
         Ok(model) => Some(model),
         Err(e) => {
@@ -99,11 +101,12 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs network: downloads the fastembed all-MiniLM-L6-v2 model"]
     fn test_embed_text_returns_correct_dimension() {
-        if !is_available() {
-            eprintln!("Skipping test: fastembed not available");
-            return;
-        }
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
+        assert!(is_available(), "fastembed model could not be loaded");
         let embedding = embed_text("hello world").expect("should embed");
         assert_eq!(
             embedding.len(),
@@ -114,22 +117,24 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs network: downloads the fastembed all-MiniLM-L6-v2 model"]
     fn test_embed_text_is_deterministic() {
-        if !is_available() {
-            eprintln!("Skipping test: fastembed not available");
-            return;
-        }
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
+        assert!(is_available(), "fastembed model could not be loaded");
         let e1 = embed_text("test determinism").expect("should embed");
         let e2 = embed_text("test determinism").expect("should embed");
         assert_eq!(e1, e2, "Same input should produce same embedding");
     }
 
     #[test]
+    #[ignore = "needs network: downloads the fastembed all-MiniLM-L6-v2 model"]
     fn test_semantic_similarity_cat_dog_vs_cat_car() {
-        if !is_available() {
-            eprintln!("Skipping test: fastembed not available");
-            return;
-        }
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
+        assert!(is_available(), "fastembed model could not be loaded");
 
         let cat = embed_text("cat").expect("embed cat");
         let dog = embed_text("dog").expect("embed dog");
@@ -163,11 +168,12 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs network: downloads the fastembed all-MiniLM-L6-v2 model"]
     fn test_embed_batch() {
-        if !is_available() {
-            eprintln!("Skipping test: fastembed not available");
-            return;
-        }
+        // Hermetic: default paths resolve inside a temp data dir.
+        let _home_dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(_home_dir.path());
+        assert!(is_available(), "fastembed model could not be loaded");
 
         let texts = ["hello", "world", "test"];
         let embeddings = embed_batch(&texts).expect("batch embed should work");

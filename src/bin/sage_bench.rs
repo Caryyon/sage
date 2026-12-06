@@ -823,9 +823,7 @@ fn bench_consolidation_params_comparison() -> ConsolidationParamsComparisonResul
 
     // --- Test with trained params ---
     let trained_params = ConsolidationParams::load_or_default();
-    let trained_params_loaded = dirs::home_dir()
-        .map(|h| h.join(".sage").join("consolidation_params.json").exists())
-        .unwrap_or(false);
+    let trained_params_loaded = sage::paths::in_home("consolidation_params.json").exists();
     
     let mut store_trained = NCAKnowledge::new();
     store_trained.config.ollama_url = None;

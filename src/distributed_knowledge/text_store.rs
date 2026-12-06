@@ -141,8 +141,7 @@ impl TextStore {
 
 /// Get the default text store persistence path
 pub fn default_text_store_path() -> String {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    format!("{}/.sage/text_store.bin", home)
+    crate::paths::in_home("text_store.bin").to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

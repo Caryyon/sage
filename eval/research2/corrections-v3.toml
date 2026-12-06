@@ -1,0 +1,6 @@
+# CORR6 (amendment A6, docs/research/memory-cube-design.md §21): corrections on, with detector v3
+# and the query-aware application (its default). The arm under test of the A6 dev and sealed2
+# runs; A0 is eval/research/corrections-off.toml and CORR5 eval/research/corrections-on.toml.
+[memory]
+corrections = true
+corrections_detector = "v3"

@@ -130,12 +130,7 @@ fn save_progress(progress: &LearnProgress) {
 // ── Corpus management ──────────────────────────────────────────────────────
 
 fn expand_tilde(path: &str) -> String {
-    if let Some(stripped) = path.strip_prefix("~/") {
-        let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
-        format!("{}/{}", home, stripped)
-    } else {
-        path.to_string()
-    }
+    sage::paths::expand_tilde(path).to_string_lossy().into_owned()
 }
 
 fn corpus_dir() -> PathBuf {
@@ -590,9 +585,11 @@ fn cmd_learn(
                 eprintln!("   Loaded: {} alive cells, {} entries", alive, entries);
             }
             Err(e) => {
-                eprintln!("   Failed to load brain: {}", e);
-                eprintln!("   Starting fresh.");
-                store = NCAKnowledge::new();
+                // Training then saving would replace the existing brain.
+                eprintln!("❌ Failed to load brain: {}", e);
+                eprintln!("   Nothing was changed. Use --fresh to start over deliberately,");
+                eprintln!("   or move the file aside (or restore a backup) and retry.");
+                std::process::exit(1);
             }
         }
     } else {

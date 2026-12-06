@@ -3,57 +3,55 @@
 //! Tests that verify the generation engine selection and fallback logic.
 
 use sage::inference::local_llm::{get_preset, LocalLLM, MODEL_PRESETS};
-use sage::inference::{detect_generation_backend, GenerationBackend};
+use sage::inference::ollama::OllamaEngine;
+use sage::inference::{detect_generation_backend_with, GenerationBackend};
 
-/// Test that model_exists returns false when no model is present
+/// An Ollama endpoint nothing listens on (TCP discard port on loopback): the probe
+/// fails fast and deterministically, without contacting a real Ollama.
+fn unreachable_ollama() -> OllamaEngine {
+    OllamaEngine::new(None, Some("http://127.0.0.1:9".to_string()))
+}
+
+/// The default local model path is `<data dir>/model.gguf`, and it is absent in an
+/// empty data dir.
 #[test]
 fn test_local_llm_model_exists_when_no_model() {
-    // This test assumes no model is present at the default path
-    // We can't easily test the "model exists" case without actually downloading a model
-    // So we test the negative case: default path should be ~/.sage/model.gguf
-    let path = LocalLLM::default_path();
+    let dir = tempfile::tempdir().unwrap();
+    let _home = sage::paths::HomeGuard::new(dir.path());
+    assert_eq!(LocalLLM::default_path(), dir.path().join("model.gguf"));
+    assert!(!LocalLLM::model_exists());
+}
+
+/// With no local model, no downloaded embedded model and no Ollama, detection must
+/// report Offline — and must not download anything to find that out.
+#[test]
+fn test_generation_backend_detection() {
+    let dir = tempfile::tempdir().unwrap();
+    let _home = sage::paths::HomeGuard::new(dir.path());
+
+    let backend = detect_generation_backend_with(&unreachable_ollama());
     assert!(
-        path.to_string_lossy().contains(".sage"),
-        "Default path should be under .sage directory"
+        matches!(backend, GenerationBackend::Offline),
+        "expected Offline, got {backend}"
     );
-    assert!(
-        path.to_string_lossy().ends_with("model.gguf"),
-        "Default path should end with model.gguf"
+    assert_eq!(
+        std::fs::read_dir(dir.path()).unwrap().count(),
+        0,
+        "detection must not create or download anything in the data dir"
     );
 }
 
-/// Test that generation backend detection returns a valid backend
+/// A model file at the default path is detected as the local backend.
 #[test]
-fn test_generation_backend_detection() {
-    let backend = detect_generation_backend();
+#[cfg(not(feature = "local-llm"))]
+fn test_generation_backend_detects_local_model_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let _home = sage::paths::HomeGuard::new(dir.path());
+    std::fs::write(dir.path().join("model.gguf"), vec![0u8; 2 * 1_048_576]).unwrap();
 
-    // We can't know which backend will be available, but it should be one of the valid types
-    match backend {
-        GenerationBackend::Local {
-            model_name,
-            model_size,
-        } => {
-            assert!(
-                !model_name.is_empty(),
-                "Local model name should not be empty"
-            );
-            assert!(
-                !model_size.is_empty(),
-                "Local model size should not be empty"
-            );
-        }
-        GenerationBackend::Ollama { model } => {
-            assert!(!model.is_empty(), "Ollama model should not be empty");
-        }
-        GenerationBackend::Embedded { model_name } => {
-            assert!(
-                !model_name.is_empty(),
-                "Embedded model name should not be empty"
-            );
-        }
-        GenerationBackend::Offline => {
-            // Offline mode is always valid
-        }
+    match detect_generation_backend_with(&unreachable_ollama()) {
+        GenerationBackend::Local { model_size, .. } => assert_eq!(model_size, "2MB"),
+        other => panic!("expected Local, got {other}"),
     }
 }
 
@@ -128,24 +126,17 @@ fn test_generation_backend_display() {
     assert_eq!(format!("{}", offline), "offline (retrieval only)");
 }
 
-/// Test fallback behavior: when no local model exists, should fall back to other backends
+/// Fallback chain: with no local model the backend is never Local.
 #[test]
 fn test_generation_falls_back_when_no_local_model() {
-    // If no local model exists, backend should be Ollama, Embedded, or Offline
-    // This test verifies the fallback chain is working
-    if !LocalLLM::model_exists() {
-        let backend = detect_generation_backend();
-        match backend {
-            GenerationBackend::Local { .. } => {
-                panic!("Should not detect local backend when no model exists");
-            }
-            GenerationBackend::Ollama { .. }
-            | GenerationBackend::Embedded { .. }
-            | GenerationBackend::Offline => {
-                // These are all valid fallbacks
-            }
-        }
-    }
+    let dir = tempfile::tempdir().unwrap();
+    let _home = sage::paths::HomeGuard::new(dir.path());
+    assert!(!LocalLLM::model_exists());
+    let backend = detect_generation_backend_with(&unreachable_ollama());
+    assert!(
+        !matches!(backend, GenerationBackend::Local { .. }),
+        "Should not detect local backend when no model exists, got {backend}"
+    );
 }
 
 /// Test that nonexistent preset returns None

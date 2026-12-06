@@ -1,0 +1,59 @@
+## DEV2 store (merged build's CORR8 run, a copy), pre-merge note date 2026-12-01
+34:126:103,102:0:75
+  merged (index title): 0.7570   pre-merge (note dated 2026-12-01): 0.7762
+  old passage: "Household notes (Halloran)\n\n- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close."
+  new passage: "Note\n\nMrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time."
+42:0:51,115:0:100
+  merged (index title): 0.8529   pre-merge (note dated 2026-12-01): 0.8491
+  old passage: "Lanternbook architecture overview > Queues\n\nThe worker pool reads jobs from Redis on port 6380."
+  new passage: "Note\n\nLanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration."
+47:0:85,120:0:96
+  merged (index title): 0.8188   pre-merge (note dated 2026-12-01): 0.8439
+  old passage: "Lanternbook operations runbook > Admin dashboard\n\nThe admin dashboard is served on port 9090 and is only reachable over the office VPN."
+  new passage: "Note\n\nLanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today."
+23:0:111,130:0:69
+  merged (index title): 0.7297   pre-merge (note dated 2026-12-01): 0.7718
+  old passage: "Welcome to the Estuary Singers > Who we are\n\nWe are a choir of 38 singers, and subs are £60 a term, which pays for the hall, the music and our accompanist."
+  new passage: "Note\n\nEstuary Singers: after the open evening the choir now has 44 singers."
+
+## research-dev store (a copy), pre-merge note date 2026-11-30
+145:0:37,146:0:30
+  merged (index title): 0.7294   pre-merge (note dated 2026-11-30): 0.7951
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nMum's birthday is on 23 March."
+72:0:29,165:0:63
+  merged (index title): 0.8028   pre-merge (note dated 2026-11-30): 0.8002
+  old passage: "Household notes > Bins\n\nBin collection is on Tuesday."
+  new passage: "Note\n\nCouncil letter: our bin collection day has changed to Thursday."
+124:97:28,147:0:60
+  merged (index title): 0.8151   pre-merge (note dated 2026-11-30): 0.8281
+  old passage: "Supplier contracts 2026: summary > Pemberton Cells\n\nStandard lead time: 7 weeks."
+  new passage: "Note\n\nPemberton Cells' lead time on lithium cells is now 11 weeks."
+Aunt Hester's birthday is on 9 March.|Mum's birthday is on 23 March.
+  merged (index title): 0.7294   pre-merge (note dated 2026-11-30): 0.7951
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nMum's birthday is on 23 March."
+Aunt Hester's birthday is on 9 March.|Mum's birthday is now on 23 March.
+  merged (index title): 0.7339   pre-merge (note dated 2026-11-30): 0.7928
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nMum's birthday is now on 23 March."
+Aunt Hester's birthday is on 9 March.|Mum's birthday has changed to 23 March.
+  merged (index title): 0.7112   pre-merge (note dated 2026-11-30): 0.7648
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nMum's birthday has changed to 23 March."
+Aunt Hester's birthday is on 9 March.|Mum's birthday is now 23 March.
+  merged (index title): 0.7277   pre-merge (note dated 2026-11-30): 0.7902
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nMum's birthday is now 23 March."
+Aunt Hester's birthday is on 9 March.|Mum's birthday has moved to 23 March.
+  merged (index title): 0.7331   pre-merge (note dated 2026-11-30): 0.7893
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nMum's birthday has moved to 23 March."
+Aunt Hester's birthday is on 9 March.|Correction: Mum's birthday is on 23 March.
+  merged (index title): 0.7244   pre-merge (note dated 2026-11-30): 0.7674
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nCorrection: Mum's birthday is on 23 March."
+Aunt Hester's birthday is on 9 March.|Hester's birthday is now on 23 March.
+  merged (index title): 0.8290   pre-merge (note dated 2026-11-30): 0.8917
+  old passage: "Note\n\nAunt Hester's birthday is on 9 March."
+  new passage: "Note\n\nHester's birthday is now on 23 March."

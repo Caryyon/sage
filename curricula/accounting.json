@@ -62,7 +62,7 @@
         { "fact": "A pay stub details earnings, deductions, and net pay for a specific pay period", "query": "pay stub earnings deductions net pay" },
         { "fact": "Direct deposit electronically transfers an employee's net pay to their bank account", "query": "direct deposit electronic transfer bank" },
         { "fact": "Workers compensation insurance provides benefits to employees injured on the job and is paid by the employer", "query": "workers compensation insurance injured job" },
-        { "fact": "A W-4 form determines how much federal income tax to withhold from an employee's paycheck based on allowances and filing status", "query": "W-4 form withhold federal income tax allowances" }
+        { "fact": "A W-4 form determines how much federal income tax to withhold from an employee's paycheck based on filing status, dependents, and other adjustments (the 2020 redesign removed withholding allowances)", "query": "W-4 form withhold federal income tax filing status" }
       ]
     },
     {

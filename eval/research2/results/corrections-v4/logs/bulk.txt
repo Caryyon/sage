@@ -1,0 +1,6 @@
+v0.7 sha256: b304006da2997bbee3be49cc7b14f776013735527a67aa866b8fab05b51a0ff8  /tmp/sage-r4c-eval/bin/sage-cli-v07
+v07-1: research dev 24.884 s (failures []), books 1230.54 s rc=0
+CORR8-1: research dev 21.243 s (failures []), books 505.558 s rc=0
+CORR8-2: research dev 22.922 s (failures []), books 500.505 s rc=0
+v07-2: research dev 20.836 s (failures []), books 771.324 s rc=0
+BULK EXIT 0

@@ -1,0 +1,9 @@
+CHANGE NOTICE CN-41: gateway management access
+Issued 25 November 2026 by the gateway team.
+
+From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no
+longer clashes with the customer VPN appliances some schools and water companies run.
+Telemetry over MQTT is unchanged. Bookmarks and firewall rules for the management VPN need
+updating; support has a script that rewrites the saved links in the diagnostics tool.
+Every gateway in the fleet was updated during the November staged rollout, so there are
+no exceptions to remember.

@@ -1,267 +1,135 @@
-# Getting Started with SAGE
+# Getting started with SAGE v0.8
 
-SAGE is a decentralized AI that runs locally and shares knowledge across a peer-to-peer network. No accounts, no API keys, no monthly fees.
+SAGE is a private learning memory: it learns your files, answers questions from them with
+citations, and says "I haven't learned anything about that yet." when they don't contain the
+answer. Everything runs on your machine; no LLM, account or API key is needed.
 
-**Current version:** 0.2.9
+This guide is for v0.8 (0.8.0), which is v0.7 plus corrections, on by default (the
+README's [Corrections](../README.md#corrections)). Coming from v0.6? See the README's
+[Upgrading from v0.6](../README.md#upgrading-from-v06).
 
----
+## 1. Install it
 
-## Installation
-
-One command:
-
-```bash
-curl -fsSL https://whatssage.ai/install.sh | bash
-```
-
-This downloads the `sage` binary for your platform (Linux/macOS, x86_64/arm64) and installs it to `~/.sage/bin/sage`. It also adds `~/.sage/bin` to your PATH.
-
-After install, open a new terminal (or `source ~/.bashrc`) and verify:
+On Linux x86_64, install the release binary (embedder and reranker built in, offline from the
+first run). The script downloads it from the GitHub release, checks its SHA-256 and installs
+`sage` to `~/.local/bin` without sudo (`--prefix DIR` installs to `DIR/bin`):
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.0/install.sh | sh
 sage version
-# sage 0.2.9
 ```
 
----
-
-## First Run
+Elsewhere (macOS, Windows, other CPUs), build it from source with current stable Rust
+(`rustup update`; Rust 1.89 or newer):
 
 ```bash
-sage chat
+git clone https://github.com/Caryyon/sage.git
+cd sage
+cargo build --release
+cp target/release/sage-cli ~/.local/bin/sage     # or anywhere on your PATH
+sage version
 ```
 
-On first run, SAGE will:
-
-1. Create `~/.sage/` directory for config and data
-2. Initialize an empty brain (NCA grid)
-3. Download bundled embedding model (~22MB) to `~/.cache/fastembed/`
-4. Start the chat interface
-
-You'll see something like:
-
-```
-SAGE v0.2.9 — The People's AI
-Brain: ~/.sage/brain.bin (0 active cells)
-Embeddings: bundled (AllMiniLML6V2, 384-dim)
-
-Type /help for commands, /quit to exit.
-
-you>
-```
-
-### First Run with Ollama
-
-If you have [Ollama](https://ollama.com) installed:
+That build downloads the embedding model (BGE-small-en-v1.5, about 134 MB) the first time you
+`learn`, and ranks search results without the reranker. To build what release archives
+contain, both models compiled in and fully offline from the first run (the binary is about
+174 MB larger):
 
 ```bash
-sage chat --ollama                      # Uses qwen2.5:14b by default
-sage chat --ollama --model llama3.2:3b  # Pick a different model
+scripts/fetch-models.sh                          # pinned files, SHA-256 checked
+cargo build --release --features bundled-models
 ```
 
-With Ollama, you get:
-- Higher quality LLM responses
-- Semantic embeddings via nomic-embed-text (60% retrieval hit rate)
-
-Without Ollama, SAGE uses:
-- Bundled fastembed for embeddings (96% retrieval hit rate)
-- A fallback response mode (limited without LLM backend)
-
-### In-Chat Commands
-
-| Command | Description |
-|---------|-------------|
-| `/help` | Show available commands |
-| `/quit` or `/exit` | Exit chat |
-| `/status` | Show node health and retrieval stats |
-| `/dream` | Trigger a dream cycle |
-| `/explore` | Trigger curiosity exploration |
-
----
-
-## How Knowledge Retrieval Works
-
-SAGE uses three retrieval strategies, selected automatically based on availability:
-
-### 1. Semantic Retrieval (Best)
-
-**When:** Ollama running with nomic-embed-text
-**Hit rate:** ~60%
-**How:** Cross-attention decoder queries NCA grid using semantic embeddings
-
-### 2. Contrast Retrieval (Good)
-
-**When:** Bundled fastembed available (default since v0.2.9)
-**Hit rate:** ~96%
-**How:** Query-conditioned delta attention over local grid regions
-
-### 3. Hash Fallback (Basic)
-
-**When:** No embedding model available
-**Hit rate:** ~12%
-**How:** Hash-based feature matching with cosine similarity
-
-Check which mode is active:
+## 2. Teach it your files
 
 ```bash
-sage status
-# Shows: Embeddings: bundled (AllMiniLML6V2, 384-dim)
+sage learn ~/notes -r            # a folder and its subfolders; also single files
 ```
 
----
+```text
+  added      /home/you/notes/heron-deploy-guide.md (Heron Deployment Guide): 5 chunks
+  added      /home/you/notes/oven-care-guide.pdf (Harbour Light Bakery Oven Care Guide): 7 chunks
+Learned with fastembed:bge-small-en-v1.5: 2 added. Knowledge: 2 sources, 12 chunks.
+```
 
-## Joining the Mesh Network
+Markdown, plain text, HTML and PDF (with a text layer) are read. Learning an unchanged file
+again does nothing; a changed file replaces its old version. `sage sources` lists what SAGE
+knows, `sage forget <source>` removes a file, folder, title or note, and
+`sage remember "<text>"` keeps a note of its own.
+
+## 3. Ask
 
 ```bash
-sage node start
+sage ask "Which port does Heron staging listen on?"
 ```
 
-Your node connects to the decentralized network:
+```text
+Staging listens on port 7311 and deploys automatically from the main branch. [1]
 
-```
-SAGE Node starting...
-  Identity: 12D3KooW...
-  Brain: ~/.sage/brain.bin (42 active cells)
-  Gossip: listening
-  mDNS: enabled
-
-Node running. Press Ctrl+C to stop.
+Sources:
+  [1] Heron Deployment Guide › Environments › Staging — /home/you/notes/heron-deploy-guide.md
 ```
 
-### What Happens
+- `sage search "staging port"` shows the ranked passages behind an answer.
+- `--json` on `ask` and `search` gives machine-readable output; `-k N` (ask) and `-n N`
+  (search) set how many passages are used.
+- `--no-llm` makes `ask` quote the best sentence even when an LLM is configured.
+- `--lexical-only` uses keyword search alone, with no embedding model at all.
 
-1. **LAN Discovery** — mDNS finds other SAGE nodes on your local network
-2. **Bootstrap** — Connects to `bootstrap.whatssage.ai:4001` for internet peers
-3. **Knowledge Sync** — Exchanges Merkle-verified diffs with peers
-4. **Brain Saves** — Periodically saves brain state to disk
+`sage status` shows the data directory, what is learned, the embedder, whether search
+reranks, and what writes the answers. It never downloads anything:
 
-### Node Commands
-
-```bash
-sage node start               # Start node
-sage node start --port 9000   # Custom gossip port
-sage node status              # Check peers and sync state
-sage node stop                # Stop node
+```text
+SAGE v0.8.0
+  Data directory:   /home/you/.sage
+  Knowledge:        /home/you/.sage/knowledge.bin (22.59 KB)
+                    2 sources, 12 chunks; updated 2026-11-29 18:09
+  Embedder:         fastembed:bge-small-en-v1.5 (384-dim) — available offline
+  Reranker:         fastembed:jina-reranker-v1-turbo-en — built in; reranks the best 10 hybrid search candidates
+  Answers:          extractive, no LLM (no local Ollama chat model found; set [llm] in config.toml to use one)
+  Corrections:      on — 0 supersessions recorded (newer passages ranked above the ones they update); no dream yet
+  Usage records:    1 answer waiting to be folded into the store on the next write
 ```
 
----
+(That is a release-style build. In a default build the reranker line says it is not bundled
+and search ranks by fused dense + keyword scores only.)
 
-## OpenAI-Compatible API
+## 4. Optional: let an LLM write the answers
 
-SAGE exposes an API at `localhost:19176/v1`. Point any OpenAI-compatible tool at it:
-
-```bash
-export OPENAI_API_BASE=http://localhost:19176/v1
-export OPENAI_API_KEY=not-needed
-```
-
-### Works With
-
-- **[Continue](https://continue.dev)** — Set base URL in config
-- **[Open WebUI](https://openwebui.com)** — Add as OpenAI-compatible endpoint
-- **[Cursor](https://cursor.sh)** — Configure API settings
-- **LangChain** — `ChatOpenAI(base_url="http://localhost:19176/v1")`
-
-### Example API Call
-
-```bash
-curl http://localhost:19176/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "sage",
-    "messages": [{"role": "user", "content": "Hello!"}]
-  }'
-```
-
-No API key required. No rate limits. No billing.
-
----
-
-## Troubleshooting
-
-### "command not found: sage"
-
-`~/.sage/bin` isn't in your PATH. Fix:
-
-```bash
-export PATH="$HOME/.sage/bin:$PATH"
-# Add to ~/.bashrc or ~/.zshrc for persistence
-```
-
-Or re-run the install script.
-
-### Brain version mismatch
-
-If you see a warning about brain.bin format, SAGE now handles this gracefully since v0.2.8. It will either migrate the brain or start fresh if migration fails.
-
-To manually reset:
-
-```bash
-rm ~/.sage/brain.bin
-sage chat  # Creates fresh brain
-```
-
-### Ollama not running
-
-SAGE works without Ollama since v0.2.9. You'll see:
-
-```
-Ollama not available, using bundled embeddings
-Embeddings: bundled (AllMiniLML6V2, 384-dim)
-```
-
-This is fine — bundled embeddings actually have higher retrieval accuracy (96% vs 60%).
-
-### Node won't connect to peers
-
-- Check firewall allows outbound connections
-- Verify `bootstrap.whatssage.ai:4001` is reachable
-- Try `sage node start --no-mdns` if mDNS causes issues
-
-### Slow first run
-
-The bundled embedding model (~22MB) downloads on first use. This only happens once.
-
-### Change data directory
-
-```bash
-export SAGE_HOME=/path/to/custom/sage
-sage chat  # Uses /path/to/custom/sage/brain.bin
-```
-
----
-
-## Configuration
-
-Config lives at `~/.sage/config.toml`:
-
-```bash
-sage config          # Print current config
-sage config --path   # Print config file path
-```
-
-### Example Config
+Without an LLM, answers are the best sentence from your files, cited. To have your own LLM
+write them (still only from the retrieved passages, still cited), add `[llm]` to
+`config.toml` in the data directory (`sage config --path` prints where):
 
 ```toml
-[network]
-bootstrap = "bootstrap.whatssage.ai:4001"
-listen_port = 0          # 0 = random
-chat_port = 19175
-sync_interval = 300      # seconds
-mdns = true
-
-[privacy]
-shared_channels = [8, 9, 10, 11, 12, 13, 14, 15]
-min_conversations_before_share = 5
-dp_epsilon = 1.0
-private_topics = ["health", "finance"]
+[llm]
+provider = "ollama"            # or "openai-compatible" (LM Studio, llama.cpp, vLLM, a hosted API)
+model = "qwen2.5:7b"           # optional for Ollama
 ```
 
----
+[`config.example.toml`](../config.example.toml) has every option. If the LLM fails, `ask`
+stops with the error and says how to answer without it; it never quietly switches.
 
-## Next Steps
+## 5. More ways to use it
 
-- **Join the network** — `sage node start`
-- **Explore docs** — [ARCHITECTURE.md](./ARCHITECTURE.md) for technical depth
-- **Join Discord** — [discord.gg/U999zZUuUV](https://discord.gg/U999zZUuUV)
-- **Contribute** — See [CONTRIBUTING.md](../CONTRIBUTING.md)
+- **Chat**: `sage chat` (or just `sage`). Every question is answered like `ask`, with the
+  sources underneath; `/learn`, `/remember`, `/forget`, `/sources` and `/nollm` work inside
+  it. See [chat.md](chat.md).
+- **As the memory of another AI**: `claude mcp add sage -- sage mcp` registers SAGE with
+  Claude Code; Claude Desktop, Cursor and other MCP clients work too. See [mcp.md](mcp.md).
+- **Specialists**: ready-made knowledge packs of curated facts about one field.
+  `sage specialist list`, `sage specialist hire accounting`, then
+  `sage specialist ask accounting "What is a trial balance?"`. See
+  [specialists.md](specialists.md).
+
+## Where your data lives
+
+Everything is in one directory: `$SAGE_HOME` if set, else `~/.sage`. The knowledge store is
+`knowledge.bin`; settings are in `config.toml`; source builds keep downloaded models in
+`models/`. To try SAGE without touching your real data, point `SAGE_HOME` at another
+directory:
+
+```bash
+SAGE_HOME=/tmp/sage-try sage learn ~/notes -r
+```
+
+Problems? See [troubleshooting.md](troubleshooting.md).

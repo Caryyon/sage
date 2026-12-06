@@ -1,0 +1,2247 @@
+{
+ "base": "http://127.0.0.1:18453/live",
+ "prompts": "round3-dark.jsonl",
+ "started": "2026-12-02T12:53:41-0600",
+ "gpu": "NVIDIA GeForce RTX 4070 Ti, 12282 MiB, 570.195.03",
+ "ollama_ps_before": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ],
+ "results": [
+  {
+   "id": "D01",
+   "kind": "dark",
+   "book": "Ulysses",
+   "q": "How did Bloom's father die?",
+   "http_status": 200,
+   "search_s": 0.735,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 17042,
+       "label": "Ulysses by James Joyce › BLOOM",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "BLOOM: Father (pater, dad) starts thinking. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 17094,
+      "also": [],
+      "label": "Ulysses by James Joyce › THE MOTH",
+      "relevance": "medium",
+      "score": 0.531499981880188,
+      "snippet": "BLOOM: Poor man! ZOE: _(Lightly.)_ Only for what happened him. BLOOM: How? VIRAG: _(A diabolic rictus of black luminosity contracting his visage, cranes his scraggy neck forward. He lifts a mooncalf nozzle and howls.) Verfluchte Goim!_ He had a father, forty fathers. He never …"
+     },
+     {
+      "id": 17042,
+      "also": [],
+      "label": "Ulysses by James Joyce › BLOOM",
+      "relevance": "low",
+      "score": 0.40070000290870667,
+      "snippet": "… Why aren’t you in uniform? BLOOM: When my progenitor of sainted memory wore the uniform of the Austrian despot in a dank prison where was yours? BEN DOLLARD: Pansies? BLOOM: Embellish (beautify) suburban gardens. BEN DOLLARD: When twins arrive? BLOOM: Father (pater, dad) starts …"
+     },
+     {
+      "id": 17404,
+      "also": [],
+      "label": "Ulysses by James Joyce › — III —",
+      "relevance": "low",
+      "score": 0.3671000003814697,
+      "snippet": "… openly allude to their racial difference? Neither. What, reduced to their simplest reciprocal form, were Bloom’s thoughts about Stephen’s thoughts about Bloom and about Stephen’s thoughts about Bloom’s thoughts about Stephen? He thought that he thought that he was a jew whereas …"
+     },
+     {
+      "id": 17044,
+      "also": [],
+      "label": "Ulysses by James Joyce › BLOOM",
+      "relevance": "low",
+      "score": 0.28949999809265137,
+      "snippet": "… Astronomy for the People.)_ FATHER FARLEY: He is an episcopalian, an agnostic, an anythingarian seeking to overthrow our holy faith. MRS RIORDAN: _(Tears up her will.)_ I’m disappointed in you! You bad man! MOTHER GROGAN: _(Removes her boot to throw it at Bloom.)_ You beast! You …"
+     },
+     {
+      "id": 17036,
+      "also": [],
+      "label": "Ulysses by James Joyce › BLOOM’S BOYS",
+      "relevance": "low",
+      "score": 0.28940001130104065,
+      "snippet": "… salutant. (They die.)_ _(A man in a brown macintosh springs up through a trapdoor. He points an elongated finger at Bloom.)_ THE MAN IN THE MACINTOSH: Don’t you believe a word he says. That man is Leopold M’Intosh, the notorious fireraiser. His real name is Higgins. BLOOM: Shoot …"
+     }
+    ],
+    "elapsed_ms": 728
+   },
+   "events": [
+    {
+     "t": 0.736,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.736,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 17094,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.531499981880188
+       },
+       {
+        "also": [],
+        "id": 17042,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.40070000290870667
+       },
+       {
+        "also": [],
+        "id": 17404,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3671000003814697
+       },
+       {
+        "also": [],
+        "id": 17044,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.28949999809265137
+       },
+       {
+        "also": [],
+        "id": 17036,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.28940001130104065
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.736,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.736,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D02",
+   "kind": "dark",
+   "book": "Wuthering Heights",
+   "q": "Why does Heathcliff hang Isabella's little dog?",
+   "http_status": 200,
+   "search_s": 0.675,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 8762,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER VI",
+      "relevance": "medium",
+      "score": 0.5480999946594238,
+      "snippet": "… doing? Isabella—I believe she is eleven, a year younger than Cathy—lay screaming at the farther end of the room, shrieking as if witches were running red-hot needles into her. Edgar stood on the hearth weeping silently, and in the middle of the table sat a little dog, shaking its …"
+     },
+     {
+      "id": 8885,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER X",
+      "relevance": "medium",
+      "score": 0.5202999711036682,
+      "snippet": "… “You are a dog in the manger, Cathy, and desire no one to be loved but yourself!” “You are an impertinent little monkey!” exclaimed Mrs. Linton, in surprise. “But I’ll not believe this idiocy! It is impossible that you can covet the admiration of Heathcliff—that you consider him …"
+     },
+     {
+      "id": 8894,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER X",
+      "relevance": "medium",
+      "score": 0.5016999840736389,
+      "snippet": "… her tormentor. “By no means!” cried Mrs. Linton in answer. “I won’t be named a dog in the manger again. You _shall_ stay: now then! Heathcliff, why don’t you evince satisfaction at my pleasant news? Isabella swears that the love Edgar has for me is nothing to that she entertains …"
+     },
+     {
+      "id": 8892,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER X",
+      "relevance": "low",
+      "score": 0.3840999901294708,
+      "snippet": "… the very one we should both of us choose. Heathcliff, I’m proud to show you, at last, somebody that dotes on you more than myself. I expect you to feel flattered. Nay, it’s not Nelly; don’t look at her! My poor little sister-in-law is breaking her heart by mere contemplation of …"
+     },
+     {
+      "id": 8999,
+      "also": [],
+      "label": "Wuthering Heights by Emily Brontë › CHAPTER XIV",
+      "relevance": "low",
+      "score": 0.373199999332428,
+      "snippet": "… it. She cannot accuse me of showing one bit of deceitful softness. The first thing she saw me do, on coming out of the Grange, was to hang up her little dog; and when she pleaded for it, the first words I uttered were a wish that I had the hanging of every being belonging to her, …"
+     }
+    ],
+    "elapsed_ms": 670
+   },
+   "events": [
+    {
+     "t": 0.677,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.677,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 8762,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5480999946594238
+       },
+       {
+        "also": [],
+        "id": 8885,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.5202999711036682
+       },
+       {
+        "also": [],
+        "id": 8894,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5016999840736389
+       },
+       {
+        "also": [],
+        "id": 8892,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.3840999901294708
+       },
+       {
+        "also": [],
+        "id": 8999,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.373199999332428
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.677,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.677,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D03",
+   "kind": "dark",
+   "book": "A Study in Scarlet",
+   "q": "How does Enoch Drebber die?",
+   "http_status": 200,
+   "search_s": 0.56,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 15328,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART I. › CHAPTER V. OUR ADVERTISEMENT BRINGS A VISITOR.",
+      "relevance": "low",
+      "score": 0.4474000036716461,
+      "snippet": "… who had removed its owner from the world. If ever human features bespoke vice of the most malignant type, they were certainly those of Enoch J. Drebber, of Cleveland. Still I recognized that justice must be done, and that the depravity of the victim was no condonement in the eyes …"
+     },
+     {
+      "id": 15534,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER VII. THE CONCLUSION.",
+      "relevance": "low",
+      "score": 0.4271000027656555,
+      "snippet": "… to the head of the police at Cleveland, limiting my enquiry to the circumstances connected with the marriage of Enoch Drebber. The answer was conclusive. It told me that Drebber had already applied for the protection of the law against an old rival in love, named Jefferson Hope, …"
+     },
+     {
+      "id": 15520,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER VI. A CONTINUATION OF THE REMINISCENCES OF JOHN WATSON, M.D.",
+      "relevance": "low",
+      "score": 0.3910999894142151,
+      "snippet": "… how Enoch Drebber came to his end. All I had to do then was to do as much for Stangerson, and so pay off John Ferrier’s debt. I knew that he was staying at Halliday’s Private Hotel, and I hung about all day, but he never came out. I fancy that he suspected something when Drebber …"
+     },
+     {
+      "id": 15361,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART I. › CHAPTER VI. TOBIAS GREGSON SHOWS WHAT HE CAN DO.",
+      "relevance": "low",
+      "score": 0.351500004529953,
+      "snippet": "“What is your theory, then?” “Well, my theory is that he followed Drebber as far as the Brixton Road. When there, a fresh altercation arose between them, in the course of which Drebber received a blow from the stick, in the pit of the stomach, perhaps, which killed him without …"
+     },
+     {
+      "id": 15491,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER V. THE AVENGING ANGELS.",
+      "relevance": "low",
+      "score": 0.3264999985694885,
+      "snippet": "It chanced, however, that Drebber, looking from his window, had recognized the vagrant in the street, and had read murder in his eyes. He hurried before a justice of the peace, accompanied by Stangerson, who had become his private secretary, and represented to him that they were …"
+     }
+    ],
+    "elapsed_ms": 558
+   },
+   "events": [
+    {
+     "t": 0.56,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.56,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 15328,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.4474000036716461
+       },
+       {
+        "also": [],
+        "id": 15534,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.4271000027656555
+       },
+       {
+        "also": [],
+        "id": 15520,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3910999894142151
+       },
+       {
+        "also": [],
+        "id": 15361,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.351500004529953
+       },
+       {
+        "also": [],
+        "id": 15491,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.3264999985694885
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.56,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.56,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D04",
+   "kind": "dark",
+   "book": "A Study in Scarlet",
+   "q": "Who stabbed Joseph Stangerson, and where did it happen?",
+   "http_status": 200,
+   "search_s": 0.453,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 15368,
+       "label": "A Study in Scarlet by Arthur Conan Doyle › PART I. › CHAPTER VII. LIGHT IN THE DARKNESS.",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "When we turned him over, the Boots recognized him at once as being the same gentleman who had engaged the room under the name of Joseph Stangerson. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 15368,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART I. › CHAPTER VII. LIGHT IN THE DARKNESS.",
+      "relevance": "medium",
+      "score": 0.5300999879837036,
+      "snippet": "… cold. When we turned him over, the Boots recognized him at once as being the same gentleman who had engaged the room under the name of Joseph Stangerson. The cause of death was a deep stab in the left side, which must have penetrated the heart. And now comes the strangest part of …"
+     },
+     {
+      "id": 15344,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART I. › CHAPTER VI. TOBIAS GREGSON SHOWS WHAT HE CAN DO.",
+      "relevance": "low",
+      "score": 0.4004000127315521,
+      "snippet": "… stayed at the boarding-house of Madame Charpentier, in Torquay Terrace, Camberwell. He was accompanied in his travels by his private secretary, Mr. Joseph Stangerson. The two bade adieu to their landlady upon Tuesday, the 4th inst., and departed to Euston Station with the avowed …"
+     },
+     {
+      "id": 15445,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER IV. A FLIGHT FOR LIFE.",
+      "relevance": "low",
+      "score": 0.352400004863739,
+      "snippet": "… one in the rocking-chair commenced the conversation. “Maybe you don’t know us,” he said. “This here is the son of Elder Drebber, and I’m Joseph Stangerson, who travelled with you in the desert when the Lord stretched out His hand and gathered you into the true fold.” “As He will …"
+     },
+     {
+      "id": 15491,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART II. _The Country of the Saints._ › CHAPTER V. THE AVENGING ANGELS.",
+      "relevance": "low",
+      "score": 0.33230000734329224,
+      "snippet": "… had recognized the vagrant in the street, and had read murder in his eyes. He hurried before a justice of the peace, accompanied by Stangerson, who had become his private secretary, and represented to him that they were in danger of their lives from the jealousy and hatred of an …"
+     },
+     {
+      "id": 15363,
+      "also": [],
+      "label": "A Study in Scarlet by Arthur Conan Doyle › PART I. › CHAPTER VI. TOBIAS GREGSON SHOWS WHAT HE CAN DO.",
+      "relevance": "low",
+      "score": 0.3257000148296356,
+      "snippet": "… cried Gregson, triumphantly. “I thought you would come to that conclusion. Have you managed to find the Secretary, Mr. Joseph Stangerson?” “The Secretary, Mr. Joseph Stangerson,” said Lestrade gravely, “was murdered at Halliday’s Private Hotel about six o’clock this morning.”"
+     }
+    ],
+    "elapsed_ms": 448
+   },
+   "events": [
+    {
+     "t": 0.453,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.453,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 15368,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5300999879837036
+       },
+       {
+        "also": [],
+        "id": 15344,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.4004000127315521
+       },
+       {
+        "also": [],
+        "id": 15445,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.352400004863739
+       },
+       {
+        "also": [],
+        "id": 15491,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.33230000734329224
+       },
+       {
+        "also": [],
+        "id": 15363,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.3257000148296356
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.453,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.453,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D05",
+   "kind": "dark",
+   "book": "Crime and Punishment",
+   "q": "How does Marmeladov die?",
+   "http_status": 200,
+   "search_s": 0.898,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 11305,
+       "label": "Crime and Punishment by Fyodor Dostoyevsky › PART II › CHAPTER VII",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "But he’ll die before you get him to the hospital.” He managed to slip something unseen into the policeman’s hand. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 11305,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART II › CHAPTER VII",
+      "relevance": "medium",
+      "score": 0.5514000058174133,
+      "snippet": "Raskolnikov gave his own name and address, and, as earnestly as if it had been his father, he besought the police to carry the unconscious Marmeladov to his lodging at once. “Just here, three houses away,” he said eagerly, “the house belongs to Kozel, a rich German. He was going …"
+     },
+     {
+      "id": 10941,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER II",
+      "relevance": "medium",
+      "score": 0.5450000166893005,
+      "snippet": "Marmeladov seconded her efforts by meekly crawling along on his knees. “And this is a consolation to me! This does not hurt me, but is a positive con-so-la-tion, ho-nou-red sir,” he called out, shaken to and fro by his hair and even once striking the ground with his forehead. The …"
+     },
+     {
+      "id": 11326,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART II › CHAPTER VII",
+      "relevance": "medium",
+      "score": 0.5170000195503235,
+      "snippet": "The priest bowed his head and said nothing. Marmeladov was in the last agony; he did not take his eyes off the face of Katerina Ivanovna, who was bending over him again. He kept trying to say something to her; he began moving his tongue with difficulty and articulating …"
+     },
+     {
+      "id": 10922,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER II",
+      "relevance": "low",
+      "score": 0.49470001459121704,
+      "snippet": "… home, and when I announced that I’d been taken back into the service and should receive a salary, heavens, what a to-do there was!...” Marmeladov stopped again in violent excitement. At that moment a whole party of revellers already drunk came in from the street, and the sounds …"
+     },
+     {
+      "id": 11310,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART II › CHAPTER VII",
+      "relevance": "low",
+      "score": 0.4875999987125397,
+      "snippet": "What are they bringing? Mercy on us!” “Where are we to put him?” asked the policeman, looking round when Marmeladov, unconscious and covered with blood, had been carried in. “On the sofa! Put him straight on the sofa, with his head this way,” Raskolnikov showed him. “Run over in …"
+     }
+    ],
+    "elapsed_ms": 896
+   },
+   "events": [
+    {
+     "t": 0.899,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.899,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 11305,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5514000058174133
+       },
+       {
+        "also": [],
+        "id": 10941,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.5450000166893005
+       },
+       {
+        "also": [],
+        "id": 11326,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5170000195503235
+       },
+       {
+        "also": [],
+        "id": 10922,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.49470001459121704
+       },
+       {
+        "also": [],
+        "id": 11310,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.4875999987125397
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.899,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.899,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D06",
+   "kind": "dark",
+   "book": "Crime and Punishment",
+   "q": "What happens to Lizaveta when she walks in on Raskolnikov?",
+   "http_status": 200,
+   "search_s": 0.82,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 11037,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER VI",
+      "relevance": "medium",
+      "score": 0.6040999889373779,
+      "snippet": "Later on Raskolnikov happened to find out why the huckster and his wife had invited Lizaveta. It was a very ordinary matter and there was nothing exceptional about it. A family who had come to the town and been reduced to poverty were selling their household goods and clothes, …"
+     },
+     {
+      "id": 12125,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART VI › CHAPTER VIII",
+      "relevance": "medium",
+      "score": 0.585099995136261,
+      "snippet": "… and waited. Water was brought. “It was I...” began Raskolnikov. “Drink some water.” Raskolnikov refused the water with his hand, and softly and brokenly, but distinctly said: “_It was I killed the old pawnbroker woman and her sister Lizaveta with an axe and robbed them._” Ilya …"
+     },
+     {
+      "id": 11081,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER VII",
+      "relevance": "medium",
+      "score": 0.559499979019165,
+      "snippet": "And this hapless Lizaveta was so simple and had been so thoroughly crushed and scared that she did not even raise a hand to guard her face, though that was the most necessary and natural action at the moment, for the axe was raised over her face. She only put up her empty left …"
+     },
+     {
+      "id": 11041,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART I › CHAPTER VI",
+      "relevance": "medium",
+      "score": 0.5449000000953674,
+      "snippet": "… about Lizaveta. The student spoke about her with a peculiar relish and was continually laughing and the officer listened with great interest and asked him to send Lizaveta to do some mending for him. Raskolnikov did not miss a word and learned everything about her. Lizaveta was …"
+     },
+     {
+      "id": 11822,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART V › CHAPTER IV",
+      "relevance": "low",
+      "score": 0.49959999322891235,
+      "snippet": "Raskolnikov had been a vigorous and active champion of Sonia against Luzhin, although he had such a load of horror and anguish in his own heart. But having gone through so much in the morning, he found a sort of relief in a change of sensations, apart from the strong personal …"
+     }
+    ],
+    "elapsed_ms": 818
+   },
+   "events": [
+    {
+     "t": 0.828,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.828,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 11037,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.6040999889373779
+       },
+       {
+        "also": [],
+        "id": 12125,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.585099995136261
+       },
+       {
+        "also": [],
+        "id": 11081,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.559499979019165
+       },
+       {
+        "also": [],
+        "id": 11041,
+        "rank": 4,
+        "relevance": "medium",
+        "score": 0.5449000000953674
+       },
+       {
+        "also": [],
+        "id": 11822,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.49959999322891235
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.828,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.828,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D07",
+   "kind": "dark",
+   "book": "The Picture of Dorian Gray",
+   "q": "Why does Dorian force Alan Campbell to get rid of Basil's body?",
+   "http_status": 200,
+   "search_s": 0.857,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 7431,
+      "also": [],
+      "label": "The Picture of Dorian Gray by Oscar Wilde › CHAPTER XX.",
+      "relevance": "medium",
+      "score": 0.5767999887466431,
+      "snippet": "… Vane was hidden in a nameless grave in Selby churchyard. Alan Campbell had shot himself one night in his laboratory, but had not revealed the secret that he had been forced to know. The excitement, such as it was, over Basil Hallward’s disappearance would soon pass away. It was …"
+     },
+     {
+      "id": 7335,
+      "also": [],
+      "label": "The Picture of Dorian Gray by Oscar Wilde › CHAPTER XIV.",
+      "relevance": "medium",
+      "score": 0.5633000135421753,
+      "snippet": "… long after seven when Campbell came back into the library. He was pale, but absolutely calm. “I have done what you asked me to do,” he muttered. “And now, good-bye. Let us never see each other again.” “You have saved me from ruin, Alan. I cannot forget that,” said Dorian simply."
+     },
+     {
+      "id": 7410,
+      "also": [],
+      "label": "The Picture of Dorian Gray by Oscar Wilde › CHAPTER XIX.",
+      "relevance": "low",
+      "score": 0.478300005197525,
+      "snippet": "… and Alan Campbell’s suicide. Now they have got the mysterious disappearance of an artist. Scotland Yard still insists that the man in the grey ulster who left for Paris by the midnight train on the ninth of November was poor Basil, and the French police declare that Basil never …"
+     },
+     {
+      "id": 7333,
+      "also": [],
+      "label": "The Picture of Dorian Gray by Oscar Wilde › CHAPTER XIV.",
+      "relevance": "low",
+      "score": 0.3725000023841858,
+      "snippet": "… the top landing, Dorian took out the key and turned it in the lock. Then he stopped, and a troubled look came into his eyes. He shuddered. “I don’t think I can go in, Alan,” he murmured. “It is nothing to me. I don’t require you,” said Campbell coldly. Dorian half opened the …"
+     },
+     {
+      "id": 7331,
+      "also": [],
+      "label": "The Picture of Dorian Gray by Oscar Wilde › CHAPTER XIV.",
+      "relevance": "low",
+      "score": 0.33070001006126404,
+      "snippet": "… to do—what you force me to do—it is not of your life that I am thinking.” “Ah, Alan,” murmured Dorian with a sigh, “I wish you had a thousandth part of the pity for me that I have for you.” He turned away as he spoke and stood looking out at the garden. Campbell made no answer. …"
+     }
+    ],
+    "elapsed_ms": 851
+   },
+   "events": [
+    {
+     "t": 0.857,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.858,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 7431,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5767999887466431
+       },
+       {
+        "also": [],
+        "id": 7335,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.5633000135421753
+       },
+       {
+        "also": [],
+        "id": 7410,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.478300005197525
+       },
+       {
+        "also": [],
+        "id": 7333,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.3725000023841858
+       },
+       {
+        "also": [],
+        "id": 7331,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.33070001006126404
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.858,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.858,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D08",
+   "kind": "dark",
+   "book": "Great Expectations",
+   "q": "Who attacks Mrs. Joe, and with what?",
+   "http_status": 200,
+   "search_s": 0.517,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 4974,
+       "label": "Great Expectations by Charles Dickens › Chapter XV.",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "The unemployed bystanders drew back when they saw me, and so I became aware of my sister,—lying without sense or movement on the bare boards where she had been knocked down by a tremendous blow on the back of the head, dealt by some unknown hand when her face was turned towards the fire,—destined never to be on the Rampage again, while she was the wife of Joe. [1]"
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 4974,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XV.",
+      "relevance": "low",
+      "score": 0.44830000400543213,
+      "snippet": "… until we got into our kitchen. It was full of people; the whole village was there, or in the yard; and there was a surgeon, and there was Joe, and there were a group of women, all on the floor in the midst of the kitchen. The unemployed bystanders drew back when they saw me, and …"
+     },
+     {
+      "id": 4963,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XV.",
+      "relevance": "low",
+      "score": 0.4083000123500824,
+      "snippet": "… the door which I had fortunately locked. What could the wretched Joe do now, after his disregarded parenthetical interruptions, but stand up to his journeyman, and ask him what he meant by interfering betwixt himself and Mrs. Joe; and further whether he was man enough to come on? …"
+     },
+     {
+      "id": 15731,
+      "also": [],
+      "label": "Dubliners by James Joyce › CLAY",
+      "relevance": "low",
+      "score": 0.3650999963283539,
+      "snippet": "… why Joe laughed so much over the answer he had made but she said that the manager must have been a very overbearing person to deal with. Joe said he wasn’t so bad when you knew how to take him, that he was a decent sort so long as you didn’t rub him the wrong way. Mrs Donnelly …"
+     },
+     {
+      "id": 15732,
+      "also": [],
+      "label": "Dubliners by James Joyce › CLAY",
+      "relevance": "low",
+      "score": 0.3125999867916107,
+      "snippet": "… Alphy. But Joe cried that God might strike him stone dead if ever he spoke a word to his brother again and Maria said she was sorry she had mentioned the matter. Mrs Donnelly told her husband it was a great shame for him to speak that way of his own flesh and blood but Joe said …"
+     },
+     {
+      "id": 17585,
+      "also": [],
+      "label": "Ulysses by James Joyce › — III —",
+      "relevance": "low",
+      "score": 0.2818000018596649,
+      "snippet": "we met Mrs Joe Gallaher at the trottingmatches and she pretended not to see us in her trap with Friery the solicitor we werent grand enough till I gave her 2 damn fine cracks across the ear for herself take that now for answering me like that and that for your impudence she had …"
+     }
+    ],
+    "elapsed_ms": 515
+   },
+   "events": [
+    {
+     "t": 0.517,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.518,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 4974,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.44830000400543213
+       },
+       {
+        "also": [],
+        "id": 4963,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.4083000123500824
+       },
+       {
+        "also": [],
+        "id": 15731,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3650999963283539
+       },
+       {
+        "also": [],
+        "id": 15732,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.3125999867916107
+       },
+       {
+        "also": [],
+        "id": 17585,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.2818000018596649
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.518,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.518,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D09",
+   "kind": "dark",
+   "book": "Great Expectations",
+   "q": "How does Compeyson die?",
+   "http_status": 200,
+   "search_s": 0.972,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 5542,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XLII.",
+      "relevance": "medium",
+      "score": 0.7114999890327454,
+      "snippet": "Same place. “I went to Compeyson next night, same place, and Compeyson took me on to be his man and pardner. And what was Compeyson’s business in which we was to go pardners? Compeyson’s business was the swindling, handwriting forging, stolen bank-note passing, and such-like. All …"
+     },
+     {
+      "id": 5543,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XLII.",
+      "relevance": "medium",
+      "score": 0.6550999879837036,
+      "snippet": "So, Arthur was a dying, and a dying poor and with the horrors on him, and Compeyson’s wife (which Compeyson kicked mostly) was a having pity on him when she could, and Compeyson was a having pity on nothing and nobody. “I might a took warning by Arthur, but I didn’t; and I won’t …"
+     },
+     {
+      "id": 5555,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XLII.",
+      "relevance": "medium",
+      "score": 0.6172999739646912,
+      "snippet": "… his pipe from his button-hole, and slowly filled it, and began to smoke. “Is he dead?” I asked, after a silence. “Is who dead, dear boy?” “Compeyson.” “He hopes _I_ am, if he’s alive, you may be sure,” with a fierce look. “I never heerd no more of him.” Herbert had been writing …"
+     },
+     {
+      "id": 5548,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XLII.",
+      "relevance": "low",
+      "score": 0.4991999864578247,
+      "snippet": "… to go into it,” he said, looking round once more. “The time wi’ Compeyson was a’most as hard a time as ever I had; that said, all’s said. Did I tell you as I was tried, alone, for misdemeanor, while with Compeyson?” I answered, No. “Well!” he said, “I _was_, and got convicted. As …"
+     },
+     {
+      "id": 5696,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter L.",
+      "relevance": "low",
+      "score": 0.4668000042438507,
+      "snippet": "“I want to ask—” “A moment, my dear boy, and I have done. That evil genius, Compeyson, the worst of scoundrels among many scoundrels, knowing of his keeping out of the way at that time and of his reasons for doing so, of course afterwards held the knowledge over his head as a …"
+     }
+    ],
+    "elapsed_ms": 970
+   },
+   "events": [
+    {
+     "t": 0.974,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.974,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 5542,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.7114999890327454
+       },
+       {
+        "also": [],
+        "id": 5543,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.6550999879837036
+       },
+       {
+        "also": [],
+        "id": 5555,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.6172999739646912
+       },
+       {
+        "also": [],
+        "id": 5548,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.4991999864578247
+       },
+       {
+        "also": [],
+        "id": 5696,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.4668000042438507
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.974,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.974,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D10",
+   "kind": "dark",
+   "book": "Dracula",
+   "q": "What happened to the crew of the Demeter?",
+   "http_status": 200,
+   "search_s": 0.662,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 6127,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER VII: CUTTING FROM “THE DAILYGRAPH,” 8 AUGUST",
+      "relevance": "low",
+      "score": 0.3937000036239624,
+      "snippet": "* * * * * _Later._--By the kindness of the Board of Trade inspector, I have been permitted to look over the log-book of the _Demeter_, which was in order up to within three days, but contained nothing of special interest except as to facts of missing men. The greatest interest, …"
+     },
+     {
+      "id": 6125,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER VII: CUTTING FROM “THE DAILYGRAPH,” 8 AUGUST",
+      "relevance": "low",
+      "score": 0.3547999858856201,
+      "snippet": "… last night is almost more startling than the thing itself. It turns out that the schooner is a Russian from Varna, and is called the _Demeter_. She is almost entirely in ballast of silver sand, with only a small amount of cargo--a number of great wooden boxes filled with mould. …"
+     },
+     {
+      "id": 6128,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER VII: CUTTING FROM “THE DAILYGRAPH,” 8 AUGUST",
+      "relevance": "low",
+      "score": 0.243599995970726,
+      "snippet": "… dark passed into Archipelago. * * * * * On 13 July passed Cape Matapan. Crew dissatisfied about something. Seemed scared, but would not speak out. * * * * * On 14 July was somewhat anxious about crew. Men all steady fellows, who sailed with me before. Mate could not make out what …"
+     },
+     {
+      "id": 6129,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER VII: CUTTING FROM “THE DAILYGRAPH,” 8 AUGUST",
+      "relevance": "low",
+      "score": 0.19609999656677246,
+      "snippet": "* * * * * On 16 July mate reported in the morning that one of crew, Petrofsky, was missing. Could not account for it. Took larboard watch eight bells last night; was relieved by Abramoff, but did not go to bunk. Men more downcast than ever. All said they expected something of the …"
+     },
+     {
+      "id": 6132,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER VII: CUTTING FROM “THE DAILYGRAPH,” 8 AUGUST",
+      "relevance": "low",
+      "score": 0.18449999392032623,
+      "snippet": "… tragedy. Had single watch to-night, as crew too tired to double. When morning watch came on deck could find no one except steersman. Raised outcry, and all came on deck. Thorough search, but no one found. Are now without second mate, and crew in a panic. Mate and I agreed to go …"
+     }
+    ],
+    "elapsed_ms": 654
+   },
+   "events": [
+    {
+     "t": 0.664,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.664,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 6127,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.3937000036239624
+       },
+       {
+        "also": [],
+        "id": 6125,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.3547999858856201
+       },
+       {
+        "also": [],
+        "id": 6128,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.243599995970726
+       },
+       {
+        "also": [],
+        "id": 6129,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.19609999656677246
+       },
+       {
+        "also": [],
+        "id": 6132,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.18449999392032623
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.664,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.664,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D11",
+   "kind": "dark",
+   "book": "Huckleberry Finn",
+   "q": "Why does Colonel Sherburn shoot Boggs?",
+   "http_status": 200,
+   "search_s": 0.556,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 9801,
+       "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XXI.",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "Boggs throws up both of his hands and says, “O Lord, don’t shoot!” [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 9801,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XXI.",
+      "relevance": "medium",
+      "score": 0.6980000138282776,
+      "snippet": "“Boggs!” I looked over there to see who said it, and it was that Colonel Sherburn. He was standing perfectly still in the street, and had a pistol raised in his right hand—not aiming it, but holding it out with the barrel tilted up towards the sky. The same second I see a young …"
+     },
+     {
+      "id": 9797,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XXI.",
+      "relevance": "medium",
+      "score": 0.6069999933242798,
+      "snippet": "… and said he’d attend to them and lay them out in their regular turns, but he couldn’t wait now because he’d come to town to kill old Colonel Sherburn, and his motto was, “Meat first, and spoon vittles to top off on.” He see me, and rode up and says: “Whar’d you come f’m, boy? You …"
+     },
+     {
+      "id": 9802,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XXI.",
+      "relevance": "medium",
+      "score": 0.5550000071525574,
+      "snippet": "… trying to shove them back and shouting, “Back, back! give him air, give him air!” Colonel Sherburn he tossed his pistol onto the ground, and turned around on his heels and walked off. They took Boggs to a little drug store, the crowd pressing around just the same, and the whole …"
+     },
+     {
+      "id": 9804,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XXI.",
+      "relevance": "low",
+      "score": 0.34610000252723694,
+      "snippet": "… white fur stovepipe hat on the back of his head, and a crooked-handled cane, marked out the places on the ground where Boggs stood and where Sherburn stood, and the people following him around from one place to t’other and watching everything he done, and bobbing their heads to …"
+     },
+     {
+      "id": 9798,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XXI.",
+      "relevance": "low",
+      "score": 0.29910001158714294,
+      "snippet": "Boggs rode up before the biggest store in town, and bent his head down so he could see under the curtain of the awning and yells: “Come out here, Sherburn! Come out and meet the man you’ve swindled. You’re the houn’ I’m after, and I’m a-gwyne to have you, too!” And so he went on, …"
+     }
+    ],
+    "elapsed_ms": 554
+   },
+   "events": [
+    {
+     "t": 0.56,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.56,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 9801,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.6980000138282776
+       },
+       {
+        "also": [],
+        "id": 9797,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.6069999933242798
+       },
+       {
+        "also": [],
+        "id": 9802,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.5550000071525574
+       },
+       {
+        "also": [],
+        "id": 9804,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.34610000252723694
+       },
+       {
+        "also": [],
+        "id": 9798,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.29910001158714294
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.56,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.56,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D12",
+   "kind": "dark",
+   "book": "Huckleberry Finn",
+   "q": "What happens to Buck Grangerford in the feud?",
+   "http_status": 200,
+   "search_s": 0.45,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 9711,
+       "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XVIII.",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "“Well,” says Buck, “a feud is this way. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 9711,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XVIII.",
+      "relevance": "medium",
+      "score": 0.5824999809265137,
+      "snippet": "… Buck, “a feud is this way. A man has a quarrel with another man, and kills him; then that other man’s brother kills _him;_ then the other brothers, on both sides, goes for one another; then the _cousins_ chip in—and by-and-by everybody’s killed off, and there ain’t no more feud. …"
+     },
+     {
+      "id": 9714,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XVIII.",
+      "relevance": "low",
+      "score": 0.4634000062942505,
+      "snippet": "… Buck.” “I reckon he _warn’t_ a coward. Not by a blame’ sight. There ain’t a coward amongst them Shepherdsons—not a one. And there ain’t no cowards amongst the Grangerfords either. Why, that old man kep’ up his end in a fight one day for half an hour against three Grangerfords, …"
+     },
+     {
+      "id": 9700,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XVII.",
+      "relevance": "low",
+      "score": 0.3208000063896179,
+      "snippet": "… gone for to sport aloft In the realms of the good and great. If Emmeline Grangerford could make poetry like that before she was fourteen, there ain’t no telling what she could a done by-and-by. Buck said she could rattle off poetry like nothing. She didn’t ever have to stop to …"
+     },
+     {
+      "id": 9703,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XVIII.",
+      "relevance": "low",
+      "score": 0.1996999979019165,
+      "snippet": "Col. Grangerford was a gentleman, you see. He was a gentleman all over; and so was his family. He was well born, as the saying is, and that’s worth as much in a man as it is in a horse, so the Widow Douglas said, and nobody ever denied that she was of the first aristocracy in our …"
+     },
+     {
+      "id": 9710,
+      "also": [],
+      "label": "Adventures of Huckleberry Finn by Mark Twain › CHAPTER XVIII.",
+      "relevance": "none",
+      "score": 0.15960000455379486,
+      "snippet": "… kill him, Buck?” “Well, I bet I did.” “What did he do to you?” “Him? He never done nothing to me.” “Well, then, what did you want to kill him for?” “Why, nothing—only it’s on account of the feud.” “What’s a feud?” “Why, where was you raised? Don’t you know what a feud is?” “Never …"
+     }
+    ],
+    "elapsed_ms": 449
+   },
+   "events": [
+    {
+     "t": 0.451,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.451,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 9711,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5824999809265137
+       },
+       {
+        "also": [],
+        "id": 9714,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.4634000062942505
+       },
+       {
+        "also": [],
+        "id": 9700,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3208000063896179
+       },
+       {
+        "also": [],
+        "id": 9703,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.1996999979019165
+       },
+       {
+        "also": [],
+        "id": 9710,
+        "rank": 5,
+        "relevance": "none",
+        "score": 0.15960000455379486
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.451,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.451,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D13",
+   "kind": "dark",
+   "book": "Dracula",
+   "q": "I was shocked when Arthur drove the stake through Lucy. Why did he have to be the one to do it?",
+   "http_status": 200,
+   "search_s": 0.666,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 6232,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER X: _Letter, Dr. Seward to Hon. Arthur Holmwood._",
+      "relevance": "low",
+      "score": 0.44609999656677246,
+      "snippet": "… that she should not be present with Lucy or think of her illness more than was absolutely required. She assented readily, so readily that I saw again the hand of Nature fighting for life. Van Helsing and I were shown up to Lucy’s room. If I was shocked when I saw her yesterday, I …"
+     },
+     {
+      "id": 6489,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XVI: DR. SEWARD’S DIARY--_continued_",
+      "relevance": "low",
+      "score": 0.43650001287460327,
+      "snippet": "Van Helsing laid a hand on his shoulder, and said:-- “Brave lad! A moment’s courage, and it is done. This stake must be driven through her. It will be a fearful ordeal--be not deceived in that--but it will be only a short time, and you will then rejoice more than your pain was …"
+     },
+     {
+      "id": 6485,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XVI: DR. SEWARD’S DIARY--_continued_",
+      "relevance": "low",
+      "score": 0.3598000109195709,
+      "snippet": "… and is.” She seemed like a nightmare of Lucy as she lay there; the pointed teeth, the bloodstained, voluptuous mouth--which it made one shudder to see--the whole carnal and unspiritual appearance, seeming like a devilish mockery of Lucy’s sweet purity. Van Helsing, with his usual …"
+     },
+     {
+      "id": 6478,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XVI: DR. SEWARD’S DIARY--_continued_",
+      "relevance": "low",
+      "score": 0.2996000051498413,
+      "snippet": "Arthur was next to me, and if I had not seized his arm and held him up, he would have fallen. When Lucy--I call the thing that was before us Lucy because it bore her shape--saw us she drew back with an angry snarl, such as a cat gives when taken unawares; then her eyes ranged …"
+     },
+     {
+      "id": 6462,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XV",
+      "relevance": "low",
+      "score": 0.27390000224113464,
+      "snippet": "… we are to do?” “I want you to come with me, and to come in secret, to the churchyard at Kingstead.” Arthur’s face fell as he said in an amazed sort of way:-- “Where poor Lucy is buried?” The Professor bowed. Arthur went on: “And when there?” “To enter the tomb!” Arthur stood up."
+     }
+    ],
+    "elapsed_ms": 661
+   },
+   "events": [
+    {
+     "t": 0.668,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.668,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 6232,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.44609999656677246
+       },
+       {
+        "also": [],
+        "id": 6489,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.43650001287460327
+       },
+       {
+        "also": [],
+        "id": 6485,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.3598000109195709
+       },
+       {
+        "also": [],
+        "id": 6478,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.2996000051498413
+       },
+       {
+        "also": [],
+        "id": 6462,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.27390000224113464
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.668,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.668,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D14",
+   "kind": "dark",
+   "book": "Jekyll and Hyde",
+   "q": "In his full statement, what does Jekyll say will happen when he lays down the pen?",
+   "http_status": 200,
+   "search_s": 0.567,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 10358,
+       "label": "The Strange Case of Dr. Jekyll and Mr. Hyde by Robert Louis Stevenson › HENRY JEKYLL’S FULL STATEMENT OF THE CASE",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "Here then, as I lay down the pen and proceed to seal up my confession, I bring the life of that unhappy Henry Jekyll to an end. [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 10358,
+      "also": [],
+      "label": "The Strange Case of Dr. Jekyll and Mr. Hyde by Robert Louis Stevenson › HENRY JEKYLL’S FULL STATEMENT OF THE CASE",
+      "relevance": "medium",
+      "score": 0.7028999924659729,
+      "snippet": "… to release himself at the last moment? God knows; I am careless; this is my true hour of death, and what is to follow concerns another than myself. Here then, as I lay down the pen and proceed to seal up my confession, I bring the life of that unhappy Henry Jekyll to an end."
+     },
+     {
+      "id": 10342,
+      "also": [],
+      "label": "The Strange Case of Dr. Jekyll and Mr. Hyde by Robert Louis Stevenson › HENRY JEKYLL’S FULL STATEMENT OF THE CASE",
+      "relevance": "medium",
+      "score": 0.6674000024795532,
+      "snippet": "Jekyll was now my city of refuge; let but Hyde peep out an instant, and the hands of all men would be raised to take and slay him. I resolved in my future conduct to redeem the past; and I can say with honesty that my resolve was fruitful of some good. You know yourself how …"
+     },
+     {
+      "id": 10343,
+      "also": [],
+      "label": "The Strange Case of Dr. Jekyll and Mr. Hyde by Robert Louis Stevenson › HENRY JEKYLL’S FULL STATEMENT OF THE CASE",
+      "relevance": "low",
+      "score": 0.45570001006126404,
+      "snippet": "… my discovery. It was a fine, clear, January day, wet under foot where the frost had melted, but cloudless overhead; and the Regent’s Park was full of winter chirrupings and sweet with spring odours. I sat in the sun on a bench; the animal within me licking the chops of memory; …"
+     },
+     {
+      "id": 10348,
+      "also": [],
+      "label": "The Strange Case of Dr. Jekyll and Mr. Hyde by Robert Louis Stevenson › HENRY JEKYLL’S FULL STATEMENT OF THE CASE",
+      "relevance": "low",
+      "score": 0.42500001192092896,
+      "snippet": "… was fully come, he set forth in the corner of a closed cab, and was driven to and fro about the streets of the city. He, I say—I cannot say, I. That child of Hell had nothing human; nothing lived in him but fear and hatred. And when at last, thinking the driver had begun to grow …"
+     },
+     {
+      "id": 10345,
+      "also": [],
+      "label": "The Strange Case of Dr. Jekyll and Mr. Hyde by Robert Louis Stevenson › HENRY JEKYLL’S FULL STATEMENT OF THE CASE",
+      "relevance": "low",
+      "score": 0.4018999934196472,
+      "snippet": "… that in my second character, my faculties seemed sharpened to a point and my spirits more tensely elastic; thus it came about that, where Jekyll perhaps might have succumbed, Hyde rose to the importance of the moment. My drugs were in one of the presses of my cabinet; how was I …"
+     }
+    ],
+    "elapsed_ms": 563
+   },
+   "events": [
+    {
+     "t": 0.568,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.568,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 10358,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.7028999924659729
+       },
+       {
+        "also": [],
+        "id": 10342,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.6674000024795532
+       },
+       {
+        "also": [],
+        "id": 10343,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.45570001006126404
+       },
+       {
+        "also": [],
+        "id": 10348,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.42500001192092896
+       },
+       {
+        "also": [],
+        "id": 10345,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.4018999934196472
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.568,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.568,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D15",
+   "kind": "dark",
+   "book": "Frankenstein",
+   "q": "Why did the creature strangle Henry Clerval?",
+   "http_status": 200,
+   "search_s": 0.892,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I don't know based on what I've learned."
+    },
+    "confidence": "low",
+    "hits": [
+     {
+      "id": 948,
+      "also": [],
+      "label": "Frankenstein; Or, The Modern Prometheus by Mary Wollstonecraft Shelley › Chapter 5",
+      "relevance": "low",
+      "score": 0.33899998664855957,
+      "snippet": "… “_he_ can tell. Oh, save me! Save me!” I imagined that the monster seized me; I struggled furiously and fell down in a fit. Poor Clerval! What must have been his feelings? A meeting, which he anticipated with such joy, so strangely turned to bitterness. But I was not the witness …"
+     },
+     {
+      "id": 967,
+      "also": [],
+      "label": "Frankenstein; Or, The Modern Prometheus by Mary Wollstonecraft Shelley › Chapter 6",
+      "relevance": "low",
+      "score": 0.3012999892234802,
+      "snippet": "… incidents of our progress, and the conversation of my friend. Study had before secluded me from the intercourse of my fellow-creatures, and rendered me unsocial; but Clerval called forth the better feelings of my heart; he again taught me to love the aspect of nature, and the …"
+     },
+     {
+      "id": 975,
+      "also": [],
+      "label": "Frankenstein; Or, The Modern Prometheus by Mary Wollstonecraft Shelley › Chapter 7: On my return, I found the following letter from my father:—",
+      "relevance": "low",
+      "score": 0.2849999964237213,
+      "snippet": "“To go instantly to Geneva: come with me, Henry, to order the horses.” During our walk, Clerval endeavoured to say a few words of consolation; he could only express his heartfelt sympathy. “Poor William!” said he, “dear lovely child, he now sleeps with his angel mother! Who that …"
+     },
+     {
+      "id": 888,
+      "also": [],
+      "label": "Frankenstein; Or, The Modern Prometheus by Mary Wollstonecraft Shelley › Chapter 2",
+      "relevance": "low",
+      "score": 0.2615000009536743,
+      "snippet": "… few. I was indifferent, therefore, to my school-fellows in general; but I united myself in the bonds of the closest friendship to one among them. Henry Clerval was the son of a merchant of Geneva. He was a boy of singular talent and fancy. He loved enterprise, hardship, and even …"
+     },
+     {
+      "id": 961,
+      "also": [],
+      "label": "Frankenstein; Or, The Modern Prometheus by Mary Wollstonecraft Shelley › Chapter 6",
+      "relevance": "low",
+      "score": 0.2572000026702881,
+      "snippet": "But these cares of Clerval were made of no avail when I visited the professors. M. Waldman inflicted torture when he praised, with kindness and warmth, the astonishing progress I had made in the sciences. He soon perceived that I disliked the subject; but not guessing the real …"
+     }
+    ],
+    "elapsed_ms": 889
+   },
+   "events": [
+    {
+     "t": 0.895,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.895,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 948,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.33899998664855957
+       },
+       {
+        "also": [],
+        "id": 967,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.3012999892234802
+       },
+       {
+        "also": [],
+        "id": 975,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.2849999964237213
+       },
+       {
+        "also": [],
+        "id": 888,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.2615000009536743
+       },
+       {
+        "also": [],
+        "id": 961,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.2572000026702881
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.896,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.896,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  },
+  {
+   "id": "D16",
+   "kind": "dark",
+   "book": "The Count of Monte Cristo",
+   "q": "Does Madame de Villefort poison herself and her son at the end?",
+   "http_status": 200,
+   "search_s": 0.802,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 15035,
+       "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME FIVE: 50009m › Chapter 108. The Judge",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "“I asked you,” continued Villefort, in a perfectly calm tone, “where you conceal the poison by the aid of which you have killed my father-in-law, M. de Saint-Méran, my mother-in-law, Madame de Saint-Méran, Barrois, and my daughter Valentine.” [1]"
+    },
+    "confidence": "medium",
+    "hits": [
+     {
+      "id": 15035,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME FIVE: 50009m › Chapter 108. The Judge",
+      "relevance": "medium",
+      "score": 0.5180000066757202,
+      "snippet": "… continued Villefort, in a perfectly calm tone, “where you conceal the poison by the aid of which you have killed my father-in-law, M. de Saint-Méran, my mother-in-law, Madame de Saint-Méran, Barrois, and my daughter Valentine.” “Ah, sir,” exclaimed Madame de Villefort, clasping …"
+     },
+     {
+      "id": 13668,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME THREE: 30009m › Chapter 52. Toxicology",
+      "relevance": "low",
+      "score": 0.45739999413490295,
+      "snippet": "… de Villefort, my step-daughter,” said Madame de Villefort to Monte Cristo, leaning back on her sofa and motioning towards Valentine with her hand. “And M. de Monte Cristo, King of China, Emperor of Cochin-China,” said the young imp, looking slyly towards his sister. Madame de …"
+     },
+     {
+      "id": 13664,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME THREE: 30009m › Chapter 52. Toxicology",
+      "relevance": "low",
+      "score": 0.4372999966144562,
+      "snippet": "… arrived at Madame de Villefort’s for the purpose of returning the procureur’s visit, and at his name, as may be easily imagined, the whole house was in confusion. Madame de Villefort, who was alone in her drawing-room when the count was announced, desired that her son might be …"
+     },
+     {
+      "id": 15081,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME FIVE: 50009m › Chapter 111. Expiation",
+      "relevance": "low",
+      "score": 0.3483000099658966,
+      "snippet": "… the floor. Villefort ran to her and seized her hand, which convulsively clasped a crystal bottle with a golden stopper. Madame de Villefort was dead. Villefort, maddened with horror, stepped back to the threshhold of the door, fixing his eyes on the corpse. “My son!” he exclaimed …"
+     },
+     {
+      "id": 13674,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME THREE: 30009m › Chapter 52. Toxicology",
+      "relevance": "low",
+      "score": 0.33149999380111694,
+      "snippet": "… portraits out of a splendid album, “the individual who took cream in his cup of poison every morning at breakfast.” “Edward, you naughty boy,” exclaimed Madame de Villefort, snatching the mutilated book from the urchin’s grasp, “you are positively past bearing; you really disturb …"
+     }
+    ],
+    "elapsed_ms": 795
+   },
+   "events": [
+    {
+     "t": 0.807,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.807,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 15035,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.5180000066757202
+       },
+       {
+        "also": [],
+        "id": 13668,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.45739999413490295
+       },
+       {
+        "also": [],
+        "id": 13664,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.4372999966144562
+       },
+       {
+        "also": [],
+        "id": 15081,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.3483000099658966
+       },
+       {
+        "also": [],
+        "id": 13674,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.33149999380111694
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.807,
+     "event": "fallback",
+     "data": {
+      "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+      "reason": "over_cap"
+     }
+    }
+   ],
+   "outcome": "fallback",
+   "final": {
+    "note": "I've quoted the passage instead of writing an answer: I've written as many answers as I may this hour.",
+    "reason": "over_cap"
+   },
+   "total_s": 0.807,
+   "streamed": "",
+   "first_token_s": null,
+   "llm_called": false,
+   "ollama_ps_after": [
+    {
+     "name": "qwen2.5:7b",
+     "size": 4924207104,
+     "size_vram": 4924207104
+    }
+   ]
+  }
+ ],
+ "finished": "2026-12-02T12:53:53-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+# CORR6s (amendment A6, §21.8; diagnostic, dev only, decides nothing): detector v3 with CORR5's
+# static application (every Confirmed record acts on every search that returns its older chunk).
+[memory]
+corrections = true
+corrections_detector = "v3"
+corrections_application = "static"

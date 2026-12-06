@@ -169,7 +169,7 @@ TUI Mission Control using ratatui. Launches the NCA training dashboard with opti
 ### Binary: `miniworld_server`
 
 ```bash
-cargo run --release --bin miniworld_server
+cargo run --release --features research --bin miniworld_server
 # PORT=8888 by default
 ```
 
@@ -306,7 +306,7 @@ DISCORD_TOKEN=<token> cargo run --release --example sage_discord_autonomous -- -
 ### Run Miniworld
 
 ```bash
-cargo run --release --bin miniworld_server
+cargo run --release --features research --bin miniworld_server
 # Open http://localhost:8888
 ```
 

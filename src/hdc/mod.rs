@@ -192,8 +192,38 @@ impl HdcStore {
         to_save.magnitudes = to_save.entries.iter().map(|e| magnitude(&e.embedding)).collect();
         
         let data = bincode::serialize(&to_save).map_err(|e| format!("Serialize error: {}", e))?;
-        std::fs::write(path, &data).map_err(|e| format!("Write error: {}", e))?;
-        Ok(())
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| format!("Dir creation error: {}", e))?;
+        }
+        // Temp file + fsync + rename, so a crash mid-write can't truncate the store.
+        let mut tmp = path.as_os_str().to_owned();
+        tmp.push(".tmp");
+        let tmp = std::path::PathBuf::from(tmp);
+        let write = || -> std::io::Result<()> {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(&data)?;
+            f.sync_all()?;
+            std::fs::rename(&tmp, path)
+        };
+        write().map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("Write error: {}", e)
+        })
+    }
+
+    /// Open the store at `path` for a read-modify-write.
+    ///
+    /// No file → an empty store of `dim`. A file that exists but can't be read is an
+    /// error: callers must stop rather than save, so an unreadable store is never
+    /// replaced by an empty one.
+    pub fn load_or_new(path: &Path, dim: usize) -> Result<Self, String> {
+        match path.try_exists() {
+            Ok(false) => Ok(Self::new(dim)),
+            Ok(true) => Self::load(path)
+                .map_err(|e| format!("could not read existing store {}: {}", path.display(), e)),
+            Err(e) => Err(format!("could not check store {}: {}", path.display(), e)),
+        }
     }
 
     /// Load from a binary file
@@ -362,14 +392,7 @@ fn cosine_similarity(a: &[f32], a_mag: f32, b: &[f32], b_mag: f32) -> f32 {
 
 /// Default HDC store path
 pub fn default_hdc_path() -> String {
-    if let Ok(sage_home) = std::env::var("SAGE_HOME") {
-        return format!("{}/.sage/hdc_store.bin", sage_home);
-    }
-    dirs::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("~"))
-        .join(".sage/hdc_store.bin")
-        .to_string_lossy()
-        .to_string()
+    crate::paths::legacy_hdc_store_path().to_string_lossy().into_owned()
 }
 
 #[cfg(test)]
@@ -417,18 +440,46 @@ mod tests {
         store.insert(&[1.0, 0.0, 0.0], "red", 0.9);
         store.insert(&[0.0, 1.0, 0.0], "green", 0.8);
         
-        let tmp = std::env::temp_dir().join("sage_hdc_test.bin");
+        let dir = tempfile::tempdir().unwrap();
+        let tmp = dir.path().join("nested").join("hdc_store.bin");
         store.save(&tmp).unwrap();
-        
+        assert!(!dir.path().join("nested").join("hdc_store.bin.tmp").exists());
+
         let loaded = HdcStore::load(&tmp).unwrap();
         assert_eq!(loaded.len(), 2);
         assert_eq!(loaded.dim, 3);
-        
+
         // Query still works after load
         let results = loaded.query(&[1.0, 0.0, 0.0], 1);
         assert_eq!(results[0].1, "red");
-        
-        let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn test_load_or_new_missing_is_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = HdcStore::load_or_new(&dir.path().join("hdc_store.bin"), 384).unwrap();
+        assert!(store.is_empty());
+        assert_eq!(store.dim, 384);
+    }
+
+    #[test]
+    fn test_load_or_new_unreadable_is_error_and_file_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hdc_store.bin");
+        std::fs::write(&path, b"not bincode").unwrap();
+        let err = HdcStore::load_or_new(&path, 768).unwrap_err();
+        assert!(err.contains("could not read existing store"), "{err}");
+        assert_eq!(std::fs::read(&path).unwrap(), b"not bincode");
+    }
+
+    #[test]
+    fn test_default_hdc_path_is_in_data_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
+        assert_eq!(
+            std::path::PathBuf::from(default_hdc_path()),
+            dir.path().join("hdc_store.bin")
+        );
     }
 
     #[test]

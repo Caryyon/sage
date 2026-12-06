@@ -33,8 +33,58 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      # Releases bundle the default embedder (BGE-small, ONNX) and the search reranker
+      # (jina-reranker-v1-turbo-en, int8 ONNX) into the binary, so `sage` learns, searches and
+      # reranks offline on first run. fetch-models.sh pins the files and checks their SHA-256,
+      # so a restored cache is verified before it is used.
+      - name: Cache bundled model files
+        uses: actions/cache@v4
+        with:
+          path: |
+            models/bge-small-en-v1.5
+            models/jina-reranker-v1-turbo-en
+          key: bundled-models-${{ hashFiles('scripts/fetch-models.sh') }}
+
+      - name: Fetch bundled model files
+        run: scripts/fetch-models.sh
+        shell: bash
+
+      # Only the `sage` CLI (sage-cli) uses the bundled models. The other binaries are built
+      # without the feature: sage-api links the model code too and would otherwise carry
+      # unused copies of the models (~174 MB). sage-cli is built last, so its bundled build is
+      # the one in target/.
       - name: Build release
-        run: cargo build --release --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          cargo build --release --locked --target ${{ matrix.target }} \
+            --bin sage-node --bin sage-api --bin sage_chat --bin sage-template \
+            --bin sage-curriculum --bin sage-network-server
+          cargo build --release --locked --features bundled-models --target ${{ matrix.target }} --bin sage-cli
+
+      # The binary must say it bundles the models, and in a fresh data dir the default
+      # embedder must be available offline and the reranker bundled and active (no download).
+      # Skipped where the runner can't execute the target (x86_64 macOS binaries on arm64
+      # runners).
+      - name: Smoke test (bundled models, no download)
+        if: matrix.target != 'x86_64-apple-darwin'
+        shell: bash
+        run: |
+          bin=target/${{ matrix.target }}/release/sage-cli
+          version="$("$bin" version)"
+          echo "$version"
+          [[ "$version" == *bundled-models* ]]
+          home="$(mktemp -d)"
+          SAGE_HOME="$home" "$bin" status --json > "$RUNNER_TEMP/status.json"
+          cat "$RUNNER_TEMP/status.json"
+          python3 - "$RUNNER_TEMP/status.json" <<'PY'
+          import json, sys
+          st = json.load(open(sys.argv[1]))
+          e, r = st["embedder"], st["reranker"]
+          ok = e["available_offline"] and r["bundled"] and r["available_offline"] and r["active"]
+          print("embedder offline:", e["available_offline"], "| reranker bundled/active:", r["bundled"], r["active"])
+          sys.exit(0 if ok else 1)
+          PY
+          test ! -e "$home/models"
 
       - name: Upload updater binary
         run: |
@@ -48,22 +98,35 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # The archive install.sh downloads: sage-<tag>-<target>/{sage,LICENSE,README.md}.
       - name: Package tarball
+        shell: bash
         run: |
-          mkdir -p sage-${{ github.ref_name }}-${{ matrix.target }}
-          cp target/${{ matrix.target }}/release/sage-cli sage-${{ github.ref_name }}-${{ matrix.target }}/sage
-          cp target/${{ matrix.target }}/release/sage-node sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-api sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage_chat sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-template sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-curriculum sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-network-server sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp install.sh sage-${{ github.ref_name }}-${{ matrix.target }}/
-          tar -czf sage-${{ github.ref_name }}-${{ matrix.target }}.tar.gz sage-${{ github.ref_name }}-${{ matrix.target }}
-
+          dir=sage-${{ github.ref_name }}-${{ matrix.target }}
+          mkdir -p "$dir"
+          cp target/${{ matrix.target }}/release/sage-cli "$dir/sage"
+          strip "$dir/sage" || true
+          cp LICENSE README.md "$dir/"
+          tar -czf "$dir.tar.gz" "$dir"
       - name: Upload tarball
         uses: softprops/action-gh-release@v1
         with:
           files: sage-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # SHA256SUMS over every asset of the release (install.sh checks the archive against it).
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write and upload SHA256SUMS
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir assets && cd assets
+          gh release download "${{ github.ref_name }}" --repo "${{ github.repository }}" --pattern 'sage-*'
+          sha256sum sage-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "${{ github.ref_name }}" SHA256SUMS --clobber --repo "${{ github.repository }}"

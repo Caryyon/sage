@@ -12,7 +12,7 @@ use sage::brain_templates::{
     default_templates_dir, export_brain_to_template, find_template, import_template_to_knowledge,
     list_templates, BrainTemplateBundle,
 };
-use sage::distributed_knowledge::KnowledgeStore;
+use sage::distributed_knowledge::{default_brain_path, KnowledgeStore};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -277,15 +277,6 @@ fn print_heatmap(bundle: &BrainTemplateBundle, step: usize) {
 
     println!();
     println!("   Stats: avg={:.4}, max={:.4}, active_cells={}", avg, max, active);
-}
-
-fn default_brain_path() -> String {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("brain.bin")
-        .to_string_lossy()
-        .to_string()
 }
 
 fn sanitize_name(name: &str) -> String {

@@ -1,568 +1,184 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NCA Training Results — Can Neural Cellular Automata Learn Language?</title>
-    <meta name="description" content="Experimental results from training Neural Cellular Automata on natural language. Signal ratios up to 1,075× random baseline.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-        :root {
-            --bg-deep: #0a0a0f;
-            --bg-mid: #0f0f1a;
-            --bg-card: #141428;
-            --bg-card-hover: #1a1a35;
-            --cyan: #00ffd5;
-            --green: #39ff14;
-            --purple: #a855f7;
-            --text: #e0e0e8;
-            --text-dim: #6b6b80;
-            --border: #1e1e3a;
-        }
-        html { scroll-behavior: smooth; }
-        body {
-            font-family: 'JetBrains Mono', monospace;
-            background: var(--bg-deep);
-            color: var(--text);
-            line-height: 1.7;
-            overflow-x: hidden;
-        }
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background-image:
-                linear-gradient(rgba(0,255,213,0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0,255,213,0.03) 1px, transparent 1px);
-            background-size: 40px 40px;
-            pointer-events: none;
-            z-index: 0;
-        }
-        a { color: var(--cyan); text-decoration: none; }
-        a:hover { text-decoration: underline; }
-
-        nav {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-            background: rgba(10,10,15,0.85);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--border);
-            padding: 0 24px;
-        }
-        nav .nav-inner {
-            max-width: 960px; margin: 0 auto;
-            display: flex; justify-content: space-between; align-items: center; height: 56px;
-        }
-        nav .logo {
-            font-weight: 700; font-size: 1rem;
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-        }
-        nav .logo:hover { text-decoration: none; }
-        nav .nav-links { display: flex; gap: 24px; }
-        nav .nav-links a { color: var(--text-dim); font-size: 0.75rem; transition: color 0.2s; }
-        nav .nav-links a:hover { color: var(--cyan); text-decoration: none; }
-
-        .content {
-            position: relative; z-index: 1;
-            max-width: 960px; margin: 0 auto;
-            padding: 88px 24px 80px;
-        }
-
-        /* Hero */
-        .hero-section {
-            text-align: center;
-            margin-bottom: 64px;
-            padding-bottom: 48px;
-            border-bottom: 1px solid var(--border);
-        }
-        .hero-badge {
-            display: inline-block;
-            border: 1px solid var(--purple);
-            color: var(--purple);
-            font-size: 0.6rem;
-            padding: 4px 14px;
-            border-radius: 999px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            margin-bottom: 20px;
-        }
-        .hero-section h1 {
-            font-size: clamp(1.6rem, 4vw, 2.4rem);
-            font-weight: 700;
-            background: linear-gradient(135deg, var(--cyan), var(--purple));
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-            margin-bottom: 12px;
-            line-height: 1.2;
-        }
-        .hero-section .subtitle {
-            font-size: 0.9rem;
-            color: var(--text-dim);
-            max-width: 640px;
-            margin: 0 auto 24px;
-        }
-        .hero-section .date {
-            font-size: 0.72rem;
-            color: var(--text-dim);
-        }
-
-        /* Big stat cards */
-        .stat-row {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
-            margin-bottom: 56px;
-        }
-        .stat-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 28px 20px;
-            text-align: center;
-            transition: border-color 0.25s;
-        }
-        .stat-card:hover { border-color: var(--cyan); }
-        .stat-card.highlight { border-color: var(--green); box-shadow: 0 0 24px rgba(57,255,20,0.08); }
-        .stat-value {
-            font-size: clamp(1.8rem, 4vw, 2.6rem);
-            font-weight: 700;
-            margin-bottom: 4px;
-        }
-        .stat-value.green { color: var(--green); }
-        .stat-value.cyan { color: var(--cyan); }
-        .stat-value.purple { color: var(--purple); }
-        .stat-label {
-            font-size: 0.7rem;
-            color: var(--text-dim);
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
-        /* Sections */
-        h2 {
-            font-size: 1.3rem; font-weight: 700; margin: 56px 0 20px;
-            padding-bottom: 8px; border-bottom: 1px solid var(--border);
-        }
-        h3 {
-            font-size: 1rem; font-weight: 500; margin: 32px 0 12px; color: var(--cyan);
-        }
-        p { margin-bottom: 16px; font-size: 0.85rem; }
-        strong { color: var(--text); }
-        ul, ol { margin: 0 0 16px 24px; font-size: 0.85rem; }
-        li { margin-bottom: 6px; }
-
-        /* Experiment table */
-        .table-wrap {
-            overflow-x: auto;
-            margin: 24px 0 32px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.78rem;
-        }
-        th, td {
-            padding: 12px 14px;
-            text-align: left;
-            border-bottom: 1px solid var(--border);
-            white-space: nowrap;
-        }
-        th {
-            color: var(--text-dim);
-            font-weight: 400;
-            font-size: 0.68rem;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            background: var(--bg-mid);
-        }
-        tr:hover td { background: rgba(0,255,213,0.02); }
-        td.best { color: var(--green); font-weight: 700; }
-        td code {
-            font-family: inherit;
-            background: rgba(0,255,213,0.08);
-            color: var(--cyan);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.76rem;
-        }
-
-        /* Callout */
-        .callout {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-left: 3px solid var(--green);
-            border-radius: 8px;
-            padding: 20px 24px;
-            margin: 24px 0;
-            font-size: 0.85rem;
-        }
-        .callout.purple { border-left-color: var(--purple); }
-        .callout.cyan { border-left-color: var(--cyan); }
-        .callout p:last-child { margin-bottom: 0; }
-        .callout strong { color: var(--green); }
-        .callout.purple strong { color: var(--purple); }
-        .callout.cyan strong { color: var(--cyan); }
-
-        /* Scaling section */
-        .scaling-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 16px;
-            margin: 24px 0 32px;
-        }
-        .scale-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 24px;
-            transition: all 0.25s;
-        }
-        .scale-card:hover { border-color: var(--purple); transform: translateY(-2px); }
-        .scale-card h4 {
-            font-size: 0.8rem;
-            margin-bottom: 8px;
-            color: var(--purple);
-        }
-        .scale-card .peers {
-            font-size: 1.4rem;
-            font-weight: 700;
-            color: var(--cyan);
-            margin-bottom: 4px;
-        }
-        .scale-card p {
-            font-size: 0.72rem;
-            color: var(--text-dim);
-            margin-bottom: 0;
-            line-height: 1.5;
-        }
-
-        /* Bottom line */
-        .bottom-line {
-            background: linear-gradient(135deg, rgba(0,255,213,0.05), rgba(168,85,247,0.05));
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 32px;
-            margin: 48px 0;
-            text-align: center;
-        }
-        .bottom-line h3 {
-            color: var(--text);
-            font-size: 1.1rem;
-            margin: 0 0 12px;
-        }
-        .bottom-line p {
-            color: var(--text-dim);
-            max-width: 640px;
-            margin: 0 auto;
-            font-size: 0.85rem;
-        }
-        .bottom-line em {
-            color: var(--cyan);
-            font-style: normal;
-        }
-
-        footer {
-            border-top: 1px solid var(--border);
-            padding: 32px 24px;
-            text-align: center;
-            font-size: 0.72rem;
-            color: var(--text-dim);
-            position: relative; z-index: 1;
-        }
-        footer a { color: var(--text-dim); }
-        footer a:hover { color: var(--cyan); }
-
-        @media (max-width: 768px) {
-            .stat-row { grid-template-columns: 1fr; }
-            .scaling-grid { grid-template-columns: 1fr; }
-            table { font-size: 0.7rem; }
-            th, td { padding: 8px 10px; }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research: how SAGE earns its claims</title>
+<meta name="description" content="SAGE's research program: development and sealed test splits, pre-registered bars and kill rules, what passed (hybrid retrieval, calibrated abstention, corrections), and what we dropped (NCA, bridges).">
+<meta name="theme-color" content="#03050b">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
+<!--@head:research--><a class="skip" href="#main">Skip to content</a>
+<header class="site-head"><div class="wrap"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">SAGE</a><nav class="nav" aria-label="Main"><a href="/memory/">How it remembers</a><a href="/docs/">Docs</a><a href="/research/" aria-current="page">Research</a><a href="/whitepaper/">Whitepaper</a><a href="/blog/">Notes</a><a href="https://github.com/Caryyon/sage">GitHub</a></nav><a class="live-link" href="/live/"><span class="dot" aria-hidden="true"></span>Live</a></div></header><!--/@head-->
+<main id="main" class="wrap">
+<div class="doc">
+  <nav class="toc" aria-label="On this page">
+    <b>On this page</b>
+    <ol>
+      <li><a href="#method">How we test</a></li>
+      <li><a href="#glance">Results at a glance</a></li>
+      <li><a href="#v07">The learning memory (v0.7)</a></li>
+      <li><a href="#corrections">Corrections (v0.8)</a></li>
+      <li><a href="#bridges">Associations and dreams</a></li>
+      <li><a href="#map">The 3D map</a></li>
+      <li><a href="#nca">What we dropped: NCA</a></li>
+      <li><a href="#scale">Search at scale</a></li>
+      <li><a href="#next">What's next</a></li>
+      <li><a href="#sources">Sources</a></li>
+    </ol>
+  </nav>
+  <article class="doc-body">
+    <header class="doc-head">
+      <span class="eyebrow">Research</span>
+      <h1>How SAGE earns its claims</h1>
+      <p class="lede">Every feature SAGE ships has passed a test it was never tuned on. Ideas that failed are written up and dropped, including some that were once on this website.</p>
+      <div class="version"><span>Research record as of 3 December 2026</span><span>Covers v0.7, v0.8 and the Memory Cube track</span></div>
+    </header>
 
-<nav>
-    <div class="nav-inner">
-        <a href="/" class="logo">🌿 SAGE</a>
-        <div class="nav-links">
-            <a href="/">Home</a>
-            <a href="/blog">Blog</a>
-            <a href="/docs">Docs</a>
-            <a href="/research">Research</a>
-            <a href="/whitepaper">Whitepaper</a>
-            <a href="https://github.com/Caryyon/sage" target="_blank">GitHub</a>
-            <a href="https://discord.gg/U999zZUuUV" target="_blank">Discord</a>
-        </div>
-    </div>
-</nav>
+    <h2 id="method">How we test</h2>
+    <ul>
+      <li><strong>Two splits.</strong> Mechanisms are developed and tuned on a <em>development</em> split that anyone can read. A <em>sealed</em> test split lives outside the repository, and its documents and questions are not opened while a mechanism is being built.</li>
+      <li><strong>Run once.</strong> A mechanism meets the sealed split once, at its final stage, with nothing changed between runs. Results are reported as aggregates only; no question, passage or answer text from it enters the repository.</li>
+      <li><strong>Written down first.</strong> The bar to pass, the kill rules and our own predictions are registered before any code, and the parameters frozen before the test.</li>
+      <li><strong>Fictional documents</strong> in the research evaluations, so a language model can't answer from what it already knows.</li>
+      <li><strong>Failures count.</strong> A track that misses its bar stops, and the write-up says why.</li>
+    </ul>
+    <p class="note">A bar is a decision rule, not a statistical proof. Where a result rests on a few questions we say so, with the numbers.</p>
 
-<!-- Early Alpha Banner -->
-<div style="position:relative;z-index:99;background:rgba(251,191,36,0.1);border-bottom:1px solid rgba(251,191,36,0.25);padding:10px 24px;text-align:center;font-size:0.78rem;color:#e8d48b;font-family:'JetBrains Mono',monospace;">
-    🚧 Early Alpha — SAGE is under active development. Expect rough edges. <a href="https://discord.gg/U999zZUuUV" target="_blank" style="color:#fbbf24;text-decoration:underline;">Join Discord</a> to follow progress.
+    <h2 id="glance">Results at a glance</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Mechanism</th><th>Verdict</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Hybrid retrieval, reranker, calibrated confidence (v0.7)</td><td><span class="tag ok">passed</span></td><td>Sealed test: right passage first 0.516 → 0.839 against v0.6.3.</td></tr>
+        <tr><td>Answers with citations (v0.7)</td><td><span class="tag ok">passed</span></td><td>Sealed test: 57 of 62 answerable questions answered correctly with a citation, using a small local model on a CPU.</td></tr>
+        <tr><td>Corrections, detector v4 (v0.8)</td><td><span class="tag ok">passed</span></td><td>Sealed test: corrections won 2 → 6 of 16; 0 of 16 traps wrongly corrected; no question of any kind lost. On by default.</td></tr>
+        <tr><td>Bridges: associations across documents</td><td><span class="tag no">stopped</span></td><td>Development split: net 0 of 26 association questions (the bar was +3). Not in the product.</td></tr>
+        <tr><td>Dreaming that improves associations</td><td><span class="tag warn">not shown</span></td><td>The dream improved 0 association questions and worsened 0.</td></tr>
+        <tr><td>The 3D map for recall</td><td><span class="tag warn">visual only</span></td><td>Used to show the memory, never to answer.</td></tr>
+        <tr><td>Neural cellular automata (2026 claims)</td><td><span class="tag no">dropped</span></td><td>None of the three claims held on held-out data.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="v07">The learning memory (v0.7)</h2>
+    <p>v0.7 replaced SAGE's earlier design with a learning memory: heading-aware chunking, local BGE-small embeddings combined with BM25 keyword search, a cross-encoder reranker over the best ten candidates, and confidence thresholds fitted on the development split. The evaluation set has 16 documents with 62 answerable questions, 10 <em>near-miss</em> questions (a real entity, an attribute the documents never state) and 5 out-of-domain ones; the <em>scaled</em> runs add 20 Project Gutenberg books as distractors. Measured 2026-11-29; each sealed run happened once.</p>
+    <div class="table-wrap"><table>
+      <caption>Sealed test split, retrieval at k = 5. Source: eval/results/v0.7-final.md.</caption>
+      <thead><tr><th>Metric</th><th class="num">v0.6.3</th><th class="num">v0.7</th><th class="num">v0.6.3 scaled</th><th class="num">v0.7 scaled</th></tr></thead>
+      <tbody>
+        <tr><td>Right passage first (hit@1)</td><td class="num">0.516</td><td class="num"><strong>0.839</strong></td><td class="num">0.433</td><td class="num"><strong>0.836</strong></td></tr>
+        <tr><td>Right passage in top 5 (hit@5)</td><td class="num">0.677</td><td class="num"><strong>0.984</strong></td><td class="num">0.522</td><td class="num"><strong>0.925</strong></td></tr>
+        <tr><td>Mean reciprocal rank</td><td class="num">0.587</td><td class="num"><strong>0.909</strong></td><td class="num">0.471</td><td class="num"><strong>0.878</strong></td></tr>
+        <tr><td>Words per hit</td><td class="num">602</td><td class="num">61</td><td class="num">1,036</td><td class="num">85</td></tr>
+        <tr><td>Re-learning a changed file (n = 4)</td><td class="num">0.000</td><td class="num">1.000</td><td class="num">0.000</td><td class="num">1.000</td></tr>
+        <tr><td>Out-of-domain abstention in search (n = 5)</td><td class="num">0.400</td><td class="num">0.800</td><td class="num">0.000</td><td class="num">0.200</td></tr>
+        <tr><td>Near-miss abstention in search (n = 10)</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td></tr>
+        <tr><td>False abstention in search</td><td class="num">0.048</td><td class="num">0.065</td><td class="num">0.000</td><td class="num">0.045</td></tr>
+      </tbody>
+    </table></div>
+    <div class="table-wrap"><table>
+      <caption>Answers on the sealed test split (<code>sage ask</code>). The model was a 4-billion-parameter local model (qwen3.5:4b) running on the CPU.</caption>
+      <thead><tr><th>Metric</th><th class="num">Extractive, no model</th><th class="num">With a small local model</th></tr></thead>
+      <tbody>
+        <tr><td>Correct and cited (n = 62)</td><td class="num">0.565</td><td class="num"><strong>0.919</strong></td></tr>
+        <tr><td>Abstained on an answerable question</td><td class="num">0.387</td><td class="num">0.065</td></tr>
+        <tr><td>Abstained on unanswerable questions (n = 15)</td><td class="num">0.600</td><td class="num">0.733</td></tr>
+        <tr><td>Latency p50</td><td class="num">0.61 s</td><td class="num">14.9 s</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Caveats</h3>
+    <ul>
+      <li><strong>Near misses are hard.</strong> Search can't tell a question about an attribute the documents never state from a paraphrased answerable one: their reranker scores overlap. It never marks them <code>high</code>; they're left to the answerer, which abstained on 6 of 10 with a model.</li>
+      <li><strong>Scale hurts abstention.</strong> With 20 books loaded, out-of-domain questions find plausible passages more often: search abstained on 1 of 5.</li>
+      <li><strong>Small sets.</strong> 62 answerable questions; the abstention categories have 5 and 10. Latencies were taken on a shared, busy machine.</li>
+    </ul>
+
+    <h2 id="corrections">Corrections (v0.8)</h2>
+    <p>Information changes: a meeting moves, a port is reassigned, a price is revised. The research evaluation v2 measures exactly what can go wrong from the user's side: <em>correction-true</em> questions (a later document changes a value: does the new one come first?), <em>traps</em> (a later document states a different value for a related but different thing: is the original wrongly marked?) and <em>still-true</em> facts in a passage that also holds a changed one (is it wrongly demoted?).</p>
+    <p>It took four detectors:</p>
+    <ol>
+      <li><strong>CORR (first try)</strong> recorded no correction at all on the development split and stopped there.</li>
+      <li><strong>CORR5 (detector v2)</strong> passed the first research evaluation's sealed test (3 wins, 0 losses) and shipped as an opt-in, experimental feature. The stricter second evaluation then showed its cost: on that sealed split it won 7 of 16 corrections but wrongly applied one on 4 traps and pushed 4 still-true facts from the top.</li>
+      <li><strong>CORR6 (detector v3)</strong> failed on the development split.</li>
+      <li><strong>CORR8 (detector v4)</strong>, shaped on CORR6's two failures, requires the two sentences to agree on their qualifiers (environment, days, conditions, seasons, audiences, journey legs, named things of one kind) and acts only when the question asks about the changed statement.</li>
+    </ol>
+    <div class="table-wrap"><table>
+      <caption>CORR8 as tested. Source: README (v0.8), eval/research2/results/corrections-v4-sealed.md.</caption>
+      <thead><tr><th>Split</th><th class="num">Corrections won (plain → CORR8)</th><th class="num">Traps wrongly corrected</th><th class="num">Other questions lost</th></tr></thead>
+      <tbody>
+        <tr><td>Development</td><td class="num">5 → 8 of 16</td><td class="num">0 of 16</td><td class="num">0</td></tr>
+        <tr><td>Research development</td><td class="num">5 → 9 of 10</td><td class="num">–</td><td class="num">0</td></tr>
+        <tr><td><strong>Sealed test, run once</strong></td><td class="num"><strong>2 → 6 of 16</strong></td><td class="num"><strong>0 of 16</strong></td><td class="num"><strong>0</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p>Still-true facts in corrected passages kept their top spot (11 of 12, as without corrections). So corrections are on by default in v0.8, and <code>[memory] corrections = false</code> turns them off.</p>
+    <h3>Caveats</h3>
+    <ul>
+      <li>4 gained and 0 lost has a McNemar p of 0.125: it passed a pre-registered decision rule, not a significance test.</li>
+      <li>The detector's rules were written after reading the development split's failures, and the test splits were written to contain corrections and traps. Ordinary notes may trigger false corrections more easily; the README documents one (two birthdays) and what changed since.</li>
+      <li>v0.8 combines CORR8 with two later search fixes. That combination could only be checked on the development splits, because the sealed one is spent.</li>
+    </ul>
+
+    <h2 id="bridges">Associations and dreams</h2>
+    <p>The Memory Cube track asked whether SAGE can connect facts across documents: answer a question whose answer needs a passage linked to the first one by a shared name ("bridges"), and whether offline <em>dreaming</em> makes that measurably better. The bar, registered first: at least 3 more association questions out of 26, net, on development and then on the sealed test, with no category losing a question.</p>
+    <ul>
+      <li><strong>Bridges stopped on the development split.</strong> Net 0 of 26 (0 wins, 0 losses). They didn't hurt (no false fires on unanswerable questions, under 100 ms extra), but they didn't help. The reason is written up: the reranker judged the right bridge passage better than every returned passage in only 1 of 12 reachable questions, and that one had no free slot.</li>
+      <li><strong>Dreaming did not improve associations:</strong> 0 better, 0 worse. Our own registered prediction had said dreaming would add 0 to 2, so this was expected, and reported.</li>
+      <li><strong>What dreaming does today</strong> is consolidate corrections: <code>sage dream</code> rechecks every pair of passages from different sources that name the same thing, offline and deterministically, and reports what it found. The research build's bridges are not in the product.</li>
+    </ul>
+
+    <h2 id="map">The 3D map</h2>
+    <p>The Observatory places memories with a self-organising map trained on their embeddings. It keeps 22% of each memory's ten nearest neighbours together, against 2.3% for a straight 3D projection (PCA), so similar passages really do sit together. It is a way to <em>see</em> the memory. Search never uses it: it compares the full 384-number embeddings. In the research design the map enters recall only as an ablation, and our registered expectation was that it adds nothing to recall.</p>
+
+    <h2 id="nca">What we dropped: neural cellular automata</h2>
+    <p>In 2026 SAGE was built around neural cellular automata (NCA), and this website made claims about them. We re-measured all three on held-out data, with fixed seeds, baselines and 95% confidence intervals. None held up:</p>
+    <div class="table-wrap"><table>
+      <caption>Source: docs/research/nca-baselines.md.</caption>
+      <thead><tr><th>Claim</th><th>Verdict</th><th>Held-out evidence</th></tr></thead>
+      <tbody>
+        <tr><td>The NCA language model learns to predict text</td><td class="nope">Not supported</td><td>Top-5 4.6% on unseen books, below copying the context (14.0%) and a constant unigram guess (21.8%). Training changed nothing measurable against its own untrained start.</td></tr>
+        <tr><td>The NCA grid is a knowledge store whose dynamics strengthen and associate knowledge</td><td class="nope">Not supported</td><td>At best equal to brute-force cosine over the vectors it stores. Its "consolidation" degraded recall: paraphrase hit@1 at 10,000 facts fell from 50.0 to 17.7 after 300 steps.</td></tr>
+        <tr><td>A random NCA reservoir turns text into useful features</td><td class="nope">Not supported</td><td>A readout on reservoir features scored the same as the same readout on the reservoir's raw input.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The earlier numbers came from training data, compared top-5 accuracy with a top-1 chance rate, and used tiny evaluation sets. The same honesty applied to v0.6's other promises: knowledge syncing between machines and "trained specialists" were withdrawn. The old pages that made these claims now point here.</p>
+
+    <h2 id="scale">Search at scale</h2>
+    <p>The <a href="/live/">Observatory</a> doubles as a stress test: a public memory that grows by a book every two hours plus open articles and docs. When search time started growing with the store, we measured why (the word index was rebuilt on every search) and fixed it: both indexes are now built once per store, and the dense search scans an 8-bit copy of the embeddings with exact rescoring, returning the same results as the full scan.</p>
+    <div class="table-wrap"><table>
+      <caption>Median / 95th percentile at the client, one question a second, 2 CPUs, the learner busy. Source: docs/observatory.md, "Search at scale" (2026-12-03).</caption>
+      <thead><tr><th>Store</th><th class="num">Before</th><th class="num">After</th></tr></thead>
+      <tbody>
+        <tr><td>66,008 memories</td><td class="num">1.17 / 1.27 s</td><td class="num"><strong>0.33 / 0.44 s</strong></td></tr>
+        <tr><td>528,064 memories (synthetic)</td><td class="num">6.5 / 8.0 s</td><td class="num"><strong>0.35 / 0.46 s</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p>How the memory is stored, and the trade-offs of storing it that way, are in <a href="/memory/">How SAGE remembers</a>.</p>
+
+    <h2 id="next">What's next</h2>
+    <ul>
+      <li><strong>Dreaming that earns its name.</strong> Topic summaries and corrections are the likelier places for dreams to help; each will face the same kind of bar and sealed test.</li>
+      <li><strong>Confidence in the Observatory.</strong> A 122-question evaluation (102 answerable across the shelves, 20 out of scope) was split 50/50 into tune and test before any run.</li>
+      <li><strong>Storage that scales.</strong> Append-only segments instead of rewriting the whole file on every save.</li>
+    </ul>
+
+    <h2 id="sources">Sources</h2>
+    <ul class="small">
+      <li><a href="https://github.com/Caryyon/sage/blob/v0.8.0/eval/results/v0.7-final.md">eval/results/v0.7-final.md</a>: the v0.7 sealed evaluation</li>
+      <li><a href="https://github.com/Caryyon/sage/blob/v0.8.0/eval/research2/results/corrections-v4-sealed.md">eval/research2/results/corrections-v4-sealed.md</a>: CORR8 on the sealed split</li>
+      <li><a href="https://github.com/Caryyon/sage/blob/v0.8.0/docs/research/memory-cube-design.md">docs/research/memory-cube-design.md</a>: the Memory Cube design, every amendment, bar and prediction</li>
+      <li><a href="https://github.com/Caryyon/sage/blob/v0.8.0/docs/research/nca-baselines.md">docs/research/nca-baselines.md</a>: re-measuring the NCA claims</li>
+      <li><a href="https://github.com/Caryyon/sage/blob/v0.8.0/README.md#corrections">README, Corrections</a>: evidence and known failure modes</li>
+    </ul>
+  </article>
 </div>
-
-<div class="content">
-
-<div class="hero-section">
-    <span class="hero-badge">Research · February 2026</span>
-    <h1>Can Neural Cellular Automata Learn Language?</h1>
-    <p class="subtitle">We trained NCA grids on Shakespeare, Frankenstein, and Pride & Prejudice. The signal ratios surprised us.</p>
-    <p class="date">Last updated February 10, 2026 · SAGE NCA Training Experiments</p>
-</div>
-
-<!-- Big stats -->
-<div class="stat-row">
-    <div class="stat-card highlight">
-        <div class="stat-value green">1,075×</div>
-        <div class="stat-label">Peak Signal Ratio</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-value cyan">5,192</div>
-        <div class="stat-label">Parameters</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-value purple">30</div>
-        <div class="stat-label">Training Examples</div>
-    </div>
-</div>
-
-<h2>🧪 The Experiment</h2>
-<p>SAGE's core intelligence engine is a <strong>Neural Cellular Automata</strong> — a grid of cells that perceive their neighbors and update through tiny neural networks. The question: can this architecture, with only ~5,000 parameters and no attention mechanism, learn meaningful statistical structure from natural language?</p>
-<p>We ran six experiments across three corpora, varying grid size and epoch count. Each run trained on 30 examples with a 1024-token BPE vocabulary (except the demo runs, which use a 257-token character vocabulary).</p>
-
-<div class="table-wrap">
-<table>
-    <thead>
-        <tr>
-            <th>#</th>
-            <th>Corpus</th>
-            <th>Grid</th>
-            <th>Epochs</th>
-            <th>Top-5 Accuracy</th>
-            <th>Random Baseline</th>
-            <th>Signal Ratio</th>
-            <th>Wall Time</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td>1</td>
-            <td>Shakespeare <span style="color:var(--text-dim)">(demo)</span></td>
-            <td><code>8×8</code></td>
-            <td>30</td>
-            <td>50.00%</td>
-            <td>1.5625%</td>
-            <td>32.0×</td>
-            <td>3.9s</td>
-        </tr>
-        <tr>
-            <td>2</td>
-            <td>Shakespeare <span style="color:var(--text-dim)">(demo)</span></td>
-            <td><code>16×16</code></td>
-            <td>100</td>
-            <td>10.00%</td>
-            <td>0.3906%</td>
-            <td>25.6×</td>
-            <td>51.1s</td>
-        </tr>
-        <tr>
-            <td>3</td>
-            <td>Shakespeare <span style="color:var(--text-dim)">(demo)</span></td>
-            <td><code>32×32</code></td>
-            <td>100</td>
-            <td>~13.3%</td>
-            <td>0.3891%</td>
-            <td>~34.2×</td>
-            <td>>2min</td>
-        </tr>
-        <tr>
-            <td>4</td>
-            <td>Frankenstein</td>
-            <td><code>16×16</code></td>
-            <td>50</td>
-            <td>36.67%</td>
-            <td>0.3906%</td>
-            <td class="best">93.9×</td>
-            <td>25.9s</td>
-        </tr>
-        <tr>
-            <td>5</td>
-            <td>Frankenstein</td>
-            <td><code>32×32</code></td>
-            <td>50</td>
-            <td>23.33%</td>
-            <td>0.0977%</td>
-            <td class="best">238.9×</td>
-            <td>1m 45s</td>
-        </tr>
-        <tr>
-            <td>6</td>
-            <td>Pride & Prejudice</td>
-            <td><code>32×32</code></td>
-            <td>50</td>
-            <td>6.67%</td>
-            <td>0.0977%</td>
-            <td>68.3×</td>
-            <td>1m 45s</td>
-        </tr>
-    </tbody>
-</table>
-</div>
-
-<div class="callout">
-    <p><strong>What is Signal Ratio?</strong> It's accuracy divided by random chance. A signal ratio of 238.9× means the NCA is performing 238.9 times better than random guessing. This isn't noise — it's real learned structure.</p>
-</div>
-
-<h2 id="feb2026">🧬 February 2026 Benchmarks</h2>
-<p>Scaling up to <strong>128×128 and 256×256 grids</strong> with character-level tokenization on full literary texts. The NCA runs with only <strong>5,192 parameters</strong> — a 2-layer MLP (72→64→8) applied identically to every cell.</p>
-
-<div class="table-wrap">
-<table>
-    <thead>
-        <tr>
-            <th>Dataset</th>
-            <th>Grid</th>
-            <th>Top-5 Accuracy</th>
-            <th>Random Baseline</th>
-            <th>Signal Ratio</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td>Demo <span style="color:var(--text-dim)">(2.4K chars, 257 vocab)</span></td>
-            <td><code>128×128</code></td>
-            <td>10.0%</td>
-            <td>0.39%</td>
-            <td>25.7×</td>
-        </tr>
-        <tr>
-            <td>Demo <span style="color:var(--text-dim)">(2.4K chars, 257 vocab)</span></td>
-            <td><code>256×256</code></td>
-            <td>10.0%</td>
-            <td>0.39%</td>
-            <td>25.7×</td>
-        </tr>
-        <tr>
-            <td>Frankenstein <span style="color:var(--text-dim)">(449K chars, 8044 vocab)</span></td>
-            <td><code>128×128</code></td>
-            <td>13.3%</td>
-            <td>0.012%</td>
-            <td class="best">1,075×</td>
-        </tr>
-        <tr>
-            <td>Frankenstein <span style="color:var(--text-dim)">(449K chars, 8044 vocab)</span></td>
-            <td><code>256×256</code></td>
-            <td>13.3%</td>
-            <td>0.012%</td>
-            <td class="best">1,075×</td>
-        </tr>
-        <tr>
-            <td>Pride &amp; Prejudice <span style="color:var(--text-dim)">(772K chars, 9250 vocab)</span></td>
-            <td><code>128×128</code></td>
-            <td>0.0%</td>
-            <td>0.011%</td>
-            <td>0×</td>
-        </tr>
-        <tr>
-            <td>Pride &amp; Prejudice <span style="color:var(--text-dim)">(772K chars, 9250 vocab)</span></td>
-            <td><code>256×256</code></td>
-            <td>0.0%</td>
-            <td>0.011%</td>
-            <td>0×</td>
-        </tr>
-    </tbody>
-</table>
-</div>
-
-<div class="callout">
-    <p><strong>Headline: 1,075× signal ratio with 5,192 parameters.</strong> On Frankenstein, the NCA predicts next characters over a thousand times better than random — using a model smaller than most JPEG images. This is real learned structure from only 30 training examples.</p>
-</div>
-
-<h3>Key Findings</h3>
-<ul>
-    <li><strong>Grid size doesn't matter — parameters do.</strong> Identical accuracy at 128×128 and 256×256 for every dataset. The bottleneck is the 5,192-parameter update rule, not spatial capacity.</li>
-    <li><strong>Corpus complexity vs. parameter budget.</strong> Frankenstein (8K vocab) hits the sweet spot. Pride &amp; Prejudice (9.2K vocab) exceeds what 5,192 params can represent — accuracy drops to zero.</li>
-    <li><strong>Early plateau.</strong> Accuracy converges quickly and plateaus, suggesting the evolution strategy or learning rate needs tuning for continued improvement.</li>
-    <li><strong>Next step: more parameters.</strong> Increasing the hidden layer from 64→128 or 256 neurons should push accuracy higher, especially on larger corpora.</li>
-</ul>
-
-<h2>📊 What We Found</h2>
-
-<h3>Grid Size: Bigger Grids Learn Deeper Patterns</h3>
-<p>Absolute accuracy drops as grids grow (50% → 10% → 13% for Shakespeare), but this is misleading. Larger grids have exponentially more cells and lower random baselines. The <strong>signal ratio stays strong across all sizes</strong> (25–34× for demo), meaning the NCA is learning real statistical patterns, not memorizing.</p>
-<p>Compute cost scales roughly quadratically with grid side length — but the payoff is capacity for more nuanced pattern encoding.</p>
-
-<h3>Corpus Effects: The Sweet Spots</h3>
-<p><strong>Frankenstein at 16×16</strong> hit the best absolute accuracy (36.67%) with a 93.9× signal — the sweet spot of enough data with a manageable grid size.</p>
-<p><strong>Frankenstein at 32×32</strong> traded raw accuracy for capacity: lower accuracy (23.33%) but a dramatically higher signal ratio (238.9×), suggesting the larger grid encodes more nuanced patterns across a bigger vocabulary space.</p>
-<p><strong>Pride & Prejudice at 32×32</strong> proved harder (6.67% accuracy, 68.3× signal) — a longer, more diverse text with more vocabulary spread. Still 68× better than random.</p>
-
-<div class="callout purple">
-    <p><strong>Key Insight:</strong> The NCA grid acts as a spatial memory that encodes token transition patterns through local cellular automata rules. Signal ratios of 30–240× random are definitively not noise. The architecture is learning real statistical structure from text.</p>
-</div>
-
-<h2>🔮 How Many Peers to Replace the LLM?</h2>
-<p>SAGE's NCA has 5,192 parameters. GPT-3.5-class models have ~7 billion. That's a 1,000,000× parameter gap. But SAGE has something those models don't: a network of peers contributing real-world data continuously.</p>
-
-<p>If each peer contributes ~10,000 conversations (avg 500 tokens each = 5M tokens per peer):</p>
-
-<div class="scaling-grid">
-    <div class="scale-card">
-        <h4>Phase 1 — Domain Expert</h4>
-        <div class="peers">100–1K peers</div>
-        <p>Focused domain text → NCA ensemble that handles common patterns in a specific domain. Useful autocomplete.</p>
-    </div>
-    <div class="scale-card">
-        <h4>Phase 2 — General Dialogue</h4>
-        <div class="peers">10K–100K peers</div>
-        <p>Enough language patterns for basic conversation. Covers diverse topics through peer diversity.</p>
-    </div>
-    <div class="scale-card">
-        <h4>Phase 3 — LLM Replacement</h4>
-        <div class="peers">Architecture breakthrough</div>
-        <p>Peer data helps, but architecture innovation is the bigger lever. Hierarchical NCAs, attention hybrids, multi-scale grids.</p>
-    </div>
-</div>
-
-<h3>The Gaps (and How to Close Them)</h3>
-<ul>
-    <li><strong>Parameter gap (1,000,000×):</strong> Larger grids, ensemble approaches, or thousands of specialized NCA models</li>
-    <li><strong>Data gap:</strong> Current NCA trains on 30 examples. LLMs see billions. Peer network directly addresses this.</li>
-    <li><strong>Architecture gap:</strong> NCA has no attention, no layered abstraction, no long-range context. This requires fundamental research advances.</li>
-</ul>
-
-<div class="bottom-line">
-    <h3>The Bottom Line</h3>
-    <p>The signal is real and the foundation works. Think of it like early neural nets in the 1990s — <em>the math worked, but transformers hadn't been invented yet.</em> SAGE's NCA is at that "the math works" stage. Peer data scaling helps, but architecture innovation is the bigger lever.</p>
-</div>
-
-<h2>📚 More Research</h2>
-<div class="scaling-grid" style="grid-template-columns: 1fr 1fr;">
-    <div class="scale-card">
-        <h4><a href="/research/knowledge-encoding" style="color: var(--purple);">How NCA Knowledge Encoding Works</a></h4>
-        <p>The technical deep dive: how text gets encoded into the 256×256 grid, channel allocation (24 shared + 8 private), query-driven retrieval, and why this is fundamentally different from vector databases and RAG.</p>
-    </div>
-    <div class="scale-card">
-        <h4><a href="/blog/reservoir-computing" style="color: var(--purple);">NCA as a Dynamical Reservoir</a></h4>
-        <p>A linear readout on frozen NCA dynamics achieves 88% top-1 and 100% top-5 next-token prediction. The proof that cellular automata can compute language representations.</p>
-    </div>
-</div>
-
-<p style="text-align: center; color: var(--text-dim); font-size: 0.82rem; margin-top: 48px;">
-    <a href="/">Home</a> · 
-    <a href="/docs">Docs</a> · 
-    <a href="/whitepaper">Whitepaper</a> · 
-    <a href="https://github.com/Caryyon/sage">GitHub</a> · 
-    <a href="https://discord.gg/U999zZUuUV">Discord</a>
-</p>
-
-</div>
-
-<footer>
-    Built with 🐺 by the SAGE community
-</footer>
-
+</main>
+<!--@foot--><footer class="site-foot"><div class="wrap"><div class="foot-grid">
+<div><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">SAGE</a><p>A learning memory that runs on your machine. The people's AI: open source, local, and yours.</p></div>
+<div><h2>SAGE</h2><ul><li><a href="/live/">Observatory (live)</a></li><li><a href="/memory/">How SAGE remembers</a></li><li><a href="/docs/">Docs</a></li></ul></div>
+<div><h2>Research</h2><ul><li><a href="/research/">Research program</a></li><li><a href="/whitepaper/">Whitepaper</a></li><li><a href="/blog/">Notes and archive</a></li></ul></div>
+<div><h2>Source</h2><ul><li><a href="https://github.com/Caryyon/sage">GitHub (MIT)</a></li><li><a href="https://github.com/Caryyon/sage/releases/tag/v0.8.0">Release v0.8.0</a></li></ul></div>
+</div><p class="fine">The Observatory reads only public-domain and openly licensed texts; every passage links to its original and licence. Page content as of 3 December 2026.</p></div></footer><!--/@foot-->
 </body>
 </html>

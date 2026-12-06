@@ -12,7 +12,7 @@ fn test_export_import_roundtrip_preserves_facts() {
     use tempfile::tempdir;
 
     // Create a knowledge store and encode facts
-    let mut original = NCAKnowledge::new();
+    let mut original = NCAKnowledge::new().offline();
     original.config.ollama_url = None;
 
     let facts = [
@@ -82,40 +82,45 @@ fn test_export_import_roundtrip_preserves_facts() {
         bincode::deserialize(&data[grid_data_offset..grid_data_offset + grid_len])
             .expect("Failed to parse grid");
 
-    // Create new store with imported grid
-    let mut imported = NCAKnowledge::new();
-    imported.config.ollama_url = None;
-    imported.merge(&imported_grid, 1.0); // Full merge
+    // Parse text store (the decoder only returns cells that have text)
+    let text_offset = grid_data_offset + grid_len;
+    let text_len = u32::from_le_bytes([
+        data[text_offset],
+        data[text_offset + 1],
+        data[text_offset + 2],
+        data[text_offset + 3],
+    ]) as usize;
+    let imported_text: sage::distributed_knowledge::TextStore =
+        bincode::deserialize(&data[text_offset + 4..text_offset + 4 + text_len])
+            .expect("Failed to parse text store");
+    assert_eq!(imported_text.len(), facts.len());
+
+    // Merge into a fresh store the way `sage import` does (grid + texts)
+    let mut source = NCAKnowledge::new().offline().with_grid(imported_grid);
+    source.text_store = imported_text;
+    let mut imported = NCAKnowledge::new().offline();
+    imported.merge_with_text(&source, 1.0); // Full merge
 
     let imported_active = imported.active_knowledge(0.01).len();
 
-    // Verify preservation
-    assert!(
-        imported_active >= original_active / 2,
-        "Imported store should have at least half the active cells: {} vs {}",
-        imported_active,
-        original_active
+    // Verify preservation: spread_radius 0 → one cell per fact, all carried over
+    assert_eq!(
+        imported_active, original_active,
+        "Import into an empty store should preserve every active cell"
     );
+    assert_eq!(imported_active, facts.len());
 
-    // Query for original facts - should find at least some
+    // Every original fact is retrievable by its own text, ranked first
     let mut hits = 0;
     for fact in &facts {
-        let query: String = fact
-            .split_whitespace()
-            .take(3)
-            .collect::<Vec<_>>()
-            .join(" ");
-        let results = imported.query(&query, 10);
-        if !results.is_empty() {
-            hits += 1;
-        }
+        let results = imported.query(fact, 10);
+        assert_eq!(
+            results.first().and_then(|r| r.text.as_deref()),
+            Some(*fact),
+            "fact should survive export/import"
+        );
+        hits += 1;
     }
-
-    assert!(
-        hits >= 0,
-        "Should retrieve facts after import (NCA is stochastic, got {} hits)",
-        hits
-    );
 
     eprintln!(
         "Export/Import test: {} active cells preserved, {}/{} facts retrievable",
@@ -131,7 +136,7 @@ fn test_export_file_format() {
     use std::fs;
     use tempfile::tempdir;
 
-    let mut store = NCAKnowledge::new();
+    let mut store = NCAKnowledge::new().offline();
     store.config.ollama_url = None;
     store.encode("test content", 0.9);
 
@@ -220,8 +225,8 @@ fn test_import_invalid_magic_fails() {
 /// Test: Merge with weight 0.5 produces weighted average
 #[test]
 fn test_import_merge_weight() {
-    let mut store_a = NCAKnowledge::new();
-    let mut store_b = NCAKnowledge::new();
+    let mut store_a = NCAKnowledge::new().offline();
+    let mut store_b = NCAKnowledge::new().offline();
     store_a.config.ollama_url = None;
     store_b.config.ollama_url = None;
 

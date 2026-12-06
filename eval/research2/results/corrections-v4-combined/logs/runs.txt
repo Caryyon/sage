@@ -1,0 +1,224 @@
+== dev2-A0-r1  2026-12-01T17:17:59-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:17:59 up 8 days,  2:33,  3 users,  load average: 2.94, 4.05, 5.25
+gpu before: 140 MiB, 1 %
+cmd: python3 eval/research2/run_eval2.py --split-dir eval/research2/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --sandbox-prefix sage-r5i-eval2- --no-model-cache --out /tmp/sage-r5i-eval/res/dev2-A0-r1.json --config eval/research/corrections-off.toml
+sandbox: /tmp/sage-r5i-eval2-7j3ysaoc  (HOME=SAGE_HOME, .sage -> .)
+learned 33 docs in 1.2s (rc=0)
+timeline: 40 steps in 38.6s (+2s pause each); failures: []
+  main: 20/99 questions
+  main: 40/99 questions
+  main: 60/99 questions
+  main: 80/99 questions
+rc: 0
+uptime after:  17:22:04 up 8 days,  2:37,  3 users,  load average: 18.46, 23.35, 14.05
+== end 2026-12-01T17:22:04-06:00
+
+== dev2-CORR8-r1  2026-12-01T17:22:04-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:22:04 up 8 days,  2:37,  3 users,  load average: 18.46, 23.35, 14.05
+gpu before: 140 MiB, 0 %
+cmd: python3 eval/research2/run_eval2.py --split-dir eval/research2/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --sandbox-prefix sage-r5i-eval2- --no-model-cache --out /tmp/sage-r5i-eval/res/dev2-CORR8-r1.json --reference /tmp/sage-r5i-eval/res/dev2-A0-r1.json --keep-sandbox
+sandbox: /tmp/sage-r5i-eval2-w_w8__zj  (HOME=SAGE_HOME, .sage -> .)
+learned 33 docs in 4.5s (rc=0)
+timeline: 40 steps in 41.4s (+2s pause each); failures: []
+  main: 20/99 questions
+  main: 40/99 questions
+  main: 60/99 questions
+  main: 80/99 questions
+sandbox kept: /tmp/sage-r5i-eval2-w_w8__zj
+rc: 0
+uptime after:  17:26:17 up 8 days,  2:41,  3 users,  load average: 17.16, 32.92, 21.33
+== end 2026-12-01T17:26:17-06:00
+
+== dev2-CORR5  2026-12-01T17:26:17-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:26:17 up 8 days,  2:41,  3 users,  load average: 17.16, 32.92, 21.33
+gpu before: 140 MiB, 1 %
+cmd: python3 eval/research2/run_eval2.py --split-dir eval/research2/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --sandbox-prefix sage-r5i-eval2- --no-model-cache --out /tmp/sage-r5i-eval/res/dev2-CORR5.json --config eval/research/corrections-on.toml --reference /tmp/sage-r5i-eval/res/dev2-A0-r1.json --keep-sandbox
+sandbox: /tmp/sage-r5i-eval2-u3tm0eiz  (HOME=SAGE_HOME, .sage -> .)
+learned 33 docs in 3.5s (rc=0)
+timeline: 40 steps in 19.5s (+2s pause each); failures: []
+  main: 20/99 questions
+  main: 40/99 questions
+  main: 60/99 questions
+  main: 80/99 questions
+sandbox kept: /tmp/sage-r5i-eval2-u3tm0eiz
+rc: 0
+uptime after:  17:30:06 up 8 days,  2:45,  3 users,  load average: 12.94, 20.28, 18.60
+== end 2026-12-01T17:30:06-06:00
+
+== rd-A0  2026-12-01T17:30:06-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:30:07 up 8 days,  2:45,  3 users,  load average: 12.94, 20.28, 18.60
+gpu before: 140 MiB, 0 %
+cmd: python3 /tmp/sage-r5i-eval/scripts/harness.py research --split-dir eval/research/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r5i-eval/res/rd-A0.json --config eval/research/corrections-off.toml
+sandbox: /tmp/sage-r5i-rd-7pphxglt  (HOME=SAGE_HOME, .sage -> .)
+learned 25 docs in 8.7s (rc=0)
+timeline: 38 steps in 14.1s; failures: []; important flag rejected: 0
+  main: 10/91 questions
+  main: 20/91 questions
+  main: 30/91 questions
+  main: 40/91 questions
+  main: 50/91 questions
+  main: 60/91 questions
+  main: 70/91 questions
+  main: 80/91 questions
+  main: 90/91 questions
+rc: 0
+uptime after:  17:32:26 up 8 days,  2:48,  3 users,  load average: 9.81, 16.53, 17.46
+== end 2026-12-01T17:32:26-06:00
+
+== rd-CORR8  2026-12-01T17:32:26-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:32:27 up 8 days,  2:48,  3 users,  load average: 9.81, 16.53, 17.46
+gpu before: 140 MiB, 49 %
+cmd: python3 /tmp/sage-r5i-eval/scripts/harness.py research --split-dir eval/research/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r5i-eval/res/rd-CORR8.json --keep-sandbox
+sandbox: /tmp/sage-r5i-rd-34uqufnq  (HOME=SAGE_HOME, .sage -> .)
+learned 25 docs in 2.6s (rc=0)
+timeline: 38 steps in 15.8s; failures: []; important flag rejected: 0
+  main: 10/91 questions
+  main: 20/91 questions
+  main: 30/91 questions
+  main: 40/91 questions
+  main: 50/91 questions
+  main: 60/91 questions
+  main: 70/91 questions
+  main: 80/91 questions
+  main: 90/91 questions
+sandbox kept: /tmp/sage-r5i-rd-34uqufnq
+rc: 0
+uptime after:  17:34:44 up 8 days,  2:50,  3 users,  load average: 10.78, 15.11, 16.82
+== end 2026-12-01T17:34:44-06:00
+
+== rd-CORR5  2026-12-01T17:34:44-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:34:44 up 8 days,  2:50,  3 users,  load average: 10.78, 15.11, 16.82
+gpu before: 140 MiB, 1 %
+cmd: python3 /tmp/sage-r5i-eval/scripts/harness.py research --split-dir eval/research/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r5i-eval/res/rd-CORR5.json --config eval/research/corrections-on.toml --keep-sandbox
+sandbox: /tmp/sage-r5i-rd-kg_1pzre  (HOME=SAGE_HOME, .sage -> .)
+learned 25 docs in 4.1s (rc=0)
+timeline: 38 steps in 15.5s; failures: []; important flag rejected: 0
+  main: 10/91 questions
+  main: 20/91 questions
+  main: 30/91 questions
+  main: 40/91 questions
+  main: 50/91 questions
+  main: 60/91 questions
+  main: 70/91 questions
+  main: 80/91 questions
+  main: 90/91 questions
+sandbox kept: /tmp/sage-r5i-rd-kg_1pzre
+rc: 0
+uptime after:  17:37:01 up 8 days,  2:52,  3 users,  load average: 9.50, 13.21, 15.88
+== end 2026-12-01T17:37:01-06:00
+
+== v7-A0  2026-12-01T17:37:01-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:37:01 up 8 days,  2:52,  3 users,  load average: 9.50, 13.21, 15.88
+gpu before: 140 MiB, 0 %
+cmd: python3 /tmp/sage-r5i-eval/scripts/harness.py v07 --split-dir eval/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r5i-eval/res/v7-A0.json --config eval/research/corrections-off.toml
+sandbox: /tmp/sage-r5i-v7-lag1sd3_  (HOME=SAGE_HOME, .sage -> .)
+learned 16 docs in 2.2s (0 failed commands)
+  10/77 questions
+  20/77 questions
+  30/77 questions
+  40/77 questions
+  50/77 questions
+  60/77 questions
+  70/77 questions
+rc: 0
+uptime after:  17:37:53 up 8 days,  2:53,  3 users,  load average: 8.22, 12.23, 15.40
+== end 2026-12-01T17:37:53-06:00
+
+== v7-CORR8  2026-12-01T17:37:53-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:37:53 up 8 days,  2:53,  3 users,  load average: 8.22, 12.23, 15.40
+gpu before: 140 MiB, 1 %
+cmd: python3 /tmp/sage-r5i-eval/scripts/harness.py v07 --split-dir eval/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r5i-eval/res/v7-CORR8.json --keep-sandbox
+sandbox: /tmp/sage-r5i-v7-ftnr_5je  (HOME=SAGE_HOME, .sage -> .)
+learned 16 docs in 2.3s (0 failed commands)
+  10/77 questions
+  20/77 questions
+  30/77 questions
+  40/77 questions
+  50/77 questions
+  60/77 questions
+  70/77 questions
+sandbox kept: /tmp/sage-r5i-v7-ftnr_5je
+rc: 0
+uptime after:  17:38:45 up 8 days,  2:54,  3 users,  load average: 9.32, 12.02, 15.17
+== end 2026-12-01T17:38:45-06:00
+
+== v7-CORR5  2026-12-01T17:38:45-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:38:45 up 8 days,  2:54,  3 users,  load average: 9.32, 12.02, 15.17
+gpu before: 140 MiB, 1 %
+cmd: python3 /tmp/sage-r5i-eval/scripts/harness.py v07 --split-dir eval/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r5i-eval/res/v7-CORR5.json --config eval/research/corrections-on.toml
+sandbox: /tmp/sage-r5i-v7-o2s75pd4  (HOME=SAGE_HOME, .sage -> .)
+learned 16 docs in 3.7s (0 failed commands)
+  10/77 questions
+  20/77 questions
+  30/77 questions
+  40/77 questions
+  50/77 questions
+  60/77 questions
+  70/77 questions
+rc: 0
+uptime after:  17:39:39 up 8 days,  2:55,  3 users,  load average: 12.23, 12.48, 15.15
+== end 2026-12-01T17:39:39-06:00
+
+== dev2-CORR8-v4cfg  2026-12-01T17:39:39-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: d08b7ed81f2111814183e184e0313c6232b34c52348b6c97bc46662f6e327840
+uptime before:  17:39:39 up 8 days,  2:55,  3 users,  load average: 12.23, 12.48, 15.15
+gpu before: 140 MiB, 0 %
+cmd: python3 eval/research2/run_eval2.py --split-dir eval/research2/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli --sandbox-prefix sage-r5i-eval2- --no-model-cache --out /tmp/sage-r5i-eval/res/dev2-CORR8-v4cfg.json --config eval/research2/corrections-v4.toml --reference /tmp/sage-r5i-eval/res/dev2-A0-r1.json --keep-sandbox
+sandbox: /tmp/sage-r5i-eval2-prm9ex0q  (HOME=SAGE_HOME, .sage -> .)
+learned 33 docs in 1.5s (rc=0)
+timeline: 40 steps in 15.7s (+2s pause each); failures: []
+  main: 20/99 questions
+  main: 40/99 questions
+  main: 60/99 questions
+  main: 80/99 questions
+sandbox kept: /tmp/sage-r5i-eval2-prm9ex0q
+rc: 0
+uptime after:  17:43:20 up 8 days,  2:58,  3 users,  load average: 10.69, 9.46, 13.22
+== end 2026-12-01T17:43:20-06:00
+
+== head-dev2-CORR8  2026-12-01T17:49:15-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: 9ffac788e30ba07050313ec2ec9c3c1b54a764bd8d5d42e936149f5cba5f9aa8
+uptime before:  17:49:15 up 8 days,  3:04,  3 users,  load average: 7.93, 5.40, 9.92
+gpu before: 140 MiB, 0 %
+cmd: python3 eval/research2/run_eval2.py --split-dir eval/research2/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli-head --sandbox-prefix sage-r5i-eval2- --no-model-cache --out /tmp/sage-r5i-eval/res/head-dev2-CORR8.json --reference /tmp/sage-r5i-eval/res/dev2-A0-r1.json
+sandbox: /tmp/sage-r5i-eval2-6khet2hc  (HOME=SAGE_HOME, .sage -> .)
+learned 33 docs in 2.7s (rc=0)
+timeline: 40 steps in 39.6s (+2s pause each); failures: []
+  main: 20/99 questions
+  main: 40/99 questions
+  main: 60/99 questions
+  main: 80/99 questions
+rc: 0
+uptime after:  17:53:33 up 8 days,  3:09,  3 users,  load average: 35.18, 22.71, 16.71
+== end 2026-12-01T17:53:33-06:00
+
+== head-rd-CORR8  2026-12-01T17:53:33-06:00  (TZ=unset; local date 2026-12-01)
+binary sha256: 9ffac788e30ba07050313ec2ec9c3c1b54a764bd8d5d42e936149f5cba5f9aa8
+uptime before:  17:53:33 up 8 days,  3:09,  3 users,  load average: 35.18, 22.71, 16.71
+gpu before: 140 MiB, 0 %
+cmd: python3 /tmp/sage-r5i-eval/scripts/harness.py research --split-dir eval/research/dev --sage-bin /tmp/sage-r5i-eval/bin/sage-cli-head --no-model-cache --out /tmp/sage-r5i-eval/res/head-rd-CORR8.json
+sandbox: /tmp/sage-r5i-rd-y25086ny  (HOME=SAGE_HOME, .sage -> .)
+learned 25 docs in 7.1s (rc=0)
+timeline: 38 steps in 71.0s; failures: []; important flag rejected: 0
+  main: 10/91 questions
+  main: 20/91 questions
+  main: 30/91 questions
+  main: 40/91 questions
+  main: 50/91 questions
+  main: 60/91 questions
+  main: 70/91 questions
+  main: 80/91 questions
+  main: 90/91 questions
+rc: 0
+uptime after:  17:56:52 up 8 days,  3:12,  3 users,  load average: 27.66, 45.33, 29.01
+== end 2026-12-01T17:56:52-06:00
+

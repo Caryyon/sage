@@ -3,7 +3,9 @@
 //! Runs GGUF models directly in-process using llama.cpp bindings.
 //! No external dependencies — fully self-contained.
 //!
-//! This module is only compiled when the `local-llm` feature is enabled.
+//! The engine needs the `local-llm` feature; without it `LocalLLM` is a stub that only
+//! reports where a model file would go. `sage model download` (an `embedded-llm` build)
+//! fetches the presets below.
 
 #[cfg(feature = "local-llm")]
 mod implementation {
@@ -15,10 +17,7 @@ mod implementation {
 
     /// Default model path
     fn default_model_path() -> PathBuf {
-        dirs::home_dir()
-            .unwrap_or_default()
-            .join(".sage")
-            .join("model.gguf")
+        crate::paths::in_home("model.gguf")
     }
 
     /// Local LLM engine using llama.cpp for GGUF inference
@@ -39,11 +38,9 @@ mod implementation {
             if !path.exists() {
                 return Err(format!(
                     "Model file not found: {}\n\n\
-                     To enable local generation without Ollama:\n\
-                       Download a model: sage model download phi3-mini\n\
-                       Or place any GGUF file at: {}",
+                     To enable local generation without Ollama:\n{}",
                     path.display(),
-                    default_model_path().display()
+                    super::model_download_hint()
                 )
                 .into());
             }
@@ -247,10 +244,7 @@ mod stub {
         }
 
         pub fn default_path() -> PathBuf {
-            dirs::home_dir()
-                .unwrap_or_default()
-                .join(".sage")
-                .join("model.gguf")
+            crate::paths::in_home("model.gguf")
         }
 
         pub fn model_name(&self) -> &str {
@@ -310,13 +304,28 @@ mod stub {
 #[cfg(not(feature = "local-llm"))]
 pub use stub::LocalLLM;
 
+/// How to get a GGUF model to [`LocalLLM::default_path`]: `sage model download` exists only
+/// in an `embedded-llm` build.
+fn model_download_hint() -> String {
+    let path = LocalLLM::default_path();
+    if super::EMBEDDED_LLM_ENABLED {
+        format!(
+            "   Download a model: sage model download phi3-mini\n   Or place any GGUF file at: {}",
+            path.display()
+        )
+    } else {
+        format!(
+            "   Place any GGUF file at: {}\n   (`sage model download` needs a build with --features embedded-llm)",
+            path.display()
+        )
+    }
+}
+
 /// Print helpful message when local model is not found
 pub fn print_model_help() {
-    let path = LocalLLM::default_path();
     eprintln!();
     eprintln!("To enable local generation without Ollama:");
-    eprintln!("   Download a model: sage model download phi3-mini");
-    eprintln!("   Or place any GGUF file at: {}", path.display());
+    eprintln!("{}", model_download_hint());
     eprintln!();
 }
 
@@ -375,8 +384,8 @@ mod tests {
 
     #[test]
     fn test_default_path() {
-        let path = LocalLLM::default_path();
-        assert!(path.to_string_lossy().contains(".sage"));
-        assert!(path.to_string_lossy().contains("model.gguf"));
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
+        assert_eq!(LocalLLM::default_path(), dir.path().join("model.gguf"));
     }
 }

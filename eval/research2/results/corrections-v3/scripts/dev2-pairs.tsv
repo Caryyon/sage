@@ -1,0 +1,10 @@
+c02	begin at 02:15 instead	Nightly backups start at 01:30
+c02-04:00	begin at 02:15 instead	has not finished by 04:00
+c03	is led by Delphine Achebe	Customer support is led by Rufus Penhallow
+c06	junior membership is now £105 a year	junior membership costs £90 a year
+c11-52min	The outage therefore lasted 52 minutes	The outage lasted 47 minutes
+c11-0656	not back to normal until 06:56	06:51 Traffic back to normal
+c14	the daily standup has changed to 10:05	The daily standup is at 09:40 in the Loft
+c16	has been rescheduled to Thursday 18 March	Portmarrow on Thursday 11 March
+x01	the staging API now listens on port 9443	The production API listens on port 8443
+x01-c13	port 9090 is retired for the admin dashboard	the staging API now listens on port 9443

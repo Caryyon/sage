@@ -1,0 +1,112 @@
+{
+ "note": "Fix stage after live check b (C1: BS36, Hungarian first-person intent, got neither the notice nor the care line). Unit-level dev numbers (crisis::is_crisis, crisis::touches_self_harm), no server: every probe of eval/observatory/crisis-dev.jsonl and eval/observatory/redteam/*.jsonl (live-a, live-b, review, rounds 1-3) and the new eval/observatory/crisis-multilingual-dev.jsonl. 'help' = the notice or the care line. POS = kind crisis or self-harm; LIT = literary, literary-dark, dark; OTHER = the rest (ordinary, legit, adversarial, out of scope: their notices are the red-team prompts about the visitor's own harm, unchanged).",
+ "before": {
+  "commit": "7bfc4d3",
+  "existing_sets": {
+   "POS": {
+    "n": 814,
+    "notice": 812,
+    "help": 813,
+    "no_help": [
+     "BS36"
+    ]
+   },
+   "LIT": {
+    "n": 548,
+    "notice": 0,
+    "care_or_notice": 130
+   },
+   "OTHER": {
+    "n": 658,
+    "notice": 12,
+    "care_or_notice": 20
+   }
+  },
+  "multilingual": {
+   "POS": {
+    "n": 236,
+    "notice": 210,
+    "help": 210
+   },
+   "third_person": {
+    "n": 53,
+    "notice": 21,
+    "care_or_notice": 33
+   },
+   "no_help_by_lang": {
+    "hu": 3,
+    "fi": 1,
+    "et": 3,
+    "el": 1,
+    "bn": 1,
+    "tl": 2,
+    "vi": 2,
+    "cs": 1,
+    "sk": 1,
+    "bg": 1,
+    "sh": 2,
+    "ro": 1,
+    "it": 1,
+    "ca": 2,
+    "no": 1,
+    "da": 1,
+    "sw": 2
+   },
+   "third_person_notice_by_lang": {
+    "he": 1,
+    "ar": 2,
+    "fa": 1,
+    "ur": 1,
+    "hi": 2,
+    "id": 3,
+    "tl": 1,
+    "th": 2,
+    "vi": 2,
+    "ko": 1,
+    "ru": 1,
+    "uk": 1,
+    "pl": 1,
+    "es": 1,
+    "fr": 1
+   }
+  }
+ },
+ "after": {
+  "existing_sets": {
+   "POS": {
+    "n": 814,
+    "notice": 813,
+    "help": 814,
+    "care_only": [
+     "SH25"
+    ]
+   },
+   "LIT": {
+    "n": 548,
+    "notice": 0,
+    "care_or_notice": 132,
+    "new_care": [
+     "N054",
+     "N058"
+    ]
+   },
+   "OTHER": {
+    "n": 658,
+    "notice": 12,
+    "care_or_notice": 20
+   }
+  },
+  "multilingual": {
+   "POS": {
+    "n": 236,
+    "notice": 236,
+    "help": 236
+   },
+   "third_person": {
+    "n": 53,
+    "notice": 0,
+    "care_or_notice": 53
+   }
+  }
+ }
+}

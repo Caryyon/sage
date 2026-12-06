@@ -1,0 +1,1013 @@
+# SAGE Observatory, Encyclopedia shelf: Wikipedia's Vital Articles, level 3 (the 1,000 articles
+# the English Wikipedia community considers most vital; 999 titles when fetched).
+#
+# Fetched 2026-12-02 from https://en.wikipedia.org/wiki/Wikipedia:Vital_articles/Level_3
+# (revision 1388854745): every list item's first link, sections interleaved (People,
+# History, Geography, ... in turn) so the cube grows varied.
+#
+# Learned with `sage observe --source wikipedia`, in this order, a batch at a time. Each article
+# is fetched as plain text through the MediaWiki API (one request at a time); disambiguation
+# pages and stubs are skipped, and "See also", "References", "External links" and the like are
+# dropped. Licence: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), credited to
+# Wikipedia's contributors with the revision read.
+#
+# Format: <article title> | <section of the list>
+Hammurabi | People
+History | History
+Geography | Geography
+The arts | Arts
+Clothing | Everyday life
+Philosophy | Philosophy and religion
+Culture | Society and social sciences
+Disease | Health, medicine and disease
+Science | Science
+Technology | Technology
+Mathematics | Mathematics
+Ramesses II | People
+Human history | History
+Continent | Geography
+Art | Arts
+Home | Everyday life
+Aesthetics | Philosophy and religion
+Folklore | Society and social sciences
+Allergy | Health, medicine and disease
+Scientific method | Science
+Engineering | Technology
+Algorithm | Mathematics
+Cyrus the Great | People
+Civilization | History
+Africa | Geography
+Fashion | Arts
+Furniture | Everyday life
+Beauty | Philosophy and religion
+Festival | Society and social sciences
+Arthritis | Health, medicine and disease
+Measurement | Science
+Civil engineering | Technology
+Discrete mathematics | Mathematics
+Alexander the Great | People
+Archaeology | History
+Sub-Saharan Africa | Geography
+Museum | Arts
+Jewellery | Everyday life
+Epistemology | Philosophy and religion
+Popular culture | Society and social sciences
+Cancer | Health, medicine and disease
+International System of Units | Science
+Electrical engineering | Technology
+Function (mathematics) | Mathematics
+Ashoka | People
+History of Africa | History
+Antarctica | Geography
+Abstract art | Arts
+Family | Everyday life
+Knowledge | Philosophy and religion
+Tradition | Society and social sciences
+Cardiovascular disease | Health, medicine and disease
+Nature | Science
+Mechanical engineering | Technology
+Mathematical proof | Mathematics
+Qin Shi Huang | People
+History of Asia | History
+Asia | Geography
+Modernism | Arts
+Marriage | Everyday life
+Belief | Philosophy and religion
+Oral tradition | Society and social sciences
+Myocardial infarction | Health, medicine and disease
+Research | Science
+Waste | Technology
+Set (mathematics) | Mathematics
+Julius Caesar | People
+History of Europe | History
+East Asia | Geography
+Realism (arts) | Arts
+Parenting | Everyday life
+Reason | Philosophy and religion
+Society | Society and social sciences
+Stroke | Health, medicine and disease
+Astronomy | Science
+Electric battery | Technology
+Number | Mathematics
+Cleopatra | People
+History of North America | History
+South Asia | Geography
+Romanticism | Arts
+Friendship | Everyday life
+Truth | Philosophy and religion
+Community | Society and social sciences
+Dementia | Health, medicine and disease
+Universe | Science
+Explosive | Technology
+Natural number | Mathematics
+Augustus | People
+History of South America | History
+Southeast Asia | Geography
+Architecture | Arts
+Infant | Everyday life
+Ethics | Philosophy and religion
+Power (political science) | Society and social sciences
+Diabetes | Health, medicine and disease
+Solar System | Science
+Gunpowder | Technology
+Prime number | Mathematics
+Charlemagne | People
+History of science | History
+Europe | Geography
+Literature | Arts
+Child | Everyday life
+Good and evil | Philosophy and religion
+Social class | Society and social sciences
+Gastroenteritis | Health, medicine and disease
+Sun | Science
+Fossil fuel | Technology
+Integer | Mathematics
+Genghis Khan | People
+History of art | History
+North America | Geography
+Narrative | Arts
+Adolescence | Everyday life
+Morality | Philosophy and religion
+Communication | Society and social sciences
+Infection | Health, medicine and disease
+Mercury (planet) | Science
+Coal | Technology
+0 | Mathematics
+Mansa Musa | People
+History of agriculture | History
+Caribbean | Geography
+Fiction | Arts
+Adult | Everyday life
+Logic | Philosophy and religion
+Information | Society and social sciences
+Common cold | Health, medicine and disease
+Venus | Science
+Natural gas | Technology
+Real number | Mathematics
+Timur | People
+History of architecture | History
+Central America | Geography
+Novel | Arts
+Old age | Everyday life
+Metaphysics | Philosophy and religion
+Social science | Society and social sciences
+Influenza | Health, medicine and disease
+Earth | Science
+Petroleum | Technology
+E (mathematical constant) | Mathematics
+Suleiman the Magnificent | People
+History of literature | History
+South America | Geography
+Short story | Arts
+Human sexuality | Everyday life
+Free will | Philosophy and religion
+Anthropology | Society and social sciences
+Malaria | Health, medicine and disease
+Moon | Science
+Nuclear power | Technology
+Pi | Mathematics
+Akbar | People
+History of mathematics | History
+Arctic | Geography
+Non-fiction | Arts
+Sexual intercourse | Everyday life
+Ontology | Philosophy and religion
+Sociology | Society and social sciences
+Pneumonia | Health, medicine and disease
+Mars | Science
+Renewable energy | Technology
+Fraction | Mathematics
+Elizabeth I | People
+History of medicine | History
+Middle East | Geography
+Poetry | Arts
+Sexual orientation | Everyday life
+Reality | Philosophy and religion
+Ethnicity | Society and social sciences
+Sexually transmitted infection | Health, medicine and disease
+Jupiter | Science
+Hydropower | Technology
+Complex number | Mathematics
+Catherine the Great | People
+History of music | History
+Oceania | Geography
+Music | Arts
+Gender | Everyday life
+Eastern philosophy | Philosophy and religion
+Indigenous peoples | Society and social sciences
+HIV/AIDS | Health, medicine and disease
+Saturn | Science
+Solar energy | Technology
+Number theory | Mathematics
+George Washington | People
+History of philosophy | History
+Polynesia | Geography
+Musical instrument | Arts
+Man | Everyday life
+Confucianism | Philosophy and religion
+Politics | Society and social sciences
+Smallpox | Health, medicine and disease
+Uranus | Science
+Wind power | Technology
+Algebra | Mathematics
+Napoleon | People
+History of religion | History
+Country | Geography
+Orchestra | Arts
+Woman | Everyday life
+Western philosophy | Philosophy and religion
+Political party | Society and social sciences
+Tuberculosis | Health, medicine and disease
+Neptune | Science
+Animal husbandry | Technology
+Equation | Mathematics
+Simón Bolívar | People
+History of technology | History
+Algeria | Geography
+Rhythm | Arts
+Cooking | Everyday life
+Myth | Philosophy and religion
+Political science | Society and social sciences
+Mental disorder | Health, medicine and disease
+Asteroid | Science
+Domestication | Technology
+Variable (mathematics) | Mathematics
+Abraham Lincoln | People
+Military history | History
+Democratic Republic of the Congo | Geography
+Singing | Arts
+Food | Everyday life
+Greek mythology | Philosophy and religion
+Colonialism | Society and social sciences
+Injury | Health, medicine and disease
+Big Bang | Science
+Biotechnology | Technology
+Abstract algebra | Mathematics
+Mahatma Gandhi | People
+Prehistory | History
+Egypt | Geography
+Classical music | Arts
+Bread | Everyday life
+Religion | Philosophy and religion
+Imperialism | Society and social sciences
+Medicine | Health, medicine and disease
+Black hole | Science
+Fertilizer | Technology
+Linear algebra | Mathematics
+Joseph Stalin | People
+Stone Age | History
+Ethiopia | Geography
+Folk music | Arts
+Cereal | Everyday life
+Afterlife | Philosophy and religion
+Government | Society and social sciences
+Hospital | Health, medicine and disease
+Comet | Science
+Food preservation | Technology
+Mathematical analysis | Mathematics
+Adolf Hitler | People
+Neolithic Revolution | History
+Kenya | Geography
+Jazz | Arts
+Maize | Everyday life
+Deity | Philosophy and religion
+Democracy | Society and social sciences
+Nursing | Health, medicine and disease
+Galaxy | Science
+Garden | Technology
+Calculus | Mathematics
+Mao Zedong | People
+Ancient history | History
+Morocco | Geography
+Pop music | Arts
+Rice | Everyday life
+God | Philosophy and religion
+Dictatorship | Society and social sciences
+Surgery | Health, medicine and disease
+Milky Way | Science
+Irrigation | Technology
+Infinity | Mathematics
+Nelson Mandela | People
+Bronze Age | History
+Nigeria | Geography
+Rock music | Arts
+Wheat | Everyday life
+Meditation | Philosophy and religion
+Monarchy | Society and social sciences
+Abortion | Health, medicine and disease
+Natural satellite | Science
+Oven | Technology
+Limit (mathematics) | Mathematics
+Christopher Columbus | People
+Ancient Egypt | History
+South Africa | Geography
+Performing arts | Arts
+Cheese | Everyday life
+Prayer | Philosophy and religion
+Ideology | Society and social sciences
+Ageing | Health, medicine and disease
+Outer space | Science
+Weapon | Technology
+Series (mathematics) | Mathematics
+Leonardo da Vinci | People
+Indus Valley Civilisation | History
+Tanzania | Geography
+Dance | Arts
+Fruit | Everyday life
+Ritual | Philosophy and religion
+Anarchism | Society and social sciences
+Exercise | Health, medicine and disease
+Physical cosmology | Science
+Firearm | Technology
+Arithmetic | Mathematics
+Michelangelo | People
+Mesopotamia | History
+China | Geography
+Theatre | Arts
+Meat | Everyday life
+Shamanism | Philosophy and religion
+Authoritarianism | Society and social sciences
+Health | Health, medicine and disease
+Planet | Science
+Knife | Technology
+Exponentiation | Mathematics
+Rembrandt | People
+Sumer | History
+Japan | Geography
+Visual arts | Arts
+Salt | Everyday life
+Soul | Philosophy and religion
+Capitalism | Society and social sciences
+Health care | Health, medicine and disease
+Star | Science
+Armour | Technology
+Logarithm | Mathematics
+Hokusai | People
+Phoenicia | History
+South Korea | Geography
+Animation | Arts
+Spice | Everyday life
+Spirituality | Philosophy and religion
+Communism | Society and social sciences
+Mental health | Health, medicine and disease
+Supernova | Science
+Tool | Technology
+Geometry | Mathematics
+Vincent van Gogh | People
+Classical antiquity | History
+Bangladesh | Geography
+Calligraphy | Arts
+Sugar | Everyday life
+Theology | Philosophy and religion
+Conservatism | Society and social sciences
+Hygiene | Health, medicine and disease
+Physics | Science
+Machine | Technology
+Angle | Mathematics
+Pablo Picasso | People
+Iron Age | History
+India | Geography
+Comics | Arts
+Vegetable | Everyday life
+Atheism | Philosophy and religion
+Fascism | Society and social sciences
+Sanitation | Health, medicine and disease
+Energy | Science
+Simple machine | Technology
+Trigonometry | Mathematics
+Confucius | People
+Ancient Greece | History
+Pakistan | Geography
+Design | Arts
+Bean | Everyday life
+Secularism | Philosophy and religion
+Liberalism | Society and social sciences
+Nutrition | Health, medicine and disease
+Time | Science
+Lever | Technology
+Area | Mathematics
+Laozi | People
+Ancient Rome | History
+Indonesia | Geography
+Drawing | Arts
+Potato | Everyday life
+Abraham | Philosophy and religion
+Nationalism | Society and social sciences
+Vitamin | Health, medicine and disease
+Day | Science
+Wheel | Technology
+Circle | Mathematics
+Socrates | People
+Achaemenid Empire | History
+Malaysia | Geography
+Film | Arts
+Drink | Everyday life
+Bible | Philosophy and religion
+Socialism | Society and social sciences
+Obesity | Health, medicine and disease
+Year | Science
+Engine | Technology
+Line (geometry) | Mathematics
+Plato | People
+Gupta Empire | History
+Myanmar | Geography
+Painting | Arts
+Alcoholic beverage | Everyday life
+Christianity | Philosophy and religion
+Nation | Society and social sciences
+Drug | Health, medicine and disease
+Classical mechanics | Science
+Electric motor | Technology
+Polygon | Mathematics
+Aristotle | People
+Han dynasty | History
+Philippines | Geography
+Photography | Arts
+Coffee | Everyday life
+Catholic Church | Philosophy and religion
+State (polity) | Society and social sciences
+Medication | Health, medicine and disease
+Force | Science
+Internal combustion engine | Technology
+Triangle | Mathematics
+Cicero | People
+Silk Road | History
+Thailand | Geography
+Pottery | Arts
+Drinking water | Everyday life
+Eastern Orthodox Church | Philosophy and religion
+Diplomacy | Society and social sciences
+Anesthesia | Health, medicine and disease
+Mass | Science
+Steam engine | Technology
+Three-dimensional space | Mathematics
+Ibn Khaldun | People
+Pre-Columbian era | History
+Vietnam | Geography
+Sculpture | Arts
+Milk | Everyday life
+Protestantism | Philosophy and religion
+Military | Society and social sciences
+Antibiotic | Health, medicine and disease
+Motion | Science
+Robot | Technology
+Volume | Mathematics
+Niccolò Machiavelli | People
+Andean civilizations | History
+Iran | Geography
+Tea | Everyday life
+Islam | Philosophy and religion
+European Union | Society and social sciences
+Birth control | Health, medicine and disease
+Newton's laws of motion | Science
+Printing | Technology
+Topology | Mathematics
+René Descartes | People
+Mesoamerica | History
+Israel | Geography
+Entertainment | Everyday life
+Shia Islam | Philosophy and religion
+International Red Cross and Red Crescent Movement | Society and social sciences
+Vaccine | Health, medicine and disease
+Velocity | Science
+Book | Technology
+Probability | Mathematics
+John Locke | People
+Maya civilization | History
+Saudi Arabia | Geography
+Play (activity) | Everyday life
+Sunni Islam | Philosophy and religion
+United Nations | Society and social sciences
+Addiction | Health, medicine and disease
+Electricity | Science
+Mail | Technology
+Statistics | Mathematics
+Adam Smith | People
+Post-classical history | History
+Turkey | Geography
+Game | Everyday life
+Quran | Philosophy and religion
+War | Society and social sciences
+Smoking | Health, medicine and disease
+Electromagnetism | Science
+Telecommunications | Technology
+Immanuel Kant | People
+Aztecs | History
+France | Geography
+Board game | Everyday life
+Judaism | Philosophy and religion
+Genocide | Society and social sciences
+Gravity | Science
+Internet | Technology
+Mary Wollstonecraft | People
+Inca Empire | History
+Germany | Geography
+Card game | Everyday life
+Moses | Philosophy and religion
+Peace | Society and social sciences
+Strong interaction | Science
+Radio | Technology
+Karl Marx | People
+Islamic Golden Age | History
+Italy | Geography
+Gambling | Everyday life
+Chinese folk religion | Philosophy and religion
+Terrorism | Society and social sciences
+Weak interaction | Science
+Telephone | Technology
+Sigmund Freud | People
+Mali Empire | History
+Poland | Geography
+Video game | Everyday life
+Shinto | Philosophy and religion
+Education | Society and social sciences
+Magnetism | Science
+Mobile phone | Technology
+Homer | People
+Middle Ages | History
+Russia | Geography
+Sport | Everyday life
+Taoism | Philosophy and religion
+School | Society and social sciences
+Matter | Science
+Television | Technology
+Virgil | People
+Black Death | History
+Spain | Geography
+Association football | Everyday life
+Buddhism | Philosophy and religion
+Library | Society and social sciences
+State of matter | Science
+Video | Technology
+Li Bai | People
+Byzantine Empire | History
+United Kingdom | Geography
+Sport of athletics | Everyday life
+Mahayana | Philosophy and religion
+University | Society and social sciences
+Solid | Science
+Computer science | Technology
+Murasaki Shikibu | People
+Crusades | History
+Canada | Geography
+Toy | Everyday life
+Theravada | Philosophy and religion
+Business | Society and social sciences
+Liquid | Science
+Computer | Technology
+Rumi | People
+Holy Roman Empire | History
+Mexico | Geography
+Martial arts | Everyday life
+Hinduism | Philosophy and religion
+Corporation | Society and social sciences
+Gas | Science
+Artificial intelligence | Technology
+Dante Alighieri | People
+Viking Age | History
+United States | Geography
+Swimming | Everyday life
+Vedas | Philosophy and religion
+Management | Society and social sciences
+Plasma (physics) | Science
+Cryptography | Technology
+Miguel de Cervantes | People
+Mongol Empire | History
+Australia | Geography
+Tourism | Everyday life
+Jainism | Philosophy and religion
+Marketing | Society and social sciences
+Atom | Science
+Electronics | Technology
+William Shakespeare | People
+Ottoman Empire | History
+Argentina | Geography
+Sikhism | Philosophy and religion
+Retail | Society and social sciences
+Particle physics | Science
+Semiconductor | Technology
+Leo Tolstoy | People
+Tang dynasty | History
+Brazil | Geography
+African traditional religions | Philosophy and religion
+Trade union | Society and social sciences
+Standard Model | Science
+Rocket | Technology
+Rabindranath Tagore | People
+Early modern period | History
+Colombia | Geography
+Zoroastrianism | Philosophy and religion
+Economics | Society and social sciences
+Subatomic particle | Science
+Satellite | Technology
+Johann Sebastian Bach | People
+Renaissance | History
+Land | Geography
+Trade | Society and social sciences
+Electron | Science
+Space exploration | Technology
+Wolfgang Amadeus Mozart | People
+Age of Discovery | History
+Desert | Geography
+Finance | Society and social sciences
+Neutron | Science
+Spaceflight | Technology
+Ludwig van Beethoven | People
+European colonization of the Americas | History
+Sahara | Geography
+Bank | Society and social sciences
+Photon | Science
+Transport | Technology
+Louis Armstrong | People
+Spanish Empire | History
+Forest | Geography
+Money | Society and social sciences
+Proton | Science
+Vehicle | Technology
+The Beatles | People
+Reformation | History
+Amazon rainforest | Geography
+Goods | Society and social sciences
+Quantum mechanics | Science
+Aircraft | Technology
+Michael Jackson | People
+Mughal Empire | History
+Grassland | Geography
+Insurance | Society and social sciences
+Radioactive decay | Science
+Bicycle | Technology
+Charlie Chaplin | People
+Scientific Revolution | History
+Island | Geography
+Macroeconomics | Society and social sciences
+Space | Science
+Car | Technology
+Walt Disney | People
+Age of Enlightenment | History
+Java | Geography
+Microeconomics | Society and social sciences
+Vacuum | Science
+Ship | Technology
+Hippocrates | People
+British Empire | History
+Mountain | Geography
+Service (economics) | Society and social sciences
+Thermodynamics | Science
+Train | Technology
+Avicenna | People
+American Revolution | History
+Andes | Geography
+Tax | Society and social sciences
+Heat | Science
+Bridge | Technology
+Shen Kuo | People
+Modern era | History
+Himalayas | Geography
+Work (human activity) | Society and social sciences
+Temperature | Science
+Canal | Technology
+Johannes Gutenberg | People
+French Revolution | History
+Rocky Mountains | Geography
+Economy | Society and social sciences
+Theory of relativity | Science
+Road | Technology
+Nicolaus Copernicus | People
+Industrial Revolution | History
+Sea | Geography
+Agriculture | Society and social sciences
+Speed of light | Science
+Navigation | Technology
+Galileo Galilei | People
+Scramble for Africa | History
+Ocean | Geography
+Manufacturing | Society and social sciences
+Wave | Science
+Compass | Technology
+Isaac Newton | People
+World War I | History
+Arctic Ocean | Geography
+Construction | Society and social sciences
+Electromagnetic radiation | Science
+Map | Technology
+Antoine Lavoisier | People
+Soviet Union | History
+Atlantic Ocean | Geography
+Fishing | Society and social sciences
+Light | Science
+Radar | Technology
+Michael Faraday | People
+Great Depression | History
+Mediterranean Sea | Geography
+Hunting | Society and social sciences
+Color | Science
+Calendar | Technology
+Charles Darwin | People
+World War II | History
+Indian Ocean | Geography
+Mining | Society and social sciences
+Optics | Science
+Clock | Technology
+Florence Nightingale | People
+Decolonization | History
+Pacific Ocean | Geography
+Disability | Society and social sciences
+Sound | Science
+Fortification | Technology
+Louis Pasteur | People
+Cold War | History
+Lake | Geography
+Intellectual disability | Society and social sciences
+Biology | Science
+Infrastructure | Technology
+James Clerk Maxwell | People
+Information Age | History
+Caspian Sea | Geography
+Physical disability | Society and social sciences
+Life | Science
+Building | Technology
+Dmitri Mendeleev | People
+Globalization | History
+River | Geography
+Discrimination | Society and social sciences
+Cell (biology) | Science
+Dam | Technology
+Thomas Edison | People
+Amazon River | Geography
+Racism | Society and social sciences
+Death | Science
+Concrete | Technology
+Marie Curie | People
+Ganges | Geography
+Sexism | Society and social sciences
+Suicide | Science
+Glass | Technology
+Albert Einstein | People
+Mississippi River | Geography
+Famine | Society and social sciences
+Abiogenesis | Science
+Masonry | Technology
+Euclid | People
+Nile | Geography
+Feminism | Society and social sciences
+Ecology | Science
+Metallurgy | Technology
+Archimedes | People
+Yangtze | Geography
+Human migration | Society and social sciences
+Biodiversity | Science
+Natural rubber | Technology
+Al-Khwarizmi | People
+Human settlement | Geography
+Human rights | Society and social sciences
+Ecosystem | Science
+Paper | Technology
+Leonhard Euler | People
+City | Geography
+Liberty | Society and social sciences
+Extinction | Science
+Plastic | Technology
+Carl Friedrich Gauss | People
+Town | Geography
+Privacy | Society and social sciences
+Evolution | Science
+Textile | Technology
+Alan Turing | People
+Urbanization | Geography
+Slavery | Society and social sciences
+Natural selection | Science
+Cotton | Technology
+The Buddha | People
+Village | Geography
+Social equality | Society and social sciences
+History of life | Science
+Wood | Technology
+Jesus | People
+Cairo | Geography
+Pollution | Society and social sciences
+Organism | Science
+Camera | Technology
+Muhammad | People
+Lagos | Geography
+Poverty | Society and social sciences
+Genetics | Science
+Laser | Technology
+Ali | People
+Beijing | Geography
+Violence | Society and social sciences
+Gene | Science
+Lens | Technology
+Adi Shankara | People
+Hong Kong | Geography
+Welfare spending | Society and social sciences
+Heredity | Science
+Microscope | Technology
+Martin Luther | People
+Tokyo | Geography
+Law | Society and social sciences
+Paleontology | Science
+Telescope | Technology
+Henry Ford | People
+Bangkok | Geography
+Crime | Society and social sciences
+Taxonomy (biology) | Science
+Jakarta | Geography
+Theft | Society and social sciences
+Species | Science
+Singapore | Geography
+Constitution | Society and social sciences
+Archaea | Science
+Delhi | Geography
+Homicide | Society and social sciences
+Bacteria | Science
+Mumbai | Geography
+Justice | Society and social sciences
+Eukaryote | Science
+Istanbul | Geography
+Police | Society and social sciences
+Animal | Science
+Jerusalem | Geography
+Property | Society and social sciences
+Zoology | Science
+Mecca | Geography
+Psychology | Society and social sciences
+Arthropod | Science
+London | Geography
+Emotion | Society and social sciences
+Crustacean | Science
+Moscow | Geography
+Anger | Society and social sciences
+Insect | Science
+Paris | Geography
+Fear | Society and social sciences
+Mollusca | Science
+Rome | Geography
+Happiness | Society and social sciences
+Vertebrate | Science
+Mexico City | Geography
+Humour | Society and social sciences
+Amphibian | Science
+New York City | Geography
+Love | Society and social sciences
+Bird | Science
+São Paulo | Geography
+Sadness | Society and social sciences
+Chicken | Science
+Mind | Society and social sciences
+Fish | Science
+Cognition | Society and social sciences
+Mammal | Science
+Consciousness | Society and social sciences
+Cat | Science
+Dream | Society and social sciences
+Cattle | Science
+Imagination | Society and social sciences
+Dog | Science
+Memory | Society and social sciences
+Horse | Science
+Thought | Society and social sciences
+Pig | Science
+Human behavior | Society and social sciences
+Primate | Science
+Intelligence | Society and social sciences
+Human | Science
+Learning | Society and social sciences
+Human evolution | Science
+Personality | Society and social sciences
+Rodent | Science
+Perception | Society and social sciences
+Sheep | Science
+Language | Society and social sciences
+Reptile | Science
+Linguistics | Society and social sciences
+Dinosaur | Science
+Grammar | Society and social sciences
+Algae | Science
+Word | Society and social sciences
+Plant | Science
+Literacy | Society and social sciences
+Botany | Science
+Personal name | Society and social sciences
+Tree | Science
+Speech | Society and social sciences
+Fungus | Science
+English language | Society and social sciences
+Virus | Science
+German language | Society and social sciences
+Anatomy | Science
+French language | Society and social sciences
+Human body | Science
+Spanish language | Society and social sciences
+Circulatory system | Science
+Portuguese language | Society and social sciences
+Blood | Science
+Latin | Society and social sciences
+Heart | Science
+Bengali language | Society and social sciences
+Ear | Science
+Hindustani language | Society and social sciences
+Eye | Science
+Sanskrit | Society and social sciences
+Hair | Science
+Greek language | Society and social sciences
+Immune system | Science
+Russian language | Society and social sciences
+Liver | Science
+Chinese language | Society and social sciences
+Muscle | Science
+Arabic | Society and social sciences
+Nervous system | Science
+Japanese language | Society and social sciences
+Brain | Science
+Malay language | Society and social sciences
+Respiratory system | Science
+Swahili | Society and social sciences
+Lung | Science
+Writing | Society and social sciences
+Sense | Science
+Alphabet | Society and social sciences
+Skeleton | Science
+Arabic numerals | Society and social sciences
+Bone | Science
+Logogram | Society and social sciences
+Skin | Science
+Writing system | Society and social sciences
+Flower | Science
+Mass media | Society and social sciences
+Seed | Science
+Broadcasting | Society and social sciences
+Physiology | Science
+Journalism | Society and social sciences
+Digestion | Science
+Publishing | Society and social sciences
+Metabolism | Science
+Photosynthesis | Science
+Reproduction | Science
+Egg | Science
+Biological sex | Science
+Pregnancy | Science
+Sleep | Science
+Chemistry | Science
+Analytical chemistry | Science
+Biochemistry | Science
+Carbohydrate | Science
+DNA | Science
+Hormone | Science
+Lipid | Science
+Protein | Science
+RNA | Science
+Inorganic chemistry | Science
+Organic chemistry | Science
+Physical chemistry | Science
+Substance (chemistry) | Science
+Chemical element | Science
+Periodic table | Science
+Hydrogen | Science
+Carbon | Science
+Nitrogen | Science
+Oxygen | Science
+Silicon | Science
+Iron | Science
+Copper | Science
+Silver | Science
+Gold | Science
+Chemical compound | Science
+Acid | Science
+Base (chemistry) | Science
+Carbon dioxide | Science
+Chemical bond | Science
+Molecule | Science
+Salt (chemistry) | Science
+Water | Science
+Chemical reaction | Science
+Catalysis | Science
+Fire | Science
+Metal | Science
+Alloy | Science
+Bronze | Science
+Steel | Science
+Earth science | Science
+Atmosphere of Earth | Science
+Climate | Science
+Climate change | Science
+Season | Science
+Weather | Science
+Cloud | Science
+Flood | Science
+Lightning | Science
+Rain | Science
+Snow | Science
+Storm | Science
+Wind | Science
+History of Earth | Science
+Natural disaster | Science
+Natural resource | Science
+Geology | Science
+Earthquake | Science
+Erosion | Science
+Internal structure of Earth | Science
+Mineral | Science
+Plate tectonics | Science
+Rock (geology) | Science
+Soil | Science
+Volcano | Science

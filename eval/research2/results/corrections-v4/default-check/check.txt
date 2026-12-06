@@ -1,0 +1,10 @@
+dev2 A0 vs baseline-v0.8/dev-A0: 0 of 198 differ (only in one: 0) []
+dev2 CORR5 vs baseline-v0.8/dev-CORR5: 0 of 198 differ (only in one: 0) []
+dev2 default vs A8 dev2-CORR8-r1: 0 of 198 differ (only in one: 0) []
+rd A0 vs frozen/cube-A5-rd-A0-pin: 0 of 182 differ (only in one: 0) []
+rd CORR5 vs frozen/cube-A5-rd-CORR5-pin: 0 of 182 differ (only in one: 0) []
+rd default vs A8 rd-CORR8: 0 of 182 differ (only in one: 0) []
+v7 A0 vs frozen/cube-A5-v7-A0: 0 of 77 differ (only in one: 0) []
+v7 CORR5 vs frozen/cube-A5-v7-CORR5: 0 of 77 differ (only in one: 0) []
+v7 default vs A8 v7-CORR8: 0 of 77 differ (only in one: 0) []
+ALL EQUAL

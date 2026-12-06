@@ -1,0 +1,16 @@
+== v7-CORR5  2026-11-30T18:25:50-20:00
+uptime before:  18:25:50 up 7 days, 17:41,  2 users,  load average: 16.08, 18.52, 19.17
+gpu before: 5340 MiB, 60 %
+cmd: python3 eval/run_eval.py --split-dir eval/dev --sage-bin /tmp/sage-r4c-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r4c-eval/res/v7-CORR5.json --config eval/research/corrections-on.toml
+sandbox: /tmp/sage-v07-eval-xdqtvusn  (HOME=SAGE_HOME, .sage -> .)
+learned 16 docs in 4.6s (0 failed commands)
+  10/77 questions
+  20/77 questions
+  30/77 questions
+  40/77 questions
+  50/77 questions
+  60/77 questions
+  70/77 questions
+rc: 0
+uptime after:  18:26:51 up 7 days, 17:42,  2 users,  load average: 19.27, 18.62, 19.14
+== end 2026-11-30T18:26:51-20:00

@@ -13,7 +13,7 @@ use sage::brain_templates::{default_templates_dir, BrainTemplateBundle};
 use sage::curriculum::{
     ingest_curriculum, load_curriculum, sample_curriculum, Curriculum, IngestionConfig,
 };
-use sage::distributed_knowledge::{KnowledgeStore, NCAKnowledge};
+use sage::distributed_knowledge::{default_brain_path, KnowledgeStore, NCAKnowledge};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -146,7 +146,10 @@ fn cmd_ingest(
     if brain_exists {
         println!("\n📂 Loading existing brain from {}", brain_path);
         if let Err(e) = knowledge.load(brain_path) {
-            eprintln!("⚠️  Could not load brain (will create new): {}", e);
+            // Ingesting then saving would replace the existing brain.
+            eprintln!("❌ Could not load brain: {}", e);
+            eprintln!("   Nothing was changed. Move it aside (or restore a backup) and retry.");
+            std::process::exit(1);
         }
     } else {
         println!("\n🆕 Creating new brain");
@@ -291,11 +294,3 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-fn default_brain_path() -> String {
-    dirs::home_dir()
-        .unwrap_or_default()
-        .join(".sage")
-        .join("brain.bin")
-        .to_string_lossy()
-        .to_string()
-}
