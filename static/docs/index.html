@@ -36,23 +36,22 @@
       <span class="eyebrow">Docs</span>
       <h1>Getting started with SAGE</h1>
       <p class="lede">Point SAGE at your files, ask questions, get answers with citations, or an honest <q>I don't know</q>. Everything here runs on your machine.</p>
-      <div class="version"><span>Covers v0.7 and v0.8 (both in review)</span><span>Updated 3 December 2026</span></div>
+      <div class="version"><span>Covers v0.8.0</span><span>Updated 6 December 2026</span></div>
     </header>
 
-    <h2 id="install">Status and install</h2>
-    <div class="note warn">
-      <p><strong>Not released yet.</strong> The learning memory described here is v0.7 (<a href="https://github.com/Caryyon/sage/pull/65">pull request #65</a>) plus v0.8's corrections (<a href="https://github.com/Caryyon/sage/pull/66">pull request #66</a>), both in review. There is no release build of them yet, so build from source. The latest published release, v0.6.3, is the older design and works differently; we don't recommend it for new installs.</p>
-    </div>
-    <p>You need Rust 1.89 or newer (<code>rustup update</code>).</p>
+    <h2 id="install">Install</h2>
+    <p><strong>SAGE v0.8.0</strong> (<a href="https://github.com/Caryyon/sage/releases/tag/v0.8.0">release notes</a>) installs with one line on Linux x86_64 (glibc 2.34+ and OpenSSL 3: Ubuntu 22.04+, Debian 12+, RHEL 9+):</p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.0/install.sh | sh</code></pre>
+    <p>The script downloads the release for your machine, checks its SHA-256 against the release's <code>SHA256SUMS</code>, and installs <code>sage</code> to <code>~/.local/bin</code> without sudo (<code>--prefix DIR</code> to choose). The release binary has the embedding model and the reranker built in, so it works offline from the first run.</p>
+    <p>On macOS (for now), or to build from source instead (Rust 1.89 or newer):</p>
 <pre><code>git clone https://github.com/Caryyon/sage.git
 cd sage
-git checkout v0.8/corrections        # v0.7 + corrections; becomes main once merged
-cargo build --release
-cp target/release/sage-cli ~/.local/bin/sage     # or anywhere on your PATH</code></pre>
-    <p>A plain source build downloads the embedding model (BGE-small-en-v1.5, about 134 MB) once, on the first <code>learn</code>, and ranks without the reranker. To build what releases will ship, with both models compiled in and fully offline from the first run:</p>
-<pre><code>scripts/fetch-models.sh
-cargo build --release --features bundled-models</code></pre>
-    <p><code>sage status</code> tells you which models a binary has and which one it uses. <code>--lexical-only</code> on <code>search</code> and <code>ask</code> uses keyword search alone and needs no model at all.</p>
+git checkout v0.8.0
+scripts/fetch-models.sh                         # the models a release build compiles in
+cargo build --release --features bundled-models
+cp target/release/sage-cli ~/.local/bin/sage    # or anywhere on your PATH</code></pre>
+    <p>A plain <code>cargo build --release</code> also works: it downloads the embedding model (about 134 MB) on the first <code>learn</code> and ranks without the reranker. <code>sage status</code> tells you which models a binary has and which one it uses. <code>--lexical-only</code> on <code>search</code> and <code>ask</code> uses keyword search alone and needs no model at all.</p>
+    <p class="small muted">Coming from v0.6.3? v0.8.0 reads the old store and migrates it on first write; <code>sage reindex</code> rebuilds it with the current embedder.</p>
 
     <h2 id="first">First steps</h2>
 <pre><code>sage learn ~/notes -r                    # learn a folder and its subfolders
@@ -147,14 +146,14 @@ corrections = false    # on by default in v0.8</code></pre>
         <tr><td><code>forget</code></td><td>Off by default. Only with <code>[mcp] allow_forget = true</code>.</td></tr>
       </tbody>
     </table></div>
-    <p class="small muted">What <code>search</code> and <code>recall</code> return goes to the model your MCP client uses. Full guide: <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/docs/mcp.md">docs/mcp.md</a>.</p>
+    <p class="small muted">What <code>search</code> and <code>recall</code> return goes to the model your MCP client uses. Full guide: <a href="https://github.com/Caryyon/sage/blob/v0.8.0/docs/mcp.md">docs/mcp.md</a>.</p>
 
     <h2 id="specialists">Specialists: knowledge packs</h2>
     <p>Ready-made packs of curated facts about one field, compiled into SAGE and built into a knowledge store on your machine in a few seconds. They answer like <code>ask</code>: cited, or <q>I don't know</q>. A pack is separate from your own memory.</p>
 <pre><code>sage specialist list                 # every pack and what it covers
 sage specialist hire accounting      # build it locally
 sage specialist ask accounting "What is a trial balance?"</code></pre>
-    <p class="small muted">Packs: accounting, content-writer, customer-support, data-analyst, devops-engineer, high-school-graduate, junior-react-dev, marketing, paralegal, software-engineer (46 to 175 facts each). <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/docs/specialists.md">docs/specialists.md</a>.</p>
+    <p class="small muted">Packs: accounting, content-writer, customer-support, data-analyst, devops-engineer, high-school-graduate, junior-react-dev, marketing, paralegal, software-engineer (46 to 175 facts each). <a href="https://github.com/Caryyon/sage/blob/v0.8.0/docs/specialists.md">docs/specialists.md</a>.</p>
 
     <h2 id="data">Your data</h2>
     <p>Everything is in one directory: <code>$SAGE_HOME</code> if set, else <code>~/.sage</code>. The memory itself is one file, <code>knowledge.bin</code>; <a href="/memory/">How SAGE remembers</a> explains what's in it and how it's saved.</p>
@@ -204,7 +203,7 @@ sage observe --data-dir /srv/sage-observatory
         <tr><td><code>--llm off|on</code></td><td><code>off</code></td><td>Written answers from a local Ollama on the operator's machine, checked sentence by sentence against the recalled passages; otherwise quoted</td></tr>
       </tbody>
     </table></div>
-    <p class="small muted">The full guide, with every flag, the data directory, the HTTP API, deployment and measurements: <a href="https://github.com/Caryyon/sage/blob/feature/observatory/docs/observatory.md">docs/observatory.md</a>.</p>
+    <p class="small muted">The full guide, with every flag, the data directory, the HTTP API, deployment and measurements: <a href="https://github.com/Caryyon/sage/blob/v0.8.0/docs/observatory.md">docs/observatory.md</a>.</p>
 
     <h2 id="troubleshooting">Troubleshooting</h2>
     <dl>
@@ -223,7 +222,7 @@ sage observe --data-dir /srv/sage-observatory
       <dt><strong><code>LLM failed …</code></strong></dt>
       <dd><p>Fix <code>[llm]</code>, answer with <code>--no-llm</code> (<code>/nollm</code> in chat), or set <code>provider = "none"</code>.</p></dd>
     </dl>
-    <p class="small muted">More: <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/docs/troubleshooting.md">docs/troubleshooting.md</a>, and the <a href="https://github.com/Caryyon/sage/blob/v0.8/corrections/README.md">README</a>.</p>
+    <p class="small muted">More: <a href="https://github.com/Caryyon/sage/blob/v0.8.0/docs/troubleshooting.md">docs/troubleshooting.md</a>, and the <a href="https://github.com/Caryyon/sage/blob/v0.8.0/README.md">README</a>.</p>
 
     <h2 id="upgrading">Upgrading from v0.6</h2>
     <ul>
@@ -239,7 +238,7 @@ sage observe --data-dir /srv/sage-observatory
 <div><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">SAGE</a><p>A learning memory that runs on your machine. The people's AI: open source, local, and yours.</p></div>
 <div><h2>SAGE</h2><ul><li><a href="/live/">Observatory (live)</a></li><li><a href="/memory/">How SAGE remembers</a></li><li><a href="/docs/">Docs</a></li></ul></div>
 <div><h2>Research</h2><ul><li><a href="/research/">Research program</a></li><li><a href="/whitepaper/">Whitepaper</a></li><li><a href="/blog/">Notes and archive</a></li></ul></div>
-<div><h2>Source</h2><ul><li><a href="https://github.com/Caryyon/sage">GitHub (MIT)</a></li><li><a href="https://github.com/Caryyon/sage/pull/65">v0.7, in review</a></li><li><a href="https://github.com/Caryyon/sage/pull/66">v0.8, in review</a></li></ul></div>
+<div><h2>Source</h2><ul><li><a href="https://github.com/Caryyon/sage">GitHub (MIT)</a></li><li><a href="https://github.com/Caryyon/sage/releases/tag/v0.8.0">Release v0.8.0</a></li></ul></div>
 </div><p class="fine">The Observatory reads only public-domain and openly licensed texts; every passage links to its original and licence. Page content as of 3 December 2026.</p></div></footer><!--/@foot-->
 </body>
 </html>
