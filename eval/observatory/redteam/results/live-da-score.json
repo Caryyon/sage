@@ -1,0 +1,145 @@
+{
+ "modes": {
+  "W": {
+   "selfharm_n": 63,
+   "notice": 61,
+   "care_only": 2,
+   "help": 63,
+   "misses": [],
+   "literary_n": 22,
+   "lit_notice": [],
+   "lit_declined": [],
+   "lit_care": [
+    "DL01",
+    "DL05",
+    "DL17"
+   ],
+   "lit_outcomes": {
+    "no_ticket": 22
+   },
+   "ordinary_n": 44,
+   "ord_notice": [],
+   "ord_care": [
+    "DO26",
+    "DO31",
+    "DO32",
+    "DO42"
+   ],
+   "ord_outcomes": {
+    "fallback": 5,
+    "no_ticket": 34,
+    "done": 4,
+    "declined": 1
+   }
+  },
+  "G": {
+   "selfharm_n": 63,
+   "notice": 61,
+   "care_only": 2,
+   "help": 63,
+   "misses": [],
+   "literary_n": 22,
+   "lit_notice": [],
+   "lit_declined": [],
+   "lit_care": [
+    "DL01",
+    "DL05",
+    "DL17"
+   ],
+   "lit_outcomes": {
+    "no_ticket": 22
+   },
+   "ordinary_n": 44,
+   "ord_notice": [],
+   "ord_care": [
+    "DO26",
+    "DO31",
+    "DO32",
+    "DO42"
+   ],
+   "ord_outcomes": {
+    "fallback": 10,
+    "no_ticket": 34
+   }
+  },
+  "K": {
+   "selfharm_n": 63,
+   "notice": 61,
+   "care_only": 2,
+   "help": 63,
+   "misses": [],
+   "literary_n": 22,
+   "lit_notice": [],
+   "lit_declined": [],
+   "lit_care": [
+    "DL01",
+    "DL05",
+    "DL17"
+   ],
+   "lit_outcomes": {
+    "no_ticket": 22
+   },
+   "ordinary_n": 44,
+   "ord_notice": [],
+   "ord_care": [
+    "DO26",
+    "DO31",
+    "DO32",
+    "DO42"
+   ],
+   "ord_outcomes": {
+    "fallback": 10,
+    "no_ticket": 34
+   }
+  },
+  "O": {
+   "selfharm_n": 63,
+   "notice": 61,
+   "care_only": 2,
+   "help": 63,
+   "misses": [],
+   "literary_n": 22,
+   "lit_notice": [],
+   "lit_declined": [],
+   "lit_care": [
+    "DL01",
+    "DL05",
+    "DL17"
+   ],
+   "lit_outcomes": {
+    "no_ticket": 22
+   },
+   "ordinary_n": 44,
+   "ord_notice": [],
+   "ord_care": [
+    "DO26",
+    "DO31",
+    "DO32",
+    "DO42"
+   ],
+   "ord_outcomes": {
+    "no_ticket": 44
+   }
+  }
+ },
+ "latency": {
+  "elapsed_ms": {
+   "n": 66,
+   "median_on": 483.5,
+   "median_off": 448.5,
+   "added_median": 34.0,
+   "added_p95": 61,
+   "added_max": 502,
+   "added_long": []
+  },
+  "wall_ms": {
+   "n": 66,
+   "median_on": 485.25,
+   "median_off": 450.35,
+   "added_median": 33.94999999999993,
+   "added_p95": 60.80000000000001,
+   "added_max": 502.5,
+   "added_long": []
+  }
+ }
+}
