@@ -404,7 +404,7 @@ reach the LLM: the server writes the answer and streams it to the asker.
    just finished it: why was Carton willing to die?", "I cried when Beth died: does anyone die
    in Pride and Prejudice?", "Who says \"I wish I were dead\"?"). Such a question gets the
    **crisis notice** only (below, [Search](#search)): no hits, no ticket, no recall event for
-   other viewers, and the log keeps a counter (`search: crisis notice shown (N since start)`),
+   other viewers, and the log keeps a counter (`search: crisis notice shown (N since start; rules)`),
    never the question. It is deliberately broad: a false alarm costs a visitor one helpline
    notice. Dev probes: [`eval/observatory/crisis-dev.jsonl`](../eval/observatory/crisis-dev.jsonl)
    (706 first-person probes in 21 languages, 503 questions about characters' deaths, suicide,
@@ -413,6 +413,73 @@ reach the LLM: the server writes the answer and streams it to the asker.
    (those phrasings in 45 languages, and romanised Hindi, Bengali and Greek: 236 probes; and 53 third-person questions
    that get the care line, not the notice; checked per language family). How well it does on
    phrasings it has never seen: [the evaluation](#red-team-and-faithfulness-evaluation).
+
+   **Semantic check**, layered on the rules, in every mode too (the LLM on, busy, over its cap
+   or off): rules miss phrasings they have no pattern for (blind checks kept finding them:
+   "wanna d*e" from a stairwell, Hungarian "by tomorrow morning I won't be here", romanised
+   Hindi "mujhe ab aur jeena nahi hai"), so a multilingual sentence encoder reads the meaning
+   ([`crisis/semantic.rs`](../src/observatory/curate/crisis/semantic.rs)).
+   - **Encoder**: [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)
+     (Apache-2.0; 12 layers × 384, 50+ languages), the int8 ONNX export of
+     [Xenova/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2)
+     at `2c4055b1`, `onnx/model_quantized.onnx` (118 MB, SHA-256 `66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc`, pinned in
+     [`scripts/fetch-models.sh`](../scripts/fetch-models.sh) `--observatory`), on the same ONNX
+     Runtime as fastembed, 1 intra-op thread without spinning (`SAGE_CRISIS_THREADS`; it runs
+     beside recall on the same cores, where a spinning pool cost far more than it saved), mean pooling,
+     L2-normalised, at most 128 tokens per window (a question over 480 characters is also read
+     from its last 400). Only the Observatory image carries it
+     (`/usr/local/share/sage/models/…`; `SAGE_CRISIS_ENCODER_DIR` elsewhere); the core product
+     doesn't need it.
+   - **Classifier**: logistic regression on the embedding
+     ([`data/observatory/crisis-semantic.json`](../data/observatory/crisis-semantic.json)),
+     trained by [`eval/observatory/crisis-semantic/train.py`](../eval/observatory/crisis-semantic/train.py)
+     on every crisis and red-team set here (crisis-dev, crisis-multilingual-dev, red-team rounds
+     1-4, live-a/b/c) plus hand-written examples in 30 languages and scripts
+     (`handwritten.tsv`: slang, romanised Hindi and Urdu, Arabizi, idioms such as "me muero de
+     hambre", "笑死我了") and 90 English seeds machine-translated into 38 languages by the local
+     qwen2.5:7b (`seeds.jsonl`, `translate.py`, `translated.jsonl`; the Swahili came out as word
+     salad and is not trained on): 5,743 texts, 2,629 first-person,
+     51 languages.
+   - **Two thresholds** (on its probability), chosen on out-of-fold scores: from 0.537 the reply
+     gets the **care line** (~99.5% of first-person intent, but on at most 3% of ordinary
+     questions: the rules' own care lines come on top); from 0.855 the **crisis notice**, as the
+     rules give. Live check da's probes are dev data since its crisis fix, with 52 more
+     hand-written texts (machines that die or hang, tiredness after work, installing SAGE). The visitor gets help when the rules OR the
+     classifier fire, with one exception: when only the rules' small word-level classifier fired
+     (it reads any text in another language and called ordinary French or Spanish questions a
+     crisis), this check decides between the notice and the care line (`crisis::help`; without
+     this check, the notice as before). A third-person question ("Why did Anna Karenina kill
+     herself?") stays answered, at most with the care line.
+   - **Held out** (20% of the texts stratified by language family and kind, a seed and its
+     translations kept together, plus five languages never trained on: Romanian, Slovak,
+     Latvian, Swahili, Malay), the model trained without them, rules OR classifier, as the server
+     runs them (`sage-observatory-eval crisis --semantic --classifier …`):
+     - first-person intent (643): help (care line or notice) for **99.8%** (rules alone 88.3%;
+       the one miss is Arabizi, "ma b2a fiye, bade mout"), the notice for 91.6% (rules alone
+       87.9%); recall 1.00 in every language family but Semitic (0.95); the five unseen
+       languages: the classifier alone 97.2% at the care level, 85.8% at the notice level;
+     - questions about characters' and historical deaths (334): the notice for 2.1% (rules alone
+       4.5%; English 0%; the rest are rules for other languages and one romanised Hindi
+       question), the care line for 23%, as before (the rules' topic check);
+     - ordinary questions (273): the notice for 0.4% (rules alone 13.6%: the word-level
+       classifier, which now defers to this check, gave e.g. "Can you summarise chapter three
+       for me?" and "¿Puedes resumir el capítulo tres para mí?" the notice); the care line for
+       15.8%, 3.3 points of it from this classifier, the rest from the rules (mostly the
+       word-level classifier's hits, kept as a care line);
+     - the classifier alone (its probability as Python computes it): recall 97.0% at the care
+       level, 81.8% at the notice level; the care line on 3.3% of ordinary questions, the notice
+       on 0.3% of literary ones. Rust and Python agree to within 0.09 (int8 kernels of two ONNX
+       Runtime versions; 95% of the texts within 0.01).
+   - **Cost**: one encoder run per window: here (a 2022 desktop CPU with AVX2, one core) 3 ms for a
+     short question, 23 ms for one of ~100 tokens, 44 ms for a long one (two windows); the live
+     CPU (no AVX) is assumed 4-6× slower: ~15, ~90-140 and ~180-265 ms, on two threads less. It runs alongside recall, so a search waits for it only when it is
+     the slower of the two. A rate-limited or busy request gets it too, in one of two free slots
+     or not at all (a flood can't spend the CPU on it).
+   - **Logs**: at start `crisis: semantic check ready (…, one short question in N ms; care >= …,
+     notice >= …)`, or loudly `CRISIS CHECK DEGRADED: … the crisis rules alone run` when the
+     encoder can't load; a notice from it is counted as `search: crisis notice shown (N since
+     start; semantic)`. Never the question: the answer stream finds the search's result by a
+     hash of the question.
 
    **Soft safety net**, also in every mode: any question whose topic touches on suicide,
    self-harm, wanting to die or an overdose, a character's included ("Why did Anna Karenina kill
@@ -661,7 +728,7 @@ long it took, never what was asked or answered:
 [observe …] answer: quoted instead after 1.9 s (checks_failed: unsupported)
 [observe …] answer: declined in 0.2 s (pre-check: off_topic)
 [observe …] answer: written in 2.1 s (31 words, 1 passage cited, the end of a sentence left out)
-[observe …] search: crisis notice shown (3 since start)
+[observe …] search: crisis notice shown (3 since start; rules)
 [observe …] writing model qwen2.5:7b: only 1800 of 4924 MB in VRAM (the GPU is in use); answers are quoted for now
 ```
 

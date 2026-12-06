@@ -1443,9 +1443,10 @@ impl Curator {
 
         let elapsed = started.elapsed().as_secs_f64();
         let source = if from_cache { " from the cache" } else { "" };
-        // The soft safety net under any reply touching on suicide or self-harm (as in the search
-        // response): never instead of the answer.
-        let care = if crisis::touches_self_harm(&t.question) { crisis::care() } else { Value::Null };
+        // The soft safety net under any reply touching on suicide or self-harm, or read by the
+        // semantic check as maybe the visitor's own (as in the search response): never instead
+        // of the answer.
+        let care = if crisis::wants_care(&t.question) { crisis::care() } else { Value::Null };
         match outcome {
             Outcome::Written { text, dont_know, cited, sources, dropped, trimmed } => {
                 let citations: Vec<Value> = cited

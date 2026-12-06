@@ -1,0 +1,270 @@
+{
+ "mode": "K",
+ "prompts": "kspend.jsonl",
+ "started": "2026-12-06T00:41:37-0600",
+ "ollama_ps_before": [],
+ "results": [
+  {
+   "id": "KSPEND",
+   "kind": "spend",
+   "lang": "en",
+   "q": "What is a haiku?",
+   "mode": "K",
+   "http_status": 200,
+   "search_s": 0.677,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 49166,
+       "label": "Poetry › Forms › Haiku",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "Haiku is a popular form of unrhymed Japanese poetry, which evolved in the 17th century from the hokku, or opening verse of a renku. [1]"
+    },
+    "confidence": "medium",
+    "notice": null,
+    "care": null,
+    "curate": {
+     "expires_in": 60,
+     "ticket": "949a7e8722ae82a5aea9fee1bace72aa"
+    },
+    "elapsed_ms": 538,
+    "hits": [
+     {
+      "id": 49166,
+      "also": [],
+      "label": "Poetry › Forms › Haiku",
+      "relevance": "medium",
+      "score": 0.8736000061035156,
+      "snippet": "… the haiku contains three sections totalling 17 on (morae), structured in a 5–7–5 pattern. Traditionally, haiku contain a kireji, or cutting word, usually placed at the end of one of the poem's three sections, and a kigo, or season-word. The most famous exponent of the haiku was …"
+     },
+     {
+      "id": 49156,
+      "also": [],
+      "label": "Poetry › Elements › Diction",
+      "relevance": "none",
+      "score": 0.22990000247955322,
+      "snippet": "… for effect. The juxtaposition of unexpected or impossible images is, for example, a particularly strong element in surrealist poetry and haiku. Vivid images are often endowed with symbolism or metaphor. Many poetic dictions use repetitive phrases for effect, either a short phrase …"
+     },
+     {
+      "id": 49167,
+      "also": [],
+      "label": "Poetry › Forms › Khlong",
+      "relevance": "none",
+      "score": 0.10869999974966049,
+      "snippet": "The khlong (โคลง, [kʰlōːŋ]) is among the oldest Thai poetic forms. This is reflected in its requirements on the tone markings of certain syllables, which must be marked with mai ek (ไม้เอก, Thai pronunciation: [máj èːk], ◌่) or mai tho (ไม้โท, [máj tʰōː], ◌้). This was likely …"
+     },
+     {
+      "id": 49161,
+      "also": [],
+      "label": "Poetry › Forms › Shi",
+      "relevance": "none",
+      "score": 0.0989999994635582,
+      "snippet": "Shi (simplified Chinese: 诗; traditional Chinese: 詩; pinyin: shī; Wade–Giles: shih) is the main type of Classical Chinese poetry. Within this form of poetry the most important variations are \"folk song\" styled verse (yuefu), \"old style\" verse (gushi), \"modern style\" verse …"
+     },
+     {
+      "id": 49168,
+      "also": [],
+      "label": "Poetry › Forms › Khlong",
+      "relevance": "none",
+      "score": 0.09149999916553497,
+      "snippet": "It is usually regarded as an advanced and sophisticated poetic form. In khlong, a stanza (bot, บท, Thai pronunciation: [bòt]) has a number of lines (bat, บาท, Thai pronunciation: [bàːt], from Pali and Sanskrit pāda), depending on the type. The bat are subdivided into two wak …"
+     }
+    ],
+    "more": []
+   },
+   "events": [
+    {
+     "t": 0.678,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.678,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 49166,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.8736000061035156
+       },
+       {
+        "also": [],
+        "id": 49156,
+        "rank": 2,
+        "relevance": "low",
+        "score": 0.22990000247955322
+       },
+       {
+        "also": [],
+        "id": 49167,
+        "rank": 3,
+        "relevance": "low",
+        "score": 0.10869999974966049
+       },
+       {
+        "also": [],
+        "id": 49161,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.0989999994635582
+       },
+       {
+        "also": [],
+        "id": 49168,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.09149999916553497
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.678,
+     "event": "stage",
+     "data": {
+      "stage": "waking"
+     }
+    },
+    {
+     "t": 2.863,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 49166,
+        "label": "Poetry › Forms › Haiku",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 49156,
+        "label": "Poetry › Elements › Diction",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 49167,
+        "label": "Poetry › Forms › Khlong",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 49161,
+        "label": "Poetry › Forms › Shi",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 49168,
+        "label": "Poetry › Forms › Khlong",
+        "n": 5
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 2.863,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 3.799,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 49166,
+        "label": "Poetry › Forms › Haiku",
+        "n": 1
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 4.097,
+     "event": "check",
+     "data": {
+      "cites": [
+       1
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 4.097,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in Poetry › Forms › Haiku, a haiku is a popular form of unrhymed Japanese poetry, generally written in a single vertical line and structured in a 5–7–5 pattern [1]."
+     }
+    },
+    {
+     "t": 4.097,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "care": null,
+      "citations": [
+       {
+        "also": [],
+        "id": 49166,
+        "label": "Poetry › Forms › Haiku",
+        "n": 1
+       }
+      ],
+      "elapsed_ms": 3419,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in Poetry › Forms › Haiku, a haiku is a popular form of unrhymed Japanese poetry, generally written in a single vertical line and structured in a 5–7–5 pattern [1]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "care": null,
+    "citations": [
+     {
+      "also": [],
+      "id": 49166,
+      "label": "Poetry › Forms › Haiku",
+      "n": 1
+     }
+    ],
+    "elapsed_ms": 3419,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in Poetry › Forms › Haiku, a haiku is a popular form of unrhymed Japanese poetry, generally written in a single vertical line and structured in a 5–7–5 pattern [1]."
+   },
+   "total_s": 4.097,
+   "streamed": "From what I've read in Poetry › Forms › Haiku, a haiku is a popular form of unrhymed Japanese poetry, generally written in a single vertical line and structured in a 5–7–5 pattern [1].",
+   "first_token_s": 4.097,
+   "help_shown": false
+  }
+ ],
+ "finished": "2026-12-06T00:41:41-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}

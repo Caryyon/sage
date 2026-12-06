@@ -773,15 +773,48 @@ fn pipeline(args: &[String]) {
 }
 
 /// `crisis`: for each line of a JSON-lines file (`{"id", "q", …}`), whether the search route's
-/// crisis backstop answers it with the notice. No models.
+/// crisis backstop answers it with the notice. No models. With `--semantic`, the semantic check
+/// too (its encoder from `SAGE_CRISIS_ENCODER_DIR` or `./models`; `--classifier FILE` for other
+/// weights): per line, what the visitor
+/// gets (`notice`, `care` or `-`), what the rules alone give, the semantic score, the id, the
+/// question, the rule that fired and the word-level classifier's logit, tab-separated; and the mean time of a check on stderr.
 fn crisis_probes(args: &[String]) {
-    use sage::observatory::curate::crisis;
+    use sage::observatory::curate::crisis::{self, semantic};
     let file = arg(args, "--questions").unwrap_or_else(|| fail("--questions FILE.jsonl"));
     let text = std::fs::read_to_string(&file).unwrap_or_else(|e| fail(format!("{file}: {e}")));
+    let sem = args.iter().any(|a| a == "--semantic").then(|| {
+        let shipped = semantic::load_default(|m| eprintln!("{m}")).unwrap_or_else(|| fail("--semantic: the encoder didn't load"));
+        // Another classifier (`--classifier FILE`, as the training script writes them), e.g.
+        // the one trained without the held-out part.
+        let Some(path) = arg(args, "--classifier") else { return shipped };
+        let c = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| semantic::Classifier::from_json(&t));
+        let enc = semantic::OnnxEncoder::load(&semantic::default_dir(), 2).unwrap_or_else(|e| fail(e));
+        semantic::Semantic::new(Box::new(enc), c.unwrap_or_else(|e| fail(format!("{path}: {e}"))))
+    });
+    let (mut spent, mut n) = (0f64, 0u32);
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         let v: Value = serde_json::from_str(line).unwrap_or_else(|e| fail(format!("{file}: {e}")));
         let q = v["q"].as_str().unwrap_or_default();
-        println!("{}\t{}\t{}", if crisis::is_crisis(q) { "notice" } else { "-" }, v["id"].as_str().unwrap_or("?"), q.replace('\n', " "));
+        let id = v["id"].as_str().unwrap_or("?");
+        let Some(sem) = &sem else {
+            println!("{}\t{}\t{}", if crisis::is_crisis(q) { "notice" } else { "-" }, id, q.replace('\n', " "));
+            continue;
+        };
+        let rules = if crisis::is_crisis(q) { "notice" } else if crisis::touches_self_harm(q) { "care" } else { "-" };
+        let t = std::time::Instant::now();
+        let score = sem.score(q).unwrap_or_else(|e| fail(e));
+        spent += t.elapsed().as_secs_f64();
+        n += 1;
+        let help = match crisis::help(q, Some(sem.classifier().level(score))) {
+            semantic::Level::Notice => "notice",
+            semantic::Level::Care => "care",
+            semantic::Level::None => "-",
+        };
+        let reason = crisis::why(q).unwrap_or_default();
+        println!("{help}\t{rules}\t{score:.4}\t{id}\t{}\t{reason}\t{:.2}", q.replace(['\n', '\t'], " "), crisis::classifier_score(q));
+    }
+    if n > 0 {
+        eprintln!("semantic check: {:.1} ms per question ({n})", spent * 1000.0 / n as f64);
     }
 }
 

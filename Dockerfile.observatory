@@ -40,7 +40,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY . .
-RUN scripts/fetch-models.sh
+# --observatory: also the crisis encoder (paraphrase-multilingual-MiniLM-L12-v2, int8, 118 MB,
+# Apache-2.0), read at run time by the semantic crisis check; checksums pinned in the script.
+RUN scripts/fetch-models.sh --observatory
 RUN cargo build --release --locked --features bundled-models,observatory --bin sage-cli
 
 FROM debian:bookworm-slim
@@ -54,6 +56,9 @@ RUN useradd --system --uid 10001 --create-home --home-dir /home/sage --shell /us
     && chown sage:sage /data
 COPY --from=builder /app/target/release/sage-cli /usr/local/bin/sage
 COPY --from=builder /app/scripts/observatory-entrypoint.sh /usr/local/bin/sage-observatory
+# The semantic crisis check's encoder (crisis::semantic::IMAGE_DIR); without it the rules alone
+# run and the log says so.
+COPY --from=builder /app/models/paraphrase-multilingual-minilm-l12-v2 /usr/local/share/sage/models/paraphrase-multilingual-minilm-l12-v2
 # Seed books, if any: owned by root and read-only for everyone (the learner only reads them).
 COPY --from=seed / /seed/
 RUN chown -R root:root /seed && chmod -R a=rX /seed && chmod 0755 /usr/local/bin/sage-observatory
