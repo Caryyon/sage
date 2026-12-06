@@ -6,9 +6,10 @@
 those files and cites them, and when they don't contain the answer it says so instead of
 guessing. It runs on your machine and needs no LLM, no account and no API key.
 
-> **Status:** v0.8.0 is the current release: v0.7's learning memory plus
-> [corrections](#corrections), on by default. It is the first release since v0.6.3, which worked
-> differently; see [What's new in v0.8](#whats-new-in-v08) and
+> **Status:** v0.8.1 is the current release: v0.7's learning memory plus
+> [corrections](#corrections), on by default, with portable Linux builds (x86_64 and arm64), a
+> macOS installer and the legacy v0.6 network removed. v0.8.0 was the first release since
+> v0.6.3, which worked differently; see [What's new in v0.8](#whats-new-in-v08) and
 > [Upgrading from v0.6](#upgrading-from-v06).
 
 ## What SAGE is
@@ -42,14 +43,14 @@ knowledge. That is the job of the LLM you connect, if you connect one.
 Install the release binary (Linux x86_64 and arm64 with glibc 2.34 or newer, macOS on Apple
 Silicon and Intel; the embedder and reranker are built in, so it works offline from the first
 run). The installer downloads `sage` from the
-[GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.8.0), checks its SHA-256 and
+[GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.8.1), checks its SHA-256 and
 puts it in `~/.local/bin` (no sudo; `--prefix DIR` installs to `DIR/bin` instead):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.1/install.sh | sh
 ```
 
-Or download the archive for your system (`sage-v0.8.0-<target>.tar.gz`) and `SHA256SUMS` from
+Or download the archive for your system (`sage-v0.8.1-<target>.tar.gz`) and `SHA256SUMS` from
 the release yourself (`sha256sum -c --ignore-missing SHA256SUMS`, or `shasum -a 256 -c` on
 macOS). The macOS binaries are ad-hoc signed, not notarized: installed with the script (curl)
 they run as is; an archive downloaded with a browser is quarantined, so after checking its
@@ -632,8 +633,9 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 | Memory Cube research | `cargo build --release --features cube,bundled-models` | Adds the Memory Cube research parts (bridges, the research dream, the `--cube*` flags) used by `eval/research/`. |
 | Observatory | `cargo build --release --features observatory` | Adds `sage observe`: the public, live 3D view of a demo brain reading public-domain books ([docs/observatory.md](docs/observatory.md)). It never serves your own data directory. |
 
-`sage version` lists the features a binary was built with. The v0.8.0 release ships a Linux
-x86_64 binary (glibc); other platforms build from source.
+`sage version` lists the features a binary was built with. The v0.8.1 release ships binaries
+for Linux x86_64 and arm64 (glibc 2.34 or newer) and macOS (Apple Silicon and Intel); other
+platforms build from source.
 
 ## Research
 

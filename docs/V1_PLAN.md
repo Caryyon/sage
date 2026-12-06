@@ -33,7 +33,8 @@ v0.8.1 hardening -> v0.9 memory & quality -> v0.10 dreaming + private Observator
 
 - **v0.8.1 hardening:** portable release builds (Linux x86_64 and arm64 built on Ubuntu 22.04,
   glibc <= 2.35 checked in CI), the installer on Linux and macOS tested in CI on every release
-  and in a dry run before it (gate 1), cargo-deny clean (gate 8), all CI green.
+  and in a dry run before it (gate 1), cargo-deny clean (gate 8; the legacy v0.6 network code
+  is removed for it), all CI green.
 - **v0.9 memory & quality:** the store and interface freeze and migrations (gate 2), recall,
   answers and corrections to their targets (gates 3-5), performance (gate 7), integrations
   (gate 9).

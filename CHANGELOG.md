@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] (0.8.1)
+## [0.8.1] - 2026-12-06
 
 Hardening toward 1.0: portable Linux builds (x86_64 and arm64), a macOS installer, the legacy
 v0.6 peer-to-peer network removed, and `cargo deny` clean. The plan to 1.0 is in
