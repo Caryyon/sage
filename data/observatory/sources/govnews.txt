@@ -46,4 +46,6 @@ feed = https://tools.cdc.gov/api/v2/resources/media/132608.rss
 mode = cdc
 hosts = www.cdc.gov
 min_words = 120
-attribution = CDC (Centers for Disease Control and Prevention), a US federal government work
+# CDC's terms for its public-domain content (cdc.gov/other/agencymaterials.html) ask for the
+# source, a no-endorsement statement and a note that it is available free on its website.
+attribution = Source: CDC (Centers for Disease Control and Prevention), a US federal government work, available free of charge at cdc.gov; its use here implies no endorsement by CDC, HHS or the US Government

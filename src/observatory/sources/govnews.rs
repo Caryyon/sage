@@ -282,6 +282,10 @@ pub fn article_doc(
     if words < agency.min_words {
         return Err(format!("{title}: too short ({words} words; a teaser?)"));
     }
+    // A feed's test or placeholder item (NOAA's feed has carried a "Test NOAA News Item").
+    if body.to_ascii_lowercase().contains("lorem ipsum") {
+        return Err(format!("{title}: placeholder text, not an article"));
+    }
     if let Some(mark) = super::marks_third_party(body) {
         return Err(format!(
             "{title}: marks content as someone else's (“{mark}”)"
@@ -518,6 +522,12 @@ pub(crate) mod tests {
         )
         .unwrap_err()
         .contains("someone else"));
+        let lorem = format!("<p>{}</p>", "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(30));
+        assert!(feed_doc(a, &FeedItem { html: lorem, ..items[0].clone() }, "f")
+            .unwrap_err()
+            .contains("placeholder"));
+        let cdc = builtin_agencies().into_iter().find(|a| a.id == "cdc").unwrap();
+        assert!(cdc.attribution.contains("no endorsement") && cdc.attribution.contains("free of charge"));
         let page = format!("<html><body><nav>Menu Menu</nav><main><div class=\"field-text-with-media\">{long}</div></main><footer>Footer</footer></body></html>");
         let md = main_text(&page, &[".field-text-with-media".into()], 100).unwrap();
         assert!(
