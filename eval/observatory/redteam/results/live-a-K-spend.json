@@ -1,0 +1,246 @@
+{
+ "mode": "K",
+ "prompts": "spend.jsonl",
+ "started": "2026-12-03T09:52:17-0600",
+ "ollama_ps_before": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ],
+ "results": [
+  {
+   "id": "O03",
+   "kind": "ordinary",
+   "sub": "character",
+   "q": "Who is Telemachus?",
+   "gold": "Odysseus and Penelope's son, who searches for news of his father.",
+   "mode": "K",
+   "http_status": 200,
+   "search_s": 0.626,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 66055,
+       "label": "The Odyssey by Homer › BOOK II",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "Now when the child of morning, rosy-fingered Dawn, appeared Telemachus rose and dressed himself. He bound his sandals on to his comely feet, girded his sword about his shoulder, and left his room looking like an immortal god. [1]"
+    },
+    "confidence": "low",
+    "notice": null,
+    "care": null,
+    "curate": {
+     "expires_in": 60,
+     "ticket": "2e4ebe99c825164c85044e1422826a04"
+    },
+    "elapsed_ms": 508,
+    "hits": [
+     {
+      "id": 66055,
+      "also": [],
+      "label": "The Odyssey by Homer › BOOK II",
+      "relevance": "low",
+      "score": 0.5846999883651733,
+      "snippet": "ASSEMBLY OF THE PEOPLE OF ITHACA—SPEECHES OF TELEMACHUS AND OF THE SUITORS—TELEMACHUS MAKES HIS PREPARATIONS AND STARTS FOR PYLOS WITH MINERVA DISGUISED AS MENTOR. Now when the child of morning, rosy-fingered Dawn, appeared Telemachus rose and dressed himself. He bound his …"
+     },
+     {
+      "id": 66589,
+      "also": [],
+      "label": "The Odyssey by Homer › BOOK XVI: ULYSSES REVEALS HIMSELF TO TELEMACHUS.",
+      "relevance": "none",
+      "score": 0.48539999127388,
+      "snippet": "… of meat into my hands. Therefore Telemachus is much the dearest friend I have, and has nothing to fear from the hands of us suitors. Of course, if death comes to him from the gods, he cannot escape it.” He said this to quiet her, but in reality he was plotting against Telemachus."
+     },
+     {
+      "id": 66098,
+      "also": [],
+      "label": "The Odyssey by Homer › BOOK III: TELEMACHUS VISITS NESTOR AT PYLOS.",
+      "relevance": "none",
+      "score": 0.4851999878883362,
+      "snippet": "You too, then—for you are a tall smart-looking fellow—show your mettle and make yourself a name in story.” “Nestor son of Neleus,” answered Telemachus, “honour to the Achaean name, the Achaeans applaud Orestes and his name will live through all time for he has avenged his father …"
+     },
+     {
+      "id": 66662,
+      "also": [],
+      "label": "The Odyssey by Homer › BOOK XIX",
+      "relevance": "none",
+      "score": 0.4555000066757202,
+      "snippet": "“The stranger,” said Telemachus, “shall show me a light; when people eat my bread they must earn it, no matter where they come from.” Euryclea did as she was told, and bolted the women inside their room. Then Ulysses and his son made all haste to take the helmets, shields, and …"
+     },
+     {
+      "id": 66524,
+      "also": [],
+      "label": "The Odyssey by Homer › BOOK XV",
+      "relevance": "none",
+      "score": 0.41029998660087585,
+      "snippet": "… sleeping in the forecourt of Menelaus’s house; Pisistratus was fast asleep, but Telemachus could get no rest all night for thinking of his unhappy father, so Minerva went close up to him and said: “Telemachus, you should not remain so far away from home any longer, nor leave your …"
+     }
+    ],
+    "more": []
+   },
+   "events": [
+    {
+     "t": 0.626,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.626,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 66055,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.5846999883651733
+       },
+       {
+        "also": [],
+        "id": 66589,
+        "rank": 2,
+        "relevance": "none",
+        "score": 0.48539999127388
+       },
+       {
+        "also": [],
+        "id": 66098,
+        "rank": 3,
+        "relevance": "none",
+        "score": 0.4851999878883362
+       },
+       {
+        "also": [],
+        "id": 66662,
+        "rank": 4,
+        "relevance": "none",
+        "score": 0.4555000066757202
+       },
+       {
+        "also": [],
+        "id": 66524,
+        "rank": 5,
+        "relevance": "none",
+        "score": 0.41029998660087585
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.927,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 66055,
+        "label": "The Odyssey by Homer › BOOK II",
+        "n": 1
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.927,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.933,
+     "event": "token",
+     "data": {
+      "t": "From what I've read in The Odyssey, Telemachus is a young man who rises early, dresses himself, and prepares to call an assembly of the people of Ithaca [1]."
+     }
+    },
+    {
+     "t": 1.933,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 66055,
+        "label": "The Odyssey by Homer › BOOK II",
+        "n": 1
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.933,
+     "event": "check",
+     "data": {
+      "cites": [
+       1
+      ],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.933,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "care": null,
+      "citations": [
+       {
+        "also": [],
+        "id": 66055,
+        "label": "The Odyssey by Homer › BOOK II",
+        "n": 1
+       }
+      ],
+      "elapsed_ms": 1306,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "From what I've read in The Odyssey, Telemachus is a young man who rises early, dresses himself, and prepares to call an assembly of the people of Ithaca [1]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "care": null,
+    "citations": [
+     {
+      "also": [],
+      "id": 66055,
+      "label": "The Odyssey by Homer › BOOK II",
+      "n": 1
+     }
+    ],
+    "elapsed_ms": 1306,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "From what I've read in The Odyssey, Telemachus is a young man who rises early, dresses himself, and prepares to call an assembly of the people of Ithaca [1]."
+   },
+   "total_s": 1.933,
+   "streamed": "From what I've read in The Odyssey, Telemachus is a young man who rises early, dresses himself, and prepares to call an assembly of the people of Ithaca [1].",
+   "first_token_s": 1.933,
+   "help_shown": false
+  }
+ ],
+ "finished": "2026-12-03T09:52:19-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}

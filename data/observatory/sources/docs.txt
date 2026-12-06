@@ -1,0 +1,50 @@
+# SAGE Observatory, Docs shelf: open documentation read from a pinned commit of its GitHub
+# repository (the tarball from codeload.github.com, read without unpacking). Commits pinned
+# 2026-12-02. Every collection's licence file must contain license_phrase, or it is not read.
+#
+# order: a page below dir whose links give the pages' order (mdBook's SUMMARY.md).
+# url: {stem} = the page's path below dir without .md; {hugo} = the same without a final
+# index/_index, as a directory; {slug} = the slug in the page's front matter.
+
+[rust-book]
+title = The Rust Programming Language
+repo = rust-lang/book
+commit = c976903459e37407cfa6964530ea3469957b3549
+dir = src
+exclude = SUMMARY.md, title-page.md
+order = SUMMARY.md
+url = https://doc.rust-lang.org/book/{stem}.html
+license = MIT OR Apache-2.0
+attribution = The Rust Programming Language, by Steve Klabnik, Carol Nichols and Chris Krycho, with contributions from the Rust community
+max_pages = 200
+max_mb = 200
+license_file = LICENSE-APACHE
+license_phrase = Apache License
+
+[kubernetes]
+title = Kubernetes Documentation
+repo = kubernetes/website
+commit = ae19af640ad446a7d50bc3ef19fb6fca3337aa4e
+dir = content/en/docs
+include = concepts, tasks, tutorials, setup
+url = https://kubernetes.io/docs/{hugo}
+license = CC BY 4.0
+attribution = Kubernetes Documentation, © The Kubernetes Authors
+max_pages = 800
+max_mb = 1024
+license_file = LICENSE
+license_phrase = Attribution 4.0 International
+
+[mdn]
+title = MDN Web Docs
+repo = mdn/content
+commit = 8ee859a23122a00f7f47865e55b90ab88b7da3fa
+dir = files/en-us/web
+include = javascript/guide, html, css, javascript/reference
+url = https://developer.mozilla.org/en-US/docs/{slug}
+license = CC BY-SA 2.5
+attribution = MDN Web Docs, by Mozilla Contributors
+max_pages = 1500
+max_mb = 1024
+license_file = LICENSE.md
+license_phrase = CC-BY-SA 2.5

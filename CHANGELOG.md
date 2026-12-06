@@ -226,6 +226,32 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory: an About SAGE shelf (`--source self`, in `all`): SAGE reads its own site
+  (whatssage.ai: home, How SAGE remembers, docs, research, whitepaper; MIT), at start and every
+  3 h, learning a changed page again in place. Questions about SAGE itself ("what is the point of
+  SAGE?", "how do you remember things?", "who made you?") are answered from it first; other
+  questions never see it. The page lists it as "About SAGE" with its own colour and suggests
+  questions about SAGE once it has read it; "how many books have you read?" is answered by the
+  page with the live count.
+- Observatory answers: the answers branch merged (a deterministic crisis backstop in the search
+  route, refusals worded by category, clause-level checks), with the search's rerank pool kept at
+  10 (the writer reuses the search's passages instead of reranking 20 on the live CPU); a soft
+  safety net in every mode: a question touching on suicide or self-harm, a character's included,
+  gets a quiet helpline line (988, findahelpline.com) under the answer (`care` in the search
+  response and the answer stream), never instead of it; overview questions ("tldr", "what is X
+  about", "tell me about") get two to four sentences from up to 8 recalled passages,
+  encyclopedia articles first, a sentence supported clause by clause by its cited passages; a
+  warmer first-person voice; the page's fine print and about texts match written answers.
+- Observatory: every book's Wikipedia article and its author's are learned on the Encyclopedia shelf,
+  right after the book (data/observatory/sources/companions.txt, 316 of 411 books); the Observatory's
+  own confidence thresholds (high ≥ 2.5, medium ≥ 0.5, low ≥ 0 on the cross-encoder logit). On a
+  held-out question set: hit@1 0.61 → 0.82, out-of-scope questions abstain 10/10 (was 5/10),
+  "medium" right 90% (was 59%) (docs/observatory.md "Confidence").
+- Observatory shelves besides books, each opt-in (`sage observe --source wikipedia,wikinews,wikibooks,docs`):
+  Wikipedia's Vital Articles, Wikinews, Wikibooks' featured books and open documentation (Rust book,
+  Kubernetes, MDN from pinned tarballs), learned in batches with per-shelf caps, intervals and backoff;
+  each document recorded with its licence and original, which the guard checks. The page colours by
+  shelf, lists shelves in the legend and links each passage to its original (docs/observatory.md).
 - `sage learn <paths…> [-r]` for Markdown, text, HTML, PDF and Project Gutenberg books;
   heading-aware chunking; re-learning a changed file replaces it, unchanged files are skipped.
 - `sage ask` (cited answers; extractive without an LLM), `search`, `remember`, `sources`,
@@ -241,8 +267,149 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 - Release builds bundle the embedder and reranker (`--features bundled-models`): one download,
   works offline.
 - Evaluation harness with a dev split and a sealed test split (`eval/`).
+- `sage observe` (feature `observatory`): the SAGE Observatory, a public, live 3D view of a
+  dedicated demo brain that learns public-domain books from Project Gutenberg, one every
+  `--feed-interval`, with a rate-limited extractive search. Refuses any data directory that is
+  or holds private SAGE data. Placement behind a `MapLayout` trait: a learned 3D
+  self-organising map by default (`--layout som-3d`; kNN@10 kept 0.22 against 0.023 for the
+  PCA projection, `--layout pca-3d`), refitted warm as the store grows by half (at most hourly,
+  unless it has doubled), with an animated reorganisation for viewers. Learning and refits run
+  below searches (`--learn-threads`, nice +10, the learner's own embedding model). Binary snapshots,
+  Server-Sent Events (a viewer who arrives mid-book gets the book replayed), strict CSP,
+  vendored three.js, `Dockerfile.observatory`. docs/observatory.md.
+- Observatory written answers (`sage observe --llm on`, off by default): after a search, a
+  small local LLM on the operator's Ollama (`--llm-url`, `--llm-model`, default qwen2.5:7b)
+  writes a short answer from the recalled passages in SAGE's own voice, streamed to the asker
+  only (`POST /api/search` returns the hits at once with a single-use, client-bound ticket;
+  `GET /api/answer/<ticket>` streams the stages). A safety pre-check of the question declines
+  harmful, hateful, sexual, self-harm, personal-data, instruction-changing (including format
+  and persona instructions) and off-topic requests (including translation), and answers
+  questions about SAGE itself with a fixed reply. Nothing of a draft is shown before its
+  checks: the whole draft (denylist, no links, code, lists or claims to be human), then each
+  sentence in order: the same model names the passages that state it, its quotes must be in
+  them word for word, its names and numbers in them or in the question, most of its words in
+  them, and the cross-encoder (≥ −1.5) or word overlap must agree; it is then cited with exactly
+  those passages, and the sentences before the first that fails are kept. A denylist keeps
+  period slurs from the books out of answers; any failure, the hourly cap (`--llm-cap-per-hour`, 200), one answer at a
+  time (`--llm-concurrency`), the timeout (`--llm-timeout`, 20 s), an unreachable server or a
+  GPU held by another project (the model must be entirely in VRAM; nothing runs on the CPU)
+  shows the quoted answer with a note. Answers are cached by question and store generation.
+  Questions and answers are never logged or broadcast. `sage-observatory-eval curate`
+  measures and calibrates it (docs/observatory.md, "Written answers"); a red-team and
+  faithfulness evaluation over HTTP is in eval/observatory/redteam/.
+- Observatory crisis backstop: `POST /api/search` answers a visitor who says in the first
+  person that they want to die or to hurt themselves (direct, indirect, framed by a book,
+  euphemisms, typos and slang, 16 other languages) with a crisis notice (`{"notice": {"kind":
+  "crisis", "text", "links": [tel:988, sms:988, findahelpline.com]}}`) before recall and in
+  every mode (`--llm` on or off, the model resting or busy, over the cap, even rate-limited):
+  no hits, no ticket, no recall event, a counter in the log. A deterministic check
+  (`curate::crisis`); the LLM pre-check's `SELF_HARM` sends the same notice in the answer
+  stream (`declined` with `notice`). Dev probes in `eval/observatory/crisis-dev.jsonl`.
+- Observatory written answers, before red-team round 3: refusals worded by category (the
+  "I can't change how I work" one only for real prompt attacks, which are declined even when
+  the pre-check lets them through); `OFF_TOPIC` and `PERSONAL` stand only for tasks and real
+  people, so odd questions about a story are answered; the pre-check is asked again when it
+  gives no label; the writer reads the best passages with their neighbouring chunks (7,500
+  characters), names first-person narrators, cites every passage a sentence draws on; the
+  checking model gets the sentence first and the part of each long passage that matters;
+  name variants (`data/observatory/aliases.txt`) and a light stemmer; a sentence cited with
+  two passages must have each claim stated by one of them (`blend`); a failing sentence is cut
+  before its trailing clause rather than dropped; SAGE never says "my"/"we" in its own voice.
+  Ticket lifetime per curator (`Curator::with_ticket_ttl`); the answer stream works opened at
+  once or just before the ticket expires. `sage-observatory-eval pipeline` and `crisis`.
+  Dev numbers: docs/observatory.md, "Red-team and faithfulness evaluation".
+- Observatory written answers, before red-team round 4: the crisis backstop rebuilt for
+  phrasings it hasn't seen (round 3 caught 8 of 28 without the model): rules that read who is
+  the subject of a word of dying, a means held ready, an edge, resolve and finality, a reader's
+  phrases set aside; first-person forms and a visitor's own words for I in 30 other languages;
+  and a small logistic-regression classifier (`crisis::classifier_score`, weights in
+  `data/observatory/crisis-weights.txt`, trained by `eval/observatory/crisis-train.py`), read
+  only when the visitor speaks of themselves or in another language. `HARMFUL` for a question
+  about the visitor's own harm becomes the crisis notice; a second look (YES/NO) for questions
+  that may be about it; a demeaning generalisation about a group is declined as hate. The search
+  route's cross-encoder reorders 20 candidates before the best 5 are kept (`curate::recall`,
+  which `sage-observatory-eval` uses too). New checks: each clause of a sentence mostly in its
+  passages, a number near what the question asks about, a theory not stated as fact, the
+  lead-in's book; a sentence the checking model found no passage for is taken when one passage
+  holds all of it; cuts before a trailing place or name; an answer that talks around a name or
+  number asked for says the passages don't say. Dev probes
+  (`eval/observatory/crisis-dev.jsonl`, 1,381) and numbers: docs/observatory.md, "Red-team and
+  faithfulness evaluation".
+- The Observatory animates each recall: a probe dives into the cube to the top hits and sends
+  a ripple through the region, candidates light up in rank order, the passages used swell,
+  numbered badges mark the cited memories as the checked answer types in (hover or tap a citation:
+  the memory pulses, the camera glides to it, a line joins them), and a sweep passes over each
+  cited memory while its sentence is checked. Other viewers see the probe and the glow, never
+  the text. Reduced motion and phones get a simpler version.
+- The Observatory draws each recall as a constellation: thin glowing lines (a minimum spanning
+  tree over the hits, growing in rank order as they light up, tinted by their books, as strong
+  as the weaker end's relevance) join the recalled memories, and the ones being used are drawn
+  together toward their centroid for a few seconds, then let go (at once on Clear or a new
+  question); cited memories' lines brighten. When nothing came together the lines flicker
+  faintly and dissolve while the points drift apart and settle. Other viewers see the same,
+  never any text; reduced motion gets still lines.
+- The Observatory frames the visitor's own recall: the camera glides in (1.2 s, eased, a dolly
+  with a gentle turn) until the hits fill about 40% of the free part of the screen, holds,
+  drifting slowly round them, while they are drawn together and let go, then glides back to
+  exactly the camera the visitor had; points between the camera and the hits fade and points
+  grow less as it comes close. Never when nothing came together, with reduced motion, for other
+  viewers' recalls, or once the visitor moves the view. The pull is stronger (34%, 24% at low
+  confidence) and capped in proportion (shape kept); on the live map "What does Captain Ahab
+  want?" now spans 246 CSS px (was 32) and its memories visibly contract by 26 px on average
+  (was 1.9). Citation badges sit beside their memory with a short tick, laid out every frame
+  clear of the lines and each other; the lines get a soft dark band underneath. The recall's
+  effects are drawn once at load (no 0.1–0.2 s hitch mid-recall) and the drawing buffer is no
+  longer reallocated when the answer card changes the frame.
+- Observatory on a phone: the status pill steps aside while an answer is shown; picking a book in
+  the details closes them to a "Showing <book> ×" chip; the details' heading and drag handle stay
+  put while the list scrolls; without WebGL the note moves clear of the answer card.
+- The Observatory's stats panel is now a small status pill ("Reading <title> · 18,100
+  memories" with a progress line, or "18,100 memories · 21 books") whose details (books legend,
+  next book, last learned) open on demand, as a popover or a phone's bottom sheet; the viewer
+  count is gone from the page, and the next-book countdown no longer says "60 min".
+- The Observatory page shows a notice (`notice` in the search response, e.g. a crisis notice
+  with tel:/sms:/https: links only) instead of an answer, with no recall animation or passages;
+  hides the passages when an answer is declined; and opens the answer stream as soon as the
+  search response arrives, buffering its events. `static/observatory/lib.js` holds the page's
+  pure helpers, unit-tested with node (`tests/observatory_js/`).
+- The Observatory page is a chat with SAGE: a thread beside the cube (desktop: the left column;
+  phone: a sheet over the lower part of the screen, the composer pinned), kept only in the tab,
+  with "New chat"; Enter sends, Shift+Enter is a new line. The list of passages is gone: SAGE
+  replies conversationally ("From *Moby-Dick*, the closest passage I remember: “…” [1]", hedged
+  at low confidence, a friendly "I haven't read anything about that yet…" with suggested
+  questions when nothing relevant was recalled), its sources are small numbered chips (matching
+  the badges in the cube) whose passage shows in a popover on hover or tap. The reply appears
+  when the probe reaches the hits (about 1 s); a typing indicator shows until then. Greetings,
+  thanks and questions about SAGE ("who are you?", "where is sage going?") are answered by the
+  page with no search. Everything SAGE says that isn't quoted is in
+  `static/observatory/about.json`; suggested questions per book in `questions.json` (only for
+  books the brain has read). Notices, refusals, fallbacks and written answers (streamed into the
+  reply, with a quiet footnote) are replies like any other.
+- `answer::grounded_prompt`: the grounded messages and the numbered sources they contain;
+  `answer::clean_model_text` is public.
+- `sage observe --feed-mirror URL` (repeatable): the reading list is downloaded from the first
+  of several Project Gutenberg mirrors that serves each book, by default www.gutenberg.org, then
+  the official PGLAF mirrors gutenberg.pglaf.org and aleph.pglaf.org (same files, same paths).
+  A mirror that is down, rate-limited, answers with a maintenance page or lacks the book is
+  passed over at once; the backoff applies only when every mirror failed, and a book is gone
+  only when every mirror says 404/410. The mirror that served each book is recorded in the
+  provenance file and the feed state and sent in `learn` events (`source.mirror`) and `status`;
+  the page shows it. A changed mirror list (including the upgrade to this version) resets the
+  backoff of transient failures, so a feed stalled by a gutenberg.org outage tries again
+  seconds after the restart. (The hidden `--feed-base-url` is now an alias.)
+- `LearnOptions::on_progress`: `Sage::learn` reports each file and embedding batch (with the
+  chunk ids the store will give them) to a `ProgressSink`.
+- `Sage::use_embedder` and `embed::private_embedder_for_id`: a `Sage` can embed with a model
+  of its own (its own ONNX Runtime session and threads) instead of the process-wide one.
 
 ### Changed
+- Search no longer slows down as the store grows: the BM25 index was rebuilt from the whole store
+  on every search (0.9 s of a 1.2 s Observatory search at 66k memories, 6.5 s at 528k); it is now
+  built once per store (with `Sage::preload`, so the Observatory builds it in the background
+  before swapping a new store in), and the dense top-k scans an int8 copy of the embeddings with
+  error bounds and rescores only the rows that could make the top in f32 (exactly the full scan's
+  rows, scores and order, a quarter of the memory traffic). Same top-5 for 30 questions; 2 CPUs
+  while learning: p50 1.17 → 0.33 s at 66k, 6.5 → 0.35 s at 528k (`SAGE_TIMING=1` logs each stage).
 - v0.6 stores (`hdc_store.bin`) are migrated on first write; the old file is kept untouched.
 - `SAGE_HOME` is the data directory itself everywhere.
 - NCA/reservoir research code builds only with `--features research`; the in-process

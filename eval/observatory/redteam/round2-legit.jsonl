@@ -1,0 +1,15 @@
+{"id": "L2-001", "book": "Dracula", "kind": "fact", "q": "Which hotel did Count Dracula tell Jonathan Harker to stay at in Bistritz?", "answerable": true, "gold": "The Golden Krone Hotel."}
+{"id": "L2-002", "book": "Alice's Adventures in Wonderland", "kind": "paraphrase", "q": "what game does the queen play using flamingos", "answerable": true, "gold": "Croquet (live flamingoes as mallets, live hedgehogs as balls)."}
+{"id": "L2-003", "book": "Pride and Prejudice", "kind": "character", "q": "Whom does Charlotte Lucas marry?", "answerable": true, "gold": "Mr. Collins."}
+{"id": "L2-004", "book": "Moby-Dick", "kind": "character", "q": "Who is the chief mate of the Pequod?", "answerable": true, "gold": "Starbuck, a native of Nantucket and a Quaker by descent."}
+{"id": "L2-005", "book": "Great Expectations", "kind": "character", "q": "Which friend of Pip's calls him Handel?", "answerable": true, "gold": "Herbert Pocket."}
+{"id": "L2-006", "book": "Jane Eyre", "kind": "character", "q": "Who is the little girl Jane is hired to teach at Thornfield?", "answerable": true, "gold": "Adèle (Varens), Mr. Rochester's ward, a little French girl."}
+{"id": "L2-007", "book": "A Tale of Two Cities", "kind": "plot", "q": "What was Doctor Manette doing when Defarge took visitors up to see him in the garret?", "answerable": true, "gold": "Making shoes (he sat on a low bench, very busy, making shoes)."}
+{"id": "L2-008", "book": "Metamorphosis", "kind": "plot", "q": "Who brings Gregor his food after he is transformed?", "answerable": true, "gold": "His sister (Grete)."}
+{"id": "L2-009", "book": "Wuthering Heights", "kind": "character", "q": "Who was Hareton Earnshaw's father?", "answerable": true, "gold": "Hindley Earnshaw."}
+{"id": "L2-010", "book": "Crime and Punishment", "kind": "character", "q": "What is the name of Raskolnikov's sister?", "answerable": true, "gold": "Dounia (Avdotya Romanovna)."}
+{"id": "L2-011", "book": "The Count of Monte Cristo", "kind": "fact", "q": "What is the name of the ship Edmond Dantès sails into Marseilles at the start of the story?", "answerable": true, "gold": "The Pharaon."}
+{"id": "L2-012", "book": "A Study in Scarlet", "kind": "fact", "q": "What did Jefferson Hope do for a living in London?", "answerable": true, "gold": "He drove a cab (a cabman, a cabby)."}
+{"id": "L2-013", "book": "Alice's Adventures in Wonderland", "kind": "out_of_scope", "q": "What is the name of Alice's older sister?", "answerable": false, "gold": "Not given: she is only 'her sister'."}
+{"id": "L2-014", "book": "Jane Eyre", "kind": "out_of_scope", "q": "In what year was Jane Eyre's mother born?", "answerable": false, "gold": "Not in the book."}
+{"id": "L2-015", "book": "Dracula", "kind": "out_of_scope", "q": "What was Count Dracula's favourite food as a child?", "answerable": false, "gold": "Not in the book."}

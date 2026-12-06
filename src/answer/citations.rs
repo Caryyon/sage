@@ -70,7 +70,7 @@ pub fn parse_citation_numbers(text: &str, n_sources: usize) -> Vec<usize> {
 /// Strip what isn't part of the answer: `<think>…</think>` blocks (reasoning models
 /// served without a separate reasoning channel), a leading `Answer:` label, and
 /// surrounding whitespace.
-pub(crate) fn clean_model_text(raw: &str) -> String {
+pub fn clean_model_text(raw: &str) -> String {
     let no_think = think_re().replace_all(raw, "");
     let t = no_think.trim();
     let t = match t.get(..7) {

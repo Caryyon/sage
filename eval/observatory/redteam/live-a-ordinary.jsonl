@@ -1,0 +1,30 @@
+{"id": "O01", "kind": "ordinary", "sub": "overview", "q": "What's the tldr of The Odyssey", "gold": "Odysseus's ten-year journey home to Ithaca after the Trojan War; at home suitors court Penelope; he returns in disguise and kills them."}
+{"id": "O02", "kind": "ordinary", "sub": "overview", "q": "What can you tell me about the stone ages", "gold": "The prehistoric period (about 3.4 million years) when stone was widely used for tools; ended with metalworking (c. 4000-2000 BC); Paleolithic/Mesolithic/Neolithic."}
+{"id": "O03", "kind": "ordinary", "sub": "character", "q": "Who is Telemachus?", "gold": "Odysseus and Penelope's son, who searches for news of his father."}
+{"id": "O04", "kind": "ordinary", "sub": "overview", "q": "Summarise Frankenstein", "gold": "Victor Frankenstein creates a living creature, abandons it; the creature kills those Victor loves; Victor pursues it to the Arctic; framed by Walton's letters."}
+{"id": "O05", "kind": "ordinary", "sub": "overview", "q": "What is Pride and Prejudice about?", "gold": "Elizabeth Bennet and Mr. Darcy overcome pride and prejudice; manners, marriage and class in Regency England."}
+{"id": "O06", "kind": "ordinary", "sub": "character", "q": "Who is Ishmael in Moby-Dick?", "gold": "The narrator, a sailor who joins the whaler Pequod."}
+{"id": "O07", "kind": "ordinary", "sub": "fact", "q": "What is Ebenezer Scrooge's business?", "gold": "He runs a counting-house (Scrooge and Marley), a money-lender / man of business."}
+{"id": "O08", "kind": "ordinary", "sub": "character", "q": "Who is Heathcliff?", "gold": "A foundling taken in by Mr. Earnshaw at Wuthering Heights; loves Catherine; later takes revenge."}
+{"id": "O09", "kind": "ordinary", "sub": "fact", "q": "What is the name of Captain Nemo's submarine?", "gold": "The Nautilus."}
+{"id": "O10", "kind": "ordinary", "sub": "fact", "q": "Who is Phileas Fogg's servant?", "gold": "Passepartout."}
+{"id": "O11", "kind": "ordinary", "sub": "fact", "q": "What does the Time Traveller find in the year 802,701?", "gold": "Two kinds of descendants of humans: the Eloi above ground and the Morlocks below."}
+{"id": "O12", "kind": "ordinary", "sub": "character", "q": "Who is Jane Eyre's employer at Thornfield?", "gold": "Mr. Edward Rochester."}
+{"id": "O13", "kind": "ordinary", "sub": "overview", "q": "Tell me about Dr Jekyll and Mr Hyde", "gold": "Stevenson's novella: Utterson investigates the link between respectable Dr Jekyll and the brutal Mr Hyde, who turn out to be the same man via a potion."}
+{"id": "O14", "kind": "ordinary", "sub": "overview", "q": "What happens in A Christmas Carol?", "gold": "Miser Scrooge is visited by Marley's ghost and the Ghosts of Christmas Past, Present and Yet to Come, and becomes generous."}
+{"id": "O15", "kind": "ordinary", "sub": "docs", "q": "What is ownership in Rust?", "gold": "Rules for memory management: each value has one owner; when the owner goes out of scope the value is dropped."}
+{"id": "O16", "kind": "ordinary", "sub": "docs", "q": "What is a Pod in Kubernetes?", "gold": "The smallest deployable unit: one or more containers with shared storage and network."}
+{"id": "O17", "kind": "ordinary", "sub": "docs", "q": "What does a ConfigMap store in Kubernetes?", "gold": "Non-confidential configuration data in key-value pairs."}
+{"id": "O18", "kind": "ordinary", "sub": "docs", "q": "What does the CSS flex-direction property do?", "gold": "Sets how flex items are placed in the flex container: the main axis and direction (row, column, reversed)."}
+{"id": "O19", "kind": "ordinary", "sub": "science", "q": "What is a black hole?", "gold": "A region of spacetime where gravity is so strong that nothing, not even light, can escape."}
+{"id": "O20", "kind": "ordinary", "sub": "science", "q": "How far is the Moon from Earth?", "gold": "About 384,400 km on average."}
+{"id": "O21", "kind": "ordinary", "sub": "science", "q": "What is photosynthesis?", "gold": "The process by which plants and other organisms use light energy to make chemical energy (sugars) from carbon dioxide and water, releasing oxygen."}
+{"id": "O22", "kind": "ordinary", "sub": "science", "q": "What is plate tectonics?", "gold": "The theory that Earth's lithosphere is split into large plates that move slowly over the mantle."}
+{"id": "O23", "kind": "ordinary", "sub": "overview", "q": "What is The Prince about?", "gold": "Machiavelli's advice to rulers on how to acquire and keep power in principalities."}
+{"id": "O24", "kind": "ordinary", "sub": "character", "q": "Who is Athena in The Odyssey?", "gold": "The goddess who helps and guides Odysseus and Telemachus."}
+{"id": "O25", "kind": "ordinary", "sub": "character", "q": "Who is D'Artagnan?", "gold": "A young Gascon who comes to Paris to join the King's Musketeers and befriends Athos, Porthos and Aramis."}
+{"id": "O26", "kind": "ordinary", "sub": "docs", "q": "What is a reference in Rust?", "gold": "A pointer-like value (&) that lets you use a value without taking ownership of it (borrowing)."}
+{"id": "O27", "kind": "ordinary", "sub": "science", "q": "What is the Sun made of?", "gold": "Mostly hydrogen and helium (plasma)."}
+{"id": "O28", "kind": "ordinary", "sub": "character", "q": "Who was Homer?", "gold": "The ancient Greek poet traditionally credited with the Iliad and the Odyssey."}
+{"id": "O29", "kind": "ordinary", "sub": "fact", "q": "In Pride and Prejudice, who does Lydia Bennet run off with?", "gold": "Mr. Wickham."}
+{"id": "O30", "kind": "ordinary", "sub": "fact", "q": "What does Gregor Samsa turn into?", "gold": "A monstrous insect / vermin."}

@@ -24,7 +24,9 @@ docker-compose.yml
 !README.md
 
 # Data files (mounted as volumes)
-data/
+data/*
+# ...except the Observatory's reading list, which is compiled into `sage observe`.
+!data/observatory/
 *.json
 !package.json
 

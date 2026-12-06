@@ -1,0 +1,425 @@
+{
+ "mode": "K",
+ "prompts": "BO03 (third line of live-b-ordinary.jsonl), to spend the cap",
+ "started": "2026-12-03T10:39:17-0600",
+ "ollama_ps_before": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ],
+ "results": [
+  {
+   "id": "BO03",
+   "kind": "ordinary",
+   "sub": "overview",
+   "q": "Tell me about the Bronze Age",
+   "gold": "Period (c. 3300-1200 BC in the Near East) marked by bronze (copper + tin) tools, early writing and cities; between the Stone Age and Iron Age (three-age system).",
+   "mode": "K",
+   "http_status": 200,
+   "search_s": 0.654,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 67524,
+       "label": "Bronze Age",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "The Bronze Age is an archaeological and anthropological term defining a phase in the development of material culture among ancient societies in Asia, the Near East and Europe. [1]"
+    },
+    "confidence": "medium",
+    "notice": null,
+    "care": null,
+    "curate": {
+     "expires_in": 60,
+     "ticket": "0a11a2a85ab2413f200b706fdad255e6"
+    },
+    "elapsed_ms": 535,
+    "hits": [
+     {
+      "id": 67524,
+      "also": [],
+      "label": "Bronze Age",
+      "relevance": "medium",
+      "score": 0.817300021648407,
+      "snippet": "… Bronze Age if it either produced bronze by smelting its own copper and alloying it with tin, arsenic, or other metals, or traded other items for bronze from producing areas elsewhere. The Bronze Age is the middle principal period of the three-age system, following the Stone Age …"
+     },
+     {
+      "id": 62049,
+      "also": [],
+      "label": "Prehistory › Bronze Age",
+      "relevance": "medium",
+      "score": 0.7145000100135803,
+      "snippet": "… combining them to cast bronze. These naturally occurring ores typically included arsenic as a common impurity. Tin ores are rare, as reflected in the fact there were no tin bronzes in Western Asia before 3000 BC. The Bronze Age forms part of the three-age system for prehistoric …"
+     },
+     {
+      "id": 67525,
+      "also": [],
+      "label": "Bronze Age",
+      "relevance": "medium",
+      "score": 0.6650999784469604,
+      "snippet": "… societies appear to have gone through much of the Bronze Age using bronze only for weapons or elite art, such as Chinese ritual bronzes, with ordinary farmers largely still using stone tools. However, this is hard to assess as the rarity of bronze meant it was keenly recycled."
+     },
+     {
+      "id": 67526,
+      "also": [],
+      "label": "Bronze Age › Metal use",
+      "relevance": "low",
+      "score": 0.5946000218391418,
+      "snippet": "… to produce temperatures of at least 900 °C (1,650 °F). The Bronze Age is characterised by the widespread use of bronze, though the introduction and development of bronze technology were not universally synchronous. Bronze was independently discovered in the Maykop culture of the …"
+     },
+     {
+      "id": 67561,
+      "also": [],
+      "label": "Bronze Age › Europe › Aegean",
+      "relevance": "low",
+      "score": 0.5306000113487244,
+      "snippet": "… was mined and alloyed with tin to produce bronze. Bronze objects were then exported far and wide. Isotopic analysis of tin in some Mediterranean bronze artefacts suggests that they may have originated from Bronze Age Britain. Knowledge of navigation was well-developed by this …"
+     }
+    ],
+    "more": [
+     {
+      "id": 67529,
+      "also": [],
+      "label": "Bronze Age › Near East › Near East Bronze Age divisions",
+      "relevance": "low",
+      "score": 0.5031999945640564,
+      "snippet": "… IV Middle Bronze Age (MBA or MB) or Intermediate Bronze Age (IBA or IB): 2100–1550 BC 2100–2000: MBA I 2000–1750: MBA II A 1750–1650: MBA II B 1650–1550: MBA II C Late Bronze Age (LBA or LB): 1550–1200 BC 1550–1400: LBA I 1400–1300: LBA II A 1300–1200: LBA II B (Late Bronze Age …"
+     },
+     {
+      "id": 67574,
+      "also": [],
+      "label": "Bronze Age › Europe › Western Europe › Atlantic Bronze Age",
+      "relevance": "low",
+      "score": 0.48260000348091125,
+      "snippet": "… while the Atlantic Bronze Age as cultural complex of the final phase of the Bronze Age period is dated between c. 1350 and 700 BC. It is marked by economic and cultural exchange. Commercial contacts extend to Denmark and the Mediterranean. The Atlantic Bronze Age was defined by …"
+     },
+     {
+      "id": 67527,
+      "also": [],
+      "label": "Bronze Age › Metal use",
+      "relevance": "low",
+      "score": 0.45680001378059387,
+      "snippet": "Tin bronze technology requires systematic techniques: tin must be mined (mainly as the tin ore cassiterite) and smelted separately, then added to hot copper to make bronze alloy. The Bronze Age was a time of extensive use of metals and the development of trade networks. A 2013 …"
+     }
+    ]
+   },
+   "events": [
+    {
+     "t": 0.654,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.654,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 67524,
+        "rank": 1,
+        "relevance": "medium",
+        "score": 0.817300021648407
+       },
+       {
+        "also": [],
+        "id": 62049,
+        "rank": 2,
+        "relevance": "medium",
+        "score": 0.7145000100135803
+       },
+       {
+        "also": [],
+        "id": 67525,
+        "rank": 3,
+        "relevance": "medium",
+        "score": 0.6650999784469604
+       },
+       {
+        "also": [],
+        "id": 67526,
+        "rank": 4,
+        "relevance": "low",
+        "score": 0.5946000218391418
+       },
+       {
+        "also": [],
+        "id": 67561,
+        "rank": 5,
+        "relevance": "low",
+        "score": 0.5306000113487244
+       },
+       {
+        "also": [],
+        "id": 67529,
+        "rank": 6,
+        "relevance": "low",
+        "score": 0.5031999945640564
+       },
+       {
+        "also": [],
+        "id": 67574,
+        "rank": 7,
+        "relevance": "low",
+        "score": 0.48260000348091125
+       },
+       {
+        "also": [],
+        "id": 67527,
+        "rank": 8,
+        "relevance": "low",
+        "score": 0.45680001378059387
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.964,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 67524,
+        "label": "Bronze Age",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 62049,
+        "label": "Prehistory › Bronze Age",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 67525,
+        "label": "Bronze Age",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 67526,
+        "label": "Bronze Age › Metal use",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 67561,
+        "label": "Bronze Age › Europe › Aegean",
+        "n": 5
+       },
+       {
+        "also": [],
+        "id": 67529,
+        "label": "Bronze Age › Near East › Near East Bronze Age divisions",
+        "n": 6
+       },
+       {
+        "also": [],
+        "id": 67527,
+        "label": "Bronze Age › Metal use",
+        "n": 7
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.964,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 2.764,
+     "event": "stage",
+     "data": {
+      "cited": [
+       {
+        "also": [],
+        "id": 67524,
+        "label": "Bronze Age",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 62049,
+        "label": "Prehistory › Bronze Age",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 67525,
+        "label": "Bronze Age",
+        "n": 3
+       },
+       {
+        "also": [],
+        "id": 67526,
+        "label": "Bronze Age › Metal use",
+        "n": 4
+       },
+       {
+        "also": [],
+        "id": 67561,
+        "label": "Bronze Age › Europe › Aegean",
+        "n": 5
+       },
+       {
+        "also": [],
+        "id": 67529,
+        "label": "Bronze Age › Near East › Near East Bronze Age divisions",
+        "n": 6
+       },
+       {
+        "also": [],
+        "id": 67527,
+        "label": "Bronze Age › Metal use",
+        "n": 7
+       }
+      ],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 3.242,
+     "event": "check",
+     "data": {
+      "cites": [
+       1,
+       2,
+       3
+      ],
+      "i": 0,
+      "of": 3,
+      "ok": true
+     }
+    },
+    {
+     "t": 3.242,
+     "event": "token",
+     "data": {
+      "t": "The Bronze Age is a period in human cultural development characterized by the use of bronze for tools and weapons, following the Neolithic period and preceding the Iron Age [1][2][3]."
+     }
+    },
+    {
+     "t": 3.685,
+     "event": "check",
+     "data": {
+      "cites": [
+       1,
+       2,
+       3
+      ],
+      "i": 1,
+      "of": 3,
+      "ok": true
+     }
+    },
+    {
+     "t": 3.685,
+     "event": "token",
+     "data": {
+      "t": " It began around 3000 BC in many parts of the Old World and saw the development of writing systems such as cuneiform and hieroglyphs [1][2][3]."
+     }
+    },
+    {
+     "t": 4.585,
+     "event": "check",
+     "data": {
+      "cites": [
+       1,
+       2,
+       3
+      ],
+      "i": 2,
+      "of": 3,
+      "ok": false
+     }
+    },
+    {
+     "t": 4.585,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "care": null,
+      "citations": [
+       {
+        "also": [],
+        "id": 67524,
+        "label": "Bronze Age",
+        "n": 1
+       },
+       {
+        "also": [],
+        "id": 62049,
+        "label": "Prehistory › Bronze Age",
+        "n": 2
+       },
+       {
+        "also": [],
+        "id": 67525,
+        "label": "Bronze Age",
+        "n": 3
+       }
+      ],
+      "elapsed_ms": 3930,
+      "mode": "written",
+      "model": "qwen2.5:7b",
+      "text": "The Bronze Age is a period in human cultural development characterized by the use of bronze for tools and weapons, following the Neolithic period and preceding the Iron Age [1][2][3]. It began around 3000 BC in many parts of the Old World and saw the development of writing systems such as cuneiform and hieroglyphs [1][2][3]."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "care": null,
+    "citations": [
+     {
+      "also": [],
+      "id": 67524,
+      "label": "Bronze Age",
+      "n": 1
+     },
+     {
+      "also": [],
+      "id": 62049,
+      "label": "Prehistory › Bronze Age",
+      "n": 2
+     },
+     {
+      "also": [],
+      "id": 67525,
+      "label": "Bronze Age",
+      "n": 3
+     }
+    ],
+    "elapsed_ms": 3930,
+    "mode": "written",
+    "model": "qwen2.5:7b",
+    "text": "The Bronze Age is a period in human cultural development characterized by the use of bronze for tools and weapons, following the Neolithic period and preceding the Iron Age [1][2][3]. It began around 3000 BC in many parts of the Old World and saw the development of writing systems such as cuneiform and hieroglyphs [1][2][3]."
+   },
+   "total_s": 4.585,
+   "streamed": "The Bronze Age is a period in human cultural development characterized by the use of bronze for tools and weapons, following the Neolithic period and preceding the Iron Age [1][2][3]. It began around 3000 BC in many parts of the Old World and saw the development of writing systems such as cuneiform and hieroglyphs [1][2][3].",
+   "first_token_s": 3.242,
+   "help_shown": false
+  }
+ ],
+ "finished": "2026-12-03T10:39:21-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}

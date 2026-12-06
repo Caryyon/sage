@@ -1,0 +1,65 @@
+{
+  "_about": "Everything SAGE says on the Observatory page that isn't quoted from a book. Edit the wording freely. A text may be one string, a list of strings (the page picks one at random) or {\"quoted\": ..., \"written\": ...} (without / with sage observe --llm on). *Stars* make italics. Placeholders the page fills in: {book} (a book's title, in italics), {books} (\"21 books\"), {titles} (two or three of the books it has read, in italics), {reading} (the book it is reading now, in italics), {next} (\"in about 1 h\"). Greetings, thanks and a few set questions about SAGE (who it is, what it can do, how this page works, its plans, what it is reading) are answered with these texts by the page, with no search; anything else goes to search, where other questions about SAGE are answered from its own site first (the About SAGE shelf, --source self).",
+  "welcome": {
+    "quoted": "Hi, I'm SAGE. I'm reading, a little at a time, and every point in the cube is a passage I remember. Ask me about what I've read: I'll answer from it.",
+    "written": "Hi, I'm SAGE. I'm reading, a little at a time, and every point in the cube is a passage I remember. Ask me about what I've read: I'll answer in my own words and show you where each sentence comes from."
+  },
+  "intents": {
+    "greeting": {
+      "say": [
+        "Hello! I'm SAGE. Ask me about anything I've read, and I'll answer from what I remember.",
+        "Hi there! I'm SAGE, and I've been reading. Ask me about what I've read.",
+        "Hey, good to see you! I'm SAGE. What would you like to know about what I've read?"
+      ],
+      "suggest": true
+    },
+    "thanks": {
+      "say": [
+        "You're welcome!",
+        "Glad to help. Ask me anything else about what I've read.",
+        "Any time!"
+      ]
+    },
+    "who": {
+      "say": {
+        "quoted": "I'm SAGE, a learning memory: I read, remember what I read exactly, and answer from it, showing where each answer comes from, or say so when I haven't read anything about it. This page is a public demo. I read only open sources: public-domain books from Project Gutenberg and, on other shelves, texts whose licences let anyone share them with credit. You can watch each memory land in the cube.",
+        "written": "I'm SAGE, a learning memory: I read, remember what I read exactly, and answer from it in my own words, citing the passage behind every sentence, or say so plainly when my passages don't cover it. This page is a public demo. I read only open sources: public-domain books from Project Gutenberg and, on other shelves, texts whose licences let anyone share them with credit. You can watch each memory land in the cube."
+      }
+    },
+    "can": {
+      "say": {
+        "quoted": "I can answer questions about what I've read: who someone is, what happens, what something means. I answer with the passage I remember and show you where it's from; hover over or tap a source to read the passage and see its memory light up in the cube. If I haven't read anything about it, I'll tell you.",
+        "written": "I can answer questions about what I've read: who someone is, what happens, what something means, or what a book or a subject is about in a few sentences. I answer in my own words (a small local AI does the writing) from the passages I recall, citing each one; hover over or tap a source to read the passage and see its memory light up in the cube. If my passages don't cover it, I'll say so."
+      },
+      "suggest": true
+    },
+    "how": {
+      "say": {
+        "quoted": "Every point in the cube is a passage I've read, coloured by where it comes from, and passages that sit close together tend to be similar. When you ask, I search all of them for the best matches: you can watch them light up and be drawn together. Then I quote the sentence that answers best and show you where it's from. Other viewers see only which memories lit up, never your question.",
+        "written": "Every point in the cube is a passage I've read, coloured by where it comes from, and passages that sit close together tend to be similar. When you ask, I search all of them for the best matches: you can watch them light up and be drawn together. A small local AI then writes a short answer from those passages only, and each sentence is checked against the passage it cites before you see it. Other viewers see only which memories lit up, never your question."
+      }
+    },
+    "plan": {
+      "say": {
+        "quoted": "I keep reading, a little at a time: classic books, and on other shelves open texts such as encyclopedia articles, news, course books and documentation. You can watch each one land in the cube. My makers are also teaching me to write answers in my own words, from what I've read. There's more about how this works in About this view.",
+        "written": "I keep reading, a little at a time: classic books, and on other shelves open texts such as encyclopedia articles, news, course books and documentation. You can watch each one land in the cube. I answer in my own words now: a small local AI writes each answer from the passages I recall, and every sentence is checked against them before you see it. There's more about how this works in About this view."
+      }
+    },
+    "reading": {
+      "say": "Right now I'm reading {reading}. So far I've read {books}, including {titles}.",
+      "idle": "I'm resting between readings right now. So far I've read {books}, including {titles}.",
+      "next": "The next one starts {next}."
+    }
+  },
+  "replies": {
+    "quote": "From {book}, the closest passage I remember:",
+    "unsure": "I'm not sure this answers it, but the closest thing I've read is in {book}:",
+    "near": "I remember passages in {book} that come close, but none of them answers it directly. Hover over or tap a source to read one.",
+    "abstain": "I haven't read anything about that yet. So far I've read {books}, including {titles}.",
+    "abstain_empty": "I haven't read anything about that yet: the first thing I read is still on its way.",
+    "suggest": "You could ask me:",
+    "unreachable": "I can't reach my memory right now. Try again in a moment.",
+    "written_footnote": "Written by a small local AI from the passages I recalled, each sentence checked against them — it can still be wrong",
+    "thinking": "SAGE is thinking…"
+  }
+}

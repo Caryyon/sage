@@ -63,6 +63,7 @@ use crate::embed::{self, EmbedError, Embedder, Reranker};
 use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
 use crate::knowledge::lexical;
+use crate::knowledge::retrieve::SearchIndex;
 use crate::knowledge::store::{SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
 use crate::knowledge::{
     chunk_document, Confidence, Document, KnowledgeStore, Origin, RetrievalResult, RetrieveError, RetrieveOptions,
@@ -228,6 +229,54 @@ impl fmt::Debug for PathFilter {
 /// Why [`Sage::learn`] refused a file its [`LearnOptions::allow`] filter rejected.
 pub const REFUSED_BY_FILTER: &str = "resolved outside the allowed directories; nothing from it was stored";
 
+/// What [`Sage::learn`] is doing right now, for front ends that show learning as it happens
+/// ([`LearnOptions::on_progress`]; the Observatory animates it). Called on the learning
+/// thread, inside the locked write: keep it quick.
+#[derive(Debug)]
+pub enum LearnProgress<'a> {
+    /// A file was read and chunked and is about to be embedded.
+    FileStarted { source: &'a str, title: &'a str, chunks: usize },
+    /// One embedding batch of that file is done. `ids[i]` is the chunk id `vectors[i]`'s chunk
+    /// gets when the file is stored (the store hands out ids in ordinal order, never reused);
+    /// `vectors` are as the embedder returned them (not normalised). `done` / `total` count
+    /// the file's chunks.
+    Embedded { source: &'a str, ids: &'a [u64], vectors: &'a [Vec<f32>], done: usize, total: usize },
+    /// The file is in the store (saved when `learn` returns), or failed.
+    FileFinished { source: &'a str, outcome: &'a FileOutcome },
+}
+
+/// A callback for [`LearnProgress`] ([`LearnOptions::on_progress`]).
+#[derive(Clone)]
+pub struct ProgressSink(pub Arc<dyn Fn(&LearnProgress<'_>) + Send + Sync>);
+
+impl ProgressSink {
+    pub fn new(f: impl Fn(&LearnProgress<'_>) + Send + Sync + 'static) -> Self {
+        ProgressSink(Arc::new(f))
+    }
+
+    fn emit(&self, p: &LearnProgress<'_>) {
+        (self.0)(p)
+    }
+}
+
+impl fmt::Debug for ProgressSink {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ProgressSink(..)")
+    }
+}
+
+/// The ids [`KnowledgeStore::upsert_document`] gives `chunks` when the store's next id is
+/// `next_id`: consecutive, in ordinal order (a stable sort, as the store does it).
+fn ids_on_store(chunks: &[crate::knowledge::Chunk], next_id: u64) -> Vec<u64> {
+    let mut order: Vec<usize> = (0..chunks.len()).collect();
+    order.sort_by_key(|&i| chunks[i].ordinal);
+    let mut ids = vec![0u64; chunks.len()];
+    for (rank, i) in order.into_iter().enumerate() {
+        ids[i] = next_id + rank as u64;
+    }
+    ids
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct LearnOptions {
     /// Descend into subdirectories of directory arguments.
@@ -245,6 +294,8 @@ pub struct LearnOptions {
     /// for a symlink meanwhile is refused ([`REFUSED_BY_FILTER`]) and never stored. The MCP
     /// `learn` tool passes its `learn_roots` check here.
     pub allow: Option<PathFilter>,
+    /// Told what is being learned as it happens ([`LearnProgress`]).
+    pub on_progress: Option<ProgressSink>,
 }
 
 /// What happened to one file.
@@ -476,6 +527,20 @@ pub struct Status {
 struct Loaded {
     store: KnowledgeStore,
     origin: Origin,
+    /// The store's search indexes (BM25, int8 embeddings), built once (on first search or
+    /// [`Sage::preload`]) rather than per search. Every change to the store makes a new
+    /// `Loaded`, so they are never stale.
+    index: OnceLock<Arc<SearchIndex>>,
+}
+
+impl Loaded {
+    fn new(store: KnowledgeStore, origin: Origin) -> Self {
+        Loaded { store, origin, index: OnceLock::new() }
+    }
+
+    fn index(&self) -> Arc<SearchIndex> {
+        Arc::clone(self.index.get_or_init(|| Arc::new(SearchIndex::build(&self.store))))
+    }
 }
 
 type NoticeSink = Arc<dyn Fn(&str) + Send + Sync>;
@@ -491,6 +556,9 @@ pub struct Sage {
     reranker: OnceLock<Option<Arc<dyn Reranker>>>,
     /// Rerank hybrid searches when the reranker is available (default true).
     rerank: bool,
+    /// Retrieval options and calibration for every search (see [`Sage::with_search_profile`]).
+    search_base: RetrieveOptions,
+    calibration: crate::knowledge::Calibration,
     notice: NoticeSink,
     /// The old-layout warning goes out once, on first use (after the notice sink is set).
     warned_layout: std::sync::atomic::AtomicBool,
@@ -528,6 +596,8 @@ impl Sage {
             embedder: Mutex::new(None),
             reranker: OnceLock::new(),
             rerank: true,
+            search_base: RetrieveOptions::default(),
+            calibration: crate::knowledge::Calibration::default(),
             notice: Arc::new(|m: &str| eprintln!("{m}")),
             warned_layout: std::sync::atomic::AtomicBool::new(false),
             lock_wait: std::time::Duration::ZERO,
@@ -596,7 +666,7 @@ impl Sage {
     fn load_from_disk(&self) -> Result<Option<Loaded>, StoreError> {
         self.warn_old_layout_once();
         Ok(KnowledgeStore::open_or_migrate(&self.knowledge_path(), &self.legacy_path())?
-            .map(|(store, origin)| Loaded { store, origin }))
+            .map(|(store, origin)| Loaded::new(store, origin)))
     }
 
     fn loaded(&self) -> Result<Option<&Loaded>, AppError> {
@@ -620,6 +690,12 @@ impl Sage {
     /// The store's embedder id (`None`: nothing learned yet).
     pub fn embedder_id(&self) -> Result<Option<&str>, AppError> {
         Ok(self.store()?.map(|s| s.embedder_id()))
+    }
+
+    /// Use `embedder` for its id from now on (learning, searching) instead of loading the
+    /// process-wide model, e.g. a private copy from [`embed::private_embedder_for_id`].
+    pub fn use_embedder(&self, embedder: Arc<dyn Embedder>) {
+        *self.embedder.lock().unwrap_or_else(|p| p.into_inner()) = Some(embedder);
     }
 
     /// The embedder `id`, loaded once per `Sage` (fastembed models are also shared per process).
@@ -801,7 +877,7 @@ impl Sage {
             None => {
                 let id = opts.embedder.as_deref().unwrap_or(embed::DEFAULT_EMBEDDER);
                 let e = self.embedder(id)?;
-                Loaded { store: KnowledgeStore::new(e.id(), e.dim()), origin: Origin::Opened }
+                Loaded::new(KnowledgeStore::new(e.id(), e.dim()), Origin::Opened)
             }
         };
         let embedder_id = loaded.store.embedder_id().to_string();
@@ -894,11 +970,29 @@ impl Sage {
         for p in pending {
             let e = embedder.as_ref().expect("an embedder is loaded whenever a file is pending");
             let texts: Vec<&str> = p.chunks.iter().map(|c| c.embed_text.as_str()).collect();
-            let mut vectors = Vec::with_capacity(texts.len());
+            let mut vectors: Vec<Vec<f32>> = Vec::with_capacity(texts.len());
             let mut failure = None;
+            // Only worked out for a watcher: the ids these chunks get when stored.
+            let ids = opts.on_progress.as_ref().map(|_| ids_on_store(&p.chunks, loaded.store.header().next_id));
+            if let Some(sink) = &opts.on_progress {
+                sink.emit(&LearnProgress::FileStarted { source: &p.doc.source, title: &p.doc.title, chunks: texts.len() });
+            }
             for batch in texts.chunks(EMBED_BATCH) {
                 match e.embed_documents(batch) {
-                    Ok(v) => vectors.extend(v),
+                    Ok(v) => {
+                        let start = vectors.len();
+                        vectors.extend(v);
+                        if let (Some(sink), Some(ids)) = (&opts.on_progress, &ids) {
+                            let end = vectors.len().min(ids.len());
+                            sink.emit(&LearnProgress::Embedded {
+                                source: &p.doc.source,
+                                ids: &ids[start.min(end)..end],
+                                vectors: &vectors[start.min(end)..end],
+                                done: end,
+                                total: texts.len(),
+                            });
+                        }
+                    }
                     Err(err) => {
                         failure = Some(err.to_string());
                         break;
@@ -930,6 +1024,9 @@ impl Sage {
                     }
                 }
             };
+            if let Some(sink) = &opts.on_progress {
+                sink.emit(&LearnProgress::FileFinished { source: &p.doc.source, outcome: &outcome });
+            }
             files[p.report].outcome = outcome;
         }
         bar.finish_and_clear();
@@ -1041,7 +1138,7 @@ impl Sage {
             Some(l) => l,
             None => {
                 let e = self.embedder(embed::DEFAULT_EMBEDDER)?;
-                Loaded { store: KnowledgeStore::new(e.id(), e.dim()), origin: Origin::Opened }
+                Loaded::new(KnowledgeStore::new(e.id(), e.dim()), Origin::Opened)
             }
         };
         if loaded.store.is_unchanged(&source, &hash) {
@@ -1110,26 +1207,78 @@ impl Sage {
         let store = &loaded.store;
         let embedder = if opts.lexical_only || store.is_empty() { None } else { Some(self.embedder(store.embedder_id())?) };
         let reranker = if embedder.is_some() { self.reranker() } else { None };
-        let mut retriever = Retriever::new(store, embedder.as_deref())?;
-        if let Some(r) = reranker.as_deref() {
+        let ro = RetrieveOptions { top_k: opts.limit, ..self.search_base.clone() };
+        self.retrieve_traced(loaded, embedder.as_deref(), reranker.as_deref(), query, &ro).map(|t| t.result)
+    }
+
+    /// [`Self::search`] over the passages of the sources `keep` accepts only (one shelf, or all
+    /// but one). Nothing accepted: no hits. `keep` is called once per run of a source's chunks.
+    pub fn search_filtered(&self, query: &str, opts: &SearchOptions, keep: &dyn Fn(&str) -> bool) -> Result<RetrievalResult, AppError> {
+        if opts.limit == 0 {
+            return Err(AppError::InvalidInput("the number of passages to return must be at least 1".into()));
+        }
+        let none = || RetrievalResult { query: query.to_string(), hits: Vec::new(), confidence: Confidence::None, elapsed_ms: 0 };
+        let Some(loaded) = self.loaded()? else { return Ok(none()) };
+        let store = &loaded.store;
+        let (mut kept, mut dropped) = (Vec::new(), Vec::new());
+        let mut last: Option<(&str, bool)> = None;
+        for (row, c) in store.chunks().iter().enumerate() {
+            let k = match last {
+                Some((s, k)) if s == c.source => k,
+                _ => {
+                    let k = keep(&c.source);
+                    last = Some((c.source.as_str(), k));
+                    k
+                }
+            };
+            if k { kept.push(row) } else { dropped.push(row) }
+        }
+        if kept.is_empty() {
+            return Ok(none());
+        }
+        let rows = match (dropped.is_empty(), kept.len() <= dropped.len()) {
+            (true, _) => None,
+            (false, true) => Some(crate::knowledge::RowFilter { rows: std::sync::Arc::new(kept), keep: true }),
+            (false, false) => Some(crate::knowledge::RowFilter { rows: std::sync::Arc::new(dropped), keep: false }),
+        };
+        let embedder = if opts.lexical_only { None } else { Some(self.embedder(store.embedder_id())?) };
+        let reranker = if embedder.is_some() { self.reranker() } else { None };
+        let ro = RetrieveOptions { top_k: opts.limit, rows, ..self.search_base.clone() };
+        self.retrieve_traced(loaded, embedder.as_deref(), reranker.as_deref(), query, &ro).map(|t| t.result)
+    }
+
+    /// Retrieval with explicit options and every fused candidate's features (evaluations).
+    /// The calibration is this instance's ([`Sage::with_search_profile`]).
+    pub fn search_traced(&self, query: &str, ro: &RetrieveOptions) -> Result<Option<crate::knowledge::RetrievalTrace>, AppError> {
+        let Some(loaded) = self.loaded()? else { return Ok(None) };
+        let embedder = if loaded.store.is_empty() { None } else { Some(self.embedder(loaded.store.embedder_id())?) };
+        let reranker = if embedder.is_some() { self.reranker() } else { None };
+        self.retrieve_traced(loaded, embedder.as_deref(), reranker.as_deref(), query, ro).map(Some)
+    }
+
+    fn retrieve_traced(&self, loaded: &Loaded, embedder: Option<&dyn Embedder>, reranker: Option<&dyn Reranker>, query: &str, ro: &RetrieveOptions) -> Result<crate::knowledge::RetrievalTrace, AppError> {
+        let store = &loaded.store;
+        let t = std::time::Instant::now();
+        let mut retriever = Retriever::with_index(store, embedder, loaded.index())?.with_calibration(self.calibration.clone());
+        crate::knowledge::timing::mark("retriever_new", t);
+        if let Some(r) = reranker {
             retriever = retriever.with_reranker(r);
         }
-        let ro = RetrieveOptions { top_k: opts.limit, ..RetrieveOptions::default() };
         let map_err = |e| match e {
             RetrieveError::Embed(error) => embedder_error(store.embedder_id(), error),
             other => AppError::Retrieve(other),
         };
         // Detector v3's query-aware corrections read the query's dense vector as this retrieval
         // computed it (the same retrieval; the query is embedded once).
-        let (mut result, qvec) = if self.corrections_need_query_vector() {
-            retriever.retrieve_with_query_vector(query, &ro).map_err(map_err)?
+        let (mut trace, qvec) = if self.corrections_need_query_vector() {
+            retriever.retrieve_traced_with_query_vector(query, ro).map_err(map_err)?
         } else {
-            (retriever.retrieve(query, &ro).map_err(map_err)?, None)
+            (retriever.retrieve_with_features(query, ro).map_err(map_err)?, None)
         };
         // Corrections: reorder inside the returned hits and mark superseded ones (the set of
-        // hits and the confidence stay the plain ones).
-        self.apply_corrections(store, &mut result, qvec.as_deref());
-        Ok(result)
+        // hits and the confidence stay the plain ones; the candidates' features are untouched).
+        self.apply_corrections(store, &mut trace.result, qvec.as_deref());
+        Ok(trace)
     }
 
     /// Retrieve, then answer: with the LLM `[llm]` selects (unless `no_llm`), else
@@ -1149,7 +1298,9 @@ impl Sage {
         }
         let mut aopts = AnswerOptions::from_llm_config(&self.config.llm);
         aopts.max_sources = opts.top_k.max(1);
+        let t = std::time::Instant::now();
         let a = answer::answer(question, &retrieval, engine.as_deref(), &aopts)?;
+        crate::knowledge::timing::mark("answer", t);
         if opts.record_access && !a.is_abstained() && !a.citations.is_empty() {
             if let Err(e) = self.record_access(&a) {
                 self.notice(&format!("warning: could not record which passages were used: {e}"));
@@ -1448,6 +1599,14 @@ impl Sage {
 
     /// Turn reranking of hybrid searches on (the default, when the reranker is available
     /// offline) or off.
+    /// Search with these retrieval options (`top_k` comes from each search) and this
+    /// calibration instead of the defaults (the Observatory's profile, evaluations).
+    pub fn with_search_profile(mut self, base: RetrieveOptions, calibration: crate::knowledge::Calibration) -> Self {
+        self.search_base = base;
+        self.calibration = calibration;
+        self
+    }
+
     pub fn with_reranking(mut self, on: bool) -> Self {
         self.rerank = on;
         self
@@ -1517,11 +1676,12 @@ impl Sage {
         self.store = OnceLock::new();
     }
 
-    /// Read the store and load its embedder now rather than on first use. With nothing
-    /// learned, loads nothing.
+    /// Read the store, load its embedder and index it for search now rather than on first
+    /// use. With nothing learned, loads nothing.
     pub fn preload(&self) -> Result<(), AppError> {
-        if let Some(store) = self.store()?.filter(|s| !s.is_empty()) {
-            self.embedder(store.embedder_id())?;
+        if let Some(loaded) = self.loaded()?.filter(|l| !l.store.is_empty()) {
+            self.embedder(loaded.store.embedder_id())?;
+            loaded.index();
         }
         Ok(())
     }
@@ -1564,7 +1724,7 @@ impl Sage {
             UpsertOutcome::Added { added } | UpsertOutcome::Replaced { added, .. } => added,
             UpsertOutcome::Unchanged => 0,
         };
-        self.commit(lock, Loaded { store, origin: Origin::Opened })?;
+        self.commit(lock, Loaded::new(store, Origin::Opened))?;
         Ok(match previous {
             Some(removed) => UpsertOutcome::Replaced { removed, added },
             None => UpsertOutcome::Added { added },

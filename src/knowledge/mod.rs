@@ -10,10 +10,12 @@
 
 pub mod calibration;
 pub mod chunk;
+pub mod dense;
 pub mod lexical;
 pub mod migrate;
 pub mod retrieve;
 pub mod store;
+pub mod timing;
 pub mod types;
 pub(crate) mod vecmath;
 
@@ -24,6 +26,6 @@ pub(crate) mod testing;
 
 pub use calibration::Calibration;
 pub use chunk::chunk_document;
-pub use retrieve::{RetrievalTrace, RetrieveError, RetrieveOptions, Retriever};
+pub use retrieve::{RetrievalTrace, RetrieveError, RetrieveOptions, Retriever, RowFilter};
 pub use store::{KnowledgeStore, MemoryMeta, Origin, StoreError, UpsertOutcome, WriteLock};
 pub use types::{Chunk, Confidence, Document, Hit, RetrievalResult, Section, SupersededBy};

@@ -573,6 +573,16 @@ impl KnowledgeStore {
         self.upsert_document_at(doc, chunks, embeddings, now_secs())
     }
 
+    /// The row the store holds for embedding `v` once it is stored (normalised on insert;
+    /// saved and read back as is), bit for bit. For callers that place a vector before it is
+    /// stored and must agree with what they compute from the stored row later. (Normalising
+    /// twice is not the same: an already normalised row can move by an ulp.)
+    pub fn stored_row(v: &[f32]) -> Vec<f32> {
+        let mut r = v.to_vec();
+        l2_normalize(&mut r);
+        r
+    }
+
     /// [`Self::upsert_document`] with an explicit timestamp (Unix seconds).
     pub fn upsert_document_at(
         &mut self,
@@ -1413,6 +1423,26 @@ mod tests {
         let mut v = vec![0.0; dim];
         v[axis] = 1.0;
         v
+    }
+
+    #[test]
+    fn stored_row_is_the_row_read_back_bit_for_bit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        let mut s = KnowledgeStore::new("test:unit", 64);
+        let texts: Vec<String> = (0..40).map(|i| format!("passage {i}")).collect();
+        let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+        let (d, c) = doc("/b.txt", "h9", &refs);
+        // Embedder-like vectors: not quite unit length, irregular values.
+        let raw: Vec<Vec<f32>> = (0..40).map(|i| (0..64).map(|j| ((i * 31 + j * 17) % 23) as f32 * 0.013 - 0.11).collect()).collect();
+        s.upsert_document(&d, c, raw.clone()).unwrap();
+        s.save(&path).unwrap();
+        let back = KnowledgeStore::open(&path).unwrap();
+        for (row, v) in raw.iter().enumerate() {
+            let want: Vec<u32> = back.embedding_row(row).iter().map(|x| x.to_bits()).collect();
+            let got: Vec<u32> = KnowledgeStore::stored_row(v).iter().map(|x| x.to_bits()).collect();
+            assert_eq!(got, want, "row {row}");
+        }
     }
 
     fn sample_store() -> KnowledgeStore {

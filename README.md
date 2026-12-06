@@ -588,6 +588,7 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 | Embedded LLM | `cargo build --release --features embedded-llm` | Adds the v0.6 SmolLM2 model (candle; about 1 GB download on first use) and `sage model`. Only the v0.6 `sage node` chat uses it. |
 | Research | `cargo build --release --features research` | Adds the NCA / reservoir / KAN research code and its binaries (implies `embedded-llm`), and `sage dream --grid`, the v0.6 NCA-grid dream. |
 | Memory Cube research | `cargo build --release --features cube,bundled-models` | Adds the Memory Cube research parts (bridges, the research dream, the `--cube*` flags) used by `eval/research/`. |
+| Observatory | `cargo build --release --features observatory` | Adds `sage observe`: the public, live 3D view of a demo brain reading public-domain books ([docs/observatory.md](docs/observatory.md)). It never serves your own data directory. |
 
 `sage version` lists the features a binary was built with. Release archives are built for
 Linux x86_64 and macOS (Intel and Apple Silicon); other platforms build from source.
@@ -623,6 +624,10 @@ Research runs pin their arms with `--config`:
 - `eval/research/corrections-off.toml` for v0.7's plain arm (A0);
 - `eval/research/corrections-on.toml` for v0.8's detector v2 (CORR5);
 - `eval/research2/corrections-v4.toml` for the default, CORR8.
+
+The **Observatory** (`sage observe`, [docs/observatory.md](docs/observatory.md)) shows a
+public demo brain learning public-domain books live, placed on the cube research's 3D
+self-organising map (nearby points tend to be similar passages; SAGE doesn't answer with it).
 
 ## Contributing
 

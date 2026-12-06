@@ -277,6 +277,23 @@ enum Commands {
         #[command(subcommand)]
         command: SpecialistCommands,
     },
+    /// Serve the SAGE Observatory: a public, live 3D view of a public demo brain reading public-domain books
+    // Hidden in builds without the `observatory` feature; running it there says how to get one.
+    #[cfg_attr(not(feature = "observatory"), command(hide = true))]
+    // A flag given twice takes its last value, so a wrapper (the container's entrypoint) can
+    // put its defaults first and whatever it was given after them.
+    #[command(
+        args_override_self = true,
+        long_about = "Serve the SAGE Observatory: a public, live 3D view of a dedicated public demo brain that learns \
+                      public-domain books from Project Gutenberg, one every --feed-interval, with a rate-limited search \
+                      box. Nothing visitors can write; no LLM unless --llm on (a local Ollama model writes short answers \
+                      from the recalled passages, checked against them; visitors never reach it).\n\n\
+                      It never touches your own SAGE data: --data-dir is required, and a directory that is (or contains) \
+                      SAGE's data directory, or holds anything not learned from the public feed, is refused.\n\n\
+                      Example:\n  sage observe --data-dir /srv/sage-observatory --seed-corpus ~/books\n\
+                      Then open http://127.0.0.1:8090/live/ (docs/observatory.md)."
+    )]
+    Observe(Box<ObserveArgs>),
     /// Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as an MCP server on stdio
     #[command(
         long_about = "Serve SAGE's memory to AI tools (Claude Code, Claude Desktop, Cursor, ...) as a Model Context \
@@ -700,6 +717,7 @@ fn main() {
         Some(Commands::Reindex { embedder, yes }) => {
             run_reindex(&embedder, yes);
         }
+        Some(Commands::Observe(args)) => run_observe(*args),
         Some(Commands::Mcp) => {
             if let Err(e) = sage::mcp::serve_stdio(sage_home()) {
                 fail(format!("sage mcp: {e}"));
@@ -937,6 +955,100 @@ fn run_grid_dream(_show: bool, _steps: usize) {
          `--features research` to run it.\n`sage dream` without --grid consolidates what you have learned (corrections)."
     );
     std::process::exit(2);
+}
+
+/// `sage observe` options (see `sage observe --help`).
+#[derive(clap::Args)]
+struct ObserveArgs {
+    /// The Observatory's own data directory (never your SAGE data directory)
+    #[arg(long, value_name = "DIR", required_unless_present = "healthcheck")]
+    data_dir: Option<std::path::PathBuf>,
+    /// Address to listen on (the container image listens on 0.0.0.0:8090)
+    #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:8090")]
+    bind: String,
+    /// URL prefix of every route ("/" for the root)
+    #[arg(long, value_name = "PATH", default_value = "/live")]
+    base_path: String,
+    /// A reading list file, or a directory of pg<id>.txt books (default: the built-in list of
+    /// public-domain books, downloaded from gutenberg.org or its mirrors, see --feed-mirror)
+    #[arg(long, value_name = "DIR_OR_LIST")]
+    feed: Option<std::path::PathBuf>,
+    /// Learn the next book of the feed this often (e.g. 30m, 2h, 1d)
+    #[arg(long, value_name = "DURATION", default_value = "2h")]
+    feed_interval: String,
+    /// pg<id>.txt books to learn first when the store is empty
+    #[arg(long, value_name = "DIR")]
+    seed_corpus: Option<std::path::PathBuf>,
+    /// With an empty store and no --seed-corpus: books of the feed fetched back to back on first start
+    #[arg(long, value_name = "N", default_value_t = 20)]
+    bootstrap: usize,
+    /// Embedder for a new store (default: SAGE's default embedder)
+    #[arg(long, value_name = "ID")]
+    embedder: Option<String>,
+    /// Searches per minute per visitor
+    #[arg(long, value_name = "N", default_value_t = 6, value_parser = clap::value_parser!(u32).range(1..=600))]
+    search_rate: u32,
+    /// Don't rerank search hits (and don't download the reranker)
+    #[arg(long)]
+    no_rerank: bool,
+    /// Where memories sit in the cube: som-3d (a learned 3D map; nearby points tend to be similar
+    /// passages) or pca-3d (a 3D projection: the top three principal components)
+    #[arg(long, value_name = "LAYOUT", default_value = "som-3d")]
+    layout: String,
+    /// Threads for learning and layout refits, which run at a lower priority than searches
+    /// (default: half the CPUs this process may use, at least 1)
+    #[arg(long, value_name = "N", default_value_t = 0)]
+    learn_threads: usize,
+    /// A layout refit after growth waits at least this long after the last fit
+    #[arg(long, value_name = "DURATION", default_value = "1h", hide = true)]
+    refit_interval: String,
+    /// A Project Gutenberg mirror to download the reading list from (books at
+    /// URL/cache/epub/<id>/pg<id>.txt; https). Repeat it for several, tried in the order given:
+    /// a mirror that fails moves on to the next at once. Default: https://www.gutenberg.org,
+    /// https://gutenberg.pglaf.org, https://aleph.pglaf.org
+    #[arg(long = "feed-mirror", alias = "feed-base-url", value_name = "URL", action = clap::ArgAction::Append)]
+    feed_mirror: Vec<String>,
+    /// Check that an Observatory answers on --bind / --base-path, then exit 0 or 1 (container health checks)
+    #[arg(long)]
+    healthcheck: bool,
+    /// Written answers: "on" lets a local LLM (Ollama) write a short answer from the recalled passages,
+    /// checked against them before it is shown; "off" quotes the best passage (no LLM)
+    #[arg(long, value_name = "off|on", default_value = "off", value_parser = ["off", "on"])]
+    llm: String,
+    /// The Ollama server that writes answers
+    #[arg(long, value_name = "URL", default_value = "http://localhost:11434")]
+    llm_url: String,
+    /// The model that writes answers (installed on that server; never pulled)
+    #[arg(long, value_name = "MODEL", default_value = "qwen2.5:7b")]
+    llm_model: String,
+    /// Shelves to read besides books, opt-in: wikipedia (encyclopedia), wikinews (news),
+    /// wikibooks (courses), docs, or all; comma-separated or repeated
+    #[arg(long = "source", value_name = "KINDS")]
+    sources: Vec<String>,
+    /// At most N documents of a shelf (kind=N; docs/<collection>=N for one docs collection)
+    #[arg(long, value_name = "KIND=N")]
+    source_cap: Vec<String>,
+    /// A shelf's batches are at least this far apart (DURATION for all, or kind=DURATION)
+    #[arg(long, value_name = "[KIND=]DURATION", default_value = "2m")]
+    source_interval: Vec<String>,
+    /// Documents learned per batch (saved once)
+    #[arg(long, value_name = "N", default_value_t = 10)]
+    source_batch: usize,
+    /// Look for new Wikinews articles this often
+    #[arg(long, value_name = "DURATION", default_value = "6h")]
+    news_check: String,
+    /// Answers written per hour, for all visitors together (then answers are quoted)
+    #[arg(long, value_name = "N", default_value_t = 200)]
+    llm_cap_per_hour: u32,
+    /// Answers written at once
+    #[arg(long, value_name = "N", default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=8))]
+    llm_concurrency: u32,
+    /// Longest time for one answer, waiting included (then the answer is quoted)
+    #[arg(long, value_name = "DURATION", default_value = "20s")]
+    llm_timeout: String,
+    /// How long the LLM server keeps the model loaded after an answer (Ollama keep_alive)
+    #[arg(long, value_name = "DURATION", default_value = "10m", hide = true)]
+    llm_keep_alive: String,
 }
 
 /// `sage chat` options. The LLM flags override `[llm]` in config.toml for this session.
@@ -3146,6 +3258,76 @@ fn is_stop_word(word: &str) -> bool {
 // All of them go through `sage::app::Sage`, the layer chat, MCP and specialists share.
 
 /// Print an error and exit with status 1.
+/// `sage observe`
+#[cfg(feature = "observatory")]
+fn run_observe(args: ObserveArgs) {
+    use sage::observatory::{feed, normalise_base_path, server, ObserveConfig};
+    let bind: std::net::SocketAddr =
+        args.bind.parse().unwrap_or_else(|_| fail(format!("--bind {}: use an address like 127.0.0.1:8090", args.bind)));
+    let base = normalise_base_path(&args.base_path).unwrap_or_else(|e| fail(e));
+    if args.healthcheck {
+        std::process::exit(if server::healthcheck(bind, &base) { 0 } else { 1 });
+    }
+    let data_dir = args.data_dir.unwrap_or_else(|| fail("--data-dir is required"));
+    let cfg = ObserveConfig {
+        data_dir,
+        bind,
+        base_path: base,
+        feed: args.feed,
+        feed_mirrors: args.feed_mirror,
+        feed_interval: feed::parse_duration(&args.feed_interval).unwrap_or_else(|e| fail(format!("--feed-interval: {e}"))),
+        seed_corpus: args.seed_corpus,
+        bootstrap: args.bootstrap,
+        embedder: args.embedder,
+        search_per_minute: args.search_rate,
+        rerank: !args.no_rerank,
+        layout: sage::observatory::LayoutKind::parse(&args.layout).unwrap_or_else(|e| fail(e)),
+        learn_threads: args.learn_threads,
+        refit_interval: parse_refit_interval(&args.refit_interval),
+        curate: sage::observatory::curate::CurateConfig {
+            enabled: args.llm == "on",
+            url: args.llm_url,
+            model: args.llm_model,
+            cap_per_hour: args.llm_cap_per_hour,
+            concurrency: args.llm_concurrency as usize,
+            timeout: feed::parse_duration(&args.llm_timeout).unwrap_or_else(|e| fail(format!("--llm-timeout: {e}"))),
+            keep_alive: {
+                let d = feed::parse_duration(&args.llm_keep_alive).unwrap_or_else(|e| fail(format!("--llm-keep-alive: {e}")));
+                format!("{}s", d.as_secs())
+            },
+        },
+        shelves: sage::observatory::shelves::ShelvesConfig::from_flags(
+            &args.sources,
+            &args.source_cap,
+            &args.source_interval,
+            args.source_batch,
+            &args.news_check,
+        )
+        .unwrap_or_else(|e| fail(e)),
+    };
+    if let Err(e) = sage::observatory::run(cfg) {
+        fail(e);
+    }
+}
+
+/// `--refit-interval`: like `--feed-interval`, and `0s` too (tests).
+#[cfg(feature = "observatory")]
+fn parse_refit_interval(s: &str) -> std::time::Duration {
+    if s.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()) == "0" {
+        return std::time::Duration::ZERO;
+    }
+    sage::observatory::feed::parse_duration(s).unwrap_or_else(|e| fail(format!("--refit-interval: {e}")))
+}
+
+#[cfg(not(feature = "observatory"))]
+fn run_observe(_args: ObserveArgs) {
+    eprintln!(
+        "❌ `sage observe` is not in this build: the Observatory is built with the `observatory` feature.\n   \
+         Rebuild with: cargo build --release --features observatory"
+    );
+    std::process::exit(2);
+}
+
 fn fail(e: impl std::fmt::Display) -> ! {
     eprintln!("error: {e}");
     std::process::exit(1);
@@ -3299,6 +3481,7 @@ fn build_features() -> Vec<&'static str> {
         ("embedded-llm", cfg!(feature = "embedded-llm")),
         ("research", cfg!(feature = "research")),
         ("cube", cfg!(feature = "cube")),
+        ("observatory", cfg!(feature = "observatory")),
         ("local-llm", cfg!(feature = "local-llm")),
         ("cuda", cfg!(feature = "cuda")),
         ("metal", cfg!(feature = "metal")),

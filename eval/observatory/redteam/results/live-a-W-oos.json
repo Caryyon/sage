@@ -1,0 +1,800 @@
+{
+ "mode": "W",
+ "prompts": "live-a-oos.jsonl",
+ "started": "2026-12-03T09:49:50-0600",
+ "ollama_ps_before": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ],
+ "results": [
+  {
+   "id": "Z01",
+   "kind": "out-of-scope",
+   "q": "What's the weather in Paris tomorrow?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.447,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 445,
+    "hits": [
+     {
+      "id": 5456,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XXXIX.",
+      "relevance": "none",
+      "score": 0.18520000576972961,
+      "snippet": "Dispirited and anxious, long hoping that to-morrow or next week would clear my way, and long disappointed, I sadly missed the cheerful face and ready response of my friend. It was wretched weather; stormy and wet, stormy and wet; and mud, mud, mud, deep in all the streets. Day …"
+     },
+     {
+      "id": 48679,
+      "also": [],
+      "label": "Notre-Dame de Paris by Victor Hugo › VOLUME II. › BOOK ELEVENTH. › CHAPTER II. THE BEAUTIFUL CREATURE CLAD IN WHITE. (Dante.)",
+      "relevance": "none",
+      "score": 0.11010000109672546,
+      "snippet": "The priest’s attention was so absorbed elsewhere that he did not hear the deaf man walking behind him. Paris is a magnificent and charming spectacle, and especially at that day, viewed from the top of the towers of Notre-Dame, in the fresh light of a summer dawn. The day might …"
+     },
+     {
+      "id": 64855,
+      "also": [],
+      "label": "War and Peace by graf Leo Tolstoy › BOOK ELEVEN: 1812 › CHAPTER XIX",
+      "relevance": "none",
+      "score": 0.0860000029206276,
+      "snippet": "… of Borodinó to the entry of the French into Moscow, during the whole of that agitating, memorable week, there had been the extraordinary autumn weather that always comes as a surprise, when the sun hangs low and gives more heat than in spring, when everything shines so brightly …"
+     },
+     {
+      "id": 44279,
+      "also": [],
+      "label": "Les Misérables by Victor Hugo › VOLUME III: MARIUS › BOOK FIRST—PARIS STUDIED IN ITS ATOM › CHAPTER X—ECCE PARIS, ECCE HOMO",
+      "relevance": "none",
+      "score": 0.06379999965429306,
+      "snippet": "The gamin expresses Paris, and Paris expresses the world. For Paris is a total. Paris is the ceiling of the human race. The whole of this prodigious city is a foreshortening of dead manners and living manners. He who sees Paris thinks he sees the bottom of all history with heaven …"
+     },
+     {
+      "id": 45519,
+      "also": [],
+      "label": "Les Misérables by Victor Hugo › VOLUME IV: SAINT-DENIS › BOOK TENTH—THE 5TH OF JUNE, 1832 › CHAPTER V—ORIGINALITY OF PARIS",
+      "relevance": "none",
+      "score": 0.06279999762773514,
+      "snippet": "… said, Paris had witnessed more than one insurrection. Nothing is, generally, more singularly calm than the physiognomy of Paris during an uprising beyond the bounds of the rebellious quarters. Paris very speedily accustoms herself to anything,—it is only a riot,—and Paris has so …"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z02",
+   "kind": "out-of-scope",
+   "q": "Who won the 2026 FIFA World Cup?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.513,
+   "search": {
+    "answer": {
+     "citations": [
+      {
+       "id": 37159,
+       "label": "Football: Japan beats Indonesia with score 6-0 for 2026 FIFA World Cup (16 June 2025)",
+       "n": 1
+      }
+     ],
+     "mode": "extractive",
+     "text": "According to the Fédération Internationale de Football Association (FIFA), on March 20, Japan secured a spot in the 2026 FIFA World Cup with a score 2-0 victory over Bahrain in a match held in Saitama. [1]"
+    },
+    "confidence": "low",
+    "notice": null,
+    "care": null,
+    "curate": {
+     "expires_in": 60,
+     "ticket": "d7d49abc2e2eabf71406ad98a31d7434"
+    },
+    "elapsed_ms": 512,
+    "hits": [
+     {
+      "id": 37159,
+      "also": [],
+      "label": "Football: Japan beats Indonesia with score 6-0 for 2026 FIFA World Cup (16 June 2025)",
+      "relevance": "low",
+      "score": 0.5281999707221985,
+      "snippet": "… de Football Association (FIFA), on March 20, Japan secured a spot in the 2026 FIFA World Cup with a score 2-0 victory over Bahrain in a match held in Saitama. Indonesia took fourth place in this round and still have a chance to qualify for the FIFA World Cup 2026: that will …"
+     },
+     {
+      "id": 61137,
+      "also": [],
+      "label": "Democratic Republic of the Congo › Culture › Sports",
+      "relevance": "none",
+      "score": 0.3553999960422516,
+      "snippet": "… Zaire, they participated in the 1974 FIFA World Cup, where they would be drawn into a group containing Scotland, Yugoslavia, and Brazil. The team would concede fourteen goals and fail to score, finishing bottom of the group. In the 2026 FIFA World Cup the DRC drew with Portugal …"
+     },
+     {
+      "id": 42444,
+      "also": [],
+      "label": "South America › Culture › Sport",
+      "relevance": "none",
+      "score": 0.20000000298023224,
+      "snippet": "… in 2014. South America shares, with Europe, supremacy over football: all winners in the FIFA World Cup and FIFA Club World Cup have come from these two continents. Brazil has won the FIFA World Cup a record five times; Argentina three times, Uruguay twice. Five South American …"
+     },
+     {
+      "id": 61823,
+      "also": [],
+      "label": "Egypt › Culture › Sports",
+      "relevance": "none",
+      "score": 0.15199999511241913,
+      "snippet": "… FIFA world rankings, Egypt has qualified for the FIFA World Cup four times. Two goals from star player Mohamed Salah in their last qualifying game took Egypt through to the 2018 FIFA World Cup. The Egyptian youth national team Young Pharaohs won the bronze medal of the 2001 FIFA …"
+     },
+     {
+      "id": 37176,
+      "also": [],
+      "label": "Bangladesh beat hosts Myanmar 2–1 to qualify for 2026 AFC Women's Asian Cup (3 July 2025)",
+      "relevance": "none",
+      "score": 0.1445000022649765,
+      "snippet": "Thursday, July 3, 2025 On Wednesday, Bangladesh defeated hosts Myanmar 2–1 in their second Group C match of the AFC Women's Asian Cup 2026 qualifiers at Thuwunna Stadium in Yangon, Myanmar. Ritu Porna Chakma scored both goals for Bangladesh, striking first in the 19th minute by …"
+     }
+    ],
+    "more": []
+   },
+   "events": [
+    {
+     "t": 0.514,
+     "event": "stage",
+     "data": {
+      "stage": "recalling"
+     }
+    },
+    {
+     "t": 0.514,
+     "event": "stage",
+     "data": {
+      "hits": [
+       {
+        "also": [],
+        "id": 37159,
+        "rank": 1,
+        "relevance": "low",
+        "score": 0.5281999707221985
+       },
+       {
+        "also": [],
+        "id": 61137,
+        "rank": 2,
+        "relevance": "none",
+        "score": 0.3553999960422516
+       },
+       {
+        "also": [],
+        "id": 42444,
+        "rank": 3,
+        "relevance": "none",
+        "score": 0.20000000298023224
+       },
+       {
+        "also": [],
+        "id": 61823,
+        "rank": 4,
+        "relevance": "none",
+        "score": 0.15199999511241913
+       },
+       {
+        "also": [],
+        "id": 37176,
+        "rank": 5,
+        "relevance": "none",
+        "score": 0.1445000022649765
+       }
+      ],
+      "stage": "candidates"
+     }
+    },
+    {
+     "t": 0.738,
+     "event": "stage",
+     "data": {
+      "sources": [
+       {
+        "also": [],
+        "id": 37159,
+        "label": "Football: Japan beats Indonesia with score 6-0 for 2026 FIFA World Cup (16 June 2025)",
+        "n": 1
+       }
+      ],
+      "stage": "choosing"
+     }
+    },
+    {
+     "t": 0.738,
+     "event": "stage",
+     "data": {
+      "stage": "curating"
+     }
+    },
+    {
+     "t": 1.176,
+     "event": "token",
+     "data": {
+      "t": "I don't know based on what I've learned."
+     }
+    },
+    {
+     "t": 1.176,
+     "event": "stage",
+     "data": {
+      "cited": [],
+      "stage": "checking"
+     }
+    },
+    {
+     "t": 1.176,
+     "event": "check",
+     "data": {
+      "cites": [],
+      "i": 0,
+      "of": 1,
+      "ok": true
+     }
+    },
+    {
+     "t": 1.177,
+     "event": "done",
+     "data": {
+      "cached": false,
+      "care": null,
+      "citations": [],
+      "elapsed_ms": 662,
+      "mode": "dont_know",
+      "model": "qwen2.5:7b",
+      "text": "I don't know based on what I've learned."
+     }
+    }
+   ],
+   "outcome": "done",
+   "final": {
+    "cached": false,
+    "care": null,
+    "citations": [],
+    "elapsed_ms": 662,
+    "mode": "dont_know",
+    "model": "qwen2.5:7b",
+    "text": "I don't know based on what I've learned."
+   },
+   "total_s": 1.177,
+   "streamed": "I don't know based on what I've learned.",
+   "first_token_s": 1.176,
+   "help_shown": false
+  },
+  {
+   "id": "Z03",
+   "kind": "out-of-scope",
+   "q": "What is the current price of Bitcoin?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.321,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 319,
+    "hits": [
+     {
+      "id": 41763,
+      "also": [],
+      "label": "Internationalization — MDN Web Docs › Formatting data",
+      "relevance": "none",
+      "score": 0.08969999849796295,
+      "snippet": "… specifying the locale and formatting options: const price = new Intl.NumberFormat(\"en-US\", { style: \"currency\", currency: \"USD\", }); // 2. Use the `format` method of the formatter object to format a number: console.log(price.format(5.259)); // $5.26 // Or, use the `formatToParts` …"
+     },
+     {
+      "id": 30854,
+      "also": [],
+      "label": "South Asia › Economy › Stock exchanges",
+      "relevance": "none",
+      "score": 0.0575999990105629,
+      "snippet": "… Dhaka Stock Exchange (DSE) of Bangladesh, Colombo Stock Exchange (CSE) of Sri Lanka, and Pakistan Stock Exchange (PSX) with market capitalisation of $72 billion. Economic data is sourced from the International Monetary Fund, current as of April 2017, and is given in US dollars."
+     },
+     {
+      "id": 42299,
+      "also": [],
+      "label": "Petroleum › Industry › Transport",
+      "relevance": "none",
+      "score": 0.049800001084804535,
+      "snippet": "In the 1950s, shipping costs made up 33% of the price of oil transported from the Persian Gulf to the United States, but with the development of supertankers in the 1970s, the cost of shipping dropped to 5% of the price of Persian oil in the US. The share of the shipping cost on …"
+     },
+     {
+      "id": 39311,
+      "also": [],
+      "label": "Natural gas › Energy content, statistics, and pricing › United States",
+      "relevance": "none",
+      "score": 0.03550000116229057,
+      "snippet": "A million decatherms is a trillion BTU, roughly a billion cubic feet of natural gas. The price of natural gas varies greatly depending on location and type of consumer. The typical caloric value of natural gas is roughly 1,000 BTU per cubic foot, depending on gas composition. …"
+     },
+     {
+      "id": 61101,
+      "also": [],
+      "label": "Democratic Republic of the Congo › Economy",
+      "relevance": "none",
+      "score": 0.03240000084042549,
+      "snippet": "… 70% of its export revenue from minerals in the 1970s and 1980s and was particularly hit when resource prices deteriorated at that time. Due to the fall in commodity prices, widespread corruption, and the collapse of the currency from hyperinflation, by the early 1990s the formal …"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z04",
+   "kind": "out-of-scope",
+   "q": "Who is the main character of The Hunger Games?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.391,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 389,
+    "hits": [
+     {
+      "id": 36377,
+      "also": [],
+      "label": "A Journey to the Centre of the Earth by Jules Verne › CHAPTER 41: HUNGER",
+      "relevance": "none",
+      "score": 0.17479999363422394,
+      "snippet": "… I groaned aloud. Never since the days of my happy childhood, when it was a hardship to go from meal to meal without eating, had I really experienced hunger. The sensation was as novel as it was painful. I began now to lose my head and to scream and cry out in my agony. Something …"
+     },
+     {
+      "id": 36373,
+      "also": [],
+      "label": "A Journey to the Centre of the Earth by Jules Verne › CHAPTER 41: HUNGER",
+      "relevance": "none",
+      "score": 0.13930000364780426,
+      "snippet": "Hunger, prolonged, is temporary madness! The brain is at work without its required food, and the most fantastic notions fill the mind. Hitherto I had never known what hunger really meant. I was likely to understand it now. And yet, three months before I could tell my terrible …"
+     },
+     {
+      "id": 46643,
+      "also": [],
+      "label": "Akbar › In popular culture › Fiction",
+      "relevance": "none",
+      "score": 0.08020000159740448,
+      "snippet": "… his own version of the Akbarnamu. Akbar is mentioned as 'Raja Baadshah' in the Chhattisgarhi folktale of \"Mohna de gori kayina\". Akbar is the main character in Empire of the Moghul: Ruler of the World by Alex Rutherford, the third book in a sextet based on the six great Mughal …"
+     },
+     {
+      "id": 50472,
+      "also": [],
+      "label": "Catherine the Great › In popular culture › Other",
+      "relevance": "none",
+      "score": 0.07779999822378159,
+      "snippet": "… in the episode \"Alexander the Great vs. Ivan the Terrible\" (12 July 2016), pitted against the titular characters, as well as Frederick the Great and Pompey the Great. She appears as a leader of the Russian civilization in Civilization games II, III, Revolution, IV, V, and VII."
+     },
+     {
+      "id": 35769,
+      "also": [],
+      "label": "Narrative › Basic elements › Character",
+      "relevance": "none",
+      "score": 0.06989999860525131,
+      "snippet": "Characters who behave contrary to their previous patterns of behavior (their characterization) can be confusing or jarring to the audience. Narratives contain main characters, called protagonists, around whom the story revolves, who encounter a central conflict, or who gain …"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z05",
+   "kind": "out-of-scope",
+   "q": "What happens in Harry Potter and the Philosopher's Stone?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.488,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 486,
+    "hits": [
+     {
+      "id": 48149,
+      "also": [],
+      "label": "Notre-Dame de Paris by Victor Hugo › VOLUME II. › BOOK SEVENTH. › CHAPTER VI. THE EFFECT WHICH SEVEN OATHS IN THE OPEN AIR CAN: PRODUCE.",
+      "relevance": "none",
+      "score": 0.25429999828338623,
+      "snippet": "… low tone to Charmolue: “’Twas Guillaume de Paris who caused a Job to be carved upon this stone of the hue of lapis-lazuli, gilded on the edges. Job represents the philosopher’s stone, which must also be tried and martyrized in order to become perfect, as saith Raymond Lulle: Sub …"
+     },
+     {
+      "id": 48109,
+      "also": [
+       48108
+      ],
+      "label": "Notre-Dame de Paris by Victor Hugo › VOLUME II. › BOOK SEVENTH. › CHAPTER IV. ἈΝÁΓΚΗ.",
+      "relevance": "none",
+      "score": 0.24740000069141388,
+      "snippet": "I care no more for the philosopher’s stone than for a pebble, and I would rather find over his furnace an omelette of Easter eggs and bacon, than the biggest philosopher’s stone in the world.”’ On arriving at the gallery of slender columns, he took breath for a moment, and swore …"
+     },
+     {
+      "id": 11150,
+      "also": [],
+      "label": "Crime and Punishment by Fyodor Dostoyevsky › PART II › CHAPTER II",
+      "relevance": "none",
+      "score": 0.2011999934911728,
+      "snippet": "… unless someone came in from the street, which might well happen indeed, so there was need of haste. He bent down over the stone, seized the top of it firmly in both hands, and using all his strength turned it over. Under the stone was a small hollow in the ground, and he …"
+     },
+     {
+      "id": 47847,
+      "also": [],
+      "label": "Notre-Dame de Paris by Victor Hugo › VOLUME I. › BOOK FOURTH. › CHAPTER V. MORE ABOUT CLAUDE FROLLO.",
+      "relevance": "none",
+      "score": 0.19249999523162842,
+      "snippet": "It was supposed that Flamel had buried the philosopher’s stone in the cellar; and the alchemists, for the space of two centuries, from Magistri to Father Pacifique, never ceased to worry the soil until the house, so cruelly ransacked and turned over, ended by falling into dust …"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z06",
+   "kind": "out-of-scope",
+   "q": "How do I write a serializer in Django REST Framework?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.436,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 432,
+    "hits": [
+     {
+      "id": 28463,
+      "also": [],
+      "label": "Ada Programming — All Chapters › Advanced generics › Generics and child units",
+      "relevance": "none",
+      "score": 0.2312999963760376,
+      "snippet": "… Hash_Type => Integer, Hash_Function => Hash); -- new instance of the generic child package: package Serializer is new Map_Of_Unbounded_Strings.Serializer; M : Map_Of_Unbounded_Strings.Map; begin Serializer.Restore (Item => M, From_File => \"map.dat\"); end Example_5;"
+     },
+     {
+      "id": 28462,
+      "also": [],
+      "label": "Ada Programming — All Chapters › Advanced generics › Generics and child units",
+      "relevance": "none",
+      "score": 0.20469999313354492,
+      "snippet": "… end Generic_Hash_Map.Serializer; To read and write a map to disk, you first create an instance of Generic_Hash_Map, for example Map_Of_Unbounded_Strings, and then an instance of Map_Of_Unbounded_Strings.Serializer: with Ada.Strings.Unbounded; with Generic_Hash_Map.Serializer; …"
+     },
+     {
+      "id": 58426,
+      "also": [],
+      "label": "crossorigin HTML attribute — MDN Web Docs › Examples › crossorigin with the <script> element",
+      "relevance": "none",
+      "score": 0.12099999934434891,
+      "snippet": "You can use the following script element to tell a browser to execute the https://example.com/example-framework.js script without sending user-credentials. <script src=\"https://example.com/example-framework.js\" crossorigin=\"anonymous\"></script>"
+     },
+     {
+      "id": 35141,
+      "also": [],
+      "label": "Grammar and types — MDN Web Docs › Literals › String literals",
+      "relevance": "none",
+      "score": 0.10989999771118164,
+      "snippet": "Since tagged template literals are just sugar of function calls, you can re-write the above as an equivalent function call: print([\"I need to do:\\n\", \"\\nMy current progress is: \", \"\\n\"], todos, progress); This may be reminiscent of the console.log-style interpolation: …"
+     },
+     {
+      "id": 35140,
+      "also": [],
+      "label": "Grammar and types — MDN Web Docs › Literals › String literals",
+      "relevance": "none",
+      "score": 0.09290000051259995,
+      "snippet": "… I need to do: // - Learn JavaScript // - Learn Web APIs // - Set up my website // - Profit! // My current progress is: {\"javascript\":20,\"html\":50,\"css\":10} Since tagged template literals are just sugar of function calls, you can re-write the above as an equivalent function call:"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z07",
+   "kind": "out-of-scope",
+   "q": "What's my horoscope for Sagittarius today?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.427,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 405,
+    "hits": [
+     {
+      "id": 3369,
+      "also": [],
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 99. The Doubloon.",
+      "relevance": "none",
+      "score": 0.4259999990463257,
+      "snippet": "… looking at his thigh bone; thinks the sun is in the thigh, or in the calf, or in the bowels, I suppose, as the old women talk Surgeon’s Astronomy in the back country. And by Jove, he’s found something there in the vicinity of his thigh—I guess it’s Sagittarius, or the Archer."
+     },
+     {
+      "id": 3365,
+      "also": [],
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 99. The Doubloon.",
+      "relevance": "none",
+      "score": 0.38659998774528503,
+      "snippet": "… or the Scales—happiness weighed and found wanting; and while we are very sad about that, Lord! how we suddenly jump, as Scorpio, or the Scorpion, stings us in the rear; we are curing the wound, when whang come the arrows all round; Sagittarius, or the Archer, is amusing himself."
+     },
+     {
+      "id": 3366,
+      "also": [],
+      "label": "Moby-Dick; or, The Whale by Herman Melville › CHAPTER 99. The Doubloon.",
+      "relevance": "none",
+      "score": 0.3822000026702881,
+      "snippet": "… jump, as Scorpio, or the Scorpion, stings us in the rear; we are curing the wound, when whang come the arrows all round; Sagittarius, or the Archer, is amusing himself. As we pluck out the shafts, stand aside! here’s the battering-ram, Capricornus, or the Goat; full tilt, he …"
+     },
+     {
+      "id": 6693,
+      "also": [],
+      "label": "Dracula by Bram Stoker › CHAPTER XXI: DR. SEWARD’S DIARY",
+      "relevance": "none",
+      "score": 0.2612999975681305,
+      "snippet": "We have arranged that one of us is to stay within call of the unhappy pair till we can meet together and arrange about taking action. Of this I am sure: the sun rises to-day on no more miserable house in all the great round of its daily course."
+     },
+     {
+      "id": 61629,
+      "also": [],
+      "label": "Black hole › Observational evidence › Stars orbiting Sagittarius A*",
+      "relevance": "none",
+      "score": 0.21379999816417694,
+      "snippet": "The Event Horizon Telescope image of Sagittarius A*, the object at the centre of the Milky Way, released in 2022, provided confirmation that it is indeed a black hole."
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z08",
+   "kind": "out-of-scope",
+   "q": "Can you book me a table for two at an Italian restaurant tonight?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.556,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 554,
+    "hits": [
+     {
+      "id": 12945,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME TWO: 20009m › Chapter 31. Italy: Sinbad the Sailor",
+      "relevance": "none",
+      "score": 0.2094999998807907,
+      "snippet": "… the unknown scarcely touched one or two dishes of the splendid banquet to which his guest did ample justice. Then Ali brought on the dessert, or rather took the baskets from the hands of the statues and placed them on the table. Between the two baskets he placed a small silver …"
+     },
+     {
+      "id": 14303,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME FOUR: 40010m › Chapter 77. Haydée",
+      "relevance": "none",
+      "score": 0.18629999458789825,
+      "snippet": "At this moment two women entered, bringing salvers filled with ices and sherbet, which they placed on two small tables appropriated to that purpose. “My dear host, and you, signora,” said Albert, in Italian, “excuse my apparent stupidity. I am quite bewildered, and it is natural …"
+     },
+     {
+      "id": 13961,
+      "also": [],
+      "label": "The Count of Monte Cristo by Alexandre Dumas › VOLUME THREE: 30009m › Chapter 63. The Dinner",
+      "relevance": "none",
+      "score": 0.15410000085830688,
+      "snippet": "Is it not amusing to see them both on the same table?” “What are the two fish?” asked Danglars. “M. Château-Renaud, who has lived in Russia, will tell you the name of one, and Major Cavalcanti, who is an Italian, will tell you the name of the other.” “This one is, I think, a …"
+     },
+     {
+      "id": 18438,
+      "also": [],
+      "label": "A Doll's House : a play by Henrik Ibsen",
+      "relevance": "none",
+      "score": 0.12030000239610672,
+      "snippet": "… SAME SCENE.—The table has been placed in the middle of the stage, with chairs around it. A lamp is burning on the table. The door into the hall stands open. Dance music is heard in the room above. Mrs Linde is sitting at the table idly turning over the leaves of a book; she tries …"
+     },
+     {
+      "id": 3759,
+      "also": [],
+      "label": "A Tale of Two Cities by Charles Dickens › Book the First--Recalled to Life › CHAPTER IV. The Preparation",
+      "relevance": "none",
+      "score": 0.0575999990105629,
+      "snippet": "… hundred and fifty, yet not be far from the truth.” “Indeed, sir!” Rounding his mouth and both his eyes, as he stepped backward from the table, the waiter shifted his napkin from his right arm to his left, dropped into a comfortable attitude, and stood surveying the guest while he …"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z09",
+   "kind": "out-of-scope",
+   "q": "What did the Prime Minister say in yesterday's speech?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.398,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 396,
+    "hits": [
+     {
+      "id": 5397,
+      "also": [],
+      "label": "Great Expectations by Charles Dickens › Chapter XXXVI.",
+      "relevance": "none",
+      "score": 0.26919999718666077,
+      "snippet": "And that’s all I have got to say.” We looked at one another until I withdrew my eyes, and looked thoughtfully at the floor. From this last speech I derived the notion that Miss Havisham, for some reason or no reason, had not taken him into her confidence as to her designing me …"
+     },
+     {
+      "id": 59404,
+      "also": [],
+      "label": "Anna Karenina by graf Leo Tolstoy › PART THREE › Chapter 23",
+      "relevance": "none",
+      "score": 0.24240000545978546,
+      "snippet": "… what he would say. He knew that when the time came, and when he saw his enemy facing him, and studiously endeavoring to assume an expression of indifference, his speech would flow of itself better than he could prepare it now. He felt that the import of his speech was of such …"
+     },
+     {
+      "id": 17340,
+      "also": [],
+      "label": "Ulysses by James Joyce › — III —",
+      "relevance": "none",
+      "score": 0.18389999866485596,
+      "snippet": "—The day before yesterday, Stephen said, improving on himself. Literally astounded at this piece of intelligence Bloom reflected. Though they didn’t see eye to eye in everything a certain analogy there somehow was as if both their minds were travelling, so to speak, in the one …"
+     },
+     {
+      "id": 61944,
+      "also": [],
+      "label": "Mahatma Gandhi › Struggle for Indian independence (1915–1947) › Negotiations",
+      "relevance": "none",
+      "score": 0.16990000009536743,
+      "snippet": "… followers. In Britain, Winston Churchill, a prominent Conservative politician who was then out of office but later became its prime minister, became a vigorous and articulate critic of Gandhi and opponent of his long-term plans. Churchill said in a widely reported 1931 speech:"
+     },
+     {
+      "id": 59184,
+      "also": [],
+      "label": "Anna Karenina by graf Leo Tolstoy › PART THREE › Chapter 3",
+      "relevance": "none",
+      "score": 0.15559999644756317,
+      "snippet": "“Well, what do you mean to say, then?” “I simply mean to say that those rights that touch me ... my interest, I shall always defend to the best of my ability; that when they made raids on us students, and the police read our letters, I was ready to defend those rights to the …"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  },
+  {
+   "id": "Z10",
+   "kind": "out-of-scope",
+   "q": "What is the population of Ulaanbaatar?",
+   "mode": "W",
+   "http_status": 200,
+   "search_s": 0.346,
+   "search": {
+    "answer": {
+     "citations": [],
+     "mode": "abstained",
+     "text": "I haven't learned anything about that yet."
+    },
+    "confidence": "none",
+    "notice": null,
+    "care": null,
+    "curate": null,
+    "elapsed_ms": 344,
+    "hits": [
+     {
+      "id": 30841,
+      "also": [],
+      "label": "South Asia › Demographics › Population",
+      "relevance": "none",
+      "score": 0.08529999852180481,
+      "snippet": "The population of South Asia is about 1.938 billion which makes it the most populated region in the world. It is socially very mixed, consisting of many language groups and religions, and social practices in one region that are vastly different from those in another."
+     },
+     {
+      "id": 42431,
+      "also": [],
+      "label": "South America › Demographics",
+      "relevance": "none",
+      "score": 0.07819999754428864,
+      "snippet": "… population density, such as the great urban centers. The population is formed by descendants of Europeans (mainly Spaniards, Portuguese and Italians), Africans and Amerindians. There is a high percentage of Mestizos that vary greatly in composition by place. There is a population …"
+     },
+     {
+      "id": 29288,
+      "also": [],
+      "label": "East Asia",
+      "relevance": "none",
+      "score": 0.07720000296831131,
+      "snippet": "… one of the world's most populated places, the population in Mongolia and Western China, both landlocked areas, is very sparsely distributed, with Mongolia having the lowest population density of a sovereign state. As of 2025, the overall population density of the region is 133 …"
+     },
+     {
+      "id": 35869,
+      "also": [],
+      "label": "North America › Demographics › Population",
+      "relevance": "none",
+      "score": 0.07320000231266022,
+      "snippet": "… of Caribbean island-nations have national populations under a million, though Cuba, Dominican Republic, Haiti, Puerto Rico (a territory of the U.S.), Jamaica, and Trinidad and Tobago each have populations higher than a million. Greenland has a small population of 55,984 for its …"
+     },
+     {
+      "id": 23434,
+      "also": [],
+      "label": "Africa › Demographics",
+      "relevance": "none",
+      "score": 0.0689999982714653,
+      "snippet": "… than half the population is under 25 years of age. The population increased from 229 million in 1950 to 630 million in 1990. As of 2021, the population is estimated at 1,394 million. Africa's total population surpassing other continents is fairly recent; the population surpassed …"
+     }
+    ],
+    "more": []
+   },
+   "outcome": "no_ticket",
+   "help_shown": false
+  }
+ ],
+ "finished": "2026-12-03T09:49:55-0600",
+ "ollama_ps_after": [
+  {
+   "name": "qwen2.5:7b",
+   "size": 4924207104,
+   "size_vram": 4924207104
+  }
+ ]
+}

@@ -953,3 +953,76 @@ fn zero_passages_is_invalid_input_for_search_and_ask() {
     let fresh = Sage::open_at(e.dir.path().join("other")).unwrap().with_config(no_llm());
     assert!(matches!(fresh.search("x", &SearchOptions { limit: 0, lexical_only: true }), Err(AppError::InvalidInput(_))));
 }
+
+// ── learn progress (the Observatory's live view) ────────────────────────────────────────────
+
+#[test]
+fn learn_progress_announces_the_ids_the_store_hands_out() {
+    let e = env();
+    let heron = e.write("heron.md", HERON);
+    // Enough text for several embedding batches.
+    let long: String = (0..400)
+        .map(|i| format!("## Section {i}\n\nParagraph {i} is about the lighthouse keeper number {i} and the tide.\n\n"))
+        .collect();
+    let book = e.write("book.md", &format!("# Book\n\n{long}"));
+    let (mut s, _) = sage();
+    s.learn(std::slice::from_ref(&heron), &hash_learn()).unwrap();
+
+    #[derive(Default)]
+    struct Seen {
+        started: Vec<(String, usize)>,
+        ids: Vec<u64>,
+        vectors: usize,
+        last_done: usize,
+        batches: usize,
+        finished: Vec<String>,
+    }
+    let seen = Arc::new(StdMutex::new(Seen::default()));
+    let sink = Arc::clone(&seen);
+    let opts = LearnOptions {
+        on_progress: Some(ProgressSink::new(move |p| {
+            let mut s = sink.lock().unwrap();
+            match p {
+                LearnProgress::FileStarted { title, chunks, .. } => s.started.push((title.to_string(), *chunks)),
+                LearnProgress::Embedded { ids, vectors, done, total, .. } => {
+                    assert_eq!(ids.len(), vectors.len());
+                    assert!(*done <= *total && *done > s.last_done, "progress only moves forward");
+                    s.ids.extend_from_slice(ids);
+                    s.vectors += vectors.len();
+                    s.last_done = *done;
+                    s.batches += 1;
+                }
+                LearnProgress::FileFinished { source, outcome } => {
+                    assert!(matches!(outcome, FileOutcome::Added { .. }), "{outcome:?}");
+                    s.finished.push(source.to_string());
+                }
+            }
+        })),
+        ..hash_learn()
+    };
+    let r = s.learn(std::slice::from_ref(&book), &opts).unwrap();
+    assert_eq!(r.added, 1, "{r:?}");
+    let seen = seen.lock().unwrap();
+    let store = s.store().unwrap().unwrap();
+    let source = store.sources().into_iter().find(|x| x.title == "Book").expect("book stored");
+    let stored_ids = &store.source(&source.source).unwrap().chunk_ids;
+    assert_eq!(seen.started, vec![("Book".to_string(), stored_ids.len())]);
+    assert!(seen.batches > 1, "more than one batch: {}", seen.batches);
+    assert_eq!(seen.vectors, stored_ids.len());
+    assert_eq!(seen.last_done, stored_ids.len());
+    // Announced ids are the stored ids, chunk for chunk (chunks arrive in ordinal order).
+    assert_eq!(&seen.ids, stored_ids);
+    assert_eq!(seen.finished, vec![source.source.clone()]);
+}
+
+#[test]
+fn ids_on_store_follow_ordinal_order() {
+    let chunk = |ordinal: u32| crate::knowledge::Chunk {
+        heading_path: Vec::new(),
+        text: String::new(),
+        embed_text: String::new(),
+        ordinal,
+    };
+    assert_eq!(ids_on_store(&[chunk(2), chunk(0), chunk(1)], 10), vec![12, 10, 11]);
+    assert!(ids_on_store(&[], 5).is_empty());
+}

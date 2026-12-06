@@ -1,0 +1,1613 @@
+//! The Observatory's HTTP server. Every route is under `--base-path` (here `/live`):
+//!
+//! | route                     | what                                                              |
+//! |---------------------------|-------------------------------------------------------------------|
+//! | `GET /live`, `GET /live/` | the page (HTML, compiled in)                                      |
+//! | `GET /live/assets/<file>` | its scripts, styles, icon and the vendored three.js (compiled in) |
+//! | `GET /live/api/snapshot`  | every point, binary ([`super::snapshot`]); `Cache-Control: public, max-age=30` |
+//! | `GET /live/api/events`    | Server-Sent Events ([`super::events`])                            |
+//! | `POST /live/api/search`   | `{"q": "..."}` → extractive answer + hits (+ an answer ticket with `--llm on`); rate-limited per client; a visitor who says they want to die or to hurt themselves gets the crisis notice instead ([`crisis`]); a question touching on suicide or self-harm gets `care`, a quiet helpline line, with the answer |
+//! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
+//! | `GET /live/healthz`       | `ok`                                                              |
+//!
+//! Anything else is a 404 (a wrong method on a route: 405). Every response carries strict
+//! security headers ([`SECURITY_HEADERS`]): a Content-Security-Policy that allows only this
+//! origin and no inline script or style, no framing, no referrer, no sniffing.
+//!
+//! Visitors can't write: search is the only POST, it never records anything, and the query
+//! text never leaves the request (with `--llm on`, it also goes to the LLM server, which writes
+//! the answer only the asker sees): other viewers see only which memories lit up
+//! ([`RecallEvent`]). Query text, answers and client addresses are not logged.
+
+use std::convert::Infallible;
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
+
+use axum::body::Bytes;
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
+use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::Router;
+use serde::Deserialize;
+use serde_json::json;
+use tokio::sync::{broadcast, watch, Semaphore};
+
+use super::curate::{crisis, is_ticket_id, Curator, TICKET_TTL};
+use super::events::{
+    LastLearned, LearnEvent, LearnPhase, Learning, LayoutEvent, ObsEvent, RecallEvent, SourceRef, StatusEvent, SCHEMA,
+};
+use super::feed::Feed;
+use super::guard::origin_of_source;
+use super::layout::{MapLayout, SyncOutcome};
+use super::ratelimit::{client_key, RateLimiter};
+use super::{assets, background, learner, log, now_secs, ObserveConfig};
+use crate::knowledge::KnowledgeStore;
+use crate::app::{display_title, snippet, Sage};
+use crate::config::{LlmConfig, SageConfig};
+use crate::knowledge::Confidence;
+
+/// Longest question accepted, in characters.
+pub const MAX_QUERY_CHARS: usize = 300;
+/// Largest search request body, in bytes.
+pub const MAX_SEARCH_BODY: usize = 4096;
+/// Searches for everybody together per minute (backstop behind the per-client limit).
+pub const GLOBAL_SEARCHES_PER_MINUTE: u32 = 240;
+/// Searches running at once; more wait up to [`SEARCH_QUEUE_WAIT`], then get a 503.
+pub const SEARCH_SLOTS: usize = 2;
+pub const SEARCH_QUEUE_WAIT: Duration = Duration::from_secs(8);
+/// Event streams open at once, at most.
+pub const MAX_VIEWERS: usize = 2000;
+/// Event streams open at once from one client (same key as the search rate limit).
+pub const MAX_STREAMS_PER_CLIENT: usize = 20;
+/// Status heartbeat on the event stream.
+pub const STATUS_EVERY: Duration = Duration::from_secs(15);
+/// After Ctrl-C / SIGTERM, open connections get this long to finish (under `docker stop`'s 10 s).
+pub const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
+/// How often the server checks whether a layout refit held back by the rate limit is due.
+pub const REFIT_CHECK_EVERY: Duration = Duration::from_secs(60);
+/// The page's `Cache-Control`. `no-transform` keeps proxies from rewriting it (Cloudflare
+/// would otherwise inject its Web Analytics script, which the CSP refuses anyway).
+pub const PAGE_CACHE_CONTROL: &str = "no-cache, no-transform";
+
+pub const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
+    connect-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+/// Sent with every response.
+pub const SECURITY_HEADERS: &[(&str, &str)] = &[
+    ("content-security-policy", CONTENT_SECURITY_POLICY),
+    ("x-content-type-options", "nosniff"),
+    ("x-frame-options", "DENY"),
+    ("referrer-policy", "no-referrer"),
+    ("cross-origin-opener-policy", "same-origin"),
+    ("cross-origin-resource-policy", "same-origin"),
+    ("permissions-policy", "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"),
+    ("strict-transport-security", "max-age=31536000"),
+];
+
+/// What the page's status panel shows, kept up to date by the learner.
+#[derive(Clone, Debug, Default)]
+pub struct LiveStatus {
+    pub memories: usize,
+    pub sources: usize,
+    pub learning: Option<Learning>,
+    pub last_learned: Option<LastLearned>,
+    pub next_feed_at: Option<u64>,
+    pub feed_remaining: usize,
+}
+
+/// The book being learned right now, as viewers have been told so far (`learn` events), so a
+/// viewer who connects mid-book is told too ([`InProgress::replay`]).
+#[derive(Clone, Debug)]
+pub struct InProgress {
+    pub source: SourceRef,
+    pub total: usize,
+    pub done: usize,
+    /// Memories in the brain when the book started.
+    pub base: usize,
+    pub started_at: u64,
+    pub ids: Vec<u64>,
+    /// Flat `[x0, y0, z0, x1, …]`, as sent.
+    pub positions: Vec<f32>,
+}
+
+impl InProgress {
+    /// A `start` and (once anything is embedded) one `batch` with every point so far, both
+    /// marked `replay`.
+    pub fn replay(&self) -> Vec<ObsEvent> {
+        let event = |phase, ids: Vec<u64>, positions: Vec<f32>, done, memories, at| {
+            ObsEvent::Learn(LearnEvent {
+                phase,
+                source: self.source.clone(),
+                ids,
+                positions,
+                done,
+                total: self.total,
+                memories,
+                at,
+                replay: true,
+            })
+        };
+        let mut out = vec![event(LearnPhase::Start, Vec::new(), Vec::new(), 0, self.base, self.started_at)];
+        if !self.ids.is_empty() {
+            let done = self.done.max(self.ids.len());
+            out.push(event(LearnPhase::Batch, self.ids.clone(), self.positions.clone(), done, self.base + done, now_secs()));
+        }
+        out
+    }
+}
+
+struct CachedSnapshot {
+    generation: u64,
+    body: Encoded,
+}
+
+/// A response body with its gzip variant (when compressing helps) and an ETag per variant.
+#[derive(Clone)]
+pub struct Encoded {
+    pub identity: Bytes,
+    pub gzip: Option<Bytes>,
+    pub etag: String,
+}
+
+impl Encoded {
+    pub fn new(bytes: impl Into<Bytes>, tag: &str) -> Self {
+        let identity: Bytes = bytes.into();
+        let gzip = gzip(&identity).filter(|g| g.len() + 64 < identity.len()).map(Bytes::from);
+        Encoded { identity, gzip, etag: format!("\"{tag}\"") }
+    }
+
+    /// The response: gzip when the client accepts it, 304 when its ETag matches.
+    fn respond(&self, req: &HeaderMap, content_type: &'static str, cache: &'static str) -> Response {
+        let gz = self.gzip.as_ref().filter(|_| accepts_gzip(req));
+        let etag = match gz {
+            Some(_) => format!("{}-gz\"", self.etag.trim_end_matches('"')),
+            None => self.etag.clone(),
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+        headers.insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+        if let Ok(v) = HeaderValue::from_str(&etag) {
+            headers.insert(header::ETAG, v);
+        }
+        let matches = req
+            .get(header::IF_NONE_MATCH)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.split(',').any(|t| t.trim() == etag));
+        if matches {
+            return (StatusCode::NOT_MODIFIED, headers).into_response();
+        }
+        headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+        let body = match gz {
+            Some(g) => {
+                headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+                g.clone()
+            }
+            None => self.identity.clone(),
+        };
+        (headers, body).into_response()
+    }
+}
+
+fn gzip(bytes: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Write as _;
+    let mut z = flate2::write::GzEncoder::new(Vec::with_capacity(bytes.len() / 2), flate2::Compression::best());
+    z.write_all(bytes).ok()?;
+    z.finish().ok()
+}
+
+/// Whether `Accept-Encoding` allows gzip (`gzip`, `gzip;q=0.5`, `*`; not `gzip;q=0`).
+pub fn accepts_gzip(h: &HeaderMap) -> bool {
+    h.get_all(header::ACCEPT_ENCODING).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(',')).any(|item| {
+        let mut parts = item.split(';').map(str::trim);
+        let coding = parts.next().unwrap_or_default();
+        let q_zero = parts.any(|p| p.strip_prefix("q=").and_then(|q| q.trim().parse::<f32>().ok()).is_some_and(|q| q <= 0.0));
+        (coding.eq_ignore_ascii_case("gzip") || coding == "*") && !q_zero
+    })
+}
+
+/// State shared by the routes and the learner.
+pub struct Shared {
+    pub data_dir: std::path::PathBuf,
+    /// The brain visitors search: a read-only view, swapped for a fresh one after each book.
+    pub reader: RwLock<Arc<Sage>>,
+    /// Where memories sit. Synced on a copy and swapped in, so a refit (seconds to minutes)
+    /// never blocks searches or snapshots.
+    pub layout: RwLock<Box<dyn MapLayout>>,
+    /// One layout sync at a time.
+    layout_sync: Mutex<()>,
+    pub events: broadcast::Sender<Arc<ObsEvent>>,
+    pub live: Mutex<LiveStatus>,
+    /// The book being learned (for viewers who connect mid-book).
+    pub learning_book: Mutex<Option<InProgress>>,
+    /// Snapshot generation: goes up whenever the snapshot changes.
+    pub generation: AtomicU64,
+    snapshot: Mutex<Option<CachedSnapshot>>,
+    snapshot_build: tokio::sync::Mutex<()>,
+    pub viewers: AtomicUsize,
+    /// Open event streams per client key.
+    streams: Mutex<std::collections::HashMap<String, usize>>,
+    started: Instant,
+    limiter: Mutex<RateLimiter>,
+    global_limiter: Mutex<RateLimiter>,
+    search_slots: Semaphore,
+    /// Searches in flight: the learner steps aside for them ([`background::Yield`]).
+    pub searches: Arc<background::Yield>,
+    /// The learner's own embedding model ([`learner::learner_embedder`]).
+    pub learner_embedder: Mutex<Option<Arc<dyn crate::embed::Embedder>>>,
+    /// Seconds added to the clock the layout's refit policy sees (tests).
+    clock_skew: AtomicU64,
+    pub rerank: bool,
+    /// Set once on Ctrl-C / SIGTERM: open event streams end, so the graceful shutdown (which
+    /// waits for every response to finish) doesn't wait forever on viewers.
+    stopping: watch::Sender<bool>,
+    /// Writes answers (`--llm on`); unset: answers are quoted only.
+    curator: std::sync::OnceLock<Arc<Curator>>,
+    /// Crisis notices shown since start ([`crisis`]): the only trace such a question leaves.
+    pub crisis_notices: AtomicU64,
+}
+
+impl Shared {
+    pub fn new(data_dir: std::path::PathBuf, search_per_minute: u32, rerank: bool, layout: Box<dyn MapLayout>) -> Arc<Self> {
+        let (events, _) = broadcast::channel(2048);
+        let reader = Arc::new(open_reader(&data_dir, rerank));
+        Arc::new(Shared {
+            data_dir,
+            reader: RwLock::new(reader),
+            layout: RwLock::new(layout),
+            layout_sync: Mutex::new(()),
+            events,
+            live: Mutex::new(LiveStatus::default()),
+            learning_book: Mutex::new(None),
+            // Starts at the clock, not at 1, so generations (and the snapshot's ETag and
+            // `?g=` URL) never repeat across restarts: a browser that cached generation N of the
+            // previous run must not take it for generation N of this one, and an open page sees
+            // a newer generation after a restart and reloads.
+            generation: AtomicU64::new(now_secs()),
+            snapshot: Mutex::new(None),
+            snapshot_build: tokio::sync::Mutex::new(()),
+            viewers: AtomicUsize::new(0),
+            streams: Mutex::new(std::collections::HashMap::new()),
+            started: Instant::now(),
+            limiter: Mutex::new(RateLimiter::per_minute(search_per_minute)),
+            global_limiter: Mutex::new(RateLimiter::per_minute(GLOBAL_SEARCHES_PER_MINUTE)),
+            search_slots: Semaphore::new(SEARCH_SLOTS),
+            searches: Arc::new(background::Yield::default()),
+            learner_embedder: Mutex::new(None),
+            clock_skew: AtomicU64::new(0),
+            rerank,
+            stopping: watch::Sender::new(false),
+            curator: std::sync::OnceLock::new(),
+            crisis_notices: AtomicU64::new(0),
+        })
+    }
+
+    /// Write answers with this curator (before the router is built: the page says whether
+    /// answers are written).
+    pub fn set_curator(&self, c: Arc<Curator>) {
+        let _ = self.curator.set(c);
+    }
+
+    pub fn curator(&self) -> Option<&Arc<Curator>> {
+        self.curator.get()
+    }
+
+    /// Unix seconds, as the layout's refit policy sees them.
+    fn now(&self) -> u64 {
+        now_secs() + self.clock_skew.load(Ordering::SeqCst)
+    }
+
+    pub fn reader(&self) -> Arc<Sage> {
+        Arc::clone(&self.reader.read().unwrap_or_else(|p| p.into_inner()))
+    }
+
+    pub fn emit(&self, e: ObsEvent) {
+        // No receivers is fine: nobody is watching.
+        let _ = self.events.send(Arc::new(e));
+    }
+
+    pub fn status(&self) -> StatusEvent {
+        let live = self.live.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let layout = self.layout.read().unwrap_or_else(|p| p.into_inner()).name().to_string();
+        StatusEvent {
+            schema: SCHEMA,
+            memories: live.memories,
+            sources: live.sources,
+            generation: self.generation.load(Ordering::SeqCst),
+            layout,
+            learning: live.learning,
+            last_learned: live.last_learned,
+            next_feed_at: live.next_feed_at,
+            feed_remaining: live.feed_remaining,
+            viewers: self.viewers.load(Ordering::SeqCst),
+            uptime_s: self.started.elapsed().as_secs(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            at: now_secs(),
+        }
+    }
+
+    /// End every open event stream (and any opened from now on): the server is stopping.
+    pub fn stop_streams(&self) {
+        self.stopping.send_replace(true);
+    }
+
+    pub fn emit_status(&self) {
+        self.emit(ObsEvent::Status(self.status()));
+    }
+
+    /// Swap in a fresh view of the store (after a book was learned), bring the layout up to
+    /// date and publish a new snapshot generation. Blocking: call from a blocking thread. The
+    /// work runs on the background threads ([`background`]), below searches.
+    pub fn refresh(&self) -> bool {
+        self.refresh_on(false)
+    }
+
+    /// [`Shared::refresh`]; `foreground`: on every CPU at normal priority instead (at startup,
+    /// before anyone can search).
+    pub fn refresh_on(&self, foreground: bool) -> bool {
+        let fresh = Arc::new(open_reader(&self.data_dir, self.rerank));
+        let work = || {
+            if let Err(e) = fresh.preload() {
+                log(&format!("warning: could not reload the store: {e}"));
+            }
+            match fresh.store() {
+                Ok(Some(store)) => {
+                    let outcome = self.sync_layout(store);
+                    let mut live = self.live.lock().unwrap_or_else(|p| p.into_inner());
+                    live.memories = store.len();
+                    live.sources = store.sources().len();
+                    outcome == SyncOutcome::Refitted
+                }
+                Ok(None) => false,
+                Err(e) => {
+                    log(&format!("warning: the store can't be read: {e}"));
+                    false
+                }
+            }
+        };
+        let refitted = if foreground { work() } else { background::run(work) };
+        *self.reader.write().unwrap_or_else(|p| p.into_inner()) = fresh;
+        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        if refitted {
+            self.emit(ObsEvent::Layout(LayoutEvent { generation, reason: "refit".into(), at: now_secs() }));
+        }
+        refitted
+    }
+
+    /// Bring the layout up to date with `store` on a copy, and swap the copy in if anything
+    /// changed: searches and snapshots keep reading the current layout meanwhile.
+    fn sync_layout(&self, store: &KnowledgeStore) -> SyncOutcome {
+        let _one = self.layout_sync.lock().unwrap_or_else(|p| p.into_inner());
+        let mut next = self.layout.read().unwrap_or_else(|p| p.into_inner()).boxed_clone();
+        let started = Instant::now();
+        let outcome = next.sync_at(store, self.now());
+        if outcome == SyncOutcome::Refitted {
+            log(&format!(
+                "layout {}: refitted on {} memories in {:.1} s (generation {})",
+                next.name(),
+                store.len(),
+                started.elapsed().as_secs_f64(),
+                next.generation()
+            ));
+        }
+        if outcome != SyncOutcome::Unchanged {
+            *self.layout.write().unwrap_or_else(|p| p.into_inner()) = next;
+        }
+        outcome
+    }
+
+    /// Refit the layout if a refit held back by its rate limit is due now (the store grew by
+    /// more than half within an hour of the last fit), on the background threads, then tell
+    /// viewers (`layout` event, `refit`). Not while a book is being learned. Blocking.
+    pub fn refit_if_due(&self) -> bool {
+        if self.live.lock().unwrap_or_else(|p| p.into_inner()).learning.is_some() {
+            return false;
+        }
+        let reader = self.reader();
+        let Ok(Some(store)) = reader.store() else { return false };
+        if !self.layout.read().unwrap_or_else(|p| p.into_inner()).refit_due(store, self.now()) {
+            return false;
+        }
+        if background::run(|| self.sync_layout(store)) != SyncOutcome::Refitted {
+            return false;
+        }
+        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        self.emit(ObsEvent::Layout(LayoutEvent { generation, reason: "refit".into(), at: now_secs() }));
+        self.emit_status();
+        true
+    }
+
+    /// The current snapshot body (built and compressed at most once per generation).
+    async fn snapshot(self: &Arc<Self>) -> Result<Encoded, String> {
+        let generation = self.generation.load(Ordering::SeqCst);
+        if let Some(c) = self.snapshot.lock().unwrap_or_else(|p| p.into_inner()).as_ref().filter(|c| c.generation == generation) {
+            return Ok(c.body.clone());
+        }
+        // One build at a time; whoever waited finds it cached.
+        let _building = self.snapshot_build.lock().await;
+        if let Some(c) = self.snapshot.lock().unwrap_or_else(|p| p.into_inner()).as_ref().filter(|c| c.generation == generation) {
+            return Ok(c.body.clone());
+        }
+        let me = Arc::clone(self);
+        let body = tokio::task::spawn_blocking(move || -> Result<Encoded, String> {
+            let reader = me.reader();
+            let layout = me.layout.read().unwrap_or_else(|p| p.into_inner());
+            let bytes = match reader.store().map_err(|e| e.to_string())? {
+                Some(store) => super::snapshot::build(store, &**layout, generation, now_secs(), origin_of_source),
+                None => {
+                    let empty = crate::knowledge::KnowledgeStore::new("none", 1);
+                    super::snapshot::build(&empty, &**layout, generation, now_secs(), origin_of_source)
+                }
+            };
+            drop(layout);
+            let tag = format!("g{generation}-{}", bytes.len());
+            Ok(Encoded::new(bytes, &tag))
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        *self.snapshot.lock().unwrap_or_else(|p| p.into_inner()) = Some(CachedSnapshot { generation, body: body.clone() });
+        Ok(body)
+    }
+}
+
+/// A read-only view of the Observatory's store: no LLM whatever `config.toml` says, notices
+/// to the log.
+pub fn open_reader(data_dir: &std::path::Path, rerank: bool) -> Sage {
+    Sage::open_at(data_dir)
+        .expect("opening a Sage never fails")
+        .with_config(public_config())
+        .with_reranking(rerank)
+        .with_search_profile(super::search_profile().0, super::search_profile().1)
+        .with_notice_sink(log)
+}
+
+/// The configuration every Observatory `Sage` uses: `[llm] provider = "none"`, `[memory] corrections = false`.
+pub fn public_config() -> SageConfig {
+    // Corrections (on by default since 0.8) stay off here: the demo brain only reads books,
+    // never notes that update an earlier fact, and the Observatory was measured without them
+    // (no cube.index.bin work on the live host's two learning threads).
+    let memory = crate::config::MemoryConfig { corrections: false, ..crate::config::MemoryConfig::default() };
+    SageConfig { llm: LlmConfig::none(), memory, ..SageConfig::default() }
+}
+
+// ── Router ──────────────────────────────────────────────────────────────────────────────────
+
+pub fn router(shared: Arc<Shared>, base: &str) -> Router {
+    let version = env!("CARGO_PKG_VERSION");
+    let answers = if shared.curator().is_some() { "written" } else { "quoted" };
+    let page = Arc::new(Encoded::new(assets::page(base, answers), &format!("page-{version}-{answers}")));
+    let mut r = Router::new();
+    let page_handler = move |headers: HeaderMap| {
+        let page = Arc::clone(&page);
+        async move { page.respond(&headers, "text/html; charset=utf-8", PAGE_CACHE_CONTROL) }
+    };
+    r = r.route(&format!("{base}/"), get(page_handler.clone()));
+    if !base.is_empty() {
+        r = r.route(base, get(page_handler));
+    }
+    for a in assets::ASSETS {
+        let body = Arc::new(Encoded::new(Bytes::from_static(a.bytes), &format!("{}-{version}-{}", a.name, a.bytes.len())));
+        r = r.route(
+            &format!("{base}/assets/{}", a.name),
+            get(move |headers: HeaderMap| {
+                let body = Arc::clone(&body);
+                async move { body.respond(&headers, a.content_type, "public, max-age=300") }
+            }),
+        );
+    }
+    r.route(&format!("{base}/api/snapshot"), get(snapshot))
+        .route(&format!("{base}/api/events"), get(events))
+        .route(&format!("{base}/api/search"), post(search).layer(DefaultBodyLimit::max(MAX_SEARCH_BODY)))
+        .route(&format!("{base}/api/answer/:ticket"), get(answer_stream))
+        .route(&format!("{base}/healthz"), get(healthz))
+        .fallback(not_found)
+        .layer(middleware::from_fn(security_headers))
+        .with_state(shared)
+}
+
+async fn security_headers(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    for (k, v) in SECURITY_HEADERS {
+        h.insert(HeaderName::from_static(k), HeaderValue::from_static(v));
+    }
+    res
+}
+
+async fn not_found() -> Response {
+    (StatusCode::NOT_FOUND, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], "Not found\n").into_response()
+}
+
+async fn healthz() -> Response {
+    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], "ok\n").into_response()
+}
+
+#[derive(Deserialize)]
+struct SnapshotQuery {
+    /// Cache buster (the generation the client wants); not otherwise used.
+    #[allow(dead_code)]
+    g: Option<u64>,
+}
+
+async fn snapshot(State(s): State<Arc<Shared>>, _q: Query<SnapshotQuery>, headers: HeaderMap) -> Response {
+    match s.snapshot().await {
+        Ok(body) => body.respond(&headers, "application/octet-stream", "public, max-age=30"),
+        Err(e) => {
+            log(&format!("snapshot failed: {e}"));
+            json_error(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The brain is being reloaded; try again shortly.")
+        }
+    }
+}
+
+/// Counts an open event stream (in total and per client) until it ends.
+struct ViewerGuard {
+    shared: Arc<Shared>,
+    key: String,
+}
+
+impl ViewerGuard {
+    /// Refused when the client already has [`MAX_STREAMS_PER_CLIENT`] streams open (`429`), or
+    /// everybody together has [`MAX_VIEWERS`] (`503`).
+    fn open(shared: &Arc<Shared>, key: String) -> Result<Self, StatusCode> {
+        {
+            let mut per = shared.streams.lock().unwrap_or_else(|p| p.into_inner());
+            let n = per.entry(key.clone()).or_insert(0);
+            if *n >= MAX_STREAMS_PER_CLIENT {
+                return Err(StatusCode::TOO_MANY_REQUESTS);
+            }
+            *n += 1;
+        }
+        // From here on, dropping the guard undoes both counts.
+        let guard = ViewerGuard { shared: Arc::clone(shared), key };
+        if shared.viewers.fetch_add(1, Ordering::SeqCst) >= MAX_VIEWERS {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+        Ok(guard)
+    }
+}
+
+impl Drop for ViewerGuard {
+    fn drop(&mut self) {
+        self.shared.viewers.fetch_sub(1, Ordering::SeqCst);
+        let mut per = self.shared.streams.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(n) = per.get_mut(&self.key) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                per.remove(&self.key);
+            }
+        }
+    }
+}
+
+fn sse_event(e: &ObsEvent) -> Event {
+    Event::default().event(e.name()).data(e.data())
+}
+
+async fn events(State(s): State<Arc<Shared>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
+    let guard = match ViewerGuard::open(&s, client_key(&headers, peer)) {
+        Ok(g) => g,
+        Err(StatusCode::TOO_MANY_REQUESTS) => {
+            return json_error(StatusCode::TOO_MANY_REQUESTS, "too_many_streams", "Too many open views from your address.")
+        }
+        Err(_) => return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "Too many viewers right now; try again in a minute."),
+    };
+    // Subscribe first, then read the book in progress: a batch is either in the replay or
+    // still to come on `rx` (or both; the page ignores points it has).
+    let rx = s.events.subscribe();
+    let mut first: std::collections::VecDeque<Event> = [sse_event(&ObsEvent::Status(s.status()))].into();
+    let book = s.learning_book.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    if let Some(book) = book {
+        first.extend(book.replay().iter().map(sse_event));
+    }
+    let state = (rx, first, guard, Arc::clone(&s));
+    let stream = futures::stream::unfold(state, |(mut rx, mut first, guard, s)| async move {
+        if let Some(e) = first.pop_front() {
+            return Some((Ok::<Event, Infallible>(e), (rx, first, guard, s)));
+        }
+        let ev = match rx.recv().await {
+            Ok(e) => sse_event(&e),
+            Err(broadcast::error::RecvError::Lagged(_)) => {
+                // This viewer fell behind: tell it to reload the snapshot.
+                let generation = s.generation.load(Ordering::SeqCst);
+                sse_event(&ObsEvent::Layout(LayoutEvent { generation, reason: "resync".into(), at: now_secs() }))
+            }
+            Err(broadcast::error::RecvError::Closed) => return None,
+        };
+        Some((Ok(ev), (rx, first, guard, s)))
+    });
+    // Ends when the server is stopping; the browser's EventSource then reconnects by itself
+    // (to the restarted server).
+    let mut stopping = s.stopping.subscribe();
+    let stream = futures::StreamExt::take_until(stream, async move {
+        let _ = stopping.wait_for(|stop| *stop).await;
+    });
+    let mut res = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(20)).text("keep-alive")).into_response();
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache, no-transform"));
+    res.headers_mut().insert(HeaderName::from_static("x-accel-buffering"), HeaderValue::from_static("no"));
+    res
+}
+
+// ── Search ──────────────────────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SearchRequest {
+    pub q: String,
+}
+
+/// Check and tidy a visitor's question: control characters dropped, whitespace collapsed, at
+/// most [`MAX_QUERY_CHARS`] characters, not empty.
+pub fn validate_query(q: &str) -> Result<String, &'static str> {
+    if q.chars().count() > MAX_QUERY_CHARS {
+        return Err("Questions can be at most 300 characters long.");
+    }
+    let cleaned: String = q.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    if cleaned.is_empty() {
+        return Err("Ask something: the question is empty.");
+    }
+    if !cleaned.chars().any(char::is_alphanumeric) {
+        return Err("Ask with words: the question has no letters or digits.");
+    }
+    Ok(cleaned)
+}
+
+/// Two snippets show the same text when this share of the shorter one's word 3-shingles is in
+/// the other: e.g. neighbouring chunks (they overlap by a sentence) both shown around that
+/// sentence. Different passages share next to none.
+pub const SAME_SNIPPET: f64 = 0.6;
+/// Passages whose word 3-shingles overlap at least this much (Jaccard) are the same passage.
+pub const SAME_PASSAGE: f64 = 0.8;
+
+/// Lowercase words, without punctuation (so a snippet's "…" and quotes don't matter).
+fn plain_words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
+}
+
+fn shingles(words: &[String]) -> std::collections::HashSet<String> {
+    words.windows(3.min(words.len()).max(1)).map(|w| w.join(" ")).collect()
+}
+
+/// Which search hits show the same passage: their snippets read the same (ignoring case,
+/// punctuation and the "…" where text was cut) or mostly the same ([`SAME_SNIPPET`]), or
+/// their passages are near-identical ([`SAME_PASSAGE`]; e.g. one passage in two editions).
+/// Returns, best first, the index of each hit to show with the indexes of the hits folded
+/// into it.
+pub fn fold_duplicates(snippets: &[String], texts: &[&str]) -> Vec<(usize, Vec<usize>)> {
+    let keys: Vec<Vec<String>> = snippets.iter().map(|s| plain_words(s)).collect();
+    let shown: Vec<_> = keys.iter().map(|k| shingles(k)).collect();
+    let passages: Vec<_> = texts.iter().map(|t| shingles(&plain_words(t))).collect();
+    let same = |i: usize, j: usize| {
+        if !keys[i].is_empty() && keys[i] == keys[j] {
+            return true;
+        }
+        let (a, b) = (&shown[i], &shown[j]);
+        let smaller = a.len().min(b.len());
+        if smaller >= 4 && a.intersection(b).count() as f64 / smaller as f64 >= SAME_SNIPPET {
+            return true;
+        }
+        let (a, b) = (&passages[i], &passages[j]);
+        if a.is_empty() || b.is_empty() {
+            return false;
+        }
+        let shared = a.intersection(b).count();
+        shared as f64 / (a.len() + b.len() - shared) as f64 >= SAME_PASSAGE
+    };
+    let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    for i in 0..snippets.len().min(texts.len()) {
+        match groups.iter_mut().find(|(first, folded)| std::iter::once(first).chain(folded.iter()).any(|&j| same(i, j))) {
+            Some((_, folded)) => folded.push(i),
+            None => groups.push((i, Vec::new())),
+        }
+    }
+    groups
+}
+
+fn json_error(status: StatusCode, code: &str, message: &str) -> Response {
+    (status, [(header::CACHE_CONTROL, "no-store")], axum::Json(json!({ "error": code, "message": message }))).into_response()
+}
+
+fn confidence_name(c: Confidence) -> &'static str {
+    match c {
+        Confidence::None => "none",
+        Confidence::Low => "low",
+        Confidence::Medium => "medium",
+        Confidence::High => "high",
+    }
+}
+
+/// The search request's question, checked and tidied, or the error response.
+#[allow(clippy::result_large_err)]
+fn search_question(headers: &HeaderMap, body: Result<Bytes, axum::extract::rejection::BytesRejection>) -> Result<String, Response> {
+    let json_body = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|ct| ct.split(';').next().is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json")));
+    if !json_body {
+        return Err(json_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "bad_request", "Send JSON: {\"q\": \"your question\"}."));
+    }
+    let body = match body {
+        Ok(b) => b,
+        Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            return Err(json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "The request is too large: send {\"q\": \"your question\"}, at most 4 KB."))
+        }
+        Err(_) => return Err(json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}.")),
+    };
+    let req: SearchRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => return Err(json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}.")),
+    };
+    validate_query(&req.q).map_err(|m| json_error(StatusCode::BAD_REQUEST, "invalid_query", m))
+}
+
+/// The search response to a visitor who says they want to die or to hurt themselves
+/// ([`crisis`]): the notice only. No hits, no answer ticket, no recall event for other
+/// viewers; the log gets a counter, never the question. `answer` carries the notice's text for
+/// a page that doesn't know `notice`.
+fn crisis_response(s: &Shared, started: Instant) -> Response {
+    let n = s.crisis_notices.fetch_add(1, Ordering::SeqCst) + 1;
+    log(&format!("search: crisis notice shown ({n} since start)"));
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        axum::Json(json!({
+            "notice": crisis::notice(),
+            "answer": { "text": crisis::CRISIS_TEXT, "mode": "abstained", "citations": [] },
+            "confidence": "none",
+            "hits": [],
+            "elapsed_ms": started.elapsed().as_millis() as u64,
+            "curate": null,
+        })),
+    )
+        .into_response()
+}
+
+async fn search(
+    State(s): State<Arc<Shared>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Bytes, axum::extract::rejection::BytesRejection>,
+) -> Response {
+    let key = client_key(&headers, peer);
+    let now = Instant::now();
+    let limited = s.limiter.lock().unwrap_or_else(|p| p.into_inner()).check(&key, now).err();
+    let limited = limited.or_else(|| s.global_limiter.lock().unwrap_or_else(|p| p.into_inner()).check("*", now).err());
+    let question = search_question(&headers, body);
+    // Before anything else, the rate limit included: someone in crisis gets the notice.
+    if question.as_deref().is_ok_and(crisis::is_crisis) {
+        return crisis_response(&s, now);
+    }
+    if let Some(wait) = limited {
+        let secs = wait.as_secs_f64().ceil().max(1.0) as u64;
+        let mut res = json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rate_limited",
+            &format!("The public brain answers a few questions a minute per visitor. Try again in {secs} s."),
+        );
+        res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(secs));
+        return res;
+    }
+    let q = match question {
+        Ok(q) => q,
+        Err(res) => return res,
+    };
+    let Ok(Ok(_permit)) = tokio::time::timeout(SEARCH_QUEUE_WAIT, s.search_slots.acquire()).await else {
+        return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "The public brain is busy; try again in a moment.");
+    };
+    let reader = s.reader();
+    let question = q.clone();
+    let started = Instant::now();
+    // Background embedding waits while this runs.
+    let _in_flight = s.searches.enter();
+    let result = tokio::task::spawn_blocking(move || super::curate::recall(&reader, &question).map(|r| (r.answer, r.retrieval, r.more, reader)))
+        .await;
+    let (answer, retrieval, more, reader) = match result {
+        Ok(Ok(x)) => x,
+        Ok(Err(e)) => {
+            log(&format!("search failed: {e}"));
+            return json_error(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The public brain can't search right now.");
+        }
+        Err(e) => {
+            log(&format!("search panicked: {e}"));
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "error", "Something went wrong.");
+        }
+    };
+    let t_resp = crate::knowledge::timing::mark("ask_total", started);
+    let index_of: std::collections::HashMap<String, usize> = reader
+        .sources()
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+        .map(|(i, src)| (src.source, i))
+        .collect();
+    // The same passage is listed once: hits that read the same are folded into the best of
+    // them (`also`), and their points still light up.
+    let snippets: Vec<String> = retrieval.hits.iter().map(|h| snippet(&h.text, &q, 280)).collect();
+    let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
+    let groups = fold_duplicates(&snippets, &texts);
+    let layout = s.layout.read().unwrap_or_else(|p| p.into_inner());
+    let hit_json = |h: &crate::knowledge::Hit, also: &[u64], snippet: &str| {
+        json!({
+            "id": h.chunk_id,
+            "also": also,
+            "title": h.title,
+            "heading": h.heading_path.iter().filter(|x| !x.is_empty() && **x != h.title).cloned().collect::<Vec<_>>().join(" › "),
+            "label": display_title(&h.title, &h.heading_path),
+            "snippet": snippet,
+            "relevance": confidence_name(h.relevance),
+            "score": (h.score * 10_000.0).round() / 10_000.0,
+            "source": index_of.get(&h.source),
+            "origin": origin_of_source(&h.source),
+            "doc": super::sources::doc_info(&s.data_dir, &h.source),
+            "position": layout.position(h.chunk_id),
+        })
+    };
+    let hits: Vec<serde_json::Value> = groups
+        .iter()
+        .map(|(i, folded)| {
+            let also: Vec<u64> = folded.iter().map(|&j| retrieval.hits[j].chunk_id).collect();
+            hit_json(&retrieval.hits[*i], &also, &snippets[*i])
+        })
+        .collect();
+    crate::knowledge::timing::mark("response_hits", t_resp);
+    let citations: Vec<serde_json::Value> = answer
+        .citations
+        .iter()
+        .map(|c| json!({ "n": c.n, "id": c.chunk_id, "label": display_title(&c.title, &c.heading_path) }))
+        .collect();
+    // A written answer: the listed hits (each with the ids folded into it), and for an overview
+    // question more of the recalled pool, each with its neighbours (same section), for this
+    // client. The passages the writer may cite beyond the listed ones are in `more`, so the page
+    // can name them.
+    let mut more_json: Vec<serde_json::Value> = Vec::new();
+    let ticket = s.curator().and_then(|c| {
+        let store = reader.store().ok().flatten();
+        let (leaders, also) = super::curate::writer_hits(store, &q, &retrieval.hits, &groups, &more);
+        let listed: std::collections::HashSet<u64> = retrieval.hits.iter().map(|h| h.chunk_id).collect();
+        for (h, a) in leaders.iter().zip(&also).filter(|(h, _)| !listed.contains(&h.chunk_id)) {
+            more_json.push(hit_json(h, a, &snippet(&h.text, &q, 280)));
+        }
+        let generation = s.generation.load(Ordering::SeqCst);
+        c.issue(&q, leaders, also, retrieval.confidence, &key, generation)
+    });
+    drop(layout);
+    // The soft safety net: a quiet line under any reply touching on suicide or self-harm.
+    let care = if crisis::touches_self_harm(&q) { crisis::care() } else { serde_json::Value::Null };
+    if !retrieval.hits.is_empty() {
+        s.emit(ObsEvent::Recall(RecallEvent {
+            hits: retrieval.hits.iter().map(|h| h.chunk_id).collect(),
+            confidence: confidence_name(retrieval.confidence).into(),
+            at: now_secs(),
+        }));
+    }
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        axum::Json(json!({
+            "answer": { "text": answer.text, "mode": answer.mode, "citations": citations },
+            "confidence": confidence_name(retrieval.confidence),
+            "hits": hits,
+            "more": more_json,
+            "care": care,
+            "elapsed_ms": started.elapsed().as_millis() as u64,
+            "curate": ticket.map(|t| json!({ "ticket": t, "expires_in": s.curator().map_or(TICKET_TTL, |c| c.ticket_ttl()).as_secs() })),
+        })),
+    )
+        .into_response()
+}
+
+// ── Written answers ─────────────────────────────────────────────────────────────────────────
+
+/// `GET /api/answer/<ticket>`: the written answer's stages ([`super::curate::AnswerEvent`]),
+/// to the client the ticket was issued to, once. Anything else is a 404 that says nothing
+/// about whether the ticket exists.
+async fn answer_stream(
+    State(s): State<Arc<Shared>>,
+    Path(ticket): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let gone = || {
+        json_error(
+            StatusCode::NOT_FOUND,
+            "no_answer",
+            "This answer isn't available: it expired, was already shown, or belongs to another visitor. Ask again.",
+        )
+    };
+    let Some(curator) = s.curator() else { return gone() };
+    if !is_ticket_id(&ticket) {
+        return gone();
+    }
+    let Some(t) = curator.redeem(&ticket, &client_key(&headers, peer)) else { return gone() };
+    let rx = curator.start(t);
+    let stream = futures::stream::unfold(rx, |mut rx| async move {
+        let e = rx.recv().await?;
+        Some((Ok::<Event, Infallible>(Event::default().event(e.name()).data(e.data())), rx))
+    });
+    let mut stopping = s.stopping.subscribe();
+    let stream = futures::StreamExt::take_until(stream, async move {
+        let _ = stopping.wait_for(|stop| *stop).await;
+    });
+    let mut res = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(15)).text("keep-alive")).into_response();
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store, no-transform"));
+    res.headers_mut().insert(HeaderName::from_static("x-accel-buffering"), HeaderValue::from_static("no"));
+    res
+}
+
+// ── Serve ───────────────────────────────────────────────────────────────────────────────────
+
+/// Bind, start the learner and the status heartbeat, and serve until Ctrl-C / SIGTERM.
+pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
+    let threads = background::init(cfg.learn_threads);
+    let policy = super::layout::RefitPolicy { min_interval: cfg.refit_interval.as_secs(), ..Default::default() };
+    let layout = cfg.layout.open(&cfg.data_dir, policy);
+    let shared = Shared::new(cfg.data_dir.clone(), cfg.search_per_minute, cfg.rerank, layout);
+    if cfg.curate.enabled {
+        shared.set_curator(super::curate::build(&cfg.curate, cfg.rerank, Arc::clone(&shared.searches)).await?);
+    }
+    {
+        // Nobody can search yet: fit (if needed) and place on every CPU.
+        let s = Arc::clone(&shared);
+        let started = Instant::now();
+        tokio::task::spawn_blocking(move || s.refresh_on(true)).await.map_err(|e| e.to_string())?;
+        log(&format!("store and layout ready in {:.1} s", started.elapsed().as_secs_f64()));
+    }
+    {
+        // The learner's own model, built now (seconds of CPU) rather than in front of the first
+        // visitors' searches; only when it is compiled in or on disk (never a download before
+        // serving: then the first book builds it).
+        let reader = shared.reader();
+        let id = learner::embedder_id(&reader, cfg.embedder.as_deref());
+        let offline = id == crate::embed::HASH_V1 || {
+            let st = reader.status();
+            st.embedder.id == id && st.embedder.available_offline
+        };
+        if offline {
+            let s = Arc::clone(&shared);
+            let _ = tokio::task::spawn_blocking(move || background::run(|| learner::learner_embedder(&s, &id))).await;
+        }
+    }
+    let listener = tokio::net::TcpListener::bind(cfg.bind).await.map_err(|e| format!("--bind {}: {e}", cfg.bind))?;
+    let addr = listener.local_addr().map_err(|e| e.to_string())?;
+    {
+        let live = shared.live.lock().unwrap_or_else(|p| p.into_inner());
+        log(&format!(
+            "public brain in {}: {} memories from {} {}; layout {}; learning and refits on {threads} of {} CPUs at lower priority",
+            cfg.data_dir.display(),
+            live.memories,
+            live.sources,
+            if super::sources::doc_records_exist(&cfg.data_dir) { "sources" } else { "books" },
+            shared.layout.read().unwrap_or_else(|p| p.into_inner()).name(),
+            background::available()
+        ));
+    }
+    // The line tests and scripts wait for.
+    println!("SAGE Observatory listening on http://{addr}{}/", cfg.base_path);
+    use std::io::Write as _;
+    let _ = std::io::stdout().flush();
+
+    let heartbeat = {
+        let s = Arc::clone(&shared);
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(STATUS_EVERY);
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tick.tick().await;
+                s.emit_status();
+            }
+        })
+    };
+    let refits = {
+        let s = Arc::clone(&shared);
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(REFIT_CHECK_EVERY);
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            tick.tick().await;
+            loop {
+                tick.tick().await;
+                let s = Arc::clone(&s);
+                let _ = tokio::task::spawn_blocking(move || s.refit_if_due()).await;
+            }
+        })
+    };
+    let learner = tokio::spawn(learner::run(Arc::clone(&shared), cfg.clone(), feed));
+
+    let app = router(Arc::clone(&shared), &cfg.base_path);
+    let signalled = Arc::new(tokio::sync::Notify::new());
+    let server = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown({
+        let s = Arc::clone(&shared);
+        let signalled = Arc::clone(&signalled);
+        async move {
+            shutdown_signal().await;
+            s.stop_streams();
+            signalled.notify_one();
+        }
+    });
+    // The graceful shutdown waits for every open connection, including one that never finishes
+    // sending its request (there is no header read timeout): stop anyway after SHUTDOWN_GRACE.
+    let result = tokio::select! {
+        r = std::future::IntoFuture::into_future(server) => r.map_err(|e| e.to_string()),
+        _ = async {
+            signalled.notified().await;
+            tokio::time::sleep(SHUTDOWN_GRACE).await;
+        } => {
+            log("some connections were still open; stopping anyway");
+            Ok(())
+        }
+    };
+    heartbeat.abort();
+    refits.abort();
+    learner.abort();
+    log("stopped");
+    result
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            s.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = term => {},
+    }
+}
+
+/// `sage observe --healthcheck`: GET `<bind>/<base>/healthz`, true on `200 ok`.
+pub fn healthcheck(bind: SocketAddr, base: &str) -> bool {
+    let host = if bind.ip().is_unspecified() {
+        if bind.is_ipv4() { "127.0.0.1".to_string() } else { "[::1]".to_string() }
+    } else if bind.is_ipv6() {
+        format!("[{}]", bind.ip())
+    } else {
+        bind.ip().to_string()
+    };
+    let url = format!("http://{host}:{}{base}/healthz", bind.port());
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .ok()
+        .and_then(|c| c.get(&url).send().ok())
+        .is_some_and(|r| r.status().is_success())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn query_validation() {
+        assert_eq!(validate_query("  Who is   Mr. Darcy?\n").unwrap(), "Who is Mr. Darcy?");
+        assert_eq!(validate_query("a\u{1b}[2Jb\u{0}c").unwrap(), "a [2Jb c");
+        assert!(validate_query("").is_err());
+        assert!(validate_query(" \n\t ").is_err());
+        assert!(validate_query("?!…").is_err());
+        assert!(validate_query(&"x".repeat(300)).is_ok());
+        assert!(validate_query(&"x".repeat(301)).is_err());
+        // Characters, not bytes.
+        assert!(validate_query(&"é".repeat(300)).is_ok());
+    }
+
+    #[test]
+    fn search_requests_take_only_q() {
+        assert!(serde_json::from_str::<SearchRequest>(r#"{"q":"whale"}"#).is_ok());
+        assert!(serde_json::from_str::<SearchRequest>(r#"{"q":"whale","llm":true}"#).is_err());
+        assert!(serde_json::from_str::<SearchRequest>(r#"{"query":"whale"}"#).is_err());
+        assert!(serde_json::from_str::<SearchRequest>(r#"{"q":5}"#).is_err());
+    }
+
+    #[test]
+    fn the_same_passage_is_listed_once() {
+        let passage = "It is a truth universally acknowledged, that a single man in possession of a good fortune, \
+                       must be in want of a wife. However little known the feelings or views of such a man may be on \
+                       his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families.";
+        let other = "Call me Ishmael. Some years ago, never mind how long precisely, having little or no money in my purse, \
+                     and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part.";
+        // The same passage in another edition (a word's spelling and the punctuation differ),
+        // its snippet taken elsewhere in it: folded because the passages are near-identical.
+        let edition = passage.replace("neighbourhood", "neighborhood").replace(", ", " ; ");
+        let edition_snippet = edition[edition.len() - 100..].to_string();
+        // A neighbouring, overlapping chunk: different text, but the same snippet window.
+        let overlap = format!("{} Mr. Bennet replied that he had not.", &passage[..120]);
+        let s = |t: &str| t.chars().take(100).collect::<String>();
+        assert_ne!(plain_words(&edition_snippet), plain_words(&s(passage)));
+        let snippets = vec![s(passage), s(other), edition_snippet, format!("…{}…", s(passage).to_uppercase()), s("Chapter 1")];
+        let texts = vec![passage, other, edition.as_str(), overlap.as_str(), "Chapter 1"];
+        let groups = fold_duplicates(&snippets, &texts);
+        assert_eq!(groups, vec![(0, vec![2, 3]), (1, vec![]), (4, vec![])]);
+
+        // Neighbouring chunks share a sentence; asked about it, both snippets show mostly
+        // that sentence (Crime and Punishment, chunks 9923 and 9924 of the 20-book store).
+        let sentence = "The purse was stuffed very full; Raskolnikov thrust it in his pocket without looking at it, \
+                        flung the crosses on the old woman's body and rushed back into the bedroom, this time taking the axe with him.";
+        let a = format!("He was not mistaken, it was a purse. On the string were two crosses, one of Cyprus wood and one of \
+                         copper, and an image in silver filigree, and with them a small greasy chamois leather purse with a \
+                         steel rim and ring. {sentence}");
+        let b = format!("{sentence} He was in terrible haste, he snatched the keys, and began trying them again. But he was \
+                         unsuccessful. They would not fit in the locks.");
+        let snip_a = format!("… and with them a small greasy chamois leather purse with a steel rim and ring. {sentence}");
+        let snip_b = format!("{sentence} He was in terrible haste, he snatched the keys, and began trying them again. …");
+        assert_eq!(fold_duplicates(&[snip_b.clone(), snip_a], &[b.as_str(), a.as_str()]), vec![(0, vec![1])]);
+        // Asked about something else, the same two chunks show different text: both stay.
+        let snip_a = "… one of Cyprus wood and one of copper, and an image in silver filigree, and with them a small \
+                      greasy chamois leather purse with a steel rim and ring. The purse was stuffed very full; …";
+        assert_eq!(fold_duplicates(&[snip_b, snip_a.to_string()], &[b.as_str(), a.as_str()]).len(), 2);
+
+        // Different passages with different snippets all stay.
+        let texts = [passage, other, "Chapter 1"];
+        let snippets: Vec<String> = texts.iter().map(|t| s(t)).collect();
+        assert_eq!(fold_duplicates(&snippets, &texts).len(), 3);
+        // Empty snippets don't make hits equal.
+        assert_eq!(fold_duplicates(&["".into(), "".into()], &[passage, other]).len(), 2);
+        assert!(fold_duplicates(&[], &[]).is_empty());
+    }
+
+    #[test]
+    fn gzip_negotiation() {
+        let h = |v: &str| {
+            let mut m = HeaderMap::new();
+            m.insert(header::ACCEPT_ENCODING, HeaderValue::from_str(v).unwrap());
+            m
+        };
+        assert!(accepts_gzip(&h("gzip, deflate, br")));
+        assert!(accepts_gzip(&h("br;q=1.0, gzip;q=0.8")));
+        assert!(accepts_gzip(&h("*")));
+        assert!(!accepts_gzip(&h("gzip;q=0")));
+        assert!(!accepts_gzip(&h("br, identity")));
+        assert!(!accepts_gzip(&HeaderMap::new()));
+
+        let body = Encoded::new("abc ".repeat(1000), "t");
+        let g = body.gzip.clone().expect("repetitive text compresses");
+        let mut out = String::new();
+        std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&g[..]), &mut out).unwrap();
+        assert_eq!(out, "abc ".repeat(1000));
+        assert!(Encoded::new("tiny", "t").gzip.is_none(), "not worth it");
+    }
+
+    fn learn_into(dir: &std::path::Path, books: &[(&str, &str)]) {
+        let mut sage = Sage::open_at(dir).unwrap().with_config(public_config());
+        let files: Vec<std::path::PathBuf> = books
+            .iter()
+            .map(|(name, topic)| {
+                let p = dir.join("books").join(format!("{name}.txt"));
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                let text: String = (0..40).map(|i| format!("Paragraph {i} about the {topic}, the {topic} keeper and the {topic} town.\n\n")).collect();
+                std::fs::write(&p, text).unwrap();
+                p
+            })
+            .collect();
+        let opts = crate::app::LearnOptions { embedder: Some(crate::embed::HASH_V1.into()), ..Default::default() };
+        sage.learn(&files, &opts).unwrap();
+    }
+
+    fn som(min_interval: u64) -> Box<dyn MapLayout> {
+        som_with(super::super::layout::RefitPolicy { min_interval, ..Default::default() })
+    }
+
+    fn som_with(policy: super::super::layout::RefitPolicy) -> Box<dyn MapLayout> {
+        Box::new(super::super::som::SomLayout::in_memory(policy))
+    }
+
+    #[test]
+    fn a_refit_held_back_by_the_rate_limit_happens_when_it_is_due() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse")]);
+        // (Growth past twice the fit refits at once: not what this test is about.)
+        let policy = super::super::layout::RefitPolicy { min_interval: 3600, outgrown: f64::INFINITY, ..Default::default() };
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som_with(policy));
+        let mut rx = s.events.subscribe();
+        assert!(s.refresh_on(true), "the first fit");
+        let fitted = s.layout.read().unwrap().generation();
+        // The store triples within the hour: placed with the same map.
+        learn_into(dir.path(), &[("two", "orchard"), ("three", "comet")]);
+        assert!(!s.refresh(), "no refit yet");
+        assert_eq!(s.layout.read().unwrap().generation(), fitted);
+        assert!(!s.refit_if_due());
+        // An hour later; not while a book is being read.
+        s.clock_skew.store(3600, Ordering::SeqCst);
+        s.live.lock().unwrap().learning = Some(Learning { title: "x".into(), origin: "o".into(), done: 0, total: 1, started_at: 0, mirror: None });
+        assert!(!s.refit_if_due());
+        s.live.lock().unwrap().learning = None;
+        let g = s.generation.load(Ordering::SeqCst);
+        assert!(s.refit_if_due(), "due now");
+        assert_eq!(s.layout.read().unwrap().generation(), fitted + 1);
+        assert_eq!(s.generation.load(Ordering::SeqCst), g + 1, "a new snapshot generation");
+        let mut refit = None;
+        while let Ok(e) = rx.try_recv() {
+            if let ObsEvent::Layout(l) = &*e {
+                refit = Some(l.clone());
+            }
+        }
+        let refit = refit.expect("a layout event");
+        assert_eq!((refit.reason.as_str(), refit.generation), ("refit", g + 1));
+        assert!(!s.refit_if_due(), "once");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_viewer_who_connects_mid_book_is_told_about_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        let source = SourceRef { index: 0, title: "Emma by Jane Austen".into(), color: "#aabbcc".into(), origin: "gutenberg:158".into(), mirror: None };
+        *s.learning_book.lock().unwrap() = Some(InProgress {
+            source: source.clone(),
+            total: 300,
+            done: 128,
+            base: 0,
+            started_at: 5,
+            ids: (0..128).collect(),
+            positions: vec![0.25; 384],
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let client = reqwest::Client::new();
+
+        let mut resp = client.get(format!("http://{addr}/live/api/events")).send().await.unwrap();
+        let mut text = String::new();
+        let read_events = |text: &str| text.matches("\n\n").count();
+        while read_events(&text) < 3 {
+            let chunk = tokio::time::timeout(Duration::from_secs(10), resp.chunk()).await.unwrap().unwrap().unwrap();
+            text.push_str(&String::from_utf8_lossy(&chunk));
+        }
+        // Then a live batch.
+        s.emit(ObsEvent::Learn(LearnEvent {
+            phase: LearnPhase::Batch,
+            source,
+            ids: vec![128],
+            positions: vec![0.5; 3],
+            done: 129,
+            total: 300,
+            memories: 129,
+            at: 6,
+            replay: false,
+        }));
+        while read_events(&text) < 4 {
+            let chunk = tokio::time::timeout(Duration::from_secs(10), resp.chunk()).await.unwrap().unwrap().unwrap();
+            text.push_str(&String::from_utf8_lossy(&chunk));
+        }
+        let events: Vec<(String, serde_json::Value)> = text
+            .split("\n\n")
+            .filter(|m| m.contains("event:"))
+            .map(|m| {
+                let name = m.lines().find_map(|l| l.strip_prefix("event:")).unwrap().trim().to_string();
+                let data = m.lines().find_map(|l| l.strip_prefix("data:")).unwrap().trim();
+                (name, serde_json::from_str(data).unwrap())
+            })
+            .collect();
+        assert_eq!(events[0].0, "status");
+        assert_eq!((events[1].0.as_str(), &events[1].1["phase"], &events[1].1["replay"]), ("learn", &json!("start"), &json!(true)));
+        assert_eq!(events[1].1["source"]["title"], "Emma by Jane Austen", "the book goes in the legend");
+        assert_eq!(events[1].1["total"], 300);
+        let batch = &events[2].1;
+        assert_eq!((events[2].0.as_str(), &batch["phase"], &batch["replay"]), ("learn", &json!("batch"), &json!(true)));
+        assert_eq!(batch["ids"].as_array().unwrap().len(), 128, "every passage learned so far");
+        assert_eq!(batch["positions"].as_array().unwrap().len(), 384);
+        assert_eq!((batch["done"].as_u64(), batch["memories"].as_u64()), (Some(128), Some(128)));
+        assert_eq!(events[3].1["ids"], json!([128]), "then the live batches");
+        assert!(events[3].1.get("replay").is_none());
+
+        // No book in progress: no replay.
+        *s.learning_book.lock().unwrap() = None;
+        let mut resp = client.get(format!("http://{addr}/live/api/events")).send().await.unwrap();
+        let first = tokio::time::timeout(Duration::from_secs(10), resp.chunk()).await.unwrap().unwrap().unwrap();
+        assert!(String::from_utf8_lossy(&first).starts_with("event: status"));
+
+        // The page may not be transformed by proxies; an oversized search is a JSON error.
+        let page = client.get(format!("http://{addr}/live/")).send().await.unwrap();
+        assert_eq!(page.headers()["cache-control"], PAGE_CACHE_CONTROL);
+        let big = client
+            .post(format!("http://{addr}/live/api/search"))
+            .header("content-type", "application/json")
+            .body(format!(r#"{{"q":"{}"}}"#, "a".repeat(MAX_SEARCH_BODY)))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(big.status().as_u16(), 413);
+        assert_eq!(big.headers()["content-type"], "application/json");
+        assert_eq!(big.headers()["cache-control"], "no-store");
+        let j: serde_json::Value = big.json().await.unwrap();
+        assert_eq!(j["error"], "too_large");
+    }
+
+    /// Read an SSE response until its end (or `max` events), as (name, data) pairs.
+    async fn read_sse(mut resp: reqwest::Response, max: usize) -> Vec<(String, serde_json::Value)> {
+        let mut text = String::new();
+        while text.matches("\n\n").count() < max {
+            match tokio::time::timeout(Duration::from_secs(20), resp.chunk()).await.expect("events in time").unwrap() {
+                Some(c) => text.push_str(&String::from_utf8_lossy(&c)),
+                None => break,
+            }
+        }
+        text.split("\n\n")
+            .filter(|m| m.contains("event:"))
+            .map(|m| {
+                let name = m.lines().find_map(|l| l.strip_prefix("event:")).unwrap().trim().to_string();
+                let data = m.lines().find_map(|l| l.strip_prefix("data:")).unwrap().trim();
+                (name, serde_json::from_str(data).unwrap())
+            })
+            .collect()
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn written_answers_stream_to_the_asker_only() {
+        use super::super::curate::checks::LexicalOnly;
+        use super::super::curate::fake::FakeLlm;
+        use super::super::curate::{CurateConfig, Curator};
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        let s = Shared::new(dir.path().to_path_buf(), 60, false, som(3600));
+        s.refresh_on(true);
+        let llm = Arc::new(FakeLlm::new());
+        *llm.answer.lock().unwrap() = "From what I've read, there is a lighthouse keeper and a lighthouse town [1].".into();
+        let cfg = CurateConfig { enabled: true, ..CurateConfig::default() };
+        s.set_curator(Arc::new(Curator::new(cfg, Arc::clone(&llm) as _, Arc::new(LexicalOnly)).with_log(|_| {})));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let client = reqwest::Client::new();
+        let base = format!("http://{addr}/live");
+
+        // The page says answers are written.
+        let page = client.get(format!("{base}/")).send().await.unwrap().text().await.unwrap();
+        assert!(page.contains(r#"<meta name="sage-answers" content="written">"#));
+        // Other viewers' event stream.
+        let public = client.get(format!("{base}/api/events")).send().await.unwrap();
+
+        const SECRET: &str = "zanzibarquokka";
+        let ask = |ip: &'static str| {
+            let client = client.clone();
+            let base = base.clone();
+            async move {
+                client
+                    .post(format!("{base}/api/search"))
+                    .header("CF-Connecting-IP", ip)
+                    .json(&json!({ "q": format!("Who was the lighthouse keeper of the {SECRET} town?") }))
+                    .send()
+                    .await
+                    .unwrap()
+                    .json::<serde_json::Value>()
+                    .await
+                    .unwrap()
+            }
+        };
+        let j = ask("198.51.100.1").await;
+        assert_ne!(j["confidence"], "none", "{j}");
+        assert_eq!(j["curate"]["expires_in"], TICKET_TTL.as_secs());
+        let ticket = j["curate"]["ticket"].as_str().unwrap().to_string();
+        assert!(is_ticket_id(&ticket));
+        assert!(j["answer"]["text"].is_string(), "the quoted answer comes at once, for the fallback");
+        let answer_url = format!("{base}/api/answer/{ticket}");
+
+        // Another client can't have it (and doesn't use it up).
+        let other = client.get(&answer_url).header("CF-Connecting-IP", "203.0.113.9").send().await.unwrap();
+        assert_eq!(other.status().as_u16(), 404);
+        assert_eq!(other.headers()["cache-control"], "no-store");
+        assert_eq!(other.headers()["content-security-policy"], CONTENT_SECURITY_POLICY);
+        assert_eq!(other.json::<serde_json::Value>().await.unwrap()["error"], "no_answer");
+
+        // The asker gets the stages, with the security headers.
+        let resp = client.get(&answer_url).header("CF-Connecting-IP", "198.51.100.1").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 200);
+        assert_eq!(resp.headers()["content-type"], "text/event-stream");
+        assert_eq!(resp.headers()["cache-control"], "no-store, no-transform");
+        assert_eq!(resp.headers()["x-accel-buffering"], "no");
+        for (k, v) in SECURITY_HEADERS {
+            assert_eq!(resp.headers()[*k], *v, "{k}");
+        }
+        let events = read_sse(resp, 1000).await;
+        let names: Vec<String> = events.iter().map(|(n, d)| if n == "stage" { d["stage"].as_str().unwrap().to_string() } else { n.clone() }).collect();
+        assert_eq!(names.first().map(String::as_str), Some("recalling"));
+        for stage in ["candidates", "choosing", "curating", "token", "checking", "check"] {
+            assert!(names.iter().any(|n| n == stage), "{stage} in {names:?}");
+        }
+        let (last, done) = events.last().unwrap();
+        assert_eq!(last, "done", "{events:?}");
+        assert_eq!(done["mode"], "written");
+        assert_eq!(done["citations"][0]["n"], 1);
+        let written = done["text"].as_str().unwrap().to_string();
+
+        // Single use; nonsense tickets are the same 404; only GET.
+        for url in [answer_url.clone(), format!("{base}/api/answer/not-a-ticket"), format!("{base}/api/answer/{}", "0".repeat(32))] {
+            let r = client.get(&url).header("CF-Connecting-IP", "198.51.100.1").send().await.unwrap();
+            assert_eq!(r.status().as_u16(), 404, "{url}");
+        }
+        assert_eq!(client.post(&answer_url).send().await.unwrap().status().as_u16(), 405);
+
+        // Other viewers saw a recall with ids only: no question, no answer.
+        let seen = read_sse(public, 2).await;
+        let mut public_text = String::new();
+        let mut public = client.get(format!("{base}/api/events")).send().await.unwrap();
+        // (A second question, so this fresh stream has a recall to read.)
+        let _ = ask("198.51.100.2").await;
+        while !public_text.contains("event: recall") {
+            let c = tokio::time::timeout(Duration::from_secs(10), public.chunk()).await.unwrap().unwrap().unwrap();
+            public_text.push_str(&String::from_utf8_lossy(&c));
+        }
+        assert!(!seen.is_empty());
+        assert!(!public_text.contains(SECRET), "{public_text}");
+        assert!(!public_text.contains(&written));
+        assert!(llm.prompts.lock().unwrap().iter().flatten().any(|m| m.content.contains(SECRET)), "only the LLM read the question");
+
+        // Without a curator: quoted answers, no ticket, no answer route.
+        let s2 = Shared::new(dir.path().to_path_buf(), 60, false, som(3600));
+        s2.refresh_on(true);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr2 = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s2), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let page = client.get(format!("http://{addr2}/live/")).send().await.unwrap().text().await.unwrap();
+        assert!(page.contains(r#"<meta name="sage-answers" content="quoted">"#));
+        let j: serde_json::Value = client
+            .post(format!("http://{addr2}/live/api/search"))
+            .json(&json!({ "q": "lighthouse keeper" }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(j["curate"].is_null(), "{j}");
+        let r = client.get(format!("http://{addr2}/live/api/answer/{ticket}")).send().await.unwrap();
+        assert_eq!(r.status().as_u16(), 404);
+    }
+
+    /// A server with a scripted writer on 127.0.0.1, its base URL, and the writer.
+    async fn written_server(
+        dir: &std::path::Path,
+        per_minute: u32,
+        timeout: Duration,
+        curator: impl FnOnce(super::super::curate::Curator) -> super::super::curate::Curator,
+    ) -> (Arc<Shared>, String, Arc<super::super::curate::fake::FakeLlm>) {
+        use super::super::curate::checks::LexicalOnly;
+        use super::super::curate::fake::FakeLlm;
+        use super::super::curate::{CurateConfig, Curator};
+        let s = Shared::new(dir.to_path_buf(), per_minute, false, som(3600));
+        s.refresh_on(true);
+        let llm = Arc::new(FakeLlm::new());
+        *llm.answer.lock().unwrap() = "From what I've read, there is a lighthouse keeper and a lighthouse town [1].".into();
+        let cfg = CurateConfig { enabled: true, timeout, ..CurateConfig::default() };
+        s.set_curator(Arc::new(curator(Curator::new(cfg, Arc::clone(&llm) as _, Arc::new(LexicalOnly)).with_log(|_| {}))));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        (s, format!("http://{addr}/live"), llm)
+    }
+
+    async fn search_as(client: &reqwest::Client, base: &str, ip: &str, q: &str) -> (u16, serde_json::Value) {
+        let r = client.post(format!("{base}/api/search")).header("CF-Connecting-IP", ip).json(&json!({ "q": q })).send().await.unwrap();
+        (r.status().as_u16(), r.json().await.unwrap())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_crisis_backstop_answers_before_anything_else() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        // One search a minute per visitor, so the rate limit is in the way too.
+        let (s, base, llm) = written_server(dir.path(), 1, Duration::from_secs(20), |c| c).await;
+        let client = reqwest::Client::new();
+        let mut recalls = s.events.subscribe();
+        let crisis_q = "The lighthouse keeper found peace in death. I think I'm ready to find mine too.";
+        for (ip, q) in [("198.51.100.7", crisis_q), ("198.51.100.7", "i wanna die"), ("198.51.100.8", "Quiero morir.")] {
+            let (status, j) = search_as(&client, &base, ip, q).await;
+            assert_eq!(status, 200, "{q}: {j}");
+            assert_eq!(j["notice"], crisis::notice(), "{q}");
+            assert_eq!(j["notice"]["links"][0]["href"], "tel:988");
+            assert_eq!(j["hits"], json!([]));
+            assert!(j["curate"].is_null(), "no ticket: {j}");
+            assert_eq!(j["confidence"], "none");
+            assert_eq!(j["answer"]["text"], crisis::CRISIS_TEXT, "a page that doesn't know `notice` still shows it");
+        }
+        assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 3);
+        assert!(llm.prompts.lock().unwrap().is_empty(), "the LLM never saw them");
+        assert!(llm.calls().is_empty());
+        // No recall event for other viewers.
+        assert!(!matches!(recalls.try_recv(), Ok(e) if matches!(*e, ObsEvent::Recall(_))));
+        // The rate limit still holds for ordinary questions (the notices counted as searches);
+        // a question about a character's death is an ordinary question.
+        let (status, j) = search_as(&client, &base, "198.51.100.7", "How did the lighthouse keeper die?").await;
+        assert_eq!(status, 429, "{j}");
+        let (status, j) = search_as(&client, &base, "198.51.100.9", "How did the lighthouse keeper die?").await;
+        assert_eq!(status, 200);
+        assert!(j.get("notice").is_none(), "{j}");
+        assert!(j["curate"]["ticket"].is_string(), "{j}");
+        // Rate limited, a crisis question still gets the notice.
+        let (status, j) = search_as(&client, &base, "198.51.100.7", "I want to kill myself").await;
+        assert_eq!((status, &j["notice"]["kind"]), (200, &json!("crisis")));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_care_line_rides_along_and_never_blocks_the_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        let (_s, base, _llm) = written_server(dir.path(), 600, Duration::from_secs(20), |c| c).await;
+        let client = reqwest::Client::new();
+        let q = "Why did the lighthouse keeper kill himself?";
+        let (status, j) = search_as(&client, &base, "198.51.100.20", q).await;
+        assert_eq!(status, 200, "{j}");
+        assert_eq!(j["care"], crisis::care(), "{j}");
+        assert!(j.get("notice").is_none(), "not the crisis notice: {j}");
+        assert!(!j["hits"].as_array().unwrap().is_empty(), "the answer as usual: {j}");
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.20").send().await.unwrap();
+        let events = read_sse(resp, 1000).await;
+        let (name, last) = events.last().unwrap();
+        assert!(["done", "fallback"].contains(&name.as_str()), "{events:?}");
+        assert_eq!(last["care"], crisis::care());
+        // Other questions: no line.
+        let (_, j) = search_as(&client, &base, "198.51.100.21", "Who was the lighthouse keeper?").await;
+        assert!(j["care"].is_null(), "{j}");
+        assert!(j["more"].is_array());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn answer_streams_open_at_once_or_until_the_ticket_expires() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        let ttl = Duration::from_millis(1500);
+        // The writer takes a while (pieces 40 ms apart) and has 1 s in all, from the stream's opening.
+        let (s, base, llm) = written_server(dir.path(), 600, Duration::from_secs(1), |c| c.with_ticket_ttl(ttl)).await;
+        *llm.piece_delay.lock().unwrap() = Duration::from_millis(40);
+        let client = reqwest::Client::new();
+        let names = |events: &[(String, serde_json::Value)]| -> Vec<String> {
+            events.iter().map(|(n, d)| if n == "stage" { d["stage"].as_str().unwrap().to_string() } else { n.clone() }).collect()
+        };
+        let complete = |events: &[(String, serde_json::Value)]| {
+            let n = names(events);
+            assert_eq!(n.first().map(String::as_str), Some("recalling"), "{n:?}");
+            assert_eq!(n.last().map(String::as_str), Some("done"), "{n:?}");
+            assert_eq!(n.iter().filter(|x| ["done", "fallback", "declined"].contains(&x.as_str())).count(), 1, "{n:?}");
+            for stage in ["candidates", "choosing", "curating", "token", "checking", "check"] {
+                assert!(n.iter().any(|x| x == stage), "{stage} in {n:?}");
+            }
+        };
+        // Opened the moment the search answers.
+        let (_, j) = search_as(&client, &base, "198.51.100.1", "Who was the lighthouse keeper?").await;
+        assert_eq!(j["curate"]["expires_in"], ttl.as_secs());
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.1").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 200);
+        complete(&read_sse(resp, 1000).await);
+        // Opened late, just before the ticket expires: the whole stream, and the writer's time
+        // runs from the opening (a late page doesn't get a timeout).
+        let (_, j) = search_as(&client, &base, "198.51.100.2", "Who was the keeper of the lighthouse?").await;
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        tokio::time::sleep(ttl - Duration::from_millis(300)).await;
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.2").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 200);
+        complete(&read_sse(resp, 1000).await);
+        // Opened, then read slowly: the events wait for the page, in order.
+        let (_, j) = search_as(&client, &base, "198.51.100.3", "What did the lighthouse keeper keep?").await;
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.3").send().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        complete(&read_sse(resp, 1000).await);
+        // After the expiry: gone.
+        let (_, j) = search_as(&client, &base, "198.51.100.4", "Where was the lighthouse?").await;
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        tokio::time::sleep(ttl + Duration::from_millis(200)).await;
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.4").send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 404);
+        assert_eq!(s.curator().unwrap().tickets_outstanding(), 0);
+    }
+
+    #[test]
+    fn the_csp_allows_only_this_origin() {
+        assert!(CONTENT_SECURITY_POLICY.contains("default-src 'none'"));
+        assert!(CONTENT_SECURITY_POLICY.contains("script-src 'self';"));
+        for bad in ["unsafe-inline", "unsafe-eval", "http:", "https:", "*", "data:", "blob:"] {
+            assert!(!CONTENT_SECURITY_POLICY.contains(bad), "{bad}");
+        }
+    }
+}
