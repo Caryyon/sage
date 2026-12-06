@@ -1,0 +1,30 @@
+{
+  "a3-corr": {
+    "learn": ["--cube"], "remember": ["--cube"],
+    "search": ["--cube", "--cube-arm", "corr"], "ask": ["--cube", "--cube-arm", "corr"]
+  },
+  "a3-bridge": {
+    "search": ["--cube", "--cube-arm", "bridge"], "ask": ["--cube", "--cube-arm", "bridge"]
+  },
+  "a3-bridge-corr": {
+    "learn": ["--cube"], "remember": ["--cube"],
+    "search": ["--cube", "--cube-arm", "bridge-corr"], "ask": ["--cube", "--cube-arm", "bridge-corr"]
+  },
+  "a3-null": {
+    "search": ["--cube", "--cube-arm", "bridge"], "ask": ["--cube", "--cube-arm", "bridge"],
+    "dream": ["--no-bridges"]
+  },
+  "a3-bridge-llm": {
+    "search": ["--cube", "--cube-arm", "bridge"], "ask": ["--cube", "--cube-arm", "bridge"],
+    "dream": ["--llm", "--bridge-verify", "llm", "--llm-calls", "400"]
+  },
+  "a3-bridge-tight": {
+    "search": ["--cube", "--cube-arm", "bridge", "--cube-gate", "tight"],
+    "ask": ["--cube", "--cube-arm", "bridge", "--cube-gate", "tight"]
+  },
+  "a3-bridge-corr-tight": {
+    "learn": ["--cube"], "remember": ["--cube"],
+    "search": ["--cube", "--cube-arm", "bridge-corr", "--cube-gate", "tight"],
+    "ask": ["--cube", "--cube-arm", "bridge-corr", "--cube-gate", "tight"]
+  }
+}

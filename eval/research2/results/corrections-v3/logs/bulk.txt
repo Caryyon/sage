@@ -1,0 +1,7 @@
+v07-1: research dev 20.89 s (failures []), books 808.682 s rc=0
+CORR6-1: research dev 20.152 s (failures []), books 486.028 s rc=0
+CORR6-2: research dev 23.178 s (failures []), books 483.963 s rc=0
+v07-2: research dev 21.47 s (failures []), books 905.247 s rc=0
+A0: research dev 19.795 s (failures []), books 469.462 s rc=0
+CORR5: research dev 24.744 s (failures []), books 1175.495 s rc=0
+BULK EXIT 0

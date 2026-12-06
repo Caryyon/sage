@@ -1,0 +1,53 @@
+TRAVEL BOOKINGS: forwarded confirmations
+(I book travel for the leadership team and keep the confirmations here, newest last.)
+
+----------------------------------------------------------------------
+TB-2588  Flight
+Passenger: R. Achterberg
+Finnair AY 0073, Helsinki (HEL) to Sapporo New Chitose (CTS), 02 Oct 2026, dep 17:25.
+Return AY 0074, 21 Oct 2026. Connecting from Manchester on AY 1362.
+Purpose: annual leave (booked privately, paid by passenger).
+
+----------------------------------------------------------------------
+TB-2601  Hotel
+Guest: P. Venkataraman
+Hotel Kauppi, Tampere, 2 nights, 20 to 22 Oct 2026. Purpose: production audit at Arvola.
+Breakfast included. Late arrival noted (after 23:00).
+
+----------------------------------------------------------------------
+TB-2611  Rail
+Passengers: R. Achterberg, the booker (me)
+Edinburgh Waverley to Corrour, dep 07:15, arr 10:58. Return the same day, dep 16:10.
+Purpose: Glenrannoch Lodge site visit.
+Note: Corrour is the nearest station to Glenrannoch Lodge; the lodge minibus meets the
+07:15 service. There is no road to Corrour, so the minibus is the only way on.
+
+----------------------------------------------------------------------
+TB-2620  Ferry
+Passengers: O. Haverkamp + 1
+Vardø to Skarvøy, 08:40, 6 Nov 2026. Foot passengers only; the ferry does not carry
+vehicles on this route. Two equipment crates booked as freight.
+
+----------------------------------------------------------------------
+TB-2634  Cottage (personal)
+Pendower Cove, Cornwall, 15 to 17 Jan 2027, 2 guests.
+Self check-in from 16:00, key safe 2741. Wood for the stove is in the lean-to.
+Dogs allowed, max one. Paid in full.
+
+----------------------------------------------------------------------
+TB-2642  Flight
+Passenger: Y. Demirci
+Manchester to Tallinn via Riga, 27 Nov 2026, airBaltic. Return 29 Nov.
+Purpose: quality review with the firmware group.
+
+----------------------------------------------------------------------
+TB-2647  Hotel
+Guest: I. Vasquez-Holm
+Hotel Telegraaf, Tallinn, 3 nights, 1 to 4 Dec 2026. Purpose: annual planning with the
+Tallinn office. Quiet room requested, away from the lift.
+
+----------------------------------------------------------------------
+TB-2651  Car hire
+Driver: D. Murrough
+Leeds Bradford Airport, 9 to 11 Dec 2026, compact estate. Purpose: customer visits in the
+Dales. Excess waiver declined; company insurance applies.

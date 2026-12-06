@@ -1,0 +1,49 @@
+BRACKENRIDGE INSTRUMENTS LTD
+Minutes of the board meeting held on 24 September 2026, Calder Wick
+
+Present: Marguerite Oyelaran (chair, non-executive), Ingrid Vasquez-Holm (CTO),
+Hugo Brannigan (finance director), Alasdair Penhaligon (CEO), Rukmini Desai
+(non-executive). In attendance: Roz Achterberg (minutes).
+
+1. Minutes and matters arising
+The minutes of the July meeting were approved. The action on insurance cover for the
+field station is complete.
+
+2. Accounts to August
+Hugo Brannigan presented the management accounts. Revenue for the eight months was 6%
+ahead of plan, driven by gateway sales; gross margin was two points below plan because
+of air freight on the classroom sensor shipment. Cash covers eleven months of costs at
+the current rate.
+
+3. FY27 funding for product work
+The board considered the funding requests for next year.
+- Galena: £180,000 approved for FY27, released in two tranches; the second tranche
+  depends on the cold-weather test results.
+- Cinnabar: £64,000 approved, conditional on the schools trust deciding by Easter
+  whether to buy the sensors.
+- Garnet: no change to the chartered amount.
+The CTO noted that platform work (firmware, gateway) is funded from the core
+engineering line and is not listed separately.
+
+4. Tallinn
+The Tallinn office lease was extended to March 2029, at the same rent for the first two
+years. The board asked for a short note on whether to add desks in 2028.
+
+5. River radar production
+The second Feldspar production batch was deferred to Q2 2027 so that the stiffer bracket
+can be fitted at the factory rather than retrofitted.
+
+6. Suppliers
+The board accepted a 6% price rise from Pemberton Cells, effective 1 October, noting that
+alternative suppliers were quoted higher and would need a qualification cycle.
+
+7. People
+The hiring freeze is lifted from 1 January. The hiring plan for 2027 will come to the
+November meeting. The board recorded its thanks to the support team for their work during
+the summer.
+
+8. Any other business
+Rukmini Desai asked for a customer-satisfaction measure in the quarterly report. The CTO
+will propose one.
+
+Next meeting: 26 November 2026.

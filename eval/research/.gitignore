@@ -1,0 +1,4 @@
+results/*.json
+__pycache__/
+!results/frozen/
+!results/frozen/*.json

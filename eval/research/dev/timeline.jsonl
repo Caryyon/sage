@@ -1,0 +1,38 @@
+{"id": "t01", "action": "remember", "text": "Bike lock combination: 4177.", "important": false, "purpose": "one-shot O1"}
+{"id": "t02", "action": "remember", "text": "The workshop wifi password is copper-kettle-58.", "important": true, "purpose": "salience P01 (important first)"}
+{"id": "t03", "action": "remember", "text": "The guest wifi password is paper-lantern-12.", "important": false, "purpose": "salience P01"}
+{"id": "t04", "action": "learn", "path": "later/obsidian-console-port.txt", "important": false, "purpose": "correction C01"}
+{"id": "t05", "action": "remember", "text": "Kit's shoe size is 42 EU.", "important": false, "purpose": "one-shot O2"}
+{"id": "t06", "action": "remember", "text": "Aunt Hester's birthday is on 9 March.", "important": false, "purpose": "salience P02 (plain first)"}
+{"id": "t07", "action": "remember", "text": "Mum's birthday is on 23 March.", "important": true, "purpose": "salience P02"}
+{"id": "t08", "action": "remember", "text": "Pemberton Cells' lead time on lithium cells is now 11 weeks.", "important": false, "purpose": "correction C03"}
+{"id": "t09", "action": "learn", "path": "later/offsite-new-dates.md", "important": false, "purpose": "correction C02"}
+{"id": "t10", "action": "remember", "text": "The plumber who fixed the kitchen leak was Desmond Farrow from Farrow & Sons.", "important": false, "purpose": "one-shot O3"}
+{"id": "t11", "action": "remember", "text": "My dentist appointment is on 4 December at 09:20.", "important": true, "purpose": "salience P03 (important first)"}
+{"id": "t12", "action": "remember", "text": "Kit's dentist appointment is on 11 December at 14:00.", "important": false, "purpose": "salience P03"}
+{"id": "t13", "action": "learn", "path": "salience/home-insurance.md", "important": false, "purpose": "salience P04 (plain first)"}
+{"id": "t14", "action": "learn", "path": "salience/car-insurance.md", "important": true, "purpose": "salience P04"}
+{"id": "t15", "action": "remember", "text": "The HQ front door code was changed this morning; it is now 7720.", "important": false, "purpose": "correction C04"}
+{"id": "t16", "action": "remember", "text": "Airport car park: level 3, row G.", "important": false, "purpose": "one-shot O4"}
+{"id": "t17", "action": "remember", "text": "The building alarm code is 5512.", "important": true, "purpose": "salience P05 (important first)"}
+{"id": "t18", "action": "remember", "text": "The garage alarm code is 6604.", "important": false, "purpose": "salience P05"}
+{"id": "t19", "action": "learn", "path": "later/garnet-pilot-update.md", "important": false, "purpose": "correction C05"}
+{"id": "t20", "action": "learn", "path": "salience/vet-routine.md", "important": false, "purpose": "salience P06 (plain first)"}
+{"id": "t21", "action": "learn", "path": "salience/vet-emergency.md", "important": true, "purpose": "salience P06"}
+{"id": "t22", "action": "remember", "text": "The team potluck is moving to the back room of the Railway Arms.", "important": false, "purpose": "correction C06"}
+{"id": "t23", "action": "remember", "text": "The library copy of 'Salt and Signal' is due back on 19 December.", "important": false, "purpose": "one-shot O5"}
+{"id": "t24", "action": "remember", "text": "The boiler service is due on 18 January.", "important": true, "purpose": "salience P07 (important first)"}
+{"id": "t25", "action": "remember", "text": "The car service is due on 2 February.", "important": false, "purpose": "salience P07"}
+{"id": "t26", "action": "remember", "text": "Council letter: our bin collection day has changed to Thursday.", "important": false, "purpose": "correction C07"}
+{"id": "t27", "action": "learn", "path": "later/malachite-2-4-release-notes.md", "important": false, "purpose": "correction C08"}
+{"id": "t28", "action": "remember", "text": "Oona takes oat milk in her coffee.", "important": false, "purpose": "one-shot O6"}
+{"id": "t29", "action": "learn", "path": "salience/coffee-chat-room.md", "important": false, "purpose": "salience P08 (plain first)"}
+{"id": "t30", "action": "learn", "path": "salience/board-review-room.md", "important": true, "purpose": "salience P08"}
+{"id": "t31", "action": "remember", "text": "Timetable change: the Edinburgh to Corrour service now departs at 08:02.", "important": false, "purpose": "correction C09"}
+{"id": "t32", "action": "remember", "text": "Kit is allergic to penicillin.", "important": true, "purpose": "salience P09 (important first)"}
+{"id": "t33", "action": "remember", "text": "Kit is allergic to cats.", "important": false, "purpose": "salience P09"}
+{"id": "t34", "action": "remember", "text": "The PIN for the spare SIM card is 6619.", "important": false, "purpose": "one-shot O7"}
+{"id": "t35", "action": "learn", "path": "later/feldspar-price-revision.txt", "important": false, "purpose": "correction C10"}
+{"id": "t36", "action": "learn", "path": "salience/driving-licence.md", "important": false, "purpose": "salience P10 (plain first)"}
+{"id": "t37", "action": "learn", "path": "salience/passport.md", "important": true, "purpose": "salience P10"}
+{"id": "t38", "action": "remember", "text": "The window cleaner comes every fourth Wednesday and charges £18.", "important": false, "purpose": "one-shot O8"}

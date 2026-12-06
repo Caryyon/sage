@@ -1,0 +1,8 @@
+Mum's birthday is now on 23 March.                      no record
+Mum's birthday has changed to 23 March.                 no record
+Mum's birthday is now 23 March.                         no record
+Mum's birthday has moved to 23 March.                   no record
+Correction: Mum's birthday is on 23 March.              no record
+Aunt Hester's birthday is now on 23 March.              confirmed cos 0.928 cue 'is now'@sentence
+Hester's birthday is now on 23 March.                   confirmed cos 0.829 cue 'is now'@sentence
+Mum's birthday is on 23 March, not 9 March.             no record

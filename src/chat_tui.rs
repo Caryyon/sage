@@ -38,10 +38,10 @@ use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::{Frame, Terminal};
 
 use crate::answer::{self, Answer, AnswerError, AnswerMode, AnswerOptions};
-use crate::app::{display_title, AppError, FileOutcome, FileReport, LearnOptions, Sage, SearchOptions};
+use crate::app::{cited_superseded_note, display_title, AppError, FileOutcome, FileReport, LearnOptions, Sage, SearchOptions};
 use crate::config::LlmProvider;
 use crate::inference::{ChatMessage, ChatRole, InferenceEngine};
-use crate::knowledge::{Confidence, Origin};
+use crate::knowledge::{Confidence, Origin, RetrievalResult};
 use crate::paths;
 
 // ── Options, events ──────────────────────────────────────────────────────────────────────────
@@ -271,7 +271,7 @@ impl ChatSession {
             Ok(a) => {
                 self.sage.record_answer_access(&a);
                 self.remember_turn(question, &a);
-                emit(ChatEvent::ReplyEnd(reply_of(&a)));
+                emit(ChatEvent::ReplyEnd(reply_of(&a, &retrieval)));
             }
             Err(e) => {
                 let hint = generated.then(|| self.llm_hint());
@@ -572,14 +572,22 @@ fn plural(n: usize) -> &'static str {
     }
 }
 
-fn reply_of(a: &Answer) -> Reply {
+/// The finished reply: its text and one line per cited source. A cited source that a newer
+/// passage updates (corrections) gets a second line saying which, as `sage ask` shows it.
+fn reply_of(a: &Answer, retrieval: &RetrievalResult) -> Reply {
     Reply {
         text: a.text.clone(),
         mode: a.mode,
         sources: a
             .citations
             .iter()
-            .map(|c| format!("[{}] {} — {}", c.n, display_title(&c.title, &c.heading_path), c.source))
+            .map(|c| {
+                let line = format!("[{}] {} — {}", c.n, display_title(&c.title, &c.heading_path), c.source);
+                match cited_superseded_note(a, retrieval, c.chunk_id) {
+                    Some(note) => format!("{line}\n    ↳ {note}"),
+                    None => line,
+                }
+            })
             .collect(),
         caution: a.uncited.then(|| CAUTION_UNCITED.to_string()),
     }

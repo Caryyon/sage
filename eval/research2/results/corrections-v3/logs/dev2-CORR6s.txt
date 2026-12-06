@@ -1,0 +1,15 @@
+== dev2-CORR6s  2026-12-01T08:39:50-06:00
+uptime before:  08:39:50 up 7 days, 17:55,  2 users,  load average: 21.82, 18.73, 18.46
+gpu before: 5340 MiB, 35 %
+cmd: python3 eval/research2/run_eval2.py --split-dir eval/research2/dev --sage-bin /tmp/sage-r4c-eval/bin/sage-cli --sandbox-prefix sage-r4c-eval2- --no-model-cache --out /tmp/sage-r4c-eval/res/dev2-CORR6s.json --config eval/research2/corrections-v3-static.toml --reference /tmp/sage-r4c-eval/res/dev2-A0-r1.json --keep-sandbox
+sandbox: /tmp/sage-r4c-eval2-ka7bnzqe  (HOME=SAGE_HOME, .sage -> .)
+learned 33 docs in 1.5s (rc=0)
+timeline: 40 steps in 17.5s (+2s pause each); failures: []
+  main: 20/99 questions
+  main: 40/99 questions
+  main: 60/99 questions
+  main: 80/99 questions
+sandbox kept: /tmp/sage-r4c-eval2-ka7bnzqe
+rc: 0
+uptime after:  08:43:47 up 7 days, 17:59,  2 users,  load average: 19.76, 17.36, 17.72
+== end 2026-12-01T08:43:47-06:00

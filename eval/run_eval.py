@@ -239,12 +239,17 @@ def do_search(cli, sage, query, k, env, cwd, timeout, extra):
     else:
         res["confidence"] = data.get("confidence")
         res["elapsed_ms"] = data.get("elapsed_ms")
+        # A research build's `--cube` output: a `cube` object and per-hit fields (Memory Cube
+        # design §10.4 and amendment A3 §18.7).
+        res["cube"] = data.get("cube")
         hits = []
         for h in data.get("hits") or []:
             hits.append({"cli_rank": h.get("rank"), "source": h.get("source"),
                          "title": h.get("title"), "heading_path": h.get("heading_path"),
                          "text": h.get("text") or "", "score": h.get("score"),
-                         "relevance": h.get("relevance")})
+                         "relevance": h.get("relevance"), "chunk_id": h.get("chunk_id"),
+                         "rerank_score": h.get("rerank_score"), "via": h.get("via"),
+                         "superseded_by": h.get("superseded_by")})
         # Score by 1-based position. Order by the CLI's 'rank' only when every hit has an
         # integer one (stable sort), else keep output order ("best first"). This way a
         # 0-based, duplicated or missing rank can't silently shift hit@1 or MRR.
@@ -280,6 +285,24 @@ def do_ask(sage, query, k, env, cwd, timeout, extra):
 # --------------------------------------------------------------------------
 # Scoring
 # --------------------------------------------------------------------------
+
+def hit_record(h, quiet):
+    """One returned hit as stored in the results. The reranker's logit, chunk id and cube
+    annotations are kept when the CLI reports them; quiet mode keeps no text (no passage, no
+    heading path, no `via.concept`)."""
+    rec = {"rank": h["rank"], "source": basename(h["source"]), "score": h.get("score"),
+           "relevance": h.get("relevance"), "rerank_score": h.get("rerank_score")}
+    if h.get("chunk_id") is not None:
+        rec["chunk_id"] = h["chunk_id"]
+    if isinstance(h.get("via"), dict):
+        rec["via"] = {k: v for k, v in h["via"].items() if not (quiet and k == "concept")}
+    if h.get("superseded_by") is not None:
+        rec["superseded_by"] = h["superseded_by"]
+    if not quiet:
+        rec["heading_path"] = h.get("heading_path")
+        rec["text"] = (h["text"] or "")[:300]
+    return rec
+
 
 def score_hits(q, hits, k, focus_words=600):
     spans = [norm_tokens(e) for e in q.get("evidence") or []]
@@ -501,6 +524,11 @@ def main():
     ap.add_argument("--learn-arg", action="append", default=[], help="extra arg for 'sage learn' (repeatable)")
     ap.add_argument("--search-arg", action="append", default=[], help="extra arg for 'sage search' (repeatable)")
     ap.add_argument("--ask-arg", action="append", default=[], help="extra arg for 'sage ask', e.g. --ask-arg=--no-llm")
+    ap.add_argument("--dream", action="store_true",
+                    help="run 'sage dream --json' (plus --dream-arg) once, after learning and before the "
+                         "questions; its report is stored in meta (research builds only)")
+    ap.add_argument("--dream-arg", action="append", default=[], help="extra arg for 'sage dream' (repeatable)")
+    ap.add_argument("--dream-timeout", type=int, default=7200)
     ap.add_argument("--config", help="TOML file copied into the sandbox as config.toml (e.g. an [llm] section "
                                      "choosing the answer engine)")
     ap.add_argument("--only", help="comma-separated categories to run (debugging)")
@@ -568,6 +596,8 @@ def main():
         with open(args.config, encoding="utf-8") as f:
             meta["config_toml"] = f.read()
     meta["n_questions"] = len(questions)
+    meta["extra_args"] = {"learn": args.learn_arg, "search": args.search_arg, "ask": args.ask_arg,
+                          "dream": args.dream_arg if args.dream else None}
 
     learn = OrderedDict()
     try:
@@ -616,6 +646,23 @@ def main():
                 store_files[name] = os.path.getsize(p)
         learn["store_bytes"] = store_files
 
+        # 3b. one dream, with no new input, before any question
+        if args.dream:
+            r = run([sage, "dream", "--json"] + args.dream_arg, env, sb, args.dream_timeout)
+            dream = OrderedDict([("rc", r["rc"]), ("seconds", round(r["seconds"], 3)), ("timeout", r["timeout"]),
+                                 ("args", args.dream_arg)])
+            report = parse_json_output(r["stdout"])
+            dream["report"] = "(withheld in quiet mode)" if (quiet and report is not None) else report
+            if not quiet:
+                dream["stderr_tail"] = tail(r["stderr"], 600)
+            st = run([sage, "status", "--json"], env, sb, 120)
+            dream["status_after"] = parse_json_output(st["stdout"]) if st["rc"] == 0 else None
+            meta["dream"] = dream
+            print(f"dream: rc={r['rc']} in {r['seconds']:.1f}s", file=sys.stderr)
+            if r["rc"] != 0:
+                raise SystemExit("sage dream failed; no question was asked"
+                                 + ("" if quiet else f": {tail(r['stderr'], 300)}"))
+
         # 4. questions
         records = []
         search_lat, search_rep, ask_lat = [], [], []
@@ -648,11 +695,9 @@ def main():
             if q["category"] == "relearn":
                 rec["relearn_correct"] = rec["retrieval"]["first_rank"] is not None and \
                     not rec["retrieval"].get("stale_in_top", False)
-            rec["hits"] = [{"rank": h["rank"], "source": basename(h["source"]), "score": h.get("score"),
-                            "relevance": h.get("relevance"),
-                            **({} if quiet else {"heading_path": h.get("heading_path"),
-                                                 "text": (h["text"] or "")[:300]})}
-                           for h in s["hits"][:args.k]]
+            rec["hits"] = [hit_record(h, quiet) for h in s["hits"][:args.k]]
+            if s.get("cube") is not None and not quiet:
+                rec["cube"] = s["cube"]
             if args.answers:
                 a = do_ask(sage, q["question"], args.k, env, sb, args.query_timeout, args.ask_arg)
                 ask_lat.append(a["seconds"])

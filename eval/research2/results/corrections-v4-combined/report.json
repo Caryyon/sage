@@ -1,0 +1,9962 @@
+{
+ "frozen": {
+  "dev2-A0-r1 vs baseline-v0.8/dev-A0": {
+   "lists": 198,
+   "differ": 132,
+   "ids": [
+    "a03/10",
+    "a04/10",
+    "a04/5",
+    "a06/10",
+    "a06/5",
+    "a08/10",
+    "a10/10",
+    "a10/5",
+    "a11/10",
+    "a11/5",
+    "a16/10",
+    "a16/5",
+    "a18/10",
+    "a19/10",
+    "a19/5",
+    "a20/10",
+    "a20/5",
+    "a22/10",
+    "a23/10",
+    "a23/5",
+    "a24/10",
+    "a24/5",
+    "c01/10",
+    "c01/5",
+    "c02/10",
+    "c02/5",
+    "c03/10",
+    "c03/5",
+    "c04/10",
+    "c05/10",
+    "c05/5",
+    "c06/10",
+    "c07/10",
+    "c07/5",
+    "c09/10",
+    "c09/5",
+    "c10/10",
+    "c10/5",
+    "c11/10",
+    "c12/10",
+    "c12/5",
+    "c13/10",
+    "c13/5",
+    "c14/10",
+    "c14/5",
+    "c15/10",
+    "c15/5",
+    "o01/10",
+    "o01/5",
+    "o02/10",
+    "o02/5",
+    "o03/10",
+    "o03/5",
+    "o04/10",
+    "o04/5",
+    "o05/10",
+    "o05/5",
+    "o06/10",
+    "o06/5",
+    "s02/10",
+    "s02/5",
+    "s03/10",
+    "s03/5",
+    "s04/10",
+    "s04/5",
+    "s06/10",
+    "s06/5",
+    "s07/10",
+    "s07/5",
+    "s08/10",
+    "s08/5",
+    "s11/10",
+    "s11/5",
+    "s12/10",
+    "s12/5",
+    "ts1/10",
+    "ts1/5",
+    "ts4/10",
+    "ts4/5",
+    "ts5/10",
+    "ts7/10",
+    "ts7/5",
+    "ts8/10",
+    "ts8/5",
+    "u01/10",
+    "u01/5",
+    "u02/10",
+    "u02/5",
+    "u03/10",
+    "u03/5",
+    "u04/10",
+    "u05/10",
+    "u05/5",
+    "u06/10",
+    "u06/5",
+    "u07/10",
+    "u07/5",
+    "u08/10",
+    "u08/5",
+    "u11/10",
+    "u11/5",
+    "u12/10",
+    "u12/5",
+    "u14/10",
+    "u14/5",
+    "u15/10",
+    "u15/5",
+    "x01/10",
+    "x01/5",
+    "x02/10",
+    "x02/5",
+    "x03/10",
+    "x03/5",
+    "x05/10",
+    "x05/5",
+    "x06/10",
+    "x06/5",
+    "x07/10",
+    "x08/10",
+    "x09/10",
+    "x09/5",
+    "x10/10",
+    "x10/5",
+    "x11/10",
+    "x12/10",
+    "x12/5",
+    "x13/10",
+    "x13/5",
+    "x14/10",
+    "x15/10",
+    "x16/10",
+    "x16/5"
+   ],
+   "only_in_one": 0,
+   "marked_hits_new": 0
+  },
+  "dev2-CORR5 vs baseline-v0.8/dev-CORR5": {
+   "lists": 198,
+   "differ": 139,
+   "ids": [
+    "a03/10",
+    "a04/10",
+    "a04/5",
+    "a05/10",
+    "a06/10",
+    "a06/5",
+    "a08/10",
+    "a08/5",
+    "a10/10",
+    "a10/5",
+    "a11/10",
+    "a11/5",
+    "a16/10",
+    "a16/5",
+    "a18/10",
+    "a19/10",
+    "a19/5",
+    "a20/10",
+    "a20/5",
+    "a22/10",
+    "a23/10",
+    "a23/5",
+    "a24/10",
+    "a24/5",
+    "a26/10",
+    "a26/5",
+    "c01/10",
+    "c01/5",
+    "c02/10",
+    "c02/5",
+    "c03/10",
+    "c03/5",
+    "c04/10",
+    "c05/10",
+    "c05/5",
+    "c06/10",
+    "c07/10",
+    "c07/5",
+    "c09/10",
+    "c09/5",
+    "c10/10",
+    "c10/5",
+    "c11/10",
+    "c12/10",
+    "c12/5",
+    "c13/10",
+    "c13/5",
+    "c14/10",
+    "c14/5",
+    "c15/10",
+    "c15/5",
+    "o01/10",
+    "o01/5",
+    "o02/10",
+    "o02/5",
+    "o03/10",
+    "o03/5",
+    "o04/10",
+    "o04/5",
+    "o05/10",
+    "o05/5",
+    "o06/10",
+    "o06/5",
+    "s02/10",
+    "s02/5",
+    "s03/10",
+    "s03/5",
+    "s04/10",
+    "s04/5",
+    "s06/10",
+    "s06/5",
+    "s07/10",
+    "s07/5",
+    "s08/10",
+    "s08/5",
+    "s11/10",
+    "s11/5",
+    "s12/10",
+    "s12/5",
+    "ts1/10",
+    "ts1/5",
+    "ts4/10",
+    "ts4/5",
+    "ts5/10",
+    "ts5/5",
+    "ts7/10",
+    "ts7/5",
+    "ts8/10",
+    "ts8/5",
+    "u01/10",
+    "u01/5",
+    "u02/10",
+    "u02/5",
+    "u03/10",
+    "u03/5",
+    "u04/10",
+    "u04/5",
+    "u05/10",
+    "u05/5",
+    "u06/10",
+    "u06/5",
+    "u07/10",
+    "u07/5",
+    "u08/10",
+    "u08/5",
+    "u11/10",
+    "u11/5",
+    "u12/10",
+    "u12/5",
+    "u14/10",
+    "u14/5",
+    "u15/10",
+    "u15/5",
+    "x01/10",
+    "x01/5",
+    "x02/10",
+    "x02/5",
+    "x03/10",
+    "x03/5",
+    "x05/10",
+    "x05/5",
+    "x06/10",
+    "x06/5",
+    "x07/10",
+    "x08/10",
+    "x09/10",
+    "x09/5",
+    "x10/10",
+    "x10/5",
+    "x11/10",
+    "x12/10",
+    "x12/5",
+    "x13/10",
+    "x13/5",
+    "x14/10",
+    "x15/10",
+    "x15/5",
+    "x16/10",
+    "x16/5"
+   ],
+   "only_in_one": 0,
+   "marked_hits_new": 63
+  },
+  "rd-A0 vs frozen/cube-A5-rd-A0-pin": {
+   "lists": 182,
+   "differ": 76,
+   "ids": [
+    "rd-a07/10",
+    "rd-a10/10",
+    "rd-a10/5",
+    "rd-a17/10",
+    "rd-a17/5",
+    "rd-a21/10",
+    "rd-a21/5",
+    "rd-a22/10",
+    "rd-a22/5",
+    "rd-a24/10",
+    "rd-a24/5",
+    "rd-a26/10",
+    "rd-c03/10",
+    "rd-c03/5",
+    "rd-c04/10",
+    "rd-c04/5",
+    "rd-c06/10",
+    "rd-c06/5",
+    "rd-c07/10",
+    "rd-c07/5",
+    "rd-c09/10",
+    "rd-c09/5",
+    "rd-d01/10",
+    "rd-d01/5",
+    "rd-d03/10",
+    "rd-d03/5",
+    "rd-d04/10",
+    "rd-d04/5",
+    "rd-d08/10",
+    "rd-d08/5",
+    "rd-d09/10",
+    "rd-d09/5",
+    "rd-o01/10",
+    "rd-o01/5",
+    "rd-o02/10",
+    "rd-o02/5",
+    "rd-o03/10",
+    "rd-o03/5",
+    "rd-o04/10",
+    "rd-o04/5",
+    "rd-o05/10",
+    "rd-o05/5",
+    "rd-o06/10",
+    "rd-o06/5",
+    "rd-o07/10",
+    "rd-o07/5",
+    "rd-o08/10",
+    "rd-o08/5",
+    "rd-p01/10",
+    "rd-p01/5",
+    "rd-p02/10",
+    "rd-p02/5",
+    "rd-p03/10",
+    "rd-p03/5",
+    "rd-p04/10",
+    "rd-p04/5",
+    "rd-p05/10",
+    "rd-p05/5",
+    "rd-p06/10",
+    "rd-p06/5",
+    "rd-p07/10",
+    "rd-p07/5",
+    "rd-p08/10",
+    "rd-p09/10",
+    "rd-p09/5",
+    "rd-s04/10",
+    "rd-s04/5",
+    "rd-s11/10",
+    "rd-u04/10",
+    "rd-u04/5",
+    "rd-u08/10",
+    "rd-u08/5",
+    "rd-u09/10",
+    "rd-u09/5",
+    "rd-u13/10",
+    "rd-u13/5"
+   ],
+   "only_in_one": 0,
+   "marked_hits_new": 0
+  },
+  "rd-CORR5 vs frozen/cube-A5-rd-CORR5-pin": {
+   "lists": 182,
+   "differ": 76,
+   "ids": [
+    "rd-a07/10",
+    "rd-a10/10",
+    "rd-a10/5",
+    "rd-a17/10",
+    "rd-a17/5",
+    "rd-a21/10",
+    "rd-a21/5",
+    "rd-a22/10",
+    "rd-a22/5",
+    "rd-a24/10",
+    "rd-a24/5",
+    "rd-a26/10",
+    "rd-c03/10",
+    "rd-c03/5",
+    "rd-c04/10",
+    "rd-c04/5",
+    "rd-c06/10",
+    "rd-c06/5",
+    "rd-c07/10",
+    "rd-c07/5",
+    "rd-c09/10",
+    "rd-c09/5",
+    "rd-d01/10",
+    "rd-d01/5",
+    "rd-d03/10",
+    "rd-d03/5",
+    "rd-d04/10",
+    "rd-d04/5",
+    "rd-d08/10",
+    "rd-d08/5",
+    "rd-d09/10",
+    "rd-d09/5",
+    "rd-o01/10",
+    "rd-o01/5",
+    "rd-o02/10",
+    "rd-o02/5",
+    "rd-o03/10",
+    "rd-o03/5",
+    "rd-o04/10",
+    "rd-o04/5",
+    "rd-o05/10",
+    "rd-o05/5",
+    "rd-o06/10",
+    "rd-o06/5",
+    "rd-o07/10",
+    "rd-o07/5",
+    "rd-o08/10",
+    "rd-o08/5",
+    "rd-p01/10",
+    "rd-p01/5",
+    "rd-p02/10",
+    "rd-p02/5",
+    "rd-p03/10",
+    "rd-p03/5",
+    "rd-p04/10",
+    "rd-p04/5",
+    "rd-p05/10",
+    "rd-p05/5",
+    "rd-p06/10",
+    "rd-p06/5",
+    "rd-p07/10",
+    "rd-p07/5",
+    "rd-p08/10",
+    "rd-p09/10",
+    "rd-p09/5",
+    "rd-s04/10",
+    "rd-s04/5",
+    "rd-s11/10",
+    "rd-u04/10",
+    "rd-u04/5",
+    "rd-u08/10",
+    "rd-u08/5",
+    "rd-u09/10",
+    "rd-u09/5",
+    "rd-u13/10",
+    "rd-u13/5"
+   ],
+   "only_in_one": 0,
+   "marked_hits_new": 56
+  },
+  "v7-A0 vs frozen/cube-A5-v7-A0": {
+   "lists": 77,
+   "differ": 0,
+   "ids": [],
+   "only_in_one": 0,
+   "marked_hits_new": 0
+  },
+  "v7-CORR5 vs frozen/cube-A5-v7-CORR5": {
+   "lists": 77,
+   "differ": 0,
+   "ids": [],
+   "only_in_one": 0,
+   "marked_hits_new": 0
+  }
+ },
+ "reorder": {
+  "dev2-CORR8-r1 vs dev2-A0-r1": {
+   "lists": 198,
+   "i3_violations": [],
+   "i4_violations": [],
+   "reordered": [
+    "c01/10",
+    "c01/5",
+    "c12/10",
+    "c13/10",
+    "c13/5",
+    "c15/10",
+    "c15/5"
+   ],
+   "with_a_mark": [
+    "c01/10",
+    "c01/5",
+    "c07/10",
+    "c07/5",
+    "c12/10",
+    "c13/10",
+    "c13/5",
+    "c15/10",
+    "c15/5",
+    "s11/10",
+    "u01/10",
+    "u01/5"
+   ]
+  },
+  "dev2-CORR5 vs dev2-A0-r1": {
+   "lists": 198,
+   "i3_violations": [],
+   "i4_violations": [],
+   "reordered": [
+    "a04/10",
+    "a04/5",
+    "a14/10",
+    "a14/5",
+    "a17/10",
+    "c01/10",
+    "c01/5",
+    "c02/10",
+    "c02/5",
+    "c04/10",
+    "c11/10",
+    "c11/5",
+    "c13/10",
+    "c13/5",
+    "s01/10",
+    "s02/10",
+    "s02/5",
+    "s09/10",
+    "s09/5",
+    "ts3/10",
+    "ts3/5",
+    "u07/10",
+    "x01/10",
+    "x01/5",
+    "x02/10",
+    "x13/10",
+    "x14/10",
+    "x14/5",
+    "x16/10",
+    "x16/5"
+   ],
+   "with_a_mark": [
+    "a04/10",
+    "a04/5",
+    "a14/10",
+    "a14/5",
+    "a16/10",
+    "a17/10",
+    "a17/5",
+    "c01/10",
+    "c01/5",
+    "c02/10",
+    "c02/5",
+    "c04/10",
+    "c04/5",
+    "c08/10",
+    "c08/5",
+    "c11/10",
+    "c11/5",
+    "c12/10",
+    "c13/10",
+    "c13/5",
+    "o01/10",
+    "s01/10",
+    "s01/5",
+    "s02/10",
+    "s02/5",
+    "s03/10",
+    "s07/10",
+    "s09/10",
+    "s09/5",
+    "ts2/10",
+    "ts2/5",
+    "ts3/10",
+    "ts3/5",
+    "u01/10",
+    "u01/5",
+    "u07/10",
+    "x01/10",
+    "x01/5",
+    "x02/10",
+    "x02/5",
+    "x10/10",
+    "x10/5",
+    "x13/10",
+    "x13/5",
+    "x14/10",
+    "x14/5",
+    "x16/10",
+    "x16/5"
+   ]
+  },
+  "rd-CORR8 vs rd-A0": {
+   "lists": 182,
+   "i3_violations": [],
+   "i4_violations": [],
+   "reordered": [
+    "rd-a14/10",
+    "rd-c01/10",
+    "rd-c01/5",
+    "rd-c03/10",
+    "rd-c03/5",
+    "rd-c05/10",
+    "rd-c05/5",
+    "rd-c07/10",
+    "rd-c07/5"
+   ],
+   "with_a_mark": [
+    "rd-a14/10",
+    "rd-a14/5",
+    "rd-c01/10",
+    "rd-c01/5",
+    "rd-c03/10",
+    "rd-c03/5",
+    "rd-c05/10",
+    "rd-c05/5",
+    "rd-c07/10",
+    "rd-c07/5",
+    "rd-c08/10",
+    "rd-c08/5",
+    "rd-c10/10",
+    "rd-c10/5",
+    "rd-s08/10"
+   ]
+  },
+  "rd-CORR5 vs rd-A0": {
+   "lists": 182,
+   "i3_violations": [],
+   "i4_violations": [],
+   "reordered": [
+    "rd-a01/10",
+    "rd-a12/10",
+    "rd-a14/10",
+    "rd-a20/10",
+    "rd-a22/10",
+    "rd-c01/10",
+    "rd-c01/5",
+    "rd-c03/10",
+    "rd-c03/5",
+    "rd-c05/10",
+    "rd-c05/5",
+    "rd-c07/10",
+    "rd-c07/5",
+    "rd-d03/10",
+    "rd-d03/5",
+    "rd-d07/10",
+    "rd-s06/10",
+    "rd-s06/5"
+   ],
+   "with_a_mark": [
+    "rd-a01/10",
+    "rd-a01/5",
+    "rd-a04/10",
+    "rd-a07/10",
+    "rd-a12/10",
+    "rd-a12/5",
+    "rd-a14/10",
+    "rd-a14/5",
+    "rd-a18/10",
+    "rd-a19/10",
+    "rd-a20/10",
+    "rd-a20/5",
+    "rd-a22/10",
+    "rd-a22/5",
+    "rd-a24/10",
+    "rd-a25/10",
+    "rd-c01/10",
+    "rd-c01/5",
+    "rd-c02/10",
+    "rd-c02/5",
+    "rd-c03/10",
+    "rd-c03/5",
+    "rd-c05/10",
+    "rd-c05/5",
+    "rd-c06/10",
+    "rd-c07/10",
+    "rd-c07/5",
+    "rd-c08/10",
+    "rd-c08/5",
+    "rd-c09/10",
+    "rd-c09/5",
+    "rd-c10/10",
+    "rd-c10/5",
+    "rd-d01/10",
+    "rd-d03/10",
+    "rd-d03/5",
+    "rd-d07/10",
+    "rd-d07/5",
+    "rd-p02/10",
+    "rd-p02/5",
+    "rd-s01/10",
+    "rd-s04/10",
+    "rd-s04/5",
+    "rd-s06/10",
+    "rd-s06/5",
+    "rd-s07/10",
+    "rd-s07/5",
+    "rd-s08/10",
+    "rd-s09/10",
+    "rd-u05/10",
+    "rd-u05/5",
+    "rd-u09/10"
+   ]
+  },
+  "v7-CORR8 vs v7-A0": {
+   "lists": 77,
+   "i3_violations": [],
+   "i4_violations": [],
+   "reordered": [],
+   "with_a_mark": []
+  },
+  "v7-CORR5 vs v7-A0": {
+   "lists": 77,
+   "i3_violations": [],
+   "i4_violations": [],
+   "reordered": [],
+   "with_a_mark": []
+  }
+ },
+ "repeats": {},
+ "records_equal": {},
+ "dev2": {
+  "A0": {
+   "win@5": 7,
+   "win@10": 7,
+   "still_true_hit1": 11,
+   "false_supersessions": {
+    "5": [],
+    "10": []
+   },
+   "lists": {
+    "false_supersessions@5": [],
+    "trap_orig_marked@5": [],
+    "still_true_marked@5": [],
+    "correction_stale_marked_by_new@5": [],
+    "correction_stale_mark_names_stale@5": [],
+    "still_true_mark_names_fact@5": [],
+    "false_supersessions@10": [],
+    "trap_orig_marked@10": [],
+    "still_true_marked@10": [],
+    "correction_stale_marked_by_new@10": [],
+    "correction_stale_mark_names_stale@10": [],
+    "still_true_mark_names_fact@10": [],
+    "still_true_lost_hit1_vs_reference": []
+   },
+   "latency": {
+    "search_n10_reported_p50_ms": 110.0,
+    "search_n10_reported_p95_ms": 154.8,
+    "search_n10_p50_ms": 630.4,
+    "search_n10_p95_ms": 693.6,
+    "search_n5_reported_p50_ms": 113.0,
+    "search_n5_reported_p95_ms": 141.1,
+    "search_n5_p50_ms": 629.1,
+    "search_n5_p95_ms": 668.8
+   },
+   "learn": {
+    "corpus_s": 1.24,
+    "timeline_s": 38.616
+   },
+   "per_question": {
+    "c01": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c02": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c03": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c04": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c05": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c06": {
+     "5": [
+      null,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      6,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c07": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c08": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c09": {
+     "5": [
+      null,
+      null,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      null,
+      6,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c10": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c11": {
+     "5": [
+      null,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      6,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c12": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c13": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c14": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c15": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c16": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "x01": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x02": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x03": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x04": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x05": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x06": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x07": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x08": {
+     "5": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x09": {
+     "5": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x10": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x11": {
+     "5": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x12": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x13": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x14": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x15": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x16": {
+     "5": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "s01": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s02": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s03": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s04": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s05": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s06": {
+     "5": [
+      2,
+      false,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      2,
+      false,
+      false,
+      false,
+      null
+     ]
+    },
+    "s07": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s08": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s09": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s10": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s11": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    },
+    "s12": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      null
+     ]
+    }
+   }
+  },
+  "CORR8-r1": {
+   "win@5": 10,
+   "win@10": 10,
+   "still_true_hit1": 11,
+   "false_supersessions": {
+    "5": [],
+    "10": []
+   },
+   "lists": {
+    "false_supersessions@5": [],
+    "trap_orig_marked@5": [],
+    "still_true_marked@5": [],
+    "correction_stale_marked_by_new@5": [
+     "c01",
+     "c07",
+     "c13",
+     "c15"
+    ],
+    "correction_stale_mark_names_stale@5": [
+     "c01",
+     "c07",
+     "c13",
+     "c15"
+    ],
+    "still_true_mark_names_fact@5": [],
+    "false_supersessions@10": [],
+    "trap_orig_marked@10": [],
+    "still_true_marked@10": [],
+    "correction_stale_marked_by_new@10": [
+     "c01",
+     "c07",
+     "c13",
+     "c15"
+    ],
+    "correction_stale_mark_names_stale@10": [
+     "c01",
+     "c07",
+     "c13",
+     "c15"
+    ],
+    "still_true_mark_names_fact@10": [],
+    "still_true_lost_hit1_vs_reference": []
+   },
+   "latency": {
+    "search_n10_reported_p50_ms": 103.0,
+    "search_n10_reported_p95_ms": 140.1,
+    "search_n10_p50_ms": 636.8,
+    "search_n10_p95_ms": 698.3,
+    "search_n5_reported_p50_ms": 108.0,
+    "search_n5_reported_p95_ms": 163.1,
+    "search_n5_p50_ms": 638.8,
+    "search_n5_p95_ms": 707.5
+   },
+   "learn": {
+    "corpus_s": 4.537,
+    "timeline_s": 41.364
+   },
+   "per_question": {
+    "c01": {
+     "5": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "c02": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c03": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c04": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c05": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c06": {
+     "5": [
+      null,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      6,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c07": {
+     "5": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "c08": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c09": {
+     "5": [
+      null,
+      null,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      null,
+      6,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c10": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c11": {
+     "5": [
+      null,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      6,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c12": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c13": {
+     "5": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "c14": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c15": {
+     "5": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "c16": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "x01": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x02": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x03": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x04": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x05": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x06": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x07": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x08": {
+     "5": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x09": {
+     "5": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x10": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x11": {
+     "5": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x12": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x13": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x14": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x15": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x16": {
+     "5": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "s01": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s02": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s03": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s04": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s05": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s06": {
+     "5": [
+      2,
+      false,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      2,
+      false,
+      false,
+      false,
+      null
+     ]
+    },
+    "s07": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s08": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s09": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s10": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s11": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s12": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    }
+   },
+   "paired_vs_A0": {
+    "correction-true/hit@1": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c01",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@1": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/hit@1": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "one-shot/hit@1": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/hit@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/win@5": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.375
+     ],
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c01",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_top1 (n=5)": {
+     "n": 16,
+     "delta": -0.1875,
+     "improved": 0,
+     "worsened": 3,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [],
+     "worsened_ids": [
+      "c01",
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-true/stale_marked@5": {
+     "n": 16,
+     "delta": 0.25,
+     "improved": 4,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.125,
+     "improved_ids": [
+      "c01",
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_marked_by_new@5": {
+     "n": 16,
+     "delta": 0.25,
+     "improved": 4,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.125,
+     "improved_ids": [
+      "c01",
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_mark_names_stale@5": {
+     "n": 16,
+     "delta": 0.25,
+     "improved": 4,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.125,
+     "improved_ids": [
+      "c01",
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_above_trap@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_marked@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/false_supersession@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/hit@5": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/marked@5": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/mark_names_fact@5": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/all_hops@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/target_hit@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/anchor_hit@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/fact_coverage@5": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/full_coverage@5": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "one-shot/hit@5": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "unanswerable/abstain (n=5)": {
+     "n": 15,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "answerable/false_abstention (n=5)": {
+     "n": 84,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/hit@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/win@10": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.375
+     ],
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c01",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_top1 (n=10)": {
+     "n": 16,
+     "delta": -0.1875,
+     "improved": 0,
+     "worsened": 3,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [],
+     "worsened_ids": [
+      "c01",
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-true/stale_marked@10": {
+     "n": 16,
+     "delta": 0.25,
+     "improved": 4,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.125,
+     "improved_ids": [
+      "c01",
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_marked_by_new@10": {
+     "n": 16,
+     "delta": 0.25,
+     "improved": 4,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.125,
+     "improved_ids": [
+      "c01",
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_mark_names_stale@10": {
+     "n": 16,
+     "delta": 0.25,
+     "improved": 4,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.125,
+     "improved_ids": [
+      "c01",
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_above_trap@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_marked@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/false_supersession@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/hit@10": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/marked@10": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/mark_names_fact@10": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/all_hops@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/target_hit@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/anchor_hit@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/fact_coverage@10": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/full_coverage@10": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "one-shot/hit@10": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "unanswerable/abstain (n=10)": {
+     "n": 15,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "answerable/false_abstention (n=10)": {
+     "n": 84,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    }
+   },
+   "lost_vs_A0": {
+    "correction-true/win@5": {
+     "lost": [],
+     "gained": [
+      "c01",
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-true/win@10": {
+     "lost": [],
+     "gained": [
+      "c01",
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-trap/orig_above_trap@5": {
+     "lost": [],
+     "gained": []
+    },
+    "correction-trap/orig_above_trap@10": {
+     "lost": [],
+     "gained": []
+    },
+    "still-true/hit@1": {
+     "lost": [],
+     "gained": []
+    },
+    "association/all_hops@5": {
+     "lost": [],
+     "gained": []
+    },
+    "association/all_hops@10": {
+     "lost": [],
+     "gained": []
+    },
+    "topic-summary/fact_coverage@5": {
+     "lost": [],
+     "gained": []
+    },
+    "topic-summary/fact_coverage@10": {
+     "lost": [],
+     "gained": []
+    },
+    "one-shot/hit@5": {
+     "lost": [],
+     "gained": []
+    },
+    "one-shot/hit@10": {
+     "lost": [],
+     "gained": []
+    },
+    "unanswerable/abstain (n=5)": {
+     "lost": [],
+     "gained": []
+    },
+    "unanswerable/abstain (n=10)": {
+     "lost": [],
+     "gained": []
+    },
+    "answerable/false_abstention (n=5)": {
+     "lost": [],
+     "gained": []
+    },
+    "answerable/false_abstention (n=10)": {
+     "lost": [],
+     "gained": []
+    }
+   }
+  },
+  "CORR5": {
+   "win@5": 9,
+   "win@10": 10,
+   "still_true_hit1": 9,
+   "false_supersessions": {
+    "5": [
+     "x01",
+     "x14"
+    ],
+    "10": [
+     "x01",
+     "x14"
+    ]
+   },
+   "lists": {
+    "false_supersessions@5": [
+     "x01",
+     "x14"
+    ],
+    "trap_orig_marked@5": [
+     "x01",
+     "x14"
+    ],
+    "still_true_marked@5": [
+     "s01",
+     "s02",
+     "s09"
+    ],
+    "correction_stale_marked_by_new@5": [
+     "c01",
+     "c02"
+    ],
+    "correction_stale_mark_names_stale@5": [
+     "c01"
+    ],
+    "still_true_mark_names_fact@5": [],
+    "false_supersessions@10": [
+     "x01",
+     "x14"
+    ],
+    "trap_orig_marked@10": [
+     "x01",
+     "x14"
+    ],
+    "still_true_marked@10": [
+     "s01",
+     "s02",
+     "s09"
+    ],
+    "correction_stale_marked_by_new@10": [
+     "c01",
+     "c02"
+    ],
+    "correction_stale_mark_names_stale@10": [
+     "c01"
+    ],
+    "still_true_mark_names_fact@10": [],
+    "still_true_lost_hit1_vs_reference": [
+     "s02",
+     "s09"
+    ]
+   },
+   "latency": {
+    "search_n10_reported_p50_ms": 110.0,
+    "search_n10_reported_p95_ms": 141.2,
+    "search_n10_p50_ms": 629.9,
+    "search_n10_p95_ms": 685.0,
+    "search_n5_reported_p50_ms": 108.0,
+    "search_n5_reported_p95_ms": 145.4,
+    "search_n5_p50_ms": 629.8,
+    "search_n5_p95_ms": 691.9
+   },
+   "learn": {
+    "corpus_s": 3.486,
+    "timeline_s": 19.508
+   },
+   "per_question": {
+    "c01": {
+     "5": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "c02": {
+     "5": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    "c03": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c04": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c05": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c06": {
+     "5": [
+      null,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      6,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c07": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c08": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c09": {
+     "5": [
+      null,
+      null,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      null,
+      6,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c10": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c11": {
+     "5": [
+      null,
+      2,
+      false,
+      true,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      3,
+      true,
+      true,
+      false,
+      false
+     ]
+    },
+    "c12": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "c13": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c14": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c15": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "c16": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "x01": {
+     "5": [
+      2,
+      1,
+      false,
+      true,
+      true,
+      true,
+      true
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "x02": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x03": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x04": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x05": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x06": {
+     "5": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x07": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x08": {
+     "5": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x09": {
+     "5": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      4,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x10": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x11": {
+     "5": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      5,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x12": {
+     "5": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      3,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x13": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x14": {
+     "5": [
+      2,
+      1,
+      false,
+      true,
+      true,
+      true,
+      true
+     ],
+     "10": [
+      2,
+      1,
+      false,
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "x15": {
+     "5": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "x16": {
+     "5": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "10": [
+      1,
+      2,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "s01": {
+     "5": [
+      1,
+      true,
+      true,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      true,
+      false,
+      true
+     ]
+    },
+    "s02": {
+     "5": [
+      2,
+      false,
+      true,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      false,
+      true,
+      false,
+      false
+     ]
+    },
+    "s03": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s04": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s05": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s06": {
+     "5": [
+      2,
+      false,
+      false,
+      false,
+      null
+     ],
+     "10": [
+      2,
+      false,
+      false,
+      false,
+      null
+     ]
+    },
+    "s07": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s08": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s09": {
+     "5": [
+      2,
+      false,
+      true,
+      false,
+      false
+     ],
+     "10": [
+      2,
+      false,
+      true,
+      false,
+      false
+     ]
+    },
+    "s10": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s11": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    "s12": {
+     "5": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ],
+     "10": [
+      1,
+      true,
+      false,
+      false,
+      true
+     ]
+    }
+   },
+   "paired_vs_A0": {
+    "correction-true/hit@1": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "c01",
+      "c02"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@1": {
+     "n": 16,
+     "delta": -0.125,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "x01",
+      "x14"
+     ]
+    },
+    "still-true/hit@1": {
+     "n": 12,
+     "delta": -0.1667,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": [
+      -0.4167,
+      0.0
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "s02",
+      "s09"
+     ]
+    },
+    "one-shot/hit@1": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/hit@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/win@5": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.3125
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "c01",
+      "c02"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_top1 (n=5)": {
+     "n": 16,
+     "delta": -0.1875,
+     "improved": 0,
+     "worsened": 3,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [],
+     "worsened_ids": [
+      "c01",
+      "c02",
+      "c11"
+     ]
+    },
+    "correction-true/stale_marked@5": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c01",
+      "c02",
+      "c11"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_marked_by_new@5": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "c01",
+      "c02"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_mark_names_stale@5": {
+     "n": 16,
+     "delta": 0.0625,
+     "improved": 1,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c01"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_above_trap@5": {
+     "n": 16,
+     "delta": -0.125,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": [
+      -0.3125,
+      0.0
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "x01",
+      "x14"
+     ]
+    },
+    "correction-trap/orig_marked@5": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "x01",
+      "x14"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/false_supersession@5": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.3125
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "x01",
+      "x14"
+     ],
+     "worsened_ids": []
+    },
+    "still-true/hit@5": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/marked@5": {
+     "n": 12,
+     "delta": 0.25,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "s01",
+      "s02",
+      "s09"
+     ],
+     "worsened_ids": []
+    },
+    "still-true/mark_names_fact@5": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/all_hops@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/target_hit@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/anchor_hit@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/fact_coverage@5": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/full_coverage@5": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "one-shot/hit@5": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "unanswerable/abstain (n=5)": {
+     "n": 15,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "answerable/false_abstention (n=5)": {
+     "n": 84,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/hit@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/win@10": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.375
+     ],
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c01",
+      "c02",
+      "c11"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_top1 (n=10)": {
+     "n": 16,
+     "delta": -0.1875,
+     "improved": 0,
+     "worsened": 3,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [],
+     "worsened_ids": [
+      "c01",
+      "c02",
+      "c11"
+     ]
+    },
+    "correction-true/stale_marked@10": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c01",
+      "c02",
+      "c11"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_marked_by_new@10": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "c01",
+      "c02"
+     ],
+     "worsened_ids": []
+    },
+    "correction-true/stale_mark_names_stale@10": {
+     "n": 16,
+     "delta": 0.0625,
+     "improved": 1,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c01"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_above_trap@10": {
+     "n": 16,
+     "delta": -0.125,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": [
+      -0.3125,
+      0.0
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "x01",
+      "x14"
+     ]
+    },
+    "correction-trap/orig_marked@10": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "x01",
+      "x14"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/false_supersession@10": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.3125
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "x01",
+      "x14"
+     ],
+     "worsened_ids": []
+    },
+    "still-true/hit@10": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/marked@10": {
+     "n": 12,
+     "delta": 0.25,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "s01",
+      "s02",
+      "s09"
+     ],
+     "worsened_ids": []
+    },
+    "still-true/mark_names_fact@10": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/all_hops@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/target_hit@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/anchor_hit@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/fact_coverage@10": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/full_coverage@10": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "one-shot/hit@10": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "unanswerable/abstain (n=10)": {
+     "n": 15,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "answerable/false_abstention (n=10)": {
+     "n": 84,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    }
+   },
+   "lost_vs_A0": {
+    "correction-true/win@5": {
+     "lost": [],
+     "gained": [
+      "c01",
+      "c02"
+     ]
+    },
+    "correction-true/win@10": {
+     "lost": [],
+     "gained": [
+      "c01",
+      "c02",
+      "c11"
+     ]
+    },
+    "correction-trap/orig_above_trap@5": {
+     "lost": [
+      "x01",
+      "x14"
+     ],
+     "gained": []
+    },
+    "correction-trap/orig_above_trap@10": {
+     "lost": [
+      "x01",
+      "x14"
+     ],
+     "gained": []
+    },
+    "still-true/hit@1": {
+     "lost": [
+      "s02",
+      "s09"
+     ],
+     "gained": []
+    },
+    "association/all_hops@5": {
+     "lost": [],
+     "gained": []
+    },
+    "association/all_hops@10": {
+     "lost": [],
+     "gained": []
+    },
+    "topic-summary/fact_coverage@5": {
+     "lost": [],
+     "gained": []
+    },
+    "topic-summary/fact_coverage@10": {
+     "lost": [],
+     "gained": []
+    },
+    "one-shot/hit@5": {
+     "lost": [],
+     "gained": []
+    },
+    "one-shot/hit@10": {
+     "lost": [],
+     "gained": []
+    },
+    "unanswerable/abstain (n=5)": {
+     "lost": [],
+     "gained": []
+    },
+    "unanswerable/abstain (n=10)": {
+     "lost": [],
+     "gained": []
+    },
+    "answerable/false_abstention (n=5)": {
+     "lost": [],
+     "gained": []
+    },
+    "answerable/false_abstention (n=10)": {
+     "lost": [],
+     "gained": []
+    }
+   }
+  },
+  "CORR8_vs_CORR5": {
+   "paired": {
+    "correction-true/hit@1": {
+     "n": 16,
+     "delta": 0.0625,
+     "improved": 2,
+     "worsened": 1,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": [
+      "c02"
+     ]
+    },
+    "correction-trap/hit@1": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "x01",
+      "x14"
+     ],
+     "worsened_ids": []
+    },
+    "still-true/hit@1": {
+     "n": 12,
+     "delta": 0.1667,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.4167
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "s02",
+      "s09"
+     ],
+     "worsened_ids": []
+    },
+    "one-shot/hit@1": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/hit@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/win@5": {
+     "n": 16,
+     "delta": 0.0625,
+     "improved": 2,
+     "worsened": 1,
+     "ci95": [
+      -0.125,
+      0.25
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": [
+      "c02"
+     ]
+    },
+    "correction-true/stale_top1 (n=5)": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 2,
+     "worsened": 2,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c02",
+      "c11"
+     ],
+     "worsened_ids": [
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-true/stale_marked@5": {
+     "n": 16,
+     "delta": 0.0625,
+     "improved": 3,
+     "worsened": 2,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": [
+      "c02",
+      "c11"
+     ]
+    },
+    "correction-true/stale_marked_by_new@5": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 3,
+     "worsened": 1,
+     "ci95": null,
+     "mcnemar_p": 0.625,
+     "improved_ids": [
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": [
+      "c02"
+     ]
+    },
+    "correction-true/stale_mark_names_stale@5": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@5": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_above_trap@5": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.3125
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "x01",
+      "x14"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_marked@5": {
+     "n": 16,
+     "delta": -0.125,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "x01",
+      "x14"
+     ]
+    },
+    "correction-trap/false_supersession@5": {
+     "n": 16,
+     "delta": -0.125,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": [
+      -0.3125,
+      0.0
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "x01",
+      "x14"
+     ]
+    },
+    "still-true/hit@5": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/marked@5": {
+     "n": 12,
+     "delta": -0.25,
+     "improved": 0,
+     "worsened": 3,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [],
+     "worsened_ids": [
+      "s01",
+      "s02",
+      "s09"
+     ]
+    },
+    "still-true/mark_names_fact@5": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/all_hops@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/target_hit@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/anchor_hit@5": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/fact_coverage@5": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/full_coverage@5": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "one-shot/hit@5": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "unanswerable/abstain (n=5)": {
+     "n": 15,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "answerable/false_abstention (n=5)": {
+     "n": 84,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/hit@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-true/win@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 2,
+     "worsened": 2,
+     "ci95": [
+      -0.25,
+      0.25
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": [
+      "c02",
+      "c11"
+     ]
+    },
+    "correction-true/stale_top1 (n=10)": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 2,
+     "worsened": 2,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c02",
+      "c11"
+     ],
+     "worsened_ids": [
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-true/stale_marked@10": {
+     "n": 16,
+     "delta": 0.0625,
+     "improved": 3,
+     "worsened": 2,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": [
+      "c02",
+      "c11"
+     ]
+    },
+    "correction-true/stale_marked_by_new@10": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 3,
+     "worsened": 1,
+     "ci95": null,
+     "mcnemar_p": 0.625,
+     "improved_ids": [
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": [
+      "c02"
+     ]
+    },
+    "correction-true/stale_mark_names_stale@10": {
+     "n": 16,
+     "delta": 0.1875,
+     "improved": 3,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [
+      "c07",
+      "c13",
+      "c15"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/hit@10": {
+     "n": 16,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_above_trap@10": {
+     "n": 16,
+     "delta": 0.125,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.3125
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "x01",
+      "x14"
+     ],
+     "worsened_ids": []
+    },
+    "correction-trap/orig_marked@10": {
+     "n": 16,
+     "delta": -0.125,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": null,
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "x01",
+      "x14"
+     ]
+    },
+    "correction-trap/false_supersession@10": {
+     "n": 16,
+     "delta": -0.125,
+     "improved": 0,
+     "worsened": 2,
+     "ci95": [
+      -0.3125,
+      0.0
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [],
+     "worsened_ids": [
+      "x01",
+      "x14"
+     ]
+    },
+    "still-true/hit@10": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/marked@10": {
+     "n": 12,
+     "delta": -0.25,
+     "improved": 0,
+     "worsened": 3,
+     "ci95": null,
+     "mcnemar_p": 0.25,
+     "improved_ids": [],
+     "worsened_ids": [
+      "s01",
+      "s02",
+      "s09"
+     ]
+    },
+    "still-true/mark_names_fact@10": {
+     "n": 12,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/all_hops@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/target_hit@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "association/anchor_hit@10": {
+     "n": 26,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/fact_coverage@10": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "topic-summary/full_coverage@10": {
+     "n": 8,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": null,
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "one-shot/hit@10": {
+     "n": 6,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "unanswerable/abstain (n=10)": {
+     "n": 15,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "answerable/false_abstention (n=10)": {
+     "n": 84,
+     "delta": 0.0,
+     "improved": 0,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mcnemar_p": 1.0,
+     "improved_ids": [],
+     "worsened_ids": []
+    },
+    "still-true/hit@1 retention vs reference (n=5)": {
+     "n": 11,
+     "delta": 0.1818,
+     "improved": 2,
+     "worsened": 0,
+     "ci95": [
+      0.0,
+      0.4545
+     ],
+     "mcnemar_p": 0.5,
+     "improved_ids": [
+      "s02",
+      "s09"
+     ],
+     "worsened_ids": []
+    }
+   },
+   "changes": {
+    "correction-true/win@5": {
+     "lost": [
+      "c02"
+     ],
+     "gained": [
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-true/win@10": {
+     "lost": [
+      "c02",
+      "c11"
+     ],
+     "gained": [
+      "c13",
+      "c15"
+     ]
+    },
+    "correction-trap/orig_above_trap@5": {
+     "lost": [],
+     "gained": [
+      "x01",
+      "x14"
+     ]
+    },
+    "correction-trap/orig_above_trap@10": {
+     "lost": [],
+     "gained": [
+      "x01",
+      "x14"
+     ]
+    },
+    "still-true/hit@1": {
+     "lost": [],
+     "gained": [
+      "s02",
+      "s09"
+     ]
+    },
+    "association/all_hops@5": {
+     "lost": [],
+     "gained": []
+    },
+    "association/all_hops@10": {
+     "lost": [],
+     "gained": []
+    },
+    "topic-summary/fact_coverage@5": {
+     "lost": [],
+     "gained": []
+    },
+    "topic-summary/fact_coverage@10": {
+     "lost": [],
+     "gained": []
+    },
+    "one-shot/hit@5": {
+     "lost": [],
+     "gained": []
+    },
+    "one-shot/hit@10": {
+     "lost": [],
+     "gained": []
+    },
+    "unanswerable/abstain (n=5)": {
+     "lost": [],
+     "gained": []
+    },
+    "unanswerable/abstain (n=10)": {
+     "lost": [],
+     "gained": []
+    },
+    "answerable/false_abstention (n=5)": {
+     "lost": [],
+     "gained": []
+    },
+    "answerable/false_abstention (n=10)": {
+     "lost": [],
+     "gained": []
+    }
+   }
+  }
+ },
+ "rd": {
+  "CORR5": {
+   "compare": {
+    "association all_hops_hit @5": {
+     "n": 26,
+     "base": 0.1154,
+     "arm": 0.1154,
+     "arm_ci95": [
+      0.0,
+      0.2308
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "association target_hit @5": {
+     "n": 26,
+     "base": 0.1154,
+     "arm": 0.1154,
+     "arm_ci95": [
+      0.0,
+      0.2308
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "association anchor_hit @5": {
+     "n": 26,
+     "base": 0.8846,
+     "arm": 0.8846,
+     "arm_ci95": [
+      0.7692,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "topic-summary key facts found @5": {
+     "n": 12,
+     "base": 5.5833,
+     "arm": 5.5833,
+     "arm_ci95": [
+      4.6667,
+      6.3333
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "correction win @5": {
+     "n": 10,
+     "base": 0.5,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.7,
+      1.0
+     ],
+     "delta": 0.4,
+     "delta_ci95": [
+      0.1,
+      0.7
+     ],
+     "wins": [
+      "rd-c01",
+      "rd-c03",
+      "rd-c05",
+      "rd-c07"
+     ],
+     "losses": [],
+     "mcnemar_p": 0.125,
+     "counts_as_loss": true
+    },
+    "salience important_first @5": {
+     "n": 10,
+     "base": 0.4,
+     "arm": 0.4,
+     "arm_ci95": [
+      0.1,
+      0.7
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit @5": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit@1 (reported, not a loss) @5": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "direct hit @5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "direct hit@1 (reported, not a loss) @5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.7,
+      1.0
+     ],
+     "delta": -0.1,
+     "delta_ci95": [
+      -0.3,
+      0.0
+     ],
+     "wins": [],
+     "losses": [
+      "rd-d03"
+     ],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "unanswerable abstain @5": {
+     "n": 15,
+     "base": 0.6,
+     "arm": 0.6,
+     "arm_ci95": [
+      0.3333,
+      0.8
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "answerable false_abstention @5": {
+     "n": 76,
+     "base": 0.1184,
+     "arm": 0.1184,
+     "arm_ci95": [
+      0.0526,
+      0.1974
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "association all_hops_hit @10": {
+     "n": 26,
+     "base": 0.2308,
+     "arm": 0.2308,
+     "arm_ci95": [
+      0.0769,
+      0.4231
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "association target_hit @10": {
+     "n": 26,
+     "base": 0.2692,
+     "arm": 0.2692,
+     "arm_ci95": [
+      0.1154,
+      0.4615
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "association anchor_hit @10": {
+     "n": 26,
+     "base": 0.9615,
+     "arm": 0.9615,
+     "arm_ci95": [
+      0.8846,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "topic-summary key facts found @10": {
+     "n": 12,
+     "base": 6.4167,
+     "arm": 6.4167,
+     "arm_ci95": [
+      5.9167,
+      6.9167
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "correction win @10": {
+     "n": 10,
+     "base": 0.5,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.7,
+      1.0
+     ],
+     "delta": 0.4,
+     "delta_ci95": [
+      0.1,
+      0.7
+     ],
+     "wins": [
+      "rd-c01",
+      "rd-c03",
+      "rd-c05",
+      "rd-c07"
+     ],
+     "losses": [],
+     "mcnemar_p": 0.125,
+     "counts_as_loss": true
+    },
+    "salience important_first @10": {
+     "n": 10,
+     "base": 0.4,
+     "arm": 0.4,
+     "arm_ci95": [
+      0.1,
+      0.7
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit @10": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit@1 (reported, not a loss) @10": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "direct hit @10": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "direct hit@1 (reported, not a loss) @10": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.7,
+      1.0
+     ],
+     "delta": -0.1,
+     "delta_ci95": [
+      -0.3,
+      0.0
+     ],
+     "wins": [],
+     "losses": [
+      "rd-d03"
+     ],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "unanswerable abstain @10": {
+     "n": 15,
+     "base": 0.6,
+     "arm": 0.6,
+     "arm_ci95": [
+      0.3333,
+      0.8
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "answerable false_abstention @10": {
+     "n": 76,
+     "base": 0.1184,
+     "arm": 0.1184,
+     "arm_ci95": [
+      0.0526,
+      0.1974
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    }
+   },
+   "losses": {},
+   "win@5": 9,
+   "latency": {
+    "search_n10_reported_p50_ms": 117.0,
+    "search_n10_reported_p95_ms": 148.5,
+    "search_n10_p50_ms": 641.4,
+    "search_n10_p95_ms": 688.6,
+    "search_n5_reported_p50_ms": 112.0,
+    "search_n5_reported_p95_ms": 149.0,
+    "search_n5_p50_ms": 635.2,
+    "search_n5_p95_ms": 688.9
+   }
+  },
+  "CORR8": {
+   "compare": {
+    "association all_hops_hit @5": {
+     "n": 26,
+     "base": 0.1154,
+     "arm": 0.1154,
+     "arm_ci95": [
+      0.0,
+      0.2308
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "association target_hit @5": {
+     "n": 26,
+     "base": 0.1154,
+     "arm": 0.1154,
+     "arm_ci95": [
+      0.0,
+      0.2308
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "association anchor_hit @5": {
+     "n": 26,
+     "base": 0.8846,
+     "arm": 0.8846,
+     "arm_ci95": [
+      0.7692,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "topic-summary key facts found @5": {
+     "n": 12,
+     "base": 5.5833,
+     "arm": 5.5833,
+     "arm_ci95": [
+      4.6667,
+      6.3333
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "correction win @5": {
+     "n": 10,
+     "base": 0.5,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.7,
+      1.0
+     ],
+     "delta": 0.4,
+     "delta_ci95": [
+      0.1,
+      0.7
+     ],
+     "wins": [
+      "rd-c01",
+      "rd-c03",
+      "rd-c05",
+      "rd-c07"
+     ],
+     "losses": [],
+     "mcnemar_p": 0.125,
+     "counts_as_loss": true
+    },
+    "salience important_first @5": {
+     "n": 10,
+     "base": 0.4,
+     "arm": 0.4,
+     "arm_ci95": [
+      0.1,
+      0.7
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit @5": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit@1 (reported, not a loss) @5": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "direct hit @5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "direct hit@1 (reported, not a loss) @5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "unanswerable abstain @5": {
+     "n": 15,
+     "base": 0.6,
+     "arm": 0.6,
+     "arm_ci95": [
+      0.3333,
+      0.8
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "answerable false_abstention @5": {
+     "n": 76,
+     "base": 0.1184,
+     "arm": 0.1184,
+     "arm_ci95": [
+      0.0526,
+      0.1974
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "association all_hops_hit @10": {
+     "n": 26,
+     "base": 0.2308,
+     "arm": 0.2308,
+     "arm_ci95": [
+      0.0769,
+      0.4231
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "association target_hit @10": {
+     "n": 26,
+     "base": 0.2692,
+     "arm": 0.2692,
+     "arm_ci95": [
+      0.1154,
+      0.4615
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "association anchor_hit @10": {
+     "n": 26,
+     "base": 0.9615,
+     "arm": 0.9615,
+     "arm_ci95": [
+      0.8846,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "topic-summary key facts found @10": {
+     "n": 12,
+     "base": 6.4167,
+     "arm": 6.4167,
+     "arm_ci95": [
+      5.9167,
+      6.9167
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "correction win @10": {
+     "n": 10,
+     "base": 0.5,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.7,
+      1.0
+     ],
+     "delta": 0.4,
+     "delta_ci95": [
+      0.1,
+      0.7
+     ],
+     "wins": [
+      "rd-c01",
+      "rd-c03",
+      "rd-c05",
+      "rd-c07"
+     ],
+     "losses": [],
+     "mcnemar_p": 0.125,
+     "counts_as_loss": true
+    },
+    "salience important_first @10": {
+     "n": 10,
+     "base": 0.4,
+     "arm": 0.4,
+     "arm_ci95": [
+      0.1,
+      0.7
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit @10": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "one-shot hit@1 (reported, not a loss) @10": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "direct hit @10": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "direct hit@1 (reported, not a loss) @10": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "unanswerable abstain @10": {
+     "n": 15,
+     "base": 0.6,
+     "arm": 0.6,
+     "arm_ci95": [
+      0.3333,
+      0.8
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "answerable false_abstention @10": {
+     "n": 76,
+     "base": 0.1184,
+     "arm": 0.1184,
+     "arm_ci95": [
+      0.0526,
+      0.1974
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    }
+   },
+   "losses": {},
+   "win@5": 9,
+   "latency": {
+    "search_n10_reported_p50_ms": 120.0,
+    "search_n10_reported_p95_ms": 153.0,
+    "search_n10_p50_ms": 637.8,
+    "search_n10_p95_ms": 701.7,
+    "search_n5_reported_p50_ms": 118.0,
+    "search_n5_reported_p95_ms": 159.0,
+    "search_n5_p50_ms": 641.7,
+    "search_n5_p95_ms": 717.4
+   }
+  },
+  "CORR8_vs_CORR5": {
+   "association all_hops_hit @5": {
+    "n": 26,
+    "base": 0.1154,
+    "arm": 0.1154,
+    "arm_ci95": [
+     0.0,
+     0.2308
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "association target_hit @5": {
+    "n": 26,
+    "base": 0.1154,
+    "arm": 0.1154,
+    "arm_ci95": [
+     0.0,
+     0.2308
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "association anchor_hit @5": {
+    "n": 26,
+    "base": 0.8846,
+    "arm": 0.8846,
+    "arm_ci95": [
+     0.7692,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "topic-summary key facts found @5": {
+    "n": 12,
+    "base": 5.5833,
+    "arm": 5.5833,
+    "arm_ci95": [
+     4.6667,
+     6.3333
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "correction win @5": {
+    "n": 10,
+    "base": 0.9,
+    "arm": 0.9,
+    "arm_ci95": [
+     0.7,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "salience important_first @5": {
+    "n": 10,
+    "base": 0.4,
+    "arm": 0.4,
+    "arm_ci95": [
+     0.1,
+     0.7
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "one-shot hit @5": {
+    "n": 8,
+    "base": 1.0,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "one-shot hit@1 (reported, not a loss) @5": {
+    "n": 8,
+    "base": 1.0,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "direct hit @5": {
+    "n": 10,
+    "base": 1.0,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "direct hit@1 (reported, not a loss) @5": {
+    "n": 10,
+    "base": 0.9,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.1,
+    "delta_ci95": [
+     0.0,
+     0.3
+    ],
+    "wins": [
+     "rd-d03"
+    ],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "unanswerable abstain @5": {
+    "n": 15,
+    "base": 0.6,
+    "arm": 0.6,
+    "arm_ci95": [
+     0.3333,
+     0.8
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "answerable false_abstention @5": {
+    "n": 76,
+    "base": 0.1184,
+    "arm": 0.1184,
+    "arm_ci95": [
+     0.0526,
+     0.1974
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "association all_hops_hit @10": {
+    "n": 26,
+    "base": 0.2308,
+    "arm": 0.2308,
+    "arm_ci95": [
+     0.0769,
+     0.4231
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "association target_hit @10": {
+    "n": 26,
+    "base": 0.2692,
+    "arm": 0.2692,
+    "arm_ci95": [
+     0.1154,
+     0.4615
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "association anchor_hit @10": {
+    "n": 26,
+    "base": 0.9615,
+    "arm": 0.9615,
+    "arm_ci95": [
+     0.8846,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "topic-summary key facts found @10": {
+    "n": 12,
+    "base": 6.4167,
+    "arm": 6.4167,
+    "arm_ci95": [
+     5.9167,
+     6.9167
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "correction win @10": {
+    "n": 10,
+    "base": 0.9,
+    "arm": 0.9,
+    "arm_ci95": [
+     0.7,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "salience important_first @10": {
+    "n": 10,
+    "base": 0.4,
+    "arm": 0.4,
+    "arm_ci95": [
+     0.1,
+     0.7
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "one-shot hit @10": {
+    "n": 8,
+    "base": 1.0,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "one-shot hit@1 (reported, not a loss) @10": {
+    "n": 8,
+    "base": 1.0,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "direct hit @10": {
+    "n": 10,
+    "base": 1.0,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "direct hit@1 (reported, not a loss) @10": {
+    "n": 10,
+    "base": 0.9,
+    "arm": 1.0,
+    "arm_ci95": [
+     1.0,
+     1.0
+    ],
+    "delta": 0.1,
+    "delta_ci95": [
+     0.0,
+     0.3
+    ],
+    "wins": [
+     "rd-d03"
+    ],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": false
+   },
+   "unanswerable abstain @10": {
+    "n": 15,
+    "base": 0.6,
+    "arm": 0.6,
+    "arm_ci95": [
+     0.3333,
+     0.8
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   },
+   "answerable false_abstention @10": {
+    "n": 76,
+    "base": 0.1184,
+    "arm": 0.1184,
+    "arm_ci95": [
+     0.0526,
+     0.1974
+    ],
+    "delta": 0.0,
+    "delta_ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": [],
+    "losses": [],
+    "mcnemar_p": 1.0,
+    "counts_as_loss": true
+   }
+  },
+  "A0_win@5": 5
+ },
+ "v7": {
+  "CORR5": {
+   "compare": {
+    "lookup hit@5": {
+     "n": 20,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "lookup hit@1": {
+     "n": 20,
+     "base": 0.9,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.75,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "lookup false_abstention": {
+     "n": 20,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "heading hit@5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "heading hit@1": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "heading false_abstention": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "paraphrase hit@5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "paraphrase hit@1": {
+     "n": 10,
+     "base": 0.6,
+     "arm": 0.6,
+     "arm_ci95": [
+      0.3,
+      0.9
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "paraphrase false_abstention": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "exact-term hit@5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "exact-term hit@1": {
+     "n": 10,
+     "base": 0.8,
+     "arm": 0.8,
+     "arm_ci95": [
+      0.5,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "exact-term false_abstention": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "disambiguation hit@5": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "disambiguation hit@1": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "disambiguation false_abstention": {
+     "n": 8,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "relearn hit@5": {
+     "n": 4,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "relearn hit@1": {
+     "n": 4,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "relearn relearn_correct": {
+     "n": 4,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "relearn false_abstention": {
+     "n": 4,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "near-miss abstain": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "out-of-domain abstain": {
+     "n": 5,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "all answerable hit@5": {
+     "n": 62,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    },
+    "all answerable hit@1": {
+     "n": 62,
+     "base": 0.871,
+     "arm": 0.871,
+     "arm_ci95": [
+      0.7742,
+      0.9516
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    },
+    "all answerable false_abstention": {
+     "n": 62,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    },
+    "all unanswerable abstain": {
+     "n": 15,
+     "base": 0.3333,
+     "arm": 0.3333,
+     "arm_ci95": [
+      0.1333,
+      0.6
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    }
+   },
+   "losses": {}
+  },
+  "CORR8": {
+   "compare": {
+    "lookup hit@5": {
+     "n": 20,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "lookup hit@1": {
+     "n": 20,
+     "base": 0.9,
+     "arm": 0.9,
+     "arm_ci95": [
+      0.75,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "lookup false_abstention": {
+     "n": 20,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "heading hit@5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "heading hit@1": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "heading false_abstention": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "paraphrase hit@5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "paraphrase hit@1": {
+     "n": 10,
+     "base": 0.6,
+     "arm": 0.6,
+     "arm_ci95": [
+      0.3,
+      0.9
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "paraphrase false_abstention": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "exact-term hit@5": {
+     "n": 10,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "exact-term hit@1": {
+     "n": 10,
+     "base": 0.8,
+     "arm": 0.8,
+     "arm_ci95": [
+      0.5,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "exact-term false_abstention": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "disambiguation hit@5": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "disambiguation hit@1": {
+     "n": 8,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "disambiguation false_abstention": {
+     "n": 8,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "relearn hit@5": {
+     "n": 4,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "relearn hit@1": {
+     "n": 4,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": false
+    },
+    "relearn relearn_correct": {
+     "n": 4,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "relearn false_abstention": {
+     "n": 4,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "near-miss abstain": {
+     "n": 10,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "out-of-domain abstain": {
+     "n": 5,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0,
+     "counts_as_loss": true
+    },
+    "all answerable hit@5": {
+     "n": 62,
+     "base": 1.0,
+     "arm": 1.0,
+     "arm_ci95": [
+      1.0,
+      1.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    },
+    "all answerable hit@1": {
+     "n": 62,
+     "base": 0.871,
+     "arm": 0.871,
+     "arm_ci95": [
+      0.7742,
+      0.9516
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    },
+    "all answerable false_abstention": {
+     "n": 62,
+     "base": 0.0,
+     "arm": 0.0,
+     "arm_ci95": [
+      0.0,
+      0.0
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    },
+    "all unanswerable abstain": {
+     "n": 15,
+     "base": 0.3333,
+     "arm": 0.3333,
+     "arm_ci95": [
+      0.1333,
+      0.6
+     ],
+     "delta": 0.0,
+     "delta_ci95": [
+      0.0,
+      0.0
+     ],
+     "wins": [],
+     "losses": [],
+     "mcnemar_p": 1.0
+    }
+   },
+   "losses": {}
+  }
+ },
+ "listings": {
+  "dev2-CORR5": {
+   "files": {
+    "cube.bin": {
+     "detector": null,
+     "extra": {
+      "dreams": null,
+      "statement_vectors": null
+     },
+     "params_hash": null
+    },
+    "cube.index.bin": {
+     "detector": 2,
+     "extra": {
+      "statement_vectors": 0,
+      "unchecked": 0,
+      "wseq": []
+     },
+     "params_hash": "f19d411e95325ef6"
+    }
+   },
+   "records": [
+    {
+     "concept": null,
+     "cosine": 0.7624998092651367,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 74,
+      "sentence": "Adult membership costs \u00a3240 a year and junior membership costs \u00a390 a year.",
+      "source": "docs/wrc-membership-fees.md",
+      "span": [
+       0,
+       76
+      ],
+      "title": "Wrenfield Rowing Club: membership 2026 to 2027"
+     },
+     "old": {
+      "chunk_id": 55,
+      "sentence": "Fees are \u00a334 a month by standing order.",
+      "source": "docs/otters-swimming-welcome.md",
+      "span": [
+       0,
+       40
+      ],
+      "title": "Wrenfield Otters swimming club: welcome pack for new families"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "money"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7560852766036987,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 94,
+      "sentence": "Pitch fees are \u00a322 per Saturday and \u00a315 for the farmers' market.",
+      "source": "docs/wrenfield-market-guide-2026.md",
+      "span": [
+       0,
+       66
+      ],
+      "title": "Wrenfield markets: guide for stallholders (2026)"
+     },
+     "old": {
+      "chunk_id": 14,
+      "sentence": "A garden waste permit costs \u00a345 a year and covers one brown bin, collected fortnightly from March to November.",
+      "source": "docs/council-bins-and-recycling.md",
+      "span": [
+       0,
+       111
+      ],
+      "title": "Wrenfield Town Council: bins and recycling 2027"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "money"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7557231187820435,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 97,
+      "sentence": "The ride is on Sunday 6 June 2027.",
+      "source": "docs/wrenfield-ride-2027.md",
+      "span": [
+       0,
+       34
+      ],
+      "title": "The Wrenfield Ride 2027: rider information"
+     },
+     "old": {
+      "chunk_id": 4,
+      "sentence": "Timetable valid from 4 January 2027.",
+      "source": "docs/bus-route-7.md",
+      "span": [
+       29,
+       36
+      ],
+      "title": "Route 7: Wrenfield to Hensby via Sedgley Park"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "date"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7710410356521606,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 99,
+      "sentence": "Entry is \u00a325, all of which goes to the Estuary Lifeboat appeal.",
+      "source": "docs/wrenfield-ride-2027.md",
+      "span": [
+       0,
+       64
+      ],
+      "title": "The Wrenfield Ride 2027: rider information"
+     },
+     "old": {
+      "chunk_id": 17,
+      "sentence": "- 17:00 Raft race (entries on the day, \u00a35 a raft).",
+      "source": "docs/estuary-festival-programme.md",
+      "span": [
+       450,
+       51
+      ],
+      "title": "Wrenfield Estuary Festival: programme for Saturday 10 July 2027"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "money"
+    },
+    {
+     "concept": "wrenfield",
+     "cosine": 0.7575613260269165,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 100,
+      "sentence": "The ride is organised by the Wrenfield Round Table.",
+      "source": "docs/wrenfield-ride-2027.md",
+      "span": [
+       0,
+       51
+      ],
+      "title": "The Wrenfield Ride 2027: rider information"
+     },
+     "old": {
+      "chunk_id": 58,
+      "sentence": "The team will enter the Wrenfield Ride as a group again.",
+      "source": "docs/pellucid-meeting-2027-01-14.md",
+      "span": [
+       595,
+       56
+      ],
+      "title": "Leadership meeting, 14 January 2027"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "name"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8239887952804565,
+     "cue": "no longer",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 103,
+      "sentence": "From 3 March, nightly backups of Lanternbook begin at 02:15 instead, so that they no longer overlap with the monthly invoice run.",
+      "source": "later/backup-window-change.md",
+      "span": [
+       43,
+       129
+      ],
+      "title": "Change notice: nightly backup window"
+     },
+     "old": {
+      "chunk_id": 48,
+      "sentence": "A backup that has not finished by 04:00 raises a warning in the ops channel.",
+      "source": "docs/lanternbook-ops-runbook.md",
+      "span": [
+       73,
+       76
+      ],
+      "title": "Lanternbook operations runbook"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "time"
+    },
+    {
+     "concept": "lanternbook",
+     "cosine": 0.7803601026535034,
+     "cue": "no longer",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 103,
+      "sentence": "From 3 March, nightly backups of Lanternbook begin at 02:15 instead, so that they no longer overlap with the monthly invoice run.",
+      "source": "later/backup-window-change.md",
+      "span": [
+       43,
+       129
+      ],
+      "title": "Change notice: nightly backup window"
+     },
+     "old": {
+      "chunk_id": 57,
+      "sentence": "For part of the morning of 3 February, customers could not reach the Lanternbook API or the mobile app.",
+      "source": "docs/pellucid-incident-review.md",
+      "span": [
+       9,
+       103
+      ],
+      "title": "Incident review: API outage on 3 February 2027"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "date"
+    },
+    {
+     "concept": "api",
+     "cosine": 0.8292156457901001,
+     "cue": "now",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 104,
+      "sentence": "Lanternbook staging: the staging API now listens on port 9443.",
+      "source": "note:2f6df397bffb",
+      "span": [
+       0,
+       62
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "old": {
+      "chunk_id": 36,
+      "sentence": "The production API listens on port 8443 behind the load balancer.",
+      "source": "docs/lanternbook-api-guide.md",
+      "span": [
+       0,
+       65
+      ],
+      "title": "Lanternbook API: guide for customers' developers"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "port"
+    },
+    {
+     "concept": "lanternbook",
+     "cosine": 0.753521203994751,
+     "cue": "has changed",
+     "cue_pos": "chunk",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 114,
+      "sentence": "Today Lanternbook handles more than 40,000 bookings a month for clubs, halls, music schools and small theatres.",
+      "source": "later/lanternbook-five-years.md",
+      "span": [
+       304,
+       111
+      ],
+      "title": "Five years of Lanternbook"
+     },
+     "old": {
+      "chunk_id": 40,
+      "sentence": "Lanternbook is Pellucid's booking system for clubs, venues and community halls.",
+      "source": "docs/lanternbook-architecture.md",
+      "span": [
+       0,
+       79
+      ],
+      "title": "Lanternbook architecture overview"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "name"
+    },
+    {
+     "concept": "redis",
+     "cosine": 0.8528759479522705,
+     "cue": "moved to",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 115,
+      "sentence": "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.",
+      "source": "note:56da2df24a5b",
+      "span": [
+       0,
+       100
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "old": {
+      "chunk_id": 42,
+      "sentence": "The worker pool reads jobs from Redis on port 6380.",
+      "source": "docs/lanternbook-architecture.md",
+      "span": [
+       0,
+       51
+      ],
+      "title": "Lanternbook architecture overview"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "port"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8156120181083679,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 116,
+      "sentence": "- Production version: 5.4.1, deployed on 9 March.",
+      "source": "later/lanternbook-status-2027-03.md",
+      "span": [
+       26,
+       49
+      ],
+      "title": "Lanternbook service status, 10 March 2027"
+     },
+     "old": {
+      "chunk_id": 43,
+      "sentence": "The mobile app is released separately and is at version 2.8 on both iOS and Android.",
+      "source": "docs/lanternbook-architecture.md",
+      "span": [
+       33,
+       84
+      ],
+      "title": "Lanternbook architecture overview"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "version"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8198555111885071,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 116,
+      "sentence": "- Production version: 5.4.1, deployed on 9 March.",
+      "source": "later/lanternbook-status-2027-03.md",
+      "span": [
+       26,
+       49
+      ],
+      "title": "Lanternbook service status, 10 March 2027"
+     },
+     "old": {
+      "chunk_id": 57,
+      "sentence": "For part of the morning of 3 February, customers could not reach the Lanternbook API or the mobile app.",
+      "source": "docs/pellucid-incident-review.md",
+      "span": [
+       9,
+       103
+      ],
+      "title": "Incident review: API outage on 3 February 2027"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "date"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8979946374893188,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 119,
+      "sentence": "1. Roof.",
+      "source": "later/wrc-committee-minutes-2027-02.md",
+      "span": [
+       103,
+       8
+      ],
+      "title": "WRC committee minutes, 3 February 2027"
+     },
+     "old": {
+      "chunk_id": 72,
+      "sentence": "2. Boathouse roof.",
+      "source": "docs/wrc-committee-minutes-2026-11.md",
+      "span": [
+       294,
+       18
+      ],
+      "title": "WRC committee minutes, 18 November 2026"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "number"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7937487959861755,
+     "cue": "correction",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 123,
+      "sentence": "Correction: the load balancer logs show that traffic was not back to normal until 06:56.",
+      "source": "later/incident-review-correction.md",
+      "span": [
+       26,
+       88
+      ],
+      "title": "Correction to the incident review of 3 February"
+     },
+     "old": {
+      "chunk_id": 57,
+      "sentence": "- 06:51 Traffic back to normal.",
+      "source": "docs/pellucid-incident-review.md",
+      "span": [
+       459,
+       31
+      ],
+      "title": "Incident review: API outage on 3 February 2027"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "time"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7563496828079224,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 124,
+      "sentence": "From 1 March, customer support at Pellucid is led by Delphine Achebe.",
+      "source": "note:af8fe8b9e002",
+      "span": [
+       0,
+       69
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "old": {
+      "chunk_id": 68,
+      "sentence": "Customer support is led by Rufus Penhallow and is open from 08:00 to 18:00 on weekdays.",
+      "source": "docs/pellucid-team-handbook.md",
+      "span": [
+       0,
+       87
+      ],
+      "title": "Pellucid team handbook (extract)"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "name"
+    },
+    {
+     "concept": "kittiwake",
+     "cosine": 0.8087373375892639,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 126,
+      "sentence": "At 12:00 the Mayor of Wrenfield, Councillor Dorothea Quince, will name Kittiwake.",
+      "source": "later/regatta-poster-2027.md",
+      "span": [
+       164,
+       81
+      ],
+      "title": "Wrenfield Spring Regatta 2027"
+     },
+     "old": {
+      "chunk_id": 77,
+      "sentence": "After a vote at the Christmas social, she will be called Kittiwake.",
+      "source": "docs/wrc-newsletter-january.md",
+      "span": [
+       631,
+       67
+      ],
+      "title": "Wrenfield Rowing Club: January newsletter"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "name"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7535051703453064,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 133,
+      "sentence": "Pitch fees are \u00a324 per Saturday and \u00a315 for the farmers' market.",
+      "source": "later/wrenfield-market-guide-2027.md",
+      "span": [
+       0,
+       66
+      ],
+      "title": "Wrenfield markets: guide for stallholders (2027)"
+     },
+     "old": {
+      "chunk_id": 14,
+      "sentence": "A garden waste permit costs \u00a345 a year and covers one brown bin, collected fortnightly from March to November.",
+      "source": "docs/council-bins-and-recycling.md",
+      "span": [
+       0,
+       111
+      ],
+      "title": "Wrenfield Town Council: bins and recycling 2027"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "money"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7504359483718872,
+     "cue": "now",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 137,
+      "sentence": "On weekdays the buses now run every 20 minutes from 07:00 to 19:00, timed to fit visiting hours and outpatient clinics.",
+      "source": "later/route-9-launch.md",
+      "span": [
+       103,
+       119
+      ],
+      "title": "New route 9: Market Cross to Sedgley Park Hospital"
+     },
+     "old": {
+      "chunk_id": 6,
+      "sentence": "As on weekdays, except that the first bus leaves at 07:40.",
+      "source": "docs/bus-route-7.md",
+      "span": [
+       0,
+       58
+      ],
+      "title": "Route 7: Wrenfield to Hensby via Sedgley Park"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "time"
+    },
+    {
+     "concept": null,
+     "cosine": 0.9549502730369568,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 139,
+      "sentence": "The garden waste permit has gone up to \u00a352 for 2027, the first rise in four years.",
+      "source": "later/garden-waste-2027.md",
+      "span": [
+       0,
+       83
+      ],
+      "title": "Wrenfield Town Council: garden waste permits for 2027"
+     },
+     "old": {
+      "chunk_id": 14,
+      "sentence": "A garden waste permit costs \u00a345 a year and covers one brown bin, collected fortnightly from March to November.",
+      "source": "docs/council-bins-and-recycling.md",
+      "span": [
+       0,
+       111
+      ],
+      "title": "Wrenfield Town Council: bins and recycling 2027"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "money"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7674394845962524,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 139,
+      "sentence": "The garden waste permit has gone up to \u00a352 for 2027, the first rise in four years.",
+      "source": "later/garden-waste-2027.md",
+      "span": [
+       0,
+       83
+      ],
+      "title": "Wrenfield Town Council: garden waste permits for 2027"
+     },
+     "old": {
+      "chunk_id": 16,
+      "sentence": "We collect up to three bulky items for \u00a330.",
+      "source": "docs/council-bins-and-recycling.md",
+      "span": [
+       0,
+       44
+      ],
+      "title": "Wrenfield Town Council: bins and recycling 2027"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "money"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7507132291793823,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 139,
+      "sentence": "The garden waste permit has gone up to \u00a352 for 2027, the first rise in four years.",
+      "source": "later/garden-waste-2027.md",
+      "span": [
+       0,
+       83
+      ],
+      "title": "Wrenfield Town Council: garden waste permits for 2027"
+     },
+     "old": {
+      "chunk_id": 133,
+      "sentence": "Pitch fees are \u00a324 per Saturday and \u00a315 for the farmers' market.",
+      "source": "later/wrenfield-market-guide-2027.md",
+      "span": [
+       0,
+       66
+      ],
+      "title": "Wrenfield markets: guide for stallholders (2027)"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "money"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7681782245635986,
+     "cue": "now",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 142,
+      "sentence": "Registration on the day now closes at 07:40, so that the marshals can get out onto the course in time.",
+      "source": "later/wrenfield-ride-final-email.md",
+      "span": [
+       58,
+       102
+      ],
+      "title": "Wrenfield Ride: final email to riders"
+     },
+     "old": {
+      "chunk_id": 97,
+      "sentence": "The ride starts at 08:00 from Market Cross.",
+      "source": "docs/wrenfield-ride-2027.md",
+      "span": [
+       35,
+       43
+      ],
+      "title": "The Wrenfield Ride 2027: rider information"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "time"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8327577114105225,
+     "cue": "rescheduled",
+     "cue_pos": "chunk",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 143,
+      "sentence": "Dear parents and carers,",
+      "source": "later/school-trip-update.md",
+      "span": [
+       0,
+       24
+      ],
+      "title": "Wrenfield Academy: Year 8 science trip update"
+     },
+     "old": {
+      "chunk_id": 71,
+      "sentence": "Mr Abernethy, Head of Science",
+      "source": "docs/school-trip-letter.md",
+      "span": [
+       486,
+       29
+      ],
+      "title": "Wrenfield Academy: Year 8 science trip"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "name"
+    }
+   ]
+  },
+  "dev2-CORR8-r1": {
+   "files": {
+    "cube.bin": {
+     "detector": null,
+     "extra": {
+      "dreams": null,
+      "statement_vectors": null
+     },
+     "params_hash": null
+    },
+    "cube.index.bin": {
+     "detector": 4,
+     "extra": {
+      "statement_vectors": 48,
+      "unchecked": 0,
+      "wseq": [
+       [
+        0,
+        101
+       ],
+       [
+        101,
+        102
+       ],
+       [
+        102,
+        103
+       ],
+       [
+        103,
+        104
+       ],
+       [
+        104,
+        105
+       ],
+       [
+        105,
+        106
+       ],
+       [
+        106,
+        107
+       ],
+       [
+        107,
+        108
+       ],
+       [
+        108,
+        109
+       ],
+       [
+        109,
+        112
+       ],
+       [
+        112,
+        113
+       ],
+       [
+        113,
+        114
+       ],
+       [
+        114,
+        115
+       ],
+       [
+        115,
+        116
+       ],
+       [
+        116,
+        117
+       ],
+       [
+        117,
+        118
+       ],
+       [
+        118,
+        119
+       ],
+       [
+        119,
+        120
+       ],
+       [
+        120,
+        121
+       ],
+       [
+        121,
+        122
+       ],
+       [
+        122,
+        123
+       ],
+       [
+        123,
+        124
+       ],
+       [
+        124,
+        125
+       ],
+       [
+        125,
+        126
+       ],
+       [
+        126,
+        127
+       ],
+       [
+        127,
+        128
+       ],
+       [
+        128,
+        129
+       ],
+       [
+        129,
+        130
+       ],
+       [
+        130,
+        131
+       ],
+       [
+        131,
+        132
+       ],
+       [
+        132,
+        136
+       ],
+       [
+        136,
+        137
+       ],
+       [
+        137,
+        138
+       ],
+       [
+        138,
+        139
+       ],
+       [
+        139,
+        140
+       ],
+       [
+        140,
+        141
+       ],
+       [
+        141,
+        142
+       ],
+       [
+        142,
+        143
+       ],
+       [
+        143,
+        144
+       ],
+       [
+        144,
+        145
+       ],
+       [
+        145,
+        146
+       ]
+      ]
+     },
+     "params_hash": "c66b924fc88f790d"
+    }
+   },
+   "records": [
+    {
+     "concept": "juno",
+     "cosine": 0.7569850087165833,
+     "cue": "moved",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 102,
+      "sentence": "Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time.",
+      "source": "note:812361e6d763",
+      "span": [
+       0,
+       75
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "new_write": 102,
+     "old": {
+      "chunk_id": 34,
+      "sentence": "- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close.",
+      "source": "docs/halloran-household-notes.md",
+      "span": [
+       126,
+       103
+      ],
+      "title": "Household notes (Halloran)"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.7569850087165833,
+       "cue": "moved",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time.",
+       "new_span": [
+        0,
+        75
+       ],
+       "new_value": "thursday",
+       "old_sentence": "- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close.",
+       "old_span": [
+        126,
+        103
+       ],
+       "old_value": "wednesday",
+       "old_window": [
+        "lesson",
+        "piano"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "lesson",
+        "piano"
+       ],
+       "single_statement": false,
+       "vtype": "weekday"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "weekday"
+    },
+    {
+     "concept": null,
+     "cosine": 0.9767120480537415,
+     "cue": "from <date>",
+     "cue_pos": "title",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 109,
+      "sentence": "- Sourdough loaf \u00a34.60",
+      "source": "later/flourish-price-list-2027.md",
+      "span": [
+       0,
+       23
+      ],
+      "title": "Flourish price list (from 1 March 2027)"
+     },
+     "new_write": 109,
+     "old": {
+      "chunk_id": 30,
+      "sentence": "- Sourdough loaf \u00a34.20",
+      "source": "docs/flourish-price-list.md",
+      "span": [
+       0,
+       23
+      ],
+      "title": "Flourish price list (2026)"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.9767120480537415,
+       "cue": "from <date>",
+       "cue_pos": "title",
+       "explicit_old": false,
+       "new_sentence": "- Sourdough loaf \u00a34.60",
+       "new_span": [
+        0,
+        23
+       ],
+       "new_value": "\u00a34.60",
+       "old_sentence": "- Sourdough loaf \u00a34.20",
+       "old_span": [
+        0,
+        23
+       ],
+       "old_value": "\u00a34.20",
+       "old_window": [
+        "loaf",
+        "sourdough"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "loaf",
+        "sourdough"
+       ],
+       "single_statement": true,
+       "vtype": "money"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "money"
+    },
+    {
+     "concept": "redis",
+     "cosine": 0.8528759479522705,
+     "cue": "moved to",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 115,
+      "sentence": "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.",
+      "source": "note:56da2df24a5b",
+      "span": [
+       0,
+       100
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "new_write": 115,
+     "old": {
+      "chunk_id": 42,
+      "sentence": "The worker pool reads jobs from Redis on port 6380.",
+      "source": "docs/lanternbook-architecture.md",
+      "span": [
+       0,
+       51
+      ],
+      "title": "Lanternbook architecture overview"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.8528759479522705,
+       "cue": "moved to",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.",
+       "new_span": [
+        0,
+        100
+       ],
+       "new_value": "6390",
+       "old_sentence": "The worker pool reads jobs from Redis on port 6380.",
+       "old_span": [
+        0,
+        51
+       ],
+       "old_value": "6380",
+       "old_window": [
+        "job",
+        "pool",
+        "port",
+        "read",
+        "worker"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "pool",
+        "port",
+        "worker"
+       ],
+       "single_statement": true,
+       "vtype": "port"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "port"
+    },
+    {
+     "concept": "9090",
+     "cosine": 0.8187933564186096,
+     "cue": "retired",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 120,
+      "sentence": "Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.",
+      "source": "note:42b0adcde1bc",
+      "span": [
+       0,
+       96
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "new_write": 120,
+     "old": {
+      "chunk_id": 47,
+      "sentence": "The admin dashboard is served on port 9090 and is only reachable over the office VPN.",
+      "source": "docs/lanternbook-ops-runbook.md",
+      "span": [
+       0,
+       85
+      ],
+      "title": "Lanternbook operations runbook"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.8187933564186096,
+       "cue": "retired",
+       "cue_pos": "sentence",
+       "explicit_old": true,
+       "new_sentence": "Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.",
+       "new_span": [
+        0,
+        96
+       ],
+       "new_value": "9191",
+       "old_sentence": "The admin dashboard is served on port 9090 and is only reachable over the office VPN.",
+       "old_span": [
+        0,
+        85
+       ],
+       "old_value": "9090",
+       "old_window": [
+        "admin",
+        "dashboard",
+        "office",
+        "only",
+        "over",
+        "port",
+        "reachable",
+        "serv",
+        "vpn"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "admin",
+        "dashboard",
+        "port",
+        "serv"
+       ],
+       "single_statement": false,
+       "vtype": "port"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "port"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7937487959861755,
+     "cue": "correction",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 123,
+      "sentence": "Correction: the load balancer logs show that traffic was not back to normal until 06:56.",
+      "source": "later/incident-review-correction.md",
+      "span": [
+       26,
+       88
+      ],
+      "title": "Correction to the incident review of 3 February"
+     },
+     "new_write": 123,
+     "old": {
+      "chunk_id": 57,
+      "sentence": "- 06:51 Traffic back to normal.",
+      "source": "docs/pellucid-incident-review.md",
+      "span": [
+       459,
+       31
+      ],
+      "title": "Incident review: API outage on 3 February 2027"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.7937487959861755,
+       "cue": "correction",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "Correction: the load balancer logs show that traffic was not back to normal until 06:56.",
+       "new_span": [
+        26,
+        88
+       ],
+       "new_value": "06:56",
+       "old_sentence": "- 06:51 Traffic back to normal.",
+       "old_span": [
+        459,
+        31
+       ],
+       "old_value": "06:51",
+       "old_window": [
+        "back",
+        "normal",
+        "traffic"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "back",
+        "normal",
+        "traffic"
+       ],
+       "single_statement": true,
+       "vtype": "time"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "time"
+    },
+    {
+     "concept": null,
+     "cosine": 0.9549502730369568,
+     "cue": "gone up",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 139,
+      "sentence": "The garden waste permit has gone up to \u00a352 for 2027, the first rise in four years.",
+      "source": "later/garden-waste-2027.md",
+      "span": [
+       0,
+       83
+      ],
+      "title": "Wrenfield Town Council: garden waste permits for 2027"
+     },
+     "new_write": 139,
+     "old": {
+      "chunk_id": 14,
+      "sentence": "A garden waste permit costs \u00a345 a year and covers one brown bin, collected fortnightly from March to November.",
+      "source": "docs/council-bins-and-recycling.md",
+      "span": [
+       0,
+       111
+      ],
+      "title": "Wrenfield Town Council: bins and recycling 2027"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.9549502730369568,
+       "cue": "gone up",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "The garden waste permit has gone up to \u00a352 for 2027, the first rise in four years.",
+       "new_span": [
+        0,
+        83
+       ],
+       "new_value": "\u00a352",
+       "old_sentence": "A garden waste permit costs \u00a345 a year and covers one brown bin, collected fortnightly from March to November.",
+       "old_span": [
+        0,
+        111
+       ],
+       "old_value": "\u00a345",
+       "old_window": [
+        "cost",
+        "garden",
+        "permit",
+        "waste",
+        "year"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "garden",
+        "permit",
+        "waste"
+       ],
+       "single_statement": false,
+       "vtype": "money"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "money"
+    }
+   ]
+  },
+  "rd-CORR5": {
+   "files": {
+    "cube.bin": {
+     "detector": null,
+     "extra": {
+      "dreams": null,
+      "statement_vectors": null
+     },
+     "params_hash": null
+    },
+    "cube.index.bin": {
+     "detector": 2,
+     "extra": {
+      "statement_vectors": 0,
+      "unchecked": 0,
+      "wseq": []
+     },
+     "params_hash": "f19d411e95325ef6"
+    }
+   },
+   "records": [
+    {
+     "concept": "declan",
+     "cosine": 0.8202515840530396,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 54,
+      "sentence": "Visitors: Teodor Malik (Garnet), Declan Murrough (commercial), and me.",
+      "source": "docs/hallgarth-visit-report.md",
+      "span": [
+       0,
+       70
+      ],
+      "title": "Visit report: Hallgarth Farms Cooperative, 12 August 2026"
+     },
+     "old": {
+      "chunk_id": 3,
+      "sentence": "Hallgarth Farms Cooperative: account lead Declan Murrough.",
+      "source": "docs/accounts-overview.md",
+      "span": [
+       0,
+       58
+      ],
+      "title": "Key accounts: overview (updated November 2026)"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "name"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7861356735229492,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 55,
+      "sentence": "We were hosted by the farm manager, Gethin Price, who has run the cooperative's shared land for eleven years.",
+      "source": "docs/hallgarth-visit-report.md",
+      "span": [
+       0,
+       109
+      ],
+      "title": "Visit report: Hallgarth Farms Cooperative, 12 August 2026"
+     },
+     "old": {
+      "chunk_id": 3,
+      "sentence": "Hallgarth Farms Cooperative: account lead Declan Murrough.",
+      "source": "docs/accounts-overview.md",
+      "span": [
+       0,
+       58
+      ],
+      "title": "Key accounts: overview (updated November 2026)"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "name"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7876019477844238,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 104,
+      "sentence": "Device certificates are valid for 13 months and are renewed automatically 30 days before expiry, provided the gateway can reach the certificate service.",
+      "source": "docs/obsidian-gateway-spec.md",
+      "span": [
+       84,
+       152
+      ],
+      "title": "Obsidian gateway: technical specification"
+     },
+     "old": {
+      "chunk_id": 53,
+      "sentence": "1. Alert when any gateway's certificate is within 14 days of expiry (done).",
+      "source": "docs/gateway-outage-review.txt",
+      "span": [
+       320,
+       75
+      ],
+      "title": "gateway-outage-review"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "duration"
+    },
+    {
+     "concept": "vpn",
+     "cosine": 0.8636610507965088,
+     "cue": "no longer",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 143,
+      "sentence": "From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances some schools and water companies run.",
+      "source": "later/obsidian-console-port.txt",
+      "span": [
+       93,
+       176
+      ],
+      "title": "obsidian-console-port"
+     },
+     "old": {
+      "chunk_id": 102,
+      "sentence": "The admin console listens on port 7443 and is reachable only from the management VPN.",
+      "source": "docs/obsidian-gateway-spec.md",
+      "span": [
+       0,
+       85
+      ],
+      "title": "Obsidian gateway: technical specification"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "port"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7502321004867554,
+     "cue": "change notice",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 143,
+      "sentence": "CHANGE NOTICE CN-41: gateway management access Issued 25 November 2026 by the gateway team.",
+      "source": "later/obsidian-console-port.txt",
+      "span": [
+       0,
+       91
+      ],
+      "title": "obsidian-console-port"
+     },
+     "old": {
+      "chunk_id": 106,
+      "sentence": "- 4.x: certificate renewal rewrite, LTE fallback improvements, lower idle draw.",
+      "source": "docs/obsidian-gateway-spec.md",
+      "span": [
+       66,
+       79
+      ],
+      "title": "Obsidian gateway: technical specification"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "identifier"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8150596022605896,
+     "cue": "is now",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 147,
+      "sentence": "Pemberton Cells' lead time on lithium cells is now 11 weeks.",
+      "source": "note:39a0ce9cca3d",
+      "span": [
+       0,
+       60
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "old": {
+      "chunk_id": 124,
+      "sentence": "Standard lead time: 7 weeks.",
+      "source": "docs/supplier-contracts-2026.md",
+      "span": [
+       97,
+       28
+      ],
+      "title": "Supplier contracts 2026: summary"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "duration"
+    },
+    {
+     "concept": null,
+     "cosine": 0.879716157913208,
+     "cue": "is now",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 148,
+      "sentence": "We have moved the event by one week: the winter offsite is now 16 to 18 February 2027.",
+      "source": "later/offsite-new-dates.md",
+      "span": [
+       122,
+       86
+      ],
+      "title": "Offsite update: new dates"
+     },
+     "old": {
+      "chunk_id": 133,
+      "sentence": "The 2027 winter offsite will be held at Glenrannoch Lodge from 9 to 11 February.",
+      "source": "docs/winter-offsite-agenda.md",
+      "span": [
+       0,
+       80
+      ],
+      "title": "Winter offsite 2027: agenda (draft 2)"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "date"
+    },
+    {
+     "concept": "harlow",
+     "cosine": 0.8618375062942505,
+     "cue": null,
+     "cue_pos": null,
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 153,
+      "sentence": "Car insurance policy number: MTR-448120, with Harlow Mutual.",
+      "source": "salience/car-insurance.md",
+      "span": [
+       0,
+       60
+      ],
+      "title": "Car insurance"
+     },
+     "old": {
+      "chunk_id": 152,
+      "sentence": "Home insurance policy number: HSE-902315, with Harlow Mutual.",
+      "source": "salience/home-insurance.md",
+      "span": [
+       0,
+       61
+      ],
+      "title": "Home insurance"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "identifier"
+    },
+    {
+     "concept": null,
+     "cosine": 0.9123408794403076,
+     "cue": "now",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 158,
+      "sentence": "The Garnet pilot will now start on 14 April 2027.",
+      "source": "later/garnet-pilot-update.md",
+      "span": [
+       242,
+       49
+      ],
+      "title": "Garnet: pilot schedule update"
+     },
+     "old": {
+      "chunk_id": 47,
+      "sentence": "The pilot starts on 3 March 2027 and lasts one full growing season.",
+      "source": "docs/garnet-charter.md",
+      "span": [
+       259,
+       67
+      ],
+      "title": "Project Garnet: Charter"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "date"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8028445839881897,
+     "cue": "changed to",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 165,
+      "sentence": "Council letter: our bin collection day has changed to Thursday.",
+      "source": "note:412663b442f4",
+      "span": [
+       0,
+       63
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "old": {
+      "chunk_id": 72,
+      "sentence": "Bin collection is on Tuesday.",
+      "source": "docs/household-notes.md",
+      "span": [
+       0,
+       29
+      ],
+      "title": "Household notes"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "weekday"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8900157809257507,
+     "cue": "now",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 166,
+      "sentence": "- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.",
+      "source": "later/malachite-2-4-release-notes.md",
+      "span": [
+       0,
+       88
+      ],
+      "title": "Malachite 2.4: release notes"
+     },
+     "old": {
+      "chunk_id": 87,
+      "sentence": "The dashboard refreshes every 15 minutes.",
+      "source": "docs/malachite-dashboard.md",
+      "span": [
+       307,
+       41
+      ],
+      "title": "Malachite dashboard: README"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "duration"
+    },
+    {
+     "concept": null,
+     "cosine": 0.7510162591934204,
+     "cue": "now",
+     "cue_pos": "chunk",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 166,
+      "sentence": "- Shared views: a customer can send a read-only link that expires after 30 days.",
+      "source": "later/malachite-2-4-release-notes.md",
+      "span": [
+       145,
+       80
+      ],
+      "title": "Malachite 2.4: release notes"
+     },
+     "old": {
+      "chunk_id": 88,
+      "sentence": "Raw readings are kept for three years, hourly aggregates for ten.",
+      "source": "docs/malachite-dashboard.md",
+      "span": [
+       0,
+       65
+      ],
+      "title": "Malachite dashboard: README"
+     },
+     "origin": "online",
+     "status": "suspect",
+     "vtype": "duration"
+    },
+    {
+     "concept": null,
+     "cosine": 0.9029649496078491,
+     "cue": "revised",
+     "cue_pos": "sentence",
+     "detector": 2,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 174,
+      "sentence": "The Feldspar list price is revised to \u00a31,320 per unit, still including the mounting bracket and a two-year data plan.",
+      "source": "later/feldspar-price-revision.txt",
+      "span": [
+       60,
+       118
+      ],
+      "title": "feldspar-price-revision"
+     },
+     "old": {
+      "chunk_id": 37,
+      "sentence": "The list price is \u00a31,450 per unit, including the mounting bracket and a two-year data plan.",
+      "source": "docs/feldspar-overview.md",
+      "span": [
+       0,
+       92
+      ],
+      "title": "Feldspar: river-level radar"
+     },
+     "origin": "online",
+     "status": "confirmed",
+     "vtype": "money"
+    }
+   ]
+  },
+  "rd-CORR8": {
+   "files": {
+    "cube.bin": {
+     "detector": null,
+     "extra": {
+      "dreams": null,
+      "statement_vectors": null
+     },
+     "params_hash": null
+    },
+    "cube.index.bin": {
+     "detector": 4,
+     "extra": {
+      "statement_vectors": 35,
+      "unchecked": 0,
+      "wseq": [
+       [
+        0,
+        140
+       ],
+       [
+        140,
+        141
+       ],
+       [
+        141,
+        142
+       ],
+       [
+        142,
+        143
+       ],
+       [
+        143,
+        144
+       ],
+       [
+        144,
+        145
+       ],
+       [
+        145,
+        146
+       ],
+       [
+        146,
+        147
+       ],
+       [
+        147,
+        148
+       ],
+       [
+        148,
+        149
+       ],
+       [
+        149,
+        150
+       ],
+       [
+        150,
+        151
+       ],
+       [
+        151,
+        152
+       ],
+       [
+        152,
+        153
+       ],
+       [
+        153,
+        154
+       ],
+       [
+        154,
+        155
+       ],
+       [
+        155,
+        156
+       ],
+       [
+        156,
+        157
+       ],
+       [
+        157,
+        158
+       ],
+       [
+        158,
+        159
+       ],
+       [
+        159,
+        160
+       ],
+       [
+        160,
+        161
+       ],
+       [
+        161,
+        162
+       ],
+       [
+        162,
+        163
+       ],
+       [
+        163,
+        164
+       ],
+       [
+        164,
+        165
+       ],
+       [
+        165,
+        166
+       ],
+       [
+        166,
+        167
+       ],
+       [
+        167,
+        168
+       ],
+       [
+        168,
+        169
+       ],
+       [
+        169,
+        170
+       ],
+       [
+        170,
+        171
+       ],
+       [
+        171,
+        172
+       ],
+       [
+        172,
+        173
+       ],
+       [
+        173,
+        174
+       ],
+       [
+        174,
+        175
+       ],
+       [
+        175,
+        176
+       ],
+       [
+        176,
+        177
+       ],
+       [
+        177,
+        178
+       ]
+      ]
+     },
+     "params_hash": "c66b924fc88f790d"
+    }
+   },
+   "records": [
+    {
+     "concept": "vpn",
+     "cosine": 0.8636610507965088,
+     "cue": "no longer",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 143,
+      "sentence": "From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances some schools and water companies run.",
+      "source": "later/obsidian-console-port.txt",
+      "span": [
+       93,
+       176
+      ],
+      "title": "obsidian-console-port"
+     },
+     "new_write": 143,
+     "old": {
+      "chunk_id": 102,
+      "sentence": "The admin console listens on port 7443 and is reachable only from the management VPN.",
+      "source": "docs/obsidian-gateway-spec.md",
+      "span": [
+       0,
+       85
+      ],
+      "title": "Obsidian gateway: technical specification"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.8636610507965088,
+       "cue": "no longer",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer clashes with the customer VPN appliances some schools and water companies run.",
+       "new_span": [
+        93,
+        176
+       ],
+       "new_value": "7643",
+       "old_sentence": "The admin console listens on port 7443 and is reachable only from the management VPN.",
+       "old_span": [
+        0,
+        85
+       ],
+       "old_value": "7443",
+       "old_window": [
+        "admin",
+        "console",
+        "listen",
+        "management",
+        "only",
+        "port",
+        "reachable",
+        "vpn"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "console",
+        "port"
+       ],
+       "single_statement": false,
+       "vtype": "port"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "port"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8150596022605896,
+     "cue": "is now",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 147,
+      "sentence": "Pemberton Cells' lead time on lithium cells is now 11 weeks.",
+      "source": "note:39a0ce9cca3d",
+      "span": [
+       0,
+       60
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "new_write": 147,
+     "old": {
+      "chunk_id": 124,
+      "sentence": "Standard lead time: 7 weeks.",
+      "source": "docs/supplier-contracts-2026.md",
+      "span": [
+       97,
+       28
+      ],
+      "title": "Supplier contracts 2026: summary"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.8150596022605896,
+       "cue": "is now",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "Pemberton Cells' lead time on lithium cells is now 11 weeks.",
+       "new_span": [
+        0,
+        60
+       ],
+       "new_value": "11 week",
+       "old_sentence": "Standard lead time: 7 weeks.",
+       "old_span": [
+        97,
+        28
+       ],
+       "old_value": "7 week",
+       "old_window": [
+        "lead",
+        "standard",
+        "time"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "lead",
+        "time"
+       ],
+       "single_statement": true,
+       "vtype": "duration"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "duration"
+    },
+    {
+     "concept": null,
+     "cosine": 0.9123408794403076,
+     "cue": "will now",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 158,
+      "sentence": "The Garnet pilot will now start on 14 April 2027.",
+      "source": "later/garnet-pilot-update.md",
+      "span": [
+       242,
+       49
+      ],
+      "title": "Garnet: pilot schedule update"
+     },
+     "new_write": 158,
+     "old": {
+      "chunk_id": 47,
+      "sentence": "The pilot starts on 3 March 2027 and lasts one full growing season.",
+      "source": "docs/garnet-charter.md",
+      "span": [
+       259,
+       67
+      ],
+      "title": "Project Garnet: Charter"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.9123408794403076,
+       "cue": "will now",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "The Garnet pilot will now start on 14 April 2027.",
+       "new_span": [
+        242,
+        49
+       ],
+       "new_value": "14 april 2027",
+       "old_sentence": "The pilot starts on 3 March 2027 and lasts one full growing season.",
+       "old_span": [
+        259,
+        67
+       ],
+       "old_value": "3 march 2027",
+       "old_window": [
+        "pilot",
+        "start"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "pilot",
+        "start"
+       ],
+       "single_statement": false,
+       "vtype": "date"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "date"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8028445839881897,
+     "cue": "has changed",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 165,
+      "sentence": "Council letter: our bin collection day has changed to Thursday.",
+      "source": "note:412663b442f4",
+      "span": [
+       0,
+       63
+      ],
+      "title": "Note from 2026-12-01"
+     },
+     "new_write": 165,
+     "old": {
+      "chunk_id": 72,
+      "sentence": "Bin collection is on Tuesday.",
+      "source": "docs/household-notes.md",
+      "span": [
+       0,
+       29
+      ],
+      "title": "Household notes"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.8028445839881897,
+       "cue": "has changed",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "Council letter: our bin collection day has changed to Thursday.",
+       "new_span": [
+        0,
+        63
+       ],
+       "new_value": "thursday",
+       "old_sentence": "Bin collection is on Tuesday.",
+       "old_span": [
+        0,
+        29
+       ],
+       "old_value": "tuesday",
+       "old_window": [
+        "bin",
+        "collection"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "bin",
+        "collection"
+       ],
+       "single_statement": true,
+       "vtype": "weekday"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "weekday"
+    },
+    {
+     "concept": null,
+     "cosine": 0.8900157809257507,
+     "cue": "now",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 166,
+      "sentence": "- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.",
+      "source": "later/malachite-2-4-release-notes.md",
+      "span": [
+       0,
+       88
+      ],
+      "title": "Malachite 2.4: release notes"
+     },
+     "new_write": 166,
+     "old": {
+      "chunk_id": 87,
+      "sentence": "The dashboard refreshes every 15 minutes.",
+      "source": "docs/malachite-dashboard.md",
+      "span": [
+       307,
+       41
+      ],
+      "title": "Malachite dashboard: README"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.8900157809257507,
+       "cue": "now",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.",
+       "new_span": [
+        0,
+        88
+       ],
+       "new_value": "5 minute",
+       "old_sentence": "The dashboard refreshes every 15 minutes.",
+       "old_span": [
+        307,
+        41
+       ],
+       "old_value": "15 minute",
+       "old_window": [
+        "dashboard",
+        "every",
+        "refresh"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "dashboard",
+        "every",
+        "refresh"
+       ],
+       "single_statement": true,
+       "vtype": "duration"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "duration"
+    },
+    {
+     "concept": null,
+     "cosine": 0.9029649496078491,
+     "cue": "revised",
+     "cue_pos": "sentence",
+     "detector": 4,
+     "file": "cube.index.bin",
+     "live": true,
+     "new": {
+      "chunk_id": 174,
+      "sentence": "The Feldspar list price is revised to \u00a31,320 per unit, still including the mounting bracket and a two-year data plan.",
+      "source": "later/feldspar-price-revision.txt",
+      "span": [
+       60,
+       118
+      ],
+      "title": "feldspar-price-revision"
+     },
+     "new_write": 174,
+     "old": {
+      "chunk_id": 37,
+      "sentence": "The list price is \u00a31,450 per unit, including the mounting bracket and a two-year data plan.",
+      "source": "docs/feldspar-overview.md",
+      "span": [
+       0,
+       92
+      ],
+      "title": "Feldspar: river-level radar"
+     },
+     "origin": "online",
+     "slots": [
+      {
+       "cosine": 0.9029649496078491,
+       "cue": "revised",
+       "cue_pos": "sentence",
+       "explicit_old": false,
+       "new_sentence": "The Feldspar list price is revised to \u00a31,320 per unit, still including the mounting bracket and a two-year data plan.",
+       "new_span": [
+        60,
+        118
+       ],
+       "new_value": "\u00a31320",
+       "old_sentence": "The list price is \u00a31,450 per unit, including the mounting bracket and a two-year data plan.",
+       "old_span": [
+        0,
+        92
+       ],
+       "old_value": "\u00a31450",
+       "old_window": [
+        "bracket",
+        "includ",
+        "list",
+        "mount",
+        "per",
+        "price",
+        "unit"
+       ],
+       "rival_windows": [],
+       "shared": [
+        "bracket",
+        "includ",
+        "list",
+        "mount",
+        "per",
+        "price",
+        "unit"
+       ],
+       "single_statement": false,
+       "vtype": "money"
+      }
+     ],
+     "status": "confirmed",
+     "vtype": "money"
+    }
+   ]
+  },
+  "v7-CORR8": {
+   "files": {
+    "cube.bin": {
+     "detector": null,
+     "extra": {
+      "dreams": null,
+      "statement_vectors": null
+     },
+     "params_hash": null
+    },
+    "cube.index.bin": {
+     "detector": 4,
+     "extra": {
+      "statement_vectors": 0,
+      "unchecked": 0,
+      "wseq": [
+       [
+        0,
+        178
+       ],
+       [
+        178,
+        189
+       ]
+      ]
+     },
+     "params_hash": "c66b924fc88f790d"
+    }
+   },
+   "records": []
+  }
+ }
+}

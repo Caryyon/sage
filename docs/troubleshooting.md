@@ -61,6 +61,7 @@ nothing (a different `SAGE_HOME`), or the first call is slow (the model download
 
 ## v0.6 commands
 
-`sage node`, `export`, `import`, `dream`, `insights`, `feedback`, `prune` and `api` work on
-the v0.6 NCA grid (`brain.bin`), not the knowledge store, and are experimental. The NCA
-generators and `sage train` need a `--features research` build.
+`sage node`, `export`, `import`, `insights`, `feedback`, `prune` and `api` work on the v0.6
+NCA grid (`brain.bin`), not the knowledge store, and are experimental. The v0.6 grid dream
+(`sage dream --grid`), the NCA generators and `sage train` need a `--features research` build;
+plain `sage dream` is v0.8's consolidation of the knowledge store (see the README).

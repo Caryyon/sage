@@ -79,6 +79,29 @@ pub struct Hit {
     pub score: f32,
     /// Calibrated relevance judgement for this hit.
     pub relevance: Confidence,
+    /// A newer passage that updates this one (corrections, `crate::corrections`). Set only by
+    /// `Sage::search` with `[memory] corrections` on; the retriever never sets it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub superseded_by: Option<SupersededBy>,
+}
+
+/// The newer passage that updates a hit: a correction learned later states a different value
+/// for the same thing ("the console moved to port 7643"). The hit is still returned; this says
+/// which statement changed and where the newer one is.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SupersededBy {
+    /// The newer passage's chunk id. It may or may not be among the returned hits.
+    pub chunk_id: u64,
+    /// `Document::source` and title of the newer passage's document.
+    pub source: String,
+    pub title: String,
+    /// When the newer passage's document was learned (Unix seconds).
+    pub learned_at: u64,
+    /// The newer passage's sentence that states the change.
+    pub statement: String,
+    /// This hit's sentence that the newer statement updates. Other facts in the hit may still
+    /// hold: a correction updates one statement, and the whole passage is marked.
+    pub updates: String,
 }
 
 /// The result of one retrieval.

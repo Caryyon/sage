@@ -332,12 +332,15 @@ impl LexicalScores {
 }
 
 impl LexicalIndex {
-    /// Index every chunk of `store` (chunk text + its document title + heading path).
+    /// Index every chunk of `store` (chunk text + its document's index title + heading path;
+    /// a note's date is not indexed, see [`crate::knowledge::store::SourceRecord::index_title`]).
     pub fn build(store: &KnowledgeStore) -> Self {
         let chunks = store.chunks();
+        let titles: std::collections::HashMap<&str, std::borrow::Cow<'_, str>> =
+            store.source_records().iter().map(|s| (s.source.as_str(), s.index_title())).collect();
         Self::build_with(chunks.len(), |i| {
             let c = &chunks[i];
-            DocFields { text: &c.text, title: store.source_title(&c.source).unwrap_or(""), heading_path: &c.heading_path }
+            DocFields { text: &c.text, title: titles.get(c.source.as_str()).map_or("", |t| t.as_ref()), heading_path: &c.heading_path }
         })
     }
 

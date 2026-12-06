@@ -1,0 +1,36 @@
+######## newer note: Mum's birthday is now on 23 March.
+Remembered as note:0b98698b6174 (Note from 2026-12-01).
+Remembered as note:544c85ac0407 (Note from 2026-12-01).
+records: []
+-- When is Aunt Hester's birthday?
+ 1. Note from 2026-12-01    [relevance: high, score 0.9276]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.2511]
+    note:544c85ac0407
+    Mum's birthday is now on 23 March.
+-- Whose birthday is in March?
+ 1. Note from 2026-12-01    [relevance: low, score 0.4871]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.4024]
+    note:544c85ac0407
+    Mum's birthday is now on 23 March.
+######## newer note: Mum's birthday is on 23 March.
+Remembered as note:0b98698b6174 (Note from 2026-12-01).
+Remembered as note:5a7dea484d73 (Note from 2026-12-01).
+records: []
+-- When is Aunt Hester's birthday?
+ 1. Note from 2026-12-01    [relevance: high, score 0.9276]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.2457]
+    note:5a7dea484d73
+    Mum's birthday is on 23 March.
+-- Whose birthday is in March?
+ 1. Note from 2026-12-01    [relevance: low, score 0.4871]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.4248]
+    note:5a7dea484d73
+    Mum's birthday is on 23 March.

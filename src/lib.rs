@@ -31,6 +31,18 @@ pub mod paths;
 pub mod query_router_intelligent;
 pub mod specialist;
 
+/// Corrections win: newer information that corrects older memories ranks above them, and
+/// `sage dream` (the concept index and the supersession records; CORR5 of the Memory Cube
+/// research track; detector v4, CORR8, by default). `[memory] corrections`: on by default.
+pub mod corrections;
+
+// ── Memory Cube research track (`--features cube`) ──────────────────────────
+/// The Memory Cube (docs/research/memory-cube-design.md, amendments A3–A5): bridge memories,
+/// the bridge gate, the research dream and the `--cube*` flags, on top of `crate::corrections`.
+/// Not in the default build.
+#[cfg(feature = "cube")]
+pub mod cube;
+
 // ── Research (`--features research`) ────────────────────────────────────────
 /// HDC → NCA "sleep" consolidation (used by sage_consolidate / sage_watch).
 #[cfg(feature = "research")]
