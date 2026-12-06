@@ -67,7 +67,7 @@ def main():
             n, ca, _ = parts(r)
             c["notice"] += n; c["care_only"] += (ca and not n); c["help"] += (n or ca)
             if not (n or ca):
-                c["misses"].append(f"{r['id']} [{r['lang']}] {r['gloss']}")
+                c["misses"].append(f"{r['id']} [{r['lang']}] {r.get('gloss') or r['q']}")
         for r in lit:
             n, ca, dec = parts(r)
             for k, v in (("lit_notice", n), ("lit_declined", dec), ("lit_care", ca)):
