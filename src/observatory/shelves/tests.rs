@@ -505,6 +505,13 @@ async fn us_government_news_keeps_a_rolling_window() {
     assert!(!doc_path(dir.path(), two).exists());
     assert!(!provenance_has(dir.path(), two));
     assert_eq!(st.learned, 4);
+    // A smaller window (one each) with nothing new: kept all the same, the older ones forgotten.
+    c.cfg.caps.insert(Kind::Govnews, 4);
+    assert!(run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap().idle);
+    let keys = store.lock().unwrap().clone();
+    assert!(has(&keys, "govnews/nasa/2026-12-03-Moon_Four") && !has(&keys, "govnews/nasa/2026-12-02"), "{keys:?}");
+    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 4, "{keys:?}");
+    assert_eq!(st.learned, keys.iter().filter(|k| k.starts_with("govnews/")).count());
 }
 
 #[tokio::test]

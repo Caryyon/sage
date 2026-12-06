@@ -691,6 +691,11 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     let books = if kind == Kind::Wikipedia { learned_books(&ctx.data_dir) } else { Vec::new() };
     let items = pending(kind, st, &have, &books, batch_size(&ctx.cfg, kind).min(room));
     if items.is_empty() {
+        // Nothing new: a rolling shelf's window is still kept (a smaller cap, a restart).
+        if rolling(kind) {
+            let forgotten = prune(ctx, kind, st).await?;
+            st.learned -= forgotten.min(st.learned);
+        }
         let more = kind == Kind::Docs && docs::builtin_docs().iter().any(|c| st.collections.get(&c.id) != Some(&c.commit) && !st.skipped.contains_key(&format!("docs/{}", c.id)));
         return Ok(Batch { idle: !more, ..Default::default() });
     }
