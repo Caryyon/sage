@@ -971,7 +971,10 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
     }
     // About SAGE first: its pages are checked first after every start.
     kinds.sort_by_key(|k| *k != Kind::About);
-    let names: Vec<&str> = kinds.iter().map(|k| k.shelf()).collect();
+    let mut names: Vec<&str> = kinds.iter().map(|k| k.shelf()).collect();
+    // Two kinds can share a shelf (Courses, News): name each shelf once.
+    let mut seen = HashSet::new();
+    names.retain(|n| seen.insert(*n));
     log(&format!("shelves on besides books: {}", names.join(", ")));
     let mut state = ShelvesState::load(&data_dir);
     let reader = Arc::clone(&shared);
