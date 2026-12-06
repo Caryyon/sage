@@ -1,6 +1,45 @@
 # Changelog
 
-## [0.8.0-dev] - unreleased
+## [0.8.0] - 2026-12-05
+
+The first release since 0.6.3. It contains the learning memory developed as 0.7 (never released
+on its own), corrections (developed as 0.8.0-dev) and the SAGE Observatory. The sections below
+keep each part's detailed notes; this summary is what changed for a user.
+
+- **A private learning memory (0.7).** `sage learn` reads Markdown, text, HTML and PDF along their
+  headings into one `knowledge.bin`; `sage search` is hybrid (BGE-small embeddings + BM25, then a
+  reranker); `sage ask` answers with numbered citations, extractively or with the LLM you
+  configure, and says "I don't know" when nothing it learned answers. `sage mcp` serves it to MCP
+  clients. On the sealed test split (run once): evidence in the top hit 0.839 and in the top 5
+  0.984 (v0.6.3: 0.516 / 0.677); with 20 books as distractors 0.836 / 0.925 (v0.6.3: 0.433 /
+  0.522). Evidence: [eval/results/v0.7-final.md](eval/results/v0.7-final.md).
+- **Corrections, on by default (0.8).** When a later passage changes a value and the question
+  asks about it, the newer passage ranks directly above the older one, which is marked as
+  updated; nothing is deleted. Detector v4 (CORR8), pre-registered and frozen before its sealed
+  test: 2 → 6 of 16 corrections won, 0 of 16 traps wrongly corrected, 0 other questions lost
+  (4–0, McNemar p = 0.125: a passed decision rule, not a statistical proof).
+  `[memory] corrections = false` turns it off. Evidence: README "Corrections",
+  [docs/research/memory-cube-design.md](docs/research/memory-cube-design.md) §22,
+  [eval/research2/results/](eval/research2/results/).
+- **Search at scale.** The BM25 index is built once per loaded store instead of on every search
+  (long-running `sage mcp`, `sage chat` and the Observatory benefit most), and the dense scan reads
+  an int8 copy of the embeddings and rescores in f32 (the same rows, scores and order). Observatory
+  search p50 at 528k memories: 6.5 s → 0.35 s.
+- **The SAGE Observatory** (`--features observatory`, `sage observe`): a public, live 3D view of a
+  separate demo brain reading public-domain books, with shelves, a search profile, optional
+  written answers from a local LLM, an About SAGE shelf and a deterministic crisis backstop. It
+  never serves your own data directory, and it runs with corrections off. Not part of the
+  default build or the release binary. Evidence and its failed gates:
+  [docs/observatory.md](docs/observatory.md),
+  [eval/observatory/redteam/](eval/observatory/redteam/README.md).
+- **Upgrading from 0.6.x.** A v0.6 `hdc_store.bin` is read in place and kept as a backup; the
+  first write (or `sage reindex`) writes `knowledge.bin`. `SAGE_HOME` is now the data directory
+  itself. There is no built-in LLM any more. See README "Upgrading from v0.6".
+- **Release binary.** Linux x86_64 (glibc), with the embedder and reranker built in
+  (`--features bundled-models`): learns, searches and reranks offline from the first run.
+  `install.sh` downloads it from the GitHub release and checks its SHA-256.
+
+## Corrections (developed as 0.8.0-dev, released in 0.8.0)
 
 Corrections are **on by default**, with detector v4 (CORR8, amendment A8 of the Memory Cube
 research track, `docs/research/memory-cube-design.md` §22).
@@ -219,11 +258,7 @@ README, "Corrections (experimental, opt-in)".
   research dev 182 of 182, in both arms. On v0.7 dev they reproduce the references, 77 of 77. So
   the reference for these arms is now that fixed build's runs.
 
-## [0.7.0-dev] - unreleased
-
-SAGE becomes a private learning memory: learn your files, ask with citations, and get an
-honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-design.md.
-Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
+## Observatory and search at scale (developed on feature/observatory-next, released in 0.8.0)
 
 ### Added
 - Observatory: an About SAGE shelf (`--source self`, in `all`): SAGE reads its own site
@@ -252,21 +287,6 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   Kubernetes, MDN from pinned tarballs), learned in batches with per-shelf caps, intervals and backoff;
   each document recorded with its licence and original, which the guard checks. The page colours by
   shelf, lists shelves in the legend and links each passage to its original (docs/observatory.md).
-- `sage learn <paths…> [-r]` for Markdown, text, HTML, PDF and Project Gutenberg books;
-  heading-aware chunking; re-learning a changed file replaces it, unchanged files are skipped.
-- `sage ask` (cited answers; extractive without an LLM), `search`, `remember`, `sources`,
-  `forget`, `reindex`, `status`.
-- Hybrid retrieval: BGE-small embeddings + BM25, score fusion, a jina cross-encoder reranker,
-  calibrated confidence and abstention.
-- LLM-agnostic answering via `[llm]`: none, Ollama, or any OpenAI-compatible server; remote
-  hosts are announced, API keys come from env vars only.
-- `sage mcp`: SAGE's memory as an MCP server (search, recall, remember, sources, status;
-  learn limited to `[mcp] learn_roots`, forget off unless `allow_forget`).
-- `sage chat` rebuilt on the same pipeline: streamed, cited, nothing written to memory unless asked.
-- Specialists as knowledge packs built locally from bundled curricula.
-- Release builds bundle the embedder and reranker (`--features bundled-models`): one download,
-  works offline.
-- Evaluation harness with a dev split and a sealed test split (`eval/`).
 - `sage observe` (feature `observatory`): the SAGE Observatory, a public, live 3D view of a
   dedicated demo brain that learns public-domain books from Project Gutenberg, one every
   `--feed-interval`, with a rate-limited extractive search. Refuses any data directory that is
@@ -410,6 +430,31 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   error bounds and rescores only the rows that could make the top in f32 (exactly the full scan's
   rows, scores and order, a quarter of the memory traffic). Same top-5 for 30 questions; 2 CPUs
   while learning: p50 1.17 → 0.33 s at 66k, 6.5 → 0.35 s at 528k (`SAGE_TIMING=1` logs each stage).
+
+## Learning memory (developed as 0.7.0-dev, never released on its own; released in 0.8.0)
+
+SAGE becomes a private learning memory: learn your files, ask with citations, and get an
+honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-design.md.
+Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
+
+### Added
+- `sage learn <paths…> [-r]` for Markdown, text, HTML, PDF and Project Gutenberg books;
+  heading-aware chunking; re-learning a changed file replaces it, unchanged files are skipped.
+- `sage ask` (cited answers; extractive without an LLM), `search`, `remember`, `sources`,
+  `forget`, `reindex`, `status`.
+- Hybrid retrieval: BGE-small embeddings + BM25, score fusion, a jina cross-encoder reranker,
+  calibrated confidence and abstention.
+- LLM-agnostic answering via `[llm]`: none, Ollama, or any OpenAI-compatible server; remote
+  hosts are announced, API keys come from env vars only.
+- `sage mcp`: SAGE's memory as an MCP server (search, recall, remember, sources, status;
+  learn limited to `[mcp] learn_roots`, forget off unless `allow_forget`).
+- `sage chat` rebuilt on the same pipeline: streamed, cited, nothing written to memory unless asked.
+- Specialists as knowledge packs built locally from bundled curricula.
+- Release builds bundle the embedder and reranker (`--features bundled-models`): one download,
+  works offline.
+- Evaluation harness with a dev split and a sealed test split (`eval/`).
+
+### Changed
 - v0.6 stores (`hdc_store.bin`) are migrated on first write; the old file is kept untouched.
 - `SAGE_HOME` is the data directory itself everywhere.
 - NCA/reservoir research code builds only with `--features research`; the in-process

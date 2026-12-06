@@ -98,22 +98,35 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # The archive install.sh downloads: sage-<tag>-<target>/{sage,LICENSE,README.md}.
       - name: Package tarball
+        shell: bash
         run: |
-          mkdir -p sage-${{ github.ref_name }}-${{ matrix.target }}
-          cp target/${{ matrix.target }}/release/sage-cli sage-${{ github.ref_name }}-${{ matrix.target }}/sage
-          cp target/${{ matrix.target }}/release/sage-node sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-api sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage_chat sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-template sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-curriculum sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-network-server sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp install.sh sage-${{ github.ref_name }}-${{ matrix.target }}/
-          tar -czf sage-${{ github.ref_name }}-${{ matrix.target }}.tar.gz sage-${{ github.ref_name }}-${{ matrix.target }}
-
+          dir=sage-${{ github.ref_name }}-${{ matrix.target }}
+          mkdir -p "$dir"
+          cp target/${{ matrix.target }}/release/sage-cli "$dir/sage"
+          strip "$dir/sage" || true
+          cp LICENSE README.md "$dir/"
+          tar -czf "$dir.tar.gz" "$dir"
       - name: Upload tarball
         uses: softprops/action-gh-release@v1
         with:
           files: sage-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # SHA256SUMS over every asset of the release (install.sh checks the archive against it).
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write and upload SHA256SUMS
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir assets && cd assets
+          gh release download "${{ github.ref_name }}" --repo "${{ github.repository }}" --pattern 'sage-*'
+          sha256sum sage-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "${{ github.ref_name }}" SHA256SUMS --clobber --repo "${{ github.repository }}"

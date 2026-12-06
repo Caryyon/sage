@@ -1,6 +1,6 @@
 [package]
 name = "sage"
-version = "0.8.0-dev"
+version = "0.8.0"
 edition = "2021"
 description = "SAGE: a private learning memory. Learn your files, ask questions, get answers with citations, or hear that it doesn't know."
 default-run = "sage-cli"

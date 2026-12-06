@@ -6,9 +6,9 @@
 those files and cites them, and when they don't contain the answer it says so instead of
 guessing. It runs on your machine and needs no LLM, no account and no API key.
 
-> **Status:** v0.8 is in development (`0.8.0-dev`): v0.7 plus
-> [corrections](#corrections), on by default.
-> The latest published release is v0.6, which worked differently; see
+> **Status:** v0.8.0 is the current release: v0.7's learning memory plus
+> [corrections](#corrections), on by default. It is the first release since v0.6.3, which worked
+> differently; see [What's new in v0.8](#whats-new-in-v08) and
 > [Upgrading from v0.6](#upgrading-from-v06).
 
 ## What SAGE is
@@ -39,14 +39,28 @@ knowledge. That is the job of the LLM you connect, if you connect one.
 
 ## Quick start
 
-v0.7 has no release build yet, so build it from source (Rust stable):
+Install the release binary (Linux x86_64; the embedder and reranker are built in, so it works
+offline from the first run). The installer downloads `sage` from the
+[GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.8.0), checks its SHA-256 and
+puts it in `~/.local/bin` (no sudo; `--prefix DIR` installs to `DIR/bin` instead):
 
 ```bash
-git clone https://github.com/Caryyon/sage.git
-cd sage
+curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.0/install.sh | sh
+```
+
+Or download `sage-v0.8.0-x86_64-unknown-linux-gnu.tar.gz` and `SHA256SUMS` from the release
+yourself (`sha256sum -c --ignore-missing SHA256SUMS`). On macOS, Windows or another CPU, build
+from source (Rust 1.89 or newer):
+
+```bash
+git clone https://github.com/Caryyon/sage.git && cd sage
 cargo build --release
 cp target/release/sage-cli ~/.local/bin/sage     # or anywhere on your PATH
+```
 
+Then:
+
+```bash
 sage learn ~/notes -r                    # learn a folder and its subfolders
 sage ask "Which port does staging use?"  # an answer with citations, or "I don't know"
 sage search "staging port"               # the matching passages, ranked
@@ -80,6 +94,28 @@ scores alone (`sage status` says which). Release builds have both models built i
 offline from the first run (for new stores; a v0.6 store built with `--fastembed` uses
 all-MiniLM-L6-v2, which isn't built in: run `sage reindex`, which works offline, or let it
 download once); to build that yourself, see [Builds](#builds).
+
+## What's new in v0.8
+
+v0.8.0 is the first release since v0.6.3. Compared with v0.6:
+
+- **A new memory.** v0.6's HDC store and NCA grid are replaced by a passage store with hybrid
+  search (embeddings + keywords, then a reranker), citations, and "I don't know" when nothing
+  learned answers. On the sealed test split, evidence in the top hit went from 0.516 to 0.839
+  and in the top 5 from 0.677 to 0.984 ([Evaluation](#evaluation)).
+- **Corrections, on by default.** A later passage that changes a value ranks directly above the
+  older one when you ask about that value, and the older one is marked as updated
+  ([Corrections](#corrections)).
+- **Faster search on big stores.** Long-running processes (`sage mcp`, `sage chat`) build the
+  keyword index once, and the dense scan uses an int8 copy of the embeddings with exact
+  rescoring.
+- **Any LLM or none.** No built-in LLM download; answers are extractive, or written by the LLM
+  you configure (Ollama, an OpenAI-compatible server, a hosted API), and `sage mcp` serves SAGE
+  to MCP clients.
+- **The SAGE Observatory** (a separate build, `--features observatory`): the public live view at
+  [whatssage.ai/live](https://whatssage.ai/live) ([docs/observatory.md](docs/observatory.md)).
+
+Full notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Commands
 
@@ -528,6 +564,14 @@ delete the directory.
   knowledge store on your machine by `sage specialist hire` and answered like `ask`, with
   citations and "I don't know" ([docs/specialists.md](docs/specialists.md)). v0.6
   specialist and template files are never read or removed.
+- **Reindex when you can.** `sage reindex` moves an upgraded store to the default embedder
+  (BGE-small) in one go, offline with the release binary; without it, a v0.6 `--fastembed`
+  store keeps all-MiniLM-L6-v2, which downloads once (about 91 MB) and searches worse.
+- **Corrections on stores learned before v0.8.** New passages are checked as you learn them.
+  Run `sage dream` once to check what you learned earlier (it builds `cube.index.bin` next to the
+  store; `knowledge.bin` is never written by a dream). `[memory] corrections = false` in
+  `config.toml` turns corrections off.
+- **From a v0.7 or v0.8 development build.** `knowledge.bin` is used as it is; nothing to do.
 - `--fastembed` and `--chunk-size` are no longer needed: each store records its embedder, and
   documents are split along their headings.
 
@@ -590,8 +634,8 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 | Memory Cube research | `cargo build --release --features cube,bundled-models` | Adds the Memory Cube research parts (bridges, the research dream, the `--cube*` flags) used by `eval/research/`. |
 | Observatory | `cargo build --release --features observatory` | Adds `sage observe`: the public, live 3D view of a demo brain reading public-domain books ([docs/observatory.md](docs/observatory.md)). It never serves your own data directory. |
 
-`sage version` lists the features a binary was built with. Release archives are built for
-Linux x86_64 and macOS (Intel and Apple Silicon); other platforms build from source.
+`sage version` lists the features a binary was built with. The v0.8.0 release ships a Linux
+x86_64 binary (glibc); other platforms build from source.
 
 ## Research
 
