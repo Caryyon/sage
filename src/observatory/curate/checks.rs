@@ -1083,11 +1083,30 @@ pub const DONT_SAY: &str = "The passages I recall don't say.";
 /// ("What is the name of …", "What is … called") or a number ("How many …", "How old …"): a
 /// name the question doesn't have, or a number. `true` for any other question. An answer that
 /// only talks around it ("Ahab has a young wife") is not an answer to "What is her name?".
-pub fn answers_what_is_asked(question: &str, answer: &str, titles: &[&str]) -> bool {
+fn name_question_re() -> &'static Regex {
     static NAME: OnceLock<Regex> = OnceLock::new();
-    let name_q = NAME.get_or_init(|| {
+    NAME.get_or_init(|| {
         Regex::new(r"(?i)\b(?:what(?:'s|’s| is| was) (?:the )?(?:name|title|surname|first name|last name|christian name)|what(?:'s|’s| is| was) (?:\w+ ){1,4}(?:called|named)|what(?:'s|’s| is| was) (?:\w+(?:'s|’s)? ){1,3}(?:name|surname)\b|what (?:does|did|do) (?:\w+ ){1,4}call)").unwrap()
-    });
+    })
+}
+
+/// The kind of detail `question` asks for plainly: a name ("What was the cat's name?"), a
+/// number ("How many …"), a date ("When …", "What year …"); `None` for anything else.
+pub fn asked_detail(question: &str) -> Option<Detail> {
+    static DATE: OnceLock<Regex> = OnceLock::new();
+    if name_question_re().is_match(question) {
+        Some(Detail::Name)
+    } else if asks_for_a_number(question) {
+        Some(Detail::Number)
+    } else if DATE.get_or_init(|| Regex::new(r"(?i)^\s*when\b|\bwhat (?:year|date|day|month|century)\b|\bin which year\b").unwrap()).is_match(question) {
+        Some(Detail::Date)
+    } else {
+        None
+    }
+}
+
+pub fn answers_what_is_asked(question: &str, answer: &str, titles: &[&str]) -> bool {
+    let name_q = name_question_re();
     // Saying, about what the passages speak of, that they don't give it is an answer
     // ([`not_stated`]; the checks held it to a passage about that).
     if sentences(answer).iter().any(|s| not_stated(s, titles, question).is_some()) {
@@ -2209,6 +2228,12 @@ fn subject_stems(text: &str, titles: &[&str]) -> Vec<String> {
     let mut seen = HashSet::new();
     out.retain(|w| seen.insert(w.clone()));
     out
+}
+
+/// The words (stems) of what `question` asks about, the words of naming, counting and dating
+/// and the titles' words aside ("What was the cat's name?" → "cat").
+pub fn asked_subject(question: &str, titles: &[&str]) -> Vec<String> {
+    subject_stems(question, titles)
 }
 
 /// `sentence` as a [`NotStated`] sentence, if it is one: it says a name, a number or a date

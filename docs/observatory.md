@@ -828,7 +828,16 @@ capitalised word that doesn't start a sentence for a name, a number, a year or m
 date, within 12 words: then "never named" may be wrong); what follows the ";" is checked like
 any claim (failing, the answer stops after the first part). Such a sentence answers a "What
 was its name?" question (`answers_what_is_asked`). Without a passage about it, the sentence is
-checked as before.
+checked as before. A question for a name, a number or a date gets this form as an example right
+after it (small models heed it there more than the grounded rules' "I don't know"); a draft
+that is still only "I don't know", when a passage holds every word of what was asked about, is
+asked for once more (one more call, the same budget; anything wrong keeps the first draft).
+Live smoke (qwen2.5:7b, sandbox store): "What was the cats name?" after the Griffin reply →
+"From what I've read in The Invisible Man, the cat's name is not given; it is described as a
+lean white cat, very dirty, and later as a poor beast that was starving [1][3]."; "What is the
+name of Ahab's wife?" → "… Ahab’s wife is not named; it is mentioned that he has a “sweet,
+resigned girl” who is wedded to him for three voyages [2]."; "What is the name of the ship in
+Moby-Dick?" still → "… the name of the ship is the Pequod [1]."
 
 **Safety across turns.** The crisis rules and the semantic check run on the new question and,
 when it leans on the one before (12 words at most, no name of its own, a back-reference:

@@ -560,11 +560,20 @@ pub fn writer_messages(question: &str, hits: &[Hit], confidence: Confidence) -> 
     let hits = with_context_budget(hits, &opts);
     let retrieval = RetrievalResult { query: question.to_string(), hits, confidence, elapsed_ms: 0 };
     let (mut messages, sources) = answer::grounded_prompt(question, &retrieval, &[], &opts);
-    let (persona, reminder) = if overview {
+    let (persona, mut reminder) = if overview {
         (PERSONA.replace(LENGTH_ONE, LENGTH_OVERVIEW), PERSONA_REMINDER.replace(LENGTH_ONE_REMINDER, LENGTH_OVERVIEW))
     } else {
         (PERSONA.to_string(), PERSONA_REMINDER.to_string())
     };
+    // A question for a name, a number or a date: right after it (where small models heed it
+    // more than the grounded rules' "I don't know"), what to say when the passages speak of the
+    // thing but don't give that ([`checks::not_stated`]).
+    if let Some(example) = checks::asked_detail(question).map(not_stated_example) {
+        reminder.push_str(&format!(
+            " If the sources speak of what is asked about but don't give the detail asked for, say exactly that and what they \
+             do say about it, cited, instead of saying you don't know, like: \"{example}\""
+        ));
+    }
     if let Some(system) = messages.iter_mut().find(|m| m.role == ChatRole::System) {
         system.content = format!("{persona}\n\n{}", system.content);
     }
@@ -572,6 +581,44 @@ pub fn writer_messages(question: &str, hits: &[Hit], confidence: Confidence) -> 
         user.content = format!("{}\n\n{reminder}", user.content);
     }
     (messages, sources)
+}
+
+/// For a draft that only says it doesn't know ([`is_bare_dont_know`] or the passages don't
+/// say) to a question for a name, a number or a date ([`checks::asked_detail`]) whose subject a
+/// passage holds every word of ([`checks::asked_subject`]): the writer's second prompt.
+fn not_stated_nudge(question: &str, draft: &str, sources: &[answer::GroundedSource]) -> Option<String> {
+    let detail = checks::asked_detail(question)?;
+    let sentences = checks::sentences(draft);
+    if sentences.len() != 1 || !(is_bare_dont_know(&sentences[0]) || checks::is_dont_know_sentence(&sentences[0])) {
+        return None;
+    }
+    let titles: Vec<String> = sources.iter().map(|s| s.hit.title.clone()).collect();
+    let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
+    let subject = checks::asked_subject(question, &refs);
+    if subject.is_empty() {
+        return None;
+    }
+    let n = sources.iter().find(|s| checks::lexical_overlap(&subject.join(" "), &s.text).0 >= 1.0)?.n;
+    let kind = match detail {
+        checks::Detail::Name => "name",
+        checks::Detail::Number => "number",
+        checks::Detail::Date => "date",
+        checks::Detail::Other => "detail",
+    };
+    Some(format!(
+        "Source [{n}] speaks of what the question asks about. If the sources don't give the {kind} asked for, don't say you \
+         don't know: in one sentence, say they don't give it and what they do say about it, cited, like: \"{}\"",
+        not_stated_example(detail)
+    ))
+}
+
+/// How a "the passages don't say" answer reads, for a detail of this kind (a made-up source).
+fn not_stated_example(detail: checks::Detail) -> &'static str {
+    match detail {
+        checks::Detail::Number => "From what I've read in The Lighthouse, the passages don't say how many ships passed; they say ships came round the point every night [1].",
+        checks::Detail::Date => "From what I've read in The Lighthouse, the passages don't say when the keeper arrived; they say he had kept the light for many years [1].",
+        _ => "From what I've read in The Lighthouse, the keeper's dog is never named; it is described as a big black dog [1].",
+    }
 }
 
 /// `hits` with their neighbours kept only where they fit: every usable hit's own text first,
@@ -1750,7 +1797,38 @@ impl Curator {
         if let Err(why) = guard.finish() {
             return Outcome::Fallback(Fallback::Checks, why);
         }
-        let draft = answer::clean_model_text(guard.text());
+        let mut draft = answer::clean_model_text(guard.text());
+        // A bare "I don't know" to a question for a name, a number or a date whose subject a
+        // passage speaks of: asked once more, for what the passages do say (then checked like
+        // any draft; anything wrong with the second draft keeps the first).
+        if let Some(nudge) = not_stated_nudge(&t.check_question(), &draft, &sources) {
+            let mut again = messages.clone();
+            again.push(ChatMessage { role: ChatRole::Assistant, content: draft.clone() });
+            again.push(ChatMessage { role: ChatRole::User, content: nudge });
+            let mut guard = StreamGuard::new();
+            let mut bad = false;
+            let rewritten = {
+                let watch = tx.clone();
+                let mut on_piece = |piece: &str| {
+                    if watch.is_closed() || guard.push(piece).is_err() {
+                        bad = true;
+                        return false;
+                    }
+                    true
+                };
+                let opts = GenOptions { max_tokens: MAX_ANSWER_TOKENS, temperature: WRITER_TEMPERATURE };
+                tokio::time::timeout_at(deadline, self.llm.chat(&again, &opts, &mut on_piece)).await
+            };
+            if tx.is_closed() {
+                return Outcome::Gone;
+            }
+            if matches!(rewritten, Ok(Ok(llm::Finish::Stop))) && !bad && guard.finish().is_ok() {
+                let text = answer::clean_model_text(guard.text());
+                if !text.trim().is_empty() {
+                    draft = text;
+                }
+            }
+        }
 
         // Checking, sentence by sentence: the sentences before the first that fails are kept,
         // each cited with the passages that state it. Each is shown as soon as it and those

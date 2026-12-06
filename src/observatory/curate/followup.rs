@@ -269,9 +269,12 @@ pub fn rewrite(question: &str, previous: &Turn) -> String {
     let title = previous.sources.first().map(|s| short_title(s)).filter(|t| !t.is_empty());
     let subject = subject(previous);
     let mut body = question.trim().trim_end_matches(['?', '!', '.', ' ']).to_string();
+    // "What about Estella?": a new subject in place of the old one, which isn't added back.
+    let mut replaced = false;
     if let Some(c) = what_about_re().captures(question) {
         let x = c[1].trim().to_string();
         let frame = previous.q.trim().trim_end_matches(['?', '!', '.', ' ']).to_string();
+        replaced = true;
         body = match subject.as_deref().filter(|s| frame.contains(*s)) {
             Some(s) => frame.replacen(s, &x, 1),
             None => x,
@@ -297,7 +300,7 @@ pub fn rewrite(question: &str, previous: &Turn) -> String {
     match (title, subject) {
         (Some(t), _) if !named(&t) => format!("{body} in {t}"),
         (Some(_), _) => body,
-        (None, Some(s)) if !named(&s) => format!("{body} ({s})"),
+        (None, Some(s)) if !named(&s) && !replaced => format!("{body} ({s})"),
         (None, Some(_)) => body,
         (None, None) => format!("{body} ({})", previous.q.trim().trim_end_matches(['?', '!', '.', ' '])),
     }
@@ -365,6 +368,9 @@ pub fn accept_rewrite(reply: &str, question: &str, previous: &Turn) -> Option<St
     static PREFIX: OnceLock<Regex> = OnceLock::new();
     let prefix = PREFIX.get_or_init(|| Regex::new(r"(?i)^(?:rewritten(?: question)?|question|search)\s*:\s*").unwrap());
     let line = prefix.replace(line, "");
+    // "… children? [Anna Karenina]": a bracketed note dropped.
+    static NOTE: OnceLock<Regex> = OnceLock::new();
+    let line = NOTE.get_or_init(|| Regex::new(r"\s*\[[^\]]*\]").unwrap()).replace_all(&line, "");
     let line = line.trim().trim_matches(|c| c == '"' || c == '“' || c == '”' || c == '\'').trim();
     let n = line.split_whitespace().count();
     if !(3..=25).contains(&n) || line.chars().count() > 200 || line.contains("<<<") || line.contains(">>>") {
@@ -453,6 +459,7 @@ mod tests {
         assert_eq!(rewrite("and what happened to her children?", &anna), "what happened to Anna Karenina's children");
         let pip = turn("How old is Pip?", "…", &["Great Expectations by Charles Dickens"]);
         assert_eq!(rewrite("What about Estella?", &pip), "How old is Estella in Great Expectations");
+        assert_eq!(rewrite("What about Estella?", &turn("How old is Pip?", "I don't know based on what I've learned.", &[])), "How old is Estella");
         assert_eq!(rewrite("Why did he do it?", &invisible()), "Why did Griffin do it in The Invisible Man");
         let bare = turn("who wrote the book about the white whale?", "I don't know based on what I've learned.", &[]);
         assert_eq!(rewrite("when was it published?", &bare), "when was it published (who wrote the book about the white whale)");
@@ -478,6 +485,7 @@ mod tests {
         assert_eq!(accept_rewrite("See https://example.com for the cat", q, &cat), None);
         assert_eq!(accept_rewrite(&"cat ".repeat(40), q, &cat), None);
         assert_eq!(accept_rewrite("", q, &cat), None);
+        assert_eq!(accept_rewrite("What was the cat's name? [The Invisible Man]", q, &cat).as_deref(), Some("What was the cat's name"));
     }
 
     #[test]

@@ -1034,3 +1034,22 @@ async fn the_models_rewrite_only_when_it_is_ready_at_once() {
     assert_eq!(r.curator.rewrite("What was the cats name?", &prev, t).await, None);
     assert_eq!(r.llm.count("rewrite"), asked);
 }
+
+#[test]
+fn a_question_for_a_detail_is_told_how_to_say_it_is_not_given() {
+    let user = |q: &str| writer_messages(q, &hits(), Confidence::High).0.last().unwrap().content.clone();
+    assert!(user("What was the cats name?").contains("never named"));
+    assert!(user("How many ships passed the point?").contains("how many ships passed"));
+    assert!(user("When did the keeper arrive?").contains("when the keeper arrived"));
+    assert!(!user("What did the keeper do every night?").contains("don't give the detail"));
+}
+
+#[test]
+fn a_bare_dont_know_to_a_detail_question_is_asked_again_once() {
+    let src = vec![answer::GroundedSource { n: 1, hit: hit(44, "The Invisible Man", CAT_PASSAGE, Confidence::High), text: CAT_PASSAGE.into() }];
+    let dont = "I don't know based on what I've learned.";
+    assert!(not_stated_nudge("What was the cats name?", dont, &src).is_some_and(|m| m.contains("Source [1]") && m.contains("never named")));
+    assert!(not_stated_nudge("What was the cats name?", "From what I've read, the cat is never named [1].", &src).is_none());
+    assert!(not_stated_nudge("What did the cat do?", dont, &src).is_none(), "not a question for a detail");
+    assert!(not_stated_nudge("What was the dog's name?", dont, &src).is_none(), "no passage about a dog");
+}

@@ -1397,7 +1397,9 @@ async function streamAnswer(j, seq, queue, kind, reply) {
       if (chips.length) nodes.push(sourceChips(chips));
       nodes.push(el('p', 'foot', replies().written_footnote));
       reply.fill(nodes, 'written');
-      if (reply.turn) Object.assign(reply.turn, contextTurn(reply.turn.q, text, chips.map((c) => c.hit?.title)));
+      // (Nothing cited: the titles of the passages recalled stay.)
+      const citedTitles = chips.map((c) => c.hit?.title).filter(Boolean);
+      if (reply.turn) Object.assign(reply.turn, contextTurn(reply.turn.q, text, citedTitles.length ? citedTitles : reply.turn.sources));
       const cited = [...new Set((d.citations || []).flatMap((c) => [c.id, ...(c.also || [])]))];
       view?.clearBadges();
       for (const c of chips) view?.badge(c.n, c.id);
