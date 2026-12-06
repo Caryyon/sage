@@ -1180,7 +1180,11 @@ mod tests {
             .map(|(name, topic)| {
                 let p = dir.join("books").join(format!("{name}.txt"));
                 std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-                let text: String = (0..40).map(|i| format!("Paragraph {i} about the {topic}, the {topic} keeper and the {topic} town.\n\n")).collect();
+                // Words only this book uses: otherwise two books' paragraphs differ in one word,
+                // are near duplicates, and search returns the later-learned book's copy.
+                let own: String = (0..12).map(|k| format!(" {topic}{}", (b'a' + k) as char)).collect();
+                let text: String =
+                    (0..40).map(|i| format!("Paragraph {i} about the {topic}, the {topic} keeper and the {topic} town.{own}\n\n")).collect();
                 std::fs::write(&p, text).unwrap();
                 p
             })

@@ -23,6 +23,12 @@ use serde_json::{json, Value};
 const SECRET_WORD: &str = "zanzibarquokka";
 
 /// A small Project Gutenberg-style book about `topic`.
+/// Words only this topic's book uses. Without them the three books' paragraphs differ in one
+/// word and are near duplicates, and search returns the most recently learned book's copy.
+fn own_words(topic: &str) -> String {
+    (0..12).map(|k| format!("{topic}{}", (b'a' + k) as char)).collect::<Vec<_>>().join(" ")
+}
+
 fn book(id: u64, title: &str, topic: &str) -> String {
     let mut s = format!(
         "The Project Gutenberg eBook of {title}\n\nTitle: {title}\nAuthor: Test Author {id}\n\n\
@@ -35,7 +41,8 @@ fn book(id: u64, title: &str, topic: &str) -> String {
             s.push_str(&format!(
                 "In chapter {ch} the {topic} story goes on: paragraph {p} tells how the {topic} keeper watched \
                  the {topic} for many long days and nights, writing notes about every {topic} that passed by \
-                 the old harbour, and the town remembered the {topic} keeper number {p} for years.\n\n"
+                 the old harbour, and the town remembered the {topic} keeper number {p} for years. {}\n\n",
+                own_words(topic)
             ));
         }
     }
@@ -551,6 +558,13 @@ fn observatory_end_to_end() {
     // (2m) but not more than twice it (that would refit at once), and within the hour (the
     // default rate limit): placed with the same map, and nothing that was there moves.
     std::fs::write(sb.path("feed/pg90004.txt"), book(90004, "The Clockmaker", "clock")).unwrap();
+    // The next feed attempt is kept across restarts: put it 4 s ahead, so the short fourth book
+    // is learned after the event stream below has connected (else its batches can be missed).
+    let state_path = sb.path("data").join("observatory.state.json");
+    let mut state: Value = serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    state["next_feed_at"] = json!(now + 4);
+    std::fs::write(&state_path, state.to_string()).unwrap();
     let server = Server::start_with(&sb, &sb.base_args());
     let sse = listen(&format!("{}/api/events", server.url));
     let old: std::collections::HashMap<u64, [u32; 3]> = snap.ids().into_iter().zip(snap.positions.iter().map(|p| p.map(f32::to_bits))).collect();

@@ -336,8 +336,13 @@ fn notes_are_embedded_and_indexed_without_their_date_but_show_it() {
     assert!(res.hits.is_empty(), "{res:?}");
     let res = s.search(&day, &SearchOptions { limit: 5, lexical_only: false }).unwrap();
     assert_eq!(res.confidence, Confidence::None, "{res:?}");
+    // The hash embedder hashes terms into 1,024 buckets, so the day can share a bucket with a
+    // note's own words on some dates: compare with the stored, dateless vector, not with 0.
+    let qv = hash_vector(&day);
     for h in res.hits.iter().filter(|h| h.source.starts_with("note:")) {
-        assert!(h.lexical_score == Some(0.0) && h.dense_score.unwrap().abs() < 1e-6, "{h:?}");
+        let stored = store.embedding(h.chunk_id).unwrap();
+        let expected: f32 = qv.iter().zip(stored.iter()).map(|(a, b)| a * b).sum();
+        assert!(h.lexical_score == Some(0.0) && (h.dense_score.unwrap() - expected).abs() < 1e-3, "{h:?} (expected {expected})");
     }
     let res = s.search("Where is the spare boathouse key?", &SearchOptions::default()).unwrap();
     assert_eq!((res.hits[0].source.as_str(), res.hits[0].title.as_str()), (r.source.as_str(), r.title.as_str()));
