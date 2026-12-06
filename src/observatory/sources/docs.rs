@@ -12,6 +12,7 @@
 use std::io::Read;
 use std::path::Path;
 
+use super::xmlish::{self, Rules};
 use super::{markdown_doc, parse_sections, slug, word_count, Http, NewDoc, ALLOWED_LICENSES};
 use crate::observatory::feed::DownloadError;
 
@@ -56,7 +57,38 @@ pub struct Collection {
     /// A page below `dir` whose links give the pages' order (mdBook's `SUMMARY.md`); pages it
     /// doesn't link come after, in path order.
     pub order: Option<String>,
+    /// What the pages are written in.
+    pub format: Format,
+    /// The pages' file extension (`.md`; reST `.rst` or `.txt`; DocBook `.sgml`).
+    pub ext: String,
 }
+
+/// What a collection's pages are written in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Markdown,
+    /// reStructuredText ([`super::rest`]).
+    Rest,
+    /// DocBook written as XML (PostgreSQL's `.sgml` files), [`DOCBOOK`].
+    DocBook,
+}
+
+/// What DocBook elements are, for [`xmlish::to_markdown`].
+pub const DOCBOOK: Rules = Rules {
+    sections: &["chapter", "sect1", "sect2", "sect3", "sect4", "sect5", "section", "refsect1", "refsect2", "refsect3", "refsynopsisdiv", "simplesect", "appendix", "preface", "part", "partintro"],
+    titles: &["title"],
+    blocks: &[
+        "para", "simpara", "note", "tip", "warning", "caution", "important", "formalpara", "refnamediv", "variablelist", "varlistentry", "term", "itemizedlist", "orderedlist",
+        "blockquote", "example", "informalexample", "table", "informaltable", "procedure", "step", "glosslist", "glossentry", "glossterm", "glossdef", "abstract",
+    ],
+    items: &["listitem"],
+    code: &["programlisting", "screen", "synopsis", "literallayout", "cmdsynopsis", "funcsynopsis"],
+    rows: &["row"],
+    cells: &["entry"],
+    drop: &["indexterm", "refmeta", "comment", "remark", "figure", "mediaobject", "toc", "index", "tocentry", "titleabbrev", "bookinfo", "info"],
+    drop_classes: &[],
+    inline_code: &["literal", "command", "function", "type", "varname", "structfield", "structname", "parameter", "option", "filename", "symbol", "envar", "returnvalue", "token"],
+};
 
 pub fn parse_docs_list(text: &str) -> Result<Vec<Collection>, String> {
     let mut out = Vec::new();
@@ -98,6 +130,17 @@ pub fn parse_docs_list(text: &str) -> Result<Vec<Collection>, String> {
             license_file: s.need("license_file")?.to_string(),
             license_phrase: s.need("license_phrase")?.to_string(),
             order: s.get("order").filter(|v| !v.is_empty()).map(str::to_string),
+            format: match s.get("format").unwrap_or("markdown") {
+                "markdown" | "md" => Format::Markdown,
+                "rst" | "rest" => Format::Rest,
+                "docbook" => Format::DocBook,
+                f => return Err(format!("[{}]: unknown format {f}", s.name)),
+            },
+            ext: s.get("ext").map(str::to_string).unwrap_or_else(|| match s.get("format").unwrap_or("markdown") {
+                "rst" | "rest" => ".rst".into(),
+                "docbook" => ".sgml".into(),
+                _ => ".md".into(),
+            }),
         });
     }
     if out.is_empty() {
@@ -191,7 +234,7 @@ fn walk(path: &Path, mut f: impl FnMut(&str, u64, &mut dyn Read) -> Result<bool,
 /// repository root belongs to, if it is one of the collection's pages.
 fn bucket(c: &Collection, p: &str) -> Option<usize> {
     let rel = p.strip_prefix(&c.dir)?.strip_prefix('/')?;
-    if !rel.ends_with(".md") || rel.split('/').any(|s| s.starts_with('.')) {
+    if !rel.ends_with(c.ext.as_str()) || rel.split('/').any(|s| s.starts_with('.')) {
         return None;
     }
     if c.exclude.iter().any(|x| rel == x || rel.starts_with(&format!("{x}/"))) {
@@ -200,7 +243,7 @@ fn bucket(c: &Collection, p: &str) -> Option<usize> {
     if c.include.is_empty() {
         return Some(0);
     }
-    c.include.iter().position(|x| rel.starts_with(&format!("{x}/")))
+    c.include.iter().position(|x| rel == x || rel.starts_with(&format!("{x}/")))
 }
 
 /// The pages of `c` in the tarball at `path`: its licence file checked, then at most
@@ -353,17 +396,25 @@ pub fn clean_markdown(body: &str) -> String {
         .join("\n")
 }
 
-fn page_url(c: &Collection, rel_stem: &str, front: &[(String, String)]) -> Result<String, String> {
+fn page_url(c: &Collection, rel_stem: &str, front: &[(String, String)], id: Option<&str>) -> Result<String, String> {
     let get = |k: &str| front.iter().find(|(f, _)| f == k).map(|(_, v)| v.as_str());
     let hugo = {
         let s = rel_stem.strip_suffix("_index").or_else(|| rel_stem.strip_suffix("index")).unwrap_or(rel_stem);
         let s = s.trim_end_matches('/');
         if s.is_empty() { String::new() } else { format!("{s}/") }
     };
-    let mut url = c.url.replace("{stem}", rel_stem).replace("{hugo}", &hugo);
+    let mut url = c.url.replace("{stem}", rel_stem).replace("{hugo}", &hugo).replace("{dir}", hugo.trim_end_matches('/'));
     if url.contains("{slug}") {
         let slug = get("slug").ok_or("no slug in its front matter")?;
         url = url.replace("{slug}", slug);
+    }
+    if url.contains("{permalink}") {
+        let p = get("permalink").filter(|p| p.starts_with('/')).ok_or("no permalink in its front matter")?;
+        url = url.replace("{permalink}", p);
+    }
+    if url.contains("{id}") {
+        let id = id.filter(|i| !i.is_empty() && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')).ok_or("no id on its root element")?;
+        url = url.replace("{id}", &id.to_ascii_lowercase());
     }
     if url.contains(char::is_whitespace) || !url.starts_with("https://") {
         return Err(format!("not a URL: {url}"));
@@ -374,13 +425,34 @@ fn page_url(c: &Collection, rel_stem: &str, front: &[(String, String)]) -> Resul
 /// The document of page `p` (its path below the repository root).
 pub fn page_doc(c: &Collection, p: &str, raw: &str, fetched_from: &str) -> Result<NewDoc, String> {
     let rel = p.strip_prefix(&c.dir).unwrap_or(p).trim_start_matches('/');
-    let stem = rel.strip_suffix(".md").unwrap_or(rel);
-    let (front, body) = split_front_matter(raw);
+    let stem = rel.strip_suffix(c.ext.as_str()).unwrap_or(rel);
+    let (front, body) = if c.format == Format::Markdown { split_front_matter(raw) } else { (Vec::new(), raw) };
     let get = |k: &str| front.iter().find(|(f, _)| f == k).map(|(_, v)| v.as_str());
     if get("draft") == Some("true") {
         return Err(format!("{p}: a draft"));
     }
-    let body = clean_markdown(body);
+    let mut root_id: Option<String> = None;
+    let mut doc_title: Option<String> = None;
+    let body = match c.format {
+        // Heading anchors (`## Title {#anchor}`, Go's pages) dropped.
+        Format::Markdown => clean_markdown(body)
+            .lines()
+            .map(|l| match (l.starts_with('#'), l.trim_end().strip_suffix('}').and_then(|x| x.rfind(" {#").map(|at| &l[..at]))) {
+                (true, Some(head)) => head.to_string(),
+                _ => l.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        Format::Rest => super::rest::to_markdown(body),
+        Format::DocBook => {
+            let tree = xmlish::parse(body);
+            let root = tree.elements().next().ok_or_else(|| format!("{p}: no root element"))?;
+            root_id = root.attr("id").or_else(|| root.attr("xml:id")).map(str::to_string);
+            let t = root.find("refentrytitle").or_else(|| root.child("title")).or_else(|| root.find("refname")).map(|t| t.text().split_whitespace().collect::<Vec<_>>().join(" "));
+            doc_title = t.filter(|t| !t.is_empty());
+            xmlish::to_markdown(root, &DOCBOOK)
+        }
+    };
     let words = word_count(&body);
     if words < MIN_PAGE_WORDS {
         return Err(format!("{p}: too short ({words} words)"));
@@ -389,8 +461,9 @@ pub fn page_doc(c: &Collection, p: &str, raw: &str, fetched_from: &str) -> Resul
         .lines()
         .find(|l| l.starts_with('#') && l.trim_start_matches('#').starts_with(' '))
         .map(|l| clean_markdown(l.trim_start_matches('#')).trim().to_string());
-    let page = get("title").map(str::to_string).or(heading).filter(|t| !t.is_empty()).unwrap_or_else(|| stem.rsplit('/').next().unwrap_or(stem).to_string());
-    let url = page_url(c, stem, &front)?;
+    let page = get("title").map(str::to_string).or(doc_title).or(heading).filter(|t| !t.is_empty()).unwrap_or_else(|| stem.rsplit('/').next().unwrap_or(stem).to_string());
+    let page = page.replace('`', "").replace(" --- ", " — ");
+    let url = page_url(c, stem, &front, root_id.as_deref())?;
     let title = format!("{page} — {}", c.title);
     let segments: Vec<String> = stem.split('/').map(|s| slug(s)).collect();
     Ok(NewDoc {
@@ -460,8 +533,41 @@ pub(crate) mod tests {
     fn the_builtin_list() {
         let list = builtin_docs();
         let ids: Vec<&str> = list.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, ["rust-book", "kubernetes", "mdn"]);
+        assert_eq!(ids, ["rust-book", "kubernetes", "mdn", "python", "django", "go", "nodejs", "react", "typescript", "postgresql"]);
         assert!(list.iter().all(|c| c.max_pages <= 1500 && c.url.starts_with("https://")));
+        let total: usize = list.iter().map(|c| c.max_pages).sum();
+        assert!(total <= crate::observatory::shelves::default_cap(super::super::Kind::Docs) + 400, "the shelf's cap leaves room for every collection");
+    }
+
+    #[test]
+    fn rest_and_docbook_pages() {
+        let list = builtin_docs();
+        let py = list.iter().find(|c| c.id == "python").unwrap();
+        let raw = format!(":mod:`json` --- JSON encoder and decoder\n=========================================\n\n{}\n\n.. function:: dumps(obj)\n\n   Serialize *obj*.\n", "The json module encodes and decodes JSON documents for you. ".repeat(12));
+        let d = page_doc(py, "Doc/library/json.rst", &raw, "https://codeload.example/x").unwrap();
+        assert_eq!(d.title, "json — JSON encoder and decoder — The Python Documentation");
+        assert_eq!(d.url, "https://docs.python.org/3.14/library/json.html");
+        assert_eq!(d.key, "docs/python/library/json.md");
+        assert_eq!(d.license, "PSF-2.0");
+        assert!(d.markdown.contains("`dumps(obj)`"));
+        let dj = list.iter().find(|c| c.id == "django").unwrap();
+        let d = page_doc(dj, "docs/topics/db/models.txt", &format!("======\nModels\n======\n\n{}", "A model is the single source of truth about your data. ".repeat(12)), "x").unwrap();
+        assert_eq!((d.title.as_str(), d.url.as_str()), ("Models — The Django Documentation", "https://docs.djangoproject.com/en/5.2/topics/db/models/"));
+        let pg = list.iter().find(|c| c.id == "postgresql").unwrap();
+        let sgml = format!("<!-- doc/src/sgml/ref/select.sgml -->\n<refentry id=\"SQL-SELECT\">\n <indexterm zone=\"sql-select\"><primary>SELECT</primary></indexterm>\n <refmeta><refentrytitle>SELECT</refentrytitle></refmeta>\n <refnamediv><refname>SELECT</refname><refpurpose>retrieve rows from a table or view</refpurpose></refnamediv>\n <refsect1><title>Description</title><para>{} &version; <command>SELECT</command> &mdash; rows.</para><programlisting>SELECT * FROM t WHERE a &lt; 3;</programlisting></refsect1>\n</refentry>", "SELECT retrieves rows from zero or more tables in the database. ".repeat(10));
+        let d = page_doc(pg, "doc/src/sgml/ref/select.sgml", &sgml, "x").unwrap();
+        assert_eq!((d.title.as_str(), d.url.as_str()), ("SELECT — PostgreSQL Documentation", "https://www.postgresql.org/docs/18/sql-select.html"));
+        assert!(d.markdown.contains("## Description") && d.markdown.contains("```\nSELECT * FROM t WHERE a < 3;\n```") && d.markdown.contains("`SELECT` — rows."), "{}", d.markdown);
+        assert!(!d.markdown.contains("primary") && !d.markdown.contains("refentrytitle"));
+        let ts = list.iter().find(|c| c.id == "typescript").unwrap();
+        let md = format!("---\ntitle: Everyday Types\npermalink: /docs/handbook/2/everyday-types.html\n---\n\n{}", "Types describe the shape of values in your program. ".repeat(12));
+        assert_eq!(page_doc(ts, "packages/documentation/copy/en/handbook-v2/Everyday Types.md", &md, "x").unwrap().url, "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html");
+        let react = list.iter().find(|c| c.id == "react").unwrap();
+        let md = format!("---\ntitle: Thinking in React\n---\n\n{}", "React can change how you think about designs. ".repeat(12));
+        assert_eq!(page_doc(react, "src/content/learn/thinking-in-react.md", &md, "x").unwrap().url, "https://react.dev/learn/thinking-in-react");
+        let go = list.iter().find(|c| c.id == "go").unwrap();
+        let md = format!("# Canceling database operations {{#timeout_cancel}}\n\n{}", "Go code can cancel a query after a timeout. ".repeat(12));
+        assert_eq!(page_doc(go, "_content/doc/database/cancel-operations.md", &md, "x").unwrap().title, "Canceling database operations — Go Documentation");
     }
 
     #[test]

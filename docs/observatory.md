@@ -163,8 +163,8 @@ new points' positions, so the view fills in as the book is read, and the memorie
 
 ## Shelves besides books (`--source`)
 
-Books are always on and work exactly as before. Five more shelves can be switched on, each
-opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
+Books are always on and work exactly as before. Seven more shelves (nine kinds of source) can be
+switched on, each opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
 
 | `--source` | shelf | what | licence (recorded per document) |
 |---|---|---|---|
@@ -172,11 +172,19 @@ opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
 | `wikinews` | News | Wikinews' published articles: the newest 200, then new ones every `--news-check`; the publication date is in the title | by date, as Wikinews states it: CC BY 4.0 from 16 December 2024, CC BY 2.5 from 25 September 2005, public domain before |
 | `wikibooks` | Courses | Wikibooks' featured books, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
 | `self` | About SAGE | SAGE's own site, whatssage.ai: the home page, How SAGE remembers (`/memory/`), the docs, research and whitepaper pages (`src/observatory/sources/about.rs`); fetched at start and every 3 h (`--source-interval self=…`), each page's HTML read as learning an HTML file reads it (navigation, header, footer, scripts, SVG and `<pre>` code blocks dropped, `<details>` text kept); a page whose text changed is learned again, replacing the old version | MIT (the project's licence file), credited "SAGE project, whatssage.ai" |
-| `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), each from a pinned commit's tarball | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5 |
+| `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), and since 2026-12-06 Python, Django, Go, Node.js, React, TypeScript and PostgreSQL (table below), each from a pinned commit's tarball | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5; PSF-2.0; BSD-3-Clause; MIT; PostgreSQL |
+| `openstax` | Courses | OpenStax textbooks (`data/observatory/sources/openstax.txt`): Physics, Statistics, Introduction to Intellectual Property, Life, Liberty, and the Pursuit of Happiness; module by module from a pinned commit of each `openstax/osbooks-*` repository (raw.githubusercontent.com), in the collection file's order; figures (their credits name others), exercises, solutions and teacher notes left out | CC BY 4.0, credited "OpenStax, <book>, CC BY 4.0", the original on openstax.org |
+| `govnews` | News | Science and health news of US federal agencies (`data/observatory/sources/govnews.txt`): NASA and NOAA from their feeds' full text, USGS from its article pages (the main part), CDC through its content syndication API; the newest 60 of each agency, listed once a day, the oldest forgotten; the publication date is in the title | public domain (US federal government work, 17 U.S.C. 105); an article that marks text as copyrighted or used with permission is skipped |
+| `arxiv` | Research | arXiv abstracts (metadata only: title, authors, abstract, categories, date, link) of each weekday's new submissions in cs.AI, cs.CL, cs.LG, physics, astro-ph, q-bio and math, from rss.arxiv.org; the newest 300 of each category, the oldest forgotten; never a paper's text | CC0 1.0 (arXiv's metadata) |
+| `wikisource` | Documents | Public-domain primary sources on Wikisource (`data/observatory/sources/wikisource.txt`, dated list of 38): founding documents and acts, landmark US Supreme Court opinions, speeches by US officials in office and works published before 1930 | public domain; each page's Wikisource licence template must be PD-* |
 
 ```
 sage observe … --source wikipedia,wikinews,wikibooks,docs,self   # or --source all
-  --source-cap wikipedia=2000          # documents per shelf (defaults: 2000, 1000, 1500, 2500)
+  --source openstax,govnews,arxiv,wikisource                       # the second set (in all too)
+  --source-cap wikipedia=2000          # documents per shelf (defaults: wikipedia 2000, wikinews 1000,
+                                       #   wikibooks 1500, docs 4200, openstax 650, govnews 240,
+                                       #   arxiv 2100, wikisource 100); a rolling shelf's cap is
+                                       #   shared evenly: 240 = 60 per agency, 2100 = 300 per category
   --source-cap docs/mdn=300            # pages of one docs collection
   --source-interval 2m                 # a shelf's batches at least this far apart (or kind=DURATION)
   --source-batch 10                    # documents per batch, learned together and saved once
@@ -194,6 +202,41 @@ learned together (`app.learn` with all the paths, one save). Docs collections ar
 as their tarball (streamed to a file, size-limited, read without unpacking, then deleted); a
 collection whose licence file doesn't contain the expected phrase is not read at all. Shelf
 state (queues, skips, backoff) is in `observatory.shelves.json`.
+
+**The second set of sources (2026-12-06).** Every source's licence was read on its own licence
+page or file, and is checked again when it is read; each document's licence is recorded in its
+provenance record.
+
+| source | where its licence is checked | licence recorded | notes |
+|---|---|---|---|
+| OpenStax (4 books) | the repository's `LICENSE` must be the CC BY 4.0 text, and the book's collection file must name `creativecommons.org/licenses/by/4.0`, both at the pinned commit, when the book is listed | CC BY 4.0 | about 40 other English books are CC BY-NC-SA 4.0 in their repositories (Biology 2e, Chemistry 2e, College Physics 2e, the Calculus volumes, Psychology 2e, US History, …): never read; Introduction to Business 2e has a CC BY `LICENSE` but a CC BY-NC-SA collection: skipped |
+| NASA, NOAA, USGS, CDC | US federal works (17 U.S.C. 105); <https://www.usa.gov/government-copyright> | Public domain (US federal government work) | text only, images never; NASA: www.nasa.gov articles only (no APOD, image articles, blogs); NOAA: articles whose full text is in the feed (its article pages answer this crawler with HTTP 403); NIH left out (its sites answer with a bot challenge, HTTP 403) |
+| arXiv | <https://info.arxiv.org/help/api/tou.html>: descriptive metadata (title, abstract, authors, identifiers, classification) under CC0 1.0 | CC0 1.0 | rss.arxiv.org, one request every 3 s (`host_gap`); export.arxiv.org's robots.txt disallows all crawling, so its API isn't used |
+| Wikisource | each page's licence templates through the API: a `PD-*` one and no CC, copyright or non-free one | Public domain (and the template, in the attribution) | curated: founding documents, Supreme Court opinions, officials' speeches, pre-1930 works; no modern copyrighted speech |
+| Python docs | `LICENSE` contains "PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2" (docs.python.org/3/license.html: software and documentation under the PSF licence) | PSF-2.0 | reST, `Doc/`: tutorial, howto, reference, library, faq, using; ≤ 450 pages |
+| Django docs | `LICENSE`: BSD 3-clause | BSD-3-Clause | reST (`.txt`), `docs/`: intro, topics, howto, ref, faq; ≤ 300 |
+| Go docs | `LICENSE` (golang/website): BSD 3-clause | BSD-3-Clause | Markdown pages of `_content/doc` (tutorials, database, modules, FAQ, …; the `.html` pages are not read); ≤ 120 |
+| Node.js docs | `LICENSE`: MIT | MIT | `doc/api`; ≤ 100 |
+| React docs | `LICENSE-DOCS.md`: CC BY 4.0 | CC BY 4.0 | react.dev `src/content`: learn, reference; ≤ 200 |
+| TypeScript Handbook | `LICENSE` (TypeScript-Website): CC BY 4.0 | CC BY 4.0 | `handbook-v2`, `reference`; the URL from each page's `permalink`; ≤ 80 |
+| PostgreSQL docs | `COPYRIGHT`: the PostgreSQL licence | PostgreSQL | DocBook `.sgml` (written as XML) read with a lenient XML reader: titles as headings, `programlisting` as code, index terms dropped, entities like `&version;` dropped; the URL from the root element's id (`/docs/18/sql-select.html`); the SQL commands and the main chapters; ≤ 300 |
+
+reST is read lightly (`src/observatory/sources/rest.rs`): titles become headings, `::` literal
+blocks and code directives become fences, admonitions and API directives keep their text (an API's
+signature in backticks), roles and links keep their words; toctrees, index entries, images,
+includes and labels are dropped. Feeds, CNXML and DocBook are read by `src/observatory/sources/xmlish.rs`
+(never fetches a DTD or entity).
+
+**Rolling shelves.** US-government news and arXiv keep a window: each agency's (category's)
+newest documents, counting learned and queued ones. They are listed once a day; after a batch
+the older ones are forgotten from the store (one save), and their files and provenance records
+removed, so these shelves never grow past their caps.
+
+**Robots.txt and pace.** Pages and feeds of sites (OpenStax's raw files, the agencies, arXiv's
+feeds) are fetched with `Http::get_polite`: the host's robots.txt is read once (RFC 9309: our
+group, else `*`; longest match; Crawl-delay honoured, at most 60 s) and a disallowed URL is never
+fetched; arXiv gets at most one request every 3 s. MediaWiki APIs and codeload keep their own
+terms as before.
 
 **About SAGE answers questions about SAGE.** A question clearly addressed to SAGE or about it
 (`src/observatory/curate/about.rs`: "sage" as a name, "you"/"your" asking how SAGE works,
@@ -219,7 +262,8 @@ health check never wait on the network. An unreadable state file is set aside (`
 shelves start afresh; the store and provenance are untouched.
 
 **The guard** accepts a document of a shelf only if its provenance record has the same kind, an
-accepted licence (public domain, CC0, CC BY, CC BY-SA, MIT, Apache-2.0; never NC or ND), an
+accepted licence (public domain, CC0, CC BY, CC BY-SA, MIT, Apache-2.0, BSD-3-Clause, PSF-2.0,
+PostgreSQL; never NC or ND), an
 https original and the file's SHA-256. Old stores, provenance files and state files load
 unchanged; a provenance file without documents is written exactly as before.
 
@@ -228,9 +272,10 @@ memory (its guard only knows books). Back up the data directory before the first
 `--source`; to roll back past this version, restore that backup (or start the old version on a
 fresh directory).
 
-**The page.** Once the store holds more than books, memories are coloured by shelf (five hue
-families: amber books, blue encyclopedia, coral news, green courses, violet docs; each document a
-shade of its shelf), the legend lists the shelves with counts (each opens to its sources; a filter
+**The page.** Once the store holds more than books, memories are coloured by shelf (hue
+families: amber books, blue encyclopedia, coral news, green courses, violet docs, teal About SAGE,
+indigo research, rose documents; a shelf's second source shares its family; each document a shade
+of its shelf), the legend lists the shelves with counts (each opens to its sources; a filter
 box narrows them), the pill reads "N memories · N sources", a chip names the shelf and document,
 and its popover shows the attribution, the licence and "Open original". Each shelf has a few
 suggested questions (`questions.json`, `shelves`), offered only once that shelf has content. A
@@ -1481,6 +1526,37 @@ steady (books alone ≈ 3.2 GB), plus learning and refit peaks: the pod's 8 GiB 
 6 GiB would be the least to try. With the default `--source-interval 2m` and `--source-batch 10`,
 the shelves are read in about 10–12 hours (docs, 250 batches, take longest); books keep their
 own pace.
+
+### The second set of shelves: a sample run (2026-12-06)
+
+A sandboxed run on a copy of a 66,008-memory store with `--source openstax,govnews,arxiv,wikisource,docs`
+and small caps (two documents per OpenStax book, two per agency, six to twelve Wikisource
+documents, four pages of each new docs collection; `--source-interval 5s`), over the real
+network: every collection's licence file matched (tarballs: Python 30 MiB, Django 10, Go 156,
+Node.js 125, React 23, TypeScript 13, PostgreSQL 29; each read in 2–19 s and deleted), all four
+OpenStax books passed both licence checks (54, 100, 101 and 300 modules listed), the agencies gave
+two articles each (NASA and NOAA from their feeds, USGS pages, CDC through its API) and
+Wikisource documents were learned with their PD template recorded. arXiv's feeds had no new
+submissions (a Sunday: arXiv announces on weekdays), so the Research shelf stayed empty and idle
+until the next day's listing; its parsing and rolling window are covered by the hermetic tests.
+
+Memories per document in the sample: OpenStax ≈ 19 per module; US-government news ≈ 5 per
+article; Wikisource ≈ 13 (short documents; Supreme Court opinions are longer); docs pages:
+Python ≈ 26, Django ≈ 20, Go ≈ 40, Node.js ≈ 59, React ≈ 20, TypeScript ≈ 33, PostgreSQL ≈ 37.
+
+RSS, steady state (no learning, one snapshot and one search, `MALLOC_ARENA_MAX=2`, `--no-rerank`):
+68,323 memories, 1,085 MB, i.e. ≈ 6.4 KB per memory over the empty-store 645 MB measured
+before: the earlier ≈ 7 KB per memory holds.
+
+Expected at full caps, added by this set: docs ≈ 46,000 memories (Python 11,700, PostgreSQL
+11,100, Django 6,200, Node.js 5,900, Go 4,800, React 4,000, TypeScript 2,700), OpenStax ≈ 12,000,
+arXiv ≈ 6,000 (2,100 abstracts, rolling), Wikisource ≈ 1,000, US-government news ≈ 1,300
+(rolling): ≈ 67,000. With the 280,807 memories of 2026-12-06 and the 190 books left (≈ 170,000)
+that is ≈ 520,000 memories, ≈ 0.65 GB + 520,000 × 7 KB ≈ 4.3 GB steady, well inside 16 GiB and
+under the ≈ 600,000 aimed for. At 6,000–10,000 passages an hour on two threads of the pod's CPU
+(shared with the books): OpenStax ≈ 1.5 h, the new docs ≈ 5–8 h, Wikisource minutes, the first
+day of news and arXiv about an hour; the rolling shelves then add a few hundred memories a day
+and forget as many.
 
 ### Mirror fallback, checked live
 

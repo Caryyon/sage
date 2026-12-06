@@ -395,7 +395,12 @@ test('sources sit on shelves, counted and put in words', async () => {
   assert.equal(shelfOf('wikibooks:Cookbook/01-Eggs'), 'courses');
   assert.equal(shelfOf('docs:rust-book/ch04-00-ownership'), 'docs');
   assert.equal(shelfOf('unknown'), 'books');
-  assert.deepEqual(SHELVES.map((s) => s.name), ['Books', 'Encyclopedia', 'News', 'Courses', 'Docs', 'About SAGE']);
+  assert.equal(shelfOf('govnews:nasa/2026-12-02-Moon'), 'news');
+  assert.equal(shelfOf('openstax:physics/0002-m3'), 'courses');
+  assert.equal(shelfOf('arxiv:cs-AI/2026-12-07-2612-00001'), 'research');
+  assert.equal(shelfOf('wikisource:speeches/gettysburg-address'), 'documents');
+  assert.deepEqual(SHELVES.map((s) => s.name), ['Books', 'Encyclopedia', 'News', 'Courses', 'Docs', 'Research', 'Documents', 'About SAGE']);
+  assert.equal(readText([['research', 2], ['documents', 1]]), '2 research abstracts and 1 historic document');
   const sources = [{ origin: 'gutenberg:1' }, null, { origin: 'docs:mdn/x' }, { origin: 'gutenberg:2' }, { origin: 'wikipedia:A' }];
   assert.deepEqual(shelfCounts(sources), [['books', 2], ['encyclopedia', 1], ['docs', 1]]);
   // A books-only brain says it as before.

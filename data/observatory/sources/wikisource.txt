@@ -1,0 +1,266 @@
+# SAGE Observatory, Documents shelf: public-domain primary sources, read from English Wikisource
+# (its API, like the other wikis). Curated 2026-12-06; each page title checked to exist then
+# (a "versions" page lists editions and has no text of its own: one edition is named instead).
+#
+# Only works in the public domain: US founding documents and statutes, opinions of the US
+# Supreme Court (edicts of government, and US federal works), speeches given by US federal
+# officials in their office (US federal works), and works published before 1930. Each page is
+# checked again when it is read: its Wikisource licence template must be a PD-* one (PD-old,
+# PD-USGov, …) and nothing that says otherwise, or it is skipped. No modern speech by anyone
+# who wasn't speaking as a federal official (Martin Luther King Jr.'s speeches are under
+# copyright and are not here).
+#
+# [group/name]; page = the Wikisource page; date = YYYY-MM-DD; by = who wrote or gave it;
+# pd = why it is in the public domain.
+
+[founding/declaration-of-independence]
+title = The Declaration of Independence
+page = United States Declaration of Independence (engrossed copy)
+date = 1776-07-04
+by = Second Continental Congress
+pd = published 1776
+
+[founding/constitution]
+title = The Constitution of the United States
+page = Constitution of the United States of America
+date = 1787-09-17
+by = Constitutional Convention
+pd = published 1787; a US government work
+
+[founding/bill-of-rights]
+title = The Bill of Rights
+page = United States Bill of Rights
+date = 1789-09-25
+by = First United States Congress
+pd = published 1789; a US government work
+
+[founding/mayflower-compact]
+title = The Mayflower Compact
+page = Mayflower Compact
+date = 1620-11-11
+by = the Mayflower's passengers
+pd = published 1620
+
+[founding/northwest-ordinance]
+title = The Northwest Ordinance
+page = Northwest Ordinance
+date = 1787-07-13
+by = Congress of the Confederation
+pd = published 1787
+
+[founding/treaty-of-paris-1783]
+title = The Treaty of Paris (1783)
+page = Treaty of Paris (1783)
+date = 1783-09-03
+by = the United States and Great Britain
+pd = published 1783
+
+[founding/federalist-10]
+title = The Federalist No. 10
+page = The Federalist (Dawson)/10
+date = 1787-11-22
+by = James Madison
+pd = published 1787
+
+[founding/federalist-51]
+title = The Federalist No. 51
+page = The Federalist (Dawson)/51
+date = 1788-02-06
+by = James Madison
+pd = published 1788
+
+[founding/declaration-of-sentiments]
+title = The Declaration of Sentiments
+page = Declaration of Sentiments
+date = 1848-07-19
+by = the Seneca Falls Convention
+pd = published 1848
+
+[acts/homestead-act]
+title = The Homestead Act
+page = Homestead Act
+date = 1862-05-20
+by = the 37th United States Congress
+pd = published 1862; a US government work
+
+[court/marbury-v-madison]
+title = Marbury v. Madison, opinion of the Court
+page = Marbury v. Madison/Opinion of the Court
+date = 1803-02-24
+by = Chief Justice John Marshall, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/mcculloch-v-maryland]
+title = McCulloch v. Maryland, opinion of the Court
+page = McCulloch v. Maryland/Opinion of the Court
+date = 1819-03-06
+by = Chief Justice John Marshall, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/gibbons-v-ogden]
+title = Gibbons v. Ogden
+page = Gibbons v. Ogden
+date = 1824-03-02
+by = Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/plessy-v-ferguson-harlan-dissent]
+title = Plessy v. Ferguson, Justice Harlan's dissent
+page = Plessy v. Ferguson/Dissent Harlan
+date = 1896-05-18
+by = Justice John Marshall Harlan, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/brown-v-board-of-education]
+title = Brown v. Board of Education of Topeka
+page = Brown v. Board of Education of Topeka (347 U.S. 483)
+date = 1954-05-17
+by = Chief Justice Earl Warren, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/west-virginia-v-barnette]
+title = West Virginia State Board of Education v. Barnette, opinion of the Court
+page = West Virginia State Board of Education v. Barnette/Opinion of the Court
+date = 1943-06-14
+by = Justice Robert H. Jackson, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/gideon-v-wainwright]
+title = Gideon v. Wainwright, opinion of the Court
+page = Gideon v. Wainwright/Opinion of the Court
+date = 1963-03-18
+by = Justice Hugo Black, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/new-york-times-v-sullivan]
+title = New York Times Co. v. Sullivan
+page = New York Times v. Sullivan (376 U.S. 254)
+date = 1964-03-09
+by = Justice William J. Brennan Jr., Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/miranda-v-arizona]
+title = Miranda v. Arizona, opinion of the Court
+page = Miranda v. Arizona/Opinion of the Court
+date = 1966-06-13
+by = Chief Justice Earl Warren, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/loving-v-virginia]
+title = Loving v. Virginia, opinion of the Court
+page = Loving v. Virginia/Opinion of the Court
+date = 1967-06-12
+by = Chief Justice Earl Warren, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[court/tinker-v-des-moines]
+title = Tinker v. Des Moines Independent Community School District, opinion of the Court
+page = Tinker v. Des Moines Independent Community School District/Opinion of the Court
+date = 1969-02-24
+by = Justice Abe Fortas, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[speeches/washington-farewell-address]
+title = George Washington's Farewell Address
+page = George Washington's Farewell Address
+date = 1796-09-19
+by = George Washington
+pd = published 1796; given as President
+
+[speeches/jefferson-first-inaugural]
+title = Thomas Jefferson's First Inaugural Address
+page = Thomas Jefferson's First Inaugural Address
+date = 1801-03-04
+by = Thomas Jefferson
+pd = published 1801; given as President
+
+[speeches/aint-i-a-woman]
+title = Ain't I a Woman?
+page = Ain't I a Woman?
+date = 1851-05-29
+by = Sojourner Truth
+pd = published 1851
+
+[speeches/what-to-the-slave-is-the-fourth-of-july]
+title = What to the Slave Is the Fourth of July?
+page = What to the Slave Is the Fourth of July?
+date = 1852-07-05
+by = Frederick Douglass
+pd = published 1852
+
+[speeches/lincoln-first-inaugural]
+title = Abraham Lincoln's First Inaugural Address
+page = Abraham Lincoln's First Inaugural Address
+date = 1861-03-04
+by = Abraham Lincoln
+pd = published 1861; given as President
+
+[speeches/gettysburg-address]
+title = The Gettysburg Address
+page = Gettysburg Address (Bliss copy)
+date = 1863-11-19
+by = Abraham Lincoln
+pd = published 1863; given as President
+
+[speeches/lincoln-second-inaugural]
+title = Abraham Lincoln's Second Inaugural Address
+page = Abraham Lincoln's Second Inaugural Address
+date = 1865-03-04
+by = Abraham Lincoln
+pd = published 1865; given as President
+
+[speeches/grant-first-inaugural]
+title = Ulysses S. Grant's First Inaugural Address
+page = Ulysses S. Grant's First Inaugural Address
+date = 1869-03-04
+by = Ulysses S. Grant
+pd = published 1869; given as President
+
+[speeches/theodore-roosevelt-inaugural]
+title = Theodore Roosevelt's Inaugural Address
+page = Theodore Roosevelt's Inaugural Address
+date = 1905-03-04
+by = Theodore Roosevelt
+pd = published 1905; given as President
+
+[speeches/citizenship-in-a-republic]
+title = Citizenship in a Republic ("The Man in the Arena")
+page = Citizenship in a Republic
+date = 1910-04-23
+by = Theodore Roosevelt
+pd = published 1910
+
+[speeches/fourteen-points]
+title = The Fourteen Points
+page = Fourteen Points Speech
+date = 1918-01-08
+by = Woodrow Wilson
+pd = published 1918; given as President
+
+[speeches/fdr-first-inaugural]
+title = Franklin D. Roosevelt's First Inaugural Address
+page = Franklin D. Roosevelt's First Inaugural Address
+date = 1933-03-04
+by = Franklin D. Roosevelt
+pd = given as President (a US government work)
+
+[speeches/pearl-harbor-address]
+title = Address to Congress after Pearl Harbor ("a date which will live in infamy")
+page = Pearl Harbor speech
+date = 1941-12-08
+by = Franklin D. Roosevelt
+pd = given as President (a US government work)
+
+[speeches/kennedy-inaugural]
+title = John F. Kennedy's Inaugural Address
+page = John F. Kennedy's Inaugural Address
+date = 1961-01-20
+by = John F. Kennedy
+pd = given as President (a US government work)
+
+[speeches/eisenhower-farewell]
+title = Eisenhower's Farewell Address
+page = Eisenhower's farewell address
+date = 1961-01-17
+by = Dwight D. Eisenhower
+pd = given as President (a US government work)

@@ -7,6 +7,21 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory: more to learn from, each opt-in (`--source openstax,govnews,arxiv,wikisource`, all
+  in `all`) and each document's licence recorded: OpenStax textbooks on Courses (the four English
+  books whose repository and collection both say CC BY 4.0: Physics, Statistics, Introduction to
+  Intellectual Property, Life, Liberty, and the Pursuit of Happiness; ~40 others are CC BY-NC-SA
+  and never read); NASA, NOAA, USGS and CDC science and health news on News (public domain as US
+  federal works, a rolling window of the newest 60 per agency, listed daily, the oldest
+  forgotten); a Research shelf of arXiv abstracts (CC0 metadata only, cs.AI, cs.CL, cs.LG,
+  physics, astro-ph, q-bio, math; the newest 300 per category, rolling); a Documents shelf of 36
+  public-domain primary sources from Wikisource (founding documents, Supreme Court opinions,
+  officials' speeches; each page's PD template checked); and on Docs, Python (reST, PSF-2.0),
+  Django (reST, BSD-3-Clause), Go (BSD-3-Clause), Node.js (MIT), React and TypeScript (CC BY 4.0)
+  and PostgreSQL (DocBook, PostgreSQL licence) from pinned commits. Pages and feeds of sites are
+  fetched only where robots.txt allows (read once per host, Crawl-delay honoured), arXiv at most
+  once every 3 s. The page has Research (indigo) and Documents (rose) in its legend and
+  suggested questions for them. docs/observatory.md, "The second set of sources".
 - Observatory: a semantic crisis check layered on the crisis rules, in every mode (the LLM on,
   busy, over its cap or off): a multilingual sentence encoder (paraphrase-multilingual-MiniLM-L12-v2,
   Apache-2.0, int8 ONNX, 118 MB; `scripts/fetch-models.sh --observatory`, bundled in the

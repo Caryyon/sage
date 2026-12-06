@@ -458,4 +458,36 @@ mod tests {
         .unwrap();
         assert!(check_data_dir(&data, &[]).is_err());
     }
+
+    #[test]
+    fn the_second_set_of_shelves_is_guarded_the_same_way() {
+        let (_t, data) = public_dir();
+        let doc = |key: &str, license: &'static str| crate::observatory::sources::NewDoc {
+            key: key.into(),
+            markdown: format!("# T\n\n{}", words(200)),
+            title: "T".into(),
+            url: "https://example.gov/t".into(),
+            license,
+            attribution: "an agency".into(),
+            item: "x".into(),
+            fetched_from: None,
+            published: Some("2026-12-06".into()),
+            revision: None,
+        };
+        // A licence outside the list is refused before anything is written.
+        assert!(doc("govnews/nasa/2026-12-06-T.md", "All rights reserved").stage(&data, 5).is_err());
+        assert!(doc("openstax/physics/0001-m1.md", "CC BY-NC-SA 4.0").stage(&data, 5).is_err());
+        for (key, lic) in [("govnews/nasa/2026-12-06-T.md", "Public domain (US federal government work)"), ("arxiv/cs-AI/2026-12-07-2612-00001.md", "CC0 1.0"), ("wikisource/speeches/x.md", "Public domain"), ("openstax/physics/0001-m1.md", "CC BY 4.0"), ("docs/postgresql/ref/select.md", "PostgreSQL")] {
+            let d = doc(key, lic);
+            let (path, record) = d.stage(&data, 5).unwrap();
+            learn(&data, &path);
+            assert!(check_data_dir(&data, &[]).is_err(), "{key}: learned but not recorded");
+            update_provenance(&data, |p| p.documents.insert(d.key.clone(), record.clone())).unwrap();
+            check_data_dir(&data, &[]).unwrap();
+        }
+        // A forgotten rolling document's record may go once the store no longer holds it; while
+        // it does, its record must stay.
+        update_provenance(&data, |p| p.documents.remove("arxiv/cs-AI/2026-12-07-2612-00001.md").map(|_| ())).unwrap();
+        assert!(check_data_dir(&data, &[]).is_err());
+    }
 }

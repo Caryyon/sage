@@ -800,7 +800,8 @@ struct ObserveArgs {
     #[arg(long, value_name = "MODEL", default_value = "qwen2.5:7b")]
     llm_model: String,
     /// Shelves to read besides books, opt-in: wikipedia (encyclopedia), wikinews (news),
-    /// wikibooks (courses), docs, or all; comma-separated or repeated
+    /// wikibooks (courses), docs, self (About SAGE), openstax (courses), govnews (news),
+    /// arxiv (research), wikisource (documents), or all; comma-separated or repeated
     #[arg(long = "source", value_name = "KINDS")]
     sources: Vec<String>,
     /// At most N documents of a shelf (kind=N; docs/<collection>=N for one docs collection)

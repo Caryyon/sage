@@ -1310,6 +1310,26 @@ impl Sage {
         Ok(ForgetReport { sources, removed, upgraded_legacy })
     }
 
+    /// Forget exactly these sources (as the store names them), saving once: the chunks removed.
+    /// Sources the store doesn't hold are passed over; nothing to forget saves nothing.
+    pub fn forget_sources(&mut self, sources: &[String]) -> Result<usize, AppError> {
+        let (lock, loaded) = self.begin_write()?;
+        let Some(mut loaded) = loaded else { return Ok(0) };
+        let mut removed = 0;
+        for s in sources {
+            if loaded.store.source(s).is_some() {
+                removed += loaded.store.remove_source(s);
+            }
+        }
+        if removed == 0 {
+            drop(lock);
+            self.store = OnceLock::from(Ok(Some(loaded)));
+            return Ok(0);
+        }
+        self.commit(lock, loaded)?;
+        Ok(removed)
+    }
+
     /// Re-embed every chunk with `embedder_id` (title and headings in front, as when learned)
     /// and save the store atomically under the new embedder. Ids, text and metadata are kept.
     pub fn reindex(&mut self, embedder_id: &str, opts: &ReindexOptions) -> Result<ReindexReport, AppError> {

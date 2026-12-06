@@ -1,0 +1,48 @@
+# SAGE Observatory, Courses shelf (more): OpenStax textbooks, read module by module from a pinned
+# commit of their GitHub repositories (raw.githubusercontent.com, one small request per module).
+# Commits pinned 2026-12-06.
+#
+# Only books under CC BY 4.0 are listed, and each is checked again when it is read: the
+# repository's LICENSE must be the CC BY 4.0 text, and the book's collection file must name
+# creativecommons.org/licenses/by/4.0; either one saying anything else and the book is skipped.
+#
+# Checked 2026-12-06 and left out: every other English osbooks-* repository (about 40 books:
+# Biology 2e, Chemistry 2e, College Physics 2e, the Calculus volumes, Psychology 2e, US History,
+# …) has the CC BY-NC-SA 4.0 licence in its LICENSE file, which the Observatory never accepts;
+# Introduction to Business 2e has a CC BY 4.0 LICENSE file but its collection says
+# CC BY-NC-SA 4.0. The CC BY repositories in other languages (Spanish, Polish) are left out too:
+# the brain reads English.
+#
+# max_modules: the most modules (pages) of the book read, in the book's order.
+
+[introduction-intellectual-property]
+title = Introduction to Intellectual Property
+repo = openstax/osbooks-introduction-intellectual-property
+commit = 6dad5479f5a7974df9a2dcb01f4ce9a970658029
+collection = collections/introduction-intellectual-property.collection.xml
+slug = introduction-intellectual-property
+max_modules = 80
+
+[physics]
+title = Physics
+repo = openstax/osbooks-physics
+commit = 56e71824e73e371c0d20eb68a77611aa438b5f89
+collection = collections/physics.collection.xml
+slug = physics
+max_modules = 120
+
+[statistics]
+title = Statistics
+repo = openstax/osbooks-statistics
+commit = 7dea80ae2800386d470b11f6528962f9c4992d15
+collection = collections/statistics.collection.xml
+slug = statistics
+max_modules = 120
+
+[life-liberty-and-pursuit-happiness]
+title = Life, Liberty, and the Pursuit of Happiness
+repo = openstax/osbooks-life-liberty-and-pursuit-happiness
+commit = acb6fbe2744dd112187b6aff5946cfe969410fca
+collection = collections/life-liberty-and-pursuit-happiness.collection.xml
+slug = life-liberty-and-pursuit-happiness
+max_modules = 300

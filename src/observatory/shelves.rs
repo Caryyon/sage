@@ -26,7 +26,7 @@ use super::events::LastLearned;
 use super::feed::{self, DownloadError};
 use super::guard::{update_provenance, write_atomic};
 use super::server::Shared;
-use super::sources::{self, about, docs, doc_key_of_source, doc_path, wiki, DocRecord, Http, Kind, NewDoc};
+use super::sources::{self, about, arxiv, docs, doc_key_of_source, doc_path, govnews, history, openstax, wiki, DocRecord, Http, Kind, NewDoc};
 use super::{background, learner, log, now_secs};
 use crate::app::{FileOutcome, LearnOptions, PathFilter, ProgressSink, Sage};
 
@@ -36,6 +36,8 @@ pub const MAX_BACKOFF: u64 = 6 * 3600;
 pub const FIRST_DELAY: Duration = Duration::from_secs(60);
 /// A shelf with nothing left to read looks again this often (news: `--news-check`).
 pub const IDLE_RECHECK: u64 = 24 * 3600;
+/// The rolling shelves (US-government news, arXiv) list what is new this often.
+pub const ROLLING_REFRESH: u64 = 24 * 3600;
 
 #[derive(Clone, Debug)]
 pub struct Endpoints {
@@ -45,6 +47,11 @@ pub struct Endpoints {
     pub codeload: String,
     /// About SAGE: the site.
     pub about: String,
+    /// OpenStax: raw files of GitHub repositories.
+    pub raw: String,
+    pub wikisource: String,
+    /// arXiv's RSS feeds.
+    pub arxiv: String,
 }
 
 impl Default for Endpoints {
@@ -55,6 +62,9 @@ impl Default for Endpoints {
             wikibooks: wiki::WIKIBOOKS_API.into(),
             codeload: docs::CODELOAD.into(),
             about: about::SITE.into(),
+            raw: openstax::RAW.into(),
+            wikisource: history::WIKISOURCE_API.into(),
+            arxiv: arxiv::RSS.into(),
         }
     }
 }
@@ -103,9 +113,37 @@ pub fn default_cap(kind: Kind) -> usize {
         Kind::Wikipedia => 2000,
         Kind::Wikinews => 1000,
         Kind::Wikibooks => 1500,
-        Kind::Docs => 2500,
+        // The first three collections (~2,500 pages) and seven more (~1,550).
+        Kind::Docs => 4200,
         Kind::About => about::CAP,
+        // Four CC BY 4.0 books, 620 modules at most (openstax.txt).
+        Kind::Openstax => 650,
+        // The rolling ones: the cap is shared out evenly, a window per agency / category.
+        Kind::Govnews => 240,
+        Kind::Arxiv => 2100,
+        Kind::Wikisource => 100,
     }
+}
+
+/// Whether a shelf keeps only its newest documents (per agency or category), forgetting the
+/// oldest as new ones come ([`prune`]).
+pub fn rolling(kind: Kind) -> bool {
+    matches!(kind, Kind::Govnews | Kind::Arxiv)
+}
+
+/// A rolling shelf's window: how many documents each of its groups (agencies, categories) keeps.
+pub fn window(cfg: &ShelvesConfig, kind: Kind) -> usize {
+    let groups = match kind {
+        Kind::Govnews => govnews::builtin_agencies().len(),
+        Kind::Arxiv => arxiv::CATEGORIES.len(),
+        _ => 1,
+    };
+    cfg.cap(kind).div_ceil(groups.max(1)).max(1)
+}
+
+/// Documents per batch: abstracts are short, so arXiv takes five times as many.
+pub fn batch_size(cfg: &ShelvesConfig, kind: Kind) -> usize {
+    if kind == Kind::Arxiv { (cfg.batch * 5).min(100) } else { cfg.batch }
 }
 
 impl ShelvesConfig {
@@ -151,7 +189,7 @@ impl ShelvesConfig {
 // ── State ───────────────────────────────────────────────────────────────────────────────────
 
 /// One document to read: its key (path below `public/`) and what fetching it needs.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Item {
     pub key: String,
     /// The page title to fetch (wikis), or the document's title (docs).
@@ -165,6 +203,15 @@ pub struct Item {
     /// Courses: the chapter's place in its book.
     #[serde(default)]
     pub n: usize,
+    /// US-government news: the article's link.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub url: String,
+    /// OpenStax: the module's chapter and place in it (`3.2`; empty for front and back matter).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub num: String,
+    /// Written and recorded when it was listed (its text came with the listing): learned as is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub staged: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -273,12 +320,15 @@ pub struct Ctx {
     pub learn: Box<dyn Fn(Vec<PathBuf>, Kind) -> futures::future::BoxFuture<'static, Result<Vec<(PathBuf, Result<usize, String>)>, String>> + Send + Sync>,
     /// The doc keys the store holds.
     pub learned_keys: Box<dyn Fn() -> HashSet<String> + Send + Sync>,
+    /// Forget documents (by key) from the store, saving once: the memories removed.
+    pub forget: Box<dyn Fn(Vec<String>) -> futures::future::BoxFuture<'static, Result<usize, String>> + Send + Sync>,
 }
 
 fn api(cfg: &ShelvesConfig, kind: Kind) -> &str {
     match kind {
         Kind::Wikinews => &cfg.endpoints.wikinews,
         Kind::Wikibooks => &cfg.endpoints.wikibooks,
+        Kind::Wikisource => &cfg.endpoints.wikisource,
         _ => &cfg.endpoints.wikipedia,
     }
 }
@@ -303,7 +353,7 @@ async fn discover(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState, have: &HashSet
                 for n in items {
                     let key = wiki::wikinews_key(&n);
                     if !known(st, &key) {
-                        fresh.push(Item { key, title: n.title, date: n.published, book: n.pageid.to_string(), n: 0 });
+                        fresh.push(Item { key, title: n.title, date: n.published, book: n.pageid.to_string(), ..Default::default() });
                     }
                 }
                 if !first && !fresh.is_empty() {
@@ -331,7 +381,7 @@ async fn discover(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState, have: &HashSet
                         for (n, ch) in chapters.iter().enumerate() {
                             let key = wiki::wikibooks_key(&book, n, ch);
                             if !known(st, &key) {
-                                st.queue.push(Item { key, title: ch.clone(), date: String::new(), book: book.clone(), n });
+                                st.queue.push(Item { key, title: ch.clone(), book: book.clone(), n, ..Default::default() });
                             }
                         }
                     }
@@ -350,9 +400,127 @@ async fn discover(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState, have: &HashSet
                 read_collection(ctx, st, c).await?;
             }
         }
+        Kind::Openstax => {
+            // Every book's licence and collection checked and listed (two requests a book), its
+            // modules interleaved with the other books'.
+            let base = ctx.cfg.endpoints.raw.clone();
+            for book in openstax::builtin_books() {
+                let mark = format!("openstax/{}", book.id);
+                if st.collections.get(&book.id) == Some(&book.commit) || st.skipped.contains_key(&mark) {
+                    continue;
+                }
+                match openstax::list_modules(&mut ctx.http, &base, &book).await {
+                    Ok(Ok(mods)) => {
+                        let items: Vec<Item> = mods
+                            .iter()
+                            .enumerate()
+                            .map(|(n, m)| Item {
+                                key: openstax::module_key(&book, n, &m.id),
+                                title: m.id.clone(),
+                                book: book.id.clone(),
+                                n,
+                                num: m.chapter.map(|(c, k)| format!("{c}.{k}")).unwrap_or_default(),
+                                ..Default::default()
+                            })
+                            .filter(|i| !known(st, &i.key))
+                            .collect();
+                        log(&format!("courses: OpenStax {}: CC BY 4.0 checked, {} modules to read", book.title, items.len()));
+                        st.queue = interleave(std::mem::take(&mut st.queue), items);
+                        st.collections.insert(book.id.clone(), book.commit.clone());
+                    }
+                    Ok(Err(why)) => {
+                        log(&format!("courses: OpenStax {} not read: {why}", book.title));
+                        st.skipped.insert(mark, why);
+                    }
+                    Err(e) if !transient(&e) => {
+                        st.skipped.insert(mark, e.to_string());
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        Kind::Govnews | Kind::Arxiv => {
+            if st.listed_at.is_none_or(|at| now >= at + ROLLING_REFRESH) {
+                let win = window(&ctx.cfg, kind);
+                let (fresh, staged_docs) = if kind == Kind::Govnews { list_govnews(ctx, st, have, win).await? } else { list_arxiv(ctx, st, have, win).await? };
+                let staged = stage(&ctx.data_dir, &staged_docs, now).map_err(DownloadError::Transient)?;
+                let mut fresh = fresh;
+                for (_, r, key) in staged {
+                    fresh.push(Item { key, title: r.title, date: r.published.unwrap_or_default(), book: r.item, staged: true, ..Default::default() });
+                }
+                if !fresh.is_empty() {
+                    log(&format!("{}: {} new to read", kind.shelf(), fresh.len()));
+                }
+                fresh.append(&mut st.queue);
+                // Newest first.
+                fresh.sort_by(|a, b| b.date.cmp(&a.date));
+                st.queue = fresh;
+                st.listed_at = Some(now);
+            }
+        }
         _ => {}
     }
     Ok(())
+}
+
+/// The newest articles of each agency, at most `win` each: those whose text is in the feed as
+/// documents to stage, the others as items to read.
+async fn list_govnews(ctx: &mut Ctx, st: &mut ShelfState, have: &HashSet<String>, win: usize) -> Result<(Vec<Item>, Vec<NewDoc>), DownloadError> {
+    let (mut items, mut docs) = (Vec::new(), Vec::new());
+    for agency in govnews::builtin_agencies() {
+        let listed = match govnews::list(&mut ctx.http, &agency).await {
+            Ok(l) => l,
+            Err(e) if !transient(&e) => {
+                log(&format!("news: {} not listed: {e}", agency.title));
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
+        for it in listed.into_iter().take(win) {
+            let key = govnews::news_key(&agency, &it.date, &it.title);
+            if have.contains(&key) || st.skipped.contains_key(&key) || st.queue.iter().any(|i| i.key == key) || items.iter().any(|i: &Item| i.key == key) {
+                continue;
+            }
+            if agency.mode == govnews::Mode::Feed {
+                match govnews::feed_doc(&agency, &it, &agency.feeds[0]) {
+                    Ok(d) if !docs.iter().any(|x: &NewDoc| x.key == d.key) => docs.push(d),
+                    Ok(_) => {}
+                    Err(why) => {
+                        st.skipped.insert(key, why);
+                    }
+                }
+            } else {
+                items.push(Item { key, title: it.title, date: it.date, book: agency.id.clone(), url: it.link, ..Default::default() });
+            }
+        }
+    }
+    Ok((items, docs))
+}
+
+/// Each category's new submissions, at most `win` each, as documents to stage.
+async fn list_arxiv(ctx: &mut Ctx, st: &mut ShelfState, have: &HashSet<String>, win: usize) -> Result<(Vec<Item>, Vec<NewDoc>), DownloadError> {
+    let mut docs: Vec<NewDoc> = Vec::new();
+    let base = ctx.cfg.endpoints.arxiv.clone();
+    for (cat, _) in arxiv::CATEGORIES {
+        let papers = arxiv::list(&mut ctx.http, &base, cat).await?;
+        for p in papers.iter().take(win) {
+            let key = arxiv::paper_key(cat, p);
+            if have.contains(&key) || st.skipped.contains_key(&key) || st.queue.iter().any(|i| i.key == key) {
+                continue;
+            }
+            // Listed in two categories' feeds as new: once is enough.
+            if docs.iter().any(|d| d.url == format!("https://arxiv.org/abs/{}", p.id)) || have.iter().any(|k| k.ends_with(&format!("-{}.md", p.id.replace(['.', '/'], "-")))) {
+                continue;
+            }
+            match arxiv::paper_doc(cat, p, &arxiv::feed_url(&base, cat)) {
+                Ok(d) => docs.push(d),
+                Err(why) => {
+                    st.skipped.insert(key, why);
+                }
+            }
+        }
+    }
+    Ok((Vec::new(), docs))
 }
 
 fn known_done(st: &ShelfState, have: &HashSet<String>, key: &str) -> bool {
@@ -392,7 +560,7 @@ async fn read_collection(ctx: &mut Ctx, st: &mut ShelfState, mut c: docs::Collec
     };
     let now = now_secs();
     let staged = stage(&ctx.data_dir, &pages, now).map_err(DownloadError::Transient)?;
-    let items: Vec<Item> = staged.iter().map(|(_, r, key)| Item { key: key.clone(), title: r.title.clone(), date: String::new(), book: c.id.clone(), n: 0 }).collect();
+    let items: Vec<Item> = staged.iter().map(|(_, r, key)| Item { key: key.clone(), title: r.title.clone(), book: c.id.clone(), ..Default::default() }).collect();
     log(&format!(
         "docs: {}: {} pages ready ({} MiB in {:.0} s; {short} too short)",
         c.title,
@@ -440,7 +608,15 @@ fn pending(kind: Kind, st: &ShelfState, have: &HashSet<String>, books: &[u64], n
     if kind == Kind::Wikipedia {
         return wiki::wikipedia_reading_list(books, &wiki::builtin_companions(), wiki::builtin_wikipedia())
             .into_iter()
-            .map(|e| Item { key: wiki::wikipedia_key(&e.title), title: e.title, date: String::new(), book: e.section, n: 0 })
+            .map(|e| Item { key: wiki::wikipedia_key(&e.title), title: e.title, book: e.section, ..Default::default() })
+            .filter(|i| !known_done(st, have, &i.key))
+            .take(n)
+            .collect();
+    }
+    if kind == Kind::Wikisource {
+        return history::builtin_documents()
+            .into_iter()
+            .map(|d| Item { key: history::doc_key(&d), title: d.page.clone(), book: d.id.clone(), date: d.date.clone(), ..Default::default() })
             .filter(|i| !known_done(st, have, &i.key))
             .take(n)
             .collect();
@@ -460,6 +636,26 @@ fn learned_books(data_dir: &Path) -> Vec<u64> {
 
 /// Fetch one item into a document. `Ok(Err(reason))`: the document can't be used (skip it).
 async fn fetch(ctx: &mut Ctx, kind: Kind, item: &Item) -> Result<Result<NewDoc, String>, DownloadError> {
+    match kind {
+        Kind::Openstax => {
+            let Some(book) = openstax::builtin_books().into_iter().find(|b| b.id == item.book) else { return Ok(Err("its book is no longer listed".into())) };
+            let chapter = item.num.split_once('.').and_then(|(c, k)| Some((c.parse().ok()?, k.parse().ok()?)));
+            let m = openstax::ModuleRef { id: item.title.clone(), chapter };
+            let base = ctx.cfg.endpoints.raw.clone();
+            return openstax::fetch_module(&mut ctx.http, &base, &book, &m, item.n).await;
+        }
+        Kind::Govnews => {
+            let Some(agency) = govnews::builtin_agencies().into_iter().find(|a| a.id == item.book) else { return Ok(Err("its agency is no longer listed".into())) };
+            return govnews::fetch(&mut ctx.http, &agency, &item.title, &item.date, &item.url).await;
+        }
+        Kind::Wikisource => {
+            let Some(d) = history::builtin_documents().into_iter().find(|d| d.id == item.book) else { return Ok(Err("no longer listed".into())) };
+            let api = ctx.cfg.endpoints.wikisource.clone();
+            return history::fetch(&mut ctx.http, &api, &d).await;
+        }
+        Kind::Arxiv | Kind::Docs | Kind::About | Kind::Gutenberg => return Ok(Err("its text should have been staged when it was listed".into())),
+        _ => {}
+    }
     let api = api(&ctx.cfg, kind).to_string();
     let a = match wiki::fetch_article(&mut ctx.http, &api, &item.title).await {
         Ok(a) => a,
@@ -486,13 +682,14 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     }
     let have: HashSet<String> = (ctx.learned_keys)().into_iter().filter(|k| k.starts_with(&format!("{}/", kind.name()))).collect();
     st.learned = have.len();
-    if have.len() >= ctx.cfg.cap(kind) {
+    // A rolling shelf always takes what is new (its window is kept by forgetting the oldest).
+    if have.len() >= ctx.cfg.cap(kind) && !rolling(kind) {
         return Ok(Batch { idle: true, ..Default::default() });
     }
     discover(ctx, kind, st, &have, now).await.map_err(|e| e.to_string())?;
-    let room = ctx.cfg.cap(kind) - have.len();
+    let room = if rolling(kind) { usize::MAX } else { ctx.cfg.cap(kind) - have.len() };
     let books = if kind == Kind::Wikipedia { learned_books(&ctx.data_dir) } else { Vec::new() };
-    let items = pending(kind, st, &have, &books, ctx.cfg.batch.min(room));
+    let items = pending(kind, st, &have, &books, batch_size(&ctx.cfg, kind).min(room));
     if items.is_empty() {
         let more = kind == Kind::Docs && docs::builtin_docs().iter().any(|c| st.collections.get(&c.id) != Some(&c.commit) && !st.skipped.contains_key(&format!("docs/{}", c.id)));
         return Ok(Batch { idle: !more, ..Default::default() });
@@ -500,15 +697,15 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     let mut batch = Batch::default();
     let mut failure: Option<String> = None;
     let mut files: Vec<(PathBuf, String)> = Vec::new();
-    if kind == Kind::Docs {
-        // Staged when their collection was read.
-        files = items.iter().map(|i| (doc_path(&ctx.data_dir, &i.key), i.key.clone())).filter(|(p, _)| p.is_file()).collect();
-        for i in items.iter().filter(|i| !doc_path(&ctx.data_dir, &i.key).is_file()) {
-            st.skipped.insert(i.key.clone(), "its staged file is gone".into());
-        }
-    } else {
+    let (staged, to_fetch): (Vec<&Item>, Vec<&Item>) = items.iter().partition(|i| i.staged || kind == Kind::Docs);
+    // Staged when they were listed (docs: when their collection was read).
+    files.extend(staged.iter().map(|i| (doc_path(&ctx.data_dir, &i.key), i.key.clone())).filter(|(p, _)| p.is_file()));
+    for i in staged.iter().filter(|i| !doc_path(&ctx.data_dir, &i.key).is_file()) {
+        st.skipped.insert(i.key.clone(), "its staged file is gone".into());
+    }
+    {
         let mut fetched = Vec::new();
-        for item in &items {
+        for item in to_fetch {
             match fetch(ctx, kind, item).await {
                 Ok(Ok(doc)) => fetched.push(doc),
                 Ok(Err(why)) => {
@@ -543,10 +740,56 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     let done: HashSet<&str> = files.iter().map(|(_, k)| k.as_str()).collect();
     st.queue.retain(|i| !done.contains(i.key.as_str()) && !st.skipped.contains_key(&i.key));
     st.learned = have.len() + batch.learned;
+    if rolling(kind) {
+        let forgotten = prune(ctx, kind, st).await?;
+        st.learned -= forgotten.min(st.learned);
+    }
     match failure {
         Some(e) => Err(e),
         None => Ok(batch),
     }
+}
+
+/// A rolling shelf's window kept: in each group (agency, category) only the newest
+/// [`window`] documents, counting what is learned and what is queued; the older ones forgotten
+/// from the store (one save), their files and records removed, their queue entries dropped.
+/// Returns how many documents were forgotten.
+pub async fn prune(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result<usize, String> {
+    let win = window(&ctx.cfg, kind);
+    let prefix = format!("{}/", kind.name());
+    let have: HashSet<String> = (ctx.learned_keys)().into_iter().filter(|k| k.starts_with(&prefix)).collect();
+    let mut groups: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
+    for k in &have {
+        groups.entry(k.split('/').nth(1).unwrap_or("").to_string()).or_default().push((k.clone(), true));
+    }
+    for i in st.queue.iter().filter(|i| !have.contains(&i.key)) {
+        groups.entry(i.key.split('/').nth(1).unwrap_or("").to_string()).or_default().push((i.key.clone(), false));
+    }
+    let (mut forget, mut drop) = (Vec::new(), Vec::new());
+    for list in groups.values_mut() {
+        // Keys hold the date first: the newest sort last.
+        list.sort_by(|a, b| b.0.cmp(&a.0));
+        for (key, learned) in list.iter().skip(win) {
+            if *learned { forget.push(key.clone()) } else { drop.push(key.clone()) }
+        }
+    }
+    if !forget.is_empty() {
+        let memories = (ctx.forget)(forget.clone()).await?;
+        log(&format!("{}: forgot the {} oldest ({} memories), keeping the newest {win} of each", kind.shelf(), forget.len(), memories));
+    }
+    let gone: HashSet<&String> = forget.iter().chain(drop.iter()).collect();
+    if !gone.is_empty() {
+        st.queue.retain(|i| !gone.contains(&i.key));
+        for key in &gone {
+            let _ = std::fs::remove_file(doc_path(&ctx.data_dir, key));
+        }
+        update_provenance(&ctx.data_dir, |prov| {
+            for key in &gone {
+                prov.documents.remove(*key);
+            }
+        })?;
+    }
+    Ok(forget.len())
 }
 
 /// One batch of About SAGE: every page fetched; each one new or changed (its Markdown's SHA-256
@@ -699,6 +942,26 @@ async fn learn_files(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, embedder: Op
     Ok(out)
 }
 
+/// Forget the documents `keys` from the store (one save), then refresh what readers see.
+async fn forget_docs(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, keys: Vec<String>) -> Result<usize, String> {
+    let want: HashSet<String> = keys.into_iter().collect();
+    let s = Arc::clone(&shared);
+    let r = tokio::task::spawn_blocking(move || {
+        let sources: Vec<String> =
+            s.reader().sources().unwrap_or_default().into_iter().map(|i| i.source).filter(|src| doc_key_of_source(src).is_some_and(|(_, k)| want.contains(&k))).collect();
+        if sources.is_empty() {
+            return Ok(0);
+        }
+        let mut w = writer.lock().unwrap_or_else(|p| p.into_inner());
+        w.forget_sources(&sources).map_err(|e| format!("forgetting: {e}"))
+    })
+    .await
+    .map_err(|e| format!("forgetting panicked: {e}"))?;
+    let s = Arc::clone(&shared);
+    let _ = tokio::task::spawn_blocking(move || s.refresh()).await;
+    r
+}
+
 /// Run the shelves until the task is aborted. Never returns an error: failures are logged,
 /// recorded and backed off from.
 pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBuf, embedder: Option<String>, cfg: ShelvesConfig) {
@@ -714,6 +977,8 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
     let reader = Arc::clone(&shared);
     let learn_shared = Arc::clone(&shared);
     let learn_dir = data_dir.clone();
+    let forget_shared = Arc::clone(&shared);
+    let forget_writer = Arc::clone(&writer);
     let mut ctx = Ctx {
         data_dir: data_dir.clone(),
         http: Http::new(feed::http_client(), cfg.gap),
@@ -723,6 +988,7 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
         learned_keys: Box::new(move || {
             reader.reader().sources().unwrap_or_default().iter().filter_map(|s| doc_key_of_source(&s.source).map(|(_, k)| k)).collect()
         }),
+        forget: Box::new(move |keys| Box::pin(forget_docs(Arc::clone(&forget_shared), Arc::clone(&forget_writer), keys))),
         cfg,
     };
     let start = now_secs() + ctx.cfg.first_delay.as_secs();
@@ -747,6 +1013,7 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
         let idle_wait = match kind {
             Kind::Wikinews => ctx.cfg.news_check.as_secs(),
             Kind::About => ctx.cfg.intervals.get(&kind).copied().unwrap_or(about::RECHECK).as_secs(),
+            k if rolling(k) => st.listed_at.map(|at| (at + ROLLING_REFRESH).saturating_sub(now)).unwrap_or(ROLLING_REFRESH).max(60),
             _ => IDLE_RECHECK,
         };
         let next = schedule(&mut st, &outcome, ctx.cfg.interval(kind), idle_wait, now);

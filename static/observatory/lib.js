@@ -458,9 +458,11 @@ export function titleList(titles) {
 export const SHELVES = [
   { id: 'books', name: 'Books', one: 'book', many: 'books', kinds: ['gutenberg'] },
   { id: 'encyclopedia', name: 'Encyclopedia', one: 'encyclopedia article', many: 'encyclopedia articles', kinds: ['wikipedia'] },
-  { id: 'news', name: 'News', one: 'news article', many: 'news articles', kinds: ['wikinews'] },
-  { id: 'courses', name: 'Courses', one: 'course chapter', many: 'course chapters', kinds: ['wikibooks'] },
+  { id: 'news', name: 'News', one: 'news article', many: 'news articles', kinds: ['wikinews', 'govnews'] },
+  { id: 'courses', name: 'Courses', one: 'course chapter', many: 'course chapters', kinds: ['wikibooks', 'openstax'] },
   { id: 'docs', name: 'Docs', one: 'documentation page', many: 'documentation pages', kinds: ['docs'] },
+  { id: 'research', name: 'Research', one: 'research abstract', many: 'research abstracts', kinds: ['arxiv'] },
+  { id: 'documents', name: 'Documents', one: 'historic document', many: 'historic documents', kinds: ['wikisource'] },
   { id: 'about', name: 'About SAGE', one: 'page about SAGE', many: 'pages about SAGE', kinds: ['self'] },
 ];
 
