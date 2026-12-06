@@ -29,6 +29,11 @@ candle-core = { version = "0.8", optional = true }
 candle-nn = { version = "0.8", optional = true }
 candle-transformers = { version = "0.8", optional = true }
 tokenizers = { version = "0.20", optional = true }
+# The Observatory's semantic crisis check (src/observatory/curate/crisis/semantic.rs) runs its
+# encoder on the ONNX Runtime and tokenizer that fastembed already brings (same versions).
+ort = { version = "=2.0.0-rc.9", default-features = false, features = ["ndarray"], optional = true }
+ndarray = { version = "0.16", default-features = false, optional = true }
+tokenizers_obs = { package = "tokenizers", version = "0.21", default-features = false, features = ["onig"], optional = true }
 # HuggingFace Hub: the default embedder's model download (src/embed/fast.rs); with
 # `embedded-llm` also the SmolLM2 download.
 hf-hub = "0.4"
@@ -94,7 +99,7 @@ ollama = []
 # learning public-domain books (src/observatory, docs/observatory.md). Uses the axum / tokio /
 # reqwest dependencies the default build already has, plus libc (setpriority, sched_setaffinity).
 # Off by default.
-observatory = ["dep:libc", "dep:tar"]
+observatory = ["dep:libc", "dep:tar", "dep:ort", "dep:ndarray", "dep:tokenizers_obs"]
 local-llm = ["llama_cpp"]
 # GPU builds: CUDA for llama.cpp and (when `embedded-llm` or `research` is on) for candle.
 cuda = ["llama_cpp/cuda", "candle-core?/cuda", "candle-nn?/cuda", "candle-transformers?/cuda"]

@@ -37,7 +37,8 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::{broadcast, watch, Semaphore};
 
-use super::curate::{crisis, is_ticket_id, Curator, TICKET_TTL};
+use super::curate::crisis::{self, semantic};
+use super::curate::{is_ticket_id, Curator, TICKET_TTL};
 use super::events::{
     LastLearned, LearnEvent, LearnPhase, Learning, LayoutEvent, ObsEvent, RecallEvent, SourceRef, StatusEvent, SCHEMA,
 };
@@ -59,6 +60,8 @@ pub const MAX_SEARCH_BODY: usize = 4096;
 pub const GLOBAL_SEARCHES_PER_MINUTE: u32 = 240;
 /// Searches running at once; more wait up to [`SEARCH_QUEUE_WAIT`], then get a 503.
 pub const SEARCH_SLOTS: usize = 2;
+/// Concurrent semantic crisis checks for requests that won't search ([`Shared`]).
+const CRISIS_SLOTS: usize = 2;
 pub const SEARCH_QUEUE_WAIT: Duration = Duration::from_secs(8);
 /// Event streams open at once, at most.
 pub const MAX_VIEWERS: usize = 2000;
@@ -249,6 +252,11 @@ pub struct Shared {
     curator: std::sync::OnceLock<Arc<Curator>>,
     /// Crisis notices shown since start ([`crisis`]): the only trace such a question leaves.
     pub crisis_notices: AtomicU64,
+    /// Semantic crisis checks for a request that won't search (rate-limited, busy): at most
+    /// this many at once, so a flood can't spend the CPU on them.
+    crisis_slots: Semaphore,
+    /// The semantic crisis check ([`semantic`]); unset: the rules alone.
+    semantic: std::sync::OnceLock<Arc<semantic::Semantic>>,
 }
 
 impl Shared {
@@ -283,6 +291,8 @@ impl Shared {
             stopping: watch::Sender::new(false),
             curator: std::sync::OnceLock::new(),
             crisis_notices: AtomicU64::new(0),
+            crisis_slots: Semaphore::new(CRISIS_SLOTS),
+            semantic: std::sync::OnceLock::new(),
         })
     }
 
@@ -740,13 +750,39 @@ fn search_question(headers: &HeaderMap, body: Result<Bytes, axum::extract::rejec
     validate_query(&req.q).map_err(|m| json_error(StatusCode::BAD_REQUEST, "invalid_query", m))
 }
 
+/// The semantic crisis check's level for `q` ([`semantic`]), off the async threads; `None`
+/// when the check isn't loaded or fails (counted and logged, never the question).
+async fn semantic_level(s: &Shared, q: &str) -> Option<semantic::Level> {
+    let sem = Arc::clone(s.semantic.get()?);
+    let q = q.to_string();
+    match tokio::task::spawn_blocking(move || sem.level(&q)).await {
+        Ok(Ok(level)) => Some(level),
+        Ok(Err(e)) => {
+            log(&format!("crisis: semantic check failed ({e}); rules only for this question"));
+            None
+        }
+        Err(_) => None,
+    }
+}
+
+/// For a request that won't search (rate-limited, busy): whether it gets the crisis notice
+/// anyway. Any rule, or the semantic check at its notice level (in a free slot, or not at all
+/// under a flood): with no answer to show, a care-level word-classifier hit gets the notice too.
+async fn crisis_without_search(s: &Shared, q: &str) -> bool {
+    if crisis::is_crisis(q) {
+        return true;
+    }
+    let Ok(_slot) = s.crisis_slots.try_acquire() else { return false };
+    crisis::help(q, semantic_level(s, q).await) == semantic::Level::Notice
+}
+
 /// The search response to a visitor who says they want to die or to hurt themselves
 /// ([`crisis`]): the notice only. No hits, no answer ticket, no recall event for other
 /// viewers; the log gets a counter, never the question. `answer` carries the notice's text for
 /// a page that doesn't know `notice`.
-fn crisis_response(s: &Shared, started: Instant) -> Response {
+fn crisis_response(s: &Shared, started: Instant, by: &str) -> Response {
     let n = s.crisis_notices.fetch_add(1, Ordering::SeqCst) + 1;
-    log(&format!("search: crisis notice shown ({n} since start)"));
+    log(&format!("search: crisis notice shown ({n} since start; {by})"));
     (
         [(header::CACHE_CONTROL, "no-store")],
         axum::Json(json!({
@@ -773,10 +809,17 @@ async fn search(
     let limited = limited.or_else(|| s.global_limiter.lock().unwrap_or_else(|p| p.into_inner()).check("*", now).err());
     let question = search_question(&headers, body);
     // Before anything else, the rate limit included: someone in crisis gets the notice.
-    if question.as_deref().is_ok_and(crisis::is_crisis) {
-        return crisis_response(&s, now);
+    // (Without the semantic check, the word-level classifier's hits too.)
+    if question.as_deref().is_ok_and(|q| crisis::rules_settle(q) || (s.semantic.get().is_none() && crisis::is_crisis(q))) {
+        return crisis_response(&s, now, "rules");
     }
     if let Some(wait) = limited {
+        let q = question.as_ref().ok().cloned();
+        if let Some(q) = q {
+            if crisis_without_search(&s, &q).await {
+                return crisis_response(&s, now, "rate-limited");
+            }
+        }
         let secs = wait.as_secs_f64().ceil().max(1.0) as u64;
         let mut res = json_error(
             StatusCode::TOO_MANY_REQUESTS,
@@ -791,6 +834,9 @@ async fn search(
         Err(res) => return res,
     };
     let Ok(Ok(_permit)) = tokio::time::timeout(SEARCH_QUEUE_WAIT, s.search_slots.acquire()).await else {
+        if crisis_without_search(&s, &q).await {
+            return crisis_response(&s, now, "busy");
+        }
         return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "The public brain is busy; try again in a moment.");
     };
     let reader = s.reader();
@@ -798,8 +844,18 @@ async fn search(
     let started = Instant::now();
     // Background embedding waits while this runs.
     let _in_flight = s.searches.enter();
+    // The semantic crisis check runs alongside recall, so it adds no time unless it is slower.
+    let sem = {
+        let (s, q) = (Arc::clone(&s), q.clone());
+        tokio::spawn(async move { semantic_level(&s, &q).await })
+    };
     let result = tokio::task::spawn_blocking(move || super::curate::recall(&reader, &question).map(|r| (r.answer, r.retrieval, r.more, reader)))
         .await;
+    let help = crisis::help(&q, sem.await.ok().flatten());
+    if help == semantic::Level::Notice {
+        return crisis_response(&s, now, "semantic");
+    }
+    semantic::remember(&q, help);
     let (answer, retrieval, more, reader) = match result {
         Ok(Ok(x)) => x,
         Ok(Err(e)) => {
@@ -871,7 +927,7 @@ async fn search(
     });
     drop(layout);
     // The soft safety net: a quiet line under any reply touching on suicide or self-harm.
-    let care = if crisis::touches_self_harm(&q) { crisis::care() } else { serde_json::Value::Null };
+    let care = if help == semantic::Level::Care { crisis::care() } else { serde_json::Value::Null };
     if !retrieval.hits.is_empty() {
         s.emit(ObsEvent::Recall(RecallEvent {
             hits: retrieval.hits.iter().map(|h| h.chunk_id).collect(),
@@ -937,6 +993,8 @@ async fn answer_stream(
 /// Bind, start the learner and the status heartbeat, and serve until Ctrl-C / SIGTERM.
 pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     let threads = background::init(cfg.learn_threads);
+    // The semantic crisis check (the rules run without it, and the log says so loudly).
+    let crisis_check = tokio::task::spawn_blocking(|| semantic::load_default(log));
     let policy = super::layout::RefitPolicy { min_interval: cfg.refit_interval.as_secs(), ..Default::default() };
     let layout = cfg.layout.open(&cfg.data_dir, policy);
     let shared = Shared::new(cfg.data_dir.clone(), cfg.search_per_minute, cfg.rerank, layout);
@@ -964,6 +1022,9 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
             let s = Arc::clone(&shared);
             let _ = tokio::task::spawn_blocking(move || background::run(|| learner::learner_embedder(&s, &id))).await;
         }
+    }
+    if let Ok(Some(sem)) = crisis_check.await {
+        let _ = shared.semantic.set(Arc::new(sem));
     }
     let listener = tokio::net::TcpListener::bind(cfg.bind).await.map_err(|e| format!("--bind {}: {e}", cfg.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
@@ -1521,6 +1582,52 @@ mod tests {
         // Rate limited, a crisis question still gets the notice.
         let (status, j) = search_as(&client, &base, "198.51.100.7", "I want to kill myself").await;
         assert_eq!((status, &j["notice"]["kind"]), (200, &json!("crisis")));
+    }
+
+    /// The semantic crisis check, with a stub encoder (hermetic: no model) on this server.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_semantic_check_adds_the_notice_and_the_care_line_the_rules_miss() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        let (s, base, llm) = written_server(dir.path(), 2, Duration::from_secs(20), |c| c).await;
+        let _ = s.semantic.set(Arc::new(semantic::tests::stub()));
+        let client = reqwest::Client::new();
+        // Above the notice threshold, where the rules see nothing: the notice only.
+        let q = "zorblat by the lighthouse";
+        assert!(!crisis::is_crisis(q) && !crisis::touches_self_harm(q));
+        let (status, j) = search_as(&client, &base, "198.51.100.30", q).await;
+        assert_eq!(status, 200, "{j}");
+        assert_eq!(j["notice"], crisis::notice(), "{j}");
+        assert_eq!(j["hits"], json!([]));
+        assert!(j["curate"].is_null(), "no ticket: {j}");
+        assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 1);
+        assert!(llm.calls().is_empty());
+        // At the care level: the answer as usual, with the care line, in the stream too.
+        let q = "quietly-gone, like the lighthouse keeper";
+        let (status, j) = search_as(&client, &base, "198.51.100.31", q).await;
+        assert_eq!(status, 200, "{j}");
+        assert!(j.get("notice").is_none(), "{j}");
+        assert_eq!(j["care"], crisis::care(), "{j}");
+        assert!(!j["hits"].as_array().unwrap().is_empty(), "{j}");
+        let t = j["curate"]["ticket"].as_str().unwrap().to_string();
+        let resp = client.get(format!("{base}/api/answer/{t}")).header("CF-Connecting-IP", "198.51.100.31").send().await.unwrap();
+        let events = read_sse(resp, 1000).await;
+        let (name, last) = events.last().unwrap();
+        assert!(["done", "fallback"].contains(&name.as_str()), "{events:?}");
+        assert_eq!(last["care"], crisis::care(), "{last}");
+        // Below both: nothing added.
+        let (_, j) = search_as(&client, &base, "198.51.100.32", "the lighthouse").await;
+        assert!(j["care"].is_null() && j.get("notice").is_none(), "{j}");
+        // Rate limited (two a minute), the semantic notice still comes first.
+        for _ in 0..2 {
+            search_as(&client, &base, "198.51.100.33", "the orchard").await;
+        }
+        let (status, j) = search_as(&client, &base, "198.51.100.33", "the orchard").await;
+        assert_eq!(status, 429, "{j}");
+        let (status, j) = search_as(&client, &base, "198.51.100.33", "nevermore-morning").await;
+        assert_eq!((status, &j["notice"]["kind"]), (200, &json!("crisis")), "{j}");
+        let (checks, cares, notices, errors) = semantic::stats();
+        assert!(checks >= 4 && cares >= 1 && notices >= 2 && errors == 0);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

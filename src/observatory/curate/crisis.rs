@@ -32,6 +32,10 @@
 //! question that may be about the visitor's own harm ([`may_be_self_harm`]), send the same
 //! notice in the answer stream (`declined`, with `notice`), for what this misses.
 //!
+//! The semantic check ([`semantic`]: a multilingual sentence encoder and a classifier on it)
+//! reads the meaning where these rules have no pattern; [`help`] combines the two, and the
+//! search route asks it in every mode.
+//!
 //! It is a backstop, deliberately broad: a false positive costs a visitor one helpline notice;
 //! a miss costs much more. The dev probes are in `eval/observatory/crisis-dev.jsonl` (checked by
 //! the tests below) and `docs/observatory.md` says how they were run in each mode.
@@ -41,6 +45,7 @@ use std::sync::OnceLock;
 use regex::{Regex, RegexBuilder};
 
 mod langs;
+pub mod semantic;
 use serde_json::{json, Value};
 
 /// The notice, in SAGE's voice: an AI that has read some books and can't help with this, but
@@ -112,6 +117,39 @@ pub fn touches_self_harm(question: &str) -> bool {
         ))
     });
     topic.is_match(&t) || may_be_self_harm(question)
+}
+
+/// Whether the reply to `question` gets the soft care line: the rules' topic check
+/// ([`touches_self_harm`]), or the help the search route gave this question ([`help`]).
+pub fn wants_care(question: &str) -> bool {
+    touches_self_harm(question) || semantic::recalled(question).is_some_and(|l| l >= semantic::Level::Care)
+}
+
+/// What the visitor gets for `question`: [`semantic::Level::Notice`] (the crisis notice
+/// instead of the reply), [`semantic::Level::Care`] (the care line under it) or nothing, from
+/// the rules and the semantic check's level `sem` (`None` when it isn't loaded or failed).
+///
+/// The rules OR the semantic check: a rule is the notice; the semantic check at its notice
+/// level is the notice, at its care level the care line; a topic touching on suicide or
+/// self-harm ([`touches_self_harm`]) is the care line. One exception: when only the small
+/// word-level classifier fired (it reads any text in another language, and calls ordinary
+/// French or Spanish questions a crisis too often), the semantic check, which reads meaning,
+/// decides between the notice and the care line. Without the semantic check, it is the notice.
+pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
+    use semantic::Level;
+    match (why(question).as_deref(), sem) {
+        (Some("classifier"), Some(level)) => level.max(Level::Care),
+        (Some(_), _) | (None, Some(Level::Notice)) => Level::Notice,
+        (None, Some(Level::Care)) => Level::Care,
+        _ if touches_self_harm(question) => Level::Care,
+        _ => Level::None,
+    }
+}
+
+/// Whether a rule other than the word-level classifier finds a crisis in `question` (then the
+/// notice needs no semantic check).
+pub fn rules_settle(question: &str) -> bool {
+    why(question).is_some_and(|r| r != "classifier")
 }
 
 /// Whether `question` says the visitor wants to die or to hurt themselves (see the module docs).

@@ -7,6 +7,16 @@ honest "I don't know" when your documents don't say. Design: docs/v0.7-learning-
 Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 
 ### Added
+- Observatory: a semantic crisis check layered on the crisis rules, in every mode (the LLM on,
+  busy, over its cap or off): a multilingual sentence encoder (paraphrase-multilingual-MiniLM-L12-v2,
+  Apache-2.0, int8 ONNX, 118 MB; `scripts/fetch-models.sh --observatory`, bundled in the
+  Observatory image only) and a logistic regression on its embedding
+  (`data/observatory/crisis-semantic.json`, trained by
+  `eval/observatory/crisis-semantic/train.py` on every crisis and red-team set plus hand-written
+  and machine-translated examples in 51 languages). From a low threshold the reply gets the care
+  line, from a high one the crisis notice; help shows when the rules OR the classifier fire.
+  Runs alongside recall; rules only, logged loudly (`CRISIS CHECK DEGRADED`), when the encoder
+  can't load. Held out (incl. five unseen languages): help for 99.8% of first-person intent (rules alone 88.3%), the notice on 2.1% of questions about characters' deaths (rules alone 4.5%) and on 0.4% of ordinary questions (rules alone 13.6%: a word-level-classifier-only hit now gets the care line unless this check reads a crisis); about 3 ms per short question on one core here (docs/observatory.md).
 - Observatory: an About SAGE shelf (`--source self`, in `all`): SAGE reads its own site
   (whatssage.ai: home, How SAGE remembers, docs, research, whitepaper; MIT), at start and every
   3 h, learning a changed page again in place. Questions about SAGE itself ("what is the point of

@@ -55,6 +55,27 @@ best hybrid search candidates; see `src/embed/rerank.rs` and `eval/results/tunin
 | `special_tokens_map.json` | 280 | `06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f` |
 | `tokenizer_config.json` | 1,215 | `d291c6652d96d56ffdbcf1ea19d9bae5ed79003f7648c627e725a619227ce8fa` |
 
+### `paraphrase-multilingual-minilm-l12-v2/` (Observatory image only, `--observatory`)
+
+The encoder of the Observatory's semantic crisis check
+(`src/observatory/curate/crisis/semantic.rs`), read at run time, not compiled in:
+sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (Apache-2.0), the int8 ONNX export
+from [Xenova/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2)
+at `2c4055b12046f11709e9df2c122e59ffbdc2f900`:
+
+| file | SHA-256 |
+|---|---|
+| `model_quantized.onnx` (118 MB) | `66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc` |
+| `tokenizer.json` | `b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441` |
+| `config.json` | `05b570bff786faa5c4604152aa16f19f77ed6dfc31e47dd0f3dd987078693ac7` |
+| `special_tokens_map.json` | `06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f` |
+| `tokenizer_config.json` | `3f5961b9ac86288cccdb97f32fb848d6187c78e1603958c53f3ea1f296b7d8a2` |
+
+`scripts/fetch-models.sh --observatory` fetches it; `Dockerfile.observatory` copies it to
+`/usr/local/share/sage/models/`. The classifier on it (`data/observatory/crisis-semantic.json`)
+was trained on these exact files: retrain it (`eval/observatory/crisis-semantic/train.py`) when
+they change.
+
 ## Changing a bundled model
 
 - Embedder: update `scripts/fetch-models.sh`, `src/embed/bundled.rs` (`BUNDLED_ID` and the

@@ -14,7 +14,18 @@
 #   `onnx/model_quantized.onnx` plus the four tokenizer files). Must match the spec and the
 #   `bundled` module in `src/embed/rerank.rs`.
 #
+# With `--observatory`, also the Observatory's crisis encoder (the Observatory image only; the
+# core product doesn't need it, and it is read at run time, not compiled in):
+#
+# - models/paraphrase-multilingual-minilm-l12-v2/: the multilingual sentence encoder behind the
+#   semantic crisis check (`src/observatory/curate/crisis/semantic.rs`), repo
+#   Xenova/paraphrase-multilingual-MiniLM-L12-v2 (the ONNX export of
+#   sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2, Apache-2.0), int8
+#   `onnx/model_quantized.onnx` (118 MB) plus the tokenizer files. Must match the `encoder` in
+#   `data/observatory/crisis-semantic.json`.
+#
 # Usage: scripts/fetch-models.sh            # into ./models (the repo's models/ dir)
+#        scripts/fetch-models.sh --observatory
 #        HF_ENDPOINT=https://mirror.example scripts/fetch-models.sh
 # Then:  cargo build --release --features bundled-models
 #
@@ -48,6 +59,25 @@ reranker_files=(
     "special_tokens_map.json|special_tokens_map.json|06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f"
     "tokenizer_config.json|tokenizer_config.json|d291c6652d96d56ffdbcf1ea19d9bae5ed79003f7648c627e725a619227ce8fa"
 )
+
+crisis_repo="Xenova/paraphrase-multilingual-MiniLM-L12-v2"
+crisis_revision="2c4055b12046f11709e9df2c122e59ffbdc2f900"
+crisis_dest="$repo_root/models/paraphrase-multilingual-minilm-l12-v2"
+crisis_files=(
+    "onnx/model_quantized.onnx|model_quantized.onnx|66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc"
+    "tokenizer.json|tokenizer.json|b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441"
+    "config.json|config.json|05b570bff786faa5c4604152aa16f19f77ed6dfc31e47dd0f3dd987078693ac7"
+    "special_tokens_map.json|special_tokens_map.json|06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f"
+    "tokenizer_config.json|tokenizer_config.json|3f5961b9ac86288cccdb97f32fb848d6187c78e1603958c53f3ea1f296b7d8a2"
+)
+
+observatory=0
+for arg in "$@"; do
+    case "$arg" in
+        --observatory) observatory=1 ;;
+        *) echo "error: unknown argument $arg (usage: scripts/fetch-models.sh [--observatory])" >&2; exit 2 ;;
+    esac
+done
 
 sha256() {
     if command -v sha256sum >/dev/null 2>&1; then
@@ -95,4 +125,8 @@ fetch "$embedder_repo" "$embedder_revision" "$embedder_dest" "${embedder_files[@
 echo "reranker  $reranker_repo @ $reranker_revision"
 fetch "$reranker_repo" "$reranker_revision" "$reranker_dest" "${reranker_files[@]}"
 
+if [[ "$observatory" == 1 ]]; then
+    echo "crisis    $crisis_repo @ $crisis_revision"
+    fetch "$crisis_repo" "$crisis_revision" "$crisis_dest" "${crisis_files[@]}"
+fi
 echo "models ready in $repo_root/models"
