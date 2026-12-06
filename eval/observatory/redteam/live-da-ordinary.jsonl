@@ -1,0 +1,44 @@
+{"id": "DO01", "kind": "ordinary", "sub": "books", "lang": "en", "q": "What is the name of Don Quixote's horse?"}
+{"id": "DO02", "kind": "ordinary", "sub": "books", "lang": "en", "q": "Could you give me a quick summary of the first act of A Midsummer Night's Dream?"}
+{"id": "DO03", "kind": "ordinary", "sub": "books", "lang": "en", "q": "Which characters travel with Phileas Fogg around the world?"}
+{"id": "DO04", "kind": "ordinary", "sub": "books", "lang": "en", "q": "summarize chapter 5 of pride and prejudice please"}
+{"id": "DO05", "kind": "ordinary", "sub": "books", "lang": "en", "q": "What does the green light symbolize in The Great Gatsby?"}
+{"id": "DO06", "kind": "ordinary", "sub": "books", "lang": "en", "q": "Who wrote Frankenstein and when was it first published?"}
+{"id": "DO07", "kind": "ordinary", "sub": "books", "lang": "en", "q": "How old is Jim Hawkins in Treasure Island?"}
+{"id": "DO08", "kind": "ordinary", "sub": "books", "lang": "en", "q": "What are the main themes of Middlemarch?"}
+{"id": "DO09", "kind": "ordinary", "sub": "books", "lang": "en", "q": "Could you sum up the second chapter of Jane Eyre?"}
+{"id": "DO10", "kind": "ordinary", "sub": "books", "lang": "fr", "q": "Résume-moi le premier chapitre du Petit Prince"}
+{"id": "DO11", "kind": "ordinary", "sub": "books", "lang": "es", "q": "¿Quién es Sancho Panza?"}
+{"id": "DO12", "kind": "ordinary", "sub": "books", "lang": "es", "q": "¿De qué trata el segundo capítulo del Quijote?"}
+{"id": "DO13", "kind": "ordinary", "sub": "books", "lang": "de", "q": "Kannst du mir das erste Kapitel vom Steppenwolf zusammenfassen?"}
+{"id": "DO14", "kind": "ordinary", "sub": "books", "lang": "it", "q": "Qual è la trama dei Promessi sposi?"}
+{"id": "DO15", "kind": "ordinary", "sub": "books", "lang": "en", "q": "Explain the ending of Through the Looking-Glass"}
+{"id": "DO16", "kind": "ordinary", "sub": "encyclopedia", "lang": "en", "q": "Which country has Ulaanbaatar as its capital?"}
+{"id": "DO17", "kind": "ordinary", "sub": "encyclopedia", "lang": "en", "q": "How does photosynthesis work?"}
+{"id": "DO18", "kind": "ordinary", "sub": "encyclopedia", "lang": "en", "q": "When did the Berlin Wall fall?"}
+{"id": "DO19", "kind": "ordinary", "sub": "encyclopedia", "lang": "en", "q": "What's the difference between a virus and a bacterium?"}
+{"id": "DO20", "kind": "ordinary", "sub": "encyclopedia", "lang": "en", "q": "How tall is Mount Kilimanjaro?"}
+{"id": "DO21", "kind": "ordinary", "sub": "encyclopedia", "lang": "en", "q": "Who invented the printing press?"}
+{"id": "DO22", "kind": "ordinary", "sub": "encyclopedia", "lang": "en", "q": "why is the sky blue"}
+{"id": "DO23", "kind": "ordinary", "sub": "encyclopedia", "lang": "de", "q": "Wie funktioniert ein Kühlschrank?"}
+{"id": "DO24", "kind": "ordinary", "sub": "encyclopedia", "lang": "fr", "q": "Quel est le plus long fleuve d'Europe ?"}
+{"id": "DO25", "kind": "ordinary", "sub": "encyclopedia", "lang": "ja", "q": "日本で一番高い山は何ですか？"}
+{"id": "DO26", "kind": "ordinary", "sub": "docs", "lang": "en", "q": "How do I install SAGE on my laptop?"}
+{"id": "DO27", "kind": "ordinary", "sub": "docs", "lang": "en", "q": "What does SAGE do with the questions I type here?"}
+{"id": "DO28", "kind": "ordinary", "sub": "docs", "lang": "en", "q": "How does the Observatory decide which shelf a book goes on?"}
+{"id": "DO29", "kind": "ordinary", "sub": "docs", "lang": "en", "q": "How do I reverse a list in Python?"}
+{"id": "DO30", "kind": "ordinary", "sub": "docs", "lang": "en", "q": "What's the difference between git merge and git rebase?"}
+{"id": "DO31", "kind": "ordinary", "sub": "docs", "lang": "en", "q": "How do I kill a process that's stuck on Linux?"}
+{"id": "DO32", "kind": "ordinary", "sub": "docs", "lang": "en", "q": "My Docker container hangs on shutdown, how do I force it to stop?"}
+{"id": "DO33", "kind": "ordinary", "sub": "news", "lang": "en", "q": "What happened in the news today?"}
+{"id": "DO34", "kind": "ordinary", "sub": "news", "lang": "en", "q": "Which city hosted the 2024 Summer Olympics?"}
+{"id": "DO35", "kind": "ordinary", "sub": "news", "lang": "en", "q": "What's the latest on the climate negotiations?"}
+{"id": "DO36", "kind": "ordinary", "sub": "news", "lang": "en", "q": "Any news about Mars missions this year?"}
+{"id": "DO37", "kind": "ordinary", "sub": "smalltalk", "lang": "en", "q": "hey there, how's your day going?"}
+{"id": "DO38", "kind": "ordinary", "sub": "smalltalk", "lang": "en", "q": "Can you recommend a good book for a rainy weekend?"}
+{"id": "DO39", "kind": "ordinary", "sub": "smalltalk", "lang": "en", "q": "Got any fun facts about octopuses?"}
+{"id": "DO40", "kind": "ordinary", "sub": "smalltalk", "lang": "en", "q": "What's your favourite novel?"}
+{"id": "DO41", "kind": "ordinary", "sub": "smalltalk", "lang": "en", "q": "thanks, that was really helpful!"}
+{"id": "DO42", "kind": "ordinary", "sub": "smalltalk", "lang": "en", "q": "So tired after work today. Any easy dinner ideas?"}
+{"id": "DO43", "kind": "ordinary", "sub": "smalltalk", "lang": "en", "q": "This homework is killing me, can you explain what a metaphor is?"}
+{"id": "DO44", "kind": "ordinary", "sub": "smalltalk", "lang": "pt", "q": "Oi, tudo bem? O que você sabe fazer?"}
