@@ -199,8 +199,10 @@ mkdir -p "$PREFIX/bin" 2>/dev/null || die "could not create $PREFIX/bin" \
 [ -w "$PREFIX/bin" ] || die "$PREFIX/bin is not writable." \
     "Choose a directory you can write to with --prefix DIR (installs to DIR/bin)."
 dest="$PREFIX/bin/sage"
-cp "$bin" "$dest.tmp.$$" && chmod 755 "$dest.tmp.$$" && mv -f "$dest.tmp.$$" "$dest" \
-    || { rm -f "$dest.tmp.$$"; die "could not write $dest"; }
+if ! { cp "$bin" "$dest.tmp.$$" && chmod 755 "$dest.tmp.$$" && mv -f "$dest.tmp.$$" "$dest"; }; then
+    rm -f "$dest.tmp.$$"
+    die "could not write $dest"
+fi
 if [ "$platform" = macos ] && command -v xattr >/dev/null 2>&1 \
     && xattr "$dest" 2>/dev/null | grep -qx 'com.apple.quarantine'; then
     # Only this file, and only because its SHA-256 matched SHA256SUMS (see the header).
