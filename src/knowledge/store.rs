@@ -1255,9 +1255,21 @@ impl KnowledgeStore {
         if len < from {
             return Ok(None);
         }
+        // Read and decode every new record before changing anything: a damaged log or a read
+        // error then leaves this store as it was (refresh reads the files again, and if that
+        // fails too, the caller still holds a consistent store, not a half-applied one).
+        let mut ops = Vec::new();
+        let scan = storelog::scan(&mut file, s.base_id, from, len, s.last_seq, |_, payload| {
+            ops.extend(storelog::decode_ops(payload)?);
+            Ok(())
+        })
+        .map_err(|e| format!("{e:?}"))?;
         let mut dead = vec![false; self.chunks.len()];
-        let scan = storelog::scan(&mut file, s.base_id, from, len, s.last_seq, |_, payload| self.apply_payload(payload, &mut dead))
-            .map_err(|e| format!("{e:?}"))?;
+        for op in ops {
+            // Only a record written for another store can fail here, and such a record can't
+            // verify in this log (frame checksums are keyed with this base's id).
+            self.apply(op, Some(&mut dead))?;
+        }
         self.sweep_dead_rows(&dead);
         let synced = self.persist.synced.as_mut().expect("checked above");
         synced.log_end = scan.end;
@@ -2877,6 +2889,36 @@ mod tests {
         back.record_access(&[0], 6);
         back.save(&path).unwrap();
         assert!(same(&KnowledgeStore::open(&path).unwrap(), &back));
+    }
+
+    #[test]
+    fn a_refresh_that_fails_leaves_the_store_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        let log = log_path_for(&path);
+        let mut w = sample_store();
+        w.save(&path).unwrap();
+        w.record_access(&[0], 7);
+        w.save(&path).unwrap();
+        let mut r = KnowledgeStore::open(&path).unwrap();
+        let before = KnowledgeStore::open(&path).unwrap();
+        w.remove_source("/b.txt");
+        w.save(&path).unwrap();
+        let damaged_at = w.disk_state().unwrap().log_bytes as usize;
+        w.record_access(&[1], 8);
+        w.save(&path).unwrap();
+        w.record_access(&[2], 9);
+        w.save(&path).unwrap();
+        let good = fs::read(&log).unwrap();
+        let mut bad = good.clone();
+        bad[damaged_at + 26] ^= 0x40; // the record after the removal; a later one is intact
+        fs::write(&log, &bad).unwrap();
+        assert!(r.refresh(&path).is_err());
+        assert!(same(&r, &before), "nothing half-applied");
+        r.validate().unwrap();
+        fs::write(&log, &good).unwrap();
+        assert!(r.refresh(&path).unwrap());
+        assert!(same(&r, &w), "each record applied once");
     }
 
     #[test]
