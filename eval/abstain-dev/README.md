@@ -29,3 +29,6 @@ python3 eval/run_eval.py --split-dir eval/abstain-dev/tune --sage-bin $CARGO_TAR
 ```
 
 Book-detail questions are not included, so the plain (non-scaled) run covers everything.
+
+Results of the 0.9 key-entity coverage change (tune, and holdout run once before and once
+after): `eval/results/abstention-v0.9.md`.

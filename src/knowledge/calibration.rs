@@ -32,19 +32,33 @@
 //!   (stratified): false abstention 0.016 plain / 0.015 scaled, out-of-domain abstention 1.00 /
 //!   0.72; in sample 0.000 / 0.000 and 1.00 / 0.60 (before: 0.032 / 0.015 and 1.00 / 0.40).
 //!   Near-miss questions (a real entity, an attribute the documents never state) score
-//!   −1.4…+1.9, inside the answerable range, so search can't abstain on them: they come out
-//!   `low` (7 of 10) or `medium`, never `high`, and are left to the answerer.
+//!   −1.4…+1.9, inside the answerable range, so no score threshold abstains on them; the
+//!   key-term check below catches most of them instead.
 //! - Dense and lexical thresholds: unchanged. Chosen from the models' typical similarity
 //!   ranges; with linear fusion and no reranker they abstain on all out-of-domain dev questions
 //!   with one false abstention in 62, and no setting separated near-miss questions from
 //!   paraphrased answerable ones (CV over dense cosine, cosine relative to the store's
 //!   background distribution, coverage, unknown-term mass, agreement and margins).
 //!
+//! # Key terms (0.9)
+//!
+//! After the scores, one check that no score makes: a returned hit that lacks one of the
+//! question's key terms (a name, code, version or number; see [`super::key_terms`]), or the
+//! detail it asks for by name (a phone number, an email address, an amount after "how much
+//! ... cost"), gets relevance `None` whatever it scored. "What port does the Falcon API use in
+//! staging?" then abstains instead of answering with the Kestrel API's port. `key_terms =
+//! false` turns it off. Designed and checked on the `tune` half of `eval/abstain-dev` (search
+//! abstained on 1 of 33 near-miss questions before, 23 after; no answerable question lost,
+//! hit@5 unchanged); the `holdout` half was run once before and once after: near-miss
+//! abstention 2/33 → 22/33, out-of-domain 20/22 → 22/22, false abstention 0 → 0, hit@1 and
+//! hit@5 unchanged (eval/results/abstention-v0.9.md).
+//!
 //! Load overrides from JSON or TOML with [`Calibration::load`]; fields left out keep their
 //! defaults (the `dense` and `rerank` tables, if given, replace the default tables).
 //!
 //! ```toml
 //! agreement_max_rank = 3
+//! key_terms = true
 //! [lexical]
 //! high = 0.8
 //! medium = 0.6
@@ -100,6 +114,9 @@ pub struct Calibration {
     pub lexical: Thresholds,
     /// A hit ranked within this many places by both retrievers counts as agreement.
     pub agreement_max_rank: usize,
+    /// Key-entity coverage: a returned hit that lacks one of the question's key terms (names,
+    /// codes, numbers; see [`super::key_terms`]) is relevance `None`, whatever its scores.
+    pub key_terms: bool,
 }
 
 impl Default for Calibration {
@@ -126,6 +143,7 @@ impl Default for Calibration {
             rerank,
             lexical: Thresholds { high: 0.80, medium: 0.60, low: 0.40 },
             agreement_max_rank: 3,
+            key_terms: true,
         }
     }
 }

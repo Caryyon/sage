@@ -2,6 +2,22 @@
 
 ## [Unreleased] - 0.9.0
 
+### Abstention: key-entity coverage (1.0 gate 3)
+
+- **Search abstains on near-miss questions.** A returned passage that lacks one of the
+  question's key terms (a name, error code, version or number) or the detail it asks for by
+  name (a phone number, an email address, a price after "how much") now has relevance `none`,
+  so "What port does the Falcon API use in staging?" no longer answers with the Kestrel API's
+  port, and `ask` says it doesn't know without calling the LLM. On the new
+  `eval/abstain-dev` holdout (86 questions, run once before and once after): search abstains
+  on 22 of 33 near-miss questions (2 before) and 22 of 22 out-of-domain ones (20 before); no
+  answerable question abstains, hit@1 0.806 and hit@5 1.000 unchanged; `ask --no-llm`
+  abstains on 29 of 33 near-misses (18 before). Details: eval/results/abstention-v0.9.md.
+- Calibration: `key_terms = true` (set `false` to turn the check off). `RetrievalTrace` has
+  `key_terms`, and each candidate `missing_key_terms`. New module `knowledge::key_terms`.
+- Eval: `eval/abstain-dev/`, a dev set for abstention on the dev corpus (62 answerable, 66
+  near-miss, 44 out-of-domain questions), split once into `tune/` and `holdout/`.
+
 ### Knowledge store: format 2, append-only saves (1.0 gate 2)
 
 - **Saves append instead of rewriting.** `knowledge.bin` is now a base that is only rewritten by

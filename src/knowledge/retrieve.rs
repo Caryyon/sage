@@ -53,6 +53,7 @@ use crate::embed::{EmbedError, Embedder, Reranker};
 use super::dense::DenseIndex;
 use super::calibration::{Calibration, Evidence, Thresholds};
 use super::chunk::embed_text_for;
+use super::key_terms::PassageTerms;
 use super::lexical::{for_each_term, LexicalIndex};
 use super::store::KnowledgeStore;
 use super::types::{Confidence, Hit, RetrievalResult};
@@ -211,6 +212,10 @@ pub struct CandidateFeatures {
     pub duplicate_of: Option<u64>,
     /// Whether the candidate is one of the returned hits.
     pub returned: bool,
+    /// For a returned hit: the question's key terms it lacks ([`super::key_terms`]), and the
+    /// asked detail (`"(a phone number)"`, ...) if it has none. A hit that lacks any has
+    /// relevance `None` (unless [`Calibration::key_terms`] is off).
+    pub missing_key_terms: Vec<String>,
 }
 
 /// A retrieval with per-candidate features.
@@ -222,6 +227,9 @@ pub struct RetrievalTrace {
     pub query_terms: Vec<String>,
     /// Query terms that occur nowhere in the store.
     pub unknown_query_terms: Vec<String>,
+    /// The question's key terms ([`super::key_terms::key_terms`]): names, codes and numbers a
+    /// relevant passage must contain.
+    pub key_terms: Vec<String>,
     /// All fused candidates, in final order (fused order, with the reranked head first).
     pub candidates: Vec<CandidateFeatures>,
 }
@@ -432,6 +440,11 @@ impl<'a> Retriever<'a> {
         let qt = self.index.lexical.query_terms(query);
         let query_terms: Vec<String> = qt.terms.iter().map(|t| t.term.clone()).collect();
         let unknown_query_terms: Vec<String> = qt.terms.iter().filter(|t| t.df == 0).map(|t| t.term.clone()).collect();
+        let (key_terms, asked_detail) = if self.calibration.key_terms {
+            (super::key_terms::key_terms(query), super::key_terms::asked_detail(query))
+        } else {
+            (Vec::new(), None)
+        };
         let empty = |start: Instant| RetrievalTrace {
             result: RetrievalResult {
                 query: query.to_string(),
@@ -442,6 +455,7 @@ impl<'a> Retriever<'a> {
             mode,
             query_terms: query_terms.clone(),
             unknown_query_terms: unknown_query_terms.clone(),
+            key_terms: key_terms.clone(),
             candidates: Vec::new(),
         };
         if query.trim().is_empty() || store.is_empty() || opts.top_k == 0 {
@@ -656,6 +670,7 @@ impl<'a> Retriever<'a> {
                     relevance: self.calibration.relevance(thresholds, rerank_thresholds, &ev),
                     duplicate_of: dup_of[i],
                     returned: false,
+                    missing_key_terms: Vec::new(),
                 }
             })
             .collect();
@@ -672,10 +687,31 @@ impl<'a> Retriever<'a> {
                 let ci = order[pos];
                 let c = &cands[ci];
                 let sc = &chunks[c.row];
+                let title = store.source_title(&sc.source).unwrap_or_default().to_string();
+                // Key-entity coverage: a passage without one of the question's names, codes or
+                // numbers is about something else (a sibling service, another person, an
+                // undocumented version), however well it scores. See super::key_terms.
+                // Likewise a passage without the asked detail (a phone number, an email address,
+                // a price) can't answer a question that asks for one.
+                if !key_terms.is_empty() || asked_detail.is_some() {
+                    let passage = PassageTerms::new(
+                        std::iter::once(title.as_str())
+                            .chain(sc.heading_path.iter().map(String::as_str))
+                            .chain(std::iter::once(sc.text.as_str())),
+                    );
+                    let mut missing = passage.missing(&key_terms);
+                    if let Some(d) = asked_detail.filter(|d| !d.found_in(&sc.text)) {
+                        missing.push(d.label().to_string());
+                    }
+                    if !missing.is_empty() {
+                        features[pos].relevance = Confidence::None;
+                        features[pos].missing_key_terms = missing;
+                    }
+                }
                 Hit {
                     chunk_id: sc.id,
                     source: sc.source.clone(),
-                    title: store.source_title(&sc.source).unwrap_or_default().to_string(),
+                    title,
                     heading_path: sc.heading_path.clone(),
                     text: sc.text.clone(),
                     context: (opts.context_window > 0).then(|| self.context_for(sc.id, opts.context_window)),
@@ -705,6 +741,7 @@ impl<'a> Retriever<'a> {
             mode,
             query_terms,
             unknown_query_terms,
+            key_terms,
             candidates: features,
         })
     }
@@ -855,6 +892,34 @@ mod tests {
             doc("/notes/garden.md", "Elm Hollow Garden Policies", &[(&[][..], "Plots are assigned each March. Watering is allowed before nine in the morning. Compost bins are shared by all members.")]),
             doc("/notes/recipes.md", "Varga Family Recipes", &[(&[][..], "The goulash simmers for three hours with sweet paprika. Serve the dumplings with sour cream.")]),
         ]
+    }
+
+    #[test]
+    fn a_hit_without_the_questions_key_terms_is_not_relevant() {
+        let emb = BowEmbedder::new(1024);
+        let store = build_store(&emb, &corpus());
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_calibration(test_calibration());
+        let opts = RetrieveOptions::default();
+        // The documented ticket and service: relevant, nothing missing.
+        let t = r.retrieve_with_features("Which outage did ticket KST-409 track for Kestrel?", &opts).unwrap();
+        assert_eq!(t.key_terms, ["kst-409", "kestrel"]);
+        assert!(t.result.confidence >= Confidence::Medium, "{:?}", t.result.confidence);
+        // A sibling ticket and service: the same passage, but it isn't about them.
+        let t = r.retrieve_with_features("Which outage did ticket KST-418 track for Kestrel?", &opts).unwrap();
+        assert_eq!(t.result.confidence, Confidence::None);
+        assert!(t.result.hits.iter().all(|h| h.relevance == Confidence::None));
+        let top = t.candidates.iter().find(|c| c.returned).unwrap();
+        assert!(top.missing_key_terms.contains(&"kst-418".to_string()), "{:?}", top.missing_key_terms);
+        let t = r.retrieve_with_features("What port does the Falcon gateway listen on?", &opts).unwrap();
+        assert_eq!(t.result.confidence, Confidence::None);
+        // An asked-for detail the passages don't have.
+        let t = r.retrieve_with_features("How much does a garden plot cost?", &opts).unwrap();
+        assert_eq!(t.result.confidence, Confidence::None);
+        // Switched off: the scores decide again.
+        let off = Calibration { key_terms: false, ..test_calibration() };
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_calibration(off);
+        let t = r.retrieve_with_features("Which outage did ticket KST-418 track for Kestrel?", &opts).unwrap();
+        assert!(t.key_terms.is_empty() && t.result.confidence > Confidence::None);
     }
 
     #[test]
