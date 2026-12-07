@@ -201,6 +201,9 @@ enum Commands {
         #[arg(short = 'y', long)]
         yes: bool,
     },
+    /// Fold the knowledge store's append-only log into a new knowledge.bin (sage also does it
+    /// on its own once the log grows past a quarter of the store)
+    Compact,
     /// v0.6, experimental: feedback statistics of the NCA query router
     Feedback {
         #[command(subcommand)]
@@ -605,6 +608,7 @@ fn main() {
         Some(Commands::Reindex { embedder, yes }) => {
             run_reindex(&embedder, yes);
         }
+        Some(Commands::Compact) => run_compact(),
         Some(Commands::Observe(args)) => run_observe(*args),
         Some(Commands::Mcp) => {
             if let Err(e) = sage::mcp::serve_stdio(sage_home()) {
@@ -2178,6 +2182,23 @@ fn run_forget(arg: &str, yes: bool) {
 }
 
 /// `sage reindex [--embedder ID]`
+fn run_compact() {
+    let mut sage = open_sage();
+    let started = std::time::Instant::now();
+    match sage.compact() {
+        Ok(None) => println!("Nothing learned yet; nothing to compact."),
+        Ok(Some(r)) if !r.rewrote => println!("The knowledge store has no log to fold in; nothing to do."),
+        Ok(Some(r)) => println!(
+            "Compacted the knowledge store in {:.1} s: {:.1} MB + {:.1} MB log -> {:.1} MB.",
+            started.elapsed().as_secs_f64(),
+            r.base_bytes_before as f64 / 1e6,
+            r.log_bytes_before as f64 / 1e6,
+            r.base_bytes_after as f64 / 1e6
+        ),
+        Err(e) => fail(e),
+    }
+}
+
 fn run_reindex(target: &str, yes: bool) {
     use sage::app::ReindexOptions;
     let mut sage = open_sage();

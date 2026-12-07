@@ -1,5 +1,41 @@
 # Changelog
 
+## [Unreleased] - 0.9.0
+
+### Knowledge store: format 2, append-only saves (1.0 gate 2)
+
+- **Saves append instead of rewriting.** `knowledge.bin` is now a base that is only rewritten by
+  a compaction; each save appends one checksummed, sequence-numbered frame with the changes
+  (learned, replaced and forgotten sources, access records, importance) to `knowledge.log`
+  and fsyncs it. A save costs the size of the change, not of the store: on a copy of the live
+  Observatory store (344k memories, 886 MB) saving a 10-document batch takes ~1 ms and a
+  500-passage book ~5 ms, where the whole-file save took 4–5 s (docs/STORE_FORMAT.md,
+  "Performance"). The store in memory applies the same records it appends, so memory and disk
+  stay identical.
+- **Compaction.** The log is folded into a new base (temp file, fsync, rename, directory fsync,
+  then the old log is deleted) when it passes a quarter of the base and 1 MiB, or 4096 saves;
+  `sage compact` does it by hand. A crash at any step loads the same store. Long-running
+  processes can compact at a quiet time instead (`CompactionPolicy::manual`).
+- **Crash safety.** A torn tail of the log (a save cut short) is ignored when reading and cut
+  off by the next save; a damaged frame followed by intact ones is an error, never silently
+  dropped data. New tests: `tests/store_crash.rs` kills a learning, forgetting, saving and
+  compacting child process with SIGKILL at random moments (100/100 for the gate) and checks
+  that the store holds exactly the committed saves and answers a search; property tests cut the
+  log at every byte and add garbage after it.
+- **Readers catch up cheaply.** `KnowledgeStore::refresh` applies only the frames saved since a
+  store was read; `sage` writers refresh their cached store under the write lock instead of
+  reading the whole store again, and `sage mcp` notices appends to the log.
+- **Format and migration.** Format 2 adds `base_id`/`base_seq` to the base header
+  (docs/STORE_FORMAT.md, with the 1.0 compatibility promise). Format-1 stores (0.7, 0.8) are read
+  as before and rewritten as format 2 by their first save; v0.6 `hdc_store.bin` is still
+  imported. SAGE 0.8.x refuses a format-2 store with "upgrade SAGE to open it". A fixture
+  written by 0.8.1 is in `tests/fixtures/store/`.
+- **Backups** need both files: copy `knowledge.log` (don't hard-link it), under the write lock
+  or checking that the base wasn't replaced meanwhile (docs/STORE_FORMAT.md, "Operations").
+- API: `KnowledgeStore::save` takes `&mut self`; new `compact`, `refresh`, `generation`,
+  `disk_state`, `has_unsaved_changes`, `set_compaction_policy`, `log_over_limit`,
+  `store::log_path_for`, `Sage::compact`, `Sage::knowledge_log_path`.
+
 ## [0.8.1] - 2026-12-06
 
 Hardening toward 1.0: portable Linux builds (x86_64 and arm64), a macOS installer, the legacy
