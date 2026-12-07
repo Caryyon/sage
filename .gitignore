@@ -70,3 +70,6 @@ sage_snapshots/
 # Model files bundled by `--features bundled-models` (fetched by scripts/fetch-models.sh)
 /models/*
 !/models/README.md
+
+__pycache__/
+*.pyc

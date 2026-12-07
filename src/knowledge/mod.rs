@@ -17,7 +17,7 @@ pub mod retrieve;
 pub mod store;
 pub mod timing;
 pub mod types;
-mod vecmath;
+pub(crate) mod vecmath;
 
 #[cfg(test)]
 mod perf;
@@ -28,4 +28,4 @@ pub use calibration::Calibration;
 pub use chunk::chunk_document;
 pub use retrieve::{RetrievalTrace, RetrieveError, RetrieveOptions, Retriever, RowFilter};
 pub use store::{KnowledgeStore, MemoryMeta, Origin, StoreError, UpsertOutcome, WriteLock};
-pub use types::{Chunk, Confidence, Document, Hit, RetrievalResult, Section};
+pub use types::{Chunk, Confidence, Document, Hit, RetrievalResult, Section, SupersededBy};

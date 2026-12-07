@@ -23,6 +23,12 @@ use serde_json::{json, Value};
 const SECRET_WORD: &str = "zanzibarquokka";
 
 /// A small Project Gutenberg-style book about `topic`.
+/// Words only this topic's book uses. Without them the three books' paragraphs differ in one
+/// word and are near duplicates, and search returns the most recently learned book's copy.
+fn own_words(topic: &str) -> String {
+    (0..12).map(|k| format!("{topic}{}", (b'a' + k) as char)).collect::<Vec<_>>().join(" ")
+}
+
 fn book(id: u64, title: &str, topic: &str) -> String {
     let mut s = format!(
         "The Project Gutenberg eBook of {title}\n\nTitle: {title}\nAuthor: Test Author {id}\n\n\
@@ -35,7 +41,8 @@ fn book(id: u64, title: &str, topic: &str) -> String {
             s.push_str(&format!(
                 "In chapter {ch} the {topic} story goes on: paragraph {p} tells how the {topic} keeper watched \
                  the {topic} for many long days and nights, writing notes about every {topic} that passed by \
-                 the old harbour, and the town remembered the {topic} keeper number {p} for years.\n\n"
+                 the old harbour, and the town remembered the {topic} keeper number {p} for years. {}\n\n",
+                own_words(topic)
             ));
         }
     }

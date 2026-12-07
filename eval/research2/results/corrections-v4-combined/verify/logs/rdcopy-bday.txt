@@ -1,0 +1,26 @@
+source sandbox: /tmp/sage-r5i-v-rd-x3p1f7e7
+######## birthday claim in the research-dev store
+plain Mum note: note:5a7dea484d73
+Forgot note:5a7dea484d73 (1 chunk).
+Remembered as note:544c85ac0407 (Note from 2026-12-01), marked important.
+records total 6
+-- When is Aunt Hester's birthday?
+ 1. Note from 2026-12-01    [relevance: high, score 0.9276]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.2511]
+    note:544c85ac0407
+    Mum's birthday is now on 23 March.
+ 3. Kirkby, Sunday 9 November    [relevance: none, score 0.1261]
+    /tmp/sage-r5i-v-rd-x3p1f7e7/corpus/docs/letter-from-lorna.txt
+    She asked me to ask whether you are "still doing the computer sensors", which I think is the closest she'll get to asking how work is. Uncle Ferdy turns seventy on 6 June and there will be a party at the Old Ropewalk. He claims he doesn't …
+-- Whose birthday is in March?
+ 1. Note from 2026-12-01    [relevance: low, score 0.4871]
+    note:0b98698b6174
+    Aunt Hester's birthday is on 9 March.
+ 2. Note from 2026-12-01    [relevance: low, score 0.4024]
+    note:544c85ac0407
+    Mum's birthday is now on 23 March.
+ 3. Note from 2026-12-01    [relevance: none, score 0.1364]
+    note:3afb254102d0
+    My dentist appointment is on 4 December at 09:20.

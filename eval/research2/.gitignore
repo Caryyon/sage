@@ -1,0 +1,4 @@
+results/*.json
+__pycache__/
+!results/baseline-v0.8/
+!results/baseline-v0.8/*.json

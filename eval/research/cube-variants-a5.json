@@ -1,0 +1,31 @@
+{
+  "a5-corr": {
+    "learn": ["--cube", "--cube-corr", "a5"], "remember": ["--cube", "--cube-corr", "a5"],
+    "search": ["--cube", "--cube-arm", "corr"], "ask": ["--cube", "--cube-arm", "corr"]
+  },
+  "a5-bridge": {
+    "search": ["--cube", "--cube-arm", "bridge", "--cube-gate", "a5"],
+    "ask": ["--cube", "--cube-arm", "bridge", "--cube-gate", "a5"]
+  },
+  "a5-bridge-corr": {
+    "learn": ["--cube", "--cube-corr", "a5"], "remember": ["--cube", "--cube-corr", "a5"],
+    "dream": ["--cube-corr", "a5"],
+    "search": ["--cube", "--cube-arm", "bridge-corr", "--cube-gate", "a5"],
+    "ask": ["--cube", "--cube-arm", "bridge-corr", "--cube-gate", "a5"]
+  },
+  "a5-null": {
+    "search": ["--cube", "--cube-arm", "bridge", "--cube-gate", "a5"],
+    "ask": ["--cube", "--cube-arm", "bridge", "--cube-gate", "a5"],
+    "dream": ["--no-bridges"]
+  },
+  "a5-bridge-tight": {
+    "search": ["--cube", "--cube-arm", "bridge", "--cube-gate", "a5-tight"],
+    "ask": ["--cube", "--cube-arm", "bridge", "--cube-gate", "a5-tight"]
+  },
+  "a5-bridge-corr-tight": {
+    "learn": ["--cube", "--cube-corr", "a5"], "remember": ["--cube", "--cube-corr", "a5"],
+    "dream": ["--cube-corr", "a5"],
+    "search": ["--cube", "--cube-arm", "bridge-corr", "--cube-gate", "a5-tight"],
+    "ask": ["--cube", "--cube-arm", "bridge-corr", "--cube-gate", "a5-tight"]
+  }
+}

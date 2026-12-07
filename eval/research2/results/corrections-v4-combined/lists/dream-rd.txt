@@ -1,0 +1,9 @@
+Dream 1: 0.6 s over 178 passages from 63 sources (178 new since the last dream).
+Concept index: up to date (387 concepts; every passage checked for corrections).
+Corrections: 6 newer passages each update an older one; search ranks each above the passage it updates and marks the older one.
+  - feldspar-price-revision (learned 2026-12-01) updates Feldspar: river-level radar: “The Feldspar list price is revised to £1,320 per unit, still including the mounting bracket and a t…” (was “The list price is £1,450 per unit, including the mounting bracket and a two-yea…”)
+  - Malachite 2.4: release notes (learned 2026-12-01) updates Malachite dashboard: README: “- Dashboards now refresh every 5 minutes, after the move to the new time-series cluster.” (was “The dashboard refreshes every 15 minutes.”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Household notes: “Council letter: our bin collection day has changed to Thursday.” (was “Bin collection is on Tuesday.”)
+  - Garnet: pilot schedule update (learned 2026-12-01) updates Project Garnet: Charter: “The Garnet pilot will now start on 14 April 2027.” (was “The pilot starts on 3 March 2027 and lasts one full growing season.”)
+  - Note from 2026-12-01 (learned 2026-12-01) updates Supplier contracts 2026: summary: “Pemberton Cells' lead time on lithium cells is now 11 weeks.” (was “Standard lead time: 7 weeks.”)
+  - obsidian-console-port (learned 2026-12-01) updates Obsidian gateway: technical specification: “From firmware 3.2 onwards the Obsidian admin console is served on port 7643, so that it no longer c…” (was “The admin console listens on port 7443 and is reachable only from the managemen…”)

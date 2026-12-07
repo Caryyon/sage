@@ -33,6 +33,7 @@ fn hit(id: u64, title: &str, text: &str, relevance: Confidence) -> Hit {
         rerank_score: None,
         score: 0.8,
         relevance,
+        superseded_by: None,
     }
 }
 

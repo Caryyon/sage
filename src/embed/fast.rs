@@ -85,9 +85,9 @@ pub(crate) const TOKENIZER_FILES: [&str; 4] = [
     "tokenizer_config.json",
 ];
 
-/// Batching: texts are grouped by token length and each group is one ONNX run (runs go one
-/// after another; each uses all cores through ONNX Runtime's intra-op threads). A group may
-/// hold at most `MAX_BATCH` texts and at most `ATTENTION_BUDGET` = batch × (longest
+/// Batching: texts are grouped by token length and each group is one ONNX run (since v0.8 a
+/// few runs go at once, [`super::run_pool`]; each also uses ONNX Runtime's intra-op threads). A
+/// group may hold at most `MAX_BATCH` texts and at most `ATTENTION_BUDGET` = batch × (longest
 /// sequence)², the size of one attention map per head. Measured with BGE-small on a 24-thread
 /// i7-13700KF: 200-word passages (~370 tokens) ran 2–4× faster one per run than in batches
 /// of 4–32 (whose attention maps no longer fit in cache), while one-sentence texts ran 3–4×
@@ -351,9 +351,22 @@ impl FastEmbedder {
             })
             .collect();
         let mut out: Vec<Option<Vec<f32>>> = vec![None; inputs.len()];
-        for batch in plan_batches(&lens) {
+        let batches = plan_batches(&lens);
+        let run_batch = |batch: &Vec<usize>| -> Result<Vec<Vec<f32>>, EmbedError> {
             let batch_texts: Vec<&str> = batch.iter().map(|&i| inputs[i].as_ref()).collect();
-            for (i, v) in batch.into_iter().zip(self.run(&batch_texts)?) {
+            self.run(&batch_texts)
+        };
+        // Several runs at once (see [`super::run_pool`]): a vector doesn't depend on its batch or
+        // on what else runs, so this gives the same vectors as one run after another. Inside a
+        // caller's own pool the runs go one after another (the caller already runs several).
+        let results: Vec<Result<Vec<Vec<f32>>, EmbedError>> = if batches.len() > 1 && rayon::current_thread_index().is_none() {
+            use rayon::prelude::*;
+            super::run_pool().install(|| batches.par_iter().map(run_batch).collect())
+        } else {
+            batches.iter().map(run_batch).collect()
+        };
+        for (batch, vs) in batches.into_iter().zip(results) {
+            for (i, v) in batch.into_iter().zip(vs?) {
                 out[i] = Some(v);
             }
         }

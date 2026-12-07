@@ -1,17 +1,26 @@
-# Getting started with SAGE v0.7
+# Getting started with SAGE v0.8
 
 SAGE is a private learning memory: it learns your files, answers questions from them with
 citations, and says "I haven't learned anything about that yet." when they don't contain the
 answer. Everything runs on your machine; no LLM, account or API key is needed.
 
-This guide is for v0.7 (`0.7.0-dev`). The install script on whatssage.ai installs the latest
-published release, v0.6, which worked differently (see the README's
-[Upgrading from v0.6](../README.md#upgrading-from-v06)).
+This guide is for v0.8 (0.8.1), which is v0.7 plus corrections, on by default (the
+README's [Corrections](../README.md#corrections)). Coming from v0.6? See the README's
+[Upgrading from v0.6](../README.md#upgrading-from-v06).
 
-## 1. Build it
+## 1. Install it
 
-v0.7 has no published release yet, so build it from source with current stable Rust
-(`rustup update`; v0.7 needs Rust 1.89 or newer):
+On Linux x86_64, install the release binary (embedder and reranker built in, offline from the
+first run). The script downloads it from the GitHub release, checks its SHA-256 and installs
+`sage` to `~/.local/bin` without sudo (`--prefix DIR` installs to `DIR/bin`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.1/install.sh | sh
+sage version
+```
+
+Elsewhere (macOS, Windows, other CPUs), build it from source with current stable Rust
+(`rustup update`; Rust 1.89 or newer):
 
 ```bash
 git clone https://github.com/Caryyon/sage.git
@@ -71,13 +80,14 @@ Sources:
 reranks, and what writes the answers. It never downloads anything:
 
 ```text
-SAGE v0.7.0-dev
+SAGE v0.8.1
   Data directory:   /home/you/.sage
   Knowledge:        /home/you/.sage/knowledge.bin (22.59 KB)
                     2 sources, 12 chunks; updated 2026-11-29 18:09
   Embedder:         fastembed:bge-small-en-v1.5 (384-dim) — available offline
   Reranker:         fastembed:jina-reranker-v1-turbo-en — built in; reranks the best 10 hybrid search candidates
   Answers:          extractive, no LLM (no local Ollama chat model found; set [llm] in config.toml to use one)
+  Corrections:      on — 0 supersessions recorded (newer passages ranked above the ones they update); no dream yet
   Usage records:    1 answer waiting to be folded into the store on the next write
 ```
 

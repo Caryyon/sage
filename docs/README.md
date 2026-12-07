@@ -19,13 +19,11 @@
 These describe the v0.6 NCA grid, the peer-to-peer node and research code. They are kept for
 reference; the NCA code builds only with `--features research`, and the node commands are
 experimental.
-- [NCA Brain](architecture/nca-brain.md), [Mesh Network](architecture/mesh-network.md),
-  [Query Routing](architecture/query-routing.md)
-- [REST API](api/rest.md) (`sage-api`, in front of a running `sage node`)
+- [NCA Brain](architecture/nca-brain.md), [Query Routing](architecture/query-routing.md)
 - [Install (v0.6)](getting-started/install.md), [Offline mode (v0.6)](getting-started/offline.md),
   [Contributing (v0.6)](getting-started/contributing.md)
 - [Tutorials (v0.6)](tutorial/), [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md),
-  [DISTRIBUTED.md](DISTRIBUTED.md), [KNOWLEDGE_LOOP.md](KNOWLEDGE_LOOP.md),
+  [KNOWLEDGE_LOOP.md](KNOWLEDGE_LOOP.md),
   [NCA_INFERENCE.md](NCA_INFERENCE.md), [TRAINING_RESULTS.md](TRAINING_RESULTS.md)
 - [v0.6.0 architecture](v0.6.0-architecture.md), [rev 2](v0.6.0-architecture-rev2.md),
   [v0.6.0 plan](v0.6.0-the-actual-plan.md)

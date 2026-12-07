@@ -493,9 +493,13 @@ pub fn open_reader(data_dir: &std::path::Path, rerank: bool) -> Sage {
         .with_notice_sink(log)
 }
 
-/// The configuration every Observatory `Sage` uses: `[llm] provider = "none"`.
+/// The configuration every Observatory `Sage` uses: `[llm] provider = "none"`, `[memory] corrections = false`.
 pub fn public_config() -> SageConfig {
-    SageConfig { llm: LlmConfig::none(), ..SageConfig::default() }
+    // Corrections (on by default since 0.8) stay off here: the demo brain only reads books,
+    // never notes that update an earlier fact, and the Observatory was measured without them
+    // (no cube.index.bin work on the live host's two learning threads).
+    let memory = crate::config::MemoryConfig { corrections: false, ..crate::config::MemoryConfig::default() };
+    SageConfig { llm: LlmConfig::none(), memory, ..SageConfig::default() }
 }
 
 // ── Router ──────────────────────────────────────────────────────────────────────────────────
@@ -1433,7 +1437,11 @@ mod tests {
             .map(|(name, topic)| {
                 let p = dir.join("books").join(format!("{name}.txt"));
                 std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-                let text: String = (0..40).map(|i| format!("Paragraph {i} about the {topic}, the {topic} keeper and the {topic} town.\n\n")).collect();
+                // Words only this book uses: otherwise two books' paragraphs differ in one word,
+                // are near duplicates, and search returns the later-learned book's copy.
+                let own: String = (0..12).map(|k| format!(" {topic}{}", (b'a' + k) as char)).collect();
+                let text: String =
+                    (0..40).map(|i| format!("Paragraph {i} about the {topic}, the {topic} keeper and the {topic} town.{own}\n\n")).collect();
                 std::fs::write(&p, text).unwrap();
                 p
             })

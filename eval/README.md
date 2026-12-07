@@ -176,6 +176,11 @@ v0.7 (the contract for this work):
 - `sage search <q> --json --limit k` returns
   `{"query", "confidence": "high|medium|low|none", "hits": [{"rank", "source", "title", "heading_path", "text", "score", "relevance"}], "elapsed_ms"}`.
   `text` must contain the passage itself. The harness matches evidence against `text` only.
+  Since v0.8 every hit also has `chunk_id`, and with corrections on (the default since
+  amendment A8, detector v4; `--config eval/research/corrections-on.toml` pins v0.8's detector
+  v2) a hit that a newer passage corrects has `superseded_by` (`chunk_id`, `source`, `title`,
+  `learned_at`, `rank`, `statement`, `updates`). The harness records both. Plain v0.7 output
+  needs `--config eval/research/corrections-off.toml`.
 - `sage ask <q> --json` returns
   `{"question", "answer", "mode": "generated|extractive|abstained", "citations": [{"n", "source", "title"}], "retrieval": {...search json...}, "engine"}`.
 
@@ -234,6 +239,15 @@ always does; a default build does only if the reranker's files are in the shared
 The results JSON has `meta`, `learn` (per-command timings and failures), `latency`,
 `summary` (overall, answerable, unanswerable, per category) and `questions` (per-question
 ranks, flags and hits; with `--quiet-test` the question, hit and answer text are left out).
+
+### Research builds: `--dream`
+
+For the Memory Cube research track (`docs/research/memory-cube-design.md`, amendment A3),
+`--dream` runs `sage dream --json` once, after learning and before the questions, with any
+`--dream-arg` flags; its exit code, time, report (withheld in quiet mode) and `status --json`
+afterwards are stored in `meta.dream`. A failed dream stops the run. Hits also record the
+reranker's `rerank_score` (null in plain v0.7 output) and, with `--search-arg=--cube`, the
+`chunk_id`, `via` and `superseded_by` fields and the search's `cube` object (not in quiet mode).
 
 ## Sandbox and safety
 

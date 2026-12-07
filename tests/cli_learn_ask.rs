@@ -121,7 +121,9 @@ fn assert_search_contract(v: &Value) {
     assert!(["high", "medium", "low", "none"].contains(&v["confidence"].as_str().unwrap()), "{v}");
     assert!(v["elapsed_ms"].is_u64());
     for (i, h) in v["hits"].as_array().unwrap().iter().enumerate() {
-        assert_eq!(keys(h), ["heading_path", "rank", "relevance", "score", "source", "text", "title"], "{h}");
+        let mut k = keys(h);
+        k.retain(|x| x != "superseded_by");
+        assert_eq!(k, ["chunk_id", "heading_path", "rank", "relevance", "score", "source", "text", "title"], "{h}");
         assert_eq!(h["rank"].as_u64(), Some(i as u64 + 1), "ranks are 1..n in order");
         assert!(h["heading_path"].is_array() && h["score"].is_number());
         assert!(["high", "medium", "low", "none"].contains(&h["relevance"].as_str().unwrap()));
@@ -439,6 +441,46 @@ fn learn_reports_each_file_and_keeps_the_good_ones() {
     assert!(r["ignored"].as_u64().unwrap() >= 2, "{r:#}");
     let r = sb.json(&["learn", &docs, "-r", "--json"]);
     assert_eq!((r["added"].as_u64(), r["unchanged"].as_u64()), (Some(1), Some(4)), "{r:#}");
+}
+
+#[test]
+fn a_note_embedded_with_its_date_is_reported_by_status_and_reindexed_without_it() {
+    use sage::embed::Embedder;
+    let sb = Sandbox::new();
+    sb.learn_all();
+    // A note as SAGE before 0.8.0 stored it on 2026-11-29: the date in its title and embedding.
+    let mut store = sage::knowledge::KnowledgeStore::open(&sb.store()).unwrap();
+    let text = "The spare boathouse key is under the blue flowerpot.";
+    let hash = sage::ingest::content_hash(text.as_bytes());
+    let doc = sage::knowledge::Document {
+        source: format!("note:{}", &hash[..12]),
+        title: "Note from 2026-11-29".into(),
+        format: "note".into(),
+        sections: vec![sage::knowledge::Section { heading_path: vec![], text: text.into() }],
+        content_hash: hash,
+    };
+    let chunks = sage::knowledge::chunk_document(&doc, 512);
+    let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+    assert!(texts[0].starts_with("Note from 2026-11-29"), "fixture: {texts:?}");
+    let vectors = sage::embed::HashEmbedder::new().embed_documents(&texts).unwrap();
+    let at = jiff::civil::date(2026, 11, 29).at(12, 0, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second() as u64;
+    store.upsert_document_at(&doc, chunks, vectors, at).unwrap();
+    store.save(&sb.store()).unwrap();
+
+    let out = sb.ok(&["status"]);
+    assert!(out.contains("1 note remembered before SAGE 0.8 is embedded with its date") && out.contains("`sage reindex`"), "{out}");
+    assert_eq!(sb.json(&["status", "--json"])["store"]["stats"]["notes_embedded_with_date"], 1);
+    let out = sb.ok(&["reindex", "--embedder", "hash:v1", "--yes"]);
+    assert!(out.contains("Re-embedded 1 note (1 chunk) without the date in its title."), "{out}");
+    let out = sb.ok(&["status"]);
+    assert!(!out.contains("embedded with its date"), "{out}");
+    assert_eq!(sb.json(&["status", "--json"])["store"]["stats"]["notes_embedded_with_date"], 0);
+    let out = sb.ok(&["reindex", "--embedder", "hash:v1", "--yes"]);
+    assert!(out.contains("already uses hash:v1; nothing to do"), "{out}");
+    // The shown title keeps the day it was remembered.
+    let v = sb.json(&["search", "Where is the spare boathouse key?", "--json"]);
+    assert_eq!(v["hits"][0]["title"], "Note from 2026-11-29", "{v:#}");
+    assert!(sb.ok(&["sources"]).contains("Note from 2026-11-29"));
 }
 
 #[test]

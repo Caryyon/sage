@@ -1,0 +1,19 @@
+== rd-A0  2026-12-01T08:10:41-06:00
+uptime before:  08:10:41 up 7 days, 17:26,  2 users,  load average: 13.92, 13.02, 17.58
+gpu before: 5340 MiB, 0 %
+cmd: python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin /tmp/sage-r4c-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r4c-eval/res/rd-A0.json --config eval/research/corrections-off.toml
+sandbox: /tmp/sage-r1-research-hwq1l38j  (HOME=SAGE_HOME, .sage -> .)
+learned 25 docs in 5.2s (rc=0)
+timeline: 38 steps in 22.7s; failures: []; important flag rejected: 0
+  main: 10/91 questions
+  main: 20/91 questions
+  main: 30/91 questions
+  main: 40/91 questions
+  main: 50/91 questions
+  main: 60/91 questions
+  main: 70/91 questions
+  main: 80/91 questions
+  main: 90/91 questions
+rc: 0
+uptime after:  08:13:24 up 7 days, 17:29,  2 users,  load average: 22.82, 16.95, 18.34
+== end 2026-12-01T08:13:24-06:00

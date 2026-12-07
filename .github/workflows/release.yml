@@ -1,21 +1,97 @@
 name: Release
 
+# Tag push (v*): build every target, publish the archives to the GitHub release, write
+# SHA256SUMS, then install from the published release on each supported system.
+#
+# Manual run (workflow_dispatch) with dry_run (the default): the same builds, smoke tests
+# and installer tests, but the archives and SHA256SUMS are uploaded as workflow artifacts,
+# not release assets, so a release can be checked before the tag is pushed:
+#   gh workflow run release.yml --ref <branch> -f dry_run=true
+# With dry_run off, a manual run on a tag ref rebuilds and re-uploads that release's assets.
+
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: upload the archives as workflow artifacts, not release assets'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
+env:
+  # Linux binaries must not need a glibc newer than this (Ubuntu 22.04). install.sh's
+  # MIN_GLIBC must also cover what they need; the build checks both.
+  MAX_GLIBC: '2.35'
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint install.sh (POSIX sh)
+        run: |
+          dash -n install.sh
+          shellcheck -s sh install.sh
+
+      # Publish on a tag push, or on a manual run with dry_run off (tag refs only). The tag
+      # must match Cargo.toml, since `sage --version` prints the Cargo version.
+      - id: plan
+        name: Plan
+        env:
+          EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+          if [ "$EVENT" = push ] || [ "$DRY_RUN" = false ]; then
+            if [ "$REF_TYPE" != tag ]; then
+              echo "::error::publishing needs a tag ref; on a branch, run with dry_run"
+              exit 1
+            fi
+            if [ "$REF_NAME" != "v$cargo_version" ]; then
+              echo "::error::tag $REF_NAME does not match Cargo.toml version $cargo_version"
+              exit 1
+            fi
+            publish=true version="$REF_NAME"
+          else
+            publish=false version="v$cargo_version"
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release $version, publish: $publish" | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: plan
+    name: build ${{ matrix.target }}
     strategy:
+      fail-fast: false
       matrix:
         include:
+          # Linux builds run in an Ubuntu 22.04 container, so the binary needs glibc 2.35 or
+          # older and OpenSSL 3 (libssl.so.3), not the runner's newer glibc. ONNX Runtime has
+          # a prebuilt static library for both Linux targets (ort-sys download-binaries).
           - os: ubuntu-latest
+            container: ubuntu:22.04
             target: x86_64-unknown-linux-gnu
             updater_name: sage-linux-x86_64
+          - os: ubuntu-24.04-arm
+            container: ubuntu:22.04
+            target: aarch64-unknown-linux-gnu
+            updater_name: sage-linux-arm64
           - os: macos-latest
             target: x86_64-apple-darwin
             updater_name: sage-darwin-x86_64
@@ -24,8 +100,21 @@ jobs:
             updater_name: sage-darwin-arm64
 
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TARGET: ${{ matrix.target }}
 
     steps:
+      - name: Install build dependencies (Linux container)
+        if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends build-essential pkg-config libssl-dev \
+            cmake nasm curl ca-certificates git python3 zstd
+
       - uses: actions/checkout@v4
 
       - name: Install Rust
@@ -47,35 +136,29 @@ jobs:
 
       - name: Fetch bundled model files
         run: scripts/fetch-models.sh
-        shell: bash
 
       # Only the `sage` CLI (sage-cli) uses the bundled models. The other binaries are built
-      # without the feature: sage-api links the model code too and would otherwise carry
-      # unused copies of the models (~174 MB). sage-cli is built last, so its bundled build is
-      # the one in target/.
+      # without the feature: they would otherwise carry unused copies of the models (~174 MB).
+      # sage-cli is built last, so its bundled build is the one in target/.
       - name: Build release
-        shell: bash
         run: |
-          cargo build --release --locked --target ${{ matrix.target }} \
-            --bin sage-node --bin sage-api --bin sage_chat --bin sage-template \
-            --bin sage-curriculum --bin sage-network-server
-          cargo build --release --locked --features bundled-models --target ${{ matrix.target }} --bin sage-cli
+          cargo build --release --locked --target "$TARGET" \
+            --bin sage-template --bin sage-curriculum
+          cargo build --release --locked --features bundled-models --target "$TARGET" --bin sage-cli
 
       # The binary must say it bundles the models, and in a fresh data dir the default
       # embedder must be available offline and the reranker bundled and active (no download).
       # Skipped where the runner can't execute the target (x86_64 macOS binaries on arm64
-      # runners).
+      # runners); the installer test runs that binary on an Intel Mac.
       - name: Smoke test (bundled models, no download)
         if: matrix.target != 'x86_64-apple-darwin'
-        shell: bash
         run: |
-          bin=target/${{ matrix.target }}/release/sage-cli
+          bin=target/$TARGET/release/sage-cli
           version="$("$bin" version)"
           echo "$version"
           [[ "$version" == *bundled-models* ]]
           home="$(mktemp -d)"
           SAGE_HOME="$home" "$bin" status --json > "$RUNNER_TEMP/status.json"
-          cat "$RUNNER_TEMP/status.json"
           python3 - "$RUNNER_TEMP/status.json" <<'PY'
           import json, sys
           st = json.load(open(sys.argv[1]))
@@ -86,34 +169,195 @@ jobs:
           PY
           test ! -e "$home/models"
 
-      - name: Upload updater binary
+      # Fails the build if the binary needs a glibc newer than MAX_GLIBC, or newer than the
+      # MIN_GLIBC install.sh checks for, or an OpenSSL other than 3.
+      - name: Check glibc and shared libraries (Linux)
+        if: runner.os == 'Linux'
         run: |
-          cp target/${{ matrix.target }}/release/sage-cli ${{ matrix.updater_name }}
-        shell: bash
+          bin=target/$TARGET/release/sage-cli
+          vmax() { grep -o "$1"'_[0-9][0-9.]*' | sed "s/^$1_//" | sort -u -V | tail -n1; }
+          newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ]; }
+          glibc=$(objdump -T "$bin" | vmax GLIBC)
+          glibcxx=$(objdump -T "$bin" | vmax GLIBCXX || true)
+          needed=$(objdump -p "$bin" | awk '/NEEDED/ {printf "%s ", $2}')
+          promised=$(sed -n 's/^MIN_GLIBC="\(.*\)"$/\1/p' install.sh)
+          echo "needs glibc $glibc (limit $MAX_GLIBC, install.sh checks for $promised), GLIBCXX ${glibcxx:-none}"
+          echo "NEEDED: $needed"
+          {
+            echo "### $TARGET"
+            echo "- glibc needed: $glibc (limit $MAX_GLIBC); GLIBCXX: ${glibcxx:-none}"
+            echo "- shared libraries: $needed"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if newer "$glibc" "$MAX_GLIBC"; then
+            echo "::error::$TARGET needs glibc $glibc, newer than $MAX_GLIBC"
+            exit 1
+          fi
+          if newer "$glibc" "$promised"; then
+            echo "::error::$TARGET needs glibc $glibc but install.sh's MIN_GLIBC is $promised"
+            exit 1
+          fi
+          if [[ " $needed" == *" libssl.so."* && " $needed" != *" libssl.so.3 "* ]]; then
+            echo "::error::$TARGET links an OpenSSL other than 3: $needed"
+            exit 1
+          fi
 
-      - name: Upload installer binary
+      # The archive install.sh downloads: sage-<version>-<target>/{sage,LICENSE,README.md}.
+      # On macOS, strip invalidates the linker's ad-hoc signature on arm64, so the stripped
+      # binary is signed ad hoc again (Apple Silicon refuses to run unsigned code).
+      - name: Package archive
+        env:
+          UPDATER_NAME: ${{ matrix.updater_name }}
+        run: |
+          dir=sage-$VERSION-$TARGET
+          mkdir -p "$dir" dist
+          cp "target/$TARGET/release/sage-cli" "$dir/sage"
+          strip "$dir/sage"
+          if [ "$RUNNER_OS" = macOS ]; then
+            codesign --force --sign - "$dir/sage"
+            codesign --verify --strict "$dir/sage"
+            minos=$(otool -l "$dir/sage" | awk '/LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX/ {f=1} f && ($1=="minos" || $1=="version") {print $2; exit}')
+            echo "- $TARGET: minimum macOS ${minos:-unknown}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cp LICENSE README.md "$dir/"
+          tar -czf "dist/$dir.tar.gz" "$dir"
+          cp "target/$TARGET/release/sage-cli" "dist/$UPDATER_NAME"
+          size=$(wc -c < "$dir/sage" | tr -d ' ')
+          archive=$(wc -c < "dist/$dir.tar.gz" | tr -d ' ')
+          echo "- $TARGET: sage $((size / 1048576)) MiB stripped, archive $((archive / 1048576)) MiB" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to the release
+        if: needs.plan.outputs.publish == 'true'
         uses: softprops/action-gh-release@v1
         with:
-          files: ${{ matrix.updater_name }}
+          files: |
+            dist/${{ matrix.updater_name }}
+            dist/sage-${{ needs.plan.outputs.version }}-${{ matrix.target }}.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Package tarball
-        run: |
-          mkdir -p sage-${{ github.ref_name }}-${{ matrix.target }}
-          cp target/${{ matrix.target }}/release/sage-cli sage-${{ github.ref_name }}-${{ matrix.target }}/sage
-          cp target/${{ matrix.target }}/release/sage-node sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-api sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage_chat sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-template sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-curriculum sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp target/${{ matrix.target }}/release/sage-network-server sage-${{ github.ref_name }}-${{ matrix.target }}/
-          cp install.sh sage-${{ github.ref_name }}-${{ matrix.target }}/
-          tar -czf sage-${{ github.ref_name }}-${{ matrix.target }}.tar.gz sage-${{ github.ref_name }}-${{ matrix.target }}
-
-      - name: Upload tarball
-        uses: softprops/action-gh-release@v1
+      - name: Upload as a workflow artifact
+        uses: actions/upload-artifact@v4
         with:
-          files: sage-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
+          name: sage-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  # SHA256SUMS over every sage-* file of the release (install.sh checks the archive against
+  # it). A dry run writes it over the build artifacts and uploads everything as one artifact.
+  checksums:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Download the build artifacts (dry run)
+        if: needs.plan.outputs.publish != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sage-*
+          path: dist
+          merge-multiple: true
+
+      - name: Download the release assets
+        if: needs.plan.outputs.publish == 'true'
+        run: |
+          mkdir -p dist
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir dist --pattern 'sage-*'
+
+      - name: Write SHA256SUMS
+        working-directory: dist
+        run: |
+          sha256sum sage-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload SHA256SUMS to the release
+        if: needs.plan.outputs.publish == 'true'
+        run: gh release upload "$VERSION" dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Upload the release files (dry run)
+        if: needs.plan.outputs.publish != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ needs.plan.outputs.version }}-dry-run
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  # Install with install.sh (from the release, or from the dry-run artifact via --base-url)
+  # on each supported system, then learn a note and ask about it: the answer must quote the
+  # note and cite it, and an unrelated question must get "I don't know".
+  install-test:
+    needs: [plan, checksums]
+    name: install on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu-22.04 x86_64, os: ubuntu-latest, container: 'ubuntu:22.04' }
+          - { name: debian-12 x86_64, os: ubuntu-latest, container: 'debian:12' }
+          - { name: ubuntu-24.04 x86_64, os: ubuntu-latest, container: 'ubuntu:24.04' }
+          - { name: ubuntu-22.04 arm64, os: ubuntu-24.04-arm, container: 'ubuntu:22.04' }
+          - { name: debian-12 arm64, os: ubuntu-24.04-arm, container: 'debian:12' }
+          - { name: macOS arm64, os: macos-latest }
+          - { name: macOS x86_64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+    steps:
+      - name: Install curl (Linux container)
+        if: runner.os == 'Linux'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends curl ca-certificates
+
+      - uses: actions/checkout@v4
+
+      - name: Download the release files (dry run)
+        if: needs.plan.outputs.publish != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.plan.outputs.version }}-dry-run
+          path: release-dist
+
+      # install.sh runs under the system's /bin/sh (dash on Debian and Ubuntu).
+      - name: Install with install.sh
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            sh install.sh --version "$VERSION"
+          else
+            sh install.sh --version "$VERSION" --base-url "file://$PWD/release-dist"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: sage --version
+        run: |
+          command -v sage
+          sage --version
+          sage --version | grep -qx "sage ${VERSION#v}"
+
+      - name: Learn a note, ask about it, and ask something unrelated
+        run: |
+          export SAGE_HOME="$RUNNER_TEMP/sage-home"
+          notes="$RUNNER_TEMP/notes"
+          mkdir -p "$notes"
+          printf '# Staging database\n\nThe staging Postgres database listens on port 5433. Connect with psql -p 5433.\n' \
+            > "$notes/staging-db.md"
+          sage learn "$notes/staging-db.md"
+
+          sage ask --json --no-llm "What port does the staging database listen on?" > ask.json
+          grep -E '^  "answer": ".*5433' ask.json \
+            && grep -E '"mode": "(extractive|generated)"' ask.json \
+            && grep -qE '^  "citations": \[$' ask.json \
+            && grep -E '"source": ".*staging-db\.md"' ask.json \
+            || { echo "::error::no cited answer with the port"; head -c 2000 ask.json; exit 1; }
+
+          sage ask --json --no-llm "Who painted the Mona Lisa?" > unrelated.json
+          grep -E '"mode": "abstained"' unrelated.json \
+            && grep -E '^  "citations": \[\]' unrelated.json \
+            || { echo "::error::an unrelated question did not abstain"; head -c 2000 unrelated.json; exit 1; }

@@ -428,7 +428,7 @@ pub fn write_attractor_state(
         "vocab_size": 0,
         "param_count": 548,
         "elapsed_secs": 0.0,
-        "updated_at": chrono::Utc::now().to_rfc3339(),
+        "updated_at": jiff::Timestamp::now().to_string(),
     });
 
     if let Ok(json) = serde_json::to_string_pretty(&state) {

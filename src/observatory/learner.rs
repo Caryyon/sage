@@ -421,7 +421,7 @@ pub fn learner_embedder(shared: &Shared, id: &str) -> Option<Arc<dyn crate::embe
 
 /// "at 2026-11-30 14:00 UTC (in 2 h 5 min)", for the log.
 fn when(at: u64, now: u64) -> String {
-    let stamp = chrono::DateTime::from_timestamp(at as i64, 0).map(|t| t.format("%Y-%m-%d %H:%M UTC").to_string()).unwrap_or_default();
+    let stamp = jiff::Timestamp::from_second(at as i64).ok().map(|t| t.strftime("%Y-%m-%d %H:%M UTC").to_string()).unwrap_or_default();
     let d = at.saturating_sub(now);
     let rel = if d < 120 { format!("{d} s") } else if d < 7200 { format!("{} min", d / 60) } else { format!("{} h {} min", d / 3600, d % 3600 / 60) };
     format!("at {stamp} (in {rel})")

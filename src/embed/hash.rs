@@ -143,6 +143,52 @@ impl Embedder for HashEmbedder {
     }
 }
 
+/// Tests only: a second deterministic embedder of `hash:v1`'s dimension ([`super::HASH_PERMUTED`]),
+/// so that a test can move a store between two embedders of the same dimension, as a v0.6 store
+/// moves from `fastembed:all-minilm-l6-v2` to `fastembed:bge-small-en-v1.5` (both 384-dim), without
+/// a model. Its vector of a text is `hash:v1`'s with the buckets permuted (bucket `i` goes to
+/// `(389 i + 17) mod 1024`) and the odd buckets' signs flipped: an orthogonal map, so two texts
+/// are as close as under `hash:v1` (what is found is the same), but a vector of one embedder
+/// compared with a vector of the other means nothing.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PermutedHashEmbedder;
+
+#[cfg(test)]
+impl PermutedHashEmbedder {
+    pub fn vector(text: &str) -> Vec<f32> {
+        let v = hash_embed(text);
+        let mut out = vec![0.0f32; HASH_DIM];
+        for (i, x) in v.into_iter().enumerate() {
+            out[(389 * i + 17) % HASH_DIM] = if i % 2 == 1 { -x } else { x };
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+impl Embedder for PermutedHashEmbedder {
+    fn id(&self) -> &str {
+        super::HASH_PERMUTED
+    }
+
+    fn dim(&self) -> usize {
+        HASH_DIM
+    }
+
+    fn max_tokens(&self) -> usize {
+        HASH_MAX_TOKENS
+    }
+
+    fn embed_documents(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        Ok(texts.iter().map(|t| Self::vector(t)).collect())
+    }
+
+    fn embed_query(&self, text: &str) -> Result<Vec<f32>, EmbedError> {
+        Ok(Self::vector(text))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,6 +310,23 @@ mod tests {
         let near = hash_embed("a quick brown fox jumped over a lazy dog");
         let far = hash_embed("quarterly revenue grew in the european market");
         assert!(cos(&doc, &near) > cos(&doc, &far));
+    }
+
+    #[test]
+    fn the_permuted_test_embedder_keeps_cosines_but_not_vectors() {
+        let texts = ["The admin console listens on port 9443.", "which port does the admin console use", "Bake the bread."];
+        let a: Vec<Vec<f32>> = texts.iter().map(|t| hash_embed(t)).collect();
+        let b = PermutedHashEmbedder.embed_documents(&texts).unwrap();
+        assert_eq!((PermutedHashEmbedder.id(), PermutedHashEmbedder.dim()), ("test:hash-permuted", HASH_DIM));
+        for i in 0..texts.len() {
+            assert!((norm(&b[i]) - 1.0).abs() < 1e-5);
+            assert_ne!(a[i], b[i]);
+            for j in 0..texts.len() {
+                assert!((cos(&a[i], &a[j]) - cos(&b[i], &b[j])).abs() < 1e-5, "{i} {j}");
+            }
+        }
+        // Across the two embedders, a text isn't even close to itself.
+        assert!(cos(&a[0], &b[0]).abs() < 0.5, "{}", cos(&a[0], &b[0]));
     }
 
     #[test]

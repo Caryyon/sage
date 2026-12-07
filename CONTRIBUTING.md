@@ -25,8 +25,7 @@ cargo run --example simple-chat
 
 ## Product vs research build
 
-The default build is the product: `sage-cli`, `sage-node`, `sage-bootstrap`,
-`sage-api`, `sage_chat`, `sage-template`, `sage-curriculum`, `sage-network-server`.
+The default build is the product: `sage-cli`, `sage-template`, `sage-curriculum`.
 NCA / reservoir / KAN research code (`inference::nca_*`, `reservoir`, `kan`,
 `criticality`, `binary_nca`, `attractor_network`, trainers, `miniworld`, `worker`,
 `consolidation`, …) and every other binary build only with the `research` feature:
@@ -79,7 +78,6 @@ written there or under your real `~/.sage`.
 - **Examples** — Build something cool, show others how
 - **Performance** — Profile and optimize grid operations  
 - **Platform support** — WASM, Raspberry Pi optimizations
-- **Networking** — libp2p improvements, NAT traversal
 - **Tests** — More edge cases, property-based tests
 
 ## Community

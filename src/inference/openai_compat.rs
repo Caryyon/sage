@@ -637,11 +637,11 @@ pub(crate) mod mock_server {
     }
 
     /// A loopback URL nothing listens on (bound, then released).
+    /// A URL nothing listens on. Port 1 (privileged, unused): a port taken from the OS and
+    /// closed again could be handed to another test's fake server running in parallel, and
+    /// then the "unreachable" server answered.
     pub fn closed_port_url() -> String {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = l.local_addr().unwrap();
-        drop(l);
-        format!("http://{addr}")
+        "http://127.0.0.1:1".to_string()
     }
 
     fn read_request(stream: &TcpStream) -> Option<Recorded> {

@@ -1,0 +1,20 @@
+== rd-CORR6s  2026-11-30T18:22:28-20:00
+uptime before:  18:22:28 up 7 days, 17:38,  2 users,  load average: 13.46, 20.29, 19.69
+gpu before: 5340 MiB, 25 %
+cmd: python3 eval/research/run_research_eval.py --split-dir eval/research/dev --sage-bin /tmp/sage-r4c-eval/bin/sage-cli --no-model-cache --out /tmp/sage-r4c-eval/res/rd-CORR6s.json --config eval/research2/corrections-v3-static.toml --keep-sandbox
+sandbox: /tmp/sage-r1-research-fpe_9zei  (HOME=SAGE_HOME, .sage -> .)
+learned 25 docs in 2.6s (rc=0)
+timeline: 38 steps in 15.5s; failures: []; important flag rejected: 0
+  main: 10/91 questions
+  main: 20/91 questions
+  main: 30/91 questions
+  main: 40/91 questions
+  main: 50/91 questions
+  main: 60/91 questions
+  main: 70/91 questions
+  main: 80/91 questions
+  main: 90/91 questions
+sandbox kept: /tmp/sage-r1-research-fpe_9zei
+rc: 0
+uptime after:  18:24:46 up 7 days, 17:40,  2 users,  load average: 12.99, 18.88, 19.33
+== end 2026-11-30T18:24:46-20:00

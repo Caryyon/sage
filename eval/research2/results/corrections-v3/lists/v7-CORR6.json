@@ -1,0 +1,36 @@
+{
+  "application": "query-aware",
+  "detector_in_use": 3,
+  "enabled": true,
+  "files": {
+    "cube.bin": {
+      "bytes": null,
+      "detector": null,
+      "extra": {
+        "dreams": null,
+        "statement_vectors": null
+      },
+      "params_hash": null
+    },
+    "cube.index.bin": {
+      "bytes": 25406,
+      "detector": 3,
+      "extra": {
+        "statement_vectors": 0,
+        "unchecked": 0,
+        "wseq": [
+          [
+            0,
+            178
+          ],
+          [
+            178,
+            189
+          ]
+        ]
+      },
+      "params_hash": "087aed84bd9cfaed"
+    }
+  },
+  "records": []
+}

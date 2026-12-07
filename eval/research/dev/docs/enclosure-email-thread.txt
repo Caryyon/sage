@@ -1,0 +1,68 @@
+Subject: Re: Cinnabar housing redesign
+Thread exported 6 November 2026
+
+------------------------------------------------------------
+From: Bettina Lund
+To: Casimir Wodehouse
+Date: 21 October 2026, 10:14
+
+Casimir, thanks for agreeing to redesign the Cinnabar housing. Attached are the current
+CAD files, three cracked units from the schools, and the photos the caretakers sent of
+units that had been prised open with a ruler.
+
+What we need, in order of importance:
+1. Survives a fall from a desk onto a hard floor.
+2. Can't be opened without a tool pupils won't have.
+3. Room for a cable lock.
+4. Looks friendly. The current one looks like a smoke alarm and the children think it
+   is one.
+
+We would like a concept by mid-November if possible.
+
+Bettina
+
+------------------------------------------------------------
+From: Casimir Wodehouse
+To: Bettina Lund
+Date: 22 October 2026, 18:47
+
+Got the parcel, thank you. I've had a first look at the cracked units here at my studio in
+Whitstable. The cracks all start at the screw bosses, which are too thin and sit too close
+to the corners. I'd move to a glass-filled polycarbonate and round the corners generously;
+it will look less like a smoke alarm too.
+
+For tamper resistance I suggest pin-in-hex screws: cheap, and nobody's pencil case has the
+bit. I'll leave a slot on the back for a cable lock.
+
+I can have two concepts to you by 20 November. Kesselring should be able to tool the
+winner in about five weeks, judging by what they did for the gateway brackets last year.
+
+Best,
+Casimir
+
+------------------------------------------------------------
+From: Bettina Lund
+To: Casimir Wodehouse
+Cc: Yusuf Demirci
+Date: 23 October 2026, 09:02
+
+20 November is great. Copying Yusuf, who will want a drop-test plan before we commit to
+tooling. Please send him your assumptions about wall thickness
+when you have them.
+
+One more constraint I forgot: the sensor needs airflow, so any vents must stay at least
+as large as the current ones.
+
+Bettina
+
+------------------------------------------------------------
+From: Casimir Wodehouse
+To: Bettina Lund
+Cc: Yusuf Demirci
+Date: 23 October 2026, 13:30
+
+Understood about the vents. I'll keep the vent area the same and move the slots to the
+sides, where small fingers are less likely to poke them. Yusuf, wall thickness will be
+2.5 mm nominal, 3 mm around the bosses. I'll send a sketch with the concepts.
+
+Casimir

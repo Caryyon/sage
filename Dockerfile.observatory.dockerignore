@@ -2,7 +2,9 @@
 # Unlike .dockerignore, this keeps data/observatory/ (the reading list is compiled in).
 target/
 .git/
-.claude/
+# Local tool and editor state (hidden directories); Cargo's own config stays.
+.*/
+!.cargo/
 *.log
 logs/
 tmp/

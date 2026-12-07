@@ -560,7 +560,7 @@ fn main() -> io::Result<()> {
                     Span::raw(" refresh  "),
                     Span::raw(" | "),
                     Span::styled(
-                        format!(" {}", chrono::Local::now().format("%H:%M:%S")),
+                        format!(" {}", jiff::Zoned::now().strftime("%H:%M:%S")),
                         Style::default().fg(Color::DarkGray),
                     ),
                 ])

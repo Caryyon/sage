@@ -1,0 +1,39 @@
+# cargo test at 1b41dea (CARGO_TARGET_DIR=/tmp/sage-build-r5i; HOME=SAGE_HOME=/tmp/sage-r5i-testhome, CARGO_HOME/RUSTUP_HOME real)
+
+## cargo test (default features)
+passed 867 failed 0 ignored 18
+
+## cargo test --features cube (first run, fail-fast)
+test test_node_handles_port_conflict_gracefully ... FAILED
+thread 'test_node_handles_port_conflict_gracefully' (1786323) panicked at tests/integration/node_lifecycle.rs:157:66:
+Failed to bind test port: Os { code: 98, kind: AddrInUse, message: "Address already in use" }
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.53s
+passed 903 failed 1 ignored 18 (cargo stopped after the failing target)
+
+## cargo test --no-fail-fast --features cube (rerun)
+passed 907 failed 0 ignored 18
+
+## scripts/check-hermetic.sh (SAGE_HOME=/tmp/sage-r5i-hermetic-data, loopback-only namespace)
+passed 864 failed 0 ignored 18
+OK: tests passed; nothing written under HOME; /tmp/sage-r5i-hermetic-data unchanged
+
+## cargo clippy --all-targets --features cube: warnings in files this merge changes (.rs files that differ from either parent)
+src/corrections/v3.rs:1443:1: warning: this function has too many arguments (8/7)
+src/bin/sage_cube_oracle.rs:270:89: warning: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&p)`
+src/bin/sage_cube_oracle.rs:313:70: warning: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&tgt)`
+src/bin/sage_cube_oracle.rs:628:20: warning: the following explicit lifetimes could be elided: 'a
+src/bin/sage_cube_oracle.rs:1499:19: warning: very complex type used. Consider factoring parts into `type` definitions
+src/bin/sage_cube_oracle.rs:1764:26: warning: the loop variable `m` is only used to index `t`
+src/bin/sage_cube_oracle.rs:1769:26: warning: the loop variable `m` is only used to index `t`
+src/bin/sage_cube_oracle.rs:1774:26: warning: the loop variable `m` is only used to index `v`
+src/bin/sage_cube_oracle.rs:1838:1: warning: this function has too many arguments (8/7)
+src/bin/sage_cube_oracle.rs:1886:26: warning: the loop variable `a` is used to index `num`
+
+# at fc4c7d9 (the follow-ups: an allow attribute in v3.rs, docs)
+## scripts/check-hermetic.sh
+passed 864 failed 0 ignored 18
+OK: tests passed; nothing written under HOME; /tmp/sage-r5i-hermetic-data2 unchanged
+## cargo test --no-fail-fast --features cube
+passed 907 failed 0 ignored 18
+## cargo clippy --all-targets --features cube, changed files other than the oracle
+(none)

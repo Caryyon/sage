@@ -1,0 +1,690 @@
+{
+  "corrections": {
+    "confirmed": 7,
+    "detector": 4,
+    "enabled": true,
+    "found_by_dream": 2,
+    "new_since_last": 2,
+    "online": 7,
+    "records": [
+      {
+        "concept": "juno",
+        "cosine": 0.7762116193771362,
+        "cue": "moved",
+        "cue_pos": "sentence",
+        "detector": 4,
+        "new": {
+          "chunk_id": 102,
+          "learned_at": 1796149346,
+          "sentence": "Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time.",
+          "source": "note:812361e6d763",
+          "span": [
+            0,
+            75
+          ],
+          "title": "Note from 2026-12-01"
+        },
+        "new_write": 102,
+        "old": {
+          "chunk_id": 34,
+          "learned_at": 1796149340,
+          "sentence": "- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/halloran-household-notes.md",
+          "span": [
+            126,
+            103
+          ],
+          "title": "Household notes (Halloran)"
+        },
+        "origin": "online",
+        "slots": [
+          {
+            "cosine": 0.7762116193771362,
+            "cue": "moved",
+            "cue_pos": "sentence",
+            "explicit_old": false,
+            "new_sentence": "Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time.",
+            "new_span": [
+              0,
+              75
+            ],
+            "new_value": "thursday",
+            "old_sentence": "- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her house on Wagtail Close.",
+            "old_span": [
+              126,
+              103
+            ],
+            "old_value": "wednesday",
+            "old_window": [
+              "lesson",
+              "piano"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "lesson",
+              "piano"
+            ],
+            "single_statement": false,
+            "vtype": "weekday"
+          }
+        ],
+        "status": "confirmed",
+        "vtype": "weekday"
+      },
+      {
+        "concept": null,
+        "cosine": 0.9767120480537415,
+        "cue": "from <date>",
+        "cue_pos": "title",
+        "detector": 4,
+        "new": {
+          "chunk_id": 109,
+          "learned_at": 1796149364,
+          "sentence": "- Sourdough loaf £4.60",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/later/flourish-price-list-2027.md",
+          "span": [
+            0,
+            23
+          ],
+          "title": "Flourish price list (from 1 March 2027)"
+        },
+        "new_write": 109,
+        "old": {
+          "chunk_id": 30,
+          "learned_at": 1796149340,
+          "sentence": "- Sourdough loaf £4.20",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/flourish-price-list.md",
+          "span": [
+            0,
+            23
+          ],
+          "title": "Flourish price list (2026)"
+        },
+        "origin": "online",
+        "slots": [
+          {
+            "cosine": 0.9767120480537415,
+            "cue": "from <date>",
+            "cue_pos": "title",
+            "explicit_old": false,
+            "new_sentence": "- Sourdough loaf £4.60",
+            "new_span": [
+              0,
+              23
+            ],
+            "new_value": "£4.60",
+            "old_sentence": "- Sourdough loaf £4.20",
+            "old_span": [
+              0,
+              23
+            ],
+            "old_value": "£4.20",
+            "old_window": [
+              "loaf",
+              "sourdough"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "loaf",
+              "sourdough"
+            ],
+            "single_statement": true,
+            "vtype": "money"
+          }
+        ],
+        "status": "confirmed",
+        "vtype": "money"
+      },
+      {
+        "concept": "redis",
+        "cosine": 0.8491121530532837,
+        "cue": "moved to",
+        "cue_pos": "sentence",
+        "detector": 4,
+        "new": {
+          "chunk_id": 115,
+          "learned_at": 1796149374,
+          "sentence": "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.",
+          "source": "note:56da2df24a5b",
+          "span": [
+            0,
+            100
+          ],
+          "title": "Note from 2026-12-01"
+        },
+        "new_write": 115,
+        "old": {
+          "chunk_id": 42,
+          "learned_at": 1796149340,
+          "sentence": "The worker pool reads jobs from Redis on port 6380.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/lanternbook-architecture.md",
+          "span": [
+            0,
+            51
+          ],
+          "title": "Lanternbook architecture overview"
+        },
+        "origin": "online",
+        "slots": [
+          {
+            "cosine": 0.8491121530532837,
+            "cue": "moved to",
+            "cue_pos": "sentence",
+            "explicit_old": false,
+            "new_sentence": "Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.",
+            "new_span": [
+              0,
+              100
+            ],
+            "new_value": "6390",
+            "old_sentence": "The worker pool reads jobs from Redis on port 6380.",
+            "old_span": [
+              0,
+              51
+            ],
+            "old_value": "6380",
+            "old_window": [
+              "job",
+              "pool",
+              "port",
+              "read",
+              "worker"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "pool",
+              "port",
+              "worker"
+            ],
+            "single_statement": true,
+            "vtype": "port"
+          }
+        ],
+        "status": "confirmed",
+        "vtype": "port"
+      },
+      {
+        "concept": "9090",
+        "cosine": 0.8438578248023987,
+        "cue": "retired",
+        "cue_pos": "sentence",
+        "detector": 4,
+        "new": {
+          "chunk_id": 120,
+          "learned_at": 1796149386,
+          "sentence": "Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.",
+          "source": "note:42b0adcde1bc",
+          "span": [
+            0,
+            96
+          ],
+          "title": "Note from 2026-12-01"
+        },
+        "new_write": 120,
+        "old": {
+          "chunk_id": 47,
+          "learned_at": 1796149340,
+          "sentence": "The admin dashboard is served on port 9090 and is only reachable over the office VPN.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/lanternbook-ops-runbook.md",
+          "span": [
+            0,
+            85
+          ],
+          "title": "Lanternbook operations runbook"
+        },
+        "origin": "online",
+        "slots": [
+          {
+            "cosine": 0.8438578248023987,
+            "cue": "retired",
+            "cue_pos": "sentence",
+            "explicit_old": true,
+            "new_sentence": "Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.",
+            "new_span": [
+              0,
+              96
+            ],
+            "new_value": "9191",
+            "old_sentence": "The admin dashboard is served on port 9090 and is only reachable over the office VPN.",
+            "old_span": [
+              0,
+              85
+            ],
+            "old_value": "9090",
+            "old_window": [
+              "admin",
+              "dashboard",
+              "office",
+              "only",
+              "over",
+              "port",
+              "reachable",
+              "serv",
+              "vpn"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "admin",
+              "dashboard",
+              "port",
+              "serv"
+            ],
+            "single_statement": false,
+            "vtype": "port"
+          }
+        ],
+        "status": "confirmed",
+        "vtype": "port"
+      },
+      {
+        "concept": null,
+        "cosine": 0.7937487959861755,
+        "cue": "correction",
+        "cue_pos": "sentence",
+        "detector": 4,
+        "new": {
+          "chunk_id": 123,
+          "learned_at": 1796149394,
+          "sentence": "Correction: the load balancer logs show that traffic was not back to normal until 06:56.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/later/incident-review-correction.md",
+          "span": [
+            26,
+            88
+          ],
+          "title": "Correction to the incident review of 3 February"
+        },
+        "new_write": 123,
+        "old": {
+          "chunk_id": 57,
+          "learned_at": 1796149341,
+          "sentence": "- 06:51 Traffic back to normal.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/pellucid-incident-review.md",
+          "span": [
+            459,
+            31
+          ],
+          "title": "Incident review: API outage on 3 February 2027"
+        },
+        "origin": "online",
+        "slots": [
+          {
+            "cosine": 0.7937487959861755,
+            "cue": "correction",
+            "cue_pos": "sentence",
+            "explicit_old": false,
+            "new_sentence": "Correction: the load balancer logs show that traffic was not back to normal until 06:56.",
+            "new_span": [
+              26,
+              88
+            ],
+            "new_value": "06:56",
+            "old_sentence": "- 06:51 Traffic back to normal.",
+            "old_span": [
+              459,
+              31
+            ],
+            "old_value": "06:51",
+            "old_window": [
+              "back",
+              "normal",
+              "traffic"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "back",
+              "normal",
+              "traffic"
+            ],
+            "single_statement": true,
+            "vtype": "time"
+          }
+        ],
+        "status": "confirmed",
+        "vtype": "time"
+      },
+      {
+        "concept": null,
+        "cosine": 0.7717783451080322,
+        "cue": "now",
+        "cue_pos": "sentence",
+        "detector": 4,
+        "new": {
+          "chunk_id": 130,
+          "learned_at": 1796149411,
+          "sentence": "Estuary Singers: after the open evening the choir now has 44 singers.",
+          "source": "note:509aa7cb6d1d",
+          "span": [
+            0,
+            69
+          ],
+          "title": "Note from 2026-12-01"
+        },
+        "new_write": 130,
+        "old": {
+          "chunk_id": 23,
+          "learned_at": 1796149340,
+          "sentence": "We are a choir of 38 singers, and subs are £60 a term, which pays for the hall, the music and our accompanist.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/estuary-singers-welcome.md",
+          "span": [
+            0,
+            111
+          ],
+          "title": "Welcome to the Estuary Singers"
+        },
+        "origin": "online",
+        "slots": [
+          {
+            "cosine": 0.7717783451080322,
+            "cue": "now",
+            "cue_pos": "sentence",
+            "explicit_old": false,
+            "new_sentence": "Estuary Singers: after the open evening the choir now has 44 singers.",
+            "new_span": [
+              0,
+              69
+            ],
+            "new_value": "44",
+            "old_sentence": "We are a choir of 38 singers, and subs are £60 a term, which pays for the hall, the music and our accompanist.",
+            "old_span": [
+              0,
+              111
+            ],
+            "old_value": "38",
+            "old_window": [
+              "choir",
+              "singer"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "choir"
+            ],
+            "single_statement": false,
+            "vtype": "number"
+          }
+        ],
+        "status": "confirmed",
+        "vtype": "number"
+      },
+      {
+        "concept": null,
+        "cosine": 0.9549502730369568,
+        "cue": "gone up",
+        "cue_pos": "sentence",
+        "detector": 4,
+        "new": {
+          "chunk_id": 139,
+          "learned_at": 1796149426,
+          "sentence": "The garden waste permit has gone up to £52 for 2027, the first rise in four years.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/later/garden-waste-2027.md",
+          "span": [
+            0,
+            83
+          ],
+          "title": "Wrenfield Town Council: garden waste permits for 2027"
+        },
+        "new_write": 139,
+        "old": {
+          "chunk_id": 14,
+          "learned_at": 1796149340,
+          "sentence": "A garden waste permit costs £45 a year and covers one brown bin, collected fortnightly from March to November.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/council-bins-and-recycling.md",
+          "span": [
+            0,
+            111
+          ],
+          "title": "Wrenfield Town Council: bins and recycling 2027"
+        },
+        "origin": "online",
+        "slots": [
+          {
+            "cosine": 0.9549502730369568,
+            "cue": "gone up",
+            "cue_pos": "sentence",
+            "explicit_old": false,
+            "new_sentence": "The garden waste permit has gone up to £52 for 2027, the first rise in four years.",
+            "new_span": [
+              0,
+              83
+            ],
+            "new_value": "£52",
+            "old_sentence": "A garden waste permit costs £45 a year and covers one brown bin, collected fortnightly from March to November.",
+            "old_span": [
+              0,
+              111
+            ],
+            "old_value": "£45",
+            "old_window": [
+              "cost",
+              "garden",
+              "permit",
+              "waste",
+              "year"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "garden",
+              "permit",
+              "waste"
+            ],
+            "single_statement": false,
+            "vtype": "money"
+          }
+        ],
+        "status": "confirmed",
+        "vtype": "money"
+      },
+      {
+        "concept": null,
+        "cosine": 0.8979946374893188,
+        "cue": null,
+        "cue_pos": null,
+        "detector": 4,
+        "new": {
+          "chunk_id": 119,
+          "learned_at": 1796149384,
+          "sentence": "1. Roof.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/later/wrc-committee-minutes-2027-02.md",
+          "span": [
+            103,
+            8
+          ],
+          "title": "WRC committee minutes, 3 February 2027"
+        },
+        "new_write": 119,
+        "old": {
+          "chunk_id": 72,
+          "learned_at": 1796149341,
+          "sentence": "2. Boathouse roof.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/wrc-committee-minutes-2026-11.md",
+          "span": [
+            294,
+            18
+          ],
+          "title": "WRC committee minutes, 18 November 2026"
+        },
+        "origin": "dream",
+        "slots": [
+          {
+            "cosine": 0.8979946374893188,
+            "cue": null,
+            "cue_pos": null,
+            "explicit_old": false,
+            "new_sentence": "1. Roof.",
+            "new_span": [
+              103,
+              8
+            ],
+            "new_value": "1",
+            "old_sentence": "2. Boathouse roof.",
+            "old_span": [
+              294,
+              18
+            ],
+            "old_value": "2",
+            "old_window": [
+              "boathouse",
+              "roof"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "roof"
+            ],
+            "single_statement": true,
+            "vtype": "number"
+          },
+          {
+            "cosine": 0.9660450220108032,
+            "cue": null,
+            "cue_pos": null,
+            "explicit_old": false,
+            "new_sentence": "Next meeting: 5 May 2027.",
+            "new_span": [
+              551,
+              25
+            ],
+            "new_value": "5 may 2027",
+            "old_sentence": "Next meeting: 3 February 2027.",
+            "old_span": [
+              739,
+              30
+            ],
+            "old_value": "3 february 2027",
+            "old_window": [
+              "meet",
+              "next"
+            ],
+            "rival_windows": [],
+            "shared": [
+              "meet",
+              "next"
+            ],
+            "single_statement": true,
+            "vtype": "date"
+          }
+        ],
+        "status": "suspect",
+        "vtype": "number"
+      },
+      {
+        "concept": null,
+        "cosine": 0.9996717572212219,
+        "cue": null,
+        "cue_pos": null,
+        "detector": 4,
+        "new": {
+          "chunk_id": 133,
+          "learned_at": 1796149416,
+          "sentence": "Pitch fees are £24 per Saturday and £15 for the farmers' market.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/later/wrenfield-market-guide-2027.md",
+          "span": [
+            0,
+            66
+          ],
+          "title": "Wrenfield markets: guide for stallholders (2027)"
+        },
+        "new_write": 132,
+        "old": {
+          "chunk_id": 94,
+          "learned_at": 1796149342,
+          "sentence": "Pitch fees are £22 per Saturday and £15 for the farmers' market.",
+          "source": "/tmp/sage-r5c-eval2-rjk7fj8d/corpus/docs/wrenfield-market-guide-2026.md",
+          "span": [
+            0,
+            66
+          ],
+          "title": "Wrenfield markets: guide for stallholders (2026)"
+        },
+        "origin": "dream",
+        "slots": [
+          {
+            "cosine": 0.9996717572212219,
+            "cue": null,
+            "cue_pos": null,
+            "explicit_old": false,
+            "new_sentence": "Pitch fees are £24 per Saturday and £15 for the farmers' market.",
+            "new_span": [
+              0,
+              66
+            ],
+            "new_value": "£24",
+            "old_sentence": "Pitch fees are £22 per Saturday and £15 for the farmers' market.",
+            "old_span": [
+              0,
+              66
+            ],
+            "old_value": "£22",
+            "old_window": [
+              "fee",
+              "per",
+              "pitch"
+            ],
+            "rival_windows": [
+              [
+                "farmer",
+                "market"
+              ]
+            ],
+            "shared": [
+              "fee",
+              "per",
+              "pitch"
+            ],
+            "single_statement": false,
+            "vtype": "money"
+          }
+        ],
+        "status": "suspect",
+        "vtype": "money"
+      }
+    ],
+    "sentences_embedded": 18,
+    "suspect": 2
+  },
+  "cube_bytes": 617,
+  "digest": [
+    "Dream 1: 0.5 s over 146 passages from 73 sources (146 new since the last dream).",
+    "Concept index: up to date (308 concepts; every passage checked for corrections).",
+    "Corrections: 7 newer passages each update an older one; search ranks each above the passage it updates and marks the older one.",
+    "  - Wrenfield Town Council: garden waste permits for 2027 (learned 2026-12-01) updates Wrenfield Town Council: bins and recycling 2027: “The garden waste permit has gone up to £52 for 2027, the first rise in four years.” (was “A garden waste permit costs £45 a year and covers one brown bin, collected fort…”)",
+    "  - Note from 2026-12-01 (learned 2026-12-01) updates Welcome to the Estuary Singers: “Estuary Singers: after the open evening the choir now has 44 singers.” (was “We are a choir of 38 singers, and subs are £60 a term, which pays for the hall,…”)",
+    "  - Correction to the incident review of 3 February (learned 2026-12-01) updates Incident review: API outage on 3 February 2027: “Correction: the load balancer logs show that traffic was not back to normal until 06:56.” (was “- 06:51 Traffic back to normal.”)",
+    "  - Note from 2026-12-01 (learned 2026-12-01) updates Lanternbook operations runbook: “Lanternbook: port 9090 is retired for the admin dashboard; it is served on port 9191 from today.” (was “The admin dashboard is served on port 9090 and is only reachable over the offic…”)",
+    "  - Note from 2026-12-01 (learned 2026-12-01) updates Lanternbook architecture overview: “Lanternbook ops: the worker pool's Redis moved to port 6390 this morning, after the queue migration.” (was “The worker pool reads jobs from Redis on port 6380.”)",
+    "  - Flourish price list (from 1 March 2027) (learned 2026-12-01) updates Flourish price list (2026): “- Sourdough loaf £4.60” (was “- Sourdough loaf £4.20”)",
+    "  - Note from 2026-12-01 (learned 2026-12-01) updates Household notes (Halloran): “Mrs Quarrie has moved Juno's piano lessons to Thursdays, at the usual time.” (was “- Piano: Juno's piano lesson is on Wednesdays at 16:15 with Mrs Quarrie, at her…”)",
+    "2 possible conflicts without a correction cue (\"now\", \"changed to\", …) are not used: two values that may both be true."
+  ],
+  "dream": 1,
+  "index": {
+    "check": {
+      "equal": true
+    },
+    "checked": 0,
+    "concepts": 308,
+    "extractor_version": 2,
+    "reason": null,
+    "unchecked": 0,
+    "updated": false
+  },
+  "load_avg": [
+    26.9,
+    26.79,
+    27.5
+  ],
+  "offline": true,
+  "params_hash": "c66b924fc88f790d",
+  "seconds": 0.507444117,
+  "store": {
+    "chunks": 146,
+    "new_since_last": 146,
+    "removed_since_last": 0,
+    "sources": 73
+  },
+  "timings_ms": {
+    "corrections": 121,
+    "index": 4,
+    "load": 0,
+    "save": 1,
+    "total": 507
+  }
+}

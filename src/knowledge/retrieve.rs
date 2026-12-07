@@ -25,7 +25,12 @@
 //!   embedding cosine > 0.97. (Cosine alone is not evidence: BGE-small embeds templated facts,
 //!   "Version 2.2 was released on 17 June", and the chunks of one table that close.) The walk
 //!   stops once the head (the reranker's candidates, or `top_k`) is full, so copies of one
-//!   passage can't fill the reranked head and leave returned hits unjudged.
+//!   passage can't fill the reranked head and leave returned hits unjudged. Of a group of near
+//!   duplicates from different sources, the one from the most recently learned source is
+//!   returned (later `learned_at`, then later learned chunk), in the place of the group's best
+//!   ranked member: a newer edition of a document, which repeats most of the older one, isn't
+//!   hidden behind it. Within one source the best ranked member is kept. Which candidates are
+//!   duplicates doesn't depend on this choice: each is compared with the group's first member.
 //! - **Confidence**: per hit from [`Calibration`]; overall = the best hit's relevance.
 //!   `Confidence::None` means the caller should abstain.
 //!
@@ -200,8 +205,9 @@ pub struct CandidateFeatures {
     /// The reranker's score, for the candidates it judged.
     pub rerank_score: Option<f32>,
     pub relevance: Confidence,
-    /// The kept candidate this one was suppressed as a near duplicate of. Candidates after the
-    /// head is full are not checked (`None`).
+    /// The kept candidate this one was suppressed as a near duplicate of (its group's member
+    /// from the most recently learned source). Candidates after the head is full are not
+    /// checked (`None`).
     pub duplicate_of: Option<u64>,
     /// Whether the candidate is one of the returned hits.
     pub returned: bool,
@@ -257,6 +263,30 @@ struct Cand {
     dense_rank: Option<usize>,
     bm25_rank: Option<usize>,
     fused: f32,
+}
+
+/// Near-duplicate candidates (indices in the fused list), as one distinct candidate of the head.
+struct DupGroup {
+    /// The candidate that opened the group; later candidates are compared with it.
+    first: usize,
+    /// `first`'s index terms.
+    tokens: HashSet<String>,
+    /// The member returned for the group.
+    kept: usize,
+    /// Every member, `first` included, in fused order.
+    members: Vec<usize>,
+}
+
+/// Whether the chunk at `row` comes from another source than the chunk at `other`, learned more
+/// recently: its source's `learned_at` is later, or the same second and the chunk was stored
+/// after the other one (chunk ids are handed out in learning order and never reused).
+fn learned_later(store: &KnowledgeStore, row: usize, other: usize) -> bool {
+    let (a, b) = (&store.chunks()[row], &store.chunks()[other]);
+    if a.source == b.source {
+        return false;
+    }
+    let learned = |c: &super::store::StoredChunk| store.source(&c.source).map_or(c.meta.learned_at, |s| s.learned_at);
+    (learned(a), a.id) > (learned(b), b.id)
 }
 
 impl<'a> Retriever<'a> {
@@ -347,6 +377,35 @@ impl<'a> Retriever<'a> {
         };
         super::timing::mark("embed_query", start);
         self.run(query, qemb.as_deref(), opts, start)
+    }
+
+    /// [`Self::retrieve`], also returning the query's dense vector as this retrieval computed
+    /// and used it (`None` when it ran lexical-only): the same result, from the same code path.
+    /// Corrections' query-aware application (detector v3) compares it with stored statement
+    /// vectors, so the query is not embedded twice.
+    pub fn retrieve_with_query_vector(
+        &self,
+        query: &str,
+        opts: &RetrieveOptions,
+    ) -> Result<(RetrievalResult, Option<Vec<f32>>), RetrieveError> {
+        self.retrieve_traced_with_query_vector(query, opts).map(|(t, q)| (t.result, q))
+    }
+
+    /// [`Self::retrieve_with_features`] and [`Self::retrieve_with_query_vector`] in one: the
+    /// trace plus the query's dense vector (`None` when it ran lexical-only).
+    pub fn retrieve_traced_with_query_vector(
+        &self,
+        query: &str,
+        opts: &RetrieveOptions,
+    ) -> Result<(RetrievalTrace, Option<Vec<f32>>), RetrieveError> {
+        let start = Instant::now();
+        let qemb = match self.embedder {
+            Some(e) if !query.trim().is_empty() => Some(e.embed_query(query)?),
+            _ => None,
+        };
+        super::timing::mark("embed_query", start);
+        let t = self.run(query, qemb.as_deref(), opts, start)?;
+        Ok((t, qemb))
     }
 
     /// Retrieve with a query embedding computed by the caller (from the store's embedder's
@@ -496,25 +555,42 @@ impl<'a> Retriever<'a> {
             Some(_) => opts.rerank_candidates.max(opts.top_k),
             None => opts.top_k,
         };
-        let mut dup_of: Vec<Option<u64>> = vec![None; cands.len()];
-        let mut unique: Vec<(usize, HashSet<String>)> = Vec::new(); // (index in `cands`, tokens)
+        //
+        // A candidate that duplicates no group opens one; the group's later candidates are judged
+        // against it (its text and embedding), as before. Which member a group returns: the one
+        // from the most recently learned source ([`learned_later`]: a newer edition of a document
+        // must not be hidden behind the older one), the first in fused order among several from
+        // that source. The group keeps the place of the candidate that opened it.
+        let mut groups: Vec<DupGroup> = Vec::new();
         for (ci, c) in cands.iter().enumerate() {
-            if unique.len() >= head_len {
+            if groups.len() >= head_len {
                 break;
             }
             let tokens = token_set(&chunks[c.row].text);
-            let dup = unique.iter().find(|(k, kt)| {
-                let j = jaccard(&tokens, kt);
+            let dup = groups.iter_mut().find(|g| {
+                let j = jaccard(&tokens, &g.tokens);
                 j > opts.dup_jaccard
                     || (j > opts.dup_cosine_jaccard
-                        && dot(store.embedding_row(c.row), store.embedding_row(cands[*k].row)) > opts.dup_cosine)
+                        && dot(store.embedding_row(c.row), store.embedding_row(cands[g.first].row)) > opts.dup_cosine)
             });
             match dup {
-                Some((k, _)) => dup_of[ci] = Some(chunks[cands[*k].row].id),
-                None => unique.push((ci, tokens)),
+                Some(g) => {
+                    g.members.push(ci);
+                    if learned_later(store, c.row, cands[g.kept].row) {
+                        g.kept = ci;
+                    }
+                }
+                None => groups.push(DupGroup { first: ci, tokens, kept: ci, members: vec![ci] }),
             }
         }
-        let head: Vec<usize> = unique.iter().map(|(ci, _)| *ci).collect();
+        let mut dup_of: Vec<Option<u64>> = vec![None; cands.len()];
+        for g in &groups {
+            let kept_id = chunks[cands[g.kept].row].id;
+            for &m in g.members.iter().filter(|&&m| m != g.kept) {
+                dup_of[m] = Some(kept_id);
+            }
+        }
+        let head: Vec<usize> = groups.iter().map(|g| g.kept).collect();
 
         // Rerank the head: the distinct candidates are reordered by the cross-encoder's score
         // (ties keep fused order); every other candidate follows in fused order.
@@ -526,7 +602,7 @@ impl<'a> Retriever<'a> {
                 .iter()
                 .map(|&ci| {
                     let sc = &chunks[cands[ci].row];
-                    embed_text_for(store.source_title(&sc.source).unwrap_or_default(), &sc.heading_path, &sc.text)
+                    embed_text_for(&store.source_index_title(&sc.source).unwrap_or_default(), &sc.heading_path, &sc.text)
                 })
                 .collect();
             let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
@@ -613,6 +689,7 @@ impl<'a> Retriever<'a> {
                         None => c.fused,
                     },
                     relevance: features[pos].relevance,
+                    superseded_by: None,
                 }
             })
             .collect();
@@ -1078,18 +1155,16 @@ mod tests {
         let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("backup", vec![1.0, 0.0, 0.3, 0.0]);
         let r = Retriever::new(&store, Some(&emb)).unwrap();
         // Rank fusion puts /orig and /copy first (dense #1/#2 and lexical hits), so the
-        // duplicates are judged against them.
+        // duplicates are judged against them. Of the four duplicates (different sources) the
+        // one learned last, /edited, is returned, in the group's place.
         let t = r
             .retrieve_with_features("backup", &RetrieveOptions { top_k: 5, fusion: Fusion::Rrf, ..Default::default() })
             .unwrap();
         let returned: HashSet<&str> = t.result.hits.iter().map(|h| h.source.as_str()).collect();
-        let kept_dup = if returned.contains("/orig") { "/orig" } else { "/copy" };
-        assert_eq!(returned, [kept_dup, "/samevec", "/other"].into_iter().collect::<HashSet<_>>(), "{returned:?}");
-        let kept_id = store.source(kept_dup).unwrap().chunk_ids[0];
-        for s in ["/orig", "/copy", "/reworded", "/edited"] {
-            if s == kept_dup {
-                continue;
-            }
+        assert_eq!(returned, ["/edited", "/samevec", "/other"].into_iter().collect::<HashSet<_>>(), "{returned:?}");
+        assert_eq!(t.result.hits[0].source, "/edited", "the group keeps its first member's place");
+        let kept_id = store.source("/edited").unwrap().chunk_ids[0];
+        for s in ["/orig", "/copy", "/reworded"] {
             let c = t.candidates.iter().find(|c| c.source == s).unwrap();
             assert_eq!((c.returned, c.duplicate_of), (false, Some(kept_id)), "{s}");
         }
@@ -1098,6 +1173,92 @@ mod tests {
             .retrieve("backup", &RetrieveOptions { top_k: 6, dup_cosine: 2.0, dup_jaccard: 2.0, ..Default::default() })
             .unwrap();
         assert_eq!(all.hits.len(), 6);
+    }
+
+    /// A store with one chunk per `(source, text, vector, learned_at)`, learned in this order.
+    fn store_of(rows: &[(&str, &str, [f32; 4], u64)]) -> KnowledgeStore {
+        let mut store = KnowledgeStore::new("test:scripted", 4);
+        for &(src, t, v, at) in rows {
+            let d = doc(src, src, &[(&[][..], t)]);
+            let chunk = Chunk { heading_path: vec![], text: t.into(), embed_text: t.into(), ordinal: 0 };
+            store.upsert_document_at(&d, vec![chunk], vec![v.to_vec()], at).unwrap();
+        }
+        store
+    }
+
+    // Two editions of a price list: one price changed, everything else repeated word for word.
+    const PRICES_2026: &str = "Flourish bakery price list. Sourdough loaf 4.20 pounds. Rye loaf 4.80 pounds. Cinnamon bun \
+        2.90 pounds. Seeded batch loaf 3.70 pounds. Almond croissant 2.60 pounds. Orders open every weekday morning.";
+    const PRICES_2027: &str = "Flourish bakery price list. Sourdough loaf 4.60 pounds. Rye loaf 4.80 pounds. Cinnamon bun \
+        2.90 pounds. Seeded batch loaf 3.70 pounds. Almond croissant 2.60 pounds. Orders open every weekday morning.";
+
+    fn sources_of(t: &RetrievalTrace) -> Vec<&str> {
+        t.result.hits.iter().map(|h| h.source.as_str()).collect()
+    }
+
+    #[test]
+    fn a_newer_edition_is_not_hidden_behind_the_older_one() {
+        let j = jaccard(&token_set(PRICES_2026), &token_set(PRICES_2027));
+        assert!(j > 0.85, "fixture: the editions are near duplicates (jaccard {j})");
+        // The old edition matches the query a little better, so it leads the fused list; the
+        // newer edition, learned later, is returned in its place.
+        let store = store_of(&[
+            ("/docs/prices-2026.md", PRICES_2026, [1.0, 0.0, 0.0, 0.0], 1_000),
+            ("/docs/garden.md", "Plots are assigned each March.", [0.0, 0.0, 0.0, 1.0], 1_000),
+            ("/later/prices-2027.md", PRICES_2027, [0.995, 0.1, 0.0, 0.0], 2_000),
+        ]);
+        let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("sourdough loaf price", vec![1.0, 0.0, 0.1, 0.1]);
+        let r = Retriever::new(&store, Some(&emb)).unwrap();
+        let t = r.retrieve_with_features("sourdough loaf price", &RetrieveOptions::default()).unwrap();
+        let old = t.candidates.iter().find(|c| c.source == "/docs/prices-2026.md").unwrap();
+        let new = t.candidates.iter().find(|c| c.source == "/later/prices-2027.md").unwrap();
+        assert!(old.fused_rank < new.fused_rank, "fixture: the old edition ranks first in fusion");
+        assert_eq!(sources_of(&t), vec!["/later/prices-2027.md", "/docs/garden.md"]);
+        assert!(t.result.hits[0].text.contains("4.60"));
+        assert_eq!((old.returned, old.duplicate_of), (false, Some(new.chunk_id)));
+        assert_eq!((new.returned, new.duplicate_of), (true, None));
+
+        // With a reranker the newer edition is the one judged and returned.
+        let rr = KeywordReranker::new(&[("sourdough", 2.0)]);
+        let r = Retriever::new(&store, Some(&emb)).unwrap().with_reranker(&rr);
+        let t = r.retrieve_with_features("sourdough loaf price", &RetrieveOptions::default()).unwrap();
+        assert_eq!(t.result.hits[0].source, "/later/prices-2027.md");
+        assert!(t.result.hits[0].rerank_score.is_some());
+        let seen = rr.seen.lock().unwrap();
+        assert!(seen.iter().any(|p| p.contains("4.60")) && !seen.iter().any(|p| p.contains("4.20")), "{seen:?}");
+    }
+
+    #[test]
+    fn near_duplicates_learned_in_the_same_second_keep_the_one_learned_last() {
+        let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("sourdough loaf price", vec![1.0, 0.0, 0.1, 0.1]);
+        let rows = [
+            ("/a/prices.md", PRICES_2026, [1.0, 0.0, 0.0, 0.0], 1_000),
+            ("/b/prices.md", PRICES_2027, [0.995, 0.1, 0.0, 0.0], 1_000),
+        ];
+        let store = store_of(&rows);
+        let t = Retriever::new(&store, Some(&emb)).unwrap().retrieve_with_features("sourdough loaf price", &RetrieveOptions::default()).unwrap();
+        assert_eq!(sources_of(&t), vec!["/b/prices.md"]);
+        // Learning order decides, not what the text says: learned the other way round, the 2026
+        // edition is the newer memory and is the one returned.
+        let store = store_of(&[rows[1], rows[0]]);
+        let t = Retriever::new(&store, Some(&emb)).unwrap().retrieve_with_features("sourdough loaf price", &RetrieveOptions::default()).unwrap();
+        assert_eq!(sources_of(&t), vec!["/a/prices.md"]);
+    }
+
+    #[test]
+    fn near_duplicates_within_one_source_keep_the_best_ranked() {
+        // One document that repeats a paragraph: its chunks tie, and the first one (the lower
+        // chunk id) stays, as before.
+        let mut store = KnowledgeStore::new("test:scripted", 4);
+        let d = doc("/runbook.md", "Runbook", &[(&[][..], PRICES_2026)]);
+        let chunk = |ordinal| Chunk { heading_path: vec![], text: PRICES_2026.into(), embed_text: PRICES_2026.into(), ordinal };
+        store.upsert_document_at(&d, vec![chunk(0), chunk(1)], vec![vec![1.0, 0.0, 0.0, 0.0]; 2], 1_000).unwrap();
+        let ids = store.source("/runbook.md").unwrap().chunk_ids.clone();
+        let emb = ScriptedEmbedder::new("test:scripted", 4).with_query("sourdough loaf price", vec![1.0, 0.0, 0.1, 0.1]);
+        let t = Retriever::new(&store, Some(&emb)).unwrap().retrieve_with_features("sourdough loaf price", &RetrieveOptions::default()).unwrap();
+        assert_eq!(t.result.hits.iter().map(|h| h.chunk_id).collect::<Vec<_>>(), vec![ids[0]]);
+        let second = t.candidates.iter().find(|c| c.chunk_id == ids[1]).unwrap();
+        assert_eq!(second.duplicate_of, Some(ids[0]));
     }
 
     #[test]

@@ -6,7 +6,6 @@
 //!   sage search     — ranked passages from what was learned
 //!   sage remember / sources / forget / reindex / status
 //!   sage chat       — interactive chat with your local SAGE
-//!   sage node       — manage the decentralized node
 //!   sage version    — print version info
 //!   sage config     — show the config file (or its path)
 //!
@@ -14,7 +13,6 @@
 
 use clap::{Parser, Subcommand};
 use sage::distributed_knowledge::{default_brain_path, KnowledgeStore, NCAKnowledge};
-use sage::inference::default_engine;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -43,19 +41,38 @@ enum Commands {
         #[command(subcommand)]
         command: ModelCommands,
     },
-    /// v0.6, experimental: the peer-to-peer node (shares the NCA grid, never your knowledge store)
+    /// Removed in 0.8.1 (the v0.6 peer-to-peer node); prints where to look instead
+    #[command(hide = true, disable_help_flag = true)]
     Node {
-        #[command(subcommand)]
-        command: NodeCommands,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, hide = true)]
+        args: Vec<String>,
     },
-    /// v0.6, experimental: run a dream cycle on the NCA grid (brain.bin), not the knowledge store
-    Dream {
-        /// Show last N dream summaries instead of running a new dream
-        #[arg(long)]
-        show: bool,
-        /// Number of dream steps to run
-        #[arg(short, long, default_value_t = 5)]
-        steps: usize,
+    /// Offline consolidation: check everything learned for corrections (newer information that
+    /// may update older memories) and report; deterministic, never changes what was learned
+    #[cfg(not(feature = "cube"))]
+    #[command(
+        long_about = "Offline consolidation of the knowledge store. A dream rebuilds the concept index (and brings it \
+                      up to date if the store was learned before SAGE had one, or with corrections off), then checks \
+                      every pair of passages from different sources that share a name or identifier for a correction: \
+                      a newer passage that states a different value for the same thing, with a correction cue (\"now\", \
+                      \"changed to\", \"moved to\", ...).\n\n\
+                      With corrections on (the default), search ranks each newer passage above the one it updates and \
+                      marks the older one, when the question asks about what changed. With [memory] corrections = false \
+                      in config.toml, the dream reports what it found as candidates, and search doesn't use them.\n\n\
+                      Offline (no network, no LLM), deterministic and idempotent: dreaming twice with nothing new finds \
+                      the same. It never changes or deletes what was learned (knowledge.bin); it writes cube.index.bin, \
+                      cube.bin and cube.dreams.jsonl in the data directory."
+    )]
+    Dream(DreamArgs),
+    /// Dream (Memory Cube research build): link sentences across documents that name the same
+    /// thing, and find corrections; offline, deterministic. --grid runs the v0.6 NCA-grid dream
+    #[cfg(feature = "cube")]
+    Dream(CubeDreamArgs),
+    /// Memory Cube (research build): read-only views of the cube files
+    #[cfg(feature = "cube")]
+    Cube {
+        #[command(subcommand)]
+        command: CubeCommands,
     },
     /// v0.6, experimental: statistics about the NCA grid (brain.bin), not the knowledge store
     Insights,
@@ -83,8 +100,8 @@ enum Commands {
     Export {
         /// Output file path (e.g., my_knowledge.sage)
         file: String,
-        /// Export only the diff since last export (for "sneakernet" sharing)
-        #[arg(long)]
+        /// Removed in 0.8.1 (diff export for the v0.6 network)
+        #[arg(long, hide = true)]
         share: bool,
     },
     /// v0.6, experimental: merge a .sage file into the NCA grid (brain.bin)
@@ -94,8 +111,8 @@ enum Commands {
         /// Merge weight for incoming knowledge (0.0-1.0, default 0.5)
         #[arg(short, long, default_value_t = 0.5)]
         weight: f64,
-        /// Merge a diff file (from --share export)
-        #[arg(long)]
+        /// Removed in 0.8.1 (diff import for the v0.6 network)
+        #[arg(long, hide = true)]
         merge: bool,
     },
     /// Search what SAGE has learned: ranked passages with their source
@@ -111,6 +128,9 @@ enum Commands {
         /// Keyword (BM25) search only: no embedding model is loaded
         #[arg(long)]
         lexical_only: bool,
+        #[cfg(feature = "cube")]
+        #[command(flatten)]
+        cube: CubeFlags,
     },
     /// Ask a question: an answer from what SAGE has learned, with citations, or "I don't know"
     Ask {
@@ -131,6 +151,9 @@ enum Commands {
         /// Don't record which passages the answer used
         #[arg(long)]
         no_record: bool,
+        #[cfg(feature = "cube")]
+        #[command(flatten)]
+        cube: CubeFlags,
     },
     /// Remember a note (stored as its own source, "note:...")
     Remember {
@@ -142,6 +165,14 @@ enum Commands {
         /// Output as JSON
         #[arg(long)]
         json: bool,
+        /// Memory Cube (research build): also update cube.index.bin and run the online correction check
+        #[cfg(feature = "cube")]
+        #[arg(long)]
+        cube: bool,
+        /// Memory Cube: the corrections detector, a3 (default) or a5 (detector v2)
+        #[cfg(feature = "cube")]
+        #[arg(long, value_enum, value_name = "DETECTOR", requires = "cube")]
+        cube_corr: Option<cube_cli::CubeCorrArg>,
     },
     /// List what SAGE has learned
     Sources {
@@ -156,6 +187,10 @@ enum Commands {
         /// Don't ask for confirmation
         #[arg(short = 'y', long)]
         yes: bool,
+        /// Memory Cube (research build): also update cube.index.bin
+        #[cfg(feature = "cube")]
+        #[arg(long)]
+        cube: bool,
     },
     /// Re-embed everything with another embedder (e.g. to move a v0.6 store to the default)
     Reindex {
@@ -212,6 +247,14 @@ enum Commands {
         /// No longer used (v0.6): documents are chunked by their headings and the embedder's window
         #[arg(short = 'c', long, hide = true, value_name = "N")]
         chunk_size: Option<usize>,
+        /// Memory Cube (research build): also update cube.index.bin and run the online correction check
+        #[cfg(feature = "cube")]
+        #[arg(long)]
+        cube: bool,
+        /// Memory Cube: the corrections detector, a3 (default) or a5 (detector v2)
+        #[cfg(feature = "cube")]
+        #[arg(long, value_enum, value_name = "DETECTOR", requires = "cube")]
+        cube_corr: Option<cube_cli::CubeCorrArg>,
     },
     /// Train the NCA-native language head on a corpus (research build only)
     // Hidden in default builds; running it there prints that the research feature is missing.
@@ -259,14 +302,11 @@ enum Commands {
                       claude mcp add sage -- sage mcp"
     )]
     Mcp,
-    /// v0.6, experimental: OpenAI-compatible API server in front of a running `sage node`
+    /// Removed in 0.8.1 (the v0.6 API server in front of `sage node`); prints where to look instead
+    #[command(hide = true, disable_help_flag = true)]
     Api {
-        /// HTTP API port (default 19176)
-        #[arg(short, long)]
-        port: Option<u16>,
-        /// SAGE node TCP port (default 19175)
-        #[arg(long)]
-        node_port: Option<u16>,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, hide = true)]
+        args: Vec<String>,
     },
 }
 
@@ -409,69 +449,6 @@ enum TrainCommands {
     },
 }
 
-#[derive(Subcommand)]
-enum NodeCommands {
-    /// Start the SAGE node
-    Start {
-        /// Port for peer gossip (default: 4001, 0 = random)
-        #[arg(short, long, default_value_t = 4001)]
-        port: u16,
-        /// Port for chat connections
-        #[arg(long, default_value_t = 19175)]
-        chat_port: u16,
-        /// Sync interval in seconds
-        #[arg(long, default_value_t = 300)]
-        sync_interval: u64,
-        /// Disable mDNS discovery
-        #[arg(long)]
-        no_mdns: bool,
-        /// Run in foreground (don't daemonize)
-        #[arg(short, long)]
-        foreground: bool,
-        /// Run as background daemon
-        #[arg(long)]
-        daemon: bool,
-        /// Internal flag: running as daemon (hidden)
-        #[arg(long, hide = true)]
-        daemon_internal: bool,
-        /// Post node stats to whatssage.ai every 60 s (off unless given): node name and id,
-        /// version, uptime, peer and pattern counts, grid usage. Nothing you learned
-        #[arg(long)]
-        beacon: bool,
-        /// No longer needed: the stats beacon is off unless --beacon is given
-        #[arg(long, hide = true, conflicts_with = "beacon")]
-        no_beacon: bool,
-    },
-    /// Stop the running SAGE node
-    Stop,
-    /// Show node status
-    Status,
-    /// Check node health
-    Health,
-    /// Generate an invite link for direct peer connection
-    Invite,
-    /// Join a peer using an invite code
-    Join {
-        /// The invite code to join
-        code: String,
-    },
-    /// Show the last 50 lines of the node log
-    Logs {
-        /// Follow the log output (like tail -f)
-        #[arg(short, long)]
-        follow: bool,
-        /// Number of lines to show
-        #[arg(short, long, default_value_t = 50)]
-        lines: usize,
-    },
-    /// Export node stats as JSON for whatssage.ai
-    Stats {
-        /// Output as JSON
-        #[arg(long)]
-        json: bool,
-    },
-}
-
 // Data directory: `sage::paths::sage_home()` ($SAGE_HOME, default ~/.sage).
 use sage::paths::sage_home;
 
@@ -483,13 +460,28 @@ fn main() {
     match cli.command {
         None => run_chat(ChatArgs::defaults()),
         Some(Commands::Chat(args)) => run_chat(args),
-        Some(Commands::Dream { show, steps }) => {
-            if show {
-                run_dream_show();
+        #[cfg(not(feature = "cube"))]
+        Some(Commands::Dream(args)) => {
+            if args.grid {
+                run_grid_dream(args.show, args.steps);
+            } else if args.list {
+                run_corrections_list(args.json);
             } else {
-                run_dream(steps);
+                run_corrections_dream(args.json);
             }
         }
+        #[cfg(feature = "cube")]
+        Some(Commands::Dream(args)) => {
+            if args.grid {
+                run_grid_dream(args.show, args.steps);
+            } else if args.product {
+                run_corrections_dream(args.json);
+            } else {
+                cube_cli::run_dream(&args);
+            }
+        }
+        #[cfg(feature = "cube")]
+        Some(Commands::Cube { command }) => cube_cli::run_cube(&command),
         Some(Commands::Insights) => {
             run_insights();
         }
@@ -519,39 +511,6 @@ fn main() {
                 println!("build features: {}", features.join(", "));
             }
         }
-        Some(Commands::Api { port, node_port }) => {
-            let api_port = port.unwrap_or(19176);
-            let node_p = node_port.unwrap_or(19175);
-            let exe_dir = std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-                .unwrap_or_else(|| std::path::PathBuf::from("."));
-            let api_bin = exe_dir.join("sage-api");
-            if api_bin.exists() {
-                eprintln!("🌐 Starting SAGE API server on port {}...", api_port);
-                let result = std::process::Command::new(&api_bin)
-                    .args(["--api-port", &api_port.to_string(), "--port", &node_p.to_string()])
-                    .status();
-                match result {
-                    Ok(status) if !status.success() => {
-                        eprintln!("❌ API server exited with error");
-                        std::process::exit(1);
-                    }
-                    Err(e) => {
-                        eprintln!("❌ Could not start API server: {}", e);
-                        eprintln!("   Make sure sage-api is installed alongside sage");
-                        std::process::exit(1);
-                    }
-                    Ok(_) => {}
-                }
-            } else {
-                eprintln!("❌ sage-api binary not found at {}", api_bin.display());
-                eprintln!("   The API server is a separate binary. Install it with:");
-                eprintln!("   cargo install --path . --bin sage-api");
-                eprintln!("   Or run directly: sage-api --api-port {}", api_port);
-                std::process::exit(1);
-            }
-        }
         Some(Commands::Config { path }) => {
             let config_path = sage_home().join("config.toml");
             if path {
@@ -573,37 +532,74 @@ fn main() {
         Some(Commands::Status { json }) => {
             run_status(json);
         }
-        Some(Commands::Export { file, share }) => {
-            if share {
-                run_export_share(&file);
-            } else {
-                run_export(&file);
-            }
-        }
-        Some(Commands::Import {
-            file,
-            weight,
-            merge,
+        Some(Commands::Export { share: true, .. }) => removed_in_0_8_1("sage export --share"),
+        Some(Commands::Export { file, .. }) => run_export(&file),
+        Some(Commands::Import { merge: true, .. }) => removed_in_0_8_1("sage import --merge"),
+        Some(Commands::Import { file, weight, .. }) => run_import(&file, weight),
+        Some(Commands::Node { .. }) => removed_in_0_8_1("sage node"),
+        Some(Commands::Api { .. }) => removed_in_0_8_1("sage api"),
+        Some(Commands::Search {
+            query,
+            limit,
+            json,
+            lexical_only,
+            #[cfg(feature = "cube")]
+            cube,
         }) => {
-            if merge {
-                run_import_merge(&file, weight);
-            } else {
-                run_import(&file, weight);
+            #[cfg(feature = "cube")]
+            if cube.cube {
+                cube_cli::run_search(&query, limit, json, lexical_only, &cube);
+                return;
             }
-        }
-        Some(Commands::Search { query, limit, json, lexical_only }) => {
             run_search(&query, limit, json, lexical_only);
         }
-        Some(Commands::Ask { question, json, no_llm, k, lexical_only, no_record }) => {
+        Some(Commands::Ask {
+            question,
+            json,
+            no_llm,
+            k,
+            lexical_only,
+            no_record,
+            #[cfg(feature = "cube")]
+            cube,
+        }) => {
+            #[cfg(feature = "cube")]
+            if cube.cube {
+                cube_cli::run_ask(&question, json, no_llm, k, lexical_only, !no_record, &cube);
+                return;
+            }
             run_ask(&question, json, no_llm, k, lexical_only, !no_record);
         }
-        Some(Commands::Remember { text, important, json }) => {
+        Some(Commands::Remember {
+            text,
+            important,
+            json,
+            #[cfg(feature = "cube")]
+            cube,
+            #[cfg(feature = "cube")]
+            cube_corr,
+        }) => {
+            #[cfg(feature = "cube")]
+            if cube {
+                cube_cli::run_remember(&text, important, json, cube_corr);
+                return;
+            }
             run_remember(&text, important, json);
         }
         Some(Commands::Sources { json }) => {
             run_sources(json);
         }
-        Some(Commands::Forget { source, yes }) => {
+        Some(Commands::Forget {
+            source,
+            yes,
+            #[cfg(feature = "cube")]
+            cube,
+        }) => {
+            #[cfg(feature = "cube")]
+            if cube {
+                cube_cli::run_forget(&source, yes);
+                return;
+            }
             run_forget(&source, yes);
         }
         Some(Commands::Reindex { embedder, yes }) => {
@@ -629,12 +625,29 @@ fn main() {
         Some(Commands::Prune { threshold, dry_run }) => {
             run_prune(threshold, dry_run);
         }
-        Some(Commands::Learn { paths, recursive, embedder, important, json, fastembed, chunk_size }) => {
+        Some(Commands::Learn {
+            paths,
+            recursive,
+            embedder,
+            important,
+            json,
+            fastembed,
+            chunk_size,
+            #[cfg(feature = "cube")]
+            cube,
+            #[cfg(feature = "cube")]
+            cube_corr,
+        }) => {
             if fastembed {
                 eprintln!("note: --fastembed no longer applies: each knowledge store records its embedder (see `sage status`)");
             }
             if chunk_size.is_some() {
                 eprintln!("note: --chunk-size no longer applies: documents are chunked by their headings to fit the embedder");
+            }
+            #[cfg(feature = "cube")]
+            if cube {
+                cube_cli::run_learn(&paths, recursive, embedder, important, json, cube_corr);
+                return;
             }
             run_learn(&paths, recursive, embedder, important, json);
         }
@@ -670,69 +683,104 @@ fn main() {
             }
             SpecialistCommands::Fire { name, json } => run_specialist_fire(&name, json),
         },
-        Some(Commands::Node { command }) => match command {
-            NodeCommands::Start {
-                port,
-                chat_port,
-                sync_interval,
-                no_mdns,
-                foreground,
-                daemon,
-                daemon_internal,
-                beacon,
-                no_beacon: _,
-            } => {
-                if foreground || daemon_internal {
-                    // Run directly (foreground mode or we ARE the daemon)
-                    if daemon_internal {
-                        // Write PID file
-                        let pid_file = sage_home().join("node.pid");
-                        let _ = std::fs::create_dir_all(sage_home());
-                        let _ = std::fs::write(&pid_file, std::process::id().to_string());
-                    }
-                    run_node_start(
-                        port,
-                        chat_port,
-                        sync_interval,
-                        no_mdns,
-                        foreground,
-                        beacon,
-                    );
-                    if daemon_internal {
-                        // Clean up PID file on exit
-                        let _ = std::fs::remove_file(sage_home().join("node.pid"));
-                    }
-                } else if daemon {
-                    // Explicit --daemon flag: daemonize
-                    daemonize_node(port, chat_port, sync_interval, no_mdns, beacon);
-                } else {
-                    // Default: daemonize (original behavior)
-                    daemonize_node(port, chat_port, sync_interval, no_mdns, beacon);
-                }
-            }
-            NodeCommands::Stop => {
-                run_node_stop();
-            }
-            NodeCommands::Status => {
-                run_node_status();
-            }
-            NodeCommands::Health => {
-                run_node_health();
-            }
-            NodeCommands::Invite => {
-                run_node_invite();
-            }
-            NodeCommands::Join { code } => {
-                run_node_join(&code);
-            }
-            NodeCommands::Logs { follow, lines } => {
-                run_node_logs(follow, lines);
-            }
-            NodeCommands::Stats { json } => {
-                run_node_stats(json);
-            }
-        },
     }
+}
+
+/// `sage dream` options (default build).
+#[derive(clap::Args)]
+struct DreamArgs {
+    /// Print the digest as one JSON object on stdout (the human lines go to stderr)
+    #[arg(long)]
+    json: bool,
+    /// List every correction record in cube.index.bin and cube.bin instead of dreaming
+    /// (read-only: runs no dream, writes nothing)
+    #[arg(long)]
+    list: bool,
+    /// Run the v0.6 NCA-grid dream (brain.bin) instead: research builds only (--features research)
+    #[arg(long, hide = true)]
+    grid: bool,
+    /// With --grid: show the last grid-dream summaries instead of running one
+    #[arg(long, requires = "grid", hide = true)]
+    show: bool,
+    /// With --grid: number of dream steps to run
+    #[arg(short, long, default_value_t = 5, hide = true)]
+    steps: usize,
+}
+
+/// `sage dream`: the product's offline consolidation (concept index and corrections).
+fn run_corrections_dream(json: bool) {
+    let mut sage = open_sage();
+    let v = sage.dream().unwrap_or_else(|e| fail(e));
+    let lines: Vec<String> =
+        v["digest"].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    if json {
+        for l in &lines {
+            eprintln!("{}", sage::app::terminal_safe(l));
+        }
+        print_json(&v);
+    } else {
+        for l in &lines {
+            println!("{}", sage::app::terminal_safe(l));
+        }
+    }
+}
+
+/// `sage dream --list`: every correction record of both files, read-only.
+#[cfg(not(feature = "cube"))]
+fn run_corrections_list(json: bool) {
+    let sage = open_sage();
+    let v = sage.list_corrections().unwrap_or_else(|e| fail(e));
+    if json {
+        print_json(&v);
+        return;
+    }
+    let recs = v["records"].as_array().cloned().unwrap_or_default();
+    println!(
+        "{} correction record{} (detector in use: v{}, {}; corrections {}).",
+        recs.len(),
+        if recs.len() == 1 { "" } else { "s" },
+        v["detector_in_use"],
+        v["application"].as_str().unwrap_or("?"),
+        if v["enabled"].as_bool() == Some(true) { "on" } else { "off" },
+    );
+    for (name, f) in v["files"].as_object().into_iter().flatten() {
+        if let Some(why) = f["out_of_date"].as_str() {
+            println!("  {name} is out of date ({why}): search uses none of its records until `sage dream` rebuilds it.");
+        }
+    }
+    let s = |x: &serde_json::Value| x.as_str().unwrap_or("").to_string();
+    for r in &recs {
+        println!(
+            "  - [{} {} v{} {}] {} ({}) → {} ({})",
+            s(&r["status"]),
+            s(&r["file"]),
+            r["detector"],
+            s(&r["vtype"]),
+            r["new"]["chunk_id"],
+            sage::app::terminal_safe(&s(&r["new"]["sentence"])),
+            r["old"]["chunk_id"],
+            sage::app::terminal_safe(&s(&r["old"]["sentence"])),
+        );
+    }
+}
+
+/// `sage dream --grid`: the v0.6 NCA-grid dream, research code (`--features research`).
+#[cfg(feature = "research")]
+fn run_grid_dream(show: bool, steps: usize) {
+    if show {
+        run_dream_show();
+    } else {
+        run_dream(steps);
+    }
+}
+
+#[cfg(not(feature = "research"))]
+fn run_grid_dream(_show: bool, _steps: usize) {
+    eprintln!(
+        "The v0.6 NCA-grid dream (brain.bin) is research code and not part of this build: build SAGE with \
+         `--features research` to run it.\n`sage dream` without --grid consolidates what you have learned (corrections)."
+    );
+    std::process::exit(2);
 }
 
 /// `sage observe` options (see `sage observe --help`).
@@ -904,1180 +952,6 @@ fn run_chat(args: ChatArgs) {
     let opts = sage::chat_tui::ChatOptions { no_llm: args.no_llm, top_k: args.k.max(1), plain: args.plain };
     if let Err(e) = sage::chat_tui::run(sage.with_config(config), &opts) {
         fail(e);
-    }
-}
-
-/// Daemonize: re-exec self with --daemon-internal, redirect output to log file.
-fn daemonize_node(port: u16, chat_port: u16, sync_interval: u64, no_mdns: bool, beacon: bool) {
-    use sage::network::identity::NodeIdentity;
-
-    let home = sage_home();
-    let _ = std::fs::create_dir_all(&home);
-    let pid_file = home.join("node.pid");
-    let log_file = home.join("node.log");
-
-    // Check if already running
-    if pid_file.exists() {
-        if let Ok(pid_str) = std::fs::read_to_string(&pid_file) {
-            if let Ok(pid) = pid_str.trim().parse::<u32>() {
-                // Check if process is alive
-                #[cfg(unix)]
-                {
-                    let status = std::process::Command::new("kill")
-                        .args(["-0", &pid.to_string()])
-                        .stderr(std::process::Stdio::null())
-                        .status();
-                    if status.map(|s| s.success()).unwrap_or(false) {
-                        eprintln!("SAGE node is already running (PID {pid})");
-                        eprintln!("Run `sage node stop` first, or `sage node status` to check.");
-                        std::process::exit(1);
-                    }
-                }
-                // Stale PID file, remove it
-                let _ = std::fs::remove_file(&pid_file);
-            }
-        }
-    }
-
-    // Check if port is already in use before daemonizing
-    if port != 0 {
-        let addr = format!("0.0.0.0:{}", port);
-        match std::net::TcpListener::bind(&addr) {
-            Ok(_listener) => {
-                // Port is available, listener will be dropped and released
-            }
-            Err(e) => {
-                eprintln!("Error: Port {} is already in use: {}", port, e);
-                eprintln!("Run `sage node stop` first, or choose a different port with --port.");
-                std::process::exit(1);
-            }
-        }
-    }
-
-    // Load identity to show the node name
-    let identity = NodeIdentity::load_or_generate(None).ok();
-    let node_name = identity
-        .as_ref()
-        .map(|i| i.human_name.as_str())
-        .unwrap_or("unknown");
-    let node_id = identity
-        .as_ref()
-        .map(|i| i.node_id.as_str())
-        .unwrap_or("unknown");
-
-    let exe = std::env::current_exe().expect("Failed to determine executable path");
-    let log = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&log_file)
-        .expect("Failed to open log file");
-    let log_err = log.try_clone().expect("Failed to clone log file handle");
-
-    let mut cmd = std::process::Command::new(exe);
-    cmd.args(["node", "start", "--daemon-internal"])
-        .arg("--port")
-        .arg(port.to_string())
-        .arg("--chat-port")
-        .arg(chat_port.to_string())
-        .arg("--sync-interval")
-        .arg(sync_interval.to_string());
-    if no_mdns {
-        cmd.arg("--no-mdns");
-    }
-    if beacon {
-        cmd.arg("--beacon");
-    }
-    cmd.stdout(log)
-        .stderr(log_err)
-        .stdin(std::process::Stdio::null());
-
-    // Detach from parent process group on Unix
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
-
-    match cmd.spawn() {
-        Ok(child) => {
-            // Wait a moment to check if daemon started successfully
-            std::thread::sleep(std::time::Duration::from_millis(500));
-
-            println!("🌐 Starting SAGE node...");
-            println!("🔑 Node ID: {} ({})", node_name, node_id);
-            println!("📡 Listening on: /ip4/0.0.0.0/tcp/{}", port);
-            println!("🔍 Searching for peers...");
-            println!(
-                "✅ Node running (PID {}). Press Ctrl+C to stop.",
-                child.id()
-            );
-            println!();
-            println!("   Log: {}", log_file.display());
-            println!("   Stop: sage node stop");
-        }
-        Err(e) => {
-            eprintln!("Failed to start daemon: {e}");
-            std::process::exit(1);
-        }
-    }
-}
-
-/// Default bootstrap nodes for SAGE network discovery.
-const BOOTSTRAP_NODES: &[&str] = &[
-    // Placeholder bootstrap node - replace with actual when deployed
-    // "/ip4/bootstrap.whatssage.ai/tcp/4001/p2p/12D3KooWDpJ7As7BWAwRMfu1VU2WCqNjvq387JEYKDBj4kx6nXTN",
-];
-
-/// Live network stats for the node UI
-#[derive(Clone, Default)]
-struct LiveNodeStats {
-    peers_connected: usize,
-    #[allow(dead_code)]
-    patterns_received: u64,
-    #[allow(dead_code)]
-    patterns_sent: u64,
-    start_time: Option<std::time::Instant>,
-}
-
-impl LiveNodeStats {
-    fn uptime_str(&self) -> String {
-        match self.start_time {
-            Some(start) => {
-                let secs = start.elapsed().as_secs();
-                if secs < 60 {
-                    format!("{}s", secs)
-                } else if secs < 3600 {
-                    format!("{}m {}s", secs / 60, secs % 60)
-                } else {
-                    let h = secs / 3600;
-                    let m = (secs % 3600) / 60;
-                    format!("{}h {}m", h, m)
-                }
-            }
-            None => "0s".to_string(),
-        }
-    }
-}
-
-/// Start the SAGE node with live knowledge feed.
-fn run_node_start(
-    port: u16,
-    chat_port: u16,
-    sync_interval: u64,
-    no_mdns: bool,
-    foreground: bool,
-    beacon: bool,
-) {
-    use sage::network::contribution::ContributionStats;
-    use sage::network::gossip::GossipTransport;
-    use sage::network::identity::NodeIdentity;
-    use sage::network::libp2p_transport::{Libp2pConfig, Libp2pTransport};
-    use sage::network::{NetworkConfig, NetworkManager};
-    use std::io::Write;
-    use std::sync::Arc;
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    use tokio::net::TcpListener;
-    use tokio::sync::Mutex;
-
-    let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
-    rt.block_on(async {
-        // Capture start time for accurate uptime calculation
-        let node_start_time = std::time::Instant::now();
-
-        let brain_path = default_brain_path();
-        let mut knowledge = NCAKnowledge::new();
-        // The node saves the brain periodically, so an existing brain that can't be
-        // read must stop it rather than be replaced with an empty one.
-        if let Err(e) = knowledge.load_if_exists(&brain_path) {
-            eprintln!("❌ {e}");
-            eprintln!("   Refusing to start: saving would replace it with an empty brain.");
-            eprintln!("   Move the file aside (or restore a backup) and start again.");
-            std::process::exit(1);
-        }
-        let initial_cells = knowledge.active_knowledge(0.01).len();
-        let knowledge: Arc<Mutex<NCAKnowledge>> = Arc::new(Mutex::new(knowledge));
-
-        // Load contribution stats
-        let contrib = Arc::new(Mutex::new(ContributionStats::load_or_create()));
-
-        let identity =
-            NodeIdentity::load_or_generate(None).expect("Failed to load/create node identity");
-
-        // Check if gossip port is available
-        if port != 0 {
-            let addr = format!("0.0.0.0:{}", port);
-            match std::net::TcpListener::bind(&addr) {
-                Ok(listener) => {
-                    drop(listener); // Release the port immediately
-                }
-                Err(e) => {
-                    eprintln!();
-                    eprintln!("❌ Error: Port {} is already in use: {}", port, e);
-                    eprintln!();
-                    eprintln!("Try one of these:");
-                    eprintln!("  • Run `sage node stop` to stop an existing node");
-                    eprintln!("  • Use a different port: `sage node start --port 4002`");
-                    eprintln!("  • Use a random port: `sage node start --port 0`");
-                    std::process::exit(1);
-                }
-            }
-        }
-
-        // Check if chat port is available
-        let chat_addr = format!("0.0.0.0:{}", chat_port);
-        match std::net::TcpListener::bind(&chat_addr) {
-            Ok(listener) => {
-                drop(listener); // Release the port
-            }
-            Err(e) => {
-                eprintln!();
-                eprintln!("❌ Error: Chat port {} is already in use: {}", chat_port, e);
-                eprintln!();
-                eprintln!("Try one of these:");
-                eprintln!("  • Run `sage node stop` to stop an existing node");
-                eprintln!("  • Use a different chat port: `sage node start --chat-port 19176`");
-                std::process::exit(1);
-            }
-        }
-
-        // Get contribution tier
-        let tier = {
-            let c = contrib.lock().await;
-            c.tier()
-        };
-
-        // Print the live knowledge feed header
-        println!();
-        println!("🌐 SAGE Node — {}", identity.human_name);
-        println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        println!("✅ Listening on /ip4/0.0.0.0/tcp/{}", port);
-        println!("💾 Brain: {} active cells", initial_cells);
-        println!("{} Contribution tier: {}", tier.emoji(), tier.name());
-        if beacon {
-            println!("📊 Stats beacon: on (node stats go to whatssage.ai every 60 s)");
-        } else {
-            println!("📊 Stats beacon: off (--beacon shares node stats with whatssage.ai)");
-        }
-        println!("🔍 Searching for peers on local network...");
-        println!();
-
-        let net_config = NetworkConfig {
-            listen_port: port,
-            mdns_enabled: !no_mdns,
-            sync_interval_secs: sync_interval,
-            ..Default::default()
-        };
-
-        let _net = NetworkManager::new(identity.clone(), net_config);
-
-        // Load config from ~/.sage/config.toml
-        let sage_config = sage::config::load_config();
-
-        // Start libp2p transport for real peer discovery
-        // Bootstrap sources: 1) hardcoded defaults, 2) config.toml, 3) bootstrap_peers.txt
-        let mut all_bootstrap: Vec<String> = BOOTSTRAP_NODES.iter().map(|s| s.to_string()).collect();
-
-        // Add bootstrap peers from config.toml
-        for peer in &sage_config.network.bootstrap_peers {
-            if !peer.is_empty() && !all_bootstrap.contains(peer) {
-                all_bootstrap.push(peer.clone());
-            }
-        }
-
-        // Also load custom bootstrap peers from file
-        let bootstrap_path = sage_home().join("bootstrap_peers.txt");
-        if bootstrap_path.exists() {
-            if let Ok(content) = std::fs::read_to_string(&bootstrap_path) {
-                for line in content.lines() {
-                    let line = line.trim();
-                    if !line.is_empty() && !all_bootstrap.contains(&line.to_string()) {
-                        all_bootstrap.push(line.to_string());
-                    }
-                }
-            }
-        }
-
-        let libp2p_config = Libp2pConfig {
-            listen_port: port,
-            mdns_enabled: !no_mdns,
-            bootstrap_nodes: all_bootstrap,
-        };
-        let transport = Arc::new(Libp2pTransport::new(libp2p_config, Some(identity.to_libp2p_keypair())));
-
-        match transport.start().await {
-            Ok(()) => {}
-            Err(e) => {
-                eprintln!();
-                eprintln!("❌ Error starting network transport: {}", e);
-                std::process::exit(1);
-            }
-        }
-
-        // Chat listener
-        let chat_listener = match TcpListener::bind(format!("0.0.0.0:{chat_port}")).await {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!();
-                eprintln!("❌ Error: Failed to bind chat port {}: {}", chat_port, e);
-                std::process::exit(1);
-            }
-        };
-
-        // Live stats tracking
-        let live_stats = Arc::new(Mutex::new(LiveNodeStats {
-            start_time: Some(std::time::Instant::now()),
-            ..Default::default()
-        }));
-
-        // Track connected peer names for display
-        let peer_names: Arc<Mutex<std::collections::HashMap<String, String>>> =
-            Arc::new(Mutex::new(std::collections::HashMap::new()));
-
-        // Peer discovery and live feed task
-        let transport_clone = transport.clone();
-        let live_stats_clone = live_stats.clone();
-        let peer_names_clone = peer_names.clone();
-        let contrib_clone = contrib.clone();
-        let is_foreground = foreground;
-        let discovery_task = tokio::spawn(async move {
-            let mut last_peers: std::collections::HashSet<String> = std::collections::HashSet::new();
-            let mut last_stats_line_len = 0usize;
-
-            loop {
-                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-
-                let current_peers = transport_clone.connected_peers().await;
-                let current_set: std::collections::HashSet<String> = current_peers.iter().cloned().collect();
-
-                // Check for new connections
-                for peer_id in current_set.difference(&last_peers) {
-                    // Generate a human-readable name for the peer
-                    let peer_name = generate_peer_display_name(peer_id);
-                    let short_addr = peer_id.chars().take(20).collect::<String>();
-
-                    let timestamp = chrono::Local::now().format("%H:%M:%S");
-                    println!("[{}] 🤝 {} connected    ({}...)", timestamp, peer_name, short_addr);
-
-                    // Store peer name
-                    peer_names_clone.lock().await.insert(peer_id.clone(), peer_name.clone());
-
-                    // Update contribution stats
-                    {
-                        let mut c = contrib_clone.lock().await;
-                        c.unique_peers.insert(peer_id.clone());
-                    }
-                }
-
-                // Check for disconnections
-                for peer_id in last_peers.difference(&current_set) {
-                    let peer_name = peer_names_clone.lock().await.get(peer_id).cloned()
-                        .unwrap_or_else(|| "unknown".to_string());
-                    let timestamp = chrono::Local::now().format("%H:%M:%S");
-                    println!("[{}] 👋 {} disconnected", timestamp, peer_name);
-                }
-
-                // Update live stats
-                {
-                    let mut stats = live_stats_clone.lock().await;
-                    stats.peers_connected = current_set.len();
-                }
-
-                // Update stats line (only in foreground mode)
-                if is_foreground {
-                    let stats = live_stats_clone.lock().await;
-                    let contrib = contrib_clone.lock().await;
-
-                    let stats_line = format!(
-                        "\rNetwork stats: {} peers | {} received | {} sent | uptime {}",
-                        stats.peers_connected,
-                        contrib.patterns_received,
-                        contrib.patterns_sent,
-                        stats.uptime_str()
-                    );
-
-                    // Clear previous line and print new one
-                    let padding = " ".repeat(last_stats_line_len.saturating_sub(stats_line.len()));
-                    print!("{}{}", stats_line, padding);
-                    let _ = std::io::stdout().flush();
-                    last_stats_line_len = stats_line.len();
-                }
-
-                last_peers = current_set;
-            }
-        });
-
-        // Log sync events
-        let sync_log_path = sage_home().join("sync.log");
-
-        let k = knowledge.clone();
-        tokio::spawn(async move {
-            loop {
-                if let Ok((stream, _addr)) = chat_listener.accept().await {
-                    let k2 = k.clone();
-                    tokio::spawn(async move {
-                        let (reader, mut writer) = stream.into_split();
-                        let mut lines = BufReader::new(reader).lines();
-                        let _ = writer.write_all(b"SAGE node connected.\n").await;
-                        while let Ok(Some(line)) = lines.next_line().await {
-                            let line = line.trim().to_string();
-                            if line.is_empty() {
-                                continue;
-                            }
-                            if line == "/quit" {
-                                break;
-                            }
-                            // Strip CHAT prefix if sent by sage-api
-                            let query = if let Some(stripped) = line.strip_prefix("CHAT ") {
-                                stripped.to_string()
-                            } else {
-                                line.clone()
-                            };
-
-                            // Try the default generator first (embedded/Ollama; the NCA
-                            // generators only in a research build with SAGE_EXPERIMENTAL_NCA_LM=1)
-                            let mut response = tokio::task::spawn_blocking({
-                                let query = query.clone();
-                                move || {
-                                    let engine = default_engine();
-                                    let prompt = format!("User: {}\nAssistant:", query);
-                                    match engine.generate(&prompt, 100) {
-                                        Ok(text) if !text.is_empty() && !text.starts_with("I'm SAGE") => text,
-                                        _ => String::new()
-                                    }
-                                }
-                            }).await.unwrap_or_default();
-
-                            // Fallback to NCA knowledge grid if language head returns empty
-                            if response.is_empty() {
-                                let k3: tokio::sync::MutexGuard<'_, NCAKnowledge> = k2.lock().await;
-                                let results = k3.query(&query, 5);
-                                drop(k3);
-                                response = if results.is_empty() {
-                                    format!("I'm SAGE — a decentralized AI running on a Neural Cellular Automata grid. My brain is still learning (0 patterns matched for: \"{}\"). Ask me about my architecture, or try again after I've learned more from the network.", query)
-                                } else {
-                                    let context: Vec<String> = results.iter().map(|r| {
-                                        format!("pattern at [{},{}] (relevance {:.3})", r.position.0, r.position.1, r.relevance)
-                                    }).collect();
-                                    format!("I found {} relevant patterns in my NCA grid for \"{}\": {}. I'm SAGE — a distributed AI that learns from every conversation and shares knowledge across nodes.", results.len(), query, context.join(", "))
-                                }
-                            }
-
-                            // Send response as TOKEN lines (sage-api protocol)
-                            for word in response.split('\n') {
-                                let msg = format!("TOKEN {}\n", word);
-                                let _ = writer.write_all(msg.as_bytes()).await;
-                            }
-                            let _ = writer.write_all(b"DONE\n").await;
-                        }
-                    });
-                }
-            }
-        });
-
-        // Periodic brain save + sync logging + contribution save
-        let k = knowledge.clone();
-        let bp = brain_path.clone();
-        let slp = sync_log_path.clone();
-        let contrib_save = contrib.clone();
-        tokio::spawn(async move {
-            let mut interval = tokio::time::interval(std::time::Duration::from_secs(sync_interval));
-            loop {
-                interval.tick().await;
-                let k: tokio::sync::MutexGuard<'_, NCAKnowledge> = k.lock().await;
-                if let Err(e) = k.save(&bp) {
-                    eprintln!("Brain save error: {e}");
-                } else {
-                    // Log the auto-save
-                    if let Ok(mut file) = std::fs::OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(&slp)
-                    {
-                        let timestamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
-                        let _ = writeln!(file, "[{}] Auto-save: {} active cells", timestamp, k.active_knowledge(0.01).len());
-                    }
-                }
-
-                // Save contribution stats
-                {
-                    let mut c = contrib_save.lock().await;
-                    c.update_uptime();
-                    let _ = c.save();
-                }
-            }
-        });
-
-        // Stats beacon task (opt-in with --beacon) - posts to whatssage.ai every 60 seconds
-        let beacon_task = if beacon {
-            let identity_beacon = identity.clone();
-            let contrib_beacon = contrib.clone();
-            let knowledge_beacon = knowledge.clone();
-            let beacon_start_time = node_start_time;
-            Some(tokio::spawn(async move {
-                const BEACON_URL: &str = "https://api.whatssage.ai/api/stats";
-                let client = reqwest::Client::new();
-
-                // Wait 10 seconds before first beacon to let node stabilize
-                tokio::time::sleep(std::time::Duration::from_secs(10)).await;
-
-                loop {
-                    // Gather stats (use lower threshold 0.001 to capture more cells for beacon)
-                    let (active_cells, knowledge_cells_total, grid_utilization) = {
-                        let k = knowledge_beacon.lock().await;
-                        let active = k.active_knowledge(0.001).len();
-                        let total = k.grid.width * k.grid.height;
-                        let util = active as f64 / total as f64;
-                        (active, total, util)
-                    };
-
-                    let (patterns_sent, patterns_received, peer_count, tier_name) = {
-                        let c = contrib_beacon.lock().await;
-                        (c.patterns_sent, c.patterns_received, c.peer_count(), c.tier().name().to_string())
-                    };
-
-                    // Calculate uptime from captured start time (works on all platforms)
-                    let uptime_secs = beacon_start_time.elapsed().as_secs();
-
-                    let stats = serde_json::json!({
-                        "node_name": identity_beacon.human_name,
-                        "node_id": identity_beacon.node_id,
-                        "version": VERSION,
-                        "uptime_seconds": uptime_secs,
-                        "patterns_sent": patterns_sent,
-                        "patterns_received": patterns_received,
-                        "peer_count": peer_count,
-                        "active_cells": active_cells,
-                        "knowledge_cells_total": knowledge_cells_total,
-                        "grid_utilization": grid_utilization,
-                        "contribution_tier": tier_name
-                    });
-
-                    // POST to beacon endpoint - fail silently
-                    let _ = client.post(BEACON_URL)
-                        .json(&stats)
-                        .timeout(std::time::Duration::from_secs(10))
-                        .send()
-                        .await;
-
-                    // Wait 60 seconds before next beacon
-                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-                }
-            }))
-        } else {
-            None
-        };
-
-        // Wait for ctrl+c
-        tokio::signal::ctrl_c().await.ok();
-        discovery_task.abort();
-        if let Some(task) = beacon_task {
-            task.abort();
-        }
-
-        println!();
-        println!();
-        println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        println!("🛑 Shutting down...");
-
-        // Stop transport
-        if let Err(e) = transport.stop().await {
-            eprintln!("Transport stop error: {e}");
-        }
-
-        // Save brain
-        let k: tokio::sync::MutexGuard<'_, NCAKnowledge> = knowledge.lock().await;
-        if let Err(e) = k.save(&brain_path) {
-            eprintln!("Final save error: {e}");
-        } else {
-            // Log shutdown
-            if let Ok(mut file) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&sync_log_path)
-            {
-                let timestamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
-                let _ = writeln!(file, "[{}] Shutdown: {} active cells saved", timestamp, k.active_knowledge(0.01).len());
-            }
-        }
-
-        // Save final contribution stats
-        {
-            let mut c = contrib.lock().await;
-            c.update_uptime();
-            let _ = c.save();
-        }
-
-        let _final_stats = live_stats.lock().await;
-        let final_contrib = contrib.lock().await;
-        println!("💾 Brain saved.");
-        println!("📊 Session: {} peers | {} patterns received | {} sent",
-            final_contrib.peer_count(),
-            final_contrib.patterns_received,
-            final_contrib.patterns_sent
-        );
-        println!("👋 Goodbye!");
-    });
-}
-
-/// Generate a human-readable display name for a peer from its ID.
-fn generate_peer_display_name(peer_id: &str) -> String {
-    // Use first few bytes of peer ID to generate a consistent name
-    let bytes: Vec<u8> = peer_id.bytes().take(4).collect();
-    if bytes.len() >= 2 {
-        let adj_idx = bytes[0] as usize % PEER_ADJECTIVES.len();
-        let noun_idx = bytes[1] as usize % PEER_NOUNS.len();
-        format!("{}-{}", PEER_ADJECTIVES[adj_idx], PEER_NOUNS[noun_idx])
-    } else {
-        "unknown-peer".to_string()
-    }
-}
-
-const PEER_ADJECTIVES: &[&str] = &[
-    "swift", "calm", "bold", "bright", "deep", "fair", "glad", "keen", "mild", "pure", "rare",
-    "sage", "warm", "wise", "wild", "amber", "azure", "coral", "dusty", "golden",
-];
-
-const PEER_NOUNS: &[&str] = &[
-    "harbor", "ridge", "creek", "grove", "haven", "brook", "cliff", "delta", "forge", "glade",
-    "hill", "inlet", "knoll", "lake", "marsh", "nexus", "oasis", "peak", "quay", "river",
-];
-
-fn run_node_stop() {
-    let pid_file = sage_home().join("node.pid");
-
-    // Also check old sage.pid for backwards compatibility
-    let old_pid_file = sage_home().join("sage.pid");
-    let actual_pid_file = if pid_file.exists() {
-        pid_file.clone()
-    } else if old_pid_file.exists() {
-        old_pid_file.clone()
-    } else {
-        eprintln!("No node is running.");
-        eprintln!("Start one with: sage node start");
-        return;
-    };
-
-    match std::fs::read_to_string(&actual_pid_file) {
-        Ok(pid_str) => {
-            if let Ok(pid) = pid_str.trim().parse::<u32>() {
-                #[cfg(unix)]
-                {
-                    // Check if process exists first
-                    let exists = std::process::Command::new("kill")
-                        .args(["-0", &pid.to_string()])
-                        .stderr(std::process::Stdio::null())
-                        .status()
-                        .map(|s| s.success())
-                        .unwrap_or(false);
-
-                    if !exists {
-                        println!("Node was not running, cleaned up.");
-                        let _ = std::fs::remove_file(&actual_pid_file);
-                        // Also clean up old file if different
-                        if actual_pid_file != pid_file {
-                            let _ = std::fs::remove_file(&pid_file);
-                        }
-                        return;
-                    }
-
-                    // Send SIGTERM for graceful shutdown
-                    println!("🛑 Stopping SAGE node (PID {})...", pid);
-                    let _ = std::process::Command::new("kill")
-                        .args(["-TERM", &pid.to_string()])
-                        .status();
-
-                    // Wait up to 5 seconds for graceful shutdown
-                    for i in 0..10 {
-                        std::thread::sleep(std::time::Duration::from_millis(500));
-                        let still_running = std::process::Command::new("kill")
-                            .args(["-0", &pid.to_string()])
-                            .stderr(std::process::Stdio::null())
-                            .status()
-                            .map(|s| s.success())
-                            .unwrap_or(false);
-
-                        if !still_running {
-                            println!("✅ Node stopped gracefully.");
-                            let _ = std::fs::remove_file(&actual_pid_file);
-                            if actual_pid_file != pid_file {
-                                let _ = std::fs::remove_file(&pid_file);
-                            }
-                            return;
-                        }
-
-                        if i == 4 {
-                            println!("   Waiting for graceful shutdown...");
-                        }
-                    }
-
-                    // Still running? Send SIGKILL
-                    println!("   Forcing shutdown (SIGKILL)...");
-                    let _ = std::process::Command::new("kill")
-                        .args(["-KILL", &pid.to_string()])
-                        .status();
-
-                    std::thread::sleep(std::time::Duration::from_millis(200));
-                    println!("✅ Node stopped.");
-                }
-
-                #[cfg(not(unix))]
-                {
-                    println!("Cannot stop process on this platform. PID was: {}", pid);
-                }
-
-                let _ = std::fs::remove_file(&actual_pid_file);
-                if actual_pid_file != pid_file {
-                    let _ = std::fs::remove_file(&pid_file);
-                }
-            } else {
-                eprintln!("Invalid PID file contents");
-                let _ = std::fs::remove_file(&actual_pid_file);
-            }
-        }
-        Err(_) => {
-            eprintln!("No node is running.");
-            eprintln!("Start one with: sage node start");
-        }
-    }
-}
-
-/// Check node health - detailed status with exit codes.
-/// Exit codes: 0 = healthy, 1 = degraded, 2 = down
-#[allow(unused_imports)]
-fn run_node_health() {
-    use sage::network::identity::NodeIdentity;
-
-    let home = sage_home();
-    let brain_path = default_brain_path();
-    let pid_file = home.join("node.pid");
-    let old_pid_file = home.join("sage.pid");
-    let sync_log = home.join("sync.log");
-
-    let mut health_issues: Vec<String> = Vec::new();
-    let mut health_checks: Vec<(bool, &str)> = Vec::new();
-
-    // Check 1: Process running
-    let actual_pid_file = if pid_file.exists() {
-        Some(pid_file.clone())
-    } else if old_pid_file.exists() {
-        Some(old_pid_file.clone())
-    } else {
-        None
-    };
-
-    let (process_running, pid) = if let Some(ref pf) = actual_pid_file {
-        if let Ok(pid_str) = std::fs::read_to_string(pf) {
-            if let Ok(pid) = pid_str.trim().parse::<u32>() {
-                #[cfg(unix)]
-                {
-                    let alive = std::process::Command::new("kill")
-                        .args(["-0", &pid.to_string()])
-                        .stderr(std::process::Stdio::null())
-                        .status()
-                        .map(|s| s.success())
-                        .unwrap_or(false);
-                    (alive, Some(pid))
-                }
-                #[cfg(not(unix))]
-                {
-                    (true, Some(pid)) // Assume running on non-unix
-                }
-            } else {
-                (false, None)
-            }
-        } else {
-            (false, None)
-        }
-    } else {
-        (false, None)
-    };
-
-    health_checks.push((process_running, "Process running"));
-    if !process_running {
-        health_issues.push("Node process not running".to_string());
-    }
-
-    // Check 2: Port bound (try to bind, if we can't, something is listening)
-    let port_bound = {
-        let port = 4001; // Default port
-        match std::net::TcpListener::bind(format!("0.0.0.0:{}", port)) {
-            Ok(_) => {
-                // We could bind, so port is NOT in use (bad if node should be running)
-                if process_running {
-                    false // Node running but not listening? Bad
-                } else {
-                    true // Node not running, port not in use - expected
-                }
-            }
-            Err(_) => {
-                // Port in use - good if node is running
-                true
-            }
-        }
-    };
-    health_checks.push((port_bound || !process_running, "Port 4001 bound"));
-    if process_running && !port_bound {
-        health_issues.push("Port 4001 not bound (node may have crashed)".to_string());
-    }
-
-    // Check 3: Recent sync activity
-    let recent_sync = if sync_log.exists() {
-        if let Ok(metadata) = std::fs::metadata(&sync_log) {
-            if let Ok(modified) = metadata.modified() {
-                if let Ok(elapsed) = modified.elapsed() {
-                    // Consider healthy if synced in last hour
-                    elapsed.as_secs() < 3600
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
-        } else {
-            false
-        }
-    } else {
-        false
-    };
-
-    let last_sync_str = if sync_log.exists() {
-        if let Ok(content) = std::fs::read_to_string(&sync_log) {
-            content
-                .lines()
-                .last()
-                .and_then(|line| line.strip_prefix('[').and_then(|s| s.split(']').next()))
-                .map(|s| s.to_string())
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-
-    // Only check sync if process is running
-    if process_running {
-        health_checks.push((recent_sync, "Last sync: recent"));
-        if !recent_sync {
-            health_issues.push("No recent sync activity".to_string());
-        }
-    }
-
-    // Check 4: Brain file accessible
-    let brain_accessible = std::path::Path::new(&brain_path).exists();
-    health_checks.push((brain_accessible, "Brain file accessible"));
-    if !brain_accessible {
-        health_issues.push("Brain file not found".to_string());
-    }
-
-    // Determine overall health
-    let (health_status, exit_code) = if !process_running {
-        ("DOWN", 2)
-    } else if health_issues.is_empty() {
-        ("HEALTHY", 0)
-    } else {
-        ("DEGRADED", 1)
-    };
-
-    // Output
-    println!();
-    match health_status {
-        "HEALTHY" => println!("Node health: ✅ HEALTHY"),
-        "DEGRADED" => println!("Node health: ⚠️  DEGRADED"),
-        "DOWN" => println!("Node health: ❌ DOWN"),
-        _ => {}
-    }
-    println!();
-
-    for (ok, check) in &health_checks {
-        if *ok {
-            println!("✅ {}", check);
-        } else {
-            println!("❌ {}", check);
-        }
-    }
-
-    if let Some(pid) = pid {
-        if process_running {
-            println!("✅ Process running (PID {})", pid);
-        }
-    }
-
-    if let Some(sync_time) = last_sync_str {
-        println!("ℹ️  Last sync: {}", sync_time);
-    }
-
-    if !health_issues.is_empty() {
-        println!();
-        println!("Issues:");
-        for issue in &health_issues {
-            println!("  • {}", issue);
-        }
-    }
-
-    println!();
-    std::process::exit(exit_code);
-}
-
-/// Generate an invite link for direct peer connection.
-fn run_node_invite() {
-    use sage::network::identity::NodeIdentity;
-    use sage::network::invite::InviteCode;
-
-    let home = sage_home();
-    let key_path = home.join("identity.key");
-
-    // Load or create identity
-    let identity = match NodeIdentity::load_or_generate(Some(&key_path)) {
-        Ok(id) => id,
-        Err(e) => {
-            eprintln!("Failed to load node identity: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    // Generate multiaddr for this node (using default port 4001)
-    // In a real implementation, we'd read the actual listening port from config
-    let multiaddr = format!("/ip4/0.0.0.0/tcp/4001/p2p/{}", identity.node_id);
-
-    let invite = InviteCode::generate(&multiaddr);
-
-    println!();
-    println!(
-        "🔗 Invite Code for {} ({})",
-        identity.human_name, identity.node_id
-    );
-    println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    println!();
-    println!("  {}", invite.code);
-    println!();
-    println!("Share this code with a friend. They can run:");
-    println!("  sage node join {}", invite.code);
-    println!();
-    println!(
-        "Valid for: 24 hours (expires in {})",
-        invite.time_remaining()
-    );
-    println!();
-}
-
-/// Join a peer using an invite code.
-fn run_node_join(code: &str) {
-    use sage::network::invite::InviteCode;
-
-    match InviteCode::parse(code) {
-        Ok(invite) => {
-            if !invite.is_valid() {
-                eprintln!("❌ This invite code has expired.");
-                std::process::exit(1);
-            }
-
-            println!(
-                "🔗 Invite code valid (expires in {})",
-                invite.time_remaining()
-            );
-            println!("   Connecting to: {}", invite.multiaddr);
-            println!();
-
-            // Save the peer address to bootstrap file for next node start
-            let home = sage_home();
-            let bootstrap_path = home.join("bootstrap_peers.txt");
-
-            let mut peers: Vec<String> = if bootstrap_path.exists() {
-                std::fs::read_to_string(&bootstrap_path)
-                    .unwrap_or_default()
-                    .lines()
-                    .map(|s| s.to_string())
-                    .collect()
-            } else {
-                Vec::new()
-            };
-
-            if !peers.contains(&invite.multiaddr) {
-                peers.push(invite.multiaddr.clone());
-                let _ = std::fs::write(&bootstrap_path, peers.join("\n"));
-            }
-
-            println!("✅ Added {} to bootstrap peers.", invite.multiaddr);
-            println!();
-            println!("Run `sage node start` to connect to this peer.");
-        }
-        Err(e) => {
-            eprintln!("❌ Invalid invite code: {}", e);
-            std::process::exit(1);
-        }
-    }
-}
-
-/// Show the node log file.
-fn run_node_logs(follow: bool, lines: usize) {
-    let log_file = sage_home().join("node.log");
-
-    if !log_file.exists() {
-        eprintln!("No node log found at {}", log_file.display());
-        eprintln!("Start the node with: sage node start");
-        return;
-    }
-
-    if follow {
-        // Use tail -f for live following
-        #[cfg(unix)]
-        {
-            let status = std::process::Command::new("tail")
-                .args(["-f", "-n", &lines.to_string()])
-                .arg(&log_file)
-                .status();
-
-            if let Err(e) = status {
-                eprintln!("Failed to follow log: {}", e);
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            eprintln!("Live log following not supported on this platform.");
-            eprintln!("Log file: {}", log_file.display());
-        }
-    } else {
-        // Read and show last N lines
-        match std::fs::read_to_string(&log_file) {
-            Ok(content) => {
-                let all_lines: Vec<&str> = content.lines().collect();
-                let start = if all_lines.len() > lines {
-                    all_lines.len() - lines
-                } else {
-                    0
-                };
-
-                for line in &all_lines[start..] {
-                    println!("{}", line);
-                }
-            }
-            Err(e) => {
-                eprintln!("Failed to read log: {}", e);
-            }
-        }
-    }
-}
-
-/// Export node stats as JSON (for whatssage.ai dashboard).
-fn run_node_stats(json_output: bool) {
-    use sage::network::contribution::ContributionStats;
-    use sage::network::identity::NodeIdentity;
-
-    let home = sage_home();
-    let brain_path = default_brain_path();
-    let key_path = home.join("identity.key");
-    let pid_file = home.join("node.pid");
-
-    // Load identity
-    let identity = if key_path.exists() {
-        NodeIdentity::load(&key_path).ok()
-    } else {
-        None
-    };
-
-    // Load contribution stats
-    let contrib = ContributionStats::load_or_create();
-
-    // Load brain for grid stats
-    let mut knowledge = NCAKnowledge::new();
-    let (active_cells, grid_utilization) = if std::path::Path::new(&brain_path).exists() {
-        if knowledge.load(&brain_path).is_ok() {
-            let active = knowledge.active_knowledge(0.01).len();
-            let total = knowledge.grid.width * knowledge.grid.height;
-            let util = active as f64 / total as f64;
-            (active, util)
-        } else {
-            (0, 0.0)
-        }
-    } else {
-        (0, 0.0)
-    };
-
-    // Check uptime
-    let uptime_secs = if pid_file.exists() {
-        if let Ok(pid_str) = std::fs::read_to_string(&pid_file) {
-            if let Ok(pid) = pid_str.trim().parse::<u32>() {
-                #[cfg(target_os = "linux")]
-                {
-                    if let Ok(stat) = std::fs::metadata(format!("/proc/{}", pid)) {
-                        if let Ok(created) = stat.modified() {
-                            if let Ok(elapsed) = created.elapsed() {
-                                elapsed.as_secs()
-                            } else {
-                                0
-                            }
-                        } else {
-                            0
-                        }
-                    } else {
-                        0
-                    }
-                }
-                #[cfg(not(target_os = "linux"))]
-                {
-                    let _ = pid;
-                    0
-                }
-            } else {
-                0
-            }
-        } else {
-            0
-        }
-    } else {
-        0
-    };
-
-    let tier = contrib.tier();
-
-    if json_output {
-        let stats = serde_json::json!({
-            "node_name": identity.as_ref().map(|i| i.human_name.as_str()).unwrap_or("unknown"),
-            "node_id": identity.as_ref().map(|i| i.node_id.as_str()).unwrap_or("unknown"),
-            "version": VERSION,
-            "uptime_seconds": uptime_secs,
-            "patterns_sent": contrib.patterns_sent,
-            "patterns_received": contrib.patterns_received,
-            "peer_count": contrib.peer_count(),
-            "active_cells": active_cells,
-            "grid_utilization": grid_utilization,
-            "contribution_tier": tier.name()
-        });
-
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&stats).unwrap_or_else(|_| "{}".to_string())
-        );
-    } else {
-        println!();
-        println!("SAGE Node Stats");
-        println!("═══════════════");
-        println!();
-
-        if let Some(ref id) = identity {
-            println!("Node:            {} ({})", id.human_name, id.node_id);
-        }
-
-        println!("Version:         v{}", VERSION);
-        println!("Tier:            {}", tier);
-        println!();
-        println!("Patterns sent:   {}", contrib.patterns_sent);
-        println!("Patterns recv:   {}", contrib.patterns_received);
-        println!("Unique peers:    {}", contrib.peer_count());
-        println!("Network age:     {}", contrib.network_age());
-        println!("Total uptime:    {}", contrib.uptime_str());
-        println!();
-        println!("Active cells:    {}", active_cells);
-        println!("Grid util:       {:.2}%", grid_utilization * 100.0);
-        println!();
-
-        if uptime_secs > 0 {
-            let h = uptime_secs / 3600;
-            let m = (uptime_secs % 3600) / 60;
-            println!("Current session: {}h {}m", h, m);
-        } else {
-            println!("Current session: Node not running");
-        }
     }
 }
 
@@ -2273,181 +1147,6 @@ fn run_update(quiet: bool) {
     );
 }
 
-fn run_node_status() {
-    use sage::network::identity::NodeIdentity;
-
-    let home = sage_home();
-    let brain_path = default_brain_path();
-    let pid_file = home.join("node.pid");
-    let old_pid_file = home.join("sage.pid");
-    let log_file = home.join("node.log");
-    let sync_log = home.join("sync.log");
-    let key_path = home.join("identity.key");
-
-    // Check both pid files
-    let actual_pid_file = if pid_file.exists() {
-        Some(pid_file.clone())
-    } else if old_pid_file.exists() {
-        Some(old_pid_file.clone())
-    } else {
-        None
-    };
-
-    // Load or create node identity to get the name
-    let identity = if key_path.exists() {
-        NodeIdentity::load(&key_path).ok()
-    } else {
-        None
-    };
-
-    // Check if running
-    let running_info: Option<(u32, String)> = actual_pid_file.as_ref().and_then(|pf| {
-        std::fs::read_to_string(pf).ok().and_then(|pid_str| {
-            pid_str.trim().parse::<u32>().ok().and_then(|pid| {
-                #[cfg(unix)]
-                {
-                    let alive = std::process::Command::new("kill")
-                        .args(["-0", &pid.to_string()])
-                        .stderr(std::process::Stdio::null())
-                        .status()
-                        .map(|s| s.success())
-                        .unwrap_or(false);
-                    if alive {
-                        // Get uptime
-                        let mut uptime_str = String::new();
-                        #[cfg(target_os = "linux")]
-                        {
-                            if let Ok(stat) = std::fs::metadata(format!("/proc/{pid}")) {
-                                if let Ok(created) = stat.modified() {
-                                    if let Ok(elapsed) = created.elapsed() {
-                                        let secs = elapsed.as_secs();
-                                        let h = secs / 3600;
-                                        let m = (secs % 3600) / 60;
-                                        let s = secs % 60;
-                                        if h > 0 {
-                                            uptime_str = format!("{}h {}m", h, m);
-                                        } else if m > 0 {
-                                            uptime_str = format!("{}m {}s", m, s);
-                                        } else {
-                                            uptime_str = format!("{}s", s);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Some((pid, uptime_str))
-                    } else {
-                        // Stale PID file
-                        let _ = std::fs::remove_file(pf);
-                        None
-                    }
-                }
-                #[cfg(not(unix))]
-                {
-                    Some((pid, String::new()))
-                }
-            })
-        })
-    });
-
-    if running_info.is_none() {
-        println!("No node running. Start with: sage node start");
-        return;
-    }
-
-    let (pid, uptime_str) = running_info.unwrap();
-
-    println!();
-    println!("SAGE Node Status");
-    println!("════════════════");
-    println!();
-
-    // Show node identity with human name
-    if let Some(id) = &identity {
-        println!("Node:     {}", id.human_name);
-        let uptime_display = if uptime_str.is_empty() {
-            "running"
-        } else {
-            &uptime_str
-        };
-        println!("State:    running (PID {}, uptime {})", pid, uptime_display);
-    } else {
-        println!("State:    running (PID {})", pid);
-    }
-
-    // Read sync log for peer info
-    #[allow(unused_variables)]
-    let peers_info: Vec<String> = Vec::new();
-    let mut synced_received: usize = 0;
-    let mut synced_sent: usize = 0;
-    let mut last_sync: Option<String> = None;
-
-    if sync_log.exists() {
-        if let Ok(content) = std::fs::read_to_string(&sync_log) {
-            for line in content.lines().rev().take(100) {
-                // Parse sync log entries
-                if line.contains("Synced") && line.contains("from") {
-                    synced_received += 1;
-                    if last_sync.is_none() {
-                        // Extract timestamp
-                        if let Some(ts) = line.strip_prefix('[').and_then(|s| s.split(']').next()) {
-                            last_sync = Some(ts.to_string());
-                        }
-                    }
-                }
-                if line.contains("patterns") && line.contains("sent") {
-                    synced_sent += 1;
-                }
-            }
-        }
-    }
-
-    // Show peer count (we'd need IPC to get actual live peers, show placeholder)
-    println!("Peers:    (run `sage node status` with node logs for live peers)");
-
-    // Show sync stats from log
-    if synced_received > 0 || synced_sent > 0 {
-        println!(
-            "Synced:   {} patterns received, {} sent",
-            synced_received, synced_sent
-        );
-    }
-
-    // Brain stats
-    let mut knowledge = NCAKnowledge::new();
-    if std::path::Path::new(&brain_path).exists() && knowledge.load(&brain_path).is_ok() {
-        let active = knowledge.active_knowledge(0.01);
-        let total_cells = knowledge.grid.width * knowledge.grid.height;
-        let utilization = (active.len() as f64 / total_cells as f64) * 100.0;
-        println!(
-            "Brain:    {} active cells ({:.1}% of grid)",
-            active.len(),
-            utilization
-        );
-    }
-
-    // Network address (from config or default)
-    println!("Network:  /ip4/0.0.0.0/tcp/4001");
-    println!();
-
-    // Show log file location
-    if log_file.exists() {
-        println!("Log file: {}", log_file.display());
-        // Show last few log lines
-        if let Ok(content) = std::fs::read_to_string(&log_file) {
-            let lines: Vec<_> = content.lines().rev().take(3).collect();
-            if !lines.is_empty() {
-                println!();
-                println!("Recent log:");
-                for line in lines.iter().rev() {
-                    println!("  {}", line);
-                }
-            }
-        }
-    }
-}
-
-/// Download a model preset from HuggingFace
 #[cfg(feature = "embedded-llm")]
 fn run_model_download(name: &str) {
     use indicatif::{ProgressBar, ProgressStyle};
@@ -2658,6 +1357,7 @@ fn run_model_status() {
 }
 
 /// Run a dream cycle — find activated cells, run curiosity probes, log results.
+#[cfg(feature = "research")]
 fn run_dream(steps: usize) {
     use sage::distributed_knowledge::{default_brain_path, KnowledgeStore, NCAKnowledge};
     use sage::grid::KNOWLEDGE_ACTIVATION;
@@ -2776,7 +1476,7 @@ fn run_dream(steps: usize) {
         .append(true)
         .open(&dreams_log_path)
     {
-        let timestamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+        let timestamp = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S");
         let line = format!("[{}] Dreamed about: {}\n", timestamp, top_topics.join(", "));
         let _ = file.write_all(line.as_bytes());
     }
@@ -2786,6 +1486,7 @@ fn run_dream(steps: usize) {
 }
 
 /// Extract a short topic from text (first ~50 chars or first sentence).
+#[cfg(feature = "research")]
 fn extract_topic(text: &str) -> String {
     let text = text.trim();
     // Try to get first sentence
@@ -2803,6 +1504,7 @@ fn extract_topic(text: &str) -> String {
 }
 
 /// Show last 10 dream summaries from dreams.log
+#[cfg(feature = "research")]
 fn run_dream_show() {
     let dreams_log_path = sage_home().join("dreams.log");
 
@@ -3160,68 +1862,98 @@ fn confirm(question: &str) -> bool {
 }
 
 fn format_unix_date(secs: u64) -> String {
-    chrono::DateTime::from_timestamp(secs as i64, 0)
-        .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
+    jiff::Timestamp::from_second(secs as i64).ok()
+        .map(|d| d.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string())
         .unwrap_or_else(|| "-".into())
 }
 
 /// `sage learn <paths...>`
 fn run_learn(paths: &[std::path::PathBuf], recursive: bool, embedder: Option<String>, important: bool, json: bool) {
-    use sage::app::{FileOutcome, LearnOptions};
+    use sage::app::LearnOptions;
     let mut sage = open_sage();
     let opts = LearnOptions { recursive, embedder, important, progress: !json && stderr_is_terminal(), ..LearnOptions::default() };
     let report = sage.learn(paths, &opts).unwrap_or_else(|e| fail(e));
     if json {
         print_json(&report);
     } else {
-        for f in &report.files {
-            let name = f.title.as_deref().map(|t| format!("{} ({t})", f.path)).unwrap_or_else(|| f.path.clone());
-            match &f.outcome {
-                FileOutcome::Added { chunks } => println!("  added      {name}: {chunks} chunk{}", plural(*chunks)),
-                FileOutcome::Replaced { removed, chunks } => {
-                    println!("  replaced   {name}: {removed} → {chunks} chunk{}", plural(*chunks))
-                }
-                FileOutcome::Unchanged => println!("  unchanged  {name}"),
-                FileOutcome::Skipped { reason } => println!("  skipped    {}: {reason}", f.path),
-                FileOutcome::Failed { reason } => println!("  FAILED     {}: {reason}", f.path),
-            }
-        }
-        if report.ignored > 0 {
-            println!(
-                "  ({} other entr{} skipped while walking directories: hidden, unsupported, or subdirectories{})",
-                report.ignored,
-                if report.ignored == 1 { "y" } else { "ies" },
-                if recursive { "" } else { " without -r" }
-            );
-        }
-        let mut parts = Vec::new();
-        for (n, what) in [
-            (report.added, "added"),
-            (report.replaced, "replaced"),
-            (report.unchanged, "unchanged"),
-            (report.skipped, "skipped"),
-            (report.failed, "failed"),
-        ] {
-            if n > 0 {
-                parts.push(format!("{n} {what}"));
-            }
-        }
-        if parts.is_empty() {
-            parts.push("no files found".into());
-        }
-        println!(
-            "Learned with {}: {}. Knowledge: {} source{}, {} chunk{}.",
-            report.embedder,
-            parts.join(", "),
-            report.store.sources,
-            plural(report.store.sources),
-            report.store.chunks,
-            plural(report.store.chunks)
-        );
+        print_learn_report(&report, recursive);
     }
     if report.failed > 0 {
         std::process::exit(1);
     }
+}
+
+/// The human `sage learn` report.
+fn print_learn_report(report: &sage::app::LearnReport, recursive: bool) {
+    use sage::app::FileOutcome;
+    for f in &report.files {
+        let name = f.title.as_deref().map(|t| format!("{} ({t})", f.path)).unwrap_or_else(|| f.path.clone());
+        match &f.outcome {
+            FileOutcome::Added { chunks } => println!("  added      {name}: {chunks} chunk{}", plural(*chunks)),
+            FileOutcome::Replaced { removed, chunks } => {
+                println!("  replaced   {name}: {removed} → {chunks} chunk{}", plural(*chunks))
+            }
+            FileOutcome::Unchanged => println!("  unchanged  {name}"),
+            FileOutcome::Skipped { reason } => println!("  skipped    {}: {reason}", f.path),
+            FileOutcome::Failed { reason } => println!("  FAILED     {}: {reason}", f.path),
+        }
+    }
+    if report.ignored > 0 {
+        println!(
+            "  ({} other entr{} skipped while walking directories: hidden, unsupported, or subdirectories{})",
+            report.ignored,
+            if report.ignored == 1 { "y" } else { "ies" },
+            if recursive { "" } else { " without -r" }
+        );
+    }
+    let mut parts = Vec::new();
+    for (n, what) in [
+        (report.added, "added"),
+        (report.replaced, "replaced"),
+        (report.unchanged, "unchanged"),
+        (report.skipped, "skipped"),
+        (report.failed, "failed"),
+    ] {
+        if n > 0 {
+            parts.push(format!("{n} {what}"));
+        }
+    }
+    if parts.is_empty() {
+        parts.push("no files found".into());
+    }
+    println!(
+        "Learned with {}: {}. Knowledge: {} source{}, {} chunk{}.",
+        report.embedder,
+        parts.join(", "),
+        report.store.sources,
+        plural(report.store.sources),
+        report.store.chunks,
+        plural(report.store.chunks)
+    );
+    if let Some(c) = &report.corrections {
+        if let Some(line) = corrections_line(c) {
+            println!("{line}");
+        }
+    }
+}
+
+/// One line on what the corrections check found, when it found something.
+fn corrections_line(c: &sage::app::CorrectionsReport) -> Option<String> {
+    (c.new_confirmed > 0).then(|| {
+        format!(
+            "Corrections: {} newer passage{} update{} something learned earlier; search ranks {} above what {} update{} \
+             ({}). {} supersession{} recorded in all.",
+            c.new_confirmed,
+            plural(c.new_confirmed),
+            if c.new_confirmed == 1 { "s" } else { "" },
+            if c.new_confirmed == 1 { "it" } else { "them" },
+            if c.new_confirmed == 1 { "it" } else { "they" },
+            if c.new_confirmed == 1 { "s" } else { "" },
+            if c.new_confirmed == 1 { "the older passage stays, marked" } else { "the older passages stay, marked" },
+            c.confirmed,
+            plural(c.confirmed)
+        )
+    })
 }
 
 /// clap value parser for `ask -k` and `search --limit`: a whole number, at least 1.
@@ -3241,6 +1973,7 @@ fn build_features() -> Vec<&'static str> {
         ("bundled-reranker", cfg!(feature = "bundled-reranker") && !cfg!(feature = "bundled-models")),
         ("embedded-llm", cfg!(feature = "embedded-llm")),
         ("research", cfg!(feature = "research")),
+        ("cube", cfg!(feature = "cube")),
         ("observatory", cfg!(feature = "observatory")),
         ("local-llm", cfg!(feature = "local-llm")),
         ("cuda", cfg!(feature = "cuda")),
@@ -3290,6 +2023,22 @@ fn run_search(query: &str, limit: usize, json: bool, lexical_only: bool) {
         );
         println!("    {}", sage::app::terminal_safe(&h.source));
         println!("    {}", sage::app::terminal_safe(&snippet(&h.text, query, 240)));
+        // A newer passage that a correction ranks above an older returned one: say so, since its
+        // score (the plain one) may be lower than the older passage's.
+        let updates: Vec<String> = result
+            .hits
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.superseded_by.as_ref().is_some_and(|s| s.chunk_id == h.chunk_id))
+            .map(|(j, _)| format!("[{}]", j + 1))
+            .collect();
+        if !updates.is_empty() {
+            let it = if updates.len() == 1 { "it" } else { "them" };
+            println!("    ↑ newer: updates {} and is ranked above {it}", updates.join(", "));
+        }
+        if let Some(note) = sage::app::superseded_note(&result, i) {
+            println!("    ↳ {}", sage::app::terminal_safe(&note));
+        }
         println!();
     }
 }
@@ -3355,9 +2104,13 @@ fn run_ask(question: &str, json: bool, no_llm: bool, k: usize, lexical_only: boo
                 sage::app::terminal_safe(&display_title(&c.title, &c.heading_path)),
                 sage::app::terminal_safe(&c.source)
             );
+            if let Some(note) = sage::app::cited_superseded_note(&answer, &retrieval, c.chunk_id) {
+                println!("      ↳ {}", sage::app::terminal_safe(&note));
+            }
         }
     }
 }
+
 
 /// `sage remember "<text>"`
 fn run_remember(text: &str, important: bool, json: bool) {
@@ -3369,6 +2122,9 @@ fn run_remember(text: &str, important: bool, json: bool) {
         println!("Already remembered as {} ({}).", r.source, r.title);
     } else {
         println!("Remembered as {} ({}){}.", r.source, r.title, if important { ", marked important" } else { "" });
+        if let Some(line) = r.corrections.as_ref().and_then(corrections_line) {
+            println!("{line}");
+        }
     }
 }
 
@@ -3427,11 +2183,30 @@ fn run_reindex(target: &str, yes: bool) {
     let mut sage = open_sage();
     let store = sage.store().unwrap_or_else(|e| fail(e));
     let Some(store) = store else { fail(sage::app::AppError::NothingLearned) };
-    if store.embedder_id() == target {
-        println!("The knowledge store already uses {target}; nothing to do.");
-        return;
+    let dated_notes = store.stats().notes_embedded_with_date;
+    let same = store.embedder_id() == target;
+    if same && dated_notes == 0 {
+        // Nothing to re-embed; an out-of-date corrections index is still rebuilt with the store's
+        // embedder (below), as the next `sage learn` would.
+        let c = sage.corrections_status();
+        if !(c.enabled && c.out_of_date.is_some()) {
+            println!("The knowledge store already uses {target}; nothing to do.");
+            return;
+        }
     }
-    if !yes {
+    if !yes && same && dated_notes > 0 {
+        eprintln!(
+            "Re-embed {dated_notes} note{} remembered before SAGE 0.8 without the date in {} title, so that search \
+             doesn't depend on the day {} remembered?",
+            plural(dated_notes),
+            if dated_notes == 1 { "its" } else { "their" },
+            if dated_notes == 1 { "it was" } else { "they were" }
+        );
+        if !confirm("Continue?") {
+            eprintln!("Nothing was changed.");
+            std::process::exit(1);
+        }
+    } else if !yes && !same {
         let info = sage::embed::available_embedders().into_iter().find(|i| i.id == target);
         let download = info
             .filter(|i| i.approx_download_mb > 0 && !sage::embed::is_model_available_offline(target))
@@ -3451,7 +2226,35 @@ fn run_reindex(target: &str, yes: bool) {
     let r = sage
         .reindex(target, &ReindexOptions { progress: stderr_is_terminal() })
         .unwrap_or_else(|e| fail(e));
-    println!("Re-embedded {} chunk{} with {} (was {}).", r.chunks, plural(r.chunks), r.to, r.from);
+    if r.already {
+        println!("The knowledge store already uses {}; nothing to re-embed.", r.to);
+    } else if r.from == r.to {
+        println!(
+            "Re-embedded {} note{} ({} chunk{}) without the date in {} title.",
+            r.notes_undated,
+            plural(r.notes_undated),
+            r.chunks,
+            plural(r.chunks),
+            if r.notes_undated == 1 { "its" } else { "their" }
+        );
+    } else {
+        println!("Re-embedded {} chunk{} with {} (was {}).", r.chunks, plural(r.chunks), r.to, r.from);
+    }
+    if let Some(c) = &r.corrections {
+        println!(
+            "Corrections: the index was rebuilt with {}: {} passage{} checked again, {} supersession{} recorded{}.",
+            r.to,
+            c.checked,
+            plural(c.checked),
+            c.confirmed,
+            plural(c.confirmed),
+            match r.dream {
+                Some(n) if r.from != r.to => format!("; dream {n} replaced the last dream's records, found with {}", r.from),
+                Some(n) => format!("; dream {n} replaced the last dream's records"),
+                None => String::new(),
+            }
+        );
+    }
     if r.over_window > 0 {
         println!(
             "note: {} chunk{} longer than {}'s window and only partly embedded; re-learn their files to re-chunk them.",
@@ -3468,8 +2271,18 @@ fn run_status(json: bool) {
     let sage = open_sage();
     let st = sage.status();
     if json {
-        print_json(&st);
-        return;
+        #[cfg(feature = "cube")]
+        {
+            let mut v = serde_json::to_value(&st).unwrap_or_else(|e| fail(format!("could not write JSON: {e}")));
+            v["cube"] = sage.cube_status();
+            print_json(&v);
+            return;
+        }
+        #[cfg(not(feature = "cube"))]
+        {
+            print_json(&st);
+            return;
+        }
     }
     println!("SAGE v{}", st.version);
     println!("  Data directory:   {}", st.home.display());
@@ -3487,6 +2300,17 @@ fn run_status(json: bool) {
                 plural(stats.chunks),
                 format_unix_date(stats.updated_at)
             );
+            if stats.notes_embedded_with_date > 0 {
+                let n = stats.notes_embedded_with_date;
+                println!(
+                    "                    {n} note{} remembered before SAGE 0.8 {} embedded with {} date, so search \
+                     still depends on it a little; `sage reindex` re-embeds {} without it",
+                    plural(n),
+                    if n == 1 { "is" } else { "are" },
+                    if n == 1 { "its" } else { "their" },
+                    if n == 1 { "it" } else { "them" }
+                );
+            }
         }
         StoreState::Legacy { stats, legacy_path, entries } => {
             println!("  Knowledge:        v0.6 store {} ({} memories, read in place)", legacy_path.display(), entries);
@@ -3536,6 +2360,7 @@ fn run_status(json: bool) {
     if let Some(n) = &st.llm.remote_notice {
         println!("                    {n}");
     }
+    println!("  Corrections:      {}", corrections_status_line(&st));
     if let Some(p) = &st.legacy_backup {
         println!("  v0.6 backup:      {} (kept after the upgrade; safe to delete)", p.display());
     }
@@ -3550,6 +2375,49 @@ fn run_status(json: bool) {
         println!("  WARNING:          v0.6 data in {} is not being used:", dir.display());
         println!("{}", sage::app::old_layout_warning(dir, &st.home));
     }
+}
+
+/// The `Corrections:` line of `sage status`.
+fn corrections_status_line(st: &sage::app::Status) -> String {
+    use sage::app::StoreState;
+    let c = &st.corrections;
+    if !c.enabled {
+        return format!("off — enable with [memory] corrections = true in {}", st.home.join("config.toml").display());
+    }
+    let learned = matches!(st.store, StoreState::Ready { .. } | StoreState::Legacy { .. });
+    if !learned {
+        return "on (newer information that corrects older memories ranks above them)".to_string();
+    }
+    if let Some(p) = &c.problem {
+        return format!("on, not applied: {p}");
+    }
+    if let Some(why) = &c.out_of_date {
+        return format!(
+            "on, not applied: the corrections index is out of date ({why}); `sage dream` rebuilds it, as does the next \
+             `sage learn`"
+        );
+    }
+    if !c.active {
+        return "on, not active yet: this store has no concept index; the next `sage learn` or `sage dream` \
+                builds it"
+            .to_string();
+    }
+    let mut s = format!(
+        "on — {} supersession{} recorded (newer passages ranked above the ones they update)",
+        c.supersessions,
+        plural(c.supersessions)
+    );
+    if c.unchecked > 0 {
+        s.push_str(&format!("; {} passage{} not checked yet (`sage dream` checks them)", c.unchecked, plural(c.unchecked)));
+    }
+    if let Some(why) = &c.dream_out_of_date {
+        s.push_str(&format!("; the last dream's records are out of date ({why}) and unused until the next `sage dream`"));
+    }
+    match c.last_dream_at {
+        Some(t) => s.push_str(&format!("; {} dream{}, last {}", c.dreams, plural(c.dreams as usize), format_unix_date(t))),
+        None => s.push_str("; no dream yet"),
+    }
+    s
 }
 
 /// Export knowledge state to a .sage file
@@ -3818,267 +2686,6 @@ struct SageExportHeader {
     created_at: u64,
 }
 
-/// SAGE diff export file header (for --share)
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-struct SageDiffHeader {
-    /// Magic bytes "SGDF" (SAGE DiFF)
-    magic: [u8; 4],
-    /// Diff format version
-    version: u32,
-    /// SAGE version that created this diff
-    sage_version: String,
-    /// Source node ID
-    source_node: String,
-    /// Number of changed cells
-    num_changes: u32,
-    /// Unix timestamp of diff creation
-    created_at: u64,
-}
-
-/// Export only the diff since last export (for "sneakernet" sharing).
-/// Diffs are small: only changed cells, compressed.
-fn run_export_share(file: &str) {
-    use sage::network::diff::KnowledgeDiff;
-
-    let brain_path = default_brain_path();
-    let home = sage_home();
-    let last_export_path = home.join("last_export.bin");
-
-    let mut knowledge = NCAKnowledge::new();
-
-    // Load existing brain
-    if !std::path::Path::new(&brain_path).exists() {
-        eprintln!("No brain found at {}. Nothing to export.", brain_path);
-        std::process::exit(1);
-    }
-
-    if let Err(e) = knowledge.load(&brain_path) {
-        eprintln!("Failed to load brain: {}", e);
-        std::process::exit(1);
-    }
-
-    // Load last export state (if exists)
-    let last_state: Vec<Vec<Vec<f64>>> = if last_export_path.exists() {
-        match std::fs::read(&last_export_path) {
-            Ok(data) => bincode::deserialize(&data).unwrap_or_else(|_| {
-                // Create empty grid with same dimensions
-                vec![
-                    vec![vec![0.0; knowledge.grid.cells[0][0].len()]; knowledge.grid.width];
-                    knowledge.grid.height
-                ]
-            }),
-            Err(_) => vec![
-                vec![vec![0.0; knowledge.grid.cells[0][0].len()]; knowledge.grid.width];
-                knowledge.grid.height
-            ],
-        }
-    } else {
-        // No previous export — all cells are "new"
-        vec![
-            vec![vec![0.0; knowledge.grid.cells[0][0].len()]; knowledge.grid.width];
-            knowledge.grid.height
-        ]
-    };
-
-    // Compute diff
-    let node_id = {
-        use sage::network::identity::NodeIdentity;
-        let key_path = home.join("identity.key");
-        if key_path.exists() {
-            NodeIdentity::load(&key_path)
-                .map(|id| id.node_id)
-                .unwrap_or_else(|_| "unknown".to_string())
-        } else {
-            "unknown".to_string()
-        }
-    };
-
-    let diff = KnowledgeDiff::compute(
-        &last_state,
-        &knowledge.grid.cells,
-        node_id.clone(),
-        0,    // sequence
-        0.9,  // confidence
-        0.01, // threshold
-    );
-
-    if diff.changes.is_empty() {
-        println!("No changes since last export. Nothing to share.");
-        return;
-    }
-
-    // Create diff header
-    let header = SageDiffHeader {
-        magic: *b"SGDF",
-        version: 1,
-        sage_version: VERSION.to_string(),
-        source_node: node_id,
-        num_changes: diff.changes.len() as u32,
-        created_at: std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0),
-    };
-
-    // Serialize header and diff
-    let header_data = match bincode::serialize(&header) {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("Failed to serialize diff header: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    let diff_data = diff.to_bytes();
-
-    // Combine: header_len (u32) + header + diff_len (u32) + diff
-    let mut output = Vec::new();
-    output.extend_from_slice(&(header_data.len() as u32).to_le_bytes());
-    output.extend_from_slice(&header_data);
-    output.extend_from_slice(&(diff_data.len() as u32).to_le_bytes());
-    output.extend_from_slice(&diff_data);
-
-    // Ensure file has .sage-diff extension
-    let file_path = if file.ends_with(".sage-diff") {
-        file.to_string()
-    } else {
-        format!("{}.sage-diff", file)
-    };
-
-    if let Err(e) = std::fs::write(&file_path, &output) {
-        eprintln!("Failed to write diff file: {}", e);
-        std::process::exit(1);
-    }
-
-    // Save current state as last export
-    if let Ok(state_data) = bincode::serialize(&knowledge.grid.cells) {
-        let _ = std::fs::write(&last_export_path, &state_data);
-    }
-
-    println!("✅ Exported diff to: {}", file_path);
-    println!("   Changed cells: {}", diff.changes.len());
-    println!("   File size: {}", format_size(output.len() as u64));
-    println!();
-    println!("Share this file via Discord, USB, or email.");
-    println!(
-        "Recipients can import with: sage import --merge {}",
-        file_path
-    );
-}
-
-/// Import a diff file (from --share export) and merge it.
-fn run_import_merge(file: &str, weight: f64) {
-    use sage::network::diff::KnowledgeDiff;
-
-    let brain_path = default_brain_path();
-
-    // Read diff file
-    let data = match std::fs::read(file) {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("Failed to read file: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    // Parse header
-    if data.len() < 4 {
-        eprintln!("Invalid .sage-diff file: too short");
-        std::process::exit(1);
-    }
-
-    let header_len = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
-    if data.len() < 4 + header_len {
-        eprintln!("Invalid .sage-diff file: header truncated");
-        std::process::exit(1);
-    }
-
-    let header: SageDiffHeader = match bincode::deserialize(&data[4..4 + header_len]) {
-        Ok(h) => h,
-        Err(e) => {
-            eprintln!("Failed to parse diff header: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    // Verify magic
-    if &header.magic != b"SGDF" {
-        eprintln!("Invalid .sage-diff file: bad magic bytes (expected SGDF)");
-        eprintln!(
-            "Hint: This might be a full export. Try: sage import {}",
-            file
-        );
-        std::process::exit(1);
-    }
-
-    println!(
-        "📦 Importing diff from {} (SAGE {})",
-        header.source_node, header.sage_version
-    );
-    println!("   Changed cells: {}", header.num_changes);
-
-    // Parse diff
-    let diff_offset = 4 + header_len;
-    if data.len() < diff_offset + 4 {
-        eprintln!("Invalid .sage-diff file: diff length missing");
-        std::process::exit(1);
-    }
-    let diff_len = u32::from_le_bytes([
-        data[diff_offset],
-        data[diff_offset + 1],
-        data[diff_offset + 2],
-        data[diff_offset + 3],
-    ]) as usize;
-
-    let diff_data_offset = diff_offset + 4;
-    if data.len() < diff_data_offset + diff_len {
-        eprintln!("Invalid .sage-diff file: diff data truncated");
-        std::process::exit(1);
-    }
-
-    let diff: KnowledgeDiff =
-        match KnowledgeDiff::from_bytes(&data[diff_data_offset..diff_data_offset + diff_len]) {
-            Ok(d) => d,
-            Err(e) => {
-                eprintln!("Failed to parse diff: {}", e);
-                std::process::exit(1);
-            }
-        };
-
-    // Load existing brain (or create new). An existing brain that can't be read
-    // aborts the import: saving would otherwise replace it with only the import.
-    let mut knowledge = NCAKnowledge::new();
-    let had_existing = match knowledge.load_if_exists(&brain_path) {
-        Ok(loaded) => loaded,
-        Err(e) => {
-            eprintln!("❌ {e}");
-            eprintln!("   Nothing was changed. Move the file aside (or restore a backup) and retry.");
-            std::process::exit(1);
-        }
-    };
-
-    let before_active = knowledge.active_knowledge(0.01).len();
-
-    // Apply diff with weighted merge
-    println!("   Merging with weight {:.2}...", weight);
-    diff.apply_weighted(&mut knowledge.grid.cells, weight);
-
-    let after_active = knowledge.active_knowledge(0.01).len();
-
-    // Save merged brain
-    if let Err(e) = knowledge.save(&brain_path) {
-        eprintln!("Failed to save merged brain: {}", e);
-        std::process::exit(1);
-    }
-
-    println!("✅ Merge complete!");
-    if had_existing {
-        println!("   Before: {} active cells", before_active);
-    }
-    println!("   After:  {} active cells", after_active);
-    println!("   Saved to: {}", brain_path);
-}
-
 /// Show feedback statistics
 fn run_feedback_stats() {
     use sage::feedback::FeedbackStore;
@@ -4226,6 +2833,14 @@ fn run_prune(threshold: f64, dry_run: bool) {
 }
 
 /// Exit with a clear message when a research-only subcommand runs in a default build.
+/// `sage node`, `sage api`, `sage export --share` and `sage import --merge` were the v0.6
+/// peer-to-peer network, removed in 0.8.1: say so plainly instead of a clap error.
+fn removed_in_0_8_1(what: &str) -> ! {
+    eprintln!("sage: `{what}` was part of the v0.6 peer-to-peer network, which SAGE 0.8.1 removed.");
+    eprintln!("Your knowledge store is unaffected. See CHANGELOG.md (0.8.1): https://github.com/Caryyon/sage/blob/main/CHANGELOG.md");
+    std::process::exit(2);
+}
+
 #[cfg(not(feature = "research"))]
 fn research_only(what: &str) -> ! {
     eprintln!("❌ {}", sage::research_feature_disabled(what));
@@ -4584,3 +3199,9 @@ mod tests {
         assert!(!tmp.exists(), "the writability probe is cleaned up");
     }
 }
+
+#[cfg(feature = "cube")]
+#[path = "sage_cube_cli.rs"]
+mod cube_cli;
+#[cfg(feature = "cube")]
+use cube_cli::{CubeCommands, CubeDreamArgs, CubeFlags};
