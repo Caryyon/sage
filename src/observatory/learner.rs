@@ -366,7 +366,13 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
                 l.state.save(&l.cfg.data_dir);
                 l.publish_progress();
                 l.heart.done("the reading list is done");
-                std::future::pending::<()>().await;
+                // The shelves keep appending to the store after the books are done: keep
+                // folding the log into the base at a quiet moment, once an hour.
+                loop {
+                    tokio::time::sleep(Duration::from_secs(3600)).await;
+                    l.compact_if_due().await;
+                    l.heart.done("the reading list is done");
+                }
             }
             // Everything left is waiting out a failure.
             l.state.schedule_next(l.cfg.feed_interval, now);
