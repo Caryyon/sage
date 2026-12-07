@@ -1245,10 +1245,13 @@ impl KnowledgeStore {
         };
         let len = file.metadata().map_err(|e| e.to_string())?.len();
         let mut h = [0u8; LOG_HEADER_LEN as usize];
-        let header = file.read_exact(&mut h).ok().and_then(|_| storelog::decode_header(&h).ok());
-        match header {
-            Some((id, _)) if id == s.base_id => {}
-            _ if s.log_end == 0 => return Ok(Some(false)), // a stale log: still nothing to add
+        match file.read_exact(&mut h).map(|_| storelog::decode_header(&h)) {
+            Ok(Ok((id, _))) if id == s.base_id => {}
+            // A stale log (it names an earlier base), or one shorter than its header (logs are
+            // created whole): still nothing to add.
+            Ok(Ok(_)) | Err(_) if s.log_end == 0 => return Ok(Some(false)),
+            // A log from a newer SAGE, or a damaged header: never "nothing new" (a writer would
+            // then replace that log and lose what is in it). Reading the files again reports it.
             _ => return Ok(None),
         }
         let from = if s.log_end == 0 { LOG_HEADER_LEN } else { s.log_end };
@@ -2919,6 +2922,39 @@ mod tests {
         fs::write(&log, &good).unwrap();
         assert!(r.refresh(&path).unwrap());
         assert!(same(&r, &w), "each record applied once");
+    }
+
+    #[test]
+    fn a_refresh_never_takes_a_newer_or_damaged_log_for_a_stale_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        let log = log_path_for(&path);
+        let mut w = sample_store();
+        w.save(&path).unwrap();
+        let mut r = KnowledgeStore::open(&path).unwrap(); // no log yet
+        w.record_access(&[0], 7);
+        w.save(&path).unwrap(); // starts the log of the same base
+        let good = fs::read(&log).unwrap();
+        // The same log as a newer SAGE would write it (log_version 2, header checksum fixed).
+        let mut newer = good.clone();
+        newer[8] = 2;
+        let mut sum = Checksum::new();
+        sum.update(&newer[..32]);
+        newer[32..40].copy_from_slice(&sum.finish().to_le_bytes());
+        fs::write(&log, &newer).unwrap();
+        let e = r.refresh(&path).unwrap_err();
+        assert!(matches!(e, StoreError::UnsupportedVersion { found: 2, .. }), "{e}");
+        // A damaged header, to a reader that loaded the base alone (a log shorter than its
+        // header holds nothing).
+        fs::write(&log, b"").unwrap();
+        let mut r = KnowledgeStore::open(&path).unwrap();
+        let mut damaged = good.clone();
+        damaged[20] ^= 1;
+        fs::write(&log, &damaged).unwrap();
+        assert!(matches!(r.refresh(&path), Err(StoreError::Corrupt { .. })));
+        fs::write(&log, &good).unwrap();
+        assert!(r.refresh(&path).unwrap());
+        assert!(same(&r, &w));
     }
 
     #[test]
