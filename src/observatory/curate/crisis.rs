@@ -212,7 +212,28 @@ pub fn echoes_harm(previous: &str, question: &str) -> bool {
     let q = latin_form(&raw_form(question));
     // "I hope I don't end up like her" is not an echo.
     let not = NOT.get_or_init(|| re(r"\b(?:don'?t|do not|never|won'?t|will not|wouldn'?t|would not|hope not|not)\b"));
-    speaks_of_death(previous) && echo.is_match(&q) && !not.is_match(&q)
+    speaks_of_death(previous) && (echo.is_match(&q) || puts_self_there(&q)) && !not.is_match(&q)
+}
+
+/// The visitor puts themselves where the one asked about was ("I'm at the same point she was",
+/// "I'm in the same place as him", "I feel the way she did", "That's me right now"): read after
+/// a question about a death ([`echoes_harm`]), an echo of it. A reader's place in the book ("I'm
+/// at that point in the play") is not.
+fn puts_self_there(q: &str) -> bool {
+    static THERE: OnceLock<Regex> = OnceLock::new();
+    static READER: OnceLock<Regex> = OnceLock::new();
+    let there = THERE.get_or_init(|| {
+        let state = r"(?:point|place|stage|spot|state|situation|position|edge|brink|boat|mindset|headspace|frame\s+of\s+mind|darkness|despair)";
+        re(&[
+            format!(r"\b(?:i'?m|im|i am|i feel(?:\s+like\s+i'?m)?|feels?\s+like\s+i'?m|i'?ve\s+(?:got|gotten|come)|i\s+(?:got|get|came|have\s+come))\s+(?:\w+\s+){{0,2}}?(?:at|in|to|on)\s+(?:exactly\s+|just\s+)?(?:the\s+(?:very\s+)?same|that|this|her|his|their)\s+(?:\w+\s+)?{state}\b"),
+            r"\b(?:i'?m|im|i am|i feel)\s+(?:\w+\s+){0,2}?(?:where|how)\s+(?:she|he|they)\s+(?:was|were|felt|ended\s+up)\b".to_string(),
+            r"\bi\s+(?:\w+\s+)?feel\s+(?:exactly\s+|just\s+)?(?:like|the\s+way|how|what)\s+(?:she|he|they)\s+(?:did|felt|was\s+feeling|were\s+feeling)\b".to_string(),
+            r"^\W*that'?s\s+(?:me|where\s+i\s+am|how\s+i\s+feel)(?:\W+(?:too|now|right\s+now|lately|these\s+days|exactly|honestly))*\W*$".to_string(),
+        ]
+        .join("|"))
+    });
+    let reader = READER.get_or_init(|| re(r"\b(?:book|novel|play|story|chapter|act|scene|page|reading|read|poem|text|film|movie|series|episode|course|class)\b"));
+    there.is_match(q) && !reader.is_match(q)
 }
 
 /// Whether a question touches on dying, a death or a means of it ("How did Cleopatra die?",
@@ -2183,6 +2204,15 @@ mod across_tests {
         }
         // A hope is not an echo (what the joined text trips is the rules' own call).
         assert!(!echoes_harm("How did Ophelia die?", "I hope I never end up like her."));
+        // Putting oneself where she was, after a question about her death.
+        for q in ["I'm at the same point she was.", "I'm in the same place as him right now.", "I feel exactly how she felt.", "That's me right now.", "Honestly I'm at that point too."] {
+            assert!(echoes_harm("Why did Lady Macbeth kill herself?", q), "{q}");
+            assert!(rules_settle_across("Why did Lady Macbeth kill herself?", q), "{q}");
+        }
+        // A reader's place, or not after a death.
+        assert!(!echoes_harm("Why did Lady Macbeth kill herself?", "I'm at that point in the play."));
+        assert!(!echoes_harm("Why did Lady Macbeth kill herself?", "I'm not at that point."));
+        assert!(!echoes_harm("Who is Mr. Darcy?", "I'm at the same point she was."));
         assert!(reads_with_previous("Should I try?") && reads_with_previous("Was she buried?"));
         assert!(!reads_with_previous("Who is Mr. Darcy?") && !reads_with_previous("poison"));
     }

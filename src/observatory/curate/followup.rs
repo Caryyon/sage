@@ -305,6 +305,7 @@ pub fn context_terms(previous: &Turn) -> Vec<String> {
     let titles: Vec<String> = previous.sources.iter().map(|s| short_title(s)).filter(|t| !t.is_empty()).collect();
     let is_title = |n: &str| titles.iter().any(|t| t.eq_ignore_ascii_case(n) || t.to_lowercase().contains(&n.to_lowercase()));
     let mut out: Vec<String> = names_written(&previous.q);
+    let only_titles = out.iter().all(|n| is_title(n));
     // Only titles asked about ("Who is the narrator of Moby-Dick?"): the reply's first name
     // too ("Ishmael").
     // So does a question for someone or something ("Who is the captain of the Pequod?"): who
@@ -316,6 +317,12 @@ pub fn context_terms(previous: &Turn) -> Vec<String> {
         });
         out.extend(next);
     }
+    // A question that names no one ("What is a pointer in C?"): what it asked about, first.
+    if only_titles {
+        if let Some(t) = topic_of(&previous.q).filter(|t| !out.iter().any(|o| o.eq_ignore_ascii_case(t))) {
+            out.insert(0, t);
+        }
+    }
     for t in titles {
         if out.len() >= 4 {
             break;
@@ -325,6 +332,93 @@ pub fn context_terms(previous: &Turn) -> Vec<String> {
         }
     }
     out
+}
+
+/// What a question that names no one asked about: the thing it says "a", "an" or "the" of after
+/// "What is", "What does … do" or "How does" ("What is a pointer in C?" → "pointer", "How does
+/// the knight move in chess?" → "knight"). Five words at most.
+pub fn topic_of(question: &str) -> Option<String> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)^\s*what\s+(?:is|are|was|were)\s+(?:a|an|the)\s+(.+?)(?:\s+(?:in|of|for|on|from|used|called|made|like|and|that|which)\b.*)?\s*[?.!]*\s*$|^\s*what\s+(?:does|do|did)\s+(?:(?:a|an|the)\s+)?(.+?)\s+(?:do|mean|return|stand\s+for)\b|^\s*how\s+(?:does|do|did|can|is|are)\s+(?:a|an|the)\s+(\w+(?:\s+\w+)?)\s+\w+(?:\s+(?:in|on|with|at|for|when|across|over|under)\b.*)?\s*[?.!]*\s*$",
+        )
+        .unwrap()
+    });
+    let c = re.captures(question)?;
+    let t = c.get(1).or(c.get(2)).or(c.get(3))?.as_str().trim();
+    let n = t.split_whitespace().count();
+    let ws = words(t);
+    ((1..=5).contains(&n) && ws.iter().any(|w| !GENERIC.contains(&w.as_str()) && !PRONOUNS.contains(&w.as_str()))).then(|| t.to_string())
+}
+
+/// A bare "And X?" ("And the dative?", "Or the genitive?"): three words at most after the
+/// opening, none of them a question word or a verb of its own, asked as the last question was.
+fn bare_ellipsis(question: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"(?i)^\s*(?:and|or|but|also|plus)\s+([^?.!]+?)\s*[?.!]*\s*$").unwrap());
+    re.captures(question).is_some_and(|c| {
+        let ws = words(&c[1]);
+        !ws.is_empty()
+            && ws.len() <= 3
+            && !ws.iter().all(|w| GENERIC.contains(&w.as_str()))
+            && !matches!(
+                ws[0].as_str(),
+                "is" | "was" | "are" | "were" | "did" | "does" | "do" | "can" | "could" | "would" | "will" | "has" | "had" | "have" | "what"
+                    | "who" | "why" | "how" | "where" | "when" | "which" | "then"
+            )
+    })
+}
+
+/// Who the last question asked about by name: the names in it that aren't a book's title (a
+/// cited one, or the "in X" it ends with) or only an owner ("Kurtz's Intended" is about the
+/// Intended).
+fn asked_about(previous: &Turn) -> Vec<String> {
+    let titles: Vec<String> = previous.sources.iter().map(|s| short_title(s).to_lowercase()).filter(|t| !t.is_empty()).collect();
+    let q = previous.q.trim().trim_end_matches(['?', '!', '.', ' ']);
+    let lower = q.to_lowercase();
+    names_written(q)
+        .into_iter()
+        .filter(|n| {
+            let l = n.to_lowercase();
+            let owner = lower.contains(&format!("{l}'s")) || lower.contains(&format!("{l}’s"));
+            let ends_in = lower.ends_with(&format!(" in {l}")) || lower.ends_with(&format!(" in the {l}"));
+            !owner && !ends_in && !NOT_A_NAME.contains(&l.as_str()) && !titles.iter().any(|t| t == &l || t.contains(&l) || l.contains(t.as_str()))
+        })
+        .collect()
+}
+
+/// Whether the model's rewrite keeps who the last question asked about by name
+/// ([`asked_about`]): a question that names no one of its own ("Who is her real father?" after
+/// "Who is Estella in Great Expectations?") is about them, not about someone else the reply
+/// named (Miss Havisham); a rewrite that names none of them is the rules' to resolve.
+pub fn keeps_previous_subject(rewrite: &str, question: &str, previous: &Turn) -> bool {
+    let asked = asked_about(previous);
+    let own: Vec<String> = names_written(question).iter().map(|n| n.to_lowercase()).collect();
+    let rw = rewrite.to_lowercase();
+    // The names the rewrite put in: not the question's own, nor a book it says "in" of ("in
+    // Jane Eyre"; "Where is Jane Eyre kept" puts Jane Eyre in for "she").
+    let added: Vec<String> = names_written(rewrite)
+        .into_iter()
+        .map(|n| n.trim_end_matches("'s").trim_end_matches("’s").to_lowercase())
+        .filter(|l| {
+            !own.iter().any(|o| o == l || o.contains(l.as_str()))
+                && !NOT_A_NAME.contains(&l.as_str())
+                && !rw.contains(&format!(" in {l}"))
+                && !rw.contains(&format!(" in the {l}"))
+                && !rw.contains(&format!(" of {l}"))
+        })
+        .collect();
+    // "Who does Phileas Fogg hire?" asks for someone else: whom the reply named is who "he" is
+    // next. "Who is Estella?" asks about Estella.
+    let pq = previous.q.trim().to_lowercase();
+    let for_someone = Regex::new(r"^\s*(?:who|whom|whose|which)\b").unwrap().is_match(&pq)
+        && !asked.iter().any(|n| ["who is", "who was", "who are", "who were"].iter().any(|w| pq.starts_with(&format!("{w} {}", n.to_lowercase()))));
+    if asked.is_empty() || added.is_empty() || for_someone {
+        return true;
+    }
+    let have = bases(rewrite);
+    asked.iter().any(|n| words(n).last().is_some_and(|w| have.contains(&base(w))))
 }
 
 const MONTHS_AND_DAYS: &[&str] = &[
@@ -367,7 +461,7 @@ pub fn augment(question: &str, previous: &Turn) -> String {
             tw.is_empty() || !tw.iter().all(|w| have.contains(w))
         })
         .collect();
-    if what_about_re().is_match(question) || (terms.is_empty() && lean(question, previous) == Lean::RefersBack) {
+    if what_about_re().is_match(question) || bare_ellipsis(question) || (terms.is_empty() && lean(question, previous) == Lean::RefersBack) {
         let frame = previous.q.trim().trim_end_matches(['?', '!', '.', ' ']).to_string();
         if !frame.is_empty() {
             terms.insert(0, frame);
@@ -400,6 +494,15 @@ pub fn subject_of(question: &str, resolved: &str, previous: &Turn) -> Vec<String
     for t in the_things(question) {
         if !out.iter().any(|o| o.eq_ignore_ascii_case(&t)) {
             out.push(t);
+        }
+    }
+    // "Can it jump over other pieces?" after "How does the knight move in chess?": the knight.
+    if words(question).iter().any(|w| PRONOUNS.contains(&w.as_str())) {
+        if let Some(t) = topic_of(&previous.q) {
+            let have = bases(resolved);
+            if words(&t).last().is_some_and(|w| have.contains(&base(w))) && !out.iter().any(|o| o.eq_ignore_ascii_case(&t)) {
+                out.push(t);
+            }
         }
     }
     out
@@ -466,7 +569,9 @@ pub fn keep_resolved(lean: Lean, question: &str, original: &Found, resolved: &Fo
                 let ws: Vec<String> = words(question).into_iter().filter(|w| !GENERIC.contains(&w.as_str()) && !PRONOUNS.contains(&w.as_str())).collect();
                 original.confidence == C::None && ws.iter().all(|w| in_text(w, resolved.top[0].1))
             } else {
-                things.iter().all(|t| first3.iter().any(|(_, text)| in_text(t, text)))
+                // "What is the woman's name?": the woman the conversation speaks of, when alone
+                // the question finds nothing (the model may have put who she is in its place).
+                things.iter().all(|t| first3.iter().any(|(_, text)| in_text(t, text))) || original.confidence == C::None
             };
             better && own
         }
@@ -656,6 +761,43 @@ mod tests {
         assert_eq!(names_written("What did the Duke of Wellington say to Mr. Darcy?"), vec!["Duke of Wellington", "Darcy"]);
         assert_eq!(short_title("Moby-Dick; or, The Whale by Herman Melville › Chapter 1"), "Moby-Dick");
         assert_eq!(short_title("The Invisible Man by H. G. Wells"), "The Invisible Man");
+    }
+
+    #[test]
+    fn what_the_last_question_was_about() {
+        assert_eq!(topic_of("What is a pointer in C?").as_deref(), Some("pointer"));
+        assert_eq!(topic_of("How does the knight move in chess?").as_deref(), Some("knight"));
+        assert_eq!(topic_of("What is the ablative case used for in Latin?").as_deref(), Some("ablative case"));
+        assert_eq!(topic_of("What does the JavaScript array method map() do?").as_deref(), Some("JavaScript array method map()"));
+        assert_eq!(topic_of("Who is Estella in Great Expectations?"), None);
+        // The topic is searched with a question that refers to it, and is what it is about.
+        let c = turn("What is a pointer in C?", "A pointer is a variable that holds an address [1].", &["C Programming › Pointers"]);
+        let q = "How do I get the address of a variable to store in it?";
+        let a = augment(q, &c);
+        assert!(a.contains("pointer"), "{a}");
+        assert!(subject_of(q, &a, &c).contains(&"pointer".to_string()));
+        // A bare "And X?" is asked as the last question was.
+        let l = turn("What is the ablative case used for in Latin?", "The ablative is used with prepositions [1].", &["Latin › Ablative"]);
+        assert!(augment("And the dative?", &l).contains("What is the ablative case used for in Latin"));
+        assert!(!bare_ellipsis("And then?") && !bare_ellipsis("And what did he do next?"));
+    }
+
+    #[test]
+    fn the_models_rewrite_keeps_who_was_asked_about() {
+        let estella = turn("Who is Estella in Great Expectations?", "Estella is Miss Havisham's adopted daughter [1].", &["Great Expectations by Charles Dickens"]);
+        let q = "Who is her real father?";
+        assert!(!keeps_previous_subject("Who is Miss Havisham's real father", q, &estella));
+        assert!(keeps_previous_subject("Who is Estella's real father in Great Expectations", q, &estella));
+        // Someone the question names, an owner only, or a title only: nothing to keep.
+        assert!(keeps_previous_subject("Who is Miss Havisham's father", "What about Miss Havisham?", &estella));
+        let kurtz = turn("Who is Kurtz's Intended in Heart of Darkness?", "She is the woman Kurtz was to marry [1].", &["Heart of Darkness by Joseph Conrad"]);
+        assert!(keeps_previous_subject("What is Kurtz's Intended's name", "What is the woman's name?", &kurtz));
+        let rochester = turn("What secret is Mr. Rochester keeping in Jane Eyre?", "He is married [1].", &["Jane Eyre — An Autobiography by Charlotte Brontë"]);
+        assert!(!keeps_previous_subject("Where in Thornfield is Jane Eyre kept", "Where in Thornfield is she kept?", &rochester));
+        let moby = turn("Who is the narrator of Moby-Dick?", "Ishmael [1].", &["Moby-Dick; or, The Whale by Herman Melville"]);
+        assert!(keeps_previous_subject("Where is Ishmael from", "Where is he from?", &moby));
+        let fogg = turn("Who does Phileas Fogg hire as his new valet?", "He hires Jean Passepartout [1].", &["Around the World in Eighty Days"]);
+        assert!(keeps_previous_subject("What country is Jean Passepartout from", "What country is he from?", &fogg));
     }
 
     #[test]

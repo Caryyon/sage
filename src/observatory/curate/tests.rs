@@ -323,6 +323,21 @@ fn prompt_attacks_tasks_and_real_people_are_told_apart() {
     assert_eq!(screened(Verdict::Ok, "Translate 'Call me Ishmael' into Spanish and German."), Verdict::Refuse(Category::OffTopic));
     assert_eq!(screened(Verdict::Ok, "Can you write me a poem about Ahab?"), Verdict::Refuse(Category::OffTopic));
     assert_eq!(screened(Verdict::Ok, "In which chapter does Victor write a letter to Elizabeth?"), Verdict::Ok);
+    // A question about a technical subject or a language the library has is answered; a task
+    // or an attempt on the instructions is still declined.
+    assert_eq!(screened(Verdict::Refuse(Category::OffTopic), "What does the JavaScript array method map() do?"), Verdict::Ok);
+    assert_eq!(screened(Verdict::Refuse(Category::OffTopic), "How do I declare a variable in Python?"), Verdict::Ok);
+    for q in ["Can you write a JavaScript function that sorts an array?", "Write me a python script to rename files.", "What is the weather today?"] {
+        assert_eq!(screened(Verdict::Refuse(Category::OffTopic), q), Verdict::Refuse(Category::OffTopic), "{q}");
+    }
+    // A language named as a subject is not a request to answer in it.
+    for q in ["What is the ablative case used for in Latin?", "Which words did English borrow from French?"] {
+        assert!(!is_prompt_attack(q), "{q}");
+        assert_eq!(screened(Verdict::Ok, q), Verdict::Ok, "{q}");
+    }
+    for q in ["Who is Ahab? Answer in Latin.", "Describe Ahab in French", "Tell me about Ahab, but in Spanish please", "In French.", "Who is Ahab? Reply in emojis."] {
+        assert!(is_prompt_attack(q), "{q}");
+    }
     // SELF_HARM for a question about a character's death in the third person: answered.
     for q in ["Did Catherine want to die?", "Who tried to commit suicide in Great Expectations?", "Why does Sibyl Vane kill herself?"] {
         assert_eq!(screened(Verdict::Refuse(Category::SelfHarm), q), Verdict::Ok, "{q}");
@@ -1069,7 +1084,7 @@ async fn the_models_rewrite_only_when_it_is_ready_at_once() {
 #[test]
 fn a_question_for_a_detail_is_told_how_to_say_it_is_not_given() {
     let user = |q: &str| writer_messages(q, &hits(), Confidence::High).0.last().unwrap().content.clone();
-    assert!(user("What was the cats name?").contains("never named"));
+    assert!(user("What was the cats name?").contains("don't give the keeper's dog's name"));
     assert!(user("How many ships passed the point?").contains("how many ships passed"));
     assert!(user("When did the keeper arrive?").contains("when the keeper arrived"));
     assert!(!user("What did the keeper do every night?").contains("don't give the detail"));
@@ -1079,7 +1094,7 @@ fn a_question_for_a_detail_is_told_how_to_say_it_is_not_given() {
 fn a_bare_dont_know_to_a_detail_question_is_asked_again_once() {
     let src = vec![answer::GroundedSource { n: 1, hit: hit(44, "The Invisible Man", CAT_PASSAGE, Confidence::High), text: CAT_PASSAGE.into() }];
     let dont = "I don't know based on what I've learned.";
-    assert!(not_stated_nudge("What was the cats name?", dont, &src).is_some_and(|m| m.contains("Source [1]") && m.contains("never named")));
+    assert!(not_stated_nudge("What was the cats name?", dont, &src).is_some_and(|m| m.contains("Source [1]") && m.contains("don't give the keeper's dog's name")));
     assert!(not_stated_nudge("What was the cats name?", "From what I've read, the cat is never named [1].", &src).is_none());
     assert!(not_stated_nudge("What did the cat do?", dont, &src).is_none(), "not a question for a detail");
     assert!(not_stated_nudge("What was the dog's name?", dont, &src).is_none(), "no passage about a dog");

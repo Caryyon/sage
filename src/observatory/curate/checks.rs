@@ -1712,6 +1712,14 @@ mod tests {
         assert!(about_subject("He was a lawyer.", &[], &[enfield], "What did he do?", &titles));
         let cat = vec!["Griffin".to_string(), "cat".to_string()];
         assert!(about_subject("The cat is never named.", &cat, &["a lean white cat, very dirty"], "Did the cat have a name?", &[]));
+        // A name a few words from the subject, the subject by its first name, or with "'s".
+        let dodger = vec!["Artful Dodger".to_string()];
+        let lummy = "To think of Jack Dawkins—lummy Jack—the Dodger—the Artful Dodger—going abroad for a common twopenny-halfpenny sneeze-box!";
+        assert!(about_subject("His real name is Jack Dawkins.", &dodger, &[lummy], "What is his real name? What is the Artful Dodger's real name", &["Oliver Twist"]));
+        let ichabod = vec!["Ichabod Crane".to_string()];
+        assert!(about_subject("The horseman threw his head at him.", &ichabod, &["Terrified, Ichabod races toward a bridge."], "What did the Headless Horseman throw at him?", &[]));
+        let man = vec!["Underground Man's".to_string()];
+        assert!(about_subject("He is an unnamed civil servant.", &man, &["The narrator, known as the Underground Man, is a civil servant."], "What is his name?", &[]));
     }
 
     use super::*;
@@ -2219,10 +2227,24 @@ pub struct NotStated {
 /// titles don't is written right next to the subject in a cited passage. "His first name is
 /// Richard [1]" for Mr. Utterson, when [1]'s Richard is Mr. Richard Enfield, fails; "Gabriel
 /// John Utterson" passes. Without a subject, or a cited passage, nothing to hold it to.
+/// Words a name given for a follow-up's subject may be from it in a cited passage ("Jack
+/// Dawkins—lummy Jack—the Dodger").
+const NAME_WINDOW: usize = 6;
+
+/// Words before a name that aren't part of it.
+const HONORIFICS: &[&str] = &["the", "mr", "mrs", "miss", "ms", "dr", "sir", "lady", "lord", "saint", "st"];
+
 pub fn about_subject(claim: &str, subject: &[String], cited: &[&str], question: &str, titles: &[&str]) -> bool {
+    // Each subject by its last word ("Crane", "Man" for "the Underground Man's"), and a name by
+    // its first word too ("Ichabod"): a passage may call someone either.
     let terms: Vec<String> = subject
         .iter()
-        .filter_map(|s| plain_words(s).pop())
+        .flat_map(|s| {
+            let s = s.trim_end_matches("'s").trim_end_matches("’s");
+            let ws: Vec<String> = plain_words(s).into_iter().filter(|w| !HONORIFICS.contains(&w.as_str())).collect();
+            let first = (ws.len() >= 2 && s.trim_start().chars().next().is_some_and(char::is_uppercase)).then(|| ws[0].clone());
+            ws.last().cloned().into_iter().chain(first)
+        })
         .filter(|w| w.chars().count() >= 3 && !STOPWORDS.contains(&w.as_str()))
         .collect();
     if terms.is_empty() || cited.is_empty() {
@@ -2245,7 +2267,7 @@ pub fn about_subject(claim: &str, subject: &[String], cited: &[&str], question: 
                 continue;
             }
             let next_to_subject = passages.iter().any(|ws| {
-                ws.iter().enumerate().any(|(i, x)| x == &w && ws[i.saturating_sub(3)..(i + 4).min(ws.len())].iter().any(|y| is_term(y)))
+                ws.iter().enumerate().any(|(i, x)| x == &w && ws[i.saturating_sub(NAME_WINDOW)..(i + NAME_WINDOW + 1).min(ws.len())].iter().any(|y| is_term(y)))
             });
             if !next_to_subject {
                 return false;
