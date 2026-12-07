@@ -36,6 +36,22 @@
   `disk_state`, `has_unsaved_changes`, `set_compaction_policy`, `log_over_limit`,
   `store::log_path_for`, `Sage::compact`, `Sage::knowledge_log_path`.
 
+### Observatory on the append-only store
+
+- **Books, shelf batches and rolling-shelf forgets append** one log frame each (the learner's
+  writer uses `CompactionPolicy::manual()`); the first save after the upgrade rewrites the 0.8
+  store once in format 2.
+- **Compaction between books**, before a wait of 5 minutes or more, when the log passes the
+  limits; under the writer lock, on the background threads, inside the books loop's heartbeat.
+- **Readers catch up from the log** (`Sage::refresh_from`) instead of reading the whole store
+  after every book; search indexes are still rebuilt in the background.
+- **`/live/api/status`** carries `store`: `base_bytes`, `log_bytes`, `log_records`, `generation`.
+- **New `Sage` API:** `with_compaction_policy`, `compaction_due`, `disk_state`, `refresh_from`;
+  `KnowledgeStore::base_is_current`.
+- **Nightly backups** must copy `knowledge.log` (docs/observatory.md has the command). An
+  Observatory image from before 0.9 can't read the upgraded store: roll back by restoring the
+  backup taken before the upgrade.
+
 ## [0.8.1] - 2026-12-06
 
 Hardening toward 1.0: portable Linux builds (x86_64 and arm64), a macOS installer, the legacy
