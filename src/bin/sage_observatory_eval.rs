@@ -709,6 +709,8 @@ fn pipeline(args: &[String]) {
                         "trimmed": trimmed,
                         "sentences": checks.iter().map(|c| json!({ "text": c.text, "cites": c.cites, "ok": c.ok, "problem": c.problem, "score": c.score, "overlap": c.overlap, "dont_know": c.dont_know })).collect::<Vec<_>>(),
                     }),
+                    Trace::Sources { sources, .. } => json!({ "sources": sources.iter().map(|(label, _)| label).collect::<Vec<_>>() }),
+                    Trace::Verified { sentences } => json!({ "verified": sentences }),
                 };
                 sink.lock().unwrap().push(v);
             }),

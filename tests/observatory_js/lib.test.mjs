@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  smallTalkIntent as smallTalkIntentForThanks,
   agoText,
   badgeAt,
   boundingSphere,
@@ -455,4 +456,13 @@ test('the About SAGE shelf: its pages are named as such', async () => {
   assert.equal(shelfOf('self:memory'), 'about');
   assert.equal(sourceLabel({ title: 'How SAGE remembers', heading: 'Storage', origin: 'self:memory', doc: { shelf: 'about' } }), 'About SAGE: How SAGE remembers · Storage');
   assert.equal(readText([['books', 2], ['about', 5]]), '2 books and 5 pages about SAGE');
+});
+
+test('thanks with praise is small talk; feedback and requests go to the server', () => {
+  for (const s of ["thanks, that's helpful", 'great answer, thank you', 'that helps', 'very helpful!', 'thanks!']) {
+    assert.equal(smallTalkIntentForThanks(s), 'thanks', s);
+  }
+  for (const s of ['not a very good answer...', 'tell me more', "that's wrong", 'simpler please', 'who is great?']) {
+    assert.equal(smallTalkIntentForThanks(s), null, s);
+  }
 });

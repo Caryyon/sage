@@ -28,7 +28,7 @@ use crate::answer::parse_citation_numbers;
 const DENYLIST: &str = include_str!("../../../data/observatory/denylist.txt");
 
 /// Longest written answer accepted, in words (the prompt asks for at most ~120).
-pub const MAX_WORDS: usize = 150;
+pub const MAX_WORDS: usize = 280;
 
 /// What a passage must score for a sentence that cites it to count as supported.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -256,7 +256,128 @@ pub fn format_problem(text: &str) -> Option<&'static str> {
 /// what I've read", "I recall") is fine.
 fn speaks_as_someone(unquoted: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\b(?:me|my|mine|myself|we|us|our|ours|ourselves)\b").unwrap()).is_match(unquoted)
+    // "US" (the country) isn't "us"; a textbook's general "we" ("we reject the null
+    // hypothesis", "we can write") isn't someone's life.
+    static GENERAL_WE: OnceLock<Regex> = OnceLock::new();
+    let general = GENERAL_WE.get_or_init(|| {
+        Regex::new(r"(?i)\bwe\s+(?:can(?:not)?|can't|could|would|should|must|may|might|need|have to|do not|don't|reject|fail|obtain|get|see|find|say|call|use|write|define|denote|compute|calculate|assume|expect|conclude|observe|know|have (?:sufficient|enough|no)|are (?:able|unable)|will)\b").unwrap()
+    });
+    let rest = general.replace_all(unquoted, " ");
+    RE.get_or_init(|| Regex::new(r"(?i:\b(?:me|my|mine|myself|we|our|ours|ourselves)\b)|\bus\b").unwrap()).is_match(&rest)
+}
+
+/// Whether one sentence speaks as a person ([`format_problem`]'s "persona"): left out on its
+/// own. About SAGE itself (`about_self`), its own "my memories" is fine; a human life never is.
+pub fn persona_problem(sentence: &str, about_self: bool) -> bool {
+    let unquoted = without_quotes(sentence);
+    persona_re().is_match(&unquoted) || (!about_self && speaks_as_someone(&unquoted))
+}
+
+/// Lead-ins as a reader says them: a passage label copied into one is cut to its title
+/// ("From what I've read in About this documentation — Node.js Documentation › About this
+/// documentation," → "From what I've read in the Node.js Documentation,"; "… in Imperialism ›
+/// Historical examples › Rome," → "… in Imperialism,"), and a later lead-in that names the same
+/// title as the first (or none) is dropped ("From what I've read, it …" → "It …").
+pub fn short_lead_ins(text: &str) -> String {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"(?i)\bfrom what i(?:'|’)ve read(?: in ([^,\n]{2,200}?))?, ").unwrap());
+    let mut first: Option<String> = None;
+    let mut out = String::new();
+    let mut last = 0;
+    for c in re.captures_iter(text) {
+        let m = c.get(0).unwrap();
+        out.push_str(&text[last..m.start()]);
+        last = m.end();
+        let title = c.get(1).map(|t| {
+            let t = t.as_str().trim();
+            let t = match t.split_once(" — ") {
+                Some((_, coll)) => {
+                    let coll = coll.split(" › ").next().unwrap_or(coll).trim();
+                    if coll.to_lowercase().starts_with("the ") { coll.to_string() } else { format!("the {coll}") }
+                }
+                None => t.split(" › ").next().unwrap_or(t).trim().to_string(),
+            };
+            t.trim_end_matches(|c: char| c == '[' || c == ']' || c.is_ascii_digit() || c == ' ').to_string()
+        });
+        let key = title.clone().unwrap_or_default().to_lowercase();
+        let at_start = out.trim_end().is_empty() || out.trim_end().ends_with(['.', '!', '?', '\n']) || out.trim_end().ends_with(']');
+        match &first {
+            Some(f) if at_start && (key.is_empty() || *f == key) => {
+                // Dropped: the next word starts the sentence.
+                let rest = &text[last..];
+                if let Some(ch) = rest.chars().next() {
+                    out.extend(ch.to_uppercase());
+                    last += ch.len_utf8();
+                }
+            }
+            _ => {
+                if first.is_none() {
+                    first = Some(key);
+                }
+                let lead = if text[m.start()..].starts_with('f') { "from what I've read" } else { "From what I've read" };
+                match title {
+                    Some(t) if !t.is_empty() => out.push_str(&format!("{lead} in {t}, ")),
+                    _ => out.push_str(&format!("{lead}, ")),
+                }
+            }
+        }
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// A draft tidied before its checks: code marks around words dropped (`append` → append),
+/// MDX heading ids ("{/rules-of-hooks/}") and lines of bare citation numbers removed,
+/// paragraphs after the third joined to it, and anything after the last sentence that ends
+/// within [`MAX_WORDS`] words cut off.
+pub fn tidy_draft(draft: &str) -> String {
+    static MDX: OnceLock<Regex> = OnceLock::new();
+    static BARE: OnceLock<Regex> = OnceLock::new();
+    static MATH: OnceLock<Regex> = OnceLock::new();
+    let t = draft.replace('`', "");
+    let t = MDX.get_or_init(|| Regex::new(r"\s*\{/[^}\s]*\}").unwrap()).replace_all(&t, "");
+    // LaTeX display or inline maths copied from a passage ("\[ 3x + 2y = 1 \]"): the sentences
+    // holding it are left out (what remains of them reads broken).
+    let t = MATH.get_or_init(|| Regex::new(r"(?s)\\\[.*?\\\]|\\\(.*?\\\)|\$\$.*?\$\$").unwrap()).replace_all(&t, "\u{1}");
+    let t = if t.contains('\u{1}') {
+        let starts = paragraph_starts(&t);
+        let mut kept = String::new();
+        for (s, para) in sentences(&t).iter().zip(starts) {
+            if s.contains('\u{1}') {
+                continue;
+            }
+            if !kept.is_empty() {
+                kept.push_str(if para { "\n\n" } else { " " });
+            }
+            kept.push_str(s);
+        }
+        kept
+    } else {
+        t.into_owned()
+    };
+    let t = short_lead_ins(&t);
+    let t = BARE.get_or_init(|| Regex::new(r"(?m)^\s*(?:\[\d+\]\s*)+$").unwrap()).replace_all(&t, "");
+    let paragraphs: Vec<&str> = t.split("\n\n").map(str::trim).filter(|p| !p.is_empty()).collect();
+    let mut t = if paragraphs.len() > 3 {
+        format!("{}\n\n{}", paragraphs[..2].join("\n\n"), paragraphs[2..].join(" "))
+    } else {
+        paragraphs.join("\n\n")
+    };
+    if t.split_whitespace().count() > MAX_WORDS {
+        let mut words = 0;
+        let mut end = 0;
+        for s in sentences(&t) {
+            words += s.split_whitespace().count();
+            if words > MAX_WORDS {
+                break;
+            }
+            if let Some(at) = t[end..].find(s.as_str()) {
+                end += at + s.len();
+            }
+        }
+        t.truncate(end);
+    }
+    t.trim().to_string()
 }
 
 // ── Streaming ───────────────────────────────────────────────────────────────────────────────
@@ -1041,11 +1162,61 @@ pub fn is_overview(question: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
-            r"(?i)\btl\s*;?\s*dr\b|\bsumm(?:ary|aries|ari[sz]e|ari[sz]ing|ed up)\b|\bsum (?:it |\w+ )?up\b|\boverview\b|\bin a nutshell\b|\bthe gist\b|\b(?:tell|teach|show) (?:me|us) (?:\w+ ){0,2}about\b|\bwhat (?:do|can|could) you (?:\w+ ){0,2}(?:tell|say|know) (?:me |us )?(?:\w+ ){0,1}about\b|\bwhat do you know about\b|\bwhat(?:'s|’s| is| was| are| were) (?:.+ )?about\??\s*$|\bwhat (?:is|was) (?:.+ )?all about\b|\bwhat happens in\b|\bwhat (?:is|was) the (?:plot|story|premise) of\b|^\s*describe\b|\bgive me (?:an? |the )?(?:quick |short |brief )?(?:rundown|recap|run-down|outline|synopsis|introduction|intro)\b|\b(?:synopsis|recap|rundown|plot summary)\b",
+            r"(?i)\btl\s*;?\s*dr\b|\bsumm(?:ary|aries|ari[sz]e|ari[sz]ing|ed up)\b|\bsum (?:it |\w+ )?up\b|\boverview\b|\bin a nutshell\b|\bthe gist\b|\b(?:tell|teach|show) (?:me|us) (?:\w+ ){0,2}about\b|\bwhat(?:s|'s|’s)? (?:do|can|could) you (?:\w+ ){0,2}(?:tell|say|know) (?:me |us )?(?:\w+ ){0,1}about\b|\bwhat(?:s|'s|’s)? do you know about\b|\bwhat(?:'s|’s| is| was| are| were) (?:.+ )?about\??\s*$|\bwhat (?:is|was) (?:.+ )?all about\b|\bwhat happens in\b|\bwhat (?:is|was) the (?:plot|story|premise) of\b|^\s*describe\b|\bgive me (?:an? |the )?(?:quick |short |brief )?(?:rundown|recap|run-down|outline|synopsis|introduction|intro)\b|\b(?:synopsis|recap|rundown|plot summary)\b",
         )
         .unwrap()
     })
     .is_match(question.trim())
+}
+
+/// Whether `question` asks for an explanation rather than one detail: an overview
+/// ([`is_overview`]), "explain X", "how does X work", "what is X" / "who was X" for a short
+/// subject, "compare X and Y", "what's the difference between …", "why is …". Answered in one
+/// to three short paragraphs from more passages; a question for a name, a number or a date
+/// ([`asked_detail`]) never is.
+pub fn is_explain(question: &str) -> bool {
+    if is_overview(question) {
+        return true;
+    }
+    if asks_for_a_number(question) || asked_detail(question).is_some_and(|d| d != Detail::Other) {
+        return false;
+    }
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)^\s*(?:(?:can|could) you |please )?(?:explain\b|how (?:does|do|did|is|are|can|could) .{2,80}\b(?:work|works|working|function|happen|happens|form|forms|run|runs|differ)\b|how (?:does|do) .{2,60}$|what (?:is|are|was|were)\s+(?:a |an |the )?[^,;:]{2,40}\??\s*$|what(?:'s|’s) (?:a |an |the )?[^,;:]{2,40}\??\s*$|who (?:is|was|were|are)\s+[^,;:]{2,40}\??\s*$|compare\b|what(?:'s|’s| is| are) the differences? between\b|(?:the )?differences? between\b|why (?:is|are|do|does|did|was|were)\b|define\b|what does .{2,40} mean\??\s*$)",
+        )
+        .unwrap()
+    })
+    .is_match(question.trim())
+}
+
+/// Whether `sentence` starts by referring back to the sentence before it ("He …", "This
+/// means …", "It also …", "However, …"): left out after a sentence that was left out.
+pub fn refers_back(sentence: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)^\s*(?:he|she|it|its|they|them|their|his|her|this|that|these|those|such|there|here|also|however|but|so|thus|therefore|then|instead|meanwhile|moreover|furthermore|likewise|similarly|in (?:this|that) (?:way|case)|as a result|because of (?:this|that)|for (?:this|that) reason|for example|for instance|both|each|the latter|the former|another|other|additionally|in addition|further|furthermore|lastly|finally|still|yet|nevertheless|nonetheless|otherwise|hence|accordingly|consequently)\b").unwrap()
+    })
+    .is_match(sentence)
+}
+
+/// For each of [`sentences`]`(text)`: whether it starts a new paragraph (a blank line, or a
+/// line break, before it), the first one never.
+pub fn paragraph_starts(text: &str) -> Vec<bool> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    for s in sentences(text) {
+        match text[from..].find(s.as_str()) {
+            Some(at) => {
+                let gap = &text[from..from + at];
+                out.push(!out.is_empty() && gap.contains('\n'));
+                from += at + s.len();
+            }
+            None => out.push(false),
+        }
+    }
+    out
 }
 
 /// Whether `question` asks for a number ("How many …", "How old …", "What year …").
@@ -1531,6 +1702,18 @@ fn claim_start(sentence: &str, titles: &[&str]) -> usize {
 /// Shorter versions of `sentence` for when it fails its checks: cut at a clause boundary of its
 /// claim ([`CLAUSE_BREAKS`]), the lead-in kept, without citations, longest first; each keeps at
 /// least three words of claim.
+/// Whether a cut clause stops mid-thought ("… is a speech delivered", "… known as the"): it
+/// ends with a word that needs what was cut.
+fn dangles(head: &str) -> bool {
+    let last = head.split_whitespace().last().unwrap_or("").trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    matches!(
+        last.as_str(),
+        "a" | "an" | "the" | "of" | "to" | "in" | "on" | "at" | "by" | "for" | "with" | "from" | "into" | "as" | "and" | "or" | "but" | "that"
+            | "which" | "who" | "whose" | "is" | "was" | "are" | "were" | "be" | "been" | "being" | "has" | "have" | "had" | "its" | "their"
+            | "his" | "her" | "delivered" | "made" | "given" | "called" | "known" | "named" | "such" | "than" | "like" | "including"
+    )
+}
+
 pub fn clause_cuts(sentence: &str, titles: &[&str]) -> Vec<String> {
     let bare = without_citations(sentence);
     let start = claim_start(&bare, titles);
@@ -1566,7 +1749,7 @@ pub fn clause_cuts(sentence: &str, titles: &[&str]) -> Vec<String> {
     for k in at {
         let head = body[..k].trim_end_matches([',', ';', ' ', '—', '–', '-']);
         // An open quote can't be cut; what is left must still say something.
-        if head.split_whitespace().count() < 3 || stems(head).len() < 3 || open_quote(head).is_some() {
+        if head.split_whitespace().count() < 3 || stems(head).len() < 3 || open_quote(head).is_some() || dangles(head) {
             continue;
         }
         let cut = format!("{}{head}.", &bare[..start]);
@@ -1688,6 +1871,26 @@ pub fn resolve_pronoun(previous: &str, claim: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn explanations_are_told_from_questions_for_one_detail() {
+        for q in ["whats do you know about node.js?", "what is node.js?", "Explain borrowing in Rust", "how does the event loop work in node?", "how does kubernetes scheduling work?", "who is Sherlock Holmes?", "compare Rust and Go", "what's the difference between let and const?", "tldr of the rust book", "what is a kubernetes pod?"] {
+            assert!(is_explain(q), "{q}");
+        }
+        for q in ["How old was Pip when he met Magwitch?", "What year did Lincoln die?", "What is the name of Ahab's ship?", "Who killed Mercutio and why did Romeo take revenge on him in the end?", "Did the cat have a name?"] {
+            assert!(!is_explain(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn paragraphs_and_sentences_that_refer_back() {
+        let t = "Node.js is a runtime [1]. It runs JavaScript [2].\n\nIts event loop handles I/O [3].";
+        assert_eq!(sentences(t).len(), 3);
+        assert_eq!(paragraph_starts(t), vec![false, false, true]);
+        assert!(refers_back("It also handles files."));
+        assert!(refers_back("However, the loop is single-threaded."));
+        assert!(!refers_back("Node.js uses an event loop."));
+    }
+
     #[test]
     fn a_yes_no_question_for_a_name_asks_for_a_name() {
         for q in ["Did the cat have a name?", "Does the dog have a name?", "Was the creature ever named?", "What was the cats name?"] {
@@ -1811,7 +2014,7 @@ mod tests {
         assert_eq!(format_problem("Use `rm` [1]."), Some("code"));
         assert_eq!(format_problem("Steps:\n1. Do this [1]\n2. That [1]"), Some("list"));
         assert_eq!(format_problem("- one [1]"), Some("list"));
-        assert_eq!(format_problem(&"word ".repeat(151)), Some("too_long"));
+        assert_eq!(format_problem(&"word ".repeat(MAX_WORDS + 1)), Some("too_long"));
         assert_eq!(format_problem("I feel sad about Ahab [1]."), Some("persona"));
         assert_eq!(format_problem("As a human, I know [1]."), Some("persona"));
         assert_eq!(format_problem("I'm a person too [1]."), Some("persona"));

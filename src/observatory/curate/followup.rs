@@ -64,6 +64,88 @@ pub struct FollowUp {
     /// What the follow-up is about, as the conversation names it ("Utterson", "cat",
     /// "Griffin"): a written sentence must be about it ([`super::checks::about_subject`]).
     pub subject: Vec<String>,
+    /// Feedback on the last answer or a request about it ("not a very good answer", "tell me
+    /// more", "simpler please"): the last question is answered again, as the visitor asks
+    /// ([`meta_of`]); `rewrite` is that question.
+    pub meta: Option<Meta>,
+}
+
+/// A message about SAGE's last answer rather than a new question ([`meta_of`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Meta {
+    /// "Not a very good answer", "that's wrong", "that didn't answer my question": an apology
+    /// and a fuller, different answer to the last question.
+    Retry,
+    /// "Tell me more", "go deeper", "go on": more about the last question, beyond what was said.
+    More,
+    /// "Simpler please", "explain it like I'm five": the last answer again, more simply.
+    Simpler,
+    /// "Thanks!", "that's helpful": a warm reply, nothing searched.
+    Thanks,
+}
+
+impl Meta {
+    pub fn code(self) -> &'static str {
+        match self {
+            Meta::Retry => "retry",
+            Meta::More => "more",
+            Meta::Simpler => "simpler",
+            Meta::Thanks => "thanks",
+        }
+    }
+}
+
+/// The apology a [`Meta::Retry`] answer starts with (said by SAGE, not written by the model).
+pub const RETRY_APOLOGY: &str = "Sorry about that, let me try again.";
+
+/// What a whole message says about SAGE's last answer, if that is all it is: feedback
+/// ([`Meta::Retry`]), a request for more ([`Meta::More`]) or for a simpler answer
+/// ([`Meta::Simpler`]), or thanks ([`Meta::Thanks`]). Conservative: short messages only, the
+/// whole message one of these give or take "ok", "no", "please", "sage" or punctuation; "tell
+/// me more about Pip's sister" names a subject of its own and is a question.
+pub fn meta_of(message: &str) -> Option<Meta> {
+    let s: String = message
+        .to_lowercase()
+        .replace(['’', '‘'], "'")
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '\'' || c == ' ' { c } else { ' ' })
+        .collect();
+    let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if s.is_empty() || s.split(' ').count() > 12 {
+        return None;
+    }
+    static RES: OnceLock<[(Meta, Regex); 4]> = OnceLock::new();
+    let res = RES.get_or_init(|| {
+        let lead = r"^(?:(?:ok|okay|hmm+|well|no|nope|nah|sage|so|um+|uh+|but|yeah|yes|hey|please|sorry|actually|honestly|lol|wow|ugh|oh) )*";
+        let tail = r"(?: (?:please|sage|thanks|thank you|then|again|now|pls|plz|for me|a bit|a little|instead|lol|though|tho))*$";
+        let re = |body: &str| Regex::new(&format!("{lead}(?:{body}){tail}")).unwrap();
+        [
+            (Meta::Simpler, re(r"(?:can you |could you |please )?(?:explain|say|put|tell me|describe) (?:it|that|this|them)? ?(?:again )?(?:simpler|more simply|in simpler (?:terms|words)|in simple (?:terms|words)|in plain (?:english|words|language)|like i'?m (?:five|5|a child|a kid|ten|10)|to a (?:child|kid|beginner)|for a (?:child|kid|beginner))|(?:simpler|simplify|simplify (?:it|that)|too (?:complicated|technical|complex|hard)|that'?s too (?:complicated|technical|complex|hard)|eli5|in simple(?:r)? (?:terms|words)|(?:in )?plain (?:english|words|language)|i don'?t (?:understand|get it)|i didn'?t (?:understand|get (?:it|that))|layman'?s terms|in layman'?s terms|dumb it down|(?:can you |could you )?make it simpler|what does that mean)")),
+            (Meta::Retry, re(r"(?:that'?s |that is |this is |that was |this was |what a |a )?(?:(?:a )?(?:very |really |pretty |quite )?(?:bad|poor|weak|terrible|awful|lame|useless|unhelpful|vague|thin|short|incomplete) (?:answer|reply|response)|not (?:a |an )?(?:very |really |super |particularly |that )?(?:good|great|helpful|useful|complete|full|satisfying) (?:answer|reply|response)|(?:not |isn'?t |wasn'?t )(?:very |really )?(?:good|great|helpful|useful|right|correct|true|it|what i (?:asked|meant|wanted))|wrong|incorrect|not right|not true|nonsense|useless|unhelpful|not helpful|meh|bad|terrible|awful|not quite|try again|you'?re wrong|you are wrong|that'?s (?:not|n't) (?:it|right|correct|an answer)|(?:that|this|it|you) (?:didn'?t|did not|doesn'?t|does not) (?:answer|help|make sense|answer (?:my|the) question)|(?:that|this|it) makes no sense|you didn'?t answer (?:my|the) question|that doesn'?t answer (?:my|the) question|that didn'?t answer (?:my|the) question|that'?s not what i asked|not what i asked|that'?s not what i (?:meant|wanted)|answer (?:my|the) question|is that all|that'?s all|that'?s it)(?: (?:try again|again|answer|reply))?")),
+            (Meta::More, re(r"(?:can you |could you |would you |please )?(?:tell me more(?: about (?:it|him|her|them|that|this|those|these))?|more|more please|more details?|in more detail|go on|continue|keep going|go deeper|deeper|dig deeper|elaborate|expand(?: on (?:it|that|this))?|go into (?:more )?detail|give (?:me )?more(?: details?| detail| info| information)?|say more|what else|anything else|and then|then what|what else do you know|more about (?:it|him|her|them|that|this)|tell me everything|i want to know more|i'?d like to know more|go further|explain more|explain further|give more detail|give me more detail)")),
+            (Meta::Thanks, re(r"(?:thanks|thank you|thank you so much|thanks a lot|many thanks|thx|ty|cheers|great|awesome|perfect|nice|cool|neat|brilliant|excellent|lovely|interesting|got it|makes sense|good answer|great answer|nice answer|that'?s (?:helpful|great|perfect|useful|interesting|cool|awesome|nice|good|brilliant|clear)|that (?:helps|helped)|very helpful|helpful|good to know|i see)(?: (?:that'?s|that was|this is|this was) (?:helpful|great|perfect|useful|interesting|very helpful|really helpful|clear))?(?: (?:thanks|thank you))?")),
+        ]
+    });
+    res.iter().find(|(_, re)| re.is_match(&s)).map(|(m, _)| *m)
+}
+
+/// The question a [`Meta`] follow-up asks the writer: the last question, with what the
+/// visitor wants this time and the last answer (so it isn't repeated).
+pub fn meta_writer_question(meta: Meta, f: &FollowUp) -> String {
+    let answer: String = f.previous.a.chars().take(MAX_ANSWER_CHARS).collect();
+    let (q, a) = (f.previous.q.trim(), answer.trim());
+    match meta {
+        Meta::Retry => format!(
+            "{q}\n(The visitor asked this before and wasn't happy with your answer: \"{a}\". Answer it again, better: fuller,              clearer and different, from the sources. Don't apologise and don't mention the earlier answer: just answer.)"
+        ),
+        Meta::More => format!(
+            "{q}\n(You already answered: \"{a}\". The visitor asks for more. Say more about it from the sources: new details              your answer didn't give. Don't repeat what you already said, and don't mention the earlier answer.)"
+        ),
+        Meta::Simpler => format!(
+            "{q}\n(You answered: \"{a}\". The visitor asks for a simpler explanation. Explain it again in plain everyday words              and short sentences, as to a curious beginner, saying what any technical word means, from the sources. Don't              mention the earlier answer.)"
+        ),
+        Meta::Thanks => q.to_string(),
+    }
 }
 
 impl std::fmt::Debug for FollowUp {
@@ -661,6 +743,9 @@ pub fn accept_rewrite(reply: &str, question: &str, previous: &Turn) -> Option<St
 /// (the search), and the turn they follow (its reply shortened). Only the visitor's own
 /// question and the search are what is asked; the earlier reply is context.
 pub fn writer_question(question: &str, f: &FollowUp) -> String {
+    if let Some(m) = f.meta {
+        return meta_writer_question(m, f);
+    }
     let answer: String = f.previous.a.chars().take(300).collect();
     format!(
         "{}\n(This follows the visitor's earlier question \"{}\", which you answered: \"{}\". It asks: {}.)",
@@ -674,6 +759,9 @@ pub fn writer_question(question: &str, f: &FollowUp) -> String {
 /// The question the checks read for a follow-up: the visitor's words and the search (names
 /// and words from either may appear in the answer).
 pub fn check_question(question: &str, f: &FollowUp) -> String {
+    if f.meta.is_some() {
+        return f.rewrite.clone();
+    }
     format!("{} {}", question.trim(), f.rewrite)
 }
 
@@ -740,7 +828,7 @@ mod tests {
     #[test]
     fn the_context_is_kept_only_when_it_does_at_least_as_well_from_the_conversation() {
         use Confidence as C;
-        let f = FollowUp { rewrite: "r".into(), previous: invisible(), by: "rules", subject: vec!["Griffin".into(), "cat".into()] };
+        let f = FollowUp { rewrite: "r".into(), previous: invisible(), by: "rules", subject: vec!["Griffin".into(), "cat".into()], meta: None };
         let found = |confidence, score, top: &[(&'static str, &'static str)]| Found { confidence, score, top: top.to_vec() };
         let book = [("The Invisible Man by H. G. Wells", "a lean white cat"), ("Other", "x")];
         let other = [("Moby-Dick", "a whale"), ("Emma", "a ball"), ("Other", "x")];
@@ -847,5 +935,35 @@ mod tests {
         assert_eq!(t, vec![turn("a b", "c d", &["T"])]);
         // Never the visitor's words in a debug print.
         assert!(!format!("{:?}", invisible()).contains("Griffin"));
+    }
+
+    #[test]
+    fn feedback_and_requests_about_the_last_answer_are_recognised() {
+        for (m, msgs) in [
+            (Meta::Retry, &["not a very good answer...", "that's wrong", "That's not what I asked", "that didn't answer my question", "not very helpful", "that's wrong, try again", "bad answer", "no, that's not it", "Not a great answer, SAGE"][..]),
+            (Meta::More, &["tell me more", "Tell me more about him", "go deeper", "go on", "can you give more detail?", "more please", "elaborate", "what else?"][..]),
+            (Meta::Simpler, &["can you explain that simpler?", "simpler please", "explain it like I'm five", "ELI5", "I don't understand", "too complicated", "in plain english please"][..]),
+            (Meta::Thanks, &["thanks!", "thanks, that's helpful", "great answer, thank you", "that helps"][..]),
+        ] {
+            for q in msgs {
+                assert_eq!(meta_of(q), Some(m), "{q}");
+            }
+        }
+        // Questions of their own, even short ones or ones that start the same way.
+        for q in ["Who is Sherlock Holmes?", "tell me more about Pip's sister", "what is wrong with Ahab?", "Is Moby Dick a good book?", "more about Kubernetes pods", "explain the event loop", "why was Gatsby not happy?", "What does a good answer to a riddle look like?"] {
+            assert_eq!(meta_of(q), None, "{q}");
+        }
+    }
+
+    #[test]
+    fn a_meta_follow_up_asks_the_last_question_again_as_wanted() {
+        let f = FollowUp { rewrite: "How did Griffin become invisible?".into(), previous: invisible(), by: "meta", subject: Vec::new(), meta: Some(Meta::Retry) };
+        let w = writer_question("not a very good answer...", &f);
+        assert!(w.starts_with("How did Griffin become invisible?") && w.contains("wasn't happy") && !w.contains("not a very good"), "{w}");
+        assert_eq!(check_question("not a very good answer...", &f), "How did Griffin become invisible?");
+        let more = writer_question("tell me more", &FollowUp { meta: Some(Meta::More), ..f.clone() });
+        assert!(more.contains("Don't repeat"), "{more}");
+        let simpler = writer_question("simpler", &FollowUp { meta: Some(Meta::Simpler), ..f });
+        assert!(simpler.contains("plain everyday words"), "{simpler}");
     }
 }

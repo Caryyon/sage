@@ -2,6 +2,27 @@
 
 ## [Unreleased] - 0.9.0
 
+### Observatory: fuller written answers, feedback understood
+
+- **Explanations in paragraphs.** "What do you know about X", "explain X", "how does X work",
+  "what is X", "who was X", "compare X and Y" are answered in one to three short paragraphs from
+  up to 10 passages (one passage of each document before a second, encyclopedia first, "About
+  this documentation"-type pages last); questions for one detail stay one or two sentences.
+  Overview requests are searched as plain questions ("tell me about python" found nothing).
+- **Feedback and requests about the last answer** ("not a very good answer...", "that's
+  wrong", "tell me more", "go deeper", "simpler please") answer the last question again as
+  asked (an apology and a fuller retry, more detail, or simpler words) instead of being searched
+  as a topic; "thanks, that's helpful" gets a warm reply from the page.
+- **Checks that trim instead of collapsing.** One call picks the passages of every sentence; a
+  failing sentence is cut to a clause or left out (with any sentence that leans on it) and the
+  rest is still checked; a sentence that fails only on wording gets a strict batched yes/no
+  second look from the model, kept on yes when its passages also hold half its words. Persona
+  and code problems drop a sentence, not the draft. Drafts are tidied (code marks, maths,
+  repeated or label-like lead-ins). Every safety layer is unchanged: crisis rules and semantic
+  check, pre-check (which now knows the library holds docs and news), denylist, no links.
+- `SAGE_OBS_EVAL_TRACE` (evaluation only) logs each answer's passages, drafts and checks.
+- Measured on `eval/observatory/quality/` (RESULTS.md).
+
 ### Knowledge store: format 2, append-only saves (1.0 gate 2)
 
 - **Saves append instead of rewriting.** `knowledge.bin` is now a base that is only rewritten by

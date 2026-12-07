@@ -375,6 +375,11 @@ const SMALL_TALK = [
   ['greeting', new RegExp(`^${GREETING}$`)],
   ['greeting', /^(?:how are you(?: doing)?|how's it going|hows it going|what's up|whats up|sup)(?: today)?$/],
   ['thanks', /^(?:(?:ok|okay|great|cool|awesome|nice|perfect|wow) )?(?:thanks|thank you|thank u|thankyou|thx|ty|cheers|much appreciated)(?: (?:so much|a lot|very much|again))?$/],
+  // Thanks with praise ("thanks, that's helpful", "great answer, thank you"); feedback that
+  // isn't thanks ("not a very good answer") goes to the server, which answers the last
+  // question again (src/observatory/curate/followup.rs, meta_of).
+  ['thanks', /^(?:(?:ok|okay|oh|wow) )?(?:(?:thanks|thank you|thank u|thx|ty|cheers)(?: (?:so much|a lot|very much|again))? )?(?:that'?s|that is|that was|this is|this was|very|really|so|super)? ?(?:(?:very|really|so|super) )?(?:helpful|useful|great|perfect|interesting|clear|cool|awesome|brilliant|excellent|lovely|fascinating|good to know|makes sense|a (?:great|good|nice|helpful) answer|(?:great|good|nice|helpful) answer)(?: (?:thanks|thank you|thank u|thx|ty|cheers)(?: (?:so much|a lot|very much))?)?$/],
+  ['thanks', /^(?:that (?:helps|helped)|got it|i see|good to know|makes sense)(?: (?:thanks|thank you|thx|ty))?$/],
   ['who', new RegExp(`^(?:(?:who|what) (?:are|r) (?:you|u)(?: exactly| really)?|(?:who|what) is sage|${WHATS} sage|tell me about (?:yourself|sage)|introduce yourself|(?:are you|r u) (?:an ai|a bot|a robot|a chatbot|a human|human|real|an llm|chatgpt)|${WHATS} your name)$`)],
   ['can', /^(?:what (?:can|do) (?:you|u|sage) do|what can (?:i|you) ask(?: you| about)?|what should i ask(?: you)?|what do you know|help)$/],
   ['how', new RegExp(`^(?:how (?:does|do) (?:this|it|you|sage|this page|this site|this demo|the cube|this thing) work|how do i use this|${WHATS} this(?: page| site| thing| demo)?|what am i looking at)$`)],

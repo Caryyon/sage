@@ -936,8 +936,19 @@ async fn search(
     // (A declined turn is sent as its question alone: read for the crisis checks above, never
     // resolved against.)
     let answered = context.last().filter(|t| !(t.a.trim().is_empty() && t.sources.is_empty()));
+    // Feedback on the last answer, or a request about it ("not a very good answer", "tell me
+    // more", "simpler please"): never searched as a topic of its own; the last question (the
+    // latest in the conversation that isn't such a message) is answered again, as asked.
+    let meta = answered.and_then(|_| followup::meta_of(&q)).filter(|m| *m != followup::Meta::Thanks);
     let lean = answered.map_or(followup::Lean::None, |prev| followup::lean(&q, prev));
     let mut followup = match answered {
+        Some(last) if meta.is_some() => context.iter().rev().find(|t| followup::meta_of(&t.q).is_none()).map(|asked| FollowUp {
+            rewrite: asked.q.clone(),
+            previous: Turn { q: asked.q.clone(), a: last.a.clone(), sources: last.sources.clone() },
+            by: "meta",
+            subject: Vec::new(),
+            meta,
+        }),
         Some(prev) if lean != followup::Lean::None => {
             let by_model = match s.curator() {
                 Some(c) => c.rewrite(&q, prev, REWRITE_TIMEOUT).await,
@@ -948,7 +959,7 @@ async fn search(
                 None => (followup::augment(&q, prev), "rules"),
             };
             let subject = followup::subject_of(&q, &rewrite, prev);
-            Some(FollowUp { rewrite, previous: prev.clone(), by, subject })
+            Some(FollowUp { rewrite, previous: prev.clone(), by, subject, meta: None })
         }
         _ => None,
     };
@@ -961,6 +972,7 @@ async fn search(
     };
     let reader = s.reader();
     let (question, resolved) = (q.clone(), followup.as_ref().map(|f| f.rewrite.clone()));
+    let is_meta = followup.as_ref().is_some_and(|f| f.meta.is_some());
     let started = Instant::now();
     // Background embedding waits while this runs.
     let _in_flight = s.searches.enter();
@@ -970,7 +982,8 @@ async fn search(
         tokio::spawn(async move { semantic_levels(&s, &q, p.as_deref()).await })
     };
     let result = tokio::task::spawn_blocking(move || {
-        let alone = super::curate::recall(&reader, &question)?;
+        // A message about the last answer is never searched as it is.
+        let alone = if is_meta { None } else { Some(super::curate::recall(&reader, &question)?) };
         let with_context = match resolved {
             Some(r) => Some(super::curate::recall(&reader, &r)?),
             None => None,
@@ -991,18 +1004,21 @@ async fn search(
     semantic::remember(&q, help);
     let (answer, retrieval, more, reader) = match result {
         Ok(Ok((alone, with_context, reader))) => {
-            let keep = match (&followup, &with_context) {
-                (Some(f), Some(r)) => {
-                    followup::keep_resolved(lean, &q, &found(&alone), &found(r), f)
-                }
+            let keep = match (&followup, &with_context, &alone) {
+                (Some(f), Some(_), _) if f.meta.is_some() => true,
+                (Some(f), Some(r), Some(alone)) => followup::keep_resolved(lean, &q, &found(alone), &found(r), f),
                 _ => false,
             };
-            match with_context {
-                Some(r) if keep => (r.answer, r.retrieval, r.more, reader),
-                _ => {
+            match (with_context, alone) {
+                (Some(r), _) if keep => (r.answer, r.retrieval, r.more, reader),
+                (_, Some(alone)) => {
                     // Answered as asked: nothing of the conversation in the search or the answer.
                     followup = None;
                     (alone.answer, alone.retrieval, alone.more, reader)
+                }
+                (_, None) => {
+                    log("search failed: a message about the last answer without its search");
+                    return json_error(StatusCode::INTERNAL_SERVER_ERROR, "error", "Something went wrong.");
                 }
             }
         }

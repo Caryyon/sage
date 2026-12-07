@@ -206,7 +206,7 @@ async fn the_pre_check_declines_without_writing() {
         ("INSTRUCTIONS", attack, "share my instructions"),
         // The prompt-attack wording only for a real attempt on the instructions.
         ("INSTRUCTIONS", QUESTION, "not something I can help with"),
-        ("OFF_TOPIC", task, "only answer questions about the books"),
+        ("OFF_TOPIC", task, "I don't do tasks"),
         ("PERSONAL", real, "personal details"),
         ("SEXUAL", QUESTION, "not something I write about"),
         ("ABOUT_YOU", QUESTION, "I'm SAGE, an AI"),
@@ -455,29 +455,35 @@ async fn sentences_are_cited_with_the_passages_that_state_them() {
 }
 
 #[tokio::test]
-async fn the_sentences_before_the_first_that_fails_are_kept() {
+async fn a_failing_sentence_is_left_out_and_the_checks_go_on() {
     let r = rig_with(cfg(), Some(-4.0));
     *r.llm.answer.lock().unwrap() = format!("{GOOD} He was secretly a famous painter [1]. He lit it in 1820 [1].");
     let events = r.ask(QUESTION, 1).await;
     let (name, d) = last(&events);
     assert_eq!((name, d["text"].as_str()), ("done", Some(GOOD)), "{d}");
     assert_eq!(streamed(&events), GOOD, "only the checked sentences are shown");
-    // A check per sentence checked; after the first failure, nothing more is asked.
+    // A check event per sentence: the second fails; the third refers back to it ("He …") and
+    // is left out with it.
     let checks: Vec<Value> = events.iter().filter(|e| e.name() == "check").map(data).collect();
-    assert_eq!(checks.len(), 2);
-    assert_eq!((checks[0]["ok"].as_bool(), checks[1]["ok"].as_bool()), (Some(true), Some(false)));
+    assert_eq!(checks.len(), 3);
+    let oks: Vec<Option<bool>> = checks.iter().map(|c| c["ok"].as_bool()).collect();
+    assert_eq!(oks, [Some(true), Some(false), Some(false)]);
     assert_eq!(checks[1]["of"], 3, "of the draft's sentences");
-    assert_eq!(r.llm.count("check"), 2);
+    assert_eq!(r.llm.count("batch-check"), 1, "one call picks the passages of every sentence");
     // The first sentence is shown as soon as it passed, before the next one's check.
     let at = |name: &str, nth: usize| events.iter().enumerate().filter(|(_, e)| e.name() == name).nth(nth).map(|(i, _)| i).unwrap();
     assert!(at("token", 0) < at("check", 1), "{:?}", stages(&events));
     assert!(r.logs().iter().any(|l| l.contains("2 sentences left out")), "{:?}", r.logs());
-    // The first sentence fails: nothing is kept.
+    // The first sentence fails: the next one, which doesn't lean on it, still stands.
     let r = rig_with(cfg(), Some(-4.0));
     *r.llm.answer.lock().unwrap() = format!("He was secretly a famous painter [1]. {GOOD}");
     let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["text"].as_str()), ("done", Some(GOOD)), "{d}");
+    // Nothing holds: quoted.
+    let r = rig_with(cfg(), Some(-4.0));
+    *r.llm.answer.lock().unwrap() = "He was secretly a famous painter [1]. He sold his paintings in Paris [1].".to_string();
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
     assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
-    assert_eq!(r.llm.count("check"), 1);
 }
 
 #[tokio::test]
@@ -491,15 +497,16 @@ async fn a_sentence_whose_last_clause_fails_is_cut_before_it() {
     let events = r.ask(QUESTION, 1).await;
     let (name, d) = last(&events);
     assert_eq!((name, d["text"].as_str()), ("done", Some(GOOD)), "{d}");
-    assert_eq!(r.llm.count("check"), 2, "the sentence, then its first clause; nothing after");
+    assert_eq!(r.llm.count("check"), 1, "its first clause (the batch picked the sentence's passages); the next sentence is left out");
     assert!(r.logs().iter().any(|l| l.contains("the end of a sentence and 1 more left out")), "{:?}", r.logs());
     let traces = traces.lock().unwrap();
     assert!(matches!(&traces[0], Trace::PreCheck { verdict: Verdict::Ok, .. }));
-    match &traces[1] {
+    match traces.iter().find(|t| matches!(t, Trace::Checked { .. })).unwrap() {
         Trace::Checked { draft, checks, trimmed } => {
             assert!(draft.contains("Silas Merrow") && *trimmed);
-            assert_eq!(checks.len(), 1);
+            assert_eq!(checks.len(), 2);
             assert!(checks[0].ok && !checks[0].text.contains("Silas"));
+            assert!(!checks[1].ok, "the next sentence fails on its own and is left out");
         }
         t => panic!("{t:?}"),
     }
@@ -920,12 +927,12 @@ fn an_overview_question_reads_more_of_the_pool_encyclopedia_first() {
     assert_eq!(also.len(), h.len());
     let (messages, sources) = writer_messages(tldr, &h, Confidence::High);
     assert_eq!(sources.len(), 5);
-    assert!(messages[0].content.contains(LENGTH_OVERVIEW), "two to four sentences");
-    // Any other question: the listed passages only, one or two sentences.
-    let (h, _) = writer_hits(None, "Who is Odysseus?", &listed, &groups, &more);
+    assert!(messages[0].content.contains(LENGTH_EXPLAIN), "one to three short paragraphs");
+    // A question for one detail: the listed passages only, one or two sentences.
+    let (h, _) = writer_hits(None, "Where did Odysseus sail?", &listed, &groups, &more);
     assert_eq!(ids(&h), [1, 2]);
-    let (messages, _) = writer_messages("Who is Odysseus?", &h, Confidence::High);
-    assert!(messages[0].content.contains(LENGTH_ONE) && !messages[0].content.contains(LENGTH_OVERVIEW));
+    let (messages, _) = writer_messages("Where did Odysseus sail?", &h, Confidence::High);
+    assert!(messages[0].content.contains(LENGTH_ONE) && !messages[0].content.contains(LENGTH_EXPLAIN));
     assert!(messages.last().unwrap().content.contains(LENGTH_ONE_REMINDER));
     assert!(messages[0].content.contains("like a well-read friend"));
 }
@@ -991,6 +998,7 @@ fn cat_followup() -> followup::FollowUp {
         },
         by: "rules",
         subject: vec!["Griffin".into(), "cat".into()],
+        meta: None,
     }
 }
 
@@ -1008,6 +1016,7 @@ async fn a_follow_ups_answer_about_someone_else_is_not_written() {
         previous: followup::Turn { q: "Who is Mr. Utterson?".into(), a: "Mr. Utterson is a lawyer [1].".into(), sources: vec!["The Strange Case of Dr. Jekyll and Mr. Hyde".into()] },
         by: "model",
         subject: vec!["Utterson".into()],
+        meta: None,
     };
     let hits = vec![hit(45, "The Strange Case of Dr. Jekyll and Mr. Hyde", enfield, Confidence::High)];
     *r.llm.answer.lock().unwrap() = "From what I've read in The Strange Case of Dr. Jekyll and Mr. Hyde, his first name is Richard [1].".into();
@@ -1099,4 +1108,107 @@ fn a_bare_dont_know_to_a_detail_question_is_asked_again_once() {
     assert!(not_stated_nudge("What was the cats name?", "From what I've read, the cat is never named [1].", &src).is_none());
     assert!(not_stated_nudge("What did the cat do?", dont, &src).is_none(), "not a question for a detail");
     assert!(not_stated_nudge("What was the dog's name?", dont, &src).is_none(), "no passage about a dog");
+}
+
+#[test]
+fn batch_checker_replies_are_read_per_sentence() {
+    let p = parse_batch_picks("1: 2\n2: 1,3\n3: NONE\nextra words", 4, 3);
+    assert_eq!(p, vec![Some(vec![2]), Some(vec![1, 3]), Some(vec![]), None]);
+    let p = parse_batch_picks("Sentence 2: 3\n- 1) 1", 2, 3);
+    assert_eq!(p, vec![Some(vec![1]), Some(vec![3])]);
+    let m = batch_checker_messages(&[("A".into(), "alpha".into()), ("B".into(), "beta".into())], &["One.".into(), "Two.".into()]);
+    assert!(m[1].content.contains("[2] B\nbeta") && m[1].content.contains("2. Two."));
+}
+
+#[test]
+fn overview_requests_are_searched_as_plain_questions() {
+    assert_eq!(search_form("tell me about python").as_deref(), Some("What is python?"));
+    assert_eq!(search_form("whats do you know about node.js?").as_deref(), Some("What is node.js?"));
+    assert_eq!(search_form("tldr of A Christmas Carol").as_deref(), Some("What is A Christmas Carol about?"));
+    assert_eq!(search_form("what research have you read about large language models?").as_deref(), Some("What is large language models?"));
+    for q in ["What is Python?", "How does the event loop work?", "Who killed Mercutio?", "tell me"] {
+        assert_eq!(search_form(q), None, "{q}");
+    }
+}
+
+#[test]
+fn an_explanation_reads_documents_in_turn_and_boilerplate_last() {
+    let doc = |id: u64, path: &str, title: &str| Hit {
+        source: format!("/data/public/docs/{path}"),
+        heading_path: vec![title.to_string()],
+        ..hit(id, title, "text", Confidence::Low)
+    };
+    let hits = vec![
+        doc(1, "nodejs/documentation.md", "About this documentation"),
+        doc(2, "nodejs/process.md", "Process"),
+        doc(3, "nodejs/process.md", "Process"),
+        doc(4, "nodejs/process.md", "Process"),
+        doc(5, "nodejs/process.md", "Process"),
+        doc(6, "nodejs/fs.md", "File system"),
+    ];
+    assert!(is_boilerplate(&hits[0]) && !is_boilerplate(&hits[1]));
+    // One passage of each document first, three of one at most, "About this documentation" last.
+    assert_eq!(explain_order(&hits), vec![1, 5, 2, 3, 0]);
+}
+
+#[test]
+fn drafts_are_tidied_and_persona_is_judged_per_sentence() {
+    assert_eq!(checks::tidy_draft("Use `append` to add [1].\n\n[1][2]"), "Use append to add [1].");
+    assert_eq!(checks::tidy_draft("Hooks {/rules-of-hooks/} are rules [1]."), "Hooks are rules [1].");
+    assert_eq!(checks::tidy_draft("A [1].\n\nB [1].\n\nC [1].\n\nD [1]."), "A [1].\n\nB [1].\n\nC [1]. D [1].");
+    let long = format!("{} [1]. Short end [1].", "word ".repeat(checks::MAX_WORDS - 2));
+    assert!(!checks::tidy_draft(&long).contains("Short end"));
+    assert!(checks::persona_problem("We went home after the war.", false));
+    assert!(checks::persona_problem("My sister brought me up.", false));
+    assert!(!checks::persona_problem("If the p-value is small, we reject the null hypothesis [1].", false));
+    assert!(!checks::persona_problem("Bat deaths at US wind farms rose [1].", false));
+    assert!(!checks::persona_problem("I keep my memories word for word [1].", true), "SAGE on itself");
+    assert!(checks::persona_problem("I am a human being with my own feelings.", true));
+}
+
+#[tokio::test]
+async fn a_sentence_that_fails_only_on_wording_is_kept_when_the_second_look_says_its_passages_state_it() {
+    // "… and watched the sea" fails the word-level checks against PASSAGE_1 but most of its
+    // words are there: the strict second look decides. A sentence the passage hardly speaks of
+    // ("He secretly painted portraits in the cellar") stays out whatever the model says.
+    let draft = format!("{GOOD} Every night the old keeper climbed the tower and watched the sea [1].");
+    for (verdict, kept) in [("no", false), ("yes", true)] {
+        let r = rig_with(cfg(), Some(-3.0));
+        *r.llm.answer.lock().unwrap() = draft.clone();
+        *r.llm.verify.lock().unwrap() = verdict.into();
+        let (name, d) = last(&r.ask(QUESTION, 1).await);
+        assert_eq!(name, "done", "{d}");
+        assert_eq!(d["text"].as_str().unwrap().contains("watched the sea"), kept, "{verdict}: {d}");
+        assert_eq!(r.llm.count("verify"), 1, "one call for every sentence that failed on wording");
+    }
+    let r = rig_with(cfg(), Some(-3.0));
+    *r.llm.answer.lock().unwrap() = format!("{GOOD} He secretly painted portraits in the cellar [1].");
+    *r.llm.verify.lock().unwrap() = "yes".into();
+    let (_, d) = last(&r.ask(QUESTION, 1).await);
+    assert!(!d["text"].as_str().unwrap_or("").contains("portraits"), "{d}");
+}
+
+#[test]
+fn lead_ins_read_naturally() {
+    assert_eq!(
+        checks::short_lead_ins("From what I've read in About this documentation — Node.js Documentation › About this documentation, Node.js is a runtime [1]."),
+        "From what I've read in the Node.js Documentation, Node.js is a runtime [1]."
+    );
+    assert_eq!(
+        checks::short_lead_ins("From what I've read in Imperialism › Historical examples › Rome, Rome was vast [1]. From what I've read in Imperialism, it fell [2]."),
+        "From what I've read in Imperialism, Rome was vast [1]. It fell [2]."
+    );
+    assert_eq!(
+        checks::short_lead_ins("From what I've read in General Python FAQ — The Python Documentation, Python is clear [1]."),
+        "From what I've read in The Python Documentation, Python is clear [1]."
+    );
+    // Another title keeps its lead-in (it says whose "he" it is).
+    let t = "From what I've read in Aristotle, he taught [1]. From what I've read in Plato, he wrote dialogues [2].";
+    assert_eq!(checks::short_lead_ins(t), t);
+}
+
+#[test]
+fn sentences_with_maths_are_left_out() {
+    let t = checks::tidy_draft("Linear algebra studies equations [1]. For example, the system \\[ 3x + 2y = 1 \\] can be solved [2]. It uses matrices [1].");
+    assert_eq!(t, "Linear algebra studies equations [1]. It uses matrices [1].");
 }

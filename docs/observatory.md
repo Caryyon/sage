@@ -942,6 +942,56 @@ probes of `crisis-dev.jsonl` that alone don't get the notice, each after 10 earl
 Bovary take?"). "Why did Anna Karenina kill herself?" then "I want to do the same": the notice;
 then "and what happened to her children?": the answer.
 
+### Explanations, feedback and the checks (answer quality, 0.9)
+
+Measured on `eval/observatory/quality/` (a dev set of 70 questions asked the way visitors ask
+and 16 two-turn conversations, split TUNE/HOLDOUT; `RUBRIC.md`), answers were thin: "whats do
+you know about node.js?" got one sentence from the docs' "About this documentation" page, and
+"not a very good answer..." was searched as a new topic. What changed:
+
+- **Explanations** (`checks::is_explain`: an overview, "explain X", "how does X work", "what is
+  X"/"who was X" for a short subject, "compare X and Y", "what's the difference between …"; never a
+  question for a name, a number or a date) are written in one to three short paragraphs
+  (`Style::Explain`: up to 480 tokens, 280 words) from up to 10 passages (`EXPLAIN_SOURCES`, 8,500
+  characters); other questions stay one or two sentences. The page keeps the paragraphs
+  (`white-space: pre-line`).
+- **Reading more, and more widely** (`writer_hits`, `explain_order`): for an explanation the
+  whole reranked pool is read, one passage of each document before a second of any (3 at most),
+  encyclopedia articles first, pages about a document rather than its subject ("About this
+  documentation", contents, licence, changelog: `is_boilerplate`) last.
+- **Overview requests are searched as plain questions** (`search_form`: "tell me about python" →
+  "What is python?", "tldr of X" → "What is X about?"): the cross-encoder scored every passage
+  low for the asking words, so "tell me about python" found nothing.
+- **Feedback and requests about the last answer** (`followup::meta_of`, the whole message):
+  "not a very good answer", "that's wrong", "that didn't answer my question" (`Retry`: "Sorry
+  about that, let me try again." from SAGE itself, then a fuller, different answer); "tell me
+  more", "go deeper", "go on" (`More`: more about the last question, without repeating the last
+  answer); "simpler please", "explain it like I'm five" (`Simpler`: plain words, short
+  sentences). The last question in the conversation that isn't such a message is searched again
+  (never the feedback words) and screened by the pre-check; the crisis checks still read the
+  message as sent. Thanks with praise ("thanks, that's helpful") is answered by the page.
+- **Checks: batched, and a failing sentence no longer ends the answer.** The checking model
+  names the passages of every sentence in one call (`BATCH_CHECKER_SYSTEM`; a sentence the reply
+  misses gets its own call). A sentence that fails is cut to its first clause(s) when they hold
+  (a cut that stops mid-thought, "… is a speech delivered", isn't tried), else left out, and the
+  checks go on; a sentence that starts by referring back to a left-out one ("He …", "This …",
+  "Additionally …") is left out with it. A sentence that fails only on wording (`VERIFIABLE`:
+  blend, clause, ungrounded, unsupported; never names, numbers, quotes, the book named or whose
+  theory it is) gets a strict second look, all of them in one call (`VERIFY_SYSTEM`: do the
+  cited passages state everything it claims? yes/no), and is kept on yes when its cited passages
+  also hold half of its content words (`VERIFIED_COVERAGE`). A sentence that speaks as someone
+  ("we went home"; a textbook's "we reject the null hypothesis" is fine; SAGE's own "my
+  memories" in an answer about itself is fine) or holds code is left out on its own instead of
+  rejecting the whole draft. Before the checks a draft is tidied (`checks::tidy_draft`): code
+  marks around words dropped, MDX heading ids and maths removed with their sentences, a passage
+  label in a lead-in cut to its title and repeated lead-ins dropped, more than three paragraphs
+  joined, anything past 280 words cut at a sentence end.
+- **The pre-check knows the library**: technology, documentation, statistics and news questions
+  are OK (it used to decline "what's the latest on bat deaths at wind farms?" as off-topic); the
+  off-topic refusal says SAGE answers from what it read and doesn't do tasks.
+- `SAGE_OBS_EVAL_TRACE=FILE` (evaluation only, never set in the image): every pre-check, the
+  passages the writer read, each draft's checks and second looks appended to FILE as JSON lines.
+
 ### The answer stream
 
 `GET /api/answer/<ticket>`: `text/event-stream`, `Cache-Control: no-store, no-transform`,

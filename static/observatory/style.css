@@ -517,6 +517,8 @@ button { font: inherit; color: inherit; }
 
 .msg { flex: none; animation: rise 0.3s ease; }
 .msg p { margin: 0; }
+/* A written explanation keeps its paragraphs (a blank line between them). */
+.msg.sage .body > p { white-space: pre-line; }
 
 /* The visitor's message, on the right. */
 .msg.me {
