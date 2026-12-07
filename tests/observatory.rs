@@ -551,8 +551,19 @@ fn observatory_end_to_end() {
     // (2m) but not more than twice it (that would refit at once), and within the hour (the
     // default rate limit): placed with the same map, and nothing that was there moves.
     std::fs::write(sb.path("feed/pg90004.txt"), book(90004, "The Clockmaker", "clock")).unwrap();
+    // The next download is due a feed interval after the restart (as after a book just
+    // learned), and the viewer connects first: a book this small is learned in milliseconds,
+    // and one finished before a viewer connects is neither replayed nor sent to it (the race
+    // behind "the fourth book's batches were seen" failing on some runs when the stored
+    // schedule had already passed).
+    let state_path = data.join("observatory.state.json");
+    let mut state: Value = serde_json::from_slice(&std::fs::read(&state_path).unwrap()).unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    state["next_feed_at"] = serde_json::json!(now + 3);
+    std::fs::write(&state_path, serde_json::to_vec(&state).unwrap()).unwrap();
     let server = Server::start_with(&sb, &sb.base_args());
     let sse = listen(&format!("{}/api/events", server.url));
+    wait_for("the viewer to connect after the restart", Duration::from_secs(20), || !events_named(&sse.lock().unwrap(), "status").is_empty(), &server.log);
     let old: std::collections::HashMap<u64, [u32; 3]> = snap.ids().into_iter().zip(snap.positions.iter().map(|p| p.map(f32::to_bits))).collect();
     let unmoved = |d: &snapshot::Decoded| {
         for (id, p) in d.ids().into_iter().zip(&d.positions) {
