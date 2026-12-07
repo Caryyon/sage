@@ -330,3 +330,75 @@ fn a_small_log_cut_at_every_byte_loads_the_committed_prefix() {
         assert!(same(&back, want), "cut at {cut} of {}", bytes.len());
     }
 }
+
+/// What a reader can tell apart: the stored contents (header timestamps aside, as in `same`).
+fn fingerprint(s: &KnowledgeStore) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.header().next_id.hash(&mut h);
+    format!("{:?}", s.source_records()).hash(&mut h);
+    format!("{:?}", s.chunks()).hash(&mut h);
+    s.embedding_matrix().iter().for_each(|x| x.to_bits().hash(&mut h));
+    h.finish()
+}
+
+/// Readers without the lock, opening the store again and again or keeping one and refreshing
+/// it, while a writer saves, compacts often and now and then leaves a torn tail (as a killed
+/// save does) that its next save cuts off under the readers: every store a reader gets is one
+/// the writer committed, never an error, a mix or a half-applied refresh.
+#[test]
+fn readers_racing_a_writer_only_ever_see_committed_stores() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    let batches: u64 = std::env::var("SAGE_RACE_BATCHES").ok().and_then(|v| v.parse().ok()).unwrap_or(60);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("knowledge.bin");
+    let mut w = KnowledgeStore::new("test:crash", DIM);
+    apply_batch(&mut w, 0);
+    w.save(&path).unwrap();
+    let committed = Arc::new(Mutex::new(std::collections::HashSet::from([fingerprint(&w)])));
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut readers = vec![];
+    for kind in 0..3 {
+        let (path, committed, stop) = (path.clone(), committed.clone(), stop.clone());
+        readers.push(std::thread::spawn(move || {
+            let mut kept = KnowledgeStore::open(&path).unwrap();
+            let mut reads = 0u64;
+            while !stop.load(Ordering::Relaxed) {
+                let s = if kind == 0 {
+                    kept.refresh(&path).unwrap_or_else(|e| panic!("refresh failed: {e}"));
+                    &kept
+                } else {
+                    kept = KnowledgeStore::open(&path).unwrap_or_else(|e| panic!("open failed: {e}"));
+                    &kept
+                };
+                // Committed before its save returned: the writer records a state before saving it.
+                assert!(committed.lock().unwrap().contains(&fingerprint(s)), "a reader saw a state that was never committed");
+                reads += 1;
+            }
+            reads
+        }));
+    }
+    let policy = CompactionPolicy { auto: true, max_log_ratio: 0.5, min_log_bytes: 16 << 10, max_records: 7 };
+    w.set_compaction_policy(policy);
+    let mut rng = Rng(0xFEED);
+    for b in 1..=batches {
+        apply_batch(&mut w, b);
+        committed.lock().unwrap().insert(fingerprint(&w));
+        w.save(&path).unwrap();
+        if rng.below(6) == 0 {
+            if let Ok(mut log) = std::fs::OpenOptions::new().append(true).open(log_path_for(&path)) {
+                let junk: Vec<u8> = (0..1 + rng.below(3000)).map(|_| rng.next() as u8).collect();
+                log.write_all(&junk).unwrap();
+            }
+        }
+        if rng.below(15) == 0 {
+            w.compact(&path).unwrap();
+        }
+    }
+    stop.store(true, Ordering::Relaxed);
+    let reads: Vec<u64> = readers.into_iter().map(|r| r.join().unwrap()).collect();
+    assert!(same(&KnowledgeStore::open(&path).unwrap(), &w));
+    println!("{batches} batches; reads by refresh / open / open: {reads:?}");
+    assert!(reads.iter().all(|&n| n > 0));
+}
