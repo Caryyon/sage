@@ -837,7 +837,10 @@ and sends them with each question (`context`, below). The server
    for a name, a name the sentence gives must stand right next to the subject in a cited
    passage. "What is his first name?" about Mr. Utterson answered "his first name is Richard
    [1]" from a passage whose Richard is Mr. Richard Enfield fails (`other_subject`); "Gabriel
-   John Utterson" passes. The pre-check reads the visitor's previous question as context.
+   John Utterson" passes. The pre-check reads the visitor's previous question as context. A
+   yes/no question for a name ("Did the cat have a name?", "Was the creature ever named?")
+   asks for a name like "What was the cat's name?" (`checks::asked_detail`), so it gets the
+   specific "not named" form too.
 5. **Never cached**: a follow-up's answer depends on turns that are never part of a key, so it
    is neither read from nor put in the cache.
 

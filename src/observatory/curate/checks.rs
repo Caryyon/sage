@@ -1086,7 +1086,7 @@ pub const DONT_SAY: &str = "The passages I recall don't say.";
 fn name_question_re() -> &'static Regex {
     static NAME: OnceLock<Regex> = OnceLock::new();
     NAME.get_or_init(|| {
-        Regex::new(r"(?i)\b(?:what(?:'s|’s| is| was) (?:the )?(?:name|title|surname|first name|last name|christian name)|what(?:'s|’s| is| was) (?:\w+ ){1,4}(?:called|named)|what(?:'s|’s| is| was) (?:\w+(?:'s|’s)? ){1,3}(?:name|surname)\b|what (?:does|did|do) (?:\w+ ){1,4}call)").unwrap()
+        Regex::new(r"(?i)\b(?:(?:did|does|do|had|has|have|was|is)\s+(?:\w+(?:'s|’s)?\s+){1,3}(?:have|has|had|get|given|got)\s+(?:a|any)\s+(?:name|first name|last name|surname)\b|(?:was|is|were)\s+(?:\w+\s+){1,3}ever\s+(?:named|called|given\s+a\s+name)\b|(?:what(?:'s|’s| is| was) (?:the )?(?:name|title|surname|first name|last name|christian name)|what(?:'s|’s| is| was) (?:\w+ ){1,4}(?:called|named)|what(?:'s|’s| is| was) (?:\w+(?:'s|’s)? ){1,3}(?:name|surname)\b|what (?:does|did|do) (?:\w+ ){1,4}call))").unwrap()
     })
 }
 
@@ -1688,6 +1688,14 @@ pub fn resolve_pronoun(previous: &str, claim: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_yes_no_question_for_a_name_asks_for_a_name() {
+        for q in ["Did the cat have a name?", "Does the dog have a name?", "Was the creature ever named?", "What was the cats name?"] {
+            assert_eq!(asked_detail(q), Some(Detail::Name), "{q}");
+        }
+        assert_ne!(asked_detail("Did the cat have a tail?"), Some(Detail::Name));
+    }
+
     #[test]
     fn a_follow_ups_sentence_is_about_its_subject() {
         let q = "What is his first name? What is Mr. Utterson's first name";
