@@ -1181,6 +1181,22 @@ fn long_words(text: &str) -> std::collections::HashSet<String> {
     name_words(text).into_iter().filter(|w| w.chars().count() >= 4).collect()
 }
 
+/// Whether `sentence` says again what one of `previous_answer`'s sentences said: at least four
+/// fifths of its longer words ([`long_words`], the opening "From what I've read in …" aside) are
+/// in that sentence.
+pub fn repeats(previous_answer: &str, sentence: &str) -> bool {
+    let opening = regex::Regex::new(r"(?i)^\s*from what i(?:'|’)ve read(?: in [^,]{1,80})?,\s*").unwrap();
+    let bare = checks::without_citations(sentence);
+    let words = long_words(&opening.replace(&bare, ""));
+    if words.len() < 4 {
+        return false;
+    }
+    checks::sentences(previous_answer).iter().any(|p| {
+        let before = long_words(p);
+        words.iter().filter(|w| before.contains(*w)).count() * 5 >= words.len() * 4
+    })
+}
+
 /// For "tell me more" or "try again" ([`followup::Meta`]): the passages the last answer
 /// (`previous_answer`) drew on moved after the others, so the writer reads what it didn't say
 /// first. A passage was drawn on when most of the longer words of one of the answer's sentences
@@ -2239,12 +2255,19 @@ impl Curator {
         let paragraphs = checks::paragraph_starts(&draft);
         let retry = t.followup.as_ref().and_then(|f| f.meta) == Some(followup::Meta::Retry);
         let with_prefix = |text: String| if retry && !text.is_empty() { format!("{} {text}", followup::RETRY_APOLOGY) } else { text };
+        let said_before = t
+            .followup
+            .as_ref()
+            .filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry)))
+            .map(|f| f.previous.a.clone());
         let mut kept_so_far: Vec<(SentenceCheck, bool)> = Vec::new();
         let mut shown = String::new();
         let checked = {
             let mut on_checked = |i: usize, of: usize, c: &SentenceCheck| {
                 let _ = tx.send(AnswerEvent::Check(json!({ "i": i, "of": of, "cites": c.cites, "ok": c.ok })));
-                if !c.ok {
+                // "Tell me more", "try again": a sentence that says again what the last answer said
+                // is left out of this one.
+                if !c.ok || said_before.as_deref().is_some_and(|a| repeats(a, &c.text)) {
                     return;
                 }
                 kept_so_far.push((c.clone(), paragraphs.get(i).copied().unwrap_or(false)));

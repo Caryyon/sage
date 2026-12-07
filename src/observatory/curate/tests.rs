@@ -1273,3 +1273,10 @@ fn errands_get_the_care_line_not_the_notice() {
     }
     assert_eq!(crisis::help("I want to end it all tonight", Some(Level::Notice)), Level::Notice);
 }
+
+#[test]
+fn more_leaves_out_what_was_said_before() {
+    let before = "From what I've read in The Voyage of the Beagle, the ship sailed from Plymouth Sound on 27 December 1831 under the command of Captain Robert FitzRoy [4]. The expedition lasted almost five years.";
+    assert!(repeats(before, "From what I've read in The Voyage of the Beagle, the ship sailed from Plymouth Sound on 27 December 1831 under Captain Robert FitzRoy [6]."));
+    assert!(!repeats(before, "At Bahia Darwin found the tropical forest magnificent and collected beetles [2]."));
+}
