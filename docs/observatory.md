@@ -83,7 +83,9 @@ except `--feed-mirror`, which adds a mirror each time.
 
 ```
 <data-dir>/
-  knowledge.bin                   the store (written through sage::app::Sage, locked, atomic)
+  knowledge.bin                   the store's base (format 2; rewritten only by a compaction)
+  knowledge.log                   every save since the base: one appended frame per book, shelf batch or forget
+  knowledge.bin.lock              the store's write lock (flock)
   observatory.som.bin             the som-3d map (next to the store, so positions survive restarts)
   observatory.layout.json         the pca-3d basis (when that layout is used)
   observatory.provenance.json     where every book came from: id, origin (seed/feed/feed-dir), URL, SHA-256;
@@ -92,6 +94,61 @@ except `--feed-mirror`, which adds a mirror each time.
                                   the last book learned (with its mirror), the mirror list (a hash)
   public/gutenberg/pg<id>.txt     every book exactly as learned (the store's source ids)
 ```
+
+### The store: appends, compaction, readers
+
+The store is append-only (since 0.9, [STORE_FORMAT.md](STORE_FORMAT.md)). The learner's writer
+(the books loop and the shelves share it) saves with `CompactionPolicy::manual()`: a learned book,
+a shelf batch and a rolling shelf's forgetting (tombstones) each append one frame to
+`knowledge.log` and fsync it, milliseconds instead of rewriting the whole store. The first save
+after an upgrade from a 0.8 (format 1) store is a one-time full rewrite in format 2.
+
+- **Compaction** folds the log into a new `knowledge.bin` (temp file, fsync, rename, then the old
+  log is deleted). The books loop does it between books, before a wait of 5 minutes or more for
+  the next one, when the log has passed the limits (over 25% of the base and 1 MiB, or 4096
+  frames), under the writer (the shelves wait), on the background threads, inside its heartbeat.
+  A failure is a warning; the log is kept and the next quiet moment tries again. `sage compact`
+  (with `SAGE_HOME` the data directory) does the same by hand.
+- **Readers** catch up after every save: the current view is copied and only the frames saved
+  since are replayed (`Sage::refresh_from`); after a compaction the store is read again. The
+  search indexes (BM25, int8) are rebuilt for the new view on the background threads, as before.
+- **Status:** `/live/api/status` and the `status` event carry `store`: `base_bytes`, `log_bytes`,
+  `log_records` and `generation` (the last save's sequence number, kept by a compaction), as
+  searches see the store.
+- **Backups** must take `knowledge.bin` and `knowledge.log` as a pair: the base may be
+  hard-linked (it is only ever replaced by rename), the log must be **copied** (appends and the
+  truncation of a torn tail change it in place; a hard link keeps growing after the snapshot, so
+  the backup would not be point-in-time, `tar` can fail with "file changed as we read it", and
+  frames appended after `observatory.provenance.json` was taken would be in the backup without
+  their provenance). A copy taken during an append ends in a torn frame, which a load skips (it
+  stops at the last intact frame). If the base was replaced while the log was copied (a
+  compaction), take both again. The store first, provenance last:
+
+```sh
+set -eu
+D=/data; S="$D/.snapshot"; OUT=/backup    # S on the same filesystem as D (hard links)
+rm -rf "$S"; mkdir "$S"
+for try in 1 2 3 4 5; do                   # 1. the store: base linked, log copied, a matching pair
+  rm -f "$S/knowledge.bin" "$S/knowledge.log"
+  ino=$(stat -c %i "$D/knowledge.bin")
+  ln "$D/knowledge.bin" "$S/knowledge.bin"
+  if [ -e "$D/knowledge.log" ]; then cp "$D/knowledge.log" "$S/knowledge.log" || [ ! -e "$D/knowledge.log" ]; fi
+  [ "$(stat -c %i "$D/knowledge.bin")" = "$ino" ] && break
+  [ "$try" = 5 ] && { echo "the store kept changing; no backup" >&2; exit 1; }
+  sleep 5
+done
+for f in observatory.som.bin observatory.layout.json observatory.shelves.json observatory.state.json; do
+  if [ -e "$D/$f" ]; then ln "$D/$f" "$S/$f"; fi   # 2. the rest (each replaced by rename)
+done
+cp -al "$D/public" "$S/public"
+ln "$D/observatory.provenance.json" "$S/observatory.provenance.json"   # 3. provenance last
+tar -czf "$OUT/sage-observatory_$(date -u +%F_%H%M).tar.gz" -C "$S" .
+rm -rf "$S"
+```
+
+Restoring is unpacking the archive into an empty data directory. An image from before 0.9
+can't read a format-2 store (it says "upgrade SAGE"): to go back, restore a backup taken before
+the upgrade.
 
 ## The learner
 
