@@ -99,8 +99,12 @@ pub(crate) fn decode_header(h: &[u8]) -> Result<(u64, u64), HeaderError> {
     Ok((u64::from_le_bytes(h[16..24].try_into().unwrap()), u64::from_le_bytes(h[24..32].try_into().unwrap())))
 }
 
-/// A whole frame: head, payload, checksum over both.
-pub(crate) fn encode_frame(seq: u64, payload: &[u8]) -> Vec<u8> {
+/// A whole frame: head, payload, checksum over both, keyed with `key` (the base id: the
+/// checksum is computed over its 8 LE bytes followed by the frame's). The key makes a frame
+/// valid only in the log of its own base, so learned text that happens to (or was made to)
+/// hold the bytes of a frame can't pass for a later intact one when a crash tears the append
+/// that carries it: whoever wrote it can't know the base id, which is random.
+pub(crate) fn encode_frame(key: u64, seq: u64, payload: &[u8]) -> Vec<u8> {
     let mut f = Vec::with_capacity(FRAME_OVERHEAD as usize + payload.len());
     f.extend_from_slice(&FRAME_MAGIC);
     f.extend_from_slice(&0u32.to_le_bytes());
@@ -108,6 +112,7 @@ pub(crate) fn encode_frame(seq: u64, payload: &[u8]) -> Vec<u8> {
     f.extend_from_slice(&(payload.len() as u64).to_le_bytes());
     f.extend_from_slice(payload);
     let mut sum = Checksum::new();
+    sum.update(&key.to_le_bytes());
     sum.update(&f);
     f.extend_from_slice(&sum.finish().to_le_bytes());
     f
@@ -143,7 +148,7 @@ impl From<io::Error> for ScanError {
 
 /// The frame at the start of `buf` if it is complete, intact and numbered `seq`: its length
 /// and payload range.
-fn frame_at(buf: &[u8], seq: u64) -> Option<(usize, std::ops::Range<usize>)> {
+fn frame_at(buf: &[u8], key: u64, seq: u64) -> Option<(usize, std::ops::Range<usize>)> {
     if buf.len() < FRAME_OVERHEAD as usize || buf[..4] != FRAME_MAGIC || buf[4..8] != [0; 4] {
         return None;
     }
@@ -154,6 +159,7 @@ fn frame_at(buf: &[u8], seq: u64) -> Option<(usize, std::ops::Range<usize>)> {
     let total = (FRAME_OVERHEAD).checked_add(len).filter(|&t| t <= buf.len() as u64)? as usize;
     let body = total - 8;
     let mut sum = Checksum::new();
+    sum.update(&key.to_le_bytes());
     sum.update(&buf[..body]);
     (sum.finish() == u64::from_le_bytes(buf[body..total].try_into().unwrap())).then_some((total, FRAME_HEAD_LEN..body))
 }
@@ -165,6 +171,7 @@ fn frame_at(buf: &[u8], seq: u64) -> Option<(usize, std::ops::Range<usize>)> {
 /// valid later frame follows it, which means committed data is damaged ([`ScanError::Corrupt`]).
 pub(crate) fn scan(
     file: &mut File,
+    key: u64,
     offset: u64,
     len: u64,
     last_seq: u64,
@@ -194,14 +201,14 @@ pub(crate) fn scan(
             buf.extend_from_slice(&head);
             buf.resize(FRAME_HEAD_LEN + plen + 8, 0);
             r.read_exact(&mut buf[FRAME_HEAD_LEN..])?;
-            frame_at(&buf, s.last_seq + 1).map(|(n, _)| n)
+            frame_at(&buf, key, s.last_seq + 1).map(|(n, _)| n)
         } else {
             None
         };
         let Some(n) = frame_len else {
             // Not a valid next frame. Torn, unless a valid later frame proves otherwise.
             drop(r);
-            if let Some(at) = later_valid_frame(file, s.end, len, s.last_seq)? {
+            if let Some(at) = later_valid_frame(file, key, s.end, len, s.last_seq)? {
                 return Err(ScanError::Corrupt(format!(
                     "the log record at byte {} is damaged, but a later one (at byte {at}) is intact",
                     s.end
@@ -219,7 +226,7 @@ pub(crate) fn scan(
 }
 
 /// Offset of an intact frame numbered above `last_seq` somewhere after `from` (exclusive).
-fn later_valid_frame(file: &mut File, from: u64, len: u64, last_seq: u64) -> io::Result<Option<u64>> {
+fn later_valid_frame(file: &mut File, key: u64, from: u64, len: u64, last_seq: u64) -> io::Result<Option<u64>> {
     file.seek(SeekFrom::Start(from))?;
     let mut rest = Vec::with_capacity((len - from) as usize);
     file.take(len - from).read_to_end(&mut rest)?;
@@ -228,7 +235,7 @@ fn later_valid_frame(file: &mut File, from: u64, len: u64, last_seq: u64) -> io:
             continue;
         }
         let seq = u64::from_le_bytes(rest[p + 8..p + 16].try_into().unwrap());
-        if seq > last_seq && frame_at(&rest[p..], seq).is_some() {
+        if seq > last_seq && frame_at(&rest[p..], key, seq).is_some() {
             return Ok(Some(from + p as u64));
         }
     }
@@ -261,13 +268,15 @@ mod tests {
             encode_op(op, &mut payload);
         }
         assert_eq!(decode_ops(&payload).unwrap(), ops);
-        let f = encode_frame(42, &payload);
-        let (n, range) = frame_at(&f, 42).unwrap();
+        let f = encode_frame(7, 42, &payload);
+        let (n, range) = frame_at(&f, 7, 42).unwrap();
         assert_eq!((n, &f[range]), (f.len(), &payload[..]));
-        assert!(frame_at(&f, 43).is_none(), "wrong sequence number");
-        assert!(frame_at(&f[..f.len() - 1], 42).is_none(), "incomplete");
+        assert!(frame_at(&f, 7, 43).is_none(), "wrong sequence number");
+        assert!(frame_at(&f, 8, 42).is_none(), "another base's frame");
+        assert!(frame_at(&f[..f.len() - 1], 7, 42).is_none(), "incomplete");
         let mut flipped = f.clone();
         flipped[30] ^= 0x10;
-        assert!(frame_at(&flipped, 42).is_none(), "checksum");
+        assert!(frame_at(&flipped, 7, 42).is_none(), "checksum");
     }
+
 }

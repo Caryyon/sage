@@ -54,8 +54,14 @@ frames, back to back, one per save
 8   8   seq: u64 LE          base_seq + 1, + 2, … (no gaps)
 16  8   payload_len: u64 LE
 24  …   payload: the save's records, each bincode(LogOp), back to back
-…   8   checksum of the frame's bytes before it
+…   8   checksum of base_id (8 bytes LE) followed by the frame's bytes before it
 ```
+
+The frame checksum is keyed with the base id: a frame only verifies in the log of its own
+base. Payloads hold learned text, which can contain the bytes of a frame; without the key, a
+crash that tore the append carrying such text would leave an intact-looking later frame inside
+the torn tail and the log would be reported as damaged instead of torn. The base id is random
+and never part of learned text.
 
 A frame is the unit of commit: its records apply all together or not at all. The records
 (`LogOp` in `src/knowledge/storelog.rs`):

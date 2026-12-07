@@ -1187,7 +1187,7 @@ impl KnowledgeStore {
             return Err(corrupt(format!("the log continues sequence {log_base_seq}, but its base ends at {}", base.base_seq)));
         }
         let mut dead = vec![false; self.chunks.len()];
-        let scan = storelog::scan(&mut file, LOG_HEADER_LEN, len, base.base_seq, |_, payload| {
+        let scan = storelog::scan(&mut file, base.base_id, LOG_HEADER_LEN, len, base.base_seq, |_, payload| {
             self.apply_payload(payload, &mut dead)
         })
         .map_err(|e| match e {
@@ -1256,7 +1256,7 @@ impl KnowledgeStore {
             return Ok(None);
         }
         let mut dead = vec![false; self.chunks.len()];
-        let scan = storelog::scan(&mut file, from, len, s.last_seq, |_, payload| self.apply_payload(payload, &mut dead))
+        let scan = storelog::scan(&mut file, s.base_id, from, len, s.last_seq, |_, payload| self.apply_payload(payload, &mut dead))
             .map_err(|e| format!("{e:?}"))?;
         self.sweep_dead_rows(&dead);
         let synced = self.persist.synced.as_mut().expect("checked above");
@@ -1427,7 +1427,7 @@ impl KnowledgeStore {
         }
         let mut truncate_to = None;
         if len > s.log_end {
-            match storelog::scan(&mut file, s.log_end, len, s.last_seq, |_, _| Ok(())) {
+            match storelog::scan(&mut file, s.base_id, s.log_end, len, s.last_seq, |_, _| Ok(())) {
                 // Bytes after our end that aren't a frame: the torn tail of a save that didn't
                 // complete. Truncated by the append.
                 Ok(scan) if scan.frames == 0 => truncate_to = Some(s.log_end),
@@ -1444,7 +1444,7 @@ impl KnowledgeStore {
     fn append(&mut self, path: &Path, target: &Path, log: Option<File>, truncate_to: Option<u64>) -> Result<(), StoreError> {
         let s = self.persist.synced.clone().expect("plan_save appends only to a synced store");
         let seq = s.last_seq + 1;
-        let frame = storelog::encode_frame(seq, &self.persist.pending);
+        let frame = storelog::encode_frame(s.base_id, seq, &self.persist.pending);
         let failed = |e: io::Error| StoreError::Io { path: path.to_path_buf(), action: "save knowledge store to", source: e };
         let new_end = match log {
             None => {
@@ -2844,6 +2844,38 @@ mod tests {
         back.remove_source("notes/alpha.md");
         back.save(&path).unwrap();
         assert!(log_path_for(&path).exists());
+        assert!(same(&KnowledgeStore::open(&path).unwrap(), &back));
+    }
+
+    #[test]
+    fn a_torn_record_holding_a_frame_lookalike_is_still_a_torn_tail() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.bin");
+        let log = log_path_for(&path);
+        let mut s = sample_store();
+        s.save(&path).unwrap();
+        s.record_access(&[0], 5);
+        s.save(&path).unwrap();
+        let committed = KnowledgeStore::open(&path).unwrap();
+        // Learned text can hold the bytes of a whole frame with a later sequence number (a
+        // document crafted to, or quoting a log): plain text, valid UTF-8. Whoever wrote it
+        // can't know the store's base id.
+        let fake = (0u32..)
+            .map(|i| storelog::encode_frame(0x5EED, 9, format!("lookalike {i}").as_bytes()))
+            .find(|f| std::str::from_utf8(f).is_ok())
+            .unwrap();
+        let text = String::from_utf8(fake.clone()).unwrap();
+        let (d, c) = doc("/c.txt", "h3", &[&text, "after the lookalike"]);
+        s.upsert_document_at(&d, c, vec![unit(4, 2), unit(4, 3)], 300).unwrap();
+        s.save(&path).unwrap();
+        // A crash cut the append just after the lookalike.
+        let bytes = fs::read(&log).unwrap();
+        let at = bytes.windows(fake.len()).rposition(|w| w == fake.as_slice()).unwrap();
+        fs::write(&log, &bytes[..at + fake.len() + 3]).unwrap();
+        let mut back = KnowledgeStore::open(&path).expect("a torn tail, not corruption");
+        assert!(same(&back, &committed));
+        back.record_access(&[0], 6);
+        back.save(&path).unwrap();
         assert!(same(&KnowledgeStore::open(&path).unwrap(), &back));
     }
 
