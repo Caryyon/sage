@@ -612,6 +612,21 @@ fn not_stated_nudge(question: &str, draft: &str, sources: &[answer::GroundedSour
     ))
 }
 
+/// A passed sentence of a follow-up's answer that isn't about what the follow-up was resolved
+/// to ([`checks::about_subject`]) fails ("other_subject").
+fn on_subject(mut c: SentenceCheck, sentence: &str, subject: &[String], grounding: &[(String, String)], question: &str) -> SentenceCheck {
+    if !c.ok || subject.is_empty() || c.dont_know {
+        return c;
+    }
+    let cited: Vec<&str> = c.cites.iter().filter_map(|&n| n.checked_sub(1).and_then(|i| grounding.get(i))).map(|(_, text)| text.as_str()).collect();
+    let titles: Vec<&str> = grounding.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
+    if !checks::about_subject(&checks::claim_of(sentence), subject, &cited, question, &titles) {
+        c.ok = false;
+        c.problem = Some("other_subject");
+    }
+    c
+}
+
 /// How a "the passages don't say" answer reads, for a detail of this kind (a made-up source).
 fn not_stated_example(detail: checks::Detail) -> &'static str {
     match detail {
@@ -1391,15 +1406,17 @@ impl Curator {
     // ── Follow-ups ──
 
     /// The writing model's standalone rewrite of the follow-up `question` ([`followup`]), when
-    /// the model can do it at once: not backed off, under the hourly cap, a writing slot free
-    /// now and the model already in VRAM; within `timeout`, [`followup::REWRITE_TOKENS`] at
+    /// the model can do it soon: not backed off, under the hourly cap, a writing slot free
+    /// within [`followup::REWRITE_SLOT_WAIT`] and the model already in VRAM; within `timeout`, [`followup::REWRITE_TOKENS`] at
     /// most. `None` (the rules' rewrite is searched instead): any of these failing, or a rewrite
     /// [`followup::accept_rewrite`] turns down. Not counted against the cap.
     pub async fn rewrite(self: &Arc<Self>, question: &str, previous: &followup::Turn, timeout: Duration) -> Option<String> {
         if self.backed_off().is_some() || !self.budget_left() {
             return None;
         }
-        let _permit = Arc::clone(&self.slots).try_acquire_owned().ok()?;
+        // A writing slot within a short wait (another visitor's answer may hold it), else the
+        // rules resolve the question.
+        let _permit = tokio::time::timeout(followup::REWRITE_SLOT_WAIT, Arc::clone(&self.slots).acquire_owned()).await.ok()?.ok()?;
         let deadline = tokio::time::Instant::now() + timeout;
         match tokio::time::timeout_at(deadline, self.llm.placement()).await {
             Ok(Ok(Placement::OnGpu)) => {}
@@ -1415,7 +1432,7 @@ impl Curator {
             tokio::time::timeout_at(deadline, self.llm.chat(&followup::rewrite_messages(question, previous), &opts, &mut on_piece)).await
         };
         match asked {
-            Ok(Ok(_)) => followup::accept_rewrite(&reply, question, previous),
+            Ok(Ok(_)) => followup::accept_rewrite(&reply, question, previous).filter(|r| followup::names_subject(r, question)),
             _ => None,
         }
     }
@@ -1751,6 +1768,8 @@ impl Curator {
         // Choosing: the numbered passages the writer reads.
         let (messages, sources) = writer_messages(&t.writer_question(), &t.hits, t.confidence);
         let question = t.check_question();
+        // A follow-up's sentences are held to what it was resolved to ([`checks::about_subject`]).
+        let subject: Vec<String> = t.followup.as_ref().map(|f| f.subject.clone()).unwrap_or_default();
         if sources.is_empty() {
             return Outcome::Fallback(Fallback::Error, "no usable passages");
         }
@@ -1865,7 +1884,7 @@ impl Curator {
                     }
                 }
             };
-            self.check_draft(&question, &draft, &grounding, deadline, tx, &mut on_checked).await
+            self.check_draft(&question, &subject, &draft, &grounding, deadline, tx, &mut on_checked).await
         };
         let checked = match checked {
             Ok(c) => c,
@@ -1909,6 +1928,7 @@ impl Curator {
     async fn check_draft(
         self: &Arc<Self>,
         question: &str,
+        subject: &[String],
         draft: &str,
         grounding: &[(String, String)],
         deadline: tokio::time::Instant,
@@ -1965,6 +1985,7 @@ impl Curator {
                 on_checked(i, sentences.len(), &out[out.len() - 1]);
             } else {
                 let c = self.check_sentence(question, s, &bare, &before, &previous, grounding, deadline).await?;
+                let c = on_subject(c, &bare, subject, grounding, question);
                 if c.ok {
                     out.push(c);
                     on_checked(i, sentences.len(), &out[out.len() - 1]);
@@ -1975,6 +1996,7 @@ impl Curator {
                     let mut kept = None;
                     for cut in checks::clause_cuts(s, &titles).into_iter().take(MAX_TRIMS) {
                         let t = self.check_sentence(question, &cut, &cut, &before, &previous, grounding, deadline).await?;
+                        let t = on_subject(t, &cut, subject, grounding, question);
                         if t.ok {
                             kept = Some(t);
                             break;

@@ -644,6 +644,13 @@ export function contextTurn(q, text, titles = []) {
   return { q: clipText(q, CONTEXT_QUESTION_CHARS), a, sources };
 }
 
+/** A declined turn as the page keeps it: the question only (no reply, no sources). The server
+ *  reads it with the next question for the crisis checks ("Would that work for me?" after a
+ *  declined question about a poisoning), and resolves nothing against it. */
+export function declinedTurn(turn) {
+  return { q: clipText(turn?.q, CONTEXT_QUESTION_CHARS), a: '', sources: [] };
+}
+
 /** The conversation with `turn` added: its last CONTEXT_TURNS turns. */
 export function withTurn(history, turn) {
   return [...(Array.isArray(history) ? history : []), turn].filter((t) => t && typeof t.q === 'string' && t.q).slice(-CONTEXT_TURNS);

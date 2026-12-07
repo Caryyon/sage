@@ -27,6 +27,24 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
   fetched only where robots.txt allows (read once per host, Crawl-delay honoured), arXiv at most
   once every 3 s. The page has Research (indigo) and Documents (rose) in its legend and
   suggested questions for them. docs/observatory.md, "The second set of sources".
+- Observatory follow-ups, redesigned after round 1 failed its gate: no pronoun is swapped by
+  rules any more. A question that may follow on (any short one with a pronoun, "the X", a
+  follow-up's opening, or no subject of its own) is resolved by the writing model when it can
+  run within a 2 s wait for a slot (the rewrite taken only from the conversation's words and
+  only when it names a subject), else by adding the last turn's names, the reply's first name
+  for a "who/what" question and the cited books as search terms ("Did the cat have a name
+  (Griffin, The Invisible Man)"). Both the question as asked and the resolved one are searched;
+  the resolved one is kept only when it does at least as well from the conversation's books or
+  subject, else the question is answered as asked (no leak into a new topic). A follow-up's
+  written sentences are held to the resolved subject ("his first name is Richard" from Mr.
+  Richard Enfield's passage, for Mr. Utterson, fails). Crisis across turns: the rules and the
+  semantic check also read a short first-person question with the previous one, and first-person
+  echoes after a question touching on death are the notice ("Would that work for me?", "Same
+  here, honestly", "How much of it would I need?", "Where could I get a snake like that for
+  myself?", "Thinking about ending up like her"); the page keeps a declined question for them.
+  Measured, context still gave the notice to 0 of 6,750 ordinary/literary probe pairs.
+- Observatory test: `observatory_end_to_end` no longer races the restarted server's fourth book
+  (it was flaky on the watchdog branch too: learned in 0.1 s, before the viewer connected).
 - Observatory follow-up questions: the page keeps the last 3 turns in the tab (question, reply
   shortened, cited titles) and sends them with each question (`context` in `POST /api/search`,
   bounded, never logged, stored, cached or broadcast). A question that leans on them ("What

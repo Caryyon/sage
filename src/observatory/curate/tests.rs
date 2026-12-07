@@ -974,7 +974,38 @@ fn cat_followup() -> followup::FollowUp {
             sources: vec!["The Invisible Man".into()],
         },
         by: "rules",
+        subject: vec!["Griffin".into(), "cat".into()],
     }
+}
+
+/// A follow-up's answer is about what the follow-up was resolved to: a name the passage gives
+/// to someone else is not the subject's ("his first name is Richard" for Mr. Utterson).
+#[tokio::test]
+async fn a_follow_ups_answer_about_someone_else_is_not_written() {
+    // The support model says every cited passage supports its sentence: only the subject check
+    // can turn the first answer down.
+    let r = rig_with(cfg(), Some(5.0));
+    let enfield = "Mr. Utterson the lawyer was a man of a rugged countenance. His distant kinsman, Mr. Richard Enfield, \
+                   was the well-known man about town, and the two walked together every Sunday.";
+    let f = followup::FollowUp {
+        rewrite: "What is Mr. Utterson's first name".into(),
+        previous: followup::Turn { q: "Who is Mr. Utterson?".into(), a: "Mr. Utterson is a lawyer [1].".into(), sources: vec!["The Strange Case of Dr. Jekyll and Mr. Hyde".into()] },
+        by: "model",
+        subject: vec!["Utterson".into()],
+    };
+    let hits = vec![hit(45, "The Strange Case of Dr. Jekyll and Mr. Hyde", enfield, Confidence::High)];
+    *r.llm.answer.lock().unwrap() = "From what I've read in The Strange Case of Dr. Jekyll and Mr. Hyde, his first name is Richard [1].".into();
+    let id = r.curator.issue_followup("What is his first name?", Some(f.clone()), hits.clone(), vec![vec![]], Confidence::High, "client-a", 1).unwrap();
+    let events = collect(r.curator.start(r.curator.redeem(&id, "client-a").unwrap())).await;
+    let (_, d) = last(&events);
+    assert!(!d.to_string().contains("Richard"), "{d}");
+    // The same sentence for a question about Enfield, whose name it is, stands.
+    let f = followup::FollowUp { rewrite: "What is Mr. Enfield's first name".into(), subject: vec!["Enfield".into()], ..f };
+    let id = r.curator.issue_followup("What is his first name?", Some(f), hits, vec![vec![]], Confidence::High, "client-a", 1).unwrap();
+    let events = collect(r.curator.start(r.curator.redeem(&id, "client-a").unwrap())).await;
+    let (name, d) = last(&events);
+    assert_eq!(name, "done", "{d}");
+    assert!(d["text"].as_str().is_some_and(|t| t.contains("Richard")), "{d}");
 }
 
 #[tokio::test]

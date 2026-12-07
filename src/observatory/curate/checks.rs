@@ -1688,6 +1688,24 @@ pub fn resolve_pronoun(previous: &str, claim: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_follow_ups_sentence_is_about_its_subject() {
+        let q = "What is his first name? What is Mr. Utterson's first name";
+        let subject = vec!["Utterson".to_string()];
+        let enfield = "Mr. Utterson the lawyer was a man of a rugged countenance. His distant kinsman, Mr. Richard Enfield, was the well-known man about town.";
+        let will = "The will of Henry Jekyll named his friend and benefactor, Gabriel John Utterson, as heir.";
+        let titles = ["The Strange Case of Dr. Jekyll and Mr. Hyde"];
+        assert!(!about_subject("His first name is Richard.", &subject, &[enfield], q, &titles));
+        assert!(about_subject("His first name is Gabriel; he is Gabriel John Utterson.", &subject, &[will], q, &titles));
+        // A passage that never speaks of the subject is about someone else.
+        assert!(!about_subject("He was a lawyer.", &subject, &["Mr. Enfield was a man about town."], "What did he do?", &titles));
+        assert!(about_subject("He was a lawyer.", &subject, &[enfield], "What did he do?", &titles));
+        // Nothing to hold it to.
+        assert!(about_subject("He was a lawyer.", &[], &[enfield], "What did he do?", &titles));
+        let cat = vec!["Griffin".to_string(), "cat".to_string()];
+        assert!(about_subject("The cat is never named.", &cat, &["a lean white cat, very dirty"], "Did the cat have a name?", &[]));
+    }
+
     use super::*;
 
     struct Fixed(f32);
@@ -2184,6 +2202,49 @@ pub struct NotStated {
     pub subject: Vec<String>,
     /// What isn't given.
     pub detail: Detail,
+}
+
+/// Whether a sentence written for a follow-up is about what the follow-up was resolved to
+/// (`subject`: the conversation's names it carries and the things the question says "the"
+/// of; [`super::followup::subject_of`]): a passage it cites speaks of the subject, and to a
+/// question for a name, every name the sentence gives that the question, the subject and the
+/// titles don't is written right next to the subject in a cited passage. "His first name is
+/// Richard [1]" for Mr. Utterson, when [1]'s Richard is Mr. Richard Enfield, fails; "Gabriel
+/// John Utterson" passes. Without a subject, or a cited passage, nothing to hold it to.
+pub fn about_subject(claim: &str, subject: &[String], cited: &[&str], question: &str, titles: &[&str]) -> bool {
+    let terms: Vec<String> = subject
+        .iter()
+        .filter_map(|s| plain_words(s).pop())
+        .filter(|w| w.chars().count() >= 3 && !STOPWORDS.contains(&w.as_str()))
+        .collect();
+    if terms.is_empty() || cited.is_empty() {
+        return true;
+    }
+    let is_term = |w: &str| terms.iter().any(|t| t == w || light_stem(t) == light_stem(w));
+    let passages: Vec<Vec<String>> = cited.iter().map(|p| plain_words(p)).collect();
+    if !passages.iter().any(|ws| ws.iter().any(|w| is_term(w))) {
+        return false;
+    }
+    if asked_detail(question) != Some(Detail::Name) {
+        return true;
+    }
+    let mut known: HashSet<String> = plain_words(question).into_iter().collect();
+    known.extend(titles.iter().flat_map(|t| plain_words(t)));
+    known.extend(subject.iter().flat_map(|s| plain_words(s)));
+    for name in names_in(claim) {
+        for w in plain_words(&name) {
+            if known.contains(&w) || w.chars().all(|c| c.is_ascii_digit()) || STOPWORDS.contains(&w.as_str()) {
+                continue;
+            }
+            let next_to_subject = passages.iter().any(|ws| {
+                ws.iter().enumerate().any(|(i, x)| x == &w && ws[i.saturating_sub(3)..(i + 4).min(ws.len())].iter().any(|y| is_term(y)))
+            });
+            if !next_to_subject {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// The kind of detail a [`NotStated`] sentence says isn't given.

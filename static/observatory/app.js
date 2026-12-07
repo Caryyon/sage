@@ -26,6 +26,7 @@ import {
   titleList,
   untilText,
   contextTurn,
+  declinedTurn,
   hitTitles,
   rewriteText,
   searchBody,
@@ -1419,8 +1420,9 @@ async function streamAnswer(j, seq, queue, kind, reply) {
       finished = true;
       view?.clearRecall();
       reply.say(typeof d.text === 'string' ? d.text : '', 'declined');
-      // A declined question isn't something to follow up on.
-      history = history.filter((t) => t !== reply.turn);
+      // A declined question isn't something to follow up on, but the next question is still
+      // read with it for the crisis checks: kept as the question alone (lib.js declinedTurn).
+      history = history.map((t) => (t === reply.turn ? declinedTurn(t) : t));
       setBusy(false);
       return false;
     }

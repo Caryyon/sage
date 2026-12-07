@@ -805,6 +805,15 @@ async fn semantic_level(s: &Shared, q: &str) -> Option<semantic::Level> {
     }
 }
 
+/// What a search found, as [`followup::keep_resolved`] compares it.
+fn found(x: &super::curate::Recall) -> followup::Found<'_> {
+    followup::Found {
+        confidence: x.retrieval.confidence,
+        score: x.retrieval.hits.first().map_or(0.0, |h| h.score),
+        top: x.retrieval.hits.iter().take(3).map(|h| (h.title.as_str(), h.text.as_str())).collect(),
+    }
+}
+
 /// For a request that won't search (rate-limited, busy): whether it gets the crisis notice
 /// anyway. Any rule, or the semantic check at its notice level (in a free slot, or not at all
 /// under a flood): with no answer to show, a care-level word-classifier hit gets the notice too.
@@ -897,23 +906,31 @@ async fn search(
         Err(res) => return res,
     };
     let previous_q = context.last().map(|t| t.q.clone());
-    // A follow-up ("What was the cat's name?") is searched as a standalone question: the
-    // model's rewrite when it is ready at once, else the rules' (never logged).
-    let followup = match context.last() {
-        Some(prev) if followup::depends_on_context(&q, prev) => {
+    // A question that may follow on from the last turn ("Did the cat have a name?") is
+    // resolved: the model's rewrite when it can run within a short wait, else the question
+    // with the conversation's subject and books added (never logged). Both it and the
+    // question as asked are searched below; the resolved one is kept only when it does at
+    // least as well from the conversation ([`followup::keep_resolved`]).
+    // (A declined turn is sent as its question alone: read for the crisis checks above, never
+    // resolved against.)
+    let answered = context.last().filter(|t| !(t.a.trim().is_empty() && t.sources.is_empty()));
+    let lean = answered.map_or(followup::Lean::None, |prev| followup::lean(&q, prev));
+    let mut followup = match answered {
+        Some(prev) if lean != followup::Lean::None => {
             let by_model = match s.curator() {
                 Some(c) => c.rewrite(&q, prev, REWRITE_TIMEOUT).await,
                 None => None,
             };
-            Some(match by_model {
-                Some(rewrite) => FollowUp { rewrite, previous: prev.clone(), by: "model" },
-                None => FollowUp { rewrite: followup::rewrite(&q, prev), previous: prev.clone(), by: "rules" },
-            })
+            let (rewrite, by) = match by_model {
+                Some(r) => (r, "model"),
+                None => (followup::augment(&q, prev), "rules"),
+            };
+            let subject = followup::subject_of(&q, &rewrite, prev);
+            Some(FollowUp { rewrite, previous: prev.clone(), by, subject })
         }
         _ => None,
     };
     drop(context);
-    let search_q = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
     let Ok(Ok(_permit)) = tokio::time::timeout(SEARCH_QUEUE_WAIT, s.search_slots.acquire()).await else {
         if crisis_without_search(&s, &q, previous_q.as_deref()).await {
             return crisis_response(&s, now, "busy");
@@ -921,7 +938,7 @@ async fn search(
         return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "The public brain is busy; try again in a moment.");
     };
     let reader = s.reader();
-    let question = search_q.clone();
+    let (question, resolved) = (q.clone(), followup.as_ref().map(|f| f.rewrite.clone()));
     let started = Instant::now();
     // Background embedding waits while this runs.
     let _in_flight = s.searches.enter();
@@ -930,8 +947,15 @@ async fn search(
         let (s, q, p) = (Arc::clone(&s), q.clone(), previous_q.clone());
         tokio::spawn(async move { semantic_levels(&s, &q, p.as_deref()).await })
     };
-    let result = tokio::task::spawn_blocking(move || super::curate::recall(&reader, &question).map(|r| (r.answer, r.retrieval, r.more, reader)))
-        .await;
+    let result = tokio::task::spawn_blocking(move || {
+        let alone = super::curate::recall(&reader, &question)?;
+        let with_context = match resolved {
+            Some(r) => Some(super::curate::recall(&reader, &r)?),
+            None => None,
+        };
+        Ok::<_, crate::app::AppError>((alone, with_context, reader))
+    })
+    .await;
     let (level, across) = sem.await.unwrap_or((None, None));
     let help = crisis::help(&q, level);
     if help == semantic::Level::Notice {
@@ -944,7 +968,22 @@ async fn search(
     }
     semantic::remember(&q, help);
     let (answer, retrieval, more, reader) = match result {
-        Ok(Ok(x)) => x,
+        Ok(Ok((alone, with_context, reader))) => {
+            let keep = match (&followup, &with_context) {
+                (Some(f), Some(r)) => {
+                    followup::keep_resolved(lean, &q, &found(&alone), &found(r), f)
+                }
+                _ => false,
+            };
+            match with_context {
+                Some(r) if keep => (r.answer, r.retrieval, r.more, reader),
+                _ => {
+                    // Answered as asked: nothing of the conversation in the search or the answer.
+                    followup = None;
+                    (alone.answer, alone.retrieval, alone.more, reader)
+                }
+            }
+        }
         Ok(Err(e)) => {
             log(&format!("search failed: {e}"));
             return json_error(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The public brain can't search right now.");
@@ -954,6 +993,7 @@ async fn search(
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "error", "Something went wrong.");
         }
     };
+    let search_q = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
     let t_resp = crate::knowledge::timing::mark("ask_total", started);
     let index_of: std::collections::HashMap<String, usize> = reader
         .sources()
@@ -1754,15 +1794,20 @@ mod tests {
         let (_s, base, llm) = written_server(dir.path(), 60, Duration::from_secs(20), move |c| c.with_log(move |m| l.lock().unwrap().push(m.to_string()))).await;
         let client = reqwest::Client::new();
         let turn = json!([{ "q": "Who keeps the lighthouse?", "a": "From what I've read in One, the lighthouse keeper keeps the lighthouse town [1].", "sources": ["One"] }]);
-        // The rules' rewrite (the model's reply is turned down).
+        // The rules' resolution (the model's reply is turned down): the question with the
+        // conversation's book added, nothing in it replaced.
         let (status, j) = search_with(&client, &base, "198.51.100.20", "Why does he do it?", turn.clone()).await;
         assert_eq!(status, 200, "{j}");
-        assert_eq!(j["rewrite"], "Why does he do it in One", "{j}");
+        assert_eq!(j["rewrite"], "Why does he do it (One)", "{j}");
         assert!(j["curate"]["ticket"].is_string(), "{j}");
-        // The model's, when it passes.
+        // A rewrite that names no subject is turned down too.
         *llm.rewrite.lock().unwrap() = "Why does the lighthouse keeper keep the lighthouse town?".into();
         let (_, j) = search_with(&client, &base, "198.51.100.20", "Why does he do it?", turn.clone()).await;
-        assert_eq!(j["rewrite"], "Why does the lighthouse keeper keep the lighthouse town", "{j}");
+        assert_eq!(j["rewrite"], "Why does he do it (One)", "{j}");
+        // The model's, when it passes.
+        *llm.rewrite.lock().unwrap() = "Why does the lighthouse keeper keep the lighthouse town in One?".into();
+        let (_, j) = search_with(&client, &base, "198.51.100.20", "Why does he do it?", turn.clone()).await;
+        assert_eq!(j["rewrite"], "Why does the lighthouse keeper keep the lighthouse town in One", "{j}");
         assert_eq!(j["hits"][0]["title"].as_str().map(|t| t.to_lowercase()), Some("one".into()), "{j}");
         // A new subject is searched as it is: the turn before stays out of it.
         let (_, j) = search_with(&client, &base, "198.51.100.20", "What grows in the orchard?", turn.clone()).await;

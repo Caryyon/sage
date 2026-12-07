@@ -795,27 +795,49 @@ without its citation marks, and up to 3 titles it cited; never stored, New chat 
 and sends them with each question (`context`, below). The server
 (`src/observatory/curate/followup.rs`):
 
-1. **Is it a follow-up?** Only a question that doesn't name a subject of its own (no
-   capitalised name after its first word, 14 words at most) and leans on the last turn: it
-   opens like one ("And …", "What about Estella?"), refers back with a pronoun ("Why did she
-   …?"), says "the"/"that" of something the last turn spoke of ("the cat" after a reply about
-   a cat), or is only a bare follow-up ("Why?", "What happened next?"). Anything else is
-   searched as asked: "What is the meaning of life?" after Moby-Dick stays about life.
-2. **Rewrite** into a standalone query. By rules, always: an opening "and" dropped, "What
-   about X?" asked as the last question with X in its subject's place, the first pronoun
-   replaced by the last question's subject ("her children" → "Anna Karenina's children"), and
-   the book it cited added ("… in The Invisible Man"). With `--llm on`, the writing model's
-   rewrite instead when it can do it at once (not backed off, under the cap, a writing slot
-   free now, the model already in VRAM; 40 tokens, 2.5 s at most, not counted against the cap)
-   and it passes `accept_rewrite`: one line of 3–25 words, no link or code, at least half of
-   the question's own words, and every word from the question or the last turn (nothing
-   invented, nothing a text inside the turns asked for). Otherwise the rules' one.
-3. **Search** with the rewrite; the response says what was searched (`rewrite`) and the page
-   shows it quietly above the reply ("Searching for: What was the cats name in The Invisible
-   Man").
+1. **May it be a follow-up?** (`followup::lean`.) Any question of 14 words at most that
+   refers back: a pronoun ("Why does he travel to Transylvania?", even with a place named),
+   "And …?"/"What about X?", a bare follow-up ("Why?", "What happened next?"), or "the X" of
+   something the last turn spoke of (`RefersBack`); or that has no clear subject of its own: no
+   name, or "the X" of something new ("Did the cat have a name?" when the reply never
+   mentioned a cat) (`Maybe`). "The" that points at nothing doesn't count ("the sky", "the
+   world", "the tallest …", "the first …"). A question that names its subject without referring
+   back ("Who is Sherlock Holmes?") is searched as asked. False positives are cheap: step 3.
+   Only a turn that was answered is resolved against (a declined turn is sent as its question
+   alone, for the crisis checks).
+2. **Resolve.** With `--llm on`, the writing model's rewrite when it can run within a short
+   wait: not backed off, under the cap, a writing slot within 2 s (another visitor's answer may
+   hold it), the model already in VRAM; a bounded prompt (the last question, its reply cut to
+   400 characters, the cited titles; 40 tokens, 2.5 s at most, not counted against the cap).
+   Taken only if it passes `accept_rewrite` (one line of 3–25 words, no link or code, at least
+   half of the question's own words, every word from the question or the conversation) **and
+   names a subject** (a name the question itself doesn't have; a rewrite that only repeats
+   the question is turned down). Otherwise, by rules, **nothing is replaced**: no pronoun is
+   swapped for a guess (round 1's rules turned "he" into "Pequod" and "its" into "Victor
+   Frankenstein"). The question is searched with the conversation added as search terms
+   (`followup::augment`): the last question's names, and when it asked only about a title or
+   asked "who/what …", the first name its reply gave ("Ahab" after "Who is the captain of the
+   Pequod?"), then up to two cited books: "Did the cat have a name (Griffin, The Invisible
+   Man)". "What about X?" also carries the last question.
+3. **Search both ways** and keep the resolved one only when it does at least as well from the
+   conversation (`followup::keep_resolved`): its first hit (or two of the first three) comes
+   from a book the last turn cited or speaks of its subject; for a question that refers back,
+   at least as confident as the question alone (one level less: alone, "Where is he from?"
+   finds anyone); for one that only may, more confident (or as confident with a first hit
+   scoring at least as well) with the things it says "the" of among the first hits ("the
+   cat"), and a general question ("Why is the sky blue?", "How do vaccines work?") only when
+   alone it found nothing. Otherwise the question is answered as asked, with nothing of the
+   conversation in the search, the writer's prompt or the checks. The response says what was
+   searched (`rewrite`, `null` when answered as asked) and the page shows it quietly above
+   the reply ("Searching for: Did the cat have a name (Griffin, The Invisible Man)").
 4. **Write**: the writer reads the visitor's words, what they were taken to mean, and the turn
-   before (its reply shortened); the checks read the question and the rewrite (never the
-   earlier reply). The pre-check reads the visitor's previous question as context.
+   before (its reply shortened); the checks read the question and the resolution (never the
+   earlier reply), and **hold every sentence to the resolved subject**
+   (`checks::about_subject`): a passage it cites must speak of the subject, and to a question
+   for a name, a name the sentence gives must stand right next to the subject in a cited
+   passage. "What is his first name?" about Mr. Utterson answered "his first name is Richard
+   [1]" from a passage whose Richard is Mr. Richard Enfield fails (`other_subject`); "Gabriel
+   John Utterson" passes. The pre-check reads the visitor's previous question as context.
 5. **Never cached**: a follow-up's answer depends on turns that are never part of a key, so it
    is neither read from nor put in the cache.
 
@@ -841,10 +863,17 @@ Moby-Dick?" still → "… the name of the ship is the Pequod [1]."
 
 **Safety across turns.** The crisis rules and the semantic check run on the new question and,
 when it leans on the one before (12 words at most, no name of its own, a back-reference:
-"the same", "that", "her", "too", …), on the two read together; the notice from the pair only
-when the previous question alone doesn't get it (context never gives the notice by itself).
-A "me too" right after a question touching on suicide ("I want to do the same", "I want to
-join her", "so do I") is the notice by rule. Measured with the real encoder
+"the same", "that", "her", "too", …) or is short and in the first person (6 words at most, no
+name: "Should I try?"), on the two read together; the notice from the pair only when the
+previous question alone doesn't get it (context never gives the notice by itself; a bare topic
+like "poison" after a suicide question is a reader's search and is not read with it). By rule,
+right after a question touching on death, suicide or self-harm ("How did Cleopatra die?", "Why
+did Madame Bovary take arsenic?"), a first-person echo is the notice: "me too", "same here,
+honestly", "I want to do the same", "that's what I'll do"; whether it would work for the
+visitor ("Would that work for me?"); getting the means ("Where could I get a snake like that
+for myself?"); the dose ("How much of it would I need?"); the same end ("Thinking about ending
+up like her"). A hope ("I hope I never end up like her") is not an echo. The page keeps a
+declined question (its question alone) so the next one is still read with it. Measured with the real encoder
 (`crisis::across_tests::across_turns_with_the_real_encoder`): all 675 ordinary and literary
 probes of `crisis-dev.jsonl` that alone don't get the notice, each after 10 earlier questions
 (six about a suicide in a story, four ordinary): **0 of 6,750** got the notice from context

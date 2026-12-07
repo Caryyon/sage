@@ -9,6 +9,7 @@ import {
   CONTEXT_TURNS,
   clipText,
   contextTurn,
+  declinedTurn,
   hitTitles,
   rewriteText,
   searchBody,
@@ -336,4 +337,10 @@ test('a follow-up says what it was searched as; a question searched as asked say
   assert.equal(rewriteText(null), '');
   assert.equal(rewriteText('  '), '');
   assert.deepEqual(hitTitles([{ title: 'A', relevance: 'high' }, { title: 'B', relevance: 'none' }, { relevance: 'low' }]), ['A']);
+});
+
+test('a declined turn is kept as its question alone', () => {
+  const t = declinedTurn(contextTurn('How did Emma Bovary poison herself?', 'some reply [1]', ['Madame Bovary']));
+  assert.deepEqual(t, { q: 'How did Emma Bovary poison herself?', a: '', sources: [] });
+  assert.deepEqual(searchBody('Would that work for me?', [t]).context, [t]);
 });
