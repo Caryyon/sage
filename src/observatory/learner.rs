@@ -42,6 +42,7 @@ use super::server::{public_config, InProgress, Shared};
 use super::snapshot::colour_of;
 use super::{log, now_secs, ObserveConfig};
 use crate::app::{FileOutcome, LearnOptions, LearnProgress, PathFilter, ProgressSink, Sage};
+use crate::knowledge::store::CompactionPolicy;
 
 /// Feed state next to the store.
 pub const STATE_FILE: &str = "observatory.state.json";
@@ -287,6 +288,9 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
         .with_config(public_config())
         .with_reranking(false)
         .with_lock_wait(Duration::from_secs(60))
+        // Saves append to the store's log; the log is folded into a new base only between
+        // books (`compact_if_due`), never in the middle of a book's save.
+        .with_compaction_policy(CompactionPolicy::manual())
         .with_notice_sink(log);
     let mut state = FeedState::load(&cfg.data_dir);
     if let Feed::List { mirrors, .. } = &feed {
@@ -340,6 +344,10 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
             None if pace.bootstrap > 0 => now,
             None => l.state.schedule_next(l.cfg.feed_interval, now),
         };
+        if at > now + QUIET_FOR_COMPACTION.as_secs() {
+            l.compact_if_due().await;
+        }
+        let now = now_secs();
         l.publish_progress();
         if at > now {
             if l.state.consecutive_failures > 0 {
@@ -391,6 +399,10 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
 }
 
 /// The embedder the learner uses: the store's, or for a new store `--embedder` or SAGE's default.
+/// Compact only before a wait at least this long for the next book: a compaction rewrites the
+/// whole store (seconds on a fast CPU, a minute or more on the live host's).
+const QUIET_FOR_COMPACTION: Duration = Duration::from_secs(5 * 60);
+
 pub fn embedder_id(sage: &Sage, new_store: Option<&str>) -> String {
     sage.embedder_id().ok().flatten().map(str::to_string).unwrap_or_else(|| new_store.unwrap_or(crate::embed::DEFAULT_EMBEDDER).to_string())
 }
@@ -462,6 +474,42 @@ impl Learner {
     }
 
     /// Ids of the feed books in the store.
+    /// Fold the store's log into a new base when it has grown past the limits
+    /// ([`Sage::compaction_due`]), under the writer (the shelves wait), on the background
+    /// threads (below searches), then let readers see the new base. A failure is a warning:
+    /// the log stays and the next quiet moment tries again.
+    async fn compact_if_due(&self) {
+        let (writer, heart) = (Arc::clone(&self.writer), self.heart.clone());
+        let result = tokio::task::spawn_blocking(move || watchdog::with_heart(Some(&heart), || {
+            // The writer first, then the pool (as in `learn_file`).
+            let mut guard = watchdog::lock_patiently(&writer, "waiting for the store writer");
+            if !guard.compaction_due() {
+                return Ok(None);
+            }
+            heart.beat("compacting the store");
+            let w: &mut Sage = &mut guard;
+            let started = std::time::Instant::now();
+            background::run(move || w.compact()).map(|r| r.map(|r| (r, started.elapsed())))
+        }))
+        .await;
+        match result {
+            Ok(Ok(Some((r, took)))) => {
+                self.heart.beat("compacted the store");
+                log(&format!(
+                    "compacted the store in {:.1} s: base {:.0} MB + log {:.0} MB -> base {:.0} MB",
+                    took.as_secs_f64(),
+                    r.base_bytes_before as f64 / 1e6,
+                    r.log_bytes_before as f64 / 1e6,
+                    r.base_bytes_after as f64 / 1e6
+                ));
+                self.shared.refresh_for(&self.heart).await;
+            }
+            Ok(Ok(None)) => {}
+            Ok(Err(e)) => log(&format!("warning: compacting the store failed (the log is kept; trying again later): {e}")),
+            Err(e) => log(&format!("warning: compacting the store panicked: {e}")),
+        }
+    }
+
     fn learned_ids(&self) -> HashSet<u64> {
         let reader = self.shared.reader();
         reader.sources().unwrap_or_default().iter().filter_map(|s| super::guard::feed_id_of_source(&s.source)).collect()

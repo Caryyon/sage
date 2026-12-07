@@ -123,6 +123,28 @@ pub struct StatusEvent {
     /// The learning loops' heartbeats (watchdog): how long since each showed life.
     #[serde(default)]
     pub loops: Vec<super::watchdog::LoopHealth>,
+    /// The store's files as searches see them (`None`: nothing learned yet).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store: Option<StoreFiles>,
+}
+
+/// The knowledge store on disk: the base (`knowledge.bin`, rewritten only by a compaction) and
+/// the log of saves since (`knowledge.log`, appended to by every learned book and forget).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoreFiles {
+    pub base_bytes: u64,
+    /// 0: no log (just compacted, or never saved since).
+    pub log_bytes: u64,
+    /// Saves in the log (one per book learned, forget or access fold).
+    pub log_records: u64,
+    /// The last save's sequence number; a compaction keeps it.
+    pub generation: u64,
+}
+
+impl From<crate::knowledge::store::DiskState> for StoreFiles {
+    fn from(d: crate::knowledge::store::DiskState) -> Self {
+        StoreFiles { base_bytes: d.base_bytes, log_bytes: d.log_bytes, log_records: d.log_records, generation: d.generation }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -301,6 +323,7 @@ mod tests {
             version: "0.7.0".into(),
             at: 6,
             loops: Vec::new(),
+            store: Some(StoreFiles { base_bytes: 900, log_bytes: 140, log_records: 2, generation: 7 }),
         });
         let (name, v) = parse(&status);
         assert_eq!(name, "status");
@@ -308,6 +331,7 @@ mod tests {
         assert_eq!(v["learning"]["total"], 900);
         assert_eq!(v["learning"]["mirror"], "gutenberg.pglaf.org");
         assert!(v["last_learned"].is_null());
+        assert_eq!((v["store"]["base_bytes"].as_u64(), v["store"]["log_bytes"].as_u64()), (Some(900), Some(140)));
 
         let (name, v) = parse(&ObsEvent::Layout(LayoutEvent { generation: 5, reason: "refit".into(), at: 1 }));
         assert_eq!((name.as_str(), v["generation"].as_u64()), ("layout", Some(5)));

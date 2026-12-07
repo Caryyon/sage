@@ -107,6 +107,8 @@ pub struct LiveStatus {
     pub last_learned: Option<LastLearned>,
     pub next_feed_at: Option<u64>,
     pub feed_remaining: usize,
+    /// The searchable store's files, as of the last refresh.
+    pub store: Option<super::events::StoreFiles>,
 }
 
 /// The book being learned right now, as viewers have been told so far (`learn` events), so a
@@ -347,6 +349,7 @@ impl Shared {
             version: env!("CARGO_PKG_VERSION").to_string(),
             at: now_secs(),
             loops: self.watchdog.health(),
+            store: live.store,
         }
     }
 
@@ -376,9 +379,23 @@ impl Shared {
 
     /// [`Shared::refresh`]; `foreground`: on every CPU at normal priority instead (at startup,
     /// before anyone can search).
+    ///
+    /// The new view is the current one caught up with the store's log ([`Sage::refresh_from`]:
+    /// only the records saved since are read), or the whole store read again when its base was
+    /// replaced (a compaction). Its search indexes are built anew either way.
     pub fn refresh_on(&self, foreground: bool) -> bool {
-        let fresh = Arc::new(open_reader(&self.data_dir, self.rerank));
-        let work = || {
+        let current = self.reader();
+        let mut fresh = open_reader(&self.data_dir, self.rerank);
+        let mut work = || {
+            let started = Instant::now();
+            match fresh.refresh_from(&current) {
+                Ok(true) if started.elapsed() > Duration::from_secs(1) => {
+                    log(&format!("caught the searchable store up with its log in {:.1} s", started.elapsed().as_secs_f64()))
+                }
+                Ok(_) => {}
+                Err(e) => log(&format!("warning: could not catch the store up with its log, reading it again: {e}")),
+            }
+            let fresh = &fresh;
             if let Err(e) = fresh.preload() {
                 log(&format!("warning: could not reload the store: {e}"));
             }
@@ -388,6 +405,7 @@ impl Shared {
                     let mut live = self.live.lock().unwrap_or_else(|p| p.into_inner());
                     live.memories = store.len();
                     live.sources = store.sources().len();
+                    live.store = store.disk_state().map(Into::into);
                     outcome == SyncOutcome::Refitted
                 }
                 Ok(None) => false,
@@ -398,7 +416,7 @@ impl Shared {
             }
         };
         let refitted = if foreground { work() } else { background::run(work) };
-        *self.reader.write().unwrap_or_else(|p| p.into_inner()) = fresh;
+        *self.reader.write().unwrap_or_else(|p| p.into_inner()) = Arc::new(fresh);
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         if refitted {
             self.emit(ObsEvent::Layout(LayoutEvent { generation, reason: "refit".into(), at: now_secs() }));

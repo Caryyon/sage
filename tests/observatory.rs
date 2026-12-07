@@ -602,6 +602,14 @@ fn observatory_end_to_end() {
     assert!(d.header.points > points_before);
     unmoved(&d);
     assert_eq!(d.header.layout.generation, generation, "no refit within the hour");
+    // The book was appended to the store's log, not saved by rewriting the store, and the
+    // status says so (the base's and the log's sizes, as searches see them).
+    let status: Value = client.get(format!("{}/api/status", server.url)).send().unwrap().json().unwrap();
+    let store = &status["store"];
+    assert!(store["base_bytes"].as_u64().unwrap() > 0 && store["log_bytes"].as_u64().unwrap() > 0, "{status}");
+    assert!(store["log_records"].as_u64().unwrap() >= 1, "{status}");
+    let on_disk = std::fs::metadata(data.join("knowledge.log")).map(|m| m.len()).unwrap_or(0);
+    assert!(store["log_bytes"].as_u64().unwrap() <= on_disk, "the log only grows between compactions: {status}");
     let after = sse.lock().unwrap().clone();
     assert!(events_named(&after, "layout").iter().all(|e| e["reason"] != "refit"));
     // The new book's points were shown where the stored book's points are (events round to

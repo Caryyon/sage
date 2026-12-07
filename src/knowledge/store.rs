@@ -1227,6 +1227,16 @@ impl KnowledgeStore {
         }
     }
 
+    /// Whether [`Self::refresh`] can catch this store up with `path` by replaying log records
+    /// (the base on disk is the one it was loaded from), rather than reading it again. Cheap
+    /// (reads the base's header). A long-lived reader that refreshes a copy of its store uses
+    /// it to skip the copy when the whole store will be read again anyway (after a compaction).
+    pub fn base_is_current(&self, path: &Path) -> bool {
+        let Some(s) = self.persist.synced.as_ref() else { return false };
+        let target = if is_symlink(path) { fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()) } else { path.to_path_buf() };
+        s.base_id != 0 && s.target == target && matches!(peek_base(&target), Ok(p) if p.base_id == s.base_id && p.len == s.base_len)
+    }
+
     /// The incremental part of [`Self::refresh`]: `Ok(None)` when only a full read will do.
     fn catch_up(&mut self, target: &Path) -> Result<Option<bool>, String> {
         let Some(s) = self.persist.synced.clone() else { return Ok(None) };

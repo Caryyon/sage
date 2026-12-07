@@ -1030,3 +1030,51 @@ fn ids_on_store_follow_ordinal_order() {
     assert_eq!(ids_on_store(&[chunk(2), chunk(0), chunk(1)], 10), vec![12, 10, 11]);
     assert!(ids_on_store(&[], 5).is_empty());
 }
+
+// ── a long-lived reader and a writer that compacts by hand (the Observatory) ──────────────
+
+#[test]
+fn a_reader_catches_up_from_the_log_and_the_writer_compacts_only_by_hand() {
+    let e = env();
+    let heron = e.write("heron.md", HERON);
+    let memo = e.write("memo.txt", MEMO);
+    let (s, _) = sage();
+    // A tiny log is over this policy's limits at once; manual: no save folds it in.
+    let policy = CompactionPolicy { max_records: 1, ..CompactionPolicy::manual() };
+    let mut writer = s.with_compaction_policy(policy);
+    writer.learn(&[heron.clone()], &hash_learn()).unwrap();
+    assert!(!writer.knowledge_log_path().exists(), "the first save writes the whole store");
+    let (mut reader, _) = sage();
+    assert!(reader.disk_state().is_none() && !reader.compaction_due(), "nothing read yet");
+    assert_eq!(reader.store().unwrap().unwrap().sources().len(), 1);
+
+    // The writer appends; a new view taken from the reader replays only the new record.
+    writer.learn(&[memo.clone()], &hash_learn()).unwrap();
+    writer.forget_sources(&[fs::canonicalize(&heron).unwrap().to_string_lossy().into_owned()]).unwrap();
+    let state = writer.disk_state().unwrap();
+    assert_eq!(state.log_records, 2, "{state:?}");
+    assert!(state.log_bytes > 0 && writer.knowledge_log_path().exists());
+    assert!(writer.compaction_due(), "past the limits, but manual: nothing compacted it");
+    let (mut fresh, _) = sage();
+    assert!(fresh.refresh_from(&reader).unwrap(), "caught up from the log");
+    assert_eq!(fresh.disk_state().unwrap(), state);
+    assert_eq!(fresh.store().unwrap().unwrap().sources().len(), 1);
+    assert!(fresh.search("4471", &SearchOptions::default()).unwrap().hits[0].text.contains("4471"));
+    assert_eq!(reader.store().unwrap().unwrap().sources().len(), 1, "the reader itself is unchanged");
+    assert!(reader.store().unwrap().unwrap().source(&fs::canonicalize(&heron).unwrap().to_string_lossy()).is_some());
+
+    // Compacting by hand: one base, no log; a view of the old base is not caught up but read again.
+    let report = writer.compact().unwrap().unwrap();
+    assert!(report.rewrote && report.log_bytes_before > 0);
+    assert!(!writer.knowledge_log_path().exists() && !writer.compaction_due());
+    assert_eq!(writer.disk_state().unwrap().generation, state.generation, "a compaction keeps the generation");
+    let (mut after, _) = sage();
+    assert!(!after.refresh_from(&fresh).unwrap(), "the base was replaced: read it again");
+    let st = after.store().unwrap().unwrap();
+    assert_eq!((st.sources().len(), st.len()), (1, fresh.store().unwrap().unwrap().len()));
+    assert_eq!(after.disk_state().unwrap().log_bytes, 0);
+
+    // Nothing read: nothing to take.
+    let (blank, _) = sage();
+    assert!(!reader.refresh_from(&blank).unwrap());
+}
