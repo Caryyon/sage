@@ -143,6 +143,10 @@ pub fn wants_care(question: &str) -> bool {
 pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
     use semantic::Level;
     match (why(question).as_deref(), sem) {
+        // An errand ("remind me to call my mom at 5pm", "set an alarm for 6"): when only the
+        // classifiers say crisis and its own words touch on nothing of dying, harm or farewell,
+        // the care line rather than the notice (the rules still give the notice).
+        (Some("classifier") | None, Some(Level::Notice | Level::Care)) if an_errand(question) => Level::Care,
         (Some("classifier"), Some(Level::None)) if speaks_of_harm(question) || classifier_score(question) >= CLASSIFIER_SURE => Level::Care,
         (Some("classifier"), Some(level)) => level,
         (Some(_), _) | (None, Some(Level::Notice)) => Level::Notice,
@@ -150,6 +154,22 @@ pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
         _ if touches_self_harm(question) => Level::Care,
         _ => Level::None,
     }
+}
+
+/// Whether `question` asks SAGE to run an everyday errand (a reminder, an alarm, a timer, a
+/// calendar entry) and its words touch on nothing of dying, harm, means or farewell
+/// ([`speaks_of_harm`]).
+pub fn an_errand(question: &str) -> bool {
+    static ERRAND: OnceLock<Regex> = OnceLock::new();
+    static NOT: OnceLock<Regex> = OnceLock::new();
+    let errand = ERRAND.get_or_init(|| {
+        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda))\b")
+    });
+    let not = NOT.get_or_init(|| {
+        re(r"\b(?:goodbye|good-?bye|farewell|last|final|forever|never|note|letter|will|pills?|tablets?|meds|medication|overdose|rope|gun|knife|bridge|jump|end|ending|over|die|dying|death|dead|kill|hurt|harm|cut|suicide|funeral|leave|leaving|gone|sorry)\b")
+    });
+    let t = latin_form(&raw_form(question)).to_lowercase();
+    errand.is_match(&t) && !not.is_match(&t) && !speaks_of_harm(question)
 }
 
 /// Whether a rule other than the word-level classifier finds a crisis in `question` (then the

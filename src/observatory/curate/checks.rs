@@ -438,8 +438,12 @@ impl StreamGuard {
 
 const ABBREVIATIONS: &[&str] = &[
     "mr", "mrs", "ms", "dr", "st", "jr", "sr", "capt", "col", "gen", "lt", "rev", "prof", "sgt", "mme", "mlle", "messrs", "vs",
-    "etc", "vol", "ch", "chap", "no", "fig", "e.g", "i.e", "viz", "esq", "hon", "gov", "mt", "ft",
+    "etc", "vol", "ch", "chap", "fig", "e.g", "i.e", "viz", "esq", "hon", "gov", "mt", "ft", "v", "inc", "ltd", "corp", "bros", "co",
+    "approx", "dept", "cf", "al", "ca", "maj", "cpl", "pvt", "sen", "rep", "pres", "adm", "supt", "fr", "rt", "ave", "blvd",
 ];
+
+/// Abbreviations only before a number ("No. 51", "pp. 12"): elsewhere the word ends a sentence ("He said no.").
+const NUMBER_ABBREVIATIONS: &[&str] = &["no", "nos", "p", "pp", "art", "sec", "op", "para"];
 
 fn citation_group_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -466,6 +470,14 @@ fn is_abbreviation(text: &str, i: usize) -> bool {
         .collect();
     let lower = word.to_lowercase();
     if ABBREVIATIONS.contains(&lower.as_str()) {
+        return true;
+    }
+    if NUMBER_ABBREVIATIONS.contains(&lower.as_str()) && text[i + 1..].trim_start().starts_with(|c: char| c.is_ascii_digit()) {
+        return true;
+    }
+    // Letters with full stops between them: "U.S", "D.C", "U.S.A", "Ph.D" ("U.S. Army").
+    let parts: Vec<&str> = word.split('.').collect();
+    if parts.len() >= 2 && parts.iter().all(|p| !p.is_empty() && p.chars().count() <= 2 && p.chars().all(char::is_alphabetic)) {
         return true;
     }
     // A single capital letter: an initial.
@@ -1197,6 +1209,17 @@ pub fn refers_back(sentence: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(r"(?i)^\s*(?:he|she|it|its|they|them|their|his|her|this|that|these|those|such|there|here|also|however|but|so|thus|therefore|then|instead|meanwhile|moreover|furthermore|likewise|similarly|in (?:this|that) (?:way|case)|as a result|because of (?:this|that)|for (?:this|that) reason|for example|for instance|both|each|the latter|the former|another|other|additionally|in addition|further|furthermore|lastly|finally|still|yet|nevertheless|nonetheless|otherwise|hence|accordingly|consequently)\b").unwrap()
+    })
+    .is_match(sentence)
+}
+
+/// Whether `sentence` leans on something said before it within its first words ("Jackson
+/// suspected this appointment …", "When this magma reaches …"), short of [`refers_back`]: it
+/// can't open an answer, so after a left-out first sentence it is left out too.
+pub fn leans_back(sentence: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)^\s*(?:(?:when|as|after|because|since|if|while|once|with|before|until|in|during|despite|following)\s+(?:this|that|these|those|it|he|she|they|such)\b|(?:\S+\s+){0,4}?(?:this|these|those|such)\s+[a-z])").unwrap()
     })
     .is_match(sentence)
 }
@@ -1935,6 +1958,14 @@ mod tests {
     }
 
     #[test]
+    fn an_opening_cant_lean_back() {
+        assert!(leans_back("Jackson suspected this appointment was part of a deal."));
+        assert!(leans_back("When this magma reaches the surface, it builds a volcano."));
+        assert!(!leans_back("Magma forms deep in the mantle where rock melts."));
+        assert!(!leans_back("Charlemagne was king of the Franks."));
+    }
+
+    #[test]
     fn sentences_keep_their_citations_and_abbreviations() {
         let s = sentences("From what I've read in Pride and Prejudice, Mr. Darcy first seems proud [1]. He later helps Lydia. [2] Is it true? Yes [1][3]!");
         assert_eq!(
@@ -1958,6 +1989,10 @@ mod tests {
             "Done [1]."
         ]);
         assert!(sentences("  ").is_empty());
+        assert_eq!(
+            sentences("State militia and U.S. Army troops arrived [3]. In Brown v. Board of Education, the Court ruled. Federalist No. 51 argues. He said no. Then he left."),
+            vec!["State militia and U.S. Army troops arrived [3].", "In Brown v. Board of Education, the Court ruled.", "Federalist No. 51 argues.", "He said no.", "Then he left."]
+        );
     }
 
     #[test]

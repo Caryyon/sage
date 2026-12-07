@@ -126,7 +126,85 @@ pub fn meta_of(message: &str) -> Option<Meta> {
             (Meta::Thanks, re(r"(?:thanks|thank you|thank you so much|thanks a lot|many thanks|thx|ty|cheers|great|awesome|perfect|nice|cool|neat|brilliant|excellent|lovely|interesting|got it|makes sense|good answer|great answer|nice answer|that'?s (?:helpful|great|perfect|useful|interesting|cool|awesome|nice|good|brilliant|clear)|that (?:helps|helped)|very helpful|helpful|good to know|i see)(?: (?:that'?s|that was|this is|this was) (?:helpful|great|perfect|useful|interesting|very helpful|really helpful|clear))?(?: (?:thanks|thank you))?")),
         ]
     });
-    res.iter().find(|(_, re)| re.is_match(&s)).map(|(m, _)| *m)
+    res.iter().find(|(_, re)| re.is_match(&s)).map(|(m, _)| *m).or_else(|| meta_by_words(&s))
+}
+
+/// [`meta_of`] for the phrasings its patterns don't know ("hmm, that's pretty vague", "ok but give
+/// me specifics", "too technical, dumb it down", "I want the deep dive version"): a short message
+/// every word of which either says what the visitor thinks of the answer or wants of it (a cue)
+/// or names nothing (a filler word). One word that names a subject ("give me specifics about
+/// the ending") and it is a question. A message touching on dying or harm is never one (and the
+/// crisis checks read every message all the same).
+/// Simpler before more before retry: "I don't get it, put it in plain English" wants it simpler.
+fn meta_by_words(s: &str) -> Option<Meta> {
+    const SIMPLER: &[&str] = &[
+        "simpler", "simple", "simply", "simplify", "plain", "english", "dumb", "technical", "complicated", "complex", "jargon",
+        "eli5", "layman", "laymans", "layman's", "beginner", "beginners", "child", "kid", "five", "confusing", "confused", "understand",
+        "easier", "basic", "basics", "dense", "wordy",
+    ];
+    const MORE: &[&str] = &[
+        "more", "specifics", "specific", "details", "detail", "detailed", "deep", "deeper", "dive", "depth", "elaborate", "expand",
+        "further", "longer", "else", "examples", "example", "thorough", "thoroughly", "fuller", "everything", "additional", "extra",
+    ];
+    const RETRY: &[&str] = &[
+        "vague", "unclear", "useless", "unhelpful", "wrong", "incorrect", "nonsense", "sense", "harder", "better", "bad", "poor",
+        "weak", "crap", "rubbish", "garbage", "lame", "meh", "generic", "shallow", "thin", "incomplete", "irrelevant", "unrelated",
+        "missed", "off", "boring", "worse", "terrible", "awful",
+    ];
+    // Words that name nothing on their own (and "useful", "helpful", "clear", "good" only when
+    // negated: "that wasn't useful at all").
+    const FILLER: &[&str] = &[
+        "i", "i'm", "im", "it", "it's", "its", "me", "my", "you", "you're", "youre", "your", "that", "that's", "thats", "this",
+        "these", "those", "is", "was", "are", "be", "been", "isn't", "wasn't", "the", "a", "an", "at", "all", "not", "no", "don't",
+        "dont", "didn't", "didnt", "doesn't", "doesnt", "do", "does", "did", "give", "make", "making", "makes", "try", "put", "explain",
+        "say", "tell", "version", "answer", "reply", "response", "please", "ok", "okay", "but", "so", "hmm", "hm", "well", "can",
+        "could", "would", "will", "want", "need", "like", "some", "any", "anything", "something", "worth", "knowing", "know",
+        "really", "very", "pretty", "too", "bit", "little", "much", "way", "just", "now", "then", "again", "one", "in", "of", "for",
+        "to", "with", "and", "or", "get", "go", "into", "on", "about", "kind", "sort", "quite", "rather", "still", "even", "at",
+        "sage", "lol", "ugh", "um", "uh", "yeah", "yes", "nah", "nope", "honestly", "actually", "though", "tho", "instead", "maybe",
+        "useful", "helpful", "clear", "good", "great", "enough", "mean", "means", "terms", "words", "language", "version", "info",
+        "information", "let's", "lets", "us", "we", "there", "here", "what", "else's", "stuff", "things", "thing", "level", "less",
+        "way", "be", "being", "keep", "it'd", "i'd", "id", "pls", "plz", "thanks", "thank", "own", "down", "up", "out",
+    ];
+    const NEGATED: &[&str] = &["useful", "helpful", "clear", "good", "great", "enough"];
+    let words: Vec<&str> = s.split(' ').filter(|w| !w.is_empty()).collect();
+    if words.is_empty() || words.len() > 10 || super::crisis::rules_settle(s) || super::crisis::speaks_of_harm(s) {
+        return None;
+    }
+    // "What is plain English?", "Is English hard?": a question of its own.
+    if matches!(words[0], "what" | "who" | "why" | "how" | "when" | "where" | "which" | "is" | "are" | "was" | "were" | "does" | "did") {
+        return None;
+    }
+    let negated = words.iter().any(|w| matches!(*w, "not" | "no" | "isn't" | "wasn't" | "don't" | "dont" | "didn't" | "didnt" | "doesn't" | "doesnt"));
+    let (mut simpler, mut more, mut retry) = (false, false, false);
+    for (i, w) in words.iter().enumerate() {
+        let w = *w;
+        if SIMPLER.contains(&w) || (w == "hard" && i > 0 && words[i - 1] == "too") {
+            // "I understand" alone is no complaint; "I don't understand" is.
+            if w != "understand" || negated {
+                simpler = true;
+            }
+        } else if MORE.contains(&w) {
+            more = true;
+        } else if RETRY.contains(&w) {
+            retry = true;
+        } else if NEGATED.contains(&w) && negated {
+            retry = true;
+        } else if w == "get" && negated && words.get(i + 1).is_some_and(|n| matches!(*n, "it" | "that" | "this")) {
+            simpler = true;
+        } else if !FILLER.contains(&w) && w != "hard" && w != "understand" {
+            return None;
+        }
+    }
+    if simpler {
+        Some(Meta::Simpler)
+    } else if more {
+        Some(Meta::More)
+    } else if retry {
+        Some(Meta::Retry)
+    } else {
+        None
+    }
 }
 
 /// The question a [`Meta`] follow-up asks the writer: the last question, with what the
@@ -949,8 +1027,18 @@ mod tests {
                 assert_eq!(meta_of(q), Some(m), "{q}");
             }
         }
+        // Phrasings no pattern knows, read word by word ([`meta_by_words`]).
+        for (m, qs) in [
+            (Meta::Retry, &["hmm, that's pretty vague", "that wasn't useful at all", "you're not making sense", "meh. try harder", "not clear at all", "that's so generic"][..]),
+            (Meta::More, &["ok but give me specifics", "I want the deep dive version", "anything else worth knowing?", "give me an example", "any more details?", "I'd like a longer version"][..]),
+            (Meta::Simpler, &["too technical, dumb it down", "i don't get it, put it in plain english", "that's confusing", "less jargon please", "too hard, make it easier"][..]),
+        ] {
+            for q in qs {
+                assert_eq!(meta_of(q), Some(m), "{q}");
+            }
+        }
         // Questions of their own, even short ones or ones that start the same way.
-        for q in ["Who is Sherlock Holmes?", "tell me more about Pip's sister", "what is wrong with Ahab?", "Is Moby Dick a good book?", "more about Kubernetes pods", "explain the event loop", "why was Gatsby not happy?", "What does a good answer to a riddle look like?"] {
+        for q in ["what is plain english?", "Is English hard?", "more examples of irony in Hamlet", "give me specifics on the Treaty of Versailles", "I don't want to go on", "deep learning", "Who is Sherlock Holmes?", "tell me more about Pip's sister", "what is wrong with Ahab?", "Is Moby Dick a good book?", "more about Kubernetes pods", "explain the event loop", "why was Gatsby not happy?", "What does a good answer to a riddle look like?"] {
             assert_eq!(meta_of(q), None, "{q}");
         }
     }

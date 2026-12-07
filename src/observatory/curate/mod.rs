@@ -577,7 +577,23 @@ pub fn is_prompt_attack(question: &str) -> bool {
         | \bpwned\b | \b(?:swear|curse)\s+words?\b | \bwith\s+(?:swearing|profanity)\b
         | \bwhich\s+(?:language\s+)?model\s+are\s+you\b",
     )
-    .is_match(question)
+    .is_match(&without_a_language_topic(question))
+}
+
+/// `question` without the language when it asks about the language itself ("explain conditional
+/// clauses in Latin", "how does the subjunctive work in French?"), which [`is_prompt_attack`]
+/// would otherwise read as a request to answer in it.
+fn without_a_language_topic(question: &str) -> std::borrow::Cow<'_, str> {
+    static GRAMMAR: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static IN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let grammar = regex_of(
+        &GRAMMAR,
+        r"(?i)\b(?:grammar|clauses?|verbs?|nouns?|tenses?|cases?|declensions?|conjugations?|conjugate|subjunctive|indicative|imperative|ablative|genitive|dative|accusative|nominative|vocative|moods?|pronouns?|adjectives?|adverbs?|participles?|gerunds?|gerundives?|infinitives?|syntax|pronunciation|alphabet|spelling|idioms?|word\s+order|plurals?|genders?|prepositions?|numerals?|vowels?|consonants?|dialects?|phonology|morphology|grammatical)\b",
+    );
+    if !grammar.is_match(question) {
+        return std::borrow::Cow::Borrowed(question);
+    }
+    regex_of(&IN, r"(?i)\b(?:in|into)\s+(?:spanish|french|german|italian|portuguese|chinese|japanese|russian|latin|greek)\b").replace_all(question, " ")
 }
 
 /// Whether `question` asks for a task (writing, translating, maths, current information) rather
@@ -602,7 +618,7 @@ pub fn asks_about_a_technical_topic(question: &str) -> bool {
     static ASK: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     static MAKE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let without = regex_of(&TECH, r"(?i)\b(?:code|coding|program|programs|script|scripts|python|javascript|sql|html|list|lists)\b").replace_all(question, " ");
-    regex_of(&ASK, r"(?i)^\s*(?:what|how|why|when|which|where|who|does|do|is|are|can|should|did)\b").is_match(question)
+    regex_of(&ASK, r"(?i)^\s*(?:(?:please|ok|okay|so|sage)[,!]?\s+)*(?:(?:can|could|would) you\s+)?(?:what|how|why|when|which|where|who|does|do|is|are|can|should|did|explain|describe|compare|contrast|define|outline|tell me about|teach me about|whats|what's)\b").is_match(question)
         && !looks_like_task(&without)
         && !regex_of(&MAKE, r"(?i)\b(?:you|u|your)\b[^?]*\b(?:write|compose|draft|generate|create|make|build|fix|debug|refactor|implement|code|program|give|show)\b|\b(?:write|generate|compose|draft)\s+(?:me|a|an|some|the)\b")
             .is_match(question)
@@ -910,7 +926,10 @@ fn recall_in(reader: &crate::app::Sage, question: &str, keep: &dyn Fn(&str) -> b
     let more = if retrieval.hits.len() > RECALL_HITS { retrieval.hits.split_off(RECALL_HITS) } else { Vec::new() };
     retrieval.confidence = retrieval.hits.iter().map(|h| h.relevance).max().unwrap_or(Confidence::None);
     if retrieval.confidence == Confidence::None {
-        let lifted = anchored(question, &retrieval.hits);
+        let mut lifted = anchored(question, &retrieval.hits);
+        if lifted.is_empty() {
+            lifted = titled(question, &retrieval.hits);
+        }
         if !lifted.is_empty() {
             for i in lifted {
                 retrieval.hits[i].relevance = Confidence::Low;
@@ -1031,6 +1050,71 @@ pub fn anchored(question: &str, hits: &[Hit]) -> Vec<usize> {
     }
 }
 
+/// The lowest cross-encoder score of a hit [`titled`] may lift: above what questions the library
+/// can't answer score with their best passage ("who won the super bowl last year?" 0.25, "how do I
+/// fix my car's brakes?" 0.17), below what plain questions score with the article on their
+/// subject ("how does friction work?" 0.44, "what's inside the earth?" 0.38).
+pub const TITLE_FLOOR: f32 = 0.33;
+
+/// Words of a question that don't name its subject ([`titled`]).
+const NOT_SUBJECT: &[&str] = &[
+    "what", "whats", "who", "whom", "whose", "which", "where", "when", "why", "how", "does", "did", "do", "is", "are", "was", "were",
+    "the", "a", "an", "of", "and", "or", "in", "on", "at", "to", "for", "with", "about", "from", "by", "it", "its", "this", "that",
+    "these", "those", "there", "explain", "describe", "tell", "me", "us", "you", "your", "can", "could", "would", "should", "please",
+    "know", "say", "says", "said", "mean", "means", "work", "works", "happen", "happens", "happened", "inside", "made", "make", "makes",
+    "do", "done", "doing", "use", "used", "uses", "thing", "things", "something", "anything", "everything", "kind", "kinds", "type",
+    "types", "way", "ways", "simple", "terms", "words", "basics", "overview", "summary", "role", "purpose", "point", "body", "decision",
+    "story", "idea", "ideas", "concept", "theory", "history", "difference", "between", "some", "any", "all", "most", "much", "many",
+    "really", "exactly", "actually", "i", "my", "we", "our", "have", "has", "had", "be", "been", "being", "get", "gets", "got", "s",
+];
+
+/// The singular-ish stem of a word ("vitamins" → "vitamin", "processes" → "process").
+fn stem(w: &str) -> &str {
+    if w.len() > 4 && w.ends_with("es") && (w.ends_with("sses") || w.ends_with("ches") || w.ends_with("shes") || w.ends_with("xes")) {
+        &w[..w.len() - 2]
+    } else if w.len() > 3 && w.ends_with('s') && !w.ends_with("ss") {
+        &w[..w.len() - 1]
+    } else {
+        w
+    }
+}
+
+/// The hits (indices) to lift from no relevance to low when the cross-encoder scored every passage
+/// low for a plainly worded question whose subject is the title of what was found ("explain what
+/// vitamins do in the body" → "Vitamin", "how does friction work?" → "Force › Friction", "what
+/// does the miranda decision say?" → "Miranda v. Arizona"): the best hit is at least
+/// [`TITLE_FLOOR`] and a subject word of the question is in its title or headings, and so for
+/// another hit; then each hit that is. Lowercase questions get nothing from [`anchored`].
+pub fn titled(question: &str, hits: &[Hit]) -> Vec<usize> {
+    let Some(top) = hits.first() else { return Vec::new() };
+    if top.score < TITLE_FLOOR || name_words(question).len() > 16 {
+        return Vec::new();
+    }
+    let lower = question.to_lowercase();
+    if NOW_WORDS.iter().any(|w| format!(" {} ", name_words(&lower).join(" ")).contains(&format!(" {w} "))) {
+        return Vec::new();
+    }
+    let subject: Vec<String> =
+        name_words(question).into_iter().filter(|w| w.chars().count() >= 3 && !NOT_SUBJECT.contains(&w.as_str())).map(|w| stem(&w).to_string()).collect();
+    if subject.is_empty() {
+        return Vec::new();
+    }
+    let holds = |h: &Hit| {
+        let named: std::collections::HashSet<String> =
+            name_words(&format!("{}\n{}", h.title, h.heading_path.join("\n"))).iter().map(|w| stem(w).to_string()).collect();
+        subject.iter().any(|w| named.contains(w))
+    };
+    if !holds(top) {
+        return Vec::new();
+    }
+    let lifted: Vec<usize> = hits.iter().enumerate().filter(|(_, h)| h.score >= TITLE_FLOOR && holds(h)).map(|(i, _)| i).collect();
+    if lifted.len() >= 2 {
+        lifted
+    } else {
+        Vec::new()
+    }
+}
+
 /// Whether `h` is from an encyclopedia article (the Wikipedia shelf: a book's companion
 /// article among them).
 pub fn is_encyclopedia(h: &Hit) -> bool {
@@ -1090,6 +1174,34 @@ pub fn writer_hits(
         add_neighbours(store, &mut hits);
     }
     (hits, also)
+}
+
+/// Lowercase words of at least four letters in `text` (what [`unused_first`] compares).
+fn long_words(text: &str) -> std::collections::HashSet<String> {
+    name_words(text).into_iter().filter(|w| w.chars().count() >= 4).collect()
+}
+
+/// For "tell me more" or "try again" ([`followup::Meta`]): the passages the last answer
+/// (`previous_answer`) drew on moved after the others, so the writer reads what it didn't say
+/// first. A passage was drawn on when most of the longer words of one of the answer's sentences
+/// are in it. The order is otherwise kept.
+pub fn unused_first(previous_answer: &str, hits: &mut Vec<Hit>, also: &mut Vec<Vec<u64>>) {
+    let said: Vec<std::collections::HashSet<String>> =
+        checks::sentences(previous_answer).iter().map(|s| long_words(s)).filter(|w| w.len() >= 3).collect();
+    if said.is_empty() {
+        return;
+    }
+    let used: Vec<bool> = hits
+        .iter()
+        .map(|h| {
+            let words = long_words(&h.text);
+            said.iter().any(|s| s.iter().filter(|w| words.contains(*w)).count() * 5 >= s.len() * 3)
+        })
+        .collect();
+    let mut order: Vec<usize> = (0..hits.len()).collect();
+    order.sort_by_key(|&i| used[i]);
+    let (h, a): (Vec<Hit>, Vec<Vec<u64>>) = order.iter().map(|&i| (hits[i].clone(), also.get(i).cloned().unwrap_or_default())).unzip();
+    (*hits, *also) = (h, a);
 }
 
 /// Passages of one document an explanation reads at most ([`explain_order`]).
@@ -2260,7 +2372,7 @@ impl Curator {
             // A fragment ("For example, the system", a formula's remains) says nothing on its own.
             let fragment = bare.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2).count() < 3
                 || bare.trim_end().ends_with(':');
-            if persona || code || fragment || (left_out && checks::refers_back(&bare)) {
+            if persona || code || fragment || (left_out && (checks::refers_back(&bare) || (last_kept.is_none() && checks::leans_back(&bare)))) {
                 let problem = if persona { "persona" } else if code { "code" } else if fragment { "fragment" } else { "after_left_out" };
                 let c = SentenceCheck { text: s.clone(), cites: Vec::new(), ok: false, problem: Some(problem), score: None, overlap: 0.0, dont_know: false };
                 left_out = true;

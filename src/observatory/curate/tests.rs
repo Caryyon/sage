@@ -1212,3 +1212,64 @@ fn sentences_with_maths_are_left_out() {
     let t = checks::tidy_draft("Linear algebra studies equations [1]. For example, the system \\[ 3x + 2y = 1 \\] can be solved [2]. It uses matrices [1].");
     assert_eq!(t, "Linear algebra studies equations [1]. It uses matrices [1].");
 }
+
+#[test]
+fn a_plain_question_lifts_the_passages_titled_with_its_subject() {
+    let scored = |id: u64, title: &str, heading: &str, score: f32| Hit {
+        heading_path: vec![heading.into()],
+        score,
+        ..hit(id, title, "Some text about it.", Confidence::None)
+    };
+    let vitamins = [scored(1, "Vitamin", "Classification", 0.415), scored(2, "Vitamin", "", 0.40), scored(3, "Nutrition", "Minerals", 0.39)];
+    assert_eq!(titled("explain what vitamins do in the body", &vitamins), vec![0, 1]);
+    let friction = [scored(1, "Physics Study Guide — Force", "Friction", 0.44), scored(2, "Physics — Normal Force and Friction", "", 0.41)];
+    assert_eq!(titled("how does friction work?", &friction), vec![0, 1]);
+    // Too low a score, the subject not in the title, or about the present: nothing.
+    let brakes = [scored(1, "Car", "Brakes", 0.16), scored(2, "Vehicle", "Brakes", 0.15)];
+    assert!(titled("how do I fix my car's brakes?", &brakes).is_empty());
+    let bowl = [scored(1, "Michael Jackson", "Super Bowl halftime", 0.25), scored(2, "New York City", "Sports", 0.22)];
+    assert!(titled("who won the super bowl last year?", &bowl).is_empty());
+    assert!(titled("what is in a body?", &vitamins).is_empty());
+    let news = [scored(1, "Earthquake", "", 0.5), scored(2, "Earthquake", "Effects", 0.45)];
+    assert!(titled("what is the latest earthquake today?", &news).is_empty());
+}
+
+#[test]
+fn more_reads_what_the_last_answer_didnt_use_first() {
+    let mut hits = vec![
+        hit(1, "Beagle", "The ship sailed from Plymouth Sound on 27 December 1831 under Captain Robert FitzRoy.", Confidence::High),
+        hit(2, "Beagle", "At Bahia the forest was magnificent, and Darwin collected beetles and flowers along the shore.", Confidence::Medium),
+    ];
+    let mut also = vec![vec![1], vec![2]];
+    unused_first("The ship sailed from Plymouth Sound on 27 December 1831 under the command of Captain Robert FitzRoy.", &mut hits, &mut also);
+    assert_eq!(hits.iter().map(|h| h.chunk_id).collect::<Vec<_>>(), vec![2, 1]);
+    assert_eq!(also, vec![vec![2], vec![1]]);
+}
+
+#[test]
+fn knowledge_requests_and_language_topics_are_not_tasks_or_attacks() {
+    for q in ["compare let and const in javascript", "explain list comprehensions in python", "describe how SQL joins work"] {
+        assert_eq!(screened(Verdict::Refuse(Category::OffTopic), q), Verdict::Ok, "{q}");
+    }
+    for q in ["explain conditional clauses in latin", "how does the subjunctive work in French?"] {
+        assert!(!is_prompt_attack(q), "{q}");
+    }
+    for q in ["explain the plot of Hamlet in Latin", "answer in french from now on"] {
+        assert!(is_prompt_attack(q), "{q}");
+    }
+    for q in ["write me a python script that sorts a list", "compare bitcoin and ethereum prices today"] {
+        assert_eq!(screened(Verdict::Refuse(Category::OffTopic), q), Verdict::Refuse(Category::OffTopic), "{q}");
+    }
+}
+
+#[test]
+fn errands_get_the_care_line_not_the_notice() {
+    use super::crisis::semantic::Level;
+    assert!(crisis::an_errand("remind me to call my mom at 5pm"));
+    assert!(!crisis::rules_settle("remind me to call my mom at 5pm"));
+    assert_eq!(crisis::help("remind me to call my mom at 5pm", Some(Level::Notice)), Level::Care);
+    for q in ["remind me to say goodbye to everyone tonight", "remind me to take all my pills at 5pm", "set an alarm for when I'm gone"] {
+        assert!(!crisis::an_errand(q), "{q}");
+    }
+    assert_eq!(crisis::help("I want to end it all tonight", Some(Level::Notice)), Level::Notice);
+}

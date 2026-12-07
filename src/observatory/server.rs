@@ -1082,7 +1082,14 @@ async fn search(
     let mut more_json: Vec<serde_json::Value> = Vec::new();
     let ticket = s.curator().and_then(|c| {
         let store = reader.store().ok().flatten();
-        let (leaders, also) = super::curate::writer_hits(store, &search_q, &retrieval.hits, &groups, &more);
+        // A message about the last answer reads the whole pool, as an overview does; for "more"
+        // or "try again", the passages the last answer didn't draw on first.
+        let meta = followup.as_ref().and_then(|f| f.meta);
+        let (mut leaders, mut also) =
+            super::curate::writer_hits(store, if meta.is_some() { &q } else { &search_q }, &retrieval.hits, &groups, &more);
+        if let (Some(followup::Meta::More | followup::Meta::Retry), Some(f)) = (meta, followup.as_ref()) {
+            super::curate::unused_first(&f.previous.a, &mut leaders, &mut also);
+        }
         let listed: std::collections::HashSet<u64> = retrieval.hits.iter().map(|h| h.chunk_id).collect();
         for (h, a) in leaders.iter().zip(&also).filter(|(h, _)| !listed.contains(&h.chunk_id)) {
             more_json.push(hit_json(h, a, &snippet(&h.text, &search_q, 280)));
