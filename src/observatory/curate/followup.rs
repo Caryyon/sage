@@ -341,7 +341,7 @@ pub fn topic_of(question: &str) -> Option<String> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
         Regex::new(
-            r"(?i)^\s*what\s+(?:is|are|was|were)\s+(?:a|an|the)\s+(.+?)(?:\s+(?:in|of|for|on|from|used|called|made|like|and|that|which)\b.*)?\s*[?.!]*\s*$|^\s*what\s+(?:does|do|did)\s+(?:(?:a|an|the)\s+)?(.+?)\s+(?:do|mean|return|stand\s+for)\b|^\s*how\s+(?:does|do|did|can|is|are)\s+(?:a|an|the)\s+(\w+(?:\s+\w+)?)\s+\w+(?:\s+(?:in|on|with|at|for|when|across|over|under)\b.*)?\s*[?.!]*\s*$",
+            r"(?i)^\s*(?:what|who)\s+(?:is|are|was|were)\s+(?:a|an|the)\s+(.+?)(?:\s+(?:in|of|for|on|from|used|called|made|like|and|that|which)\b.*)?\s*[?.!]*\s*$|^\s*what\s+(?:does|do|did)\s+(?:(?:a|an|the)\s+)?(.+?)\s+(?:do|mean|return|stand\s+for)\b|^\s*how\s+(?:does|do|did|can|is|are)\s+(?:(?:a|an|the)\s+)?(\w+(?:\s+\w+)?)\s+\w+(?:\s+(?:in|on|with|at|for|when|across|over|under)\b.*)?\s*[?.!]*\s*$",
         )
         .unwrap()
     });
@@ -349,7 +349,8 @@ pub fn topic_of(question: &str) -> Option<String> {
     let t = c.get(1).or(c.get(2)).or(c.get(3))?.as_str().trim();
     let n = t.split_whitespace().count();
     let ws = words(t);
-    ((1..=5).contains(&n) && ws.iter().any(|w| !GENERIC.contains(&w.as_str()) && !PRONOUNS.contains(&w.as_str()))).then(|| t.to_string())
+    let someone = ["i", "you", "we", "they", "he", "she", "it", "people", "one", "someone", "anyone"];
+    ((1..=5).contains(&n) && !someone.contains(&ws[0].as_str()) && ws.iter().any(|w| !GENERIC.contains(&w.as_str()) && !PRONOUNS.contains(&w.as_str()))).then(|| t.to_string())
 }
 
 /// A bare "And X?" ("And the dative?", "Or the genitive?"): three words at most after the
@@ -571,12 +572,23 @@ pub fn keep_resolved(lean: Lean, question: &str, original: &Found, resolved: &Fo
             } else {
                 // "What is the woman's name?": the woman the conversation speaks of, when alone
                 // the question finds nothing (the model may have put who she is in its place).
-                things.iter().all(|t| first3.iter().any(|(_, text)| in_text(t, text))) || original.confidence == C::None
+                // A thing the model put who or what it is in place of, or a person ("the woman").
+                let found_there = things.iter().all(|t| first3.iter().any(|(_, text)| in_text(t, text)));
+                let replaced = f.by == "model" && things.iter().all(|t| !in_text(t, &f.rewrite));
+                let a_person = things.iter().all(|t| PERSON_NOUNS.contains(&base(t).as_str()));
+                found_there || (original.confidence == C::None && (replaced || a_person))
             };
             better && own
         }
     }
 }
+
+/// "The woman", "the boy": a person "the" says of, in a short question that names no one,
+/// is someone the conversation spoke of.
+const PERSON_NOUNS: &[&str] = &[
+    "woman", "man", "girl", "boy", "lady", "gentleman", "child", "baby", "wife", "husband", "mother", "father", "son", "daughter",
+    "brother", "sister", "friend", "servant", "maid", "stranger", "widow", "lover", "fiance", "fiancee", "bride", "groom", "nurse",
+];
 
 /// The rewriting model's instructions.
 pub const REWRITE_SYSTEM: &str = "You rewrite a visitor's follow-up question so that it can be understood on its own, \
@@ -743,6 +755,10 @@ mod tests {
         assert!(!keep_resolved(Lean::Maybe, "How do vaccines work?", &vaccines, &found(C::Medium, 0.75, &book), &f));
         assert!(!keep_resolved(Lean::Maybe, "Why is the sky blue?", &vaccines, &found(C::Medium, 0.85, &[("The Invisible Man", "the sky was blue")]), &f));
         assert!(keep_resolved(Lean::Maybe, "Who was Griffin?", &found(C::None, 0.2, &other), &found(C::Medium, 0.75, &named), &f));
+        // Alone nothing: "the woman" is someone the conversation spoke of; "the dinosaurs" is
+        // a question of its own.
+        assert!(keep_resolved(Lean::Maybe, "What is the woman's name?", &found(C::None, 0.2, &other), &found(C::Medium, 0.8, &book), &f));
+        assert!(!keep_resolved(Lean::Maybe, "Why did the dinosaurs die out?", &found(C::None, 0.2, &other), &found(C::Medium, 0.8, &book), &f));
         let anyone = found(C::Low, 0.3, &other);
         assert!(keep_resolved(Lean::RefersBack, "Where is he from?", &anyone, &found(C::Medium, 0.8, &book), &f));
         assert!(keep_resolved(Lean::RefersBack, "Where is he from?", &found(C::High, 0.9, &other), &found(C::Medium, 0.8, &book), &f));
@@ -751,7 +767,7 @@ mod tests {
         assert!(!keep_resolved(Lean::None, "Who is Ahab?", &anyone, &found(C::High, 0.9, &book), &f));
         // Things "the" names without pointing back.
         assert!(the_things("Why is the sky blue?").is_empty() && the_things("What is the tallest mountain?").is_empty());
-        assert_eq!(context_terms(&turn("Who is the narrator of Moby-Dick?", "From what I've read in Moby-Dick, the narrator is Ishmael [1]. Ignoring the Count, he sails in July.", &["Moby-Dick"])), vec!["Moby-Dick", "Ishmael"]);
+        assert_eq!(context_terms(&turn("Who is the narrator of Moby-Dick?", "From what I've read in Moby-Dick, the narrator is Ishmael [1]. Ignoring the Count, he sails in July.", &["Moby-Dick"])), vec!["narrator", "Moby-Dick", "Ishmael"]);
         assert_eq!(context_terms(&turn("Who is the captain of the Pequod?", "From what I've read in Moby-Dick, the captain is Ahab [1].", &["Moby-Dick"])), vec!["Pequod", "Ahab", "Moby-Dick"]);
     }
 
@@ -770,6 +786,9 @@ mod tests {
         assert_eq!(topic_of("What is the ablative case used for in Latin?").as_deref(), Some("ablative case"));
         assert_eq!(topic_of("What does the JavaScript array method map() do?").as_deref(), Some("JavaScript array method map()"));
         assert_eq!(topic_of("Who is Estella in Great Expectations?"), None);
+        assert_eq!(topic_of("Who is the governess in The Turn of the Screw?").as_deref(), Some("governess"));
+        assert_eq!(topic_of("How do closures work in Rust?").as_deref(), Some("closures"));
+        assert_eq!(topic_of("How do I get there?"), None);
         // The topic is searched with a question that refers to it, and is what it is about.
         let c = turn("What is a pointer in C?", "A pointer is a variable that holds an address [1].", &["C Programming › Pointers"]);
         let q = "How do I get the address of a variable to store in it?";
