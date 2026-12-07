@@ -190,8 +190,7 @@ pub(crate) fn scan(
             return Ok(s);
         }
         let mut head = [0u8; FRAME_HEAD_LEN];
-        let complete = left >= FRAME_OVERHEAD && {
-            r.read_exact(&mut head)?;
+        let complete = left >= FRAME_OVERHEAD && read_full(&mut r, &mut head)? && {
             let plen = u64::from_le_bytes(head[16..24].try_into().unwrap());
             head[..4] == FRAME_MAGIC && FRAME_OVERHEAD.checked_add(plen).is_some_and(|t| t <= left)
         };
@@ -200,8 +199,11 @@ pub(crate) fn scan(
             buf.clear();
             buf.extend_from_slice(&head);
             buf.resize(FRAME_HEAD_LEN + plen + 8, 0);
-            r.read_exact(&mut buf[FRAME_HEAD_LEN..])?;
-            frame_at(&buf, key, s.last_seq + 1).map(|(n, _)| n)
+            if read_full(&mut r, &mut buf[FRAME_HEAD_LEN..])? {
+                frame_at(&buf, key, s.last_seq + 1).map(|(n, _)| n)
+            } else {
+                None
+            }
         } else {
             None
         };
@@ -226,6 +228,17 @@ pub(crate) fn scan(
 }
 
 /// Offset of an intact frame numbered above `last_seq` somewhere after `from` (exclusive).
+/// `read_exact`, but `Ok(false)` when the file ends first: it got shorter after its length was
+/// taken (a writer cut off a torn tail under its lock while we read without one). What is left
+/// past the last whole frame is then a torn tail to this read too.
+fn read_full(r: &mut impl Read, buf: &mut [u8]) -> io::Result<bool> {
+    match r.read_exact(buf) {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 fn later_valid_frame(file: &mut File, key: u64, from: u64, len: u64, last_seq: u64) -> io::Result<Option<u64>> {
     file.seek(SeekFrom::Start(from))?;
     let mut rest = Vec::with_capacity((len - from) as usize);
@@ -279,4 +292,17 @@ mod tests {
         assert!(frame_at(&flipped, 7, 42).is_none(), "checksum");
     }
 
+    #[test]
+    fn a_log_that_shrinks_while_it_is_read_ends_in_a_torn_tail() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("x.log");
+        let one = encode_frame(7, 1, b"one");
+        let mut bytes = one.clone();
+        bytes.extend_from_slice(&encode_frame(7, 2, b"two")[..10]);
+        std::fs::write(&p, &bytes).unwrap();
+        let mut file = File::open(&p).unwrap();
+        // A writer cut the torn tail off (and maybe appended less) after we took the length.
+        let s = scan(&mut file, 7, 0, bytes.len() as u64 + 500, 0, |_, _| Ok(())).unwrap();
+        assert_eq!((s.frames, s.end, s.last_seq), (1, one.len() as u64, 1));
+    }
 }
