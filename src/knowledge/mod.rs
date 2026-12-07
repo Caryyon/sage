@@ -15,6 +15,7 @@ pub mod lexical;
 pub mod migrate;
 pub mod retrieve;
 pub mod store;
+pub(crate) mod storelog;
 pub mod timing;
 pub mod types;
 pub(crate) mod vecmath;

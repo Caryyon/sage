@@ -85,7 +85,7 @@ fn perf_85k_chunks() {
 
     // Synthetic store, assembled directly (upsert's novelty scan is measured separately below).
     let mut rng = Rng(42);
-    let (store, _) = time("generate synthetic store", || {
+    let (mut store, _) = time("generate synthetic store", || {
         let mut chunks = Vec::with_capacity(N);
         let mut embeddings = Vec::with_capacity(N * DIM);
         let mut sources = Vec::new();

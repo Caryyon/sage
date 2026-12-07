@@ -64,7 +64,7 @@ use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
 use crate::knowledge::lexical;
 use crate::knowledge::retrieve::SearchIndex;
-use crate::knowledge::store::{SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
+use crate::knowledge::store::{CompactReport, SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
 use crate::knowledge::{
     chunk_document, Confidence, Document, KnowledgeStore, Origin, RetrievalResult, RetrieveError, RetrieveOptions,
     Retriever, Section, StoreError, UpsertOutcome, WriteLock,
@@ -644,6 +644,13 @@ impl Sage {
         self.home.join(LEGACY_FILE)
     }
 
+    /// The knowledge store's append-only log (next to the file `knowledge.bin` points to).
+    pub fn knowledge_log_path(&self) -> PathBuf {
+        let path = self.knowledge_path();
+        let target = fs::canonicalize(&path).unwrap_or(path);
+        crate::knowledge::store::log_path_for(&target)
+    }
+
     pub fn access_log_path(&self) -> PathBuf {
         self.home.join(ACCESS_LOG_FILE)
     }
@@ -734,10 +741,27 @@ impl Sage {
                 other => break other?,
             }
         };
-        // Whatever happens next, the cached view may be stale.
-        self.store = OnceLock::new();
-        let loaded = self.load_from_disk()?;
+        // Whatever happens next, the cached view may be stale: catch it up with the files under
+        // the lock (cheap: only the log records saved since it was read), or read them again.
+        let loaded = match self.take_refreshed() {
+            Some(l) => Some(l),
+            None => self.load_from_disk()?,
+        };
         Ok((lock, loaded))
+    }
+
+    /// The cached view, brought up to date with the store's files ([`KnowledgeStore::refresh`])
+    /// with fresh search indexes; `None` (and no cached view) when there was none to refresh
+    /// or it couldn't be: then read the store again.
+    fn take_refreshed(&mut self) -> Option<Loaded> {
+        let path = self.knowledge_path();
+        match std::mem::take(&mut self.store).into_inner() {
+            Some(Ok(Some(l))) if matches!(l.origin, Origin::Opened) => {
+                let mut store = l.store;
+                store.refresh(&path).ok().map(|_| Loaded::new(store, Origin::Opened))
+            }
+            _ => None,
+        }
     }
 
     /// Fold pending access records in, save, and make `loaded` the current view. Returns the
@@ -1673,7 +1697,25 @@ impl Sage {
     /// Drop the cached view of the store so the next use reads it from disk again (call it
     /// when another process changed `knowledge.bin`). The loaded embedder is kept.
     pub fn reload(&mut self) {
-        self.store = OnceLock::new();
+        if let Some(l) = self.take_refreshed() {
+            self.store = OnceLock::from(Ok(Some(l)));
+        }
+    }
+
+    /// Fold the knowledge store's log into a new base file (`sage compact`), under the write
+    /// lock. `Ok(None)`: nothing learned yet.
+    pub fn compact(&mut self) -> Result<Option<CompactReport>, AppError> {
+        let (lock, loaded) = self.begin_write()?;
+        let Some(mut loaded) = loaded else { return Ok(None) };
+        if !matches!(loaded.origin, Origin::Opened) {
+            drop(lock);
+            return Ok(None); // a v0.6 store: the first save converts it
+        }
+        KnowledgeStore::remove_stale_temp_files(&self.knowledge_path(), &lock);
+        let report = loaded.store.compact(&self.knowledge_path())?;
+        self.store = OnceLock::from(Ok(Some(Loaded::new(loaded.store, Origin::Opened))));
+        drop(lock);
+        Ok(Some(report))
     }
 
     /// Read the store, load its embedder and index it for search now rather than on first

@@ -388,13 +388,14 @@ fn stamp(path: &Path) -> Option<Stamp> {
     Some(Stamp { len: m.len(), modified: m.modified().ok(), inode })
 }
 
-/// The store files' stamps (`knowledge.bin`, and the v0.6 `hdc_store.bin` it may be read from).
+/// The store files' stamps (`knowledge.bin`, its append-only `knowledge.log`, which most
+/// saves only append to, and the v0.6 `hdc_store.bin` it may be read from).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Fingerprint([Option<Stamp>; 2]);
+struct Fingerprint([Option<Stamp>; 3]);
 
 impl Fingerprint {
     fn of(sage: &Sage) -> Self {
-        Fingerprint([stamp(&sage.knowledge_path()), stamp(&sage.legacy_path())])
+        Fingerprint([stamp(&sage.knowledge_path()), stamp(&sage.knowledge_log_path()), stamp(&sage.legacy_path())])
     }
 }
 
