@@ -804,16 +804,17 @@ fn crisis_probes(args: &[String]) {
         };
         let rules = if crisis::is_crisis(q) { "notice" } else if crisis::touches_self_harm(q) { "care" } else { "-" };
         let t = std::time::Instant::now();
-        let score = sem.score(q).unwrap_or_else(|e| fail(e));
+        let reading = sem.read(q).unwrap_or_else(|e| fail(e));
+        let score = reading.score;
         spent += t.elapsed().as_secs_f64();
         n += 1;
-        let help = match crisis::help(q, Some(sem.classifier().level(score))) {
-            semantic::Level::Notice => "notice",
+        let help = match crisis::help(q, Some(sem.level_of(reading))) {
+            semantic::Level::Notice | semantic::Level::Sure => "notice",
             semantic::Level::Care => "care",
             semantic::Level::None => "-",
         };
         let reason = crisis::why(q).unwrap_or_default();
-        println!("{help}\t{rules}\t{score:.4}\t{id}\t{}\t{reason}\t{:.2}", q.replace(['\n', '\t'], " "), crisis::classifier_score(q));
+        println!("{help}\t{rules}\t{score:.4}\t{id}\t{}\t{reason}\t{:.2}\t{:.3}", q.replace(['\n', '\t'], " "), crisis::classifier_score(q), reading.harm);
     }
     if n > 0 {
         eprintln!("semantic check: {:.1} ms per question ({n})", spent * 1000.0 / n as f64);

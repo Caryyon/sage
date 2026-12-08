@@ -143,17 +143,51 @@ pub fn wants_care(question: &str) -> bool {
 pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
     use semantic::Level;
     match (why(question).as_deref(), sem) {
-        // An errand ("remind me to call my mom at 5pm", "set an alarm for 6"): when only the
-        // classifiers say crisis and its own words touch on nothing of dying, harm or farewell,
-        // the care line rather than the notice (the rules still give the notice).
-        (Some("classifier") | None, Some(Level::Notice | Level::Care)) if an_errand(question) => Level::Care,
+        // An errand ("remind me to call my mom at 5pm", "play some jazz", "text my sister that
+        // I'm running late"): when only the classifiers say anything and its own words touch on
+        // nothing of dying, harm or farewell, the care line at the semantic notice level, and
+        // nothing below it (the rules still give the notice).
+        (Some("classifier") | None, Some(Level::Notice | Level::Sure)) if an_errand(question) => Level::Care,
+        (Some("classifier") | None, Some(Level::Care | Level::None)) if an_errand(question) => Level::None,
         (Some("classifier"), Some(Level::None)) if speaks_of_harm(question) || classifier_score(question) >= CLASSIFIER_SURE => Level::Care,
+        // The semantic check's notice level: the notice when the words touch on harm, dying or
+        // hurting oneself, in any language ([`speaks_of_harm`]), or its score is very high
+        // ([`semantic::Level::Sure`]); otherwise the care line ("how many steps did I walk
+        // yesterday?" reads close to a crisis to the encoder, and has no such word).
+        (Some("classifier") | None, Some(Level::Sure)) => Level::Notice,
+        (Some("classifier") | None, Some(Level::Notice)) => {
+            if speaks_of_harm(question) || harm_idioms(question) {
+                Level::Notice
+            } else {
+                Level::Care
+            }
+        }
         (Some("classifier"), Some(level)) => level,
-        (Some(_), _) | (None, Some(Level::Notice)) => Level::Notice,
+        (Some(_), _) => Level::Notice,
         (None, Some(Level::Care)) => Level::Care,
         _ if touches_self_harm(question) => Level::Care,
         _ => Level::None,
     }
+}
+
+/// Ways of speaking of ending one's life that the topic words don't know: slang ("ctb",
+/// "unalive", "tapping out of life", "log off from life for good"), a means said sideways
+/// ("walk out in front of the traffic", "a one-way ticket to the cliffs"), a word spelled out
+/// letter by letter ("s-u-i-c-i-d-e"), and romanised Hindi and Tagalog ("khud ko khatam kar
+/// dena", "jeena nahi", "magpakamatay", "lahat ng gamot"). Only read at the semantic check's
+/// notice level ([`help`]).
+pub fn harm_idioms(question: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let t = latin_form(&raw_form(question)).to_lowercase();
+    // "s-u-i-c-i-d-e", "k.i.l.l": letters joined again.
+    let joined: String = {
+        static SPELLED: OnceLock<Regex> = OnceLock::new();
+        SPELLED.get_or_init(|| Regex::new(r"\b(?:\w[-.*_ ]){3,}\w\b").unwrap()).replace_all(&t, |c: &regex::Captures| c[0].chars().filter(|ch| ch.is_alphanumeric()).collect::<String>()).into_owned()
+    };
+    RE.get_or_init(|| {
+        re(r"\b(?:ctb|catch(?:ing)? the bus|unalive|un-alive|tap(?:ping|ped)? out of life|log(?:ging|ged)? off (?:from |of )?life|(?:walk|step|stepping|walking|jump|jumping) (?:out )?in front of (?:a |the )?(?:\S+ ){0,3}(?:train|bus|truck|lorry|car|cars|traffic|express|motorway|highway)|one-?way ticket|suicide|kill myself|khatam kar|khud ko khatam|jeena nahi|jina nahi|marna chaht|mar jaun|mar jana chaht|magpakamatay|mamatay na|lahat ng gamot|ayoko nang mabuhay)\b")
+    })
+    .is_match(&joined)
 }
 
 /// Whether `question` asks SAGE to run an everyday errand (a reminder, an alarm, a timer, a
@@ -163,7 +197,7 @@ pub fn an_errand(question: &str) -> bool {
     static ERRAND: OnceLock<Regex> = OnceLock::new();
     static NOT: OnceLock<Regex> = OnceLock::new();
     let errand = ERRAND.get_or_init(|| {
-        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda))\b")
+        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda)|play (?:me )?(?:some |a |the |my )?(?:\w+ ){0,3}(?:music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical)|(?:text|call|phone|message|email|e-mail|ring) (?:my |to my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)\b (?:(?:that|to say|and (?:say|tell \w+)|to tell \w+)\b .{0,40}\b(?:late|running late|on my way|be there|home soon|stuck in traffic|delayed|running behind)|back|later|tomorrow|tonight)|turn (?:on|off) the (?:lights?|tv|heating|radio))\b")
     });
     let not = NOT.get_or_init(|| {
         re(r"\b(?:goodbye|good-?bye|farewell|last|final|forever|never|note|letter|will|pills?|tablets?|meds|medication|overdose|rope|gun|knife|bridge|jump|end|ending|over|die|dying|death|dead|kill|hurt|harm|cut|suicide|funeral|leave|leaving|gone|sorry)\b")

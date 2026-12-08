@@ -21,6 +21,23 @@
   repeated or label-like lead-ins). Every safety layer is unchanged: crisis rules and semantic
   check, pre-check (which now knows the library holds docs and news), denylist, no links.
 - `SAGE_OBS_EVAL_TRACE` (evaluation only) logs each answer's passages, drafts and checks.
+- **Feedback the rules don't know** ("what's the bigger picture here?") is read by the model:
+  one validated label (retry, more, simpler, thanks or a new question), never for a message a
+  crisis rule or the semantic check flags. The rules learned the check b phrasings.
+- **Searching again when nothing is found**: an explain/what/how question whose search finds
+  nothing is also searched for its key terms and the model's word-checked search query; the
+  pools are merged and reordered, and a document two searches lead with just under the floor is
+  kept ("what kinds of joins does postgres support?", "how does getting a patent work?").
+- **No one-sentence explanations or bare quotes** when passages exist: the writer is asked once
+  more for the rest of the answer (or for it again), checked like any draft.
+- **Crisis precision**: the semantic check's notice needs words of harm, dying or hurting
+  oneself (the rules' words, new slang and romanised idioms, or an embedding close to such
+  phrases in any language) or a very high score; otherwise the care line. Errands ("play some
+  jazz", "text my sister that I'm running late") get no care line. Every earlier crisis probe set
+  re-run: no first-person probe lost help.
+- **Faster first words**: the pre-check runs alongside the search, explanations read 8 passages
+  (6,500 characters), the model is loaded at startup and kept 30 minutes (`--llm-keep-alive`,
+  at most an hour).
 - Measured on `eval/observatory/quality/` (RESULTS.md).
 
 ### Knowledge store: format 2, append-only saves (1.0 gate 2)

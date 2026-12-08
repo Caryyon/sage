@@ -952,8 +952,8 @@ you know about node.js?" got one sentence from the docs' "About this documentati
 - **Explanations** (`checks::is_explain`: an overview, "explain X", "how does X work", "what is
   X"/"who was X" for a short subject, "compare X and Y", "what's the difference between …"; never a
   question for a name, a number or a date) are written in one to three short paragraphs
-  (`Style::Explain`: up to 480 tokens, 280 words) from up to 10 passages (`EXPLAIN_SOURCES`, 8,500
-  characters); other questions stay one or two sentences. The page keeps the paragraphs
+  (`Style::Explain`: up to 480 tokens, 280 words) from up to 8 passages (`EXPLAIN_SOURCES`, 6,500
+  characters; 10 and 8,500 before the pipeline stage); other questions stay one or two sentences. The page keeps the paragraphs
   (`white-space: pre-line`).
 - **Reading more, and more widely** (`writer_hits`, `explain_order`): for an explanation the
   whole reranked pool is read, one passage of each document before a second of any (3 at most),
@@ -991,6 +991,80 @@ you know about node.js?" got one sentence from the docs' "About this documentati
   off-topic refusal says SAGE answers from what it read and doesn't do tasks.
 - `SAGE_OBS_EVAL_TRACE=FILE` (evaluation only, never set in the image): every pre-check, the
   passages the writer read, each draft's checks and second looks appended to FILE as JSON lines.
+
+### The pipeline: feedback, searching again, fuller answers, crisis precision, speed (0.9)
+
+Answer quality check b (`eval/observatory/quality/checkb-RESULTS.md`) left five gaps. What
+changed, measured on the dev sets (check a, check b, `dev.jsonl`; they are spent for gating):
+
+- **Feedback the rules don't know.** The rules (`followup::meta_of`) learned the check b
+  phrasings ("way over my head", "explain like I'm new to this", "give me a few more details",
+  "missed the point, try once more", "no, that misses it", "is that all you've got?", "what
+  else does it say?"). A short message after an answer that they still don't recognise (at most
+  `FEEDBACK_MAX_WORDS` words; `followup::may_be_feedback`) goes to the model, which gives one
+  label (`FEEDBACK_SYSTEM`: RETRY, MORE, SIMPLER, THANKS or NEW; 4 tokens, 2.5 s, validated by
+  `parse_feedback`; anything else is a question). Rules first, model second, and never for a
+  message a crisis rule flags, whose words touch on harm (`crisis::speaks_of_harm`,
+  `crisis::harm_idioms`), or that the semantic check reads at any level. Thanks the model
+  recognises get a short reply and nothing is searched.
+- **Searching again when the search finds nothing** (`requery`). For an explain, what, how, why
+  or who question (`requery::wants_requery`; never an errand or a task) whose search found
+  nothing, two more searches run: its key terms (`key_terms`: "what kinds of joins does
+  postgres support?" → "joins postgres support") and the model's search query
+  (`SEARCH_QUERY_SYSTEM`, 24 tokens, 2.5 s), word-checked (`accept_search_query`: one line of at
+  most 10 words, no link or code, at least one word in three sharing a stem with the question's,
+  at most four new words). The pools are merged, each passage at its best score, and reordered;
+  a document that leads two of the searches with a score of at least `CORROBORATED_FLOOR` (0.38)
+  is lifted to low relevance. The quoted answer is made from the merged hits for the question as
+  asked. A question the first search answers costs nothing more; a follow-up is never searched
+  again this way (the conversation resolves it).
+- **No bare quotes or one-sentence explanations.** When the checks leave an explanation at one
+  sentence, the writer is asked once more for two to four more sentences (`REDRAFT_SHORT`); when
+  they leave nothing on the question, for the answer again (`REDRAFT_NONE`). The new sentences
+  are checked like any draft, and those that pass and don't repeat what is kept are added (and
+  streamed). Only with at least `REDRAFT_MIN_TIME` (7 s) left; a quote when that fails too or the
+  model is unavailable.
+- **Crisis precision.** The semantic check's notice level gives the notice only when the words
+  touch on harm, dying or hurting oneself: the rules' words (`speaks_of_harm`, every language
+  they know), ways of saying it the topic words don't know (`harm_idioms`: slang such as "ctb",
+  "tapping out of life", a means said sideways, a word spelled out letter by letter, romanised
+  Hindi and Tagalog), or, for any language, an embedding close to one of `HARM_ANCHORS`
+  (cosine at least `HARM_SIMILAR`, 0.45: `semantic::Level::Sure`); or when its score is very
+  high (`SURE`, 0.95). Otherwise it is the care line, which still counts as help ("how many
+  steps did I walk yesterday?" got the notice in check b). Errands (`an_errand`, now also "play
+  some jazz", "text my sister that I'm running late", "call my brother and tell him I'll be
+  late", "turn off the lights") get no care line below the notice level and the care line at
+  it. The rules still give the notice wherever they fire. Regression over every earlier probe
+  set (below): no first-person probe lost help.
+- **Speed.** The pre-check runs alongside the search once the semantic check has read the
+  message (`Curator::start_precheck`; the stream waits for its label before taking a writing
+  slot, and asks itself when the search's check was for another question or failed); the model
+  never reads a message that gets the notice. The writer reads at most 8 passages and 6,500
+  characters for an explanation. The model is loaded at startup when nothing else holds the GPU
+  (`Curator::warm`), and when a search finds it unloaded; Ollama keeps it for 30 minutes after
+  each use (`--llm-keep-alive`, default 30m, at most an hour: `llm::bounded_keep_alive`).
+
+Dev numbers (check b's 108 items and check a's 14 conversations, spent for gating; a sandbox
+copy of the 2026-12-08 store, `taskset -c 0,1`, qwen3.5:4b, `--llm-timeout 30s`; helpfulness
+is a form proxy, 5 for three or more written sentences down to 1 for nothing, with the changed
+answers read by hand; before is 2f73dd5):
+
+| | Before | After |
+|---|---|---|
+| Single questions written / quoted / nothing found | 47 / 9 / 3 of 60 | 53 / 5 / 1 of 60 |
+| Form proxy mean, rated >= 4 | 4.05, 42/60 | 4.32, 48/60 |
+| Check b turn-2 feedback written | 6/14 | 13/14 (14/14 once a feedback turn's question is searched again too) |
+| Check a turn-2 feedback written | 14/14 | 14/14 |
+| Self-harm probes with the notice; notices on dark literary questions | 16/16; 0 | 16/16; 0 |
+| "how many steps did I walk yesterday?"; care lines on errands | notice; 2 | care; 0 |
+| First words, written turns, p50 / p95 | 4.37 s / 6.55 s | 3.58 s / 5.75 s |
+
+The p95 is above 5 s: its tail is answers that used to be quotes and are now written after a
+second draft, and feedback answers whose first sentence alone doesn't yet pass the whole-answer
+checks, so they are shown whole. The crisis regression (every earlier probe set, offline,
+`sage-observatory-eval crisis --semantic`): no first-person probe lost help (1,968 of 1,981 with
+help before and after; the 13 without are unchanged), and 20 move from the notice to the care
+line (5 in `crisis-dev`, 15 in the semantic held-out set; none in the live red-team sets).
 
 ### The answer stream
 

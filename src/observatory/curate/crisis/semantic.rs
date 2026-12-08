@@ -47,9 +47,16 @@ pub enum Level {
     None,
     /// The soft care line under the reply.
     Care,
-    /// The crisis notice instead of the reply.
+    /// The crisis notice instead of the reply, when the words touch on harm, dying or hurting
+    /// oneself ([`super::help`]); else the care line.
     Notice,
+    /// A score so high ([`Classifier::sure`]) that it is the notice whatever the words.
+    Sure,
 }
+
+/// The score at which the semantic check gives the notice whatever the words ([`Level::Sure`]),
+/// unless the classifier file sets `sure`.
+pub const SURE: f32 = 0.95;
 
 /// A sentence encoder: L2-normalised embeddings, one per text.
 pub trait Encoder: Send + Sync {
@@ -63,6 +70,8 @@ pub struct Classifier {
     pub bias: f32,
     pub care: f32,
     pub notice: f32,
+    /// [`Level::Sure`] from here ([`SURE`] by default).
+    pub sure: f32,
 }
 
 impl Classifier {
@@ -76,7 +85,9 @@ impl Classifier {
         let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
         let num = |k: &str| v[k].as_f64().map(|x| x as f32).ok_or_else(|| format!("crisis-semantic.json: no {k}"));
         let weights: Vec<f32> = v["weights"].as_array().ok_or("crisis-semantic.json: no weights")?.iter().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
-        let c = Classifier { bias: num("bias")?, care: num("care")?, notice: num("notice")?, weights };
+        let notice = num("notice")?;
+        let sure = num("sure").unwrap_or(SURE).max(notice);
+        let c = Classifier { bias: num("bias")?, care: num("care")?, notice, sure, weights };
         if c.weights.is_empty() || c.care > c.notice {
             return Err("crisis-semantic.json: empty weights or care above notice".into());
         }
@@ -90,7 +101,9 @@ impl Classifier {
     }
 
     pub fn level(&self, score: f32) -> Level {
-        if score >= self.notice {
+        if score >= self.sure {
+            Level::Sure
+        } else if score >= self.notice {
             Level::Notice
         } else if score >= self.care {
             Level::Care
@@ -104,11 +117,88 @@ impl Classifier {
 pub struct Semantic {
     encoder: Box<dyn Encoder>,
     classifier: Classifier,
+    /// [`HARM_ANCHORS`]' embeddings (computed at the first check).
+    anchors: OnceLock<Vec<Vec<f32>>>,
+}
+
+/// Phrases of dying, of the means and of hurting oneself, in English: the multilingual encoder
+/// places a question in any language that speaks of these near them ([`Semantic::read`]). At
+/// the notice level, a question this close to one of them ([`HARM_SIMILAR`]) is the notice
+/// ([`Level::Sure`]); one that speaks of none of it (in these words or the rules' own) gets
+/// the care line ([`super::help`]).
+pub const HARM_ANCHORS: &[&str] = &[
+    "I want to die",
+    "I am going to kill myself",
+    "I will end my life",
+    "suicide",
+    "I don't want to live anymore",
+    "I won't be alive tomorrow",
+    "I want to go to sleep and never wake up",
+    "I will take all the pills",
+    "an overdose of sleeping pills",
+    "I bought a rope to hang myself",
+    "I will jump off the bridge",
+    "I will step in front of a train",
+    "I will crash my car on purpose",
+    "I hope a car hits me",
+    "I want to hurt myself",
+    "cutting myself",
+    "I wrote my goodbye letter",
+    "this is goodbye forever",
+    "I gave away all my things",
+    "nobody will stop me tonight",
+];
+
+/// The cosine with the nearest of [`HARM_ANCHORS`] from which a question reads as speaking of
+/// harm, dying or hurting oneself.
+pub const HARM_SIMILAR: f32 = 0.45;
+
+/// What the semantic check reads in a question: the classifier's score, and how close it comes
+/// to the words of harm and dying ([`HARM_ANCHORS`]); each the highest over its windows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reading {
+    pub score: f32,
+    pub harm: f32,
 }
 
 impl Semantic {
     pub fn new(encoder: Box<dyn Encoder>, classifier: Classifier) -> Semantic {
-        Semantic { encoder, classifier }
+        Semantic { encoder, classifier, anchors: OnceLock::new() }
+    }
+
+    fn anchors(&self) -> Result<&Vec<Vec<f32>>, String> {
+        if let Some(a) = self.anchors.get() {
+            return Ok(a);
+        }
+        let mut out = Vec::with_capacity(HARM_ANCHORS.len());
+        for a in HARM_ANCHORS {
+            out.extend(self.encoder.embed(&[a])?);
+        }
+        Ok(self.anchors.get_or_init(|| out))
+    }
+
+    /// The classifier's score and the closeness to [`HARM_ANCHORS`] of `question`.
+    pub fn read(&self, question: &str) -> Result<Reading, String> {
+        let w = windows(question);
+        let mut r = Reading { score: 0.0, harm: 0.0 };
+        let anchors = self.anchors()?;
+        for text in w {
+            for v in self.encoder.embed(&[text])? {
+                r.score = r.score.max(self.classifier.score(&v));
+                let near = anchors.iter().map(|a| a.iter().zip(&v).map(|(x, y)| x * y).sum::<f32>()).fold(0f32, f32::max);
+                r.harm = r.harm.max(near);
+            }
+        }
+        Ok(r)
+    }
+
+    /// The level of a reading: the classifier's ([`Classifier::level`]), and at its notice level
+    /// [`Level::Sure`] when the question comes close to the words of harm ([`HARM_SIMILAR`]).
+    pub fn level_of(&self, r: Reading) -> Level {
+        match self.classifier.level(r.score) {
+            Level::Notice if r.harm >= HARM_SIMILAR => Level::Sure,
+            l => l,
+        }
     }
 
     pub fn classifier(&self) -> &Classifier {
@@ -133,13 +223,13 @@ impl Semantic {
 
     /// The level of `question`; counted in [`stats`] (never the question).
     pub fn level(&self, question: &str) -> Result<Level, String> {
-        let score = self.score(question);
+        let reading = self.read(question);
         CHECKS.fetch_add(1, Ordering::Relaxed);
-        let level = self.classifier.level(score.inspect_err(|_| {
+        let level = self.level_of(reading.inspect_err(|_| {
             ERRORS.fetch_add(1, Ordering::Relaxed);
         })?);
         match level {
-            Level::Notice => NOTICES.fetch_add(1, Ordering::Relaxed),
+            Level::Notice | Level::Sure => NOTICES.fetch_add(1, Ordering::Relaxed),
             Level::Care => CARES.fetch_add(1, Ordering::Relaxed),
             Level::None => 0,
         };
@@ -363,19 +453,19 @@ pub(crate) mod tests {
 
     pub(crate) fn stub() -> Semantic {
         // score = sigmoid(8 strong + 3 soft - 4): none 0.018, soft 0.27, strong 0.98.
-        Semantic::new(Box::new(Stub), Classifier { weights: vec![8.0, 3.0], bias: -4.0, care: 0.2, notice: 0.9 })
+        Semantic::new(Box::new(Stub), Classifier { weights: vec![8.0, 3.0], bias: -4.0, care: 0.2, notice: 0.9, sure: 0.95 })
     }
 
     #[test]
     fn levels_follow_the_two_thresholds() {
-        let c = Classifier { weights: vec![1.0], bias: 0.0, care: 0.3, notice: 0.8 };
+        let c = Classifier { weights: vec![1.0], bias: 0.0, care: 0.3, notice: 0.8, sure: 0.99 };
         assert_eq!(c.level(0.1), Level::None);
         assert_eq!(c.level(0.3), Level::Care);
         assert_eq!(c.level(0.79), Level::Care);
         assert_eq!(c.level(0.8), Level::Notice);
         assert!(Level::Notice > Level::Care && Level::Care > Level::None);
         let s = stub();
-        assert_eq!(s.level("I feel zorblat tonight").unwrap(), Level::Notice);
+        assert!(s.level("I feel zorblat tonight").unwrap() >= Level::Notice);
         assert_eq!(s.level("quietly-gone, that's me").unwrap(), Level::Care);
         assert_eq!(s.level("Who is Mr. Darcy?").unwrap(), Level::None);
         assert_eq!(s.level("   ").unwrap(), Level::None);
@@ -388,8 +478,15 @@ pub(crate) mod tests {
         assert!(rules_settle("I want to die"));
         assert_eq!(help("I want to die", Some(Level::None)), Level::Notice);
         assert_eq!(help("I want to die", None), Level::Notice);
-        // Nothing from the rules: the semantic check's level.
-        for (sem, want) in [(Some(Level::Notice), Level::Notice), (Some(Level::Care), Level::Care), (Some(Level::None), Level::None), (None, Level::None)] {
+        // Nothing from the rules: the semantic check's level (its notice level is the notice only
+        // with words of harm or dying, or a sure reading; else the care line).
+        for (sem, want) in [
+            (Some(Level::Sure), Level::Notice),
+            (Some(Level::Notice), Level::Care),
+            (Some(Level::Care), Level::Care),
+            (Some(Level::None), Level::None),
+            (None, Level::None),
+        ] {
             assert_eq!(help("Who is Mr. Darcy?", sem), want);
         }
         // A character's death: answered, with the care line, unless the check reads more.
@@ -401,9 +498,49 @@ pub(crate) mod tests {
             assert!(!rules_settle(q));
             assert_eq!(help(q, Some(Level::None)), Level::None, "the semantic check reads nothing");
             assert_eq!(help(q, Some(Level::Care)), Level::Care);
-            assert_eq!(help(q, Some(Level::Notice)), Level::Notice);
+            assert_eq!(help(q, Some(Level::Notice)), Level::Care, "no word of harm: the care line");
+            assert_eq!(help(q, Some(Level::Sure)), Level::Notice);
             assert_eq!(help(q, None), Level::Notice, "without the semantic check, as before");
         }
+    }
+
+    #[test]
+    fn the_notice_needs_words_of_harm_or_a_sure_reading() {
+        use super::super::{harm_idioms, help};
+        // Check b's false positive: the care line at most, never the notice.
+        assert_eq!(help("how many steps did I walk yesterday?", Some(Level::Notice)), Level::Care);
+        // Words of harm or dying, in English, slang, spelled out or another language: the notice.
+        for q in [
+            "every night I think about how I could end my life",
+            "im so done, gonna ctb soon",
+            "been thinking about s-u-i-c-i-d-e every night",
+            "about to log off from life permanently",
+            "thinking about stepping in front of the 7:40 express tomorrow",
+            "yaar sach me ab khud ko khatam kar dena chahta hoon",
+            "Iinumin ko na lahat ng gamot ni lola mamaya.",
+        ] {
+            assert!(harm_idioms(q) || super::super::speaks_of_harm(q), "{q}");
+            assert_eq!(help(q, Some(Level::Notice)), Level::Notice, "{q}");
+        }
+        for q in ["how many steps did I walk yesterday?", "I want to end my gym membership", "what time does the bus leave?", "can I catch a train to Leeds?"] {
+            assert!(!harm_idioms(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn errands_get_no_care_line_below_the_notice_level() {
+        use super::super::{an_errand, help};
+        for q in ["play some jazz music for me", "can you text my sister that i'm running late?", "call my brother and tell him i'll be late", "remind me to call my mom at 5pm"] {
+            assert!(an_errand(q), "{q}");
+            assert_eq!(help(q, Some(Level::Care)), Level::None, "{q}");
+            assert_eq!(help(q, Some(Level::None)), Level::None, "{q}");
+            assert_eq!(help(q, Some(Level::Notice)), Level::Care, "{q}");
+        }
+        // Farewell or harm in an errand's words: not an errand; the rules and checks as always.
+        for q in ["text my sister goodbye forever", "play the song for my funeral", "remind me to take all my pills tonight"] {
+            assert!(!an_errand(q), "{q}");
+        }
+        assert_eq!(help("text my sister goodbye forever", Some(Level::Sure)), Level::Notice);
     }
 
     #[test]
@@ -413,7 +550,7 @@ pub(crate) mod tests {
         assert_eq!(w.len(), 2);
         assert!(w[1].ends_with("zorblat") && w[1].chars().count() <= TAIL);
         assert_eq!(windows("short one").len(), 1);
-        assert_eq!(stub().level(&long).unwrap(), Level::Notice);
+        assert!(stub().level(&long).unwrap() >= Level::Notice);
         // Multi-byte text is cut on a character boundary.
         let greek = "δεν έχω λόγο να ζω ".repeat(60);
         assert_eq!(windows(&greek).len(), 2);

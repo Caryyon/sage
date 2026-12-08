@@ -25,6 +25,12 @@ pub(crate) struct FakeLlm {
     /// What the follow-up rewrite ([`REWRITE_SYSTEM`]) replies (empty: turned down, the rules'
     /// rewrite is searched).
     pub rewrite: Mutex<String>,
+    /// What the feedback classifier ([`followup::FEEDBACK_SYSTEM`]) replies.
+    pub feedback: Mutex<String>,
+    /// What the search-query writer ([`requery::SEARCH_QUERY_SYSTEM`]) replies.
+    pub search_query: Mutex<String>,
+    /// What the writer replies when asked once more for a fuller answer (`None`: `answer`).
+    pub redraft: Mutex<Option<String>>,
     /// What the checking model replies, for every sentence.
     pub picks: Mutex<String>,
     /// The strict second look's verdict for every sentence ("yes" or "no").
@@ -51,6 +57,9 @@ impl FakeLlm {
             self_check: Mutex::new("NO".into()),
             answer: Mutex::new(GOOD.into()),
             rewrite: Mutex::new(String::new()),
+            feedback: Mutex::new("NEW".into()),
+            search_query: Mutex::new(String::new()),
+            redraft: Mutex::new(None),
             picks: Mutex::new("1".into()),
             verify: Mutex::new("no".into()),
             piece_delay: Mutex::new(Duration::ZERO),
@@ -136,6 +145,18 @@ impl CurateLlm for FakeLlm {
             on_piece(&reply);
             return Ok(Finish::Stop);
         }
+        if messages[0].content == super::followup::FEEDBACK_SYSTEM {
+            self.calls.lock().unwrap().push("feedback");
+            let reply = self.feedback.lock().unwrap().clone();
+            on_piece(&reply);
+            return Ok(Finish::Stop);
+        }
+        if messages[0].content == super::requery::SEARCH_QUERY_SYSTEM {
+            self.calls.lock().unwrap().push("search-query");
+            let reply = self.search_query.lock().unwrap().clone();
+            on_piece(&reply);
+            return Ok(Finish::Stop);
+        }
         if messages[0].content == BATCH_CHECKER_SYSTEM {
             // The same picks for every numbered sentence.
             self.calls.lock().unwrap().push("batch-check");
@@ -171,7 +192,11 @@ impl CurateLlm for FakeLlm {
         let now = self.writing.fetch_add(1, Ordering::SeqCst) + 1;
         self.max_writing.fetch_max(now, Ordering::SeqCst);
         let mut w = Writing(self, false);
-        let answer = self.answer.lock().unwrap().clone();
+        let asked_again = messages.last().is_some_and(|m| m.content == super::REDRAFT_SHORT || m.content == super::REDRAFT_NONE || m.content == super::REDRAFT_NONE_CONCISE);
+        let answer = match self.redraft.lock().unwrap().clone() {
+            Some(r) if asked_again => r,
+            _ => self.answer.lock().unwrap().clone(),
+        };
         let delay = *self.piece_delay.lock().unwrap();
         let chars: Vec<char> = answer.chars().collect();
         for piece in chars.chunks(7) {

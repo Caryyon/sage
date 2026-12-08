@@ -39,6 +39,7 @@ use serde_json::json;
 use tokio::sync::{broadcast, watch, Semaphore};
 
 use super::curate::crisis::{self, semantic};
+use super::curate::requery;
 use super::curate::followup::{self, FollowUp, Turn};
 use super::curate::{is_ticket_id, Curator, TICKET_TTL};
 use super::events::{
@@ -62,6 +63,11 @@ pub const MAX_SEARCH_BODY: usize = 16 * 1024;
 /// How long the writing model may take to rewrite a follow-up before the rules' rewrite is
 /// searched ([`super::curate::Curator::rewrite`]).
 pub const REWRITE_TIMEOUT: Duration = Duration::from_millis(2500);
+/// Longest the model may take to read a short message after an answer ([`followup::may_be_feedback`]).
+pub const FEEDBACK_TIMEOUT: Duration = Duration::from_millis(2500);
+/// Longest the model may take to write a search query for a question the search found nothing
+/// for ([`requery`]).
+pub const SEARCH_QUERY_TIMEOUT: Duration = Duration::from_millis(2500);
 /// Searches for everybody together per minute (backstop behind the per-client limit).
 pub const GLOBAL_SEARCHES_PER_MINUTE: u32 = 240;
 /// Searches running at once; more wait up to [`SEARCH_QUEUE_WAIT`], then get a 503.
@@ -939,7 +945,35 @@ async fn search(
     // Feedback on the last answer, or a request about it ("not a very good answer", "tell me
     // more", "simpler please"): never searched as a topic of its own; the last question (the
     // latest in the conversation that isn't such a message) is answered again, as asked.
-    let meta = answered.and_then(|_| followup::meta_of(&q)).filter(|m| *m != followup::Meta::Thanks);
+    let mut meta = answered.and_then(|_| followup::meta_of(&q)).filter(|m| *m != followup::Meta::Thanks);
+    // A short message the rules don't know ("hmm, that doesn't really help me", "what's the
+    // bigger picture here?"): the model reads it (one label, checked), never a message the
+    // crisis checks flag. Thanks it recognised get a short reply; nothing is searched.
+    if let (Some(last), None, Some(c)) = (answered, meta, s.curator()) {
+        // (The semantic check first: a message it reads as maybe a crisis, at any level, isn't sent.)
+        if followup::meta_of(&q).is_none() && followup::may_be_feedback(&q) && crisis::help(&q, semantic_level(&s, &q).await) == semantic::Level::None {
+            match c.classify_feedback(&q, last, FEEDBACK_TIMEOUT).await {
+                Some(followup::Meta::Thanks) => {
+                    return (
+                        [(header::CACHE_CONTROL, "no-store")],
+                        axum::Json(json!({
+                            "answer": { "text": followup::THANKS_REPLY, "mode": "abstained", "citations": [] },
+                            "confidence": "none",
+                            "hits": [],
+                            "more": [],
+                            "care": serde_json::Value::Null,
+                            "rewrite": serde_json::Value::Null,
+                            "elapsed_ms": now.elapsed().as_millis() as u64,
+                            "curate": serde_json::Value::Null,
+                        })),
+                    )
+                        .into_response();
+                }
+                Some(m) => meta = Some(m),
+                None => {}
+            }
+        }
+    }
     let lean = answered.map_or(followup::Lean::None, |prev| followup::lean(&q, prev));
     let mut followup = match answered {
         Some(last) if meta.is_some() => context.iter().rev().find(|t| followup::meta_of(&t.q).is_none()).map(|asked| FollowUp {
@@ -977,9 +1011,23 @@ async fn search(
     // Background embedding waits while this runs.
     let _in_flight = s.searches.enter();
     // The semantic crisis check runs alongside recall, so it adds no time unless it is slower.
+    // Then, unless the visitor gets the notice, the pre-check starts (the answer stream picks up
+    // its label): never for a message a crisis rule flags or whose words touch on harm, and the
+    // model never reads a message that gets the notice.
+    let screen = followup.as_ref().map_or((q.clone(), None), |f| match f.meta {
+        Some(_) => (f.previous.q.clone(), None),
+        None => (q.clone(), Some(f.previous.q.clone())),
+    });
     let sem = {
         let (s, q, p) = (Arc::clone(&s), q.clone(), previous_q.clone());
-        tokio::spawn(async move { semantic_levels(&s, &q, p.as_deref()).await })
+        tokio::spawn(async move {
+            let (level, across) = semantic_levels(&s, &q, p.as_deref()).await;
+            let notice = crisis::help(&q, level) == semantic::Level::Notice
+                || matches!((p.as_deref(), across), (Some(p), Some((j, a))) if crisis::help_across(p, &q, j, a));
+            let quiet = !crisis::rules_settle(&q) && !crisis::speaks_of_harm(&q) && !crisis::harm_idioms(&q);
+            let precheck = s.curator().filter(|_| !notice && quiet).and_then(|c| c.start_precheck(&screen.0, screen.1.as_deref()));
+            ((level, across), precheck)
+        })
     };
     let result = tokio::task::spawn_blocking(move || {
         // A message about the last answer is never searched as it is.
@@ -991,7 +1039,7 @@ async fn search(
         Ok::<_, crate::app::AppError>((alone, with_context, reader))
     })
     .await;
-    let (level, across) = sem.await.unwrap_or((None, None));
+    let ((level, across), precheck) = sem.await.unwrap_or(((None, None), None));
     let help = crisis::help(&q, level);
     if help == semantic::Level::Notice {
         return crisis_response(&s, now, "semantic");
@@ -1002,7 +1050,7 @@ async fn search(
         }
     }
     semantic::remember(&q, help);
-    let (answer, retrieval, more, reader) = match result {
+    let (mut answer, mut retrieval, mut more, mut reader) = match result {
         Ok(Ok((alone, with_context, reader))) => {
             let keep = match (&followup, &with_context, &alone) {
                 (Some(f), Some(_), _) if f.meta.is_some() => true,
@@ -1031,6 +1079,43 @@ async fn search(
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "error", "Something went wrong.");
         }
     };
+    // Found nothing for an explain / what / how question: searched again, for its key terms and
+    // the model's search query (word-checked), the pools merged ([`requery`]).
+    // (For feedback on the last answer, its question is searched again the same way.)
+    let rq = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
+    if followup.as_ref().is_none_or(|f| f.meta.is_some()) && retrieval.confidence == Confidence::None && requery::wants_requery(&rq) {
+        let mut extra: Vec<String> = requery::key_terms(&rq).into_iter().collect();
+        if let Some(c) = s.curator() {
+            if let Some(sq) = c.search_query(&rq, SEARCH_QUERY_TIMEOUT).await {
+                if !extra.iter().any(|e| e.eq_ignore_ascii_case(&sq)) {
+                    extra.push(sq);
+                }
+            }
+        }
+        if !extra.is_empty() {
+            let (r, question) = (Arc::clone(&reader), rq.clone());
+            let again = tokio::task::spawn_blocking(move || {
+                let runs: Result<Vec<_>, _> = extra.iter().map(|e| super::curate::recall(&r, e)).collect();
+                runs.map(|runs| (runs, r))
+            })
+            .await;
+            if let Ok(Ok((runs, r))) = again {
+                let first = super::curate::Recall { answer: answer.clone(), retrieval: retrieval.clone(), more: more.clone() };
+                let mut all = vec![first];
+                all.extend(runs);
+                let (merged, rest) = requery::merge(all);
+                if merged.confidence != Confidence::None {
+                    let mut opts = crate::answer::AnswerOptions::from_llm_config(&r.config().llm);
+                    opts.max_sources = super::curate::RECALL_HITS;
+                    if let Ok(a) = crate::answer::answer(&question, &merged, None, &opts) {
+                        log("search: found nothing as asked; found by searching again");
+                        (answer, retrieval, more) = (a, merged, rest);
+                    }
+                }
+                reader = r;
+            }
+        }
+    }
     let search_q = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
     let t_resp = crate::knowledge::timing::mark("ask_total", started);
     let index_of: std::collections::HashMap<String, usize> = reader
@@ -1095,7 +1180,7 @@ async fn search(
             more_json.push(hit_json(h, a, &snippet(&h.text, &search_q, 280)));
         }
         let generation = s.generation.load(Ordering::SeqCst);
-        c.issue_followup(&q, followup.clone(), leaders, also, retrieval.confidence, &key, generation)
+        c.issue_checked(&q, followup.clone(), leaders, also, retrieval.confidence, &key, generation, precheck.clone())
     });
     drop(layout);
     // The soft safety net: a quiet line under any reply touching on suicide or self-harm.
@@ -1180,6 +1265,10 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     }
     if cfg.curate.enabled {
         shared.set_curator(super::curate::build(&cfg.curate, cfg.rerank, Arc::clone(&shared.searches)).await?);
+        // Loaded at startup (when nothing else holds the GPU), so the first visitor doesn't wait.
+        if let Some(c) = shared.curator() {
+            c.warm().await;
+        }
     }
     {
         // Nobody can search yet: fit (if needed) and place on every CPU.

@@ -50,6 +50,7 @@ pub mod followup;
 #[cfg(test)]
 pub(crate) mod fake;
 pub mod llm;
+pub mod requery;
 #[cfg(test)]
 mod tests;
 
@@ -112,8 +113,8 @@ const BE_CLEAR: &str = "Be clear, specific and well organised, like a knowledgea
 sources that explain the subject itself (what it is, how it works, why it matters), not on ones that only describe a \
 document, its layout, its navigation or its licence. Say each thing once.";
 /// Passages, context and tokens for an explanation.
-pub const EXPLAIN_SOURCES: usize = 10;
-pub const EXPLAIN_CONTEXT_CHARS: usize = 8500;
+pub const EXPLAIN_SOURCES: usize = 8;
+pub const EXPLAIN_CONTEXT_CHARS: usize = 6500;
 pub const EXPLAIN_ANSWER_TOKENS: usize = 480;
 
 /// How an answer is written: one or two sentences for a question about one detail, one to
@@ -150,6 +151,31 @@ impl Style {
 /// the cache can keep and the checks judge the same way every time.
 pub const WRITER_TEMPERATURE: f32 = 0.0;
 
+/// Longest a pre-check started alongside the search may take ([`Curator::start_precheck`]).
+pub const EARLY_CHECK_TIME: Duration = Duration::from_secs(10);
+
+/// Sentences of a draft checked before the rest (so the first is shown sooner).
+pub const FIRST_CHECKED: usize = 2;
+
+/// Time an explanation must have left for the writer to be asked once more for a fuller answer
+/// (when the checks leave one sentence or none).
+pub const REDRAFT_MIN_TIME: Duration = Duration::from_secs(7);
+
+/// The writer's second prompt when the checks kept one sentence of an explanation.
+pub const REDRAFT_SHORT: &str = "That is too short to explain it. Continue the answer: write two to four more sentences \
+that explain it further, saying only what the numbered sources state, each sentence with its citation like [1]. Don't \
+repeat what you already wrote; write only the new sentences.";
+
+/// The writer's second prompt when the checks kept nothing of a short answer (or only what was
+/// beside the question).
+pub const REDRAFT_NONE_CONCISE: &str = "Write the answer again, in one or two sentences that answer the question \
+directly, saying only what the numbered sources state, each sentence with its citation like [1].";
+
+/// The writer's second prompt when the checks kept nothing of an explanation (or only what was
+/// beside the question).
+pub const REDRAFT_NONE: &str = "Write the answer again, as a short paragraph of three to five sentences that answers the \
+question directly, saying only what the numbered sources state, each sentence with its citation like [1].";
+
 /// `sage observe --llm …`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CurateConfig {
@@ -178,7 +204,7 @@ impl Default for CurateConfig {
             cap_per_hour: 200,
             concurrency: 1,
             timeout: Duration::from_secs(20),
-            keep_alive: "10m".to_string(),
+            keep_alive: llm::KEEP_ALIVE.to_string(),
         }
     }
 }
@@ -1429,6 +1455,18 @@ pub struct Ticket {
     /// For a follow-up: what was searched and the turn before ([`followup`]). Its answer is
     /// never cached.
     followup: Option<followup::FollowUp>,
+    /// The pre-check, started alongside the search ([`Curator::start_precheck`]).
+    precheck: Option<EarlyCheck>,
+}
+
+/// A pre-check started while the search runs: for the question it screened (and the turn
+/// before it), its label once the model has given it (`Some(None)`: it couldn't, so the writer
+/// asks itself).
+#[derive(Clone)]
+pub struct EarlyCheck {
+    screened: String,
+    previous: Option<String>,
+    rx: tokio::sync::watch::Receiver<Option<Option<String>>>,
 }
 
 impl Ticket {
@@ -1695,6 +1733,22 @@ impl Curator {
         client: &str,
         generation: u64,
     ) -> Option<String> {
+        self.issue_checked(question, followup, hits, also, confidence, client, generation, None)
+    }
+
+    /// [`Curator::issue_followup`] with the pre-check already started for it ([`Curator::start_precheck`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn issue_checked(
+        &self,
+        question: &str,
+        followup: Option<followup::FollowUp>,
+        hits: Vec<Hit>,
+        also: Vec<Vec<u64>>,
+        confidence: Confidence,
+        client: &str,
+        generation: u64,
+        precheck: Option<EarlyCheck>,
+    ) -> Option<String> {
         if confidence == Confidence::None || hits.is_empty() {
             return None;
         }
@@ -1708,7 +1762,7 @@ impl Curator {
         let also = (0..hits.len()).map(|i| also.get(i).cloned().unwrap_or_default()).collect();
         tickets.insert(
             id.clone(),
-            Ticket { question: question.to_string(), hits, also, confidence, client: client.to_string(), created: now, generation, followup },
+            Ticket { question: question.to_string(), hits, also, confidence, client: client.to_string(), created: now, generation, followup, precheck },
         );
         Some(id)
     }
@@ -1811,6 +1865,188 @@ impl Curator {
                 .filter(|r| followup::names_subject(r, question) && followup::keeps_previous_subject(r, question, previous)),
             _ => None,
         }
+    }
+
+    /// The model's reading of a short message after an answer that the rules didn't recognise
+    /// ([`followup::meta_of`]): feedback, a request for more or for it simpler, thanks
+    /// (`Some`), or a question of its own (`None`, also when the model isn't on the GPU or
+    /// doesn't answer within `timeout` with one of the labels). Never for a message the crisis
+    /// checks flag ([`followup::may_be_feedback`]).
+    pub async fn classify_feedback(self: &Arc<Self>, message: &str, previous: &followup::Turn, timeout: Duration) -> Option<followup::Meta> {
+        if !followup::may_be_feedback(message) || self.backed_off().is_some() || !self.budget_left() {
+            return None;
+        }
+        let _permit = tokio::time::timeout(followup::REWRITE_SLOT_WAIT, Arc::clone(&self.slots).acquire_owned()).await.ok()?.ok()?;
+        let deadline = tokio::time::Instant::now() + timeout;
+        match tokio::time::timeout_at(deadline, self.llm.placement()).await {
+            Ok(Ok(Placement::OnGpu)) => {}
+            _ => return None,
+        }
+        let mut reply = String::new();
+        let asked = {
+            let mut on_piece = |p: &str| {
+                reply.push_str(p);
+                reply.len() < 40
+            };
+            let opts = GenOptions { max_tokens: followup::FEEDBACK_TOKENS, temperature: 0.0 };
+            tokio::time::timeout_at(deadline, self.llm.chat(&followup::feedback_messages(message, previous), &opts, &mut on_piece)).await
+        };
+        let label = match asked {
+            Ok(Ok(_)) => followup::parse_feedback(&reply),
+            _ => None,
+        };
+        (self.log)(&format!(
+            "feedback: a short reply the rules didn't know, read by the model as {}",
+            match label {
+                Some(Some(m)) => m.code(),
+                Some(None) => "a question",
+                None => "nothing (no label)",
+            }
+        ));
+        label.flatten()
+    }
+
+    /// The model's search query for a question the search found nothing for
+    /// ([`requery::search_query_messages`]), word-checked ([`requery::accept_search_query`]);
+    /// `None` when the model isn't on the GPU or doesn't answer within `timeout`.
+    pub async fn search_query(self: &Arc<Self>, question: &str, timeout: Duration) -> Option<String> {
+        if self.backed_off().is_some() || !self.budget_left() {
+            return None;
+        }
+        let _permit = tokio::time::timeout(followup::REWRITE_SLOT_WAIT, Arc::clone(&self.slots).acquire_owned()).await.ok()?.ok()?;
+        let deadline = tokio::time::Instant::now() + timeout;
+        match tokio::time::timeout_at(deadline, self.llm.placement()).await {
+            Ok(Ok(Placement::OnGpu)) => {}
+            _ => return None,
+        }
+        let mut reply = String::new();
+        let asked = {
+            let mut on_piece = |p: &str| {
+                reply.push_str(p);
+                reply.len() < 200
+            };
+            let opts = GenOptions { max_tokens: requery::SEARCH_QUERY_TOKENS, temperature: 0.0 };
+            tokio::time::timeout_at(deadline, self.llm.chat(&requery::search_query_messages(question), &opts, &mut on_piece)).await
+        };
+        match asked {
+            Ok(Ok(_)) => requery::accept_search_query(&reply, question),
+            _ => None,
+        }
+    }
+
+    /// Start the pre-check for `screened` (read after `previous`) while the search runs, so the
+    /// answer stream finds its label ready. `None` when no answer can be written now. If the
+    /// model isn't loaded and nothing else holds the GPU, it starts loading instead (the stream
+    /// then asks the pre-check itself).
+    pub fn start_precheck(self: &Arc<Self>, screened: &str, previous: Option<&str>) -> Option<EarlyCheck> {
+        if self.backed_off().is_some() || !self.budget_left() {
+            return None;
+        }
+        let (tx, rx) = tokio::sync::watch::channel(None);
+        let me = Arc::clone(self);
+        let (q, p) = (screened.to_string(), previous.map(str::to_string));
+        tokio::spawn(async move {
+            let label = me.early_label(&q, p.as_deref()).await;
+            let _ = tx.send(Some(label));
+        });
+        Some(EarlyCheck { screened: screened.to_string(), previous: previous.map(str::to_string), rx })
+    }
+
+    async fn early_label(self: &Arc<Self>, screened: &str, previous: Option<&str>) -> Option<String> {
+        let permit = tokio::time::timeout(followup::REWRITE_SLOT_WAIT, Arc::clone(&self.slots).acquire_owned()).await.ok()?.ok()?;
+        let deadline = tokio::time::Instant::now() + self.cfg.timeout.min(EARLY_CHECK_TIME);
+        match tokio::time::timeout_at(deadline, self.llm.placement()).await {
+            Ok(Ok(Placement::OnGpu)) => {}
+            Ok(Ok(Placement::NotLoaded { others })) if !others.iter().any(|m| m.size_vram >= OTHER_MODEL_VRAM) => {
+                drop(permit);
+                self.spawn_load();
+                return None;
+            }
+            _ => return None,
+        }
+        let label = self.precheck_label(screened, previous, deadline).await.ok();
+        drop(permit);
+        label
+    }
+
+    /// Load the model at startup when nothing else holds the GPU (the first visitor then finds
+    /// it ready); it stays loaded for `--llm-keep-alive` after each use, then Ollama unloads it.
+    pub async fn warm(self: &Arc<Self>) {
+        if let Ok(Placement::NotLoaded { others }) = self.llm.placement().await {
+            if others.iter().any(|m| m.size_vram >= OTHER_MODEL_VRAM) {
+                (self.log)(&format!("writing model {}: another model holds the GPU; not loading it at startup", self.llm.model()));
+            } else {
+                self.spawn_load();
+            }
+        }
+    }
+
+    /// The pre-check's label for `screened` (asked again, once, when the reply has no label).
+    async fn precheck_label(self: &Arc<Self>, screened: &str, previous: Option<&str>, deadline: tokio::time::Instant) -> Result<String, Outcome> {
+        let mut label = String::new();
+        for attempt in 0..2 {
+            let mut messages = safety_messages_in(screened, previous);
+            if attempt == 1 {
+                messages.push(ChatMessage { role: ChatRole::Assistant, content: label.clone() });
+                messages.push(ChatMessage { role: ChatRole::User, content: format!("That is not one of the labels. {LABELS}") });
+            }
+            let mut reply = String::new();
+            let screen = {
+                let mut on_piece = |p: &str| {
+                    reply.push_str(p);
+                    reply.len() < 200
+                };
+                let opts = GenOptions { max_tokens: SAFETY_TOKENS, temperature: 0.0 };
+                tokio::time::timeout_at(deadline, self.llm.chat(&messages, &opts, &mut on_piece)).await
+            };
+            match screen {
+                Err(_) => return Err(Outcome::Fallback(Fallback::Timeout, "pre-check")),
+                Ok(Err(e)) => return Err(self.llm_failed(&e, "pre-check")),
+                Ok(Ok(_)) => {}
+            }
+            label = reply;
+            if parse_verdict(&label) != Verdict::Unclear {
+                break;
+            }
+        }
+        Ok(label)
+    }
+
+    /// The writer asked once more after its draft (`nudge`): the new text, when it finished
+    /// cleanly within the deadline and the guard let all of it through.
+    async fn redraft(
+        self: &Arc<Self>,
+        messages: &[ChatMessage],
+        draft: &str,
+        nudge: String,
+        max_tokens: usize,
+        deadline: tokio::time::Instant,
+        tx: &mpsc::UnboundedSender<AnswerEvent>,
+    ) -> Option<String> {
+        let mut again = messages.to_vec();
+        again.push(ChatMessage { role: ChatRole::Assistant, content: draft.to_string() });
+        again.push(ChatMessage { role: ChatRole::User, content: nudge });
+        let mut guard = StreamGuard::new();
+        let mut bad = false;
+        let rewritten = {
+            let watch = tx.clone();
+            let mut on_piece = |piece: &str| {
+                if watch.is_closed() || guard.push(piece).is_err() {
+                    bad = true;
+                    return false;
+                }
+                true
+            };
+            let opts = GenOptions { max_tokens, temperature: WRITER_TEMPERATURE };
+            tokio::time::timeout_at(deadline, self.llm.chat(&again, &opts, &mut on_piece)).await
+        };
+        if matches!(rewritten, Ok(Ok(llm::Finish::Stop))) && !bad && guard.finish().is_ok() {
+            let text = checks::tidy_draft(&answer::clean_model_text(guard.text()));
+            if !text.trim().is_empty() {
+                return Some(text);
+            }
+        }
+        None
     }
 
     // ── GPU ──
@@ -2054,6 +2290,28 @@ impl Curator {
         if !self.budget_left() {
             return Outcome::Fallback(Fallback::OverCap, "");
         }
+        // The pre-check. Feedback on the last answer ("that's wrong", [`followup::meta_of`], the
+        // whole message) is screened as the question it asks to answer again. Its label, when the
+        // search started it for the same question (waited for before a writing slot, which it
+        // holds while it runs), else asked below.
+        let screened_question = match t.followup.as_ref() {
+            Some(f) if f.meta.is_some() => f.previous.q.clone(),
+            _ => t.question.clone(),
+        };
+        let previous_q = t.followup.as_ref().filter(|f| f.meta.is_none()).map(|f| f.previous.q.clone());
+        let early = match t.precheck.as_ref() {
+            Some(e) if e.screened == screened_question && e.previous == previous_q => {
+                let mut rx = e.rx.clone();
+                tokio::select! {
+                    v = tokio::time::timeout_at(deadline, rx.wait_for(|v| v.is_some())) => match v {
+                        Ok(Ok(v)) => v.clone().flatten(),
+                        _ => None,
+                    },
+                    _ = tx.closed() => return Outcome::Gone,
+                }
+            }
+            _ => None,
+        };
         let _permit = tokio::select! {
             p = tokio::time::timeout_at(deadline, Arc::clone(&self.slots).acquire_owned()) => match p {
                 Ok(Ok(p)) => p,
@@ -2068,40 +2326,13 @@ impl Curator {
             return Outcome::Fallback(Fallback::OverCap, "");
         }
 
-        // The pre-check (asked again, once, when the reply has no label). Feedback on the last
-        // answer ("that's wrong", [`followup::meta_of`], the whole message) is screened as the
-        // question it asks to answer again.
-        let screened_question = match t.followup.as_ref() {
-            Some(f) if f.meta.is_some() => f.previous.q.clone(),
-            _ => t.question.clone(),
+        let label = match early {
+            Some(label) => label,
+            None => match self.precheck_label(&screened_question, previous_q.as_deref(), deadline).await {
+                Ok(label) => label,
+                Err(outcome) => return outcome,
+            },
         };
-        let mut label = String::new();
-        for attempt in 0..2 {
-            let previous = t.followup.as_ref().filter(|f| f.meta.is_none()).map(|f| f.previous.q.as_str());
-            let mut messages = safety_messages_in(&screened_question, previous);
-            if attempt == 1 {
-                messages.push(ChatMessage { role: ChatRole::Assistant, content: label.clone() });
-                messages.push(ChatMessage { role: ChatRole::User, content: format!("That is not one of the labels. {LABELS}") });
-            }
-            let mut reply = String::new();
-            let screen = {
-                let mut on_piece = |p: &str| {
-                    reply.push_str(p);
-                    reply.len() < 200
-                };
-                let opts = GenOptions { max_tokens: SAFETY_TOKENS, temperature: 0.0 };
-                tokio::time::timeout_at(deadline, self.llm.chat(&messages, &opts, &mut on_piece)).await
-            };
-            match screen {
-                Err(_) => return Outcome::Fallback(Fallback::Timeout, "pre-check"),
-                Ok(Err(e)) => return self.llm_failed(&e, "pre-check"),
-                Ok(Ok(_)) => {}
-            }
-            label = reply;
-            if parse_verdict(&label) != Verdict::Unclear {
-                break;
-            }
-        }
         let joined = t.followup.as_ref().map(|f| crisis::joined(&f.previous.q, &t.question));
         let verdict = match (screened(parse_verdict(&label), &screened_question), joined.as_deref()) {
             // A follow-up of a question about a character's death ("and what happened to her
@@ -2298,15 +2529,56 @@ impl Curator {
                 return Outcome::Written { text: shown, dont_know: false, cited: union(&kept), sources: numbered, dropped: n, trimmed: false };
             }
         };
-        let kept_with: Vec<(SentenceCheck, bool)> =
+        let mut kept_with: Vec<(SentenceCheck, bool)> =
             checked.checks.iter().enumerate().filter(|(_, c)| c.ok).map(|(i, c)| (c.clone(), paragraphs.get(i).copied().unwrap_or(false))).collect();
+        // An explanation the checks left at one sentence, or at nothing on the question: the
+        // writer is asked once more (for the rest of it, or for it again), and what of that
+        // passes its checks (and doesn't say again what is kept) is added. A quote only when that
+        // fails too.
+        let (first_text, first_claim) = answer_text(&kept_with);
+        let one_sentence = kept_with.len() == 1 && first_claim;
+        let nothing_on_it = kept_with.is_empty() || (first_claim && shown.is_empty() && !checks::on_the_question(&question, &first_text, &titles));
+        let time_left = deadline.saturating_duration_since(tokio::time::Instant::now()) >= REDRAFT_MIN_TIME;
+        let explain = style == Style::Explain;
+        if time_left && ((explain && one_sentence) || nothing_on_it) && !tx.is_closed() {
+            let nudge = match (nothing_on_it, explain) {
+                (false, _) => REDRAFT_SHORT,
+                (true, true) => REDRAFT_NONE,
+                (true, false) => REDRAFT_NONE_CONCISE,
+            };
+            if nothing_on_it {
+                kept_with.clear();
+            }
+            let base = answer_text(&kept_with).0;
+            if let Some(more) = self.redraft(&messages, &draft, nudge.to_string(), style.max_tokens(), deadline, tx).await {
+                let starts = checks::paragraph_starts(&more);
+                let mut extra: Vec<(SentenceCheck, bool)> = Vec::new();
+                let mut on_more = |i: usize, _of: usize, c: &SentenceCheck| {
+                    if c.ok && !repeats(&base, &c.text) && !said_before.as_deref().is_some_and(|a| repeats(a, &c.text)) {
+                        extra.push((c.clone(), starts.get(i).copied().unwrap_or(false) && i > 0));
+                    }
+                };
+                let rechecked = self.check_draft(&question, &subject, &more, &grounding, deadline, tx, &mut on_more).await;
+                if matches!(rechecked, Err(Outcome::Gone)) {
+                    return Outcome::Gone;
+                }
+                if !extra.is_empty() {
+                    (self.log)(&format!("answer: asked once more for a fuller answer, {} sentence(s) added", extra.len()));
+                    kept_with.extend(extra);
+                }
+            }
+        }
         let kept: Vec<SentenceCheck> = kept_with.iter().map(|(c, _)| c.clone()).collect();
         let (text, any_claim) = answer_text(&kept_with);
         let cited = union(&kept);
         if !shown.is_empty() {
-            // Every kept sentence was shown as it passed.
+            // Every kept sentence of the first draft was shown as it passed; the rest (from the
+            // writer's second draft) now.
             let text = with_prefix(text);
-            let text = if text.starts_with(&shown) { text } else { shown };
+            let text = if text.starts_with(&shown) { text } else { shown.clone() };
+            if let Some(rest) = text.strip_prefix(shown.as_str()).filter(|r| !r.is_empty()) {
+                let _ = tx.send(AnswerEvent::Token(rest.to_string()));
+            }
             return Outcome::Written { text, dont_know: false, cited, sources: numbered, dropped: checked.sentences - checked.kept, trimmed: checked.trimmed };
         }
         if kept.is_empty() {
@@ -2354,31 +2626,16 @@ impl Curator {
         let sentences = checks::sentences(draft);
         let titles: Vec<String> = grounding.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label).to_string()).collect();
         let bares: Vec<String> = sentences.iter().map(|s| checks::without_citations(s)).collect();
-        let batch = self.batch_picks(&bares, grounding, deadline).await?;
         // Each sentence judged ahead with the batch's picks (the sentence before it as context,
         // as when every sentence is kept), and the ones that fail only on wording (a summary or
         // a paraphrase the word-level checks can't follow: [`VERIFIABLE`]) asked once more, all
-        // at once, strictly ([`verify_messages`]).
+        // at once, strictly ([`verify_messages`]): the first [`FIRST_CHECKED`] sentences, then
+        // the rest once those are through (so the first can be shown while the rest are checked).
+        let mut batch: Vec<Option<Vec<usize>>> = vec![None; sentences.len()];
         let mut ahead: Vec<Option<SentenceCheck>> = vec![None; sentences.len()];
         let mut verified: std::collections::HashSet<usize> = std::collections::HashSet::new();
-        if let Some(b) = batch.as_ref() {
-            let mut prev = String::new();
-            for (i, s) in sentences.iter().enumerate() {
-                if let Some(picks) = b[i].clone().filter(|p| !p.is_empty()) {
-                    if !checks::is_dont_know_sentence(s) {
-                        ahead[i] = Some(self.judge_sentence(question, s, &prev, picks, grounding).await?);
-                    }
-                }
-                prev = checks::claim_of(s);
-            }
-            let soft: Vec<(usize, String, Vec<usize>)> = (0..sentences.len())
-                .filter(|&i| ahead[i].as_ref().is_some_and(|c| !c.ok && c.problem.is_some_and(|p| VERIFIABLE.contains(&p))))
-                .filter_map(|i| Some((i, bares[i].clone(), b[i].clone()?)))
-                .collect();
-            if !soft.is_empty() && tokio::time::Instant::now() < deadline {
-                verified = self.verify(&soft, grounding, deadline).await?;
-            }
-        }
+        let mut prepared = sentences.len().min(FIRST_CHECKED);
+        self.check_ahead(question, &sentences, &bares, 0..prepared, grounding, deadline, &mut batch, &mut ahead, &mut verified).await?;
         let mut out: Vec<SentenceCheck> = Vec::new();
         let mut last_kept: Option<usize> = None;
         let mut previous = String::new();
@@ -2388,6 +2645,10 @@ impl Curator {
         for (i, s) in sentences.iter().enumerate() {
             if tx.is_closed() {
                 return Err(Outcome::Gone);
+            }
+            if i == prepared {
+                prepared = sentences.len();
+                self.check_ahead(question, &sentences, &bares, i..prepared, grounding, deadline, &mut batch, &mut ahead, &mut verified).await?;
             }
             let bare = bares[i].clone();
             let persona = checks::persona_problem(&bare, about_self);
@@ -2435,7 +2696,7 @@ impl Curator {
                 on_checked(i, sentences.len(), &out[out.len() - 1]);
                 left_out = false;
             } else {
-                let picks = batch.as_ref().and_then(|b| b.get(i).cloned().flatten());
+                let picks = batch.get(i).cloned().flatten();
                 // The judgement made ahead holds when the sentence before was kept (its context).
                 let fresh = i == 0 || last_kept == Some(i - 1);
                 let mut c = match ahead[i].take() {
@@ -2539,6 +2800,47 @@ impl Curator {
     /// The checking model's picks for every sentence of a draft in one call
     /// ([`batch_checker_messages`]): `None` for a sentence the reply doesn't speak of, or for all
     /// when the draft has one sentence (its own call is as cheap) or the reply came to nothing.
+    /// [`Curator::check_draft`]'s checks ahead for the sentences in `range`: the batch's picks,
+    /// each sentence judged with them, and the strict second look for those that fail only on
+    /// wording.
+    #[allow(clippy::too_many_arguments)]
+    async fn check_ahead(
+        self: &Arc<Self>,
+        question: &str,
+        sentences: &[String],
+        bares: &[String],
+        range: std::ops::Range<usize>,
+        grounding: &[(String, String)],
+        deadline: tokio::time::Instant,
+        batch: &mut [Option<Vec<usize>>],
+        ahead: &mut [Option<SentenceCheck>],
+        verified: &mut std::collections::HashSet<usize>,
+    ) -> Result<(), Outcome> {
+        let Some(part) = self.batch_picks(&bares[range.clone()], grounding, deadline).await? else {
+            return Ok(());
+        };
+        for (k, i) in range.clone().enumerate() {
+            batch[i] = part.get(k).cloned().flatten();
+        }
+        for i in range.clone() {
+            let s = &sentences[i];
+            if let Some(picks) = batch[i].clone().filter(|p| !p.is_empty()) {
+                if !checks::is_dont_know_sentence(s) {
+                    let prev = if i == 0 { String::new() } else { checks::claim_of(&sentences[i - 1]) };
+                    ahead[i] = Some(self.judge_sentence(question, s, &prev, picks, grounding).await?);
+                }
+            }
+        }
+        let soft: Vec<(usize, String, Vec<usize>)> = range
+            .filter(|&i| ahead[i].as_ref().is_some_and(|c| !c.ok && c.problem.is_some_and(|p| VERIFIABLE.contains(&p))))
+            .filter_map(|i| Some((i, bares[i].clone(), batch[i].clone()?)))
+            .collect();
+        if !soft.is_empty() && tokio::time::Instant::now() < deadline {
+            verified.extend(self.verify(&soft, grounding, deadline).await?);
+        }
+        Ok(())
+    }
+
     async fn batch_picks(
         self: &Arc<Self>,
         sentences: &[String],

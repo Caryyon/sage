@@ -335,6 +335,12 @@ pub fn tidy_draft(draft: &str) -> String {
     static BARE: OnceLock<Regex> = OnceLock::new();
     static MATH: OnceLock<Regex> = OnceLock::new();
     let t = draft.replace('`', "");
+    // "From what I've read in the sources," names no book: "From what I've read,".
+    static SOURCES: OnceLock<Regex> = OnceLock::new();
+    let t = SOURCES
+        .get_or_init(|| Regex::new(r"(?i)\b(from what i've read|according to what i've read) in (?:the |these |my )?(?:provided |numbered |given )?(?:sources|passages|texts|documents)\b").unwrap())
+        .replace_all(&t, "$1")
+        .into_owned();
     let t = MDX.get_or_init(|| Regex::new(r"\s*\{/[^}\s]*\}").unwrap()).replace_all(&t, "");
     // LaTeX display or inline maths copied from a passage ("\[ 3x + 2y = 1 \]"): the sentences
     // holding it are left out (what remains of them reads broken).

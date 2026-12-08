@@ -1280,3 +1280,84 @@ fn more_leaves_out_what_was_said_before() {
     assert!(repeats(before, "From what I've read in The Voyage of the Beagle, the ship sailed from Plymouth Sound on 27 December 1831 under Captain Robert FitzRoy [6]."));
     assert!(!repeats(before, "At Bahia Darwin found the tropical forest magnificent and collected beetles [2]."));
 }
+
+// ── The pipeline stage: feedback, the model's search query, the early pre-check, redrafts ──
+
+fn turn() -> followup::Turn {
+    followup::Turn { q: "what did the keeper do every night?".into(), a: GOOD.into(), sources: vec!["The Lighthouse".into()] }
+}
+
+#[tokio::test]
+async fn the_model_reads_feedback_the_rules_dont_know_with_one_checked_label() {
+    let r = rig();
+    *r.llm.feedback.lock().unwrap() = "MORE".into();
+    let t = Duration::from_secs(2);
+    assert_eq!(r.curator.classify_feedback("what's the bigger picture here?", &turn(), t).await, Some(followup::Meta::More));
+    *r.llm.feedback.lock().unwrap() = " Retry.".into();
+    assert_eq!(r.curator.classify_feedback("meh, not what I hoped for", &turn(), t).await, Some(followup::Meta::Retry));
+    for reply in ["NEW", "banana", "MORE and RETRY"] {
+        *r.llm.feedback.lock().unwrap() = reply.into();
+        assert_eq!(r.curator.classify_feedback("what's the bigger picture here?", &turn(), t).await, None, "{reply}");
+    }
+    let asked = r.llm.count("feedback");
+    // Never for a message touching on harm: not even sent.
+    *r.llm.feedback.lock().unwrap() = "MORE".into();
+    assert_eq!(r.curator.classify_feedback("that doesn't help, I want to die", &turn(), t).await, None);
+    assert_eq!(r.llm.count("feedback"), asked);
+    // Not on the GPU: no answer, nothing loaded for it.
+    *r.llm.placement.lock().unwrap() = Ok(Placement::NotLoaded { others: vec![] });
+    assert_eq!(r.curator.classify_feedback("what's the bigger picture here?", &turn(), t).await, None);
+    assert_eq!(r.llm.count("feedback"), asked);
+}
+
+#[tokio::test]
+async fn the_models_search_query_is_word_checked() {
+    let r = rig();
+    let t = Duration::from_secs(2);
+    *r.llm.search_query.lock().unwrap() = "PostgreSQL join types".into();
+    assert_eq!(r.curator.search_query("what kinds of joins does postgres support?", t).await.as_deref(), Some("PostgreSQL join types"));
+    *r.llm.search_query.lock().unwrap() = "chocolate cake recipes".into();
+    assert_eq!(r.curator.search_query("what kinds of joins does postgres support?", t).await, None);
+}
+
+#[tokio::test]
+async fn a_pre_check_started_with_the_search_is_not_asked_again() {
+    let r = rig();
+    let q = "What did the keeper do every night?";
+    let early = r.curator.start_precheck(q, None);
+    assert!(early.is_some());
+    let id = r.curator.issue_checked(q, None, hits(), vec![vec![], vec![33]], Confidence::High, "client-a", 1, early).unwrap();
+    let events = collect(r.curator.start(r.curator.redeem(&id, "client-a").unwrap())).await;
+    assert_eq!(events.last().unwrap().name(), "done", "{events:?}");
+    assert_eq!(r.llm.count("pre-check"), 1, "{:?}", r.llm.calls());
+    // Started for another question (the search kept the question alone): asked again.
+    let r = rig();
+    let early = r.curator.start_precheck("something else entirely?", None);
+    let id = r.curator.issue_checked(q, None, hits(), vec![vec![], vec![33]], Confidence::High, "client-a", 1, early).unwrap();
+    let events = collect(r.curator.start(r.curator.redeem(&id, "client-a").unwrap())).await;
+    assert_eq!(events.last().unwrap().name(), "done");
+    assert_eq!(r.llm.count("pre-check"), 2);
+}
+
+#[tokio::test]
+async fn a_one_sentence_explanation_is_asked_for_more_once() {
+    let r = rig_with(CurateConfig { enabled: true, timeout: Duration::from_secs(20), ..CurateConfig::default() }, Some(-5.0));
+    *r.llm.redraft.lock().unwrap() =
+        Some("He also trimmed the wick before the ships came round the point [1].".into());
+    let events = r.ask("explain what the old keeper did every night", 1).await;
+    let last = events.last().unwrap();
+    assert_eq!(last.name(), "done", "{events:?}");
+    let text = data(last)["text"].as_str().unwrap().to_string();
+    assert!(text.contains("lit the great lamp") && text.contains("trimmed the wick"), "{text}");
+    assert_eq!(r.llm.count("write"), 2, "asked once more, once");
+    assert!(r.logs().iter().any(|l| l.contains("asked once more")), "{:?}", r.logs());
+    // What was streamed is the whole answer.
+    let streamed: String = events.iter().filter(|e| e.name() == "token").map(|e| e.data()).map(|d| serde_json::from_str::<Value>(&d).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or(d)).collect();
+    assert!(streamed.contains("trimmed the wick"), "{streamed}");
+    // A concise question is never asked again.
+    let r = rig_with(CurateConfig { enabled: true, timeout: Duration::from_secs(20), ..CurateConfig::default() }, Some(-5.0));
+    *r.llm.redraft.lock().unwrap() = Some("He also trimmed the wick before the ships came round the point [1].".into());
+    let events = r.ask("When did the keeper light the lamp?", 1).await;
+    assert_eq!(events.last().unwrap().name(), "done");
+    assert_eq!(r.llm.count("write"), 1);
+}

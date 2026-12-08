@@ -882,7 +882,7 @@ struct ObserveArgs {
     #[arg(long, value_name = "DURATION", default_value = "20s")]
     llm_timeout: String,
     /// How long the LLM server keeps the model loaded after an answer (Ollama keep_alive)
-    #[arg(long, value_name = "DURATION", default_value = "10m", hide = true)]
+    #[arg(long, value_name = "DURATION", default_value = "30m", hide = true)]
     llm_keep_alive: String,
 }
 
