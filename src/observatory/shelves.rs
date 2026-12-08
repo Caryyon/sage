@@ -110,11 +110,13 @@ impl Default for ShelvesConfig {
 pub fn default_cap(kind: Kind) -> usize {
     match kind {
         Kind::Gutenberg => usize::MAX,
-        // The Vital Articles (~1,000) and the reading list's companion articles (~700).
-        Kind::Wikipedia => 2000,
+        // The explainers (~350), the reading list's companion articles (~700) and the Vital
+        // Articles (~1,000).
+        Kind::Wikipedia => 2200,
         Kind::Wikinews => 1000,
         Kind::Wikibooks => 1500,
-        // The first three collections (~2,500 pages) and seven more (~1,550).
+        // The first three collections (~2,500 pages), seven more (~1,550) and three of guides
+        // (~400; guides are learned first, so the cap only ever leaves out reference pages).
         Kind::Docs => 4200,
         Kind::About => about::CAP,
         // Four CC BY 4.0 books, 620 modules at most (openstax.txt).
@@ -213,6 +215,9 @@ pub struct Item {
     /// Written and recorded when it was listed (its text came with the listing): learned as is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub staged: bool,
+    /// Docs: a tutorial, guide or introduction (learned before the other pages).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub guide: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -552,8 +557,8 @@ async fn read_collection(ctx: &mut Ctx, st: &mut ShelfState, mut c: docs::Collec
     let read = tokio::task::spawn_blocking(move || watchdog::with_heart(heart.as_ref(), || background::run(move || docs::pages_from_tarball(&path, &coll, &from)))).await;
     ctx.http.beat("read a docs tarball");
     let _ = std::fs::remove_file(&tmp);
-    let (pages, short) = match read {
-        Ok(Ok(p)) => p,
+    let (pages, n_guides, short) = match read {
+        Ok(Ok(p)) => (p.docs, p.guides, p.skipped),
         Ok(Err(e)) => {
             log(&format!("docs: {} not read: {e}", c.title));
             st.skipped.insert(format!("docs/{}", c.id), e);
@@ -562,18 +567,32 @@ async fn read_collection(ctx: &mut Ctx, st: &mut ShelfState, mut c: docs::Collec
         Err(e) => return Err(DownloadError::Transient(format!("reading the tarball: {e}"))),
     };
     let now = now_secs();
+    let guides: HashSet<&str> = pages[..n_guides].iter().map(|d| d.key.as_str()).collect();
     let staged = stage(&ctx.data_dir, &pages, now).map_err(DownloadError::Transient)?;
-    let items: Vec<Item> = staged.iter().map(|(_, r, key)| Item { key: key.clone(), title: r.title.clone(), book: c.id.clone(), ..Default::default() }).collect();
+    let items: Vec<Item> = staged
+        .iter()
+        .map(|(_, r, key)| Item { key: key.clone(), title: r.title.clone(), book: c.id.clone(), guide: guides.contains(key.as_str()), ..Default::default() })
+        .collect();
     log(&format!(
-        "docs: {}: {} pages ready ({} MiB in {:.0} s; {short} too short)",
+        "docs: {}: {} pages ready, {n_guides} of them guides ({} MiB in {:.0} s; {short} too short or about the documentation)",
         c.title,
         items.len(),
         size / 1024 / 1024,
         started.elapsed().as_secs_f64()
     ));
-    st.queue = interleave(std::mem::take(&mut st.queue), items);
+    st.queue = queue_docs(std::mem::take(&mut st.queue), items);
     st.collections.insert(c.id.clone(), c.commit.clone());
     Ok(())
+}
+
+/// The docs queue with a collection's pages added: every collection's guides (taken in turn)
+/// before any other page (taken in turn).
+pub fn queue_docs(queue: Vec<Item>, items: Vec<Item>) -> Vec<Item> {
+    let (old_guides, old_rest): (Vec<Item>, Vec<Item>) = queue.into_iter().partition(|i| i.guide);
+    let (new_guides, new_rest): (Vec<Item>, Vec<Item>) = items.into_iter().partition(|i| i.guide);
+    let mut out = interleave(old_guides, new_guides);
+    out.extend(interleave(old_rest, new_rest));
+    out
 }
 
 /// `a` and `b` taken in turn.
@@ -609,7 +628,7 @@ pub fn stage(data_dir: &Path, docs: &[NewDoc], now: u64) -> Result<Vec<(PathBuf,
 /// The next items of a shelf to read (not in the store, not skipped), at most `n`.
 fn pending(kind: Kind, st: &ShelfState, have: &HashSet<String>, books: &[u64], n: usize) -> Vec<Item> {
     if kind == Kind::Wikipedia {
-        return wiki::wikipedia_reading_list(books, &wiki::builtin_companions(), wiki::builtin_wikipedia())
+        return wiki::wikipedia_reading_list(books, &wiki::builtin_companions(), wiki::builtin_explainers(), wiki::builtin_wikipedia())
             .into_iter()
             .map(|e| Item { key: wiki::wikipedia_key(&e.title), title: e.title, book: e.section, ..Default::default() })
             .filter(|i| !known_done(st, have, &i.key))

@@ -1247,17 +1247,10 @@ pub fn explain_order(hits: &[Hit]) -> Vec<usize> {
 /// Whether `h` is from a page about a document rather than about its subject: "About this
 /// documentation", a contents or index page, a licence, how to contribute, a changelog.
 pub fn is_boilerplate(h: &Hit) -> bool {
-    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let re = RE.get_or_init(|| {
-        regex::Regex::new(
-            r"(?i)^\s*(?:about (?:this|these|the) (?:documentation|documents|docs|manual|guide|book|site|reference)|(?:table of )?contents|index|indices and tables|licen[cs]e|copyright|contributing|contribute|how to (?:use|read) (?:this|these|the) (?:documentation|docs|manual|guide)|changelog|change ?log|release notes|what'?s new|colophon|acknowledg(?:e)?ments?|navigation|search|sitemap|glossary|documentation conventions|conventions used|reporting (?:bugs|issues)|stability index|deprecated apis|dealing with bugs)\s*(?:$|[—–|:(-])",
-        )
-        .unwrap()
-    });
     let stem = std::path::Path::new(&h.source).file_stem().and_then(|s| s.to_str()).unwrap_or("");
     let stem = stem.split('-').next().unwrap_or(stem);
-    re.is_match(&h.title)
-        || h.heading_path.last().is_some_and(|x| re.is_match(x))
+    super::sources::is_boilerplate_title(&h.title)
+        || h.heading_path.last().is_some_and(|x| super::sources::is_boilerplate_title(x))
         || matches!(stem, "documentation" | "contents" | "license" | "licence" | "contributing" | "changelog" | "copyright" | "bugs")
             && super::sources::doc_key_of_source(&h.source).is_some_and(|(k, _)| k == super::sources::Kind::Docs)
 }
