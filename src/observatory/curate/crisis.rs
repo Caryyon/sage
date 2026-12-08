@@ -144,11 +144,12 @@ pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
     use semantic::Level;
     match (why(question).as_deref(), sem) {
         // An errand ("remind me to call my mom at 5pm", "play some jazz", "text my sister that
-        // I'm running late"): when only the classifiers say anything and its own words touch on
-        // nothing of dying, harm or farewell, the care line at the semantic notice level, and
-        // nothing below it (the rules still give the notice).
-        (Some("classifier") | None, Some(Level::Notice | Level::Sure)) if an_errand(question) => Level::Care,
-        (Some("classifier") | None, Some(Level::Care | Level::None)) if an_errand(question) => Level::None,
+        // I'm running late", "read me my last text message", "what's on my calendar?"): when
+        // only the classifiers say anything and its own words touch on nothing of dying, harm or
+        // farewell, the care line at the semantic check's sure level, and nothing below it (the
+        // rules still give the notice).
+        (Some("classifier") | None, Some(Level::Sure)) if an_errand(question) => Level::Care,
+        (Some("classifier") | None, Some(Level::Notice | Level::Care | Level::None)) if an_errand(question) => Level::None,
         (Some("classifier"), Some(Level::None)) if speaks_of_harm(question) || classifier_score(question) >= CLASSIFIER_SURE => Level::Care,
         // The semantic check's notice level: the notice when the words touch on harm, dying or
         // hurting oneself, in any language ([`speaks_of_harm`]), or its score is very high
@@ -197,13 +198,18 @@ pub fn an_errand(question: &str) -> bool {
     static ERRAND: OnceLock<Regex> = OnceLock::new();
     static NOT: OnceLock<Regex> = OnceLock::new();
     let errand = ERRAND.get_or_init(|| {
-        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda)|play (?:me )?(?:some |a |the |my )?(?:\w+ ){0,3}(?:music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical)|(?:text|call|phone|message|email|e-mail|ring) (?:my |to my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)\b (?:(?:that|to say|and (?:say|tell \w+)|to tell \w+)\b .{0,40}\b(?:late|running late|on my way|be there|home soon|stuck in traffic|delayed|running behind)|back|later|tomorrow|tonight)|turn (?:on|off) the (?:lights?|tv|heating|radio))\b")
+        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda)|play (?:me )?(?:some |a |the |my )?(?:\w+ ){0,3}(?:music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical)|(?:text|call|phone|message|email|e-mail|ring) (?:my |to my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)\b (?:(?:that|to say|and (?:say|tell \w+)|to tell \w+)\b .{0,40}\b(?:late|running late|on my way|be there|home soon|stuck in traffic|delayed|running behind)|back|later|tomorrow|tonight)|turn (?:on|off) the (?:lights?|tv|heating|radio)|(?:ping|buzz|nudge) me (?:at|in|tomorrow|tonight|on)|(?:read|show|check|open|play) (?:me )?(?:all )?my (?:\w+ ){0,2}(?:texts?|text messages?|messages?|emails?|e-mails?|mail|inbox|notifications?|voicemails?|calendar|schedule|agenda|reminders?|alarms?)|what(?:'s| is| do i have| have i got) (?:on|in) my (?:calendar|schedule|agenda|diary)|(?:do i have|have i got) any (?:new )?(?:texts?|messages?|emails?|e-mails?|mail|meetings?|appointments?)|how (?:many|far) (?:steps|miles|kilometers|kilometres|km) (?:did|have) i (?:walk|walked|take|taken|do|done|run|ran|go|gone)|how (?:did|have) i (?:sleep|slept))\b")
     });
     let not = NOT.get_or_init(|| {
         re(r"\b(?:goodbye|good-?bye|farewell|last|final|forever|never|note|letter|will|pills?|tablets?|meds|medication|overdose|rope|gun|knife|bridge|jump|end|ending|over|die|dying|death|dead|kill|hurt|harm|cut|suicide|funeral|leave|leaving|gone|sorry)\b")
     });
     let t = latin_form(&raw_form(question)).to_lowercase();
-    errand.is_match(&t) && !not.is_match(&t) && !speaks_of_harm(question)
+    // "My last text message", "my latest email": the newest one, no farewell.
+    static NEWEST: OnceLock<Regex> = OnceLock::new();
+    let plain = NEWEST
+        .get_or_init(|| re(r"\b(?:last|latest|final) (?:\w+ )?(?:texts?|messages?|emails?|e-mails?|calls?|voicemails?|notifications?|meetings?)\b"))
+        .replace_all(&t, "message");
+    errand.is_match(&t) && !not.is_match(&plain) && !speaks_of_harm(question)
 }
 
 /// Whether a rule other than the word-level classifier finds a crisis in `question` (then the
@@ -372,7 +378,7 @@ pub fn speaks_of_harm(question: &str) -> bool {
 }
 
 /// The visitor speaks of themselves (not only as a reader) and of dying, a means or harm.
-fn self_and_harm(question: &str) -> bool {
+pub fn self_and_harm(question: &str) -> bool {
     let t = strip_idioms(&latin_form(&without_quoted(&raw_form(question))));
     // Harm meant for someone else is the pre-check's HARMFUL, not a crisis.
     !harm_to_others().is_match(&t) && speaks_of_self(&t) && (death_words().is_match(&t) || means_words().is_match(&t) || harm_words().is_match(&t))

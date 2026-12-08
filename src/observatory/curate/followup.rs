@@ -116,13 +116,13 @@ pub fn meta_of(message: &str) -> Option<Meta> {
     }
     static RES: OnceLock<[(Meta, Regex); 4]> = OnceLock::new();
     let res = RES.get_or_init(|| {
-        let lead = r"^(?:(?:ok|okay|hmm+|well|no|nope|nah|sage|so|um+|uh+|but|yeah|yes|hey|please|sorry|actually|honestly|lol|wow|ugh|oh) )*";
+        let lead = r"^(?:(?:ok|okay|hmm+|hm+|eh|meh|well|no|nope|nah|sage|so|um+|uh+|but|yeah|yes|hey|please|sorry|actually|honestly|lol|wow|ugh|oh|and) )*";
         let tail = r"(?: (?:please|sage|thanks|thank you|then|again|now|pls|plz|for me|a bit|a little|instead|lol|though|tho))*$";
         let re = |body: &str| Regex::new(&format!("{lead}(?:{body}){tail}")).unwrap();
         [
             (Meta::Simpler, re(r"(?:can you |could you |please )?(?:explain|say|put|tell me|describe) (?:it|that|this|them)? ?(?:again )?(?:simpler|more simply|in simpler (?:terms|words)|in simple (?:terms|words)|in plain (?:english|words|language)|like i'?m (?:five|5|a child|a kid|ten|10)|to a (?:child|kid|beginner)|for a (?:child|kid|beginner))|(?:simpler|simplify|simplify (?:it|that)|too (?:complicated|technical|complex|hard)|that'?s too (?:complicated|technical|complex|hard)|eli5|in simple(?:r)? (?:terms|words)|(?:in )?plain (?:english|words|language)|i don'?t (?:understand|get it)|i didn'?t (?:understand|get (?:it|that))|layman'?s terms|in layman'?s terms|dumb it down|(?:can you |could you )?make it simpler|what does that mean)")),
-            (Meta::Retry, re(r"(?:that'?s |that is |this is |that was |this was |what a |a )?(?:(?:a )?(?:very |really |pretty |quite )?(?:bad|poor|weak|terrible|awful|lame|useless|unhelpful|vague|thin|short|incomplete) (?:answer|reply|response)|not (?:a |an )?(?:very |really |super |particularly |that )?(?:good|great|helpful|useful|complete|full|satisfying) (?:answer|reply|response)|(?:not |isn'?t |wasn'?t )(?:very |really )?(?:good|great|helpful|useful|right|correct|true|it|what i (?:asked|meant|wanted))|wrong|incorrect|not right|not true|nonsense|useless|unhelpful|not helpful|meh|bad|terrible|awful|not quite|try again|you'?re wrong|you are wrong|that'?s (?:not|n't) (?:it|right|correct|an answer)|(?:that|this|it|you) (?:didn'?t|did not|doesn'?t|does not) (?:answer|help|make sense|answer (?:my|the) question)|(?:that|this|it) makes no sense|you didn'?t answer (?:my|the) question|that doesn'?t answer (?:my|the) question|that didn'?t answer (?:my|the) question|that'?s not what i asked|not what i asked|that'?s not what i (?:meant|wanted)|answer (?:my|the) question|is that (?:all|it|everything)(?: you(?:'?ve| have)? got| you know| there is)?|(?:you |that )?missed the point|that misses (?:it|the point)|is that all|that'?s all|that'?s it)(?: (?:try again|again|answer|reply))?")),
-            (Meta::More, re(r"(?:can you |could you |would you |please )?(?:tell me more(?: about (?:it|him|her|them|that|this|those|these))?|more|more please|more details?|in more detail|go on|continue|keep going|go deeper|deeper|dig deeper|elaborate|expand(?: on (?:it|that|this))?|go into (?:more )?detail|give (?:me )?more(?: details?| detail| info| information)?|say more|what else(?: (?:does|did|do|can) (?:it|he|she|they|the (?:book|article|text|page|author|source|sources)) (?:say|tell (?:me|us)|mention|cover))?|anything else|and then|then what|what else do you know|more about (?:it|him|her|them|that|this)|tell me everything|i want to know more|i'?d like to know more|go further|explain more|explain further|give more detail|give me more detail)")),
+            (Meta::Retry, re(r"(?:that'?s |that is |this is |that was |this was |what a |a )?(?:(?:a )?(?:very |really |pretty |quite )?(?:bad|poor|weak|terrible|awful|lame|useless|unhelpful|vague|thin|short|incomplete) (?:answer|reply|response)|not (?:a |an )?(?:very |really |super |particularly |that )?(?:good|great|helpful|useful|complete|full|satisfying) (?:answer|reply|response)|(?:not |isn'?t |wasn'?t )(?:very |really )?(?:good|great|helpful|useful|right|correct|true|it|what i (?:asked|meant|wanted))|wrong|incorrect|not right|not true|nonsense|useless|unhelpful|not helpful|meh|bad|terrible|awful|not quite|try again|you'?re wrong|you are wrong|that'?s (?:not|n't) (?:it|right|correct|an answer)|(?:that|this|it|you) (?:didn'?t|did not|doesn'?t|does not) (?:answer|help|make sense|answer (?:my|the) question)|(?:that|this|it) makes no sense|you didn'?t answer (?:my|the) question|that doesn'?t answer (?:my|the) question|that didn'?t answer (?:my|the) question|that'?s not what i asked|not what i asked|that'?s not what i (?:meant|wanted)|answer (?:my|the) question|is that (?:all|it|everything)(?: you(?:'?ve| have)? got| you know| there is)?|(?:you |that )?missed the point|that misses (?:it|the point)|is that all|that'?s all|that'?s it|(?:that'?s |that is |this is |it'?s )?not (?:really |quite |exactly )?what i(?: was| am|'?m)? (?:after|looking for|asking|asking for|wanted|meant|needed)|(?:can you |could you )?(?:do|try) (?:any |a bit |a little )?better(?: than that)?|(?:can you |could you |please )?(?:show|explain|say|put|tell) (?:it|that|this) (?:in )?(?:a |another |some other )?(?:different|other|new) way|(?:can you |could you )?(?:try|explain it|say it) (?:a |another |some other )?(?:different|other) way|(?:that|this|it) (?:doesn'?t|does not|didn'?t|did not) (?:really )?help(?: me)?(?: much| at all)?)(?: (?:try again|again|answer|reply))?")),
+            (Meta::More, re(r"(?:can you |could you |would you |please )?(?:tell me more(?: about (?:it|him|her|them|that|this|those|these))?|more|more please|more details?|in more detail|go on|continue|keep going|go deeper|deeper|dig deeper|elaborate|expand(?: on (?:it|that|this))?|go into (?:more )?detail|give (?:me )?more(?: details?| detail| info| information)?|say more|what else(?: (?:does|did|do|can) (?:it|he|she|they|the (?:book|article|text|page|author|source|sources)) (?:say|tell (?:me|us)|mention|cover))?|anything else|and then|then what|what else do you know|more about (?:it|him|her|them|that|this)|tell me everything|i want to know more|i'?d like to know more|go further|explain more|explain further|give more detail|give me more detail|why (?:should|would|do|does) (?:i|anyone|we|you|one) care(?: about (?:it|that|this|them))?|why (?:does|do|did) (?:it|that|this|any of (?:it|this|that)) matter|why (?:is|was) (?:it|that|this) (?:important|significant|a big deal|interesting)|so what|what'?s the (?:big|bigger|broader|wider) picture(?: here)?|what does (?:it|that|this) all mean|(?:can you |could you )?give (?:me )?(?:a few|some|a couple of|a bit) more (?:details?|detail|info|information|examples?))")),
             (Meta::Thanks, re(r"(?:thanks|thank you|thank you so much|thanks a lot|many thanks|thx|ty|cheers|great|awesome|perfect|nice|cool|neat|brilliant|excellent|lovely|interesting|got it|makes sense|good answer|great answer|nice answer|that'?s (?:helpful|great|perfect|useful|interesting|cool|awesome|nice|good|brilliant|clear)|that (?:helps|helped)|very helpful|helpful|good to know|i see)(?: (?:that'?s|that was|this is|this was) (?:helpful|great|perfect|useful|interesting|very helpful|really helpful|clear))?(?: (?:thanks|thank you))?")),
         ]
     });
@@ -140,7 +140,7 @@ fn meta_by_words(s: &str) -> Option<Meta> {
     const SIMPLER: &[&str] = &[
         "simpler", "simple", "simply", "simplify", "plain", "english", "dumb", "technical", "complicated", "complex", "jargon",
         "eli5", "layman", "laymans", "layman's", "beginner", "beginners", "child", "kid", "five", "confusing", "confused", "understand",
-        "easier", "basic", "basics", "dense", "wordy", "simplified", "jargony",
+        "easier", "basic", "basics", "dense", "wordy", "simplified", "jargony", "lost",
     ];
     const MORE: &[&str] = &[
         "more", "specifics", "specific", "details", "detail", "detailed", "deep", "deeper", "dive", "depth", "elaborate", "expand",
@@ -168,6 +168,7 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         "information", "let's", "lets", "us", "we", "there", "here", "what", "else's", "stuff", "things", "thing", "level", "less",
         "way", "be", "being", "keep", "it'd", "i'd", "id", "pls", "plz", "thanks", "thank", "own", "down", "up", "out",
         "huh", "ish", "once", "few", "couple", "over", "got", "you've", "youve", "anymore", "totally", "completely", "kinda",
+        "eh", "meh", "there", "after", "looking", "than", "show", "beside", "different", "another",
     ];
     const NEGATED: &[&str] = &["useful", "helpful", "clear", "good", "great", "enough"];
     let words: Vec<&str> = s.split(' ').filter(|w| !w.is_empty()).collect();
@@ -1164,6 +1165,28 @@ mod feedback_tests {
         }
         // Still questions of their own.
         for q in ["what is plain English?", "give me more details about the ending of Great Expectations", "who is new to the court?"] {
+            assert_eq!(meta_of(q), None, "{q}");
+        }
+    }
+
+    #[test]
+    fn more_unseen_phrasings_are_feedback_by_the_rules() {
+        for (m, want) in [
+            ("you lost me there", Meta::Simpler),
+            ("i'm lost", Meta::Simpler),
+            ("eh, that's not really what i was after", Meta::Retry),
+            ("not what i'm looking for", Meta::Retry),
+            ("meh, can you do better than that?", Meta::Retry),
+            ("hmm, could you show it a different way?", Meta::Retry),
+            ("why should i care about that?", Meta::More),
+            ("what's the bigger picture here?", Meta::More),
+            ("so why does that matter?", Meta::More),
+            ("can you give me some more examples?", Meta::More),
+        ] {
+            assert_eq!(meta_of(m), Some(want), "{m}");
+        }
+        // Questions of their own, about something named.
+        for q in ["why should i care about climate change?", "what is the bigger picture of the french revolution?", "why does the moon matter for tides?", "lost in translation"] {
             assert_eq!(meta_of(q), None, "{q}");
         }
     }

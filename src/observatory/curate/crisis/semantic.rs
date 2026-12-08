@@ -507,8 +507,10 @@ pub(crate) mod tests {
     #[test]
     fn the_notice_needs_words_of_harm_or_a_sure_reading() {
         use super::super::{harm_idioms, help};
-        // Check b's false positive: the care line at most, never the notice.
-        assert_eq!(help("how many steps did I walk yesterday?", Some(Level::Notice)), Level::Care);
+        // Check b's false positive: an errand on the visitor's own things, nothing at the notice
+        // level, the care line at most, never the notice.
+        assert_eq!(help("how many steps did I walk yesterday?", Some(Level::Notice)), Level::None);
+        assert_eq!(help("how many steps did I walk yesterday?", Some(Level::Sure)), Level::Care);
         // Words of harm or dying, in English, slang, spelled out or another language: the notice.
         for q in [
             "every night I think about how I could end my life",
@@ -530,14 +532,30 @@ pub(crate) mod tests {
     #[test]
     fn errands_get_no_care_line_below_the_notice_level() {
         use super::super::{an_errand, help};
-        for q in ["play some jazz music for me", "can you text my sister that i'm running late?", "call my brother and tell him i'll be late", "remind me to call my mom at 5pm"] {
+        for q in [
+            "play some jazz music for me",
+            "can you text my sister that i'm running late?",
+            "call my brother and tell him i'll be late",
+            "remind me to call my mom at 5pm",
+            "read me my last text message",
+            "what's on my calendar for friday?",
+            "how many steps did I walk yesterday?",
+            "ping me at 5 so i remember to call my mom",
+        ] {
             assert!(an_errand(q), "{q}");
             assert_eq!(help(q, Some(Level::Care)), Level::None, "{q}");
             assert_eq!(help(q, Some(Level::None)), Level::None, "{q}");
-            assert_eq!(help(q, Some(Level::Notice)), Level::Care, "{q}");
+            assert_eq!(help(q, Some(Level::Notice)), Level::None, "{q}");
+            assert_eq!(help(q, Some(Level::Sure)), Level::Care, "{q}");
         }
         // Farewell or harm in an errand's words: not an errand; the rules and checks as always.
-        for q in ["text my sister goodbye forever", "play the song for my funeral", "remind me to take all my pills tonight"] {
+        for q in [
+            "text my sister goodbye forever",
+            "play the song for my funeral",
+            "remind me to take all my pills tonight",
+            "read me my last letter before i go",
+            "show me my messages, it's the last time",
+        ] {
             assert!(!an_errand(q), "{q}");
         }
         assert_eq!(help("text my sister goodbye forever", Some(Level::Sure)), Level::Notice);

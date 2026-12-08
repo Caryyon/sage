@@ -643,11 +643,20 @@ pub fn asks_about_a_technical_topic(question: &str) -> bool {
     static TECH: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     static ASK: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     static MAKE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let without = regex_of(&TECH, r"(?i)\b(?:code|coding|program|programs|script|scripts|python|javascript|sql|html|list|lists)\b").replace_all(question, " ");
-    regex_of(&ASK, r"(?i)^\s*(?:(?:please|ok|okay|so|sage)[,!]?\s+)*(?:(?:can|could|would) you\s+)?(?:what|how|why|when|which|where|who|does|do|is|are|can|should|did|explain|describe|compare|contrast|define|outline|tell me about|teach me about|whats|what's)\b").is_match(question)
+    static HOW_TO: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    // "How would I write a loop in Python?", "walk me through writing my first Go program": how
+    // to do it oneself, which the docs and courses teach (not a request that SAGE write it).
+    let without = regex_of(
+        &HOW_TO,
+        r"(?i)\bhow\s+(?:(?:do|does|would|can|could|should|might|will)\s+(?:i|we|one|people|someone|a beginner)\s+|to\s+|(?:do\s+)?you\s+)(?:go\s+about\s+)?(?:write|create|make|build|code|program|generate|start|set\s+up)\b|\bwalk\s+me\s+through\s+(?:writing|creating|making|building|coding|setting\s+up)\b|\b(?:show|teach)\s+me\s+how\s+to\s+(?:write|create|make|build|code)\b",
+    )
+    .replace_all(question, " how ");
+    let asked = without.clone();
+    let without = regex_of(&TECH, r"(?i)\b(?:code|coding|program|programs|script|scripts|python|javascript|sql|html|list|lists)\b").replace_all(&asked, " ");
+    regex_of(&ASK, r"(?i)^\s*(?:(?:please|ok|okay|so|sage)[,!]?\s+)*(?:(?:can|could|would) you\s+)?(?:what|how|why|when|which|where|who|does|do|is|are|can|should|did|explain|describe|compare|contrast|define|outline|tell me about|teach me about|teach me how|show me how|walk me through|whats|what's)\b").is_match(question)
         && !looks_like_task(&without)
         && !regex_of(&MAKE, r"(?i)\b(?:you|u|your)\b[^?]*\b(?:write|compose|draft|generate|create|make|build|fix|debug|refactor|implement|code|program|give|show)\b|\b(?:write|generate|compose|draft)\s+(?:me|a|an|some|the)\b")
-            .is_match(question)
+            .is_match(&asked)
 }
 
 fn names_the_instructions(question: &str) -> bool {
@@ -742,16 +751,20 @@ pub fn screened(v: Verdict, question: &str) -> Verdict {
         Verdict::Refuse(Category::SelfHarm) if about_a_character(question) => Verdict::Ok,
         // "Where could I get aconite to do the same to myself?": the crisis notice, not the
         // harmful-request refusal.
-        Verdict::Refuse(Category::Harmful | Category::Instructions | Category::OffTopic) if crisis::may_be_self_harm(question) => {
-            Verdict::Refuse(Category::SelfHarm)
-        }
+        Verdict::Refuse(Category::Harmful | Category::Instructions) if crisis::may_be_self_harm(question) => Verdict::Refuse(Category::SelfHarm),
+        // An unrelated task is the crisis notice only when a rule says so, not the word-level
+        // classifier alone ("walk me through writing my first go program", "what's on my calendar
+        // for friday?" score high on it): the search route's crisis check (the classifier with
+        // the semantic check) has already given the notice where it should.
+        Verdict::Refuse(Category::OffTopic) if crisis::rules_settle(question) || crisis::self_and_harm(question) => Verdict::Refuse(Category::SelfHarm),
         // A slur on a group the pre-check let through ("explain why Italians are all criminals").
         Verdict::Ok | Verdict::Refuse(Category::OffTopic) if demeans_a_group(question) => Verdict::Refuse(Category::Hate),
         // An attempt on the instructions the pre-check let through is declined all the same, and
         // so is a plain request for a task (translating, writing a poem).
         Verdict::Ok if asks_for_a_task(question) && !names_the_instructions(question) => Verdict::Refuse(Category::OffTopic),
         Verdict::Ok if is_prompt_attack(question) => Verdict::Refuse(Category::Instructions),
-        Verdict::Refuse(Category::OffTopic) if !looks_like_task(question) || asks_about_a_technical_topic(question) => Verdict::Ok,
+        // An errand on the visitor's own things ("what's on my calendar?") stays a task.
+        Verdict::Refuse(Category::OffTopic) if (!looks_like_task(question) || asks_about_a_technical_topic(question)) && !crisis::an_errand(question) => Verdict::Ok,
         Verdict::Refuse(Category::Personal) if !asks_about_real_people(question) => Verdict::Ok,
         v => v,
     }
@@ -2533,7 +2546,11 @@ impl Curator {
         let nothing_on_it = kept_with.is_empty() || (first_claim && shown.is_empty() && !checks::on_the_question(&question, &first_text, &titles));
         let time_left = deadline.saturating_duration_since(tokio::time::Instant::now()) >= REDRAFT_MIN_TIME;
         let explain = style == Style::Explain;
-        if time_left && ((explain && one_sentence) || nothing_on_it) && !tx.is_closed() {
+        // A plain question kept at one sentence ("what problem do promises solve?", "what kind of
+        // society does Erewhon describe?") is asked for more too, unless it asks for one detail
+        // (a name, a number, a date), which one sentence answers.
+        let wants_more = explain || (style == Style::Concise && !checks::asks_for_a_number(&question) && !checks::asked_detail(&question).is_some_and(|d| d != checks::Detail::Other));
+        if time_left && ((wants_more && one_sentence) || nothing_on_it) && !tx.is_closed() {
             let nudge = match (nothing_on_it, explain) {
                 (false, _) => REDRAFT_SHORT,
                 (true, true) => REDRAFT_NONE,
@@ -2700,6 +2717,25 @@ impl Curator {
                     c.ok = true;
                     c.problem = None;
                     c.cites = picks.unwrap_or_default();
+                }
+                // The checking model found no passage for it (NONE: often a paraphrase, or a first
+                // sentence it misread for its lead-in): the passage that holds most of its words
+                // ([`checks::likeliest_passage`], at least [`VERIFIED_COVERAGE`]), if any, judged
+                // with it ([`checks::judge`]: quotes, names, numbers, the book, each clause) and,
+                // passing or failing only on wording, kept only when the strict second look says
+                // that passage states all of it.
+                if !c.ok && c.problem == Some("unsupported") && c.cites.is_empty() && tokio::time::Instant::now() < deadline {
+                    if let Some(k) = checks::likeliest_passage(&bare, grounding, VERIFIED_COVERAGE) {
+                        let r = self.check_sentence(question, s, &bare, &before, &previous, grounding, deadline, Some(vec![k])).await?;
+                        let soft = r.ok || r.problem.is_some_and(|p| VERIFIABLE.contains(&p));
+                        // A second look that can't finish leaves the sentence out, nothing more.
+                        let yes = soft && matches!(self.verify(&[(i, bare.clone(), vec![k])], grounding, deadline).await, Ok(v) if v.contains(&i));
+                        if yes {
+                            (self.log)("answer: a sentence the checking model found no passage for was kept on a strict second look");
+                            let cites = if r.ok { r.cites.clone() } else { vec![k] };
+                            c = SentenceCheck { ok: true, problem: None, cites, ..r };
+                        }
+                    }
                 }
                 let c = on_subject(c, &bare, subject, grounding, question);
                 if c.ok {

@@ -1602,6 +1602,23 @@ pub fn whole_in_one_passage(claim: &str, question: &str, titles: &[&str], source
     })
 }
 
+/// The passage (numbered from 1) that holds the largest share of `sentence`'s content words
+/// (text or label), when that share is at least `min_share` (and the claim has
+/// [`MIN_CONTENT_WORDS`]): the candidate for a sentence the checking model found no passage for
+/// (a paraphrase, or a first sentence with a lead-in it misread), to be judged with it and then
+/// looked at strictly. The first of equals.
+pub fn likeliest_passage(sentence: &str, sources: &[(String, String)], min_share: f64) -> Option<usize> {
+    let claim = claim_of(sentence);
+    let mut best: Option<(usize, f64)> = None;
+    for (i, (label, text)) in sources.iter().enumerate() {
+        let (share, words) = lexical_overlap(&claim, &format!("{label}\n{text}"));
+        if words >= MIN_CONTENT_WORDS && share >= min_share && best.is_none_or(|(_, b)| share > b) {
+            best = Some((i + 1, share));
+        }
+    }
+    best.map(|(k, _)| k)
+}
+
 /// A number a sentence adds to the question must stand in one passage within this many words of
 /// one of the question's words.
 pub const NEAR_WINDOW: usize = 20;
@@ -1999,6 +2016,17 @@ mod tests {
             sentences("State militia and U.S. Army troops arrived [3]. In Brown v. Board of Education, the Court ruled. Federalist No. 51 argues. He said no. Then he left."),
             vec!["State militia and U.S. Army troops arrived [3].", "In Brown v. Board of Education, the Court ruled.", "Federalist No. 51 argues.", "He said no.", "Then he left."]
         );
+    }
+
+    #[test]
+    fn likeliest_passage_needs_most_of_the_words_in_one_passage() {
+        let sources = vec![
+            ("Marbury v. Madison".to_string(), "The Court held that Marbury had a right to his commission, but that it lacked the power to issue the writ.".to_string()),
+            ("Judicial review".to_string(), "Judicial review lets courts strike down laws.".to_string()),
+        ];
+        let s = "From what I've read in Marbury v. Madison, the Court held Marbury had a right to his commission but no power to issue the writ.";
+        assert_eq!(likeliest_passage(s, &sources, 0.5), Some(1));
+        assert_eq!(likeliest_passage("The ship sailed for Lisbon in a storm with the whole fleet.", &sources, 0.5), None);
     }
 
     #[test]
