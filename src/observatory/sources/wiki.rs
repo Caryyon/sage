@@ -23,6 +23,9 @@ pub const WIKIPEDIA_LIST: &str = include_str!("../../../data/observatory/sources
 /// Companion articles of the reading list: `<gutenberg id> | <article or -> | <author article or ->`
 /// (made by `scripts/observatory-companions.py`).
 pub const COMPANIONS_LIST: &str = include_str!("../../../data/observatory/sources/companions.txt");
+/// The explainers: articles on the topics visitors ask about and the other shelves cover
+/// (`explainers.txt`, made by `scripts/observatory-explainers.py`), learned first.
+pub const EXPLAINERS_LIST: &str = include_str!("../../../data/observatory/sources/explainers.txt");
 pub const WIKIPEDIA_API: &str = "https://en.wikipedia.org/w/api.php";
 pub const WIKINEWS_API: &str = "https://en.wikinews.org/w/api.php";
 pub const WIKIBOOKS_API: &str = "https://en.wikibooks.org/w/api.php";
@@ -94,6 +97,11 @@ pub fn builtin_wikipedia() -> Vec<WikiEntry> {
     parse_wikipedia_list(WIKIPEDIA_LIST).expect("data/observatory/sources/wikipedia.txt parses")
 }
 
+/// The explainers, in their list's order (`explainers.txt` has the Vital Articles' format).
+pub fn builtin_explainers() -> Vec<WikiEntry> {
+    parse_wikipedia_list(EXPLAINERS_LIST).expect("data/observatory/sources/explainers.txt parses")
+}
+
 /// A book's companion articles on the Encyclopedia shelf: the article about the work and the
 /// one about its author (`None`: no confident match).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,13 +131,13 @@ pub fn builtin_companions() -> Vec<Companion> {
     parse_companions(COMPANIONS_LIST).expect("data/observatory/sources/companions.txt parses")
 }
 
-/// The Encyclopedia shelf's reading order: the companions of `books` (learned books, in the
-/// order they were learned: each work's article, then its author's), then the Vital Articles.
-/// Each title once (a companion that is also a Vital Article keeps its first place).
-pub fn wikipedia_reading_list(books: &[u64], companions: &[Companion], vital: Vec<WikiEntry>) -> Vec<WikiEntry> {
+/// The Encyclopedia shelf's reading order: the explainers, then the companions of `books`
+/// (learned books, in the order they were learned: each work's article, then its author's), then
+/// the Vital Articles. Each title once (a title on two lists keeps its first place).
+pub fn wikipedia_reading_list(books: &[u64], companions: &[Companion], explainers: Vec<WikiEntry>, vital: Vec<WikiEntry>) -> Vec<WikiEntry> {
     let by_book: std::collections::HashMap<u64, &Companion> = companions.iter().map(|c| (c.book, c)).collect();
     let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
+    let mut out: Vec<WikiEntry> = explainers.into_iter().filter(|e| seen.insert(wikipedia_key(&e.title))).collect();
     for c in books.iter().filter_map(|b| by_book.get(b)) {
         for (title, section) in [(&c.article, "Books"), (&c.author, "Authors")] {
             if let Some(t) = title {
@@ -505,9 +513,14 @@ mod tests {
         let comp = parse_companions("# c\n1 | Work A | Author X\n2 | - | Author X\n3 | Work C | Earth\n").unwrap();
         assert_eq!(comp[1], Companion { book: 2, article: None, author: Some("Author X".into()) });
         let vital = vec![WikiEntry { title: "Earth".into(), section: "Science".into() }, WikiEntry { title: "Moon".into(), section: "Science".into() }];
-        let titles = |books: &[u64]| wikipedia_reading_list(books, &comp, vital.clone()).into_iter().map(|e| e.title).collect::<Vec<_>>();
+        let titles = |books: &[u64]| wikipedia_reading_list(books, &comp, Vec::new(), vital.clone()).into_iter().map(|e| e.title).collect::<Vec<_>>();
         assert_eq!(titles(&[]), ["Earth", "Moon"]);
         assert_eq!(titles(&[3, 2, 1, 9]), ["Work C", "Earth", "Author X", "Work A", "Moon"]);
+        // The explainers come before everything else; a title on two lists keeps its first place.
+        let explainers = vec![WikiEntry { title: "Node.js".into(), section: "Programming".into() }, WikiEntry { title: "Moon".into(), section: "Science".into() }];
+        let list = wikipedia_reading_list(&[3], &comp, explainers, vital.clone());
+        let got: Vec<(&str, &str)> = list.iter().map(|e| (e.title.as_str(), e.section.as_str())).collect();
+        assert_eq!(got, [("Node.js", "Programming"), ("Moon", "Science"), ("Work C", "Books"), ("Earth", "Authors")]);
     }
 
     const EXTRACT: &str = "Photosynthesis is a system of biological processes.\nIt makes oxygen.\n\n\n== Overview ==\nMost plants do it.\n# not a heading\n\n=== Z scheme ===\nElectrons move.\n\n== Empty ==\n\n\n== See also ==\n\n\n=== Books ===\nA book.\n\n== References ==\nRef 1\n\n== External links ==\nA link\n";
@@ -564,6 +577,19 @@ mod tests {
         assert!(first.len() >= 8, "{first:?}");
         let keys: std::collections::HashSet<String> = list.iter().map(|e| wikipedia_key(&e.title)).collect();
         assert_eq!(keys.len(), list.len(), "every title has its own file");
+        // The explainers: about 300 new articles, none already a Vital Article or a companion.
+        let ex = builtin_explainers();
+        assert!((300..=400).contains(&ex.len()), "{}", ex.len());
+        let companions: std::collections::HashSet<String> = comp.iter().flat_map(|c| [c.article.clone(), c.author.clone()]).flatten().map(|t| wikipedia_key(&t)).collect();
+        assert!(ex.iter().all(|e| !keys.contains(&wikipedia_key(&e.title)) && !companions.contains(&wikipedia_key(&e.title))), "explainers are new articles");
+        for t in ["Node.js", "React (software)", "Kubernetes", "Recursion (computer science)", "Diffusion model", "Confidence interval", "Patent", "Captain Nemo"] {
+            assert!(ex.iter().any(|e| e.title == t), "{t} is an explainer");
+        }
+        let ex_keys: std::collections::HashSet<String> = ex.iter().map(|e| wikipedia_key(&e.title)).collect();
+        assert_eq!(ex_keys.len(), ex.len());
+        let all = wikipedia_reading_list(&[], &comp, ex.clone(), list.clone());
+        assert!(ex.len() + companions.len() + list.len() <= crate::observatory::shelves::default_cap(super::super::Kind::Wikipedia), "the cap leaves room for all three lists");
+        assert_eq!(all[0].title, ex[0].title, "explainers first");
     }
 
     #[test]

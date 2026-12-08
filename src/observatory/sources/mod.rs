@@ -399,6 +399,20 @@ fn norm(s: &str) -> String {
 }
 
 /// How many words `text` has.
+/// Whether a title (a page's, a document's, a section's) is one of a page about a document
+/// rather than its subject: "About this documentation", a contents or index page, a licence, how
+/// to contribute, a changelog. Docs pages like this are not learned; search ranks them last.
+pub fn is_boilerplate_title(title: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| {
+        regex::Regex::new(
+            r"(?i)^\s*(?:about (?:this|these|the) (?:documentation|documents|docs|manual|guide|book|site|reference)|(?:table of )?contents|index|indices and tables|licen[cs]e|copyright|contributing|contribute|how to (?:use|read) (?:this|these|the) (?:documentation|docs|manual|guide)|changelog|change ?log|release notes|what'?s new|colophon|acknowledg(?:e)?ments?|navigation|search|sitemap|glossary|documentation conventions|conventions used|reporting (?:bugs|issues)|stability index|deprecated apis|dealing with bugs)\s*(?:$|[—–|:(-])",
+        )
+        .unwrap()
+    });
+    re.is_match(title)
+}
+
 pub fn word_count(text: &str) -> usize {
     text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count()
 }

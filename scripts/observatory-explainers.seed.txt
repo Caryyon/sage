@@ -1,0 +1,421 @@
+# Seed of data/observatory/sources/explainers.txt (scripts/observatory-explainers.py): topics
+# visitors ask about and the shelves cover, one Wikipedia title per line, by section.
+[Programming]
+Node.js
+React (software)
+Kubernetes
+JavaScript
+Python (programming language)
+TypeScript
+Rust (programming language)
+Go (programming language)
+PostgreSQL
+Django (web framework)
+HTML
+CSS
+SQL
+Git
+Linux
+Docker (software)
+npm
+V8 (JavaScript engine)
+ECMAScript
+Document Object Model
+JSON
+WebAssembly
+Java (programming language)
+C (programming language)
+C++
+C Sharp (programming language)
+Ruby (programming language)
+PHP
+Kotlin (programming language)
+Swift (programming language)
+Haskell
+Lisp (programming language)
+Assembly language
+Bash (Unix shell)
+Unix
+Linux kernel
+Shell (computing)
+Command-line interface
+Version control
+GitHub
+Containerization (computing)
+Virtual machine
+Cloud computing
+Microservices
+DevOps
+Continuous integration
+Relational database
+Database
+NoSQL
+MongoDB
+SQLite
+MySQL
+Database index
+Join (SQL)
+Database normalization
+ACID
+Object–relational mapping
+Compiler
+Interpreter (computing)
+Just-in-time compilation
+Garbage collection (computer science)
+Memory management
+Type system
+Object-oriented programming
+Functional programming
+Procedural programming
+Concurrent computing
+Asynchronous I/O
+Event loop
+Thread (computing)
+Process (computing)
+Callback (computer programming)
+Futures and promises
+Async/await
+Regular expression
+Unit testing
+Test-driven development
+Software testing
+Debugging
+Software engineering
+Agile software development
+Integrated development environment
+Visual Studio Code
+Package manager
+Open-source software
+Free software
+MIT License
+Markdown
+XML
+YAML
+Unicode
+UTF-8
+ASCII
+HTTP
+HTTPS
+REST
+API
+Web application
+Web framework
+Frontend and backend
+Single-page application
+Ajax (programming)
+Web server
+Web browser
+Nginx
+Apache HTTP Server
+Content delivery network
+Domain Name System
+Internet protocol suite
+Transmission Control Protocol
+IP address
+Transport Layer Security
+WebSocket
+GraphQL
+Vue.js
+Angular (web framework)
+jQuery
+Express.js
+Ruby on Rails
+Flask (web framework)
+.NET
+Java virtual machine
+Deno (software)
+Responsive web design
+CSS Flexible Box Layout
+CSS grid layout
+Web accessibility
+Project Jupyter
+NumPy
+Pandas (software)
+TensorFlow
+PyTorch
+[Computer science]
+Recursion (computer science)
+Hash table
+Dynamic programming
+Data structure
+Recursion
+Linked list
+Array (data structure)
+Stack (abstract data type)
+Queue (abstract data type)
+Tree (abstract data type)
+Binary search tree
+Binary search
+Graph (abstract data type)
+Graph theory
+Heap (data structure)
+Sorting algorithm
+Quicksort
+Merge sort
+Big O notation
+Time complexity
+Computational complexity theory
+P versus NP problem
+NP-completeness
+Dijkstra's algorithm
+Breadth-first search
+Depth-first search
+Greedy algorithm
+Divide-and-conquer algorithm
+Turing machine
+Halting problem
+Boolean algebra
+Logic gate
+Binary number
+Bit
+Byte
+Floating-point arithmetic
+Central processing unit
+Random-access memory
+Cache (computing)
+Computer architecture
+Von Neumann architecture
+Instruction set architecture
+Parallel computing
+Distributed computing
+Moore's law
+Quantum computing
+Qubit
+Cryptography
+Public-key cryptography
+Encryption
+Hash function
+Cryptographic hash function
+Authentication
+OAuth
+Cross-site scripting
+SQL injection
+Computer security
+Malware
+Information theory
+Entropy (information theory)
+Data compression
+Lambda calculus
+Finite-state machine
+Abstraction (computer science)
+Software design pattern
+Model–view–controller
+Programming paradigm
+Variable (computer science)
+Function (computer programming)
+Control flow
+Exception handling
+Pointer (computer programming)
+Operating system
+[Artificial intelligence]
+Machine learning
+Deep learning
+Neural network (machine learning)
+Convolutional neural network
+Recurrent neural network
+Long short-term memory
+Transformer (deep learning architecture)
+Attention (machine learning)
+Large language model
+Generative pre-trained transformer
+ChatGPT
+Diffusion model
+Generative adversarial network
+Autoencoder
+Variational autoencoder
+Word embedding
+Retrieval-augmented generation
+Prompt engineering
+Hallucination (artificial intelligence)
+Natural language processing
+Computer vision
+Reinforcement learning
+Supervised learning
+Unsupervised learning
+Backpropagation
+Gradient descent
+Stochastic gradient descent
+Overfitting
+Artificial general intelligence
+Turing test
+Data science
+Big data
+Decision tree learning
+Random forest
+Support vector machine
+K-means clustering
+Principal component analysis
+[Statistics]
+Confidence interval
+P-value
+Statistical hypothesis testing
+Standard deviation
+Normal distribution
+Mean
+Median
+Variance
+Correlation
+Correlation does not imply causation
+Regression analysis
+Linear regression
+Logistic regression
+Bayesian inference
+Bayes' theorem
+Sampling (statistics)
+Central limit theorem
+Law of large numbers
+Probability distribution
+Random variable
+Expected value
+Randomized controlled trial
+Meta-analysis
+Peer review
+Placebo
+[Science]
+Transistor
+Integrated circuit
+Lithium
+Lithium-ion battery
+Semiconductor
+Silicon
+Electric battery
+Solar cell
+Superconductivity
+Electric current
+Voltage
+Ohm's law
+Electromagnetism
+Electromagnetic radiation
+Laser
+Photon
+Periodic table
+Chemical bond
+Covalent bond
+Ionic bonding
+PH
+Redox
+Catalysis
+Enzyme
+RNA
+Gene
+CRISPR gene editing
+Natural selection
+Mitochondrion
+Photosynthesis
+Cellular respiration
+Bacteria
+Vaccine
+Immune system
+Antibiotic
+Neuron
+Greenhouse effect
+Plate tectonics
+Black hole
+Big Bang
+General relativity
+Special relativity
+Dark matter
+Speed of light
+Newton's laws of motion
+Thermodynamics
+Entropy
+Kinetic energy
+Momentum
+Wave
+[Mathematics]
+Calculus
+Derivative
+Integral
+Limit (mathematics)
+Linear algebra
+Matrix (mathematics)
+Eigenvalues and eigenvectors
+Differential equation
+Exponential function
+Logarithm
+Prime number
+Pythagorean theorem
+Trigonometry
+Complex number
+Set theory
+Mathematical proof
+Fibonacci sequence
+Pi
+E (mathematical constant)
+Golden ratio
+Fractal
+Game theory
+[Economics and law]
+Supply and demand
+Inflation
+Gross domestic product
+Interest rate
+Stock market
+Cryptocurrency
+Bitcoin
+Blockchain
+Patent
+Copyright
+Intellectual property
+Trademark
+Creative Commons
+[History]
+Mongol Empire
+Kublai Khan
+Byzantine Empire
+Holy Roman Empire
+Mughal Empire
+Qing dynasty
+Ming dynasty
+Tang dynasty
+Han dynasty
+Aztec Empire
+Inca Empire
+Achaemenid Empire
+Viking Age
+Crusades
+Black Death
+Reformation
+Age of Enlightenment
+American Revolution
+Russian Revolution
+Great Depression
+Space Race
+Apollo 11
+Fall of the Berlin Wall
+Partition of India
+Silk Road
+Columbian exchange
+Atlantic slave trade
+Scramble for Africa
+Meiji Restoration
+Decolonization
+Civil rights movement
+Women's suffrage
+Printing press
+Captain Nemo
+[People]
+Ada Lovelace
+Charles Babbage
+Grace Hopper
+John von Neumann
+Tim Berners-Lee
+Linus Torvalds
+Dennis Ritchie
+Ken Thompson
+Guido van Rossum
+Brendan Eich
+Bjarne Stroustrup
+Donald Knuth
+Edsger W. Dijkstra
+Claude Shannon
+Rosalind Franklin
+Richard Feynman
+Niels Bohr
+Johannes Kepler
+Nikola Tesla
+Thomas Edison
+Geoffrey Hinton
+Katherine Johnson
+Hedy Lamarr
+Margaret Hamilton (software engineer)

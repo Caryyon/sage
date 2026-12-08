@@ -21,12 +21,66 @@ max_mb = 200
 license_file = LICENSE-APACHE
 license_phrase = Apache License
 
+# ── Added 2026-12-08 (commits pinned that day): tutorials, guides and introductions. guides: the
+# sub-paths of dir (or single pages) that teach rather than list: read first, in the order
+# given, so the collection's cap never leaves them out, and learned before every page that isn't
+# one (across collections). Pages about the documentation rather than its subject (changelogs,
+# "About this documentation", contents pages, licences) are not learned. format html: Go's HTML
+# pages (the title from their <!--{ "Title": … }--> comment).
+
+[nodejs-learn]
+title = Learn Node.js
+repo = nodejs/learn
+commit = 9509696f64b79c888c35ef7fcc33c1da5f182687
+dir = pages
+include = getting-started, asynchronous-work, manipulating-files, command-line, modules, http, typescript, test-runner, diagnostics, concurrency, node-api
+guides = getting-started, asynchronous-work, manipulating-files, command-line, modules, http, typescript, test-runner
+url = https://nodejs.org/en/learn/{stem}
+license = MIT
+attribution = Learn Node.js (nodejs.org/learn), © Node.js contributors
+max_pages = 120
+max_mb = 100
+license_file = LICENSE
+license_phrase = Permission is hereby granted, free of charge
+
+[go-tutorial]
+title = Go Documentation
+repo = golang/website
+commit = 4442517f30af4a467ed3ae6477f428523546470c
+dir = _content/doc
+include = tutorial/getting-started.html, tutorial/create-module.html, tutorial/call-module-code.html, tutorial/handle-errors.html, tutorial/random-greeting.html, tutorial/greetings-multiple-people.html, tutorial/add-a-test.html, tutorial/compile-install.html, tutorial/module-conclusion.html, code.html, effective_go.html, gc-guide.html, diagnostics.html
+guides = tutorial/getting-started.html, tutorial/create-module.html, tutorial/call-module-code.html, tutorial/handle-errors.html, tutorial/random-greeting.html, tutorial/greetings-multiple-people.html, tutorial/add-a-test.html, tutorial/compile-install.html, tutorial/module-conclusion.html, code.html, effective_go.html
+url = https://go.dev/doc/{stem}
+format = html
+license = BSD-3-Clause
+attribution = Go documentation, © The Go Authors
+max_pages = 20
+max_mb = 300
+license_file = LICENSE
+license_phrase = Redistribution and use in source and binary forms
+
+[mdn-learn]
+title = MDN Learn Web Development
+repo = mdn/content
+commit = 8ee859a23122a00f7f47865e55b90ab88b7da3fa
+dir = files/en-us/learn_web_development
+include = getting_started, core, extensions, howto
+guides = getting_started, core
+url = https://developer.mozilla.org/en-US/docs/{slug}
+license = CC BY-SA 2.5
+attribution = MDN Learn Web Development, by Mozilla Contributors
+max_pages = 250
+max_mb = 1024
+license_file = LICENSE.md
+license_phrase = CC-BY-SA 2.5
+
 [kubernetes]
 title = Kubernetes Documentation
 repo = kubernetes/website
 commit = ae19af640ad446a7d50bc3ef19fb6fca3337aa4e
 dir = content/en/docs
 include = concepts, tasks, tutorials, setup
+guides = concepts/overview, concepts/architecture, tutorials/kubernetes-basics
 url = https://kubernetes.io/docs/{hugo}
 license = CC BY 4.0
 attribution = Kubernetes Documentation, © The Kubernetes Authors
@@ -41,6 +95,7 @@ repo = mdn/content
 commit = 8ee859a23122a00f7f47865e55b90ab88b7da3fa
 dir = files/en-us/web
 include = javascript/guide, html, css, javascript/reference
+guides = javascript/guide, html/guides, css/guides
 url = https://developer.mozilla.org/en-US/docs/{slug}
 license = CC BY-SA 2.5
 attribution = MDN Web Docs, by Mozilla Contributors
@@ -61,6 +116,7 @@ repo = python/cpython
 commit = 144f2103675dfaf2608a729e1b6903549512a6b9
 dir = Doc
 include = tutorial, howto, reference, library, faq, using
+guides = tutorial, howto
 url = https://docs.python.org/3.14/{stem}.html
 format = rst
 license = PSF-2.0
@@ -76,6 +132,7 @@ repo = django/django
 commit = f38c858cdb3cb15fc47d1cde5ead505d30f01f6b
 dir = docs
 include = intro, topics, howto, ref, faq
+guides = intro, topics
 url = https://docs.djangoproject.com/en/5.2/{hugo}
 format = rst
 ext = .txt
@@ -91,6 +148,7 @@ title = Go Documentation
 repo = golang/website
 commit = 4442517f30af4a467ed3ae6477f428523546470c
 dir = _content/doc
+guides = tutorial
 include = tutorial, database, modules, faq.md, comment.md, fuzz.md, gc-guide.md, modules.md, security, diagnostics.md, effective_go.md, code.md, articles
 url = https://go.dev/doc/{stem}
 license = BSD-3-Clause
@@ -119,6 +177,7 @@ repo = reactjs/react.dev
 commit = db4c455c987537e4f28a0ac10aa79f81e7756f05
 dir = src/content
 include = learn, reference
+guides = learn
 url = https://react.dev/{dir}
 license = CC BY 4.0
 attribution = React documentation (react.dev), © Meta Platforms, Inc. and affiliates
@@ -133,6 +192,7 @@ repo = microsoft/TypeScript-Website
 commit = 4d5141c3fdf9c241ee2f1a8cf9042c7334778924
 dir = packages/documentation/copy/en
 include = handbook-v2, reference
+guides = handbook-v2
 url = https://www.typescriptlang.org{permalink}
 license = CC BY 4.0
 attribution = The TypeScript Handbook, © Microsoft Corporation
@@ -146,6 +206,7 @@ title = PostgreSQL Documentation
 repo = postgres/postgres
 commit = b1eeefa97817e4a08fbb93bbbaf648530a42cf22
 dir = doc/src/sgml
+guides = start.sgml, query.sgml, advanced.sgml
 include = start.sgml, query.sgml, advanced.sgml, syntax.sgml, ddl.sgml, dml.sgml, queries.sgml, datatype.sgml, func, typeconv.sgml, indices.sgml, textsearch.sgml, mvcc.sgml, perform.sgml, plpgsql.sgml, triggers.sgml, backup.sgml, high-availability.sgml, logical-replication.sgml, client-auth.sgml, user-manag.sgml, maintenance.sgml, wal.sgml, ref
 url = https://www.postgresql.org/docs/18/{id}.html
 format = docbook

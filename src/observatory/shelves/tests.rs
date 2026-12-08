@@ -120,7 +120,8 @@ fn ctx(dir: &Path, base: &str, store: Arc<Mutex<HashSet<String>>>, cfg: ShelvesC
 
 #[tokio::test]
 async fn an_encyclopedia_batch_skips_stubs_and_stops_at_a_failing_request() {
-    let first = wiki::builtin_wikipedia();
+    // The explainers are read first.
+    let first = wiki::builtin_explainers();
     let (t0, t1, t2) = (first[0].title.clone(), first[1].title.clone(), first[2].title.clone());
     let (a, b) = (t0.clone(), t1.clone());
     let (base, _) = stub(Arc::new(move |target: &str| {
@@ -244,7 +245,7 @@ async fn docs_are_read_from_the_tarball_then_learned_in_batches() {
     // Batches 2 and 3: the other collections aren't on the stub (404: skipped for good), the last page is learned.
     let b = run_batch(&mut c, Kind::Docs, &mut st).await.unwrap();
     assert_eq!(b.learned, 1);
-    assert!(st.skipped.contains_key("docs/kubernetes"));
+    assert!(st.skipped.contains_key("docs/nodejs-learn"));
     let mut rounds = 0;
     while !run_batch(&mut c, Kind::Docs, &mut st).await.unwrap().idle {
         rounds += 1;
@@ -585,4 +586,17 @@ fn new_sources_are_opt_in_and_rolling_windows_share_the_cap() {
     // Shelf names still mean the first kind of the shelf.
     assert_eq!(ShelvesConfig::from_flags(&["news".into()], &[], &[], 10, "6h").unwrap().kinds, vec![Kind::Wikinews]);
     assert_eq!(ShelvesConfig::from_flags(&["research".into()], &[], &[], 10, "6h").unwrap().kinds, vec![Kind::Arxiv]);
+}
+
+#[test]
+fn guides_go_before_every_other_docs_page() {
+    let item = |k: &str, guide: bool| Item { key: k.into(), guide, ..Default::default() };
+    let queue = vec![item("a/ref1", false), item("a/guide1", true), item("a/ref2", false)];
+    let new = vec![item("b/guide1", true), item("b/guide2", true), item("b/ref1", false)];
+    let keys: Vec<String> = queue_docs(queue, new).into_iter().map(|i| i.key).collect();
+    assert_eq!(keys, ["a/guide1", "b/guide1", "b/guide2", "a/ref1", "b/ref1", "a/ref2"]);
+    // The flag is kept in the saved state, and an old state (no flag) reads as not a guide.
+    let saved = serde_json::to_string(&item("x", true)).unwrap();
+    assert!(serde_json::from_str::<Item>(&saved).unwrap().guide);
+    assert!(!serde_json::from_str::<Item>(r#"{"key":"x","title":"t"}"#).unwrap().guide);
 }

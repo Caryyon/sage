@@ -2,6 +2,24 @@
 
 ## [Unreleased] - 0.9.0
 
+### Observatory: explainers and guides on the shelves
+
+- **Explainers on the Encyclopedia shelf.** 354 English Wikipedia articles on the topics
+  visitors ask about and the other shelves cover (Node.js, React, Kubernetes, PostgreSQL,
+  recursion, hash table, diffusion model, confidence interval, transistor, lithium-ion battery,
+  patent, Captain Nemo, …), learned before the companion articles and the Vital Articles
+  (`data/observatory/sources/explainers.txt`, dated; `scripts/observatory-explainers.py` checks
+  every title through the API and leaves out what the other lists hold). The shelf's default
+  cap is 2,200 (was 2,000).
+- **Guides first on the Docs shelf.** New collections: Learn Node.js (`nodejs/learn`, MIT), Go's
+  HTML tutorials and Effective Go (new `format = html`), MDN Learn Web Development (CC BY-SA
+  2.5). Every collection's tutorials and introductions (`guides =`: the Python tutorial and
+  HOWTOs, Django's intro and topics, React's Learn, the TypeScript handbook, PostgreSQL's
+  tutorial, Kubernetes' overview and basics, MDN's guides, Go's tutorials) are read before its
+  other pages, so its cap never leaves them out, and learned before any other docs page.
+- **Boilerplate pages are not learned** (changelogs, "About this documentation", contents,
+  licences, how to contribute); search already ranks those learned before last.
+
 ### Observatory: fuller written answers, feedback understood
 
 - **Explanations in paragraphs.** "What do you know about X", "explain X", "how does X work",
