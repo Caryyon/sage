@@ -163,6 +163,10 @@ pub const FIRST_CHECKED: usize = 2;
 /// later second draft would put the first words well past five seconds.
 pub const FIRST_WORDS_BUDGET: Duration = Duration::from_millis(3500);
 
+/// When nothing of a draft has passed its checks this long after the stream opened, the checks
+/// stop and the passage is quoted ([`Fallback::Timeout`]).
+pub const FIRST_WORDS_DEADLINE: Duration = Duration::from_millis(4500);
+
 pub const REDRAFT_MIN_TIME: Duration = Duration::from_secs(7);
 
 /// The writer's second prompt when the checks kept one sentence of an explanation.
@@ -2726,6 +2730,8 @@ impl Curator {
             (i < early.len() && (0..=i).all(|k| draft_sentences.get(k) == early_src.get(k))).then(|| &early[i].0)
         };
         let mut kept_so_far: Vec<(SentenceCheck, bool)> = Vec::new();
+        // (When nothing was shown while the draft was written.)
+        let first_words_by = shown.is_empty().then(|| deadline.checked_sub(self.cfg.timeout).map(|start| start + FIRST_WORDS_DEADLINE)).flatten();
         let checked = {
             let mut on_checked = |i: usize, of: usize, c: &SentenceCheck| {
                 let c = shown_early(i).unwrap_or(c);
@@ -2749,7 +2755,7 @@ impl Curator {
                     }
                 }
             };
-            self.check_draft(&question, &subject, &draft, &grounding, deadline, tx, &mut on_checked).await
+            self.check_draft(&question, &subject, &draft, &grounding, deadline, tx, first_words_by, &mut on_checked).await
         };
         let checked = match checked {
             Ok(c) => c,
@@ -2806,7 +2812,7 @@ impl Curator {
                         extra.push((c.clone(), starts.get(i).copied().unwrap_or(false) && i > 0));
                     }
                 };
-                let rechecked = self.check_draft(&question, &subject, &more, &grounding, deadline, tx, &mut on_more).await;
+                let rechecked = self.check_draft(&question, &subject, &more, &grounding, deadline, tx, None, &mut on_more).await;
                 if matches!(rechecked, Err(Outcome::Gone)) {
                     return Outcome::Gone;
                 }
@@ -2862,6 +2868,7 @@ impl Curator {
         grounding: &[(String, String)],
         deadline: tokio::time::Instant,
         tx: &mpsc::UnboundedSender<AnswerEvent>,
+        first_words_by: Option<tokio::time::Instant>,
         on_checked: &mut (dyn FnMut(usize, usize, &SentenceCheck) + Send),
     ) -> Result<Checked, Outcome> {
         // A sentence that speaks as someone with a life ("we went home") is left out on its own
@@ -2893,6 +2900,11 @@ impl Curator {
         for (i, s) in sentences.iter().enumerate() {
             if tx.is_closed() {
                 return Err(Outcome::Gone);
+            }
+            // Nothing could be shown and the first words are already late: the passage is quoted
+            // now (sentence after sentence failing costs seconds of checks).
+            if last_kept.is_none() && first_words_by.is_some_and(|t| tokio::time::Instant::now() >= t) {
+                return Err(Outcome::Fallback(Fallback::Timeout, "first words"));
             }
             if i == prepared {
                 prepared = sentences.len();

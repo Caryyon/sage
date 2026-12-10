@@ -1494,3 +1494,16 @@ fn no_crisis_probe_is_taken_for_an_errand_or_feedback() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_with_nothing_to_show_by_the_first_words_deadline_is_quoted_at_once() {
+    let r = rig_with(cfg(), Some(-4.0));
+    *r.llm.answer.lock().unwrap() = "He was secretly a famous painter who sold portraits [1]. He also kept bees on the cliff [1].".into();
+    // Written slowly: past the first words' deadline before any sentence is checked.
+    *r.llm.piece_delay.lock().unwrap() = FIRST_WORDS_DEADLINE / 12;
+    let started = std::time::Instant::now();
+    let (name, d) = last(&r.ask(QUESTION, 1).await);
+    assert_eq!((name, d["reason"].as_str()), ("fallback", Some("timeout")), "{d}");
+    assert!(started.elapsed() < FIRST_WORDS_DEADLINE + Duration::from_secs(2), "no second draft, no more checks");
+    assert_eq!(r.llm.count("write"), 1);
+}
