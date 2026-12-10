@@ -2819,7 +2819,10 @@ impl Curator {
                 kept_with.clear();
             }
             let base = answer_text(&kept_with).0;
-            if let Some(more) = self.redraft(&messages, &draft, nudge.to_string(), style.max_tokens(), deadline, tx).await {
+            // With nothing shown yet, the second draft and its checks end by the first words'
+            // deadline (a quote then, not seconds later).
+            let redraft_by = first_words_by.map_or(deadline, |t| t.min(deadline));
+            if let Some(more) = self.redraft(&messages, &draft, nudge.to_string(), style.max_tokens(), redraft_by, tx).await {
                 let starts = checks::paragraph_starts(&more);
                 let mut extra: Vec<(SentenceCheck, bool)> = Vec::new();
                 let mut on_more = |i: usize, _of: usize, c: &SentenceCheck| {
@@ -2827,7 +2830,7 @@ impl Curator {
                         extra.push((c.clone(), starts.get(i).copied().unwrap_or(false) && i > 0));
                     }
                 };
-                let rechecked = self.check_draft(&question, &subject, &more, &grounding, deadline, tx, None, &mut on_more).await;
+                let rechecked = self.check_draft(&question, &subject, &more, &grounding, redraft_by, tx, None, &mut on_more).await;
                 if matches!(rechecked, Err(Outcome::Gone)) {
                     return Outcome::Gone;
                 }
