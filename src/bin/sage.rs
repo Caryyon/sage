@@ -31,6 +31,67 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+enum WatchCommands {
+    /// Watch a directory, a file or an http(s) URL. Records it only: learning happens in
+    /// `sage watch run` or `sage watch once`
+    Add {
+        /// Directory, file, or http(s):// URL
+        target: String,
+        /// How often to scan it (directories, files: default 5s, 1s to 1d) or check it (URLs:
+        /// default 6h, 15m to 30d): 90s, 30m, 6h, 1d
+        #[arg(long, value_name = "DURATION")]
+        every: Option<String>,
+        /// Extra ignore pattern, like a .sageignore line (directories only; repeatable)
+        #[arg(long, value_name = "PATTERN")]
+        exclude: Vec<String>,
+        /// What a deleted file does to its memories (directories and files; default forget)
+        #[arg(long, value_enum, value_name = "POLICY")]
+        on_delete: Option<OnDeleteArg>,
+        /// Print the watch as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the watches and their state
+    List {
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Stop watching (by id, path or URL); memories are kept unless --forget
+    Remove {
+        /// The watch's id (w1), path or URL
+        target: String,
+        /// Also forget every source this watch managed that no other watch manages
+        #[arg(long)]
+        forget: bool,
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run the watcher in the foreground until Ctrl-C / SIGTERM
+    Run {
+        /// Log errors only
+        #[arg(long)]
+        quiet: bool,
+    },
+    /// One pass over every watch, then exit (for cron, systemd timers, launchd)
+    Once {
+        /// Check every URL now, whatever its schedule or backoff (robots.txt still applies)
+        #[arg(long)]
+        force: bool,
+        /// Output a JSON report
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum OnDeleteArg {
+    Forget,
+    Keep,
+}
+
+#[derive(Subcommand)]
 enum Commands {
     /// Chat with what SAGE has learned: cited answers, or an honest "I don't know"
     Chat(ChatArgs),
@@ -173,6 +234,11 @@ enum Commands {
         #[cfg(feature = "cube")]
         #[arg(long, value_enum, value_name = "DETECTOR", requires = "cube")]
         cube_corr: Option<cube_cli::CubeCorrArg>,
+    },
+    /// Keep memory in step with watched folders, files and web pages (add, list, remove, run, once)
+    Watch {
+        #[command(subcommand)]
+        command: Option<WatchCommands>,
     },
     /// List what SAGE has learned
     Sources {
@@ -592,6 +658,7 @@ fn main() {
         Some(Commands::Sources { json }) => {
             run_sources(json);
         }
+        Some(Commands::Watch { command }) => run_watch(command),
         Some(Commands::Forget {
             source,
             yes,
@@ -1809,6 +1876,117 @@ fn run_observe(_args: ObserveArgs) {
     std::process::exit(2);
 }
 
+fn run_watch(command: Option<WatchCommands>) {
+    use sage::watch;
+    let home = sage_home();
+    let exit = |e: watch::WatchError| -> ! {
+        eprintln!("error: {e}");
+        std::process::exit(e.exit_code());
+    };
+    let when = |t: &serde_json::Value| match t.as_u64() {
+        Some(t) => format_unix_date(t),
+        None => "never".to_string(),
+    };
+    match command {
+        None => {
+            let mut cmd = <Cli as clap::CommandFactory>::command();
+            if let Some(sub) = cmd.find_subcommand_mut("watch") {
+                let _ = sub.print_help();
+            }
+        }
+        Some(WatchCommands::Add { target, every, exclude, on_delete, json }) => {
+            let opts = watch::AddOptions {
+                every,
+                exclude,
+                on_delete: on_delete.map(|o| match o {
+                    OnDeleteArg::Forget => watch::defs::OnDelete::Forget,
+                    OnDeleteArg::Keep => watch::defs::OnDelete::Keep,
+                }),
+            };
+            let def = watch::add(&home, &target, &opts).unwrap_or_else(|e| exit(e));
+            if json {
+                print_json(&watch::watch_json(&def, None));
+            } else {
+                println!(
+                    "Watching {} as {} (every {}). Run `sage watch run` or `sage watch once` to learn it.",
+                    def.target, def.id, def.every
+                );
+            }
+        }
+        Some(WatchCommands::List { json }) => {
+            let v = watch::list(&home).unwrap_or_else(|e| exit(e));
+            if json {
+                print_json(&v);
+                return;
+            }
+            let ws = v["watches"].as_array().cloned().unwrap_or_default();
+            if ws.is_empty() {
+                println!("No watches. Add one with: sage watch add <dir|file|url>");
+                return;
+            }
+            for w in &ws {
+                let every = w["every_secs"].as_f64().map(|s| watch::defs::format_duration(std::time::Duration::from_secs_f64(s))).unwrap_or_default();
+                println!(
+                    "{}  {:4}  {}  every {}  {}  {} source{}  checked {}  changed {}",
+                    w["id"].as_str().unwrap_or(""),
+                    w["kind"].as_str().unwrap_or(""),
+                    w["target"].as_str().unwrap_or(""),
+                    every,
+                    w["state"].as_str().unwrap_or(""),
+                    w["sources"],
+                    if w["sources"].as_u64() == Some(1) { "" } else { "s" },
+                    when(&w["last_checked"]),
+                    when(&w["last_changed"]),
+                );
+                if let Some(err) = w["error"].as_str() {
+                    println!("      error: {err}");
+                }
+                if let Some(n) = w["problems_total"].as_u64().filter(|n| *n > 0) {
+                    println!("      {n} file{} not learned or not current (sage watch list --json)", if n == 1 { "" } else { "s" });
+                }
+            }
+            match (v["watcher"]["running"].as_bool(), v["watcher"]["pid"].as_u64()) {
+                (Some(true), Some(pid)) => println!("Watcher running (pid {pid})."),
+                (Some(true), None) => println!("Watcher running."),
+                _ => println!("No watcher running: `sage watch run`, or `sage watch once` for one pass."),
+            }
+        }
+        Some(WatchCommands::Remove { target, forget, json }) => {
+            let r = watch::remove(&home, &target, forget).unwrap_or_else(|e| exit(e));
+            if json {
+                print_json(&serde_json::json!({ "removed": watch::watch_json(&r.watch, None), "forgotten": r.forgotten }));
+            } else {
+                println!("Stopped watching {} ({}).", r.watch.target, r.watch.id);
+                if forget {
+                    println!("Forgot {} source{}.", r.forgotten.len(), plural(r.forgotten.len()));
+                } else {
+                    println!("Its memories are kept (sage forget removes them).");
+                }
+            }
+        }
+        Some(WatchCommands::Run { quiet }) => {
+            watch::run(&home, &watch::RunOptions { quiet }).unwrap_or_else(|e| exit(e));
+        }
+        Some(WatchCommands::Once { force, json }) => {
+            let r = watch::once(&home, &watch::OnceOptions { force }).unwrap_or_else(|e| exit(e));
+            if json {
+                print_json(&r);
+                return;
+            }
+            for c in &r.changes {
+                let from = c.from.as_deref().map(|f| format!(" (from {f})")).unwrap_or_default();
+                let reason = c.reason.as_deref().map(|r| format!(": {r}")).unwrap_or_default();
+                println!("{:9} {}{from}{reason}", c.action, c.source);
+            }
+            println!(
+                "{} added, {} replaced, {} moved, {} forgotten, {} kept, {} unchanged, {} skipped, {} error{}; {} URL{} checked ({:.1}s)",
+                r.added, r.replaced, r.moved, r.forgotten, r.kept, r.unchanged, r.skipped, r.errors, plural(r.errors),
+                r.urls_checked, plural(r.urls_checked), r.elapsed_ms as f64 / 1000.0
+            );
+        }
+    }
+}
+
 fn fail(e: impl std::fmt::Display) -> ! {
     eprintln!("error: {e}");
     std::process::exit(1);
@@ -2280,12 +2458,15 @@ fn run_status(json: bool) {
         {
             let mut v = serde_json::to_value(&st).unwrap_or_else(|e| fail(format!("could not write JSON: {e}")));
             v["cube"] = sage.cube_status();
+            v["watch"] = sage::watch::summary(sage.home());
             print_json(&v);
             return;
         }
         #[cfg(not(feature = "cube"))]
         {
-            print_json(&st);
+            let mut v = serde_json::to_value(&st).unwrap_or_else(|e| fail(format!("could not write JSON: {e}")));
+            v["watch"] = sage::watch::summary(sage.home());
+            print_json(&v);
             return;
         }
     }
@@ -2366,6 +2547,20 @@ fn run_status(json: bool) {
         println!("                    {n}");
     }
     println!("  Corrections:      {}", corrections_status_line(&st));
+    let w = sage::watch::summary(sage.home());
+    match w["watches"].as_u64().unwrap_or(0) {
+        0 => println!("  Watches:          none"),
+        n => {
+            let errors = w["errors"].as_u64().unwrap_or(0);
+            let errs = if errors > 0 { format!(" ({errors} with an error)") } else { String::new() };
+            let runner = match (w["running"].as_bool(), w["pid"].as_u64()) {
+                (Some(true), Some(pid)) => format!("watcher running (pid {pid})"),
+                (Some(true), None) => "watcher running".to_string(),
+                _ => "no watcher running".to_string(),
+            };
+            println!("  Watches:          {n}{errs}; {runner}");
+        }
+    }
     if let Some(p) = &st.legacy_backup {
         println!("  v0.6 backup:      {} (kept after the upgrade; safe to delete)", p.display());
     }
