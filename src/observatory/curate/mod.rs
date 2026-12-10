@@ -1325,7 +1325,7 @@ pub fn unused_first(previous_answer: &str, hits: &mut Vec<Hit>, also: &mut Vec<V
     order.sort_by_key(|&i| used[i]);
     // With enough else to say, the passages already drawn on are left out: a small writer handed
     // them writes the last answer again.
-    if used.iter().filter(|u| !**u).count() >= UNUSED_ENOUGH {
+    if (0..hits.len()).filter(|&i| !used[i] && hits[i].relevance >= Confidence::Low).count() >= UNUSED_ENOUGH {
         order.retain(|&i| !used[i]);
     }
     let (h, a): (Vec<Hit>, Vec<Vec<u64>>) = order.iter().map(|&i| (hits[i].clone(), also.get(i).cloned().unwrap_or_default())).unzip();
@@ -2548,6 +2548,13 @@ impl Curator {
             .map(|f| f.previous.a.clone());
         let about_self = about::is_about_sage(&question);
         let (ptx, mut prx) = mpsc::unbounded_channel::<String>();
+        // Nothing shown by the first words' deadline ([`FIRST_WORDS_DEADLINE`]): the writer is
+        // stopped and the passage quoted.
+        let any_shown = std::sync::atomic::AtomicBool::new(false);
+        // (At least [`FIRST_WORDS_BUDGET`] of writing: after the model was woken up, too.)
+        let first_words_by =
+            deadline.checked_sub(self.cfg.timeout).map(|start| (start + FIRST_WORDS_DEADLINE).max(tokio::time::Instant::now() + FIRST_WORDS_BUDGET));
+        let mut late = false;
         let gen = async {
             let mut guard = StreamGuard::new();
             let mut stopped: Option<&'static str> = None;
@@ -2555,6 +2562,10 @@ impl Curator {
             let generated = {
                 let mut on_piece = |piece: &str| {
                     if watch.is_closed() {
+                        return false;
+                    }
+                    if !any_shown.load(std::sync::atomic::Ordering::Relaxed) && first_words_by.is_some_and(|t| tokio::time::Instant::now() >= t) {
+                        late = true;
                         return false;
                     }
                     match guard.push(piece) {
@@ -2628,6 +2639,7 @@ impl Curator {
                         if let Some(rest) = answer.strip_prefix(shown.as_str()).filter(|r| !r.is_empty()) {
                             let _ = tx.send(AnswerEvent::Token(rest.to_string()));
                             shown = answer;
+                            any_shown.store(true, std::sync::atomic::Ordering::Relaxed);
                         }
                     }
                 }
@@ -2636,6 +2648,9 @@ impl Curator {
         let ((generated, guard, stopped), ()) = tokio::join!(gen, watch);
         if tx.is_closed() {
             return Outcome::Gone;
+        }
+        if late && shown.is_empty() {
+            return Outcome::Fallback(Fallback::Timeout, "first words");
         }
         // Shown already: whatever happens to the rest of the draft, the answer is at least that.
         let shown_only = |shown: &str, early: &[(SentenceCheck, bool)]| {
