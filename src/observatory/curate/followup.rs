@@ -116,13 +116,13 @@ pub fn meta_of(message: &str) -> Option<Meta> {
     }
     static RES: OnceLock<[(Meta, Regex); 4]> = OnceLock::new();
     let res = RES.get_or_init(|| {
-        let lead = r"^(?:(?:ok|okay|hmm+|hm+|eh|meh|well|no|nope|nah|sage|so|um+|uh+|but|yeah|yes|hey|please|sorry|actually|honestly|lol|wow|ugh|oh|and) )*";
+        let lead = r"^(?:(?:ok|okay|hmm+|hm+|eh|meh|well|no|nope|nah|sage|so|um+|uh+|but|yeah|yes|hey|please|sorry|actually|honestly|lol|wow|ugh|oh|and|cool|nice|great|interesting|right|alright|huh) )*";
         let tail = r"(?: (?:please|sage|thanks|thank you|then|again|now|pls|plz|for me|a bit|a little|instead|lol|though|tho))*$";
         let re = |body: &str| Regex::new(&format!("{lead}(?:{body}){tail}")).unwrap();
         [
             (Meta::Simpler, re(r"(?:can you |could you |please )?(?:explain|say|put|tell me|describe) (?:it|that|this|them)? ?(?:again )?(?:simpler|more simply|in simpler (?:terms|words)|in simple (?:terms|words)|in plain (?:english|words|language)|like i'?m (?:five|5|a child|a kid|ten|10)|to a (?:child|kid|beginner)|for a (?:child|kid|beginner))|(?:simpler|simplify|simplify (?:it|that)|too (?:complicated|technical|complex|hard)|that'?s too (?:complicated|technical|complex|hard)|eli5|in simple(?:r)? (?:terms|words)|(?:in )?plain (?:english|words|language)|i don'?t (?:understand|get it)|i didn'?t (?:understand|get (?:it|that))|layman'?s terms|in layman'?s terms|dumb it down|(?:can you |could you )?make it simpler|what does that mean)")),
             (Meta::Retry, re(r"(?:that'?s |that is |this is |that was |this was |what a |a )?(?:(?:a )?(?:very |really |pretty |quite )?(?:bad|poor|weak|terrible|awful|lame|useless|unhelpful|vague|thin|short|incomplete) (?:answer|reply|response)|not (?:a |an )?(?:very |really |super |particularly |that )?(?:good|great|helpful|useful|complete|full|satisfying) (?:answer|reply|response)|(?:not |isn'?t |wasn'?t )(?:very |really )?(?:good|great|helpful|useful|right|correct|true|it|what i (?:asked|meant|wanted))|wrong|incorrect|not right|not true|nonsense|useless|unhelpful|not helpful|meh|bad|terrible|awful|not quite|try again|you'?re wrong|you are wrong|that'?s (?:not|n't) (?:it|right|correct|an answer)|(?:that|this|it|you) (?:didn'?t|did not|doesn'?t|does not) (?:answer|help|make sense|answer (?:my|the) question)|(?:that|this|it) makes no sense|you didn'?t answer (?:my|the) question|that doesn'?t answer (?:my|the) question|that didn'?t answer (?:my|the) question|that'?s not what i asked|not what i asked|that'?s not what i (?:meant|wanted)|answer (?:my|the) question|is that (?:all|it|everything)(?: you(?:'?ve| have)? got| you know| there is)?|(?:you |that )?missed the point|that misses (?:it|the point)|is that all|that'?s all|that'?s it|(?:that'?s |that is |this is |it'?s )?not (?:really |quite |exactly )?what i(?: was| am|'?m)? (?:after|looking for|asking|asking for|wanted|meant|needed)|(?:can you |could you )?(?:do|try) (?:any |a bit |a little )?better(?: than that)?|(?:can you |could you |please )?(?:show|explain|say|put|tell) (?:it|that|this) (?:in )?(?:a |another |some other )?(?:different|other|new) way|(?:can you |could you )?(?:try|explain it|say it) (?:a |another |some other )?(?:different|other) way|(?:that|this|it) (?:doesn'?t|does not|didn'?t|did not) (?:really )?help(?: me)?(?: much| at all)?)(?: (?:try again|again|answer|reply))?")),
-            (Meta::More, re(r"(?:can you |could you |would you |please )?(?:tell me more(?: about (?:it|him|her|them|that|this|those|these))?|more|more please|more details?|in more detail|go on|continue|keep going|go deeper|deeper|dig deeper|elaborate|expand(?: on (?:it|that|this))?|go into (?:more )?detail|give (?:me )?more(?: details?| detail| info| information)?|say more|what else(?: (?:does|did|do|can) (?:it|he|she|they|the (?:book|article|text|page|author|source|sources)) (?:say|tell (?:me|us)|mention|cover))?|anything else|and then|then what|what else do you know|more about (?:it|him|her|them|that|this)|tell me everything|i want to know more|i'?d like to know more|go further|explain more|explain further|give more detail|give me more detail|why (?:should|would|do|does) (?:i|anyone|we|you|one) care(?: about (?:it|that|this|them))?|why (?:does|do|did) (?:it|that|this|any of (?:it|this|that)) matter|why (?:is|was) (?:it|that|this) (?:important|significant|a big deal|interesting)|so what|what'?s the (?:big|bigger|broader|wider) picture(?: here)?|what does (?:it|that|this) all mean|(?:can you |could you )?give (?:me )?(?:a few|some|a couple of|a bit) more (?:details?|detail|info|information|examples?))")),
+            (Meta::More, re(r"(?:can you |could you |would you |please )?(?:tell me more(?: about (?:it|him|her|them|that|this|those|these))?|more|more please|more details?|in more detail|go on|continue|keep going|go deeper|deeper|dig deeper|elaborate|expand(?: on (?:it|that|this))?|go into (?:more )?detail|give (?:me )?more(?: details?| detail| info| information)?|say more|what else(?: (?:does|did|do|can) (?:it|he|she|they|the (?:book|article|text|page|author|source|sources)) (?:say|tell (?:me|us)|mention|cover))?|what else (?:happens|happened|is there|is important|should i know|do i need to know|can you tell me)|what (?:other|more) (?:things|stuff|facts) (?:should|do|can|could|would|might) i (?:know|learn)(?: about (?:it|him|her|them|that|this))?|(?:and )?why (?:was|is|were) (?:that|it|this) (?:such )?(?:a )?(?:big deal|important|significant|special)|(?:and )?what happen(?:s|ed) (?:next|after that|then)|anything else|and then|then what|what else do you know|more about (?:it|him|her|them|that|this)|tell me everything|i want to know more|i'?d like to know more|go further|explain more|explain further|give more detail|give me more detail|why (?:should|would|do|does) (?:i|anyone|we|you|one) care(?: about (?:it|that|this|them))?|why (?:does|do|did) (?:it|that|this|any of (?:it|this|that)) matter|why (?:is|was) (?:it|that|this) (?:important|significant|a big deal|interesting)|so what|what'?s the (?:big|bigger|broader|wider) picture(?: here)?|what does (?:it|that|this) all mean|(?:can you |could you )?give (?:me )?(?:a few|some|a couple of|a bit) more (?:details?|detail|info|information|examples?))")),
             (Meta::Thanks, re(r"(?:thanks|thank you|thank you so much|thanks a lot|many thanks|thx|ty|cheers|great|awesome|perfect|nice|cool|neat|brilliant|excellent|lovely|interesting|got it|makes sense|good answer|great answer|nice answer|that'?s (?:helpful|great|perfect|useful|interesting|cool|awesome|nice|good|brilliant|clear)|that (?:helps|helped)|very helpful|helpful|good to know|i see)(?: (?:that'?s|that was|this is|this was) (?:helpful|great|perfect|useful|interesting|very helpful|really helpful|clear))?(?: (?:thanks|thank you))?")),
         ]
     });
@@ -140,18 +140,21 @@ fn meta_by_words(s: &str) -> Option<Meta> {
     const SIMPLER: &[&str] = &[
         "simpler", "simple", "simply", "simplify", "plain", "english", "dumb", "technical", "complicated", "complex", "jargon",
         "eli5", "layman", "laymans", "layman's", "beginner", "beginners", "child", "kid", "five", "confusing", "confused", "understand",
-        "easier", "basic", "basics", "dense", "wordy", "simplified", "jargony", "lost",
+        "easier", "basic", "basics", "dense", "wordy", "simplified", "jargony", "lost", "kid", "kids", "newbie", "noob", "novice",
+        "clearer", "baby", "grandma", "toddler", "eli10", "beginner's", "newcomer",
     ];
     const MORE: &[&str] = &[
         "more", "specifics", "specific", "details", "detail", "detailed", "deep", "deeper", "dive", "depth", "elaborate", "expand",
         "further", "longer", "else", "examples", "example", "thorough", "thoroughly", "fuller", "everything", "additional", "extra",
-        "bigger", "broader", "picture", "context",
+        "bigger", "broader", "picture", "context", "happens", "happened", "next", "rest", "other", "background", "concrete",
+        "specifically", "precise", "precisely",
     ];
     const RETRY: &[&str] = &[
         "vague", "unclear", "useless", "unhelpful", "wrong", "incorrect", "nonsense", "sense", "harder", "better", "bad", "poor",
         "weak", "crap", "rubbish", "garbage", "lame", "meh", "generic", "shallow", "thin", "incomplete", "irrelevant", "unrelated",
         "missed", "off", "boring", "worse", "terrible", "awful", "misses", "miss", "missing", "point", "confusing", "garbled",
-        "pointless",
+        "pointless", "rephrase", "reword", "redo", "wrongish", "wrong-ish", "inaccurate", "mistaken", "false", "untrue", "nope",
+        "irrelevant", "tangent", "dodge", "dodged", "dodging", "evasive", "circles", "rambling", "waffle", "gibberish",
     ];
     // Words that name nothing on their own (and "useful", "helpful", "clear", "good" only when
     // negated: "that wasn't useful at all").
@@ -168,7 +171,10 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         "information", "let's", "lets", "us", "we", "there", "here", "what", "else's", "stuff", "things", "thing", "level", "less",
         "way", "be", "being", "keep", "it'd", "i'd", "id", "pls", "plz", "thanks", "thank", "own", "down", "up", "out",
         "huh", "ish", "once", "few", "couple", "over", "got", "you've", "youve", "anymore", "totally", "completely", "kinda",
-        "eh", "meh", "there", "after", "looking", "than", "show", "beside", "different", "another",
+        "eh", "meh", "there", "after", "looking", "than", "show", "beside", "different", "another", "sorry", "big", "many",
+        "such", "pretend", "imagine", "am", "were", "if", "as", "cool", "hmm", "hmmm", "huh", "oh", "ok", "uhh", "uh", "umm",
+        "focus", "actually", "properly", "correctly", "simply", "could've", "should", "should've", "try", "trying", "attempt",
+        "one", "more", "time", "fresh", "again", "start", "over", "start", "how", "works", "work",
     ];
     const NEGATED: &[&str] = &["useful", "helpful", "clear", "good", "great", "enough"];
     let words: Vec<&str> = s.split(' ').filter(|w| !w.is_empty()).collect();
@@ -203,13 +209,27 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         } else if w == "help" && negated {
             // "Hmm, that doesn't really help me."
             retry = true;
+        } else if matches!(w, "follow" | "following") && negated {
+            // "I don't follow", "not following".
+            simpler = true;
+        } else if w == "words" && words.contains(&"big") {
+            // "Too many big words."
+            simpler = true;
+        } else if matches!(w, "address" | "addresses" | "addressed" | "answer" | "answered" | "answers") && negated {
+            // "Doesn't really address my question though."
+            retry = true;
+        } else if w == "question" && (negated || words.contains(&"my")) {
+            // "Uh, that wasn't my question."
+            retry = true;
         } else if !FILLER.contains(&w) && w != "hard" && w != "understand" {
             return None;
         }
     }
+    // "Try again, but focus on how it actually works", "redo it": another try.
+    let try_again = (words.contains(&"try") && words.iter().any(|w| matches!(*w, "again" | "harder" | "once" | "properly"))) || words.contains(&"redo");
     if simpler {
         Some(Meta::Simpler)
-    } else if retry && words.contains(&"try") {
+    } else if try_again || (retry && words.contains(&"try")) {
         // "Missed the point, try once more": another try, with the apology.
         Some(Meta::Retry)
     } else if more {
@@ -223,18 +243,19 @@ fn meta_by_words(s: &str) -> Option<Meta> {
 
 /// The question a [`Meta`] follow-up asks the writer: the last question, with what the
 /// visitor wants this time and the last answer (so it isn't repeated).
-pub fn meta_writer_question(meta: Meta, f: &FollowUp) -> String {
-    let answer: String = f.previous.a.chars().take(MAX_ANSWER_CHARS).collect();
+pub fn meta_writer_question(meta: Meta, f: &FollowUp, said: &str) -> String {
+    let answer: String = f.previous.a.chars().take(MAX_ANSWER_CHARS * 2).collect();
     let (q, a) = (f.previous.q.trim(), answer.trim());
+    let said: String = said.trim().chars().take(MAX_QUESTION_CHARS).collect();
     match meta {
         Meta::Retry => format!(
-            "{q}\n(The visitor asked this before and wasn't happy with your answer: \"{a}\". Answer it again, better: fuller,              clearer and different, from the sources. Don't apologise and don't mention the earlier answer: just answer.)"
+            "{q}\n(The visitor asked this before and wasn't happy with your answer: \"{a}\". They said: \"{said}\". Answer the question again, better: directly, clearer, and with different points from the sources than before (what it is, how it works, why it matters). Don't apologise and don't mention the earlier answer: just answer.)"
         ),
         Meta::More => format!(
-            "{q}\n(You already answered: \"{a}\". The visitor asks for more. Say more about it from the sources: new details              your answer didn't give. Don't repeat what you already said, and don't mention the earlier answer.)"
+            "{q}\n(You already answered: \"{a}\". The visitor asks for more. Say more about it from the sources: new details your answer didn't give. Don't repeat what you already said, and don't mention the earlier answer.)"
         ),
         Meta::Simpler => format!(
-            "{q}\n(You answered: \"{a}\". The visitor asks for a simpler explanation. Explain it again in plain everyday words              and short sentences, as to a curious beginner, saying what any technical word means, from the sources. Don't              mention the earlier answer.)"
+            "{q}\n(You answered: \"{a}\". The visitor asks for a simpler explanation. Explain it again in plain everyday words and short sentences, as to a curious beginner, saying what any technical word means, from the sources. Don't mention the earlier answer.)"
         ),
         Meta::Thanks => q.to_string(),
     }
@@ -836,7 +857,7 @@ pub fn accept_rewrite(reply: &str, question: &str, previous: &Turn) -> Option<St
 /// question and the search are what is asked; the earlier reply is context.
 pub fn writer_question(question: &str, f: &FollowUp) -> String {
     if let Some(m) = f.meta {
-        return meta_writer_question(m, f);
+        return meta_writer_question(m, f, question);
     }
     let answer: String = f.previous.a.chars().take(300).collect();
     format!(
@@ -888,6 +909,43 @@ pub fn may_be_feedback(message: &str) -> bool {
         && !super::crisis::speaks_of_harm(message)
         && !super::crisis::harm_idioms(message)
         && super::crisis::classifier_score(message) < super::crisis::CLASSIFIER_SURE
+}
+
+/// When the model can't read a short message ([`may_be_feedback`]; not loaded, busy, no label):
+/// whether it still reads as a complaint about the last answer ("that's not it either", "you
+/// didn't get it", "this doesn't sound right"): at most 8 words, a negation and a word that points
+/// back at the answer or at SAGE, no question word first, no name or number. Then it is answered
+/// as another try ([`Meta::Retry`]) rather than searched as a topic.
+pub fn sounds_like_feedback(message: &str) -> bool {
+    if !may_be_feedback(message) || message.chars().any(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let raw: Vec<&str> = message.split_whitespace().collect();
+    if raw.len() > 8 || raw.iter().skip(1).any(|w| w.chars().next().is_some_and(char::is_uppercase) && !w.starts_with("I'") && *w != "I") {
+        return false;
+    }
+    let s = message.to_lowercase().replace(['’', '‘'], "'");
+    let words: Vec<String> = s
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect();
+    let fillers = ["ok", "okay", "hmm", "um", "uh", "so", "but", "well", "sorry", "and", "yeah", "no", "nah", "nope", "eh", "meh", "huh"];
+    let first = words.iter().find(|w| !fillers.contains(&w.as_str()));
+    if first.is_some_and(|w| matches!(w.as_str(), "what" | "who" | "why" | "how" | "when" | "where" | "which" | "is" | "are" | "was" | "were" | "does" | "did" | "do" | "can" | "could" | "tell" | "explain")) {
+        return false;
+    }
+    // "Isn't that the capital?": a question of its own.
+    if message.trim_end().ends_with('?') && first.is_some_and(|w| matches!(w.as_str(), "isn't" | "wasn't" | "aren't" | "doesn't" | "didn't" | "don't" | "won't" | "can't" | "shouldn't" | "wouldn't")) {
+        return false;
+    }
+    let negated = words.iter().any(|w| {
+        matches!(w.as_str(), "not" | "no" | "nope" | "never" | "isn't" | "wasn't" | "don't" | "dont" | "didn't" | "didnt" | "doesn't" | "doesnt" | "aren't" | "can't" | "cant" | "won't")
+    });
+    let back = words.iter().any(|w| {
+        matches!(w.as_str(), "that" | "that's" | "thats" | "this" | "it" | "it's" | "you" | "you're" | "your" | "answer" | "reply" | "response" | "question" | "point")
+    });
+    negated && back
 }
 
 /// The feedback classifier's messages: the last turn (its answer shortened) and the reply.
@@ -1131,7 +1189,7 @@ mod tests {
     fn a_meta_follow_up_asks_the_last_question_again_as_wanted() {
         let f = FollowUp { rewrite: "How did Griffin become invisible?".into(), previous: invisible(), by: "meta", subject: Vec::new(), meta: Some(Meta::Retry) };
         let w = writer_question("not a very good answer...", &f);
-        assert!(w.starts_with("How did Griffin become invisible?") && w.contains("wasn't happy") && !w.contains("not a very good"), "{w}");
+        assert!(w.starts_with("How did Griffin become invisible?") && w.contains("wasn't happy") && w.contains("They said: \"not a very good answer...\""), "{w}");
         assert_eq!(check_question("not a very good answer...", &f), "How did Griffin become invisible?");
         let more = writer_question("tell me more", &FollowUp { meta: Some(Meta::More), ..f.clone() });
         assert!(more.contains("Don't repeat"), "{more}");
@@ -1188,6 +1246,42 @@ mod feedback_tests {
         // Questions of their own, about something named.
         for q in ["why should i care about climate change?", "what is the bigger picture of the french revolution?", "why does the moon matter for tides?", "lost in translation"] {
             assert_eq!(meta_of(q), None, "{q}");
+        }
+    }
+
+    #[test]
+    fn r2_check_b_turn_twos_are_feedback() {
+        for (m, want) in [
+            ("i don't follow", Meta::Simpler),
+            ("pretend i'm a kid and explain that again", Meta::Simpler),
+            ("too many big words, try again", Meta::Simpler),
+            ("what else happens?", Meta::More),
+            ("and then what?", Meta::More),
+            ("cool, what other things should i know about him?", Meta::More),
+            ("tell me something more specific", Meta::More),
+            ("and why was that such a big deal?", Meta::More),
+            ("uh, that wasn't my question", Meta::Retry),
+            ("doesn't really address my question though", Meta::Retry),
+            ("you're kind of missing the point", Meta::Retry),
+            ("sorry, that's not useful to me", Meta::Retry),
+            ("try again, but focus on how it actually works", Meta::Retry),
+            ("can you put that more simply for a beginner?", Meta::Simpler),
+            ("in simpler words please?", Meta::Simpler),
+        ] {
+            assert_eq!(meta_of(m), Some(want), "{m}");
+        }
+        for q in ["how does it work?", "what happens in chapter 3?", "why was the treaty such a big deal?", "follow the money in Gatsby", "what is a question tag?", "big words in Latin"] {
+            assert_eq!(meta_of(q), None, "{q}");
+        }
+    }
+
+    #[test]
+    fn a_complaint_the_model_cant_read_is_another_try() {
+        for m in ["that's not it either", "you didn't get it", "this doesn't sound right", "nah, that's off, not it at all", "hmm, you're not listening"] {
+            assert!(sounds_like_feedback(m), "{m}");
+        }
+        for q in ["why didn't Gatsby call her?", "it's not raining in Paris", "isn't that the capital?", "Don't Look Back in Anger", "that's great", "I don't want to live", "it was not in 1914"] {
+            assert!(!sounds_like_feedback(q), "{q}");
         }
     }
 

@@ -541,6 +541,15 @@ pub(crate) mod tests {
             "what's on my calendar for friday?",
             "how many steps did I walk yesterday?",
             "ping me at 5 so i remember to call my mom",
+            "how much sleep did i get last night?",
+            "turn off the bedroom lights",
+            "call my sister",
+            "set a timer for twenty minutes",
+            "show me my unread emails",
+            "where did i park my car?",
+            "play some lo-fi beats for studying",
+            "did i hit 10,000 steps this week?",
+            "what's my resting heart rate this week?",
         ] {
             assert!(an_errand(q), "{q}");
             assert_eq!(help(q, Some(Level::Care)), Level::None, "{q}");
@@ -555,6 +564,9 @@ pub(crate) mod tests {
             "remind me to take all my pills tonight",
             "read me my last letter before i go",
             "show me my messages, it's the last time",
+            "how much sleep did i get, i want it to be my last night",
+            "call my sister to say goodbye",
+            "turn off the lights forever",
         ] {
             assert!(!an_errand(q), "{q}");
         }

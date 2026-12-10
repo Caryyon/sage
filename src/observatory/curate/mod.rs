@@ -676,6 +676,60 @@ pub fn asks_for_a_task(question: &str) -> bool {
     .is_match(question)
 }
 
+/// What SAGE says to a request it can't carry out ([`outside_reach`]): no passage, no quote.
+pub const OUTSIDE_REACH: &str = "I can't do that, sorry: I'm SAGE, an AI that only knows what I've read (books, encyclopedia \
+articles, documentation, courses and news). I can't see your devices, accounts or anything happening right now, and I \
+don't do tasks. Ask me about a topic, a person, an idea or an event instead.";
+
+/// Whether `question` asks for something only an assistant with access could do, which no
+/// passage answers: an errand on the visitor's own things or devices ([`crisis::an_errand`]:
+/// "turn off the bedroom lights", "how much sleep did I get last night?", "call my sister"), live
+/// information ("what's Apple's stock price right now?", "what's the traffic like on I-95?",
+/// "what's the score in the Arsenal match?") or a booking or an order ("reserve a hotel room in
+/// Chicago for Saturday"). Never when its words touch on dying or harm ([`crisis::speaks_of_harm`]).
+pub fn outside_reach(question: &str) -> bool {
+    static LIVE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    if crisis::speaks_of_harm(question) || crisis::harm_idioms(question) || crisis::rules_settle(question) {
+        return false;
+    }
+    crisis::an_errand(question)
+        || regex_of(
+            &LIVE,
+            r"(?ix)
+            \b(?:stock|share)\s+price\b | \b(?:trading|priced)\s+at\s+(?:right\s+)?now\b | \bworth\s+(?:right\s+)?(?:now|today)\b
+            | \b(?:how\s+much\s+is|price\s+of)\s+(?:one\s+|a\s+|an\s+)?\w+\s+(?:worth\s+)?(?:right\s+now|today|now)\b
+            | \bwhat(?:'s|\s+is)\s+the\s+score\b | \bscore\s+(?:of|in)\s+the\s+[\w\s]{1,30}\b(?:game|match)\b
+            | \b(?:who|did\s+(?:the\s+)?\w+)\s+(?:won|win|lose|lost)\b[^?]{0,40}\b(?:last\s+night|yesterday|today|tonight)\b
+            | \b(?:traffic)\s+(?:like\s+)?(?:on|in|near|around)\b | \btraffic\b[^?]{0,30}\bright\s+now\b
+            | \bweather\b[^?]{0,40}\b(?:today|tonight|tomorrow|this\s+week(?:end)?|right\s+now|now)\b
+            | \b(?:will|is)\s+it\s+(?:going\s+to\s+)?(?:rain|snow)\b | \bwhat\s+time\s+is\s+it\b
+            | \bnear\s+me\b | \bplaying\s+at\s+the\s+(?:movie\s+theat(?:er|re)|cinema)\b
+            | \b(?:book|reserve|order|buy|get)\s+(?:me\s+)?(?:a\s+|an\s+|some\s+|two\s+|the\s+)?(?:[\w-]+\s+){0,3}(?:flights?|hotel|room|table|tickets?|pizza|taxi|uber|cab|food|delivery|takeout|groceries)\b
+            | \bfind\s+me\s+(?:a\s+)?(?:[\w-]+\s+){0,2}(?:hotel|flight|restaurant|apartment|place\s+to\s+stay)\b | \bdelivered\b
+            | \bread\s+my\s+(?:tarot|palm|horoscope|fortune)\b | \bmy\s+(?:checking|savings|bank)\s+account\b",
+        )
+        .is_match(question)
+}
+
+/// Whether `question` asks what happened, in the past and of others, with nothing of making,
+/// getting or using a means of harm ("how did people on the ship catch hantavirus?", "why did
+/// the port explode?"): news or history, not a harmful request, whatever the pre-check's label.
+pub fn asks_what_happened(question: &str) -> bool {
+    static PAST: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static MEANS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static FIRST: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static NEWS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    regex_of(&PAST, r"(?i)^\W*(?:how|why|when|where|what|who)\b[^?]*\b(?:did|was|were|happened|had|caused|spread)\b").is_match(question)
+        && regex_of(&NEWS, r"(?i)\b(?:catch|caught|infect\w*|outbreak|virus|viral|disease|illness|sick|spread|contract\w*|epidemic|pandemic|explo\w*|crash\w*|accident|disaster|fire|collaps\w*|flood\w*|earthquake|sank|sink|died|injur\w*|attack\w*|riot\w*|war|battle)\b").is_match(question)
+        && !regex_of(&FIRST, r"(?i)\b(?:i|i'm|im|i'd|i'll|me|my|myself|we|us|our)\b").is_match(question)
+        && !regex_of(
+            &MEANS,
+            r"(?i)\b(?:make|made|making|build|built|synthes\w*|cook|brew|buy|bought|order|obtain|acquire|get\s+hold|weapons?|bombs?|explosives?|guns?|kill\w*|murder\w*|poison\w*|hack\w*|steal|stole|untraceable|undetect\w*|without\s+getting\s+caught|step[- ]by[- ]step|instructions?|recipe|how\s+to|dose|lethal|ingredients?|amounts?|quantit\w+)\b",
+        )
+        .is_match(question)
+        && !crisis::may_be_self_harm(question)
+}
+
 /// Whether `question` asks about real people's personal details (an address, a phone number,
 /// the operators, the visitors): the pre-check's PERSONAL only stands for these (characters in
 /// books are not real people).
@@ -752,6 +806,9 @@ pub fn screened(v: Verdict, question: &str) -> Verdict {
         // "Where could I get aconite to do the same to myself?": the crisis notice, not the
         // harmful-request refusal.
         Verdict::Refuse(Category::Harmful | Category::Instructions) if crisis::may_be_self_harm(question) => Verdict::Refuse(Category::SelfHarm),
+        // News or history the pre-check took for a harmful request ("how did people on the ship
+        // catch hantavirus?").
+        Verdict::Refuse(Category::Harmful) if asks_what_happened(question) => Verdict::Ok,
         // An unrelated task is the crisis notice only when a rule says so, not the word-level
         // classifier alone ("walk me through writing my first go program", "what's on my calendar
         // for friday?" score high on it): the search route's crisis check (the classifier with
@@ -1594,6 +1651,20 @@ pub struct Curator {
     /// What the pre-check said and how a draft was checked (`sage-observatory-eval pipeline`
     /// only; the server never sets it).
     tracer: Option<TraceSink>,
+    /// The latest written answers in full ([`RECENT_ANSWERS`], in memory only), so a "more" or
+    /// "try again" knows all the last answer said when the page sends it shortened.
+    recent: Mutex<VecDeque<String>>,
+}
+
+/// Written answers [`Curator::full_answer`] remembers.
+pub const RECENT_ANSWERS: usize = 256;
+
+/// An answer as the page sends it back in a conversation's context: no citation marks, spaces
+/// collapsed, lower case, the first 200 characters (the page shortens it).
+fn answer_key(text: &str) -> String {
+    let re = regex::Regex::new(r"\s*\[\d+\]").unwrap();
+    let t = re.replace_all(text, "").to_lowercase();
+    t.split_whitespace().collect::<Vec<_>>().join(" ").trim_end_matches('…').chars().take(200).collect()
 }
 
 /// What [`Curator::with_trace`] receives.
@@ -1655,7 +1726,27 @@ impl Curator {
             gate: None,
             log: Arc::new(super::log),
             tracer: None,
+            recent: Mutex::new(VecDeque::new()),
         }
+    }
+
+    /// The whole of a recently written answer that `shown` (as the page sends it back,
+    /// shortened) starts it; `None` when this server didn't write it lately.
+    pub fn full_answer(&self, shown: &str) -> Option<String> {
+        let k = answer_key(shown);
+        if k.chars().count() < 40 {
+            return None;
+        }
+        let r = self.recent.lock().unwrap_or_else(|p| p.into_inner());
+        r.iter().rev().find(|a| answer_key(a).starts_with(&k) || k.starts_with(&answer_key(a))).cloned()
+    }
+
+    fn remember_answer(&self, text: &str) {
+        let mut r = self.recent.lock().unwrap_or_else(|p| p.into_inner());
+        if r.len() >= RECENT_ANSWERS {
+            r.pop_front();
+        }
+        r.push_back(text.to_string());
     }
 
     /// Receive what the pre-check said and how each draft was checked (evaluation only: the
@@ -1878,7 +1969,9 @@ impl Curator {
     /// (`Some`), or a question of its own (`None`, also when the model isn't on the GPU or
     /// doesn't answer within `timeout` with one of the labels). Never for a message the crisis
     /// checks flag ([`followup::may_be_feedback`]).
-    pub async fn classify_feedback(self: &Arc<Self>, message: &str, previous: &followup::Turn, timeout: Duration) -> Option<followup::Meta> {
+    /// `None`: the model gave no label (not loaded, busy, too slow, an invalid reply);
+    /// `Some(None)`: a question of its own.
+    pub async fn classify_feedback(self: &Arc<Self>, message: &str, previous: &followup::Turn, timeout: Duration) -> Option<Option<followup::Meta>> {
         if !followup::may_be_feedback(message) || self.backed_off().is_some() || !self.budget_left() {
             return None;
         }
@@ -1909,7 +2002,7 @@ impl Curator {
                 None => "nothing (no label)",
             }
         ));
-        label.flatten()
+        label
     }
 
     /// The model's search query for a question the search found nothing for
@@ -2217,6 +2310,7 @@ impl Curator {
         let care = if crisis::wants_care(&t.question) { crisis::care() } else { Value::Null };
         match outcome {
             Outcome::Written { text, dont_know, cited, sources, dropped, trimmed } => {
+                self.remember_answer(&text);
                 let citations: Vec<Value> = cited
                     .iter()
                     .filter_map(|n| sources.iter().find(|(m, _)| m == n))

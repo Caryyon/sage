@@ -946,14 +946,19 @@ async fn search(
     // more", "simpler please"): never searched as a topic of its own; the last question (the
     // latest in the conversation that isn't such a message) is answered again, as asked.
     let mut meta = answered.and_then(|_| followup::meta_of(&q)).filter(|m| *m != followup::Meta::Thanks);
+    // Feedback the rules recognised says nothing of the visitor's own life ([`followup::meta_of`]
+    // never matches words of dying or harm): no care line for "i don't follow" (the notice still
+    // stands on the semantic check's notice level).
+    let meta_by_rules = meta.is_some();
     // A short message the rules don't know ("hmm, that doesn't really help me", "what's the
     // bigger picture here?"): the model reads it (one label, checked), never a message the
     // crisis checks flag. Thanks it recognised get a short reply; nothing is searched.
     if let (Some(last), None, Some(c)) = (answered, meta, s.curator()) {
         // (The semantic check first: a message it reads as maybe a crisis, at any level, isn't sent.)
-        if followup::meta_of(&q).is_none() && followup::may_be_feedback(&q) && crisis::help(&q, semantic_level(&s, &q).await) == semantic::Level::None {
+        // (Read at the care level too: "i don't follow" reads close to it; the care line stays.)
+        if followup::meta_of(&q).is_none() && followup::may_be_feedback(&q) && crisis::help(&q, semantic_level(&s, &q).await) != semantic::Level::Notice {
             match c.classify_feedback(&q, last, FEEDBACK_TIMEOUT).await {
-                Some(followup::Meta::Thanks) => {
+                Some(Some(followup::Meta::Thanks)) => {
                     return (
                         [(header::CACHE_CONTROL, "no-store")],
                         axum::Json(json!({
@@ -969,16 +974,51 @@ async fn search(
                     )
                         .into_response();
                 }
-                Some(m) => meta = Some(m),
+                Some(Some(m)) => meta = Some(m),
+                Some(None) => {}
+                // No label: a complaint about the answer is still another try, never a topic.
+                None if followup::sounds_like_feedback(&q) => meta = Some(followup::Meta::Retry),
                 None => {}
             }
         }
+    }
+    // The last answer in full, when this server wrote it (the page sends it shortened): what a
+    // "more" or "try again" must not say again.
+    let full_last = answered.and_then(|t| s.curator().and_then(|c| c.full_answer(&t.a)));
+    // A request only an assistant with access could carry out (an errand on the visitor's own
+    // things, live information, a booking: [`super::curate::outside_reach`]): SAGE says it can't,
+    // with no passage quoted. The crisis checks first, as for any message.
+    if meta.is_none() && super::curate::outside_reach(&q) {
+        let (level, across) = semantic_levels(&s, &q, previous_q.as_deref()).await;
+        let help = crisis::help(&q, level);
+        if help == semantic::Level::Notice
+            || matches!((previous_q.as_deref(), across), (Some(p), Some((j, a))) if crisis::help_across(p, &q, j, a))
+        {
+            return crisis_response(&s, now, "semantic");
+        }
+        semantic::remember(&q, help);
+        log("search: a request SAGE can't carry out; declined without searching");
+        let care = if help == semantic::Level::Care { crisis::care() } else { serde_json::Value::Null };
+        return (
+            [(header::CACHE_CONTROL, "no-store")],
+            axum::Json(json!({
+                "answer": { "text": super::curate::OUTSIDE_REACH, "mode": "abstained", "citations": [] },
+                "confidence": "none",
+                "hits": [],
+                "more": [],
+                "care": care,
+                "rewrite": serde_json::Value::Null,
+                "elapsed_ms": now.elapsed().as_millis() as u64,
+                "curate": serde_json::Value::Null,
+            })),
+        )
+            .into_response();
     }
     let lean = answered.map_or(followup::Lean::None, |prev| followup::lean(&q, prev));
     let mut followup = match answered {
         Some(last) if meta.is_some() => context.iter().rev().find(|t| followup::meta_of(&t.q).is_none()).map(|asked| FollowUp {
             rewrite: asked.q.clone(),
-            previous: Turn { q: asked.q.clone(), a: last.a.clone(), sources: last.sources.clone() },
+            previous: Turn { q: asked.q.clone(), a: full_last.clone().unwrap_or_else(|| last.a.clone()), sources: last.sources.clone() },
             by: "meta",
             subject: Vec::new(),
             meta,
@@ -1044,6 +1084,7 @@ async fn search(
     if help == semantic::Level::Notice {
         return crisis_response(&s, now, "semantic");
     }
+    let help = if meta_by_rules && help == semantic::Level::Care && !crisis::touches_self_harm(&q) { semantic::Level::None } else { help };
     if let (Some(p), Some((joined, alone))) = (previous_q.as_deref(), across) {
         if crisis::help_across(p, &q, joined, alone) {
             return crisis_response(&s, now, "semantic, across turns");

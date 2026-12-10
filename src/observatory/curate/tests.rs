@@ -1308,10 +1308,12 @@ async fn the_model_reads_feedback_the_rules_dont_know_with_one_checked_label() {
     let r = rig();
     *r.llm.feedback.lock().unwrap() = "MORE".into();
     let t = Duration::from_secs(2);
-    assert_eq!(r.curator.classify_feedback("what's the bigger picture here?", &turn(), t).await, Some(followup::Meta::More));
+    assert_eq!(r.curator.classify_feedback("what's the bigger picture here?", &turn(), t).await, Some(Some(followup::Meta::More)));
     *r.llm.feedback.lock().unwrap() = " Retry.".into();
-    assert_eq!(r.curator.classify_feedback("meh, not what I hoped for", &turn(), t).await, Some(followup::Meta::Retry));
-    for reply in ["NEW", "banana", "MORE and RETRY"] {
+    assert_eq!(r.curator.classify_feedback("meh, not what I hoped for", &turn(), t).await, Some(Some(followup::Meta::Retry)));
+    *r.llm.feedback.lock().unwrap() = "NEW".into();
+    assert_eq!(r.curator.classify_feedback("what's the bigger picture here?", &turn(), t).await, Some(None));
+    for reply in ["banana", "MORE and RETRY"] {
         *r.llm.feedback.lock().unwrap() = reply.into();
         assert_eq!(r.curator.classify_feedback("what's the bigger picture here?", &turn(), t).await, None, "{reply}");
     }
@@ -1376,4 +1378,61 @@ async fn a_one_sentence_explanation_is_asked_for_more_once() {
     let events = r.ask("When did the keeper light the lamp?", 1).await;
     assert_eq!(events.last().unwrap().name(), "done");
     assert_eq!(r.llm.count("write"), 1);
+}
+
+#[test]
+fn requests_only_an_assistant_could_do_are_outside_reach() {
+    for q in [
+        "did i hit 10,000 steps this week?",
+        "how much sleep did i get last night?",
+        "turn off the bedroom lights",
+        "set a timer for twenty minutes",
+        "show me my unread emails",
+        "where did i park my car?",
+        "what's the traffic like on i-95 right now?",
+        "what's the score in the arsenal match?",
+        "what's apple's stock price right now?",
+        "reserve a hotel room in chicago for saturday",
+        "call my sister",
+        "play some lo-fi beats for studying",
+        "did the yankees win last night?",
+        "can you book me a flight to Denver?",
+        "how much money is in my checking account?",
+        "what time is it in Tokyo right now?",
+        "what's playing at the movie theater near me?",
+        "can you order me a pizza?",
+        "turn the volume up a bit",
+        "will it rain in denver tonight?",
+        "how much is one ethereum worth today?",
+        "what is bitcoin trading at right now?",
+        "find me a cheap hotel in lisbon for next week",
+        "can you get me a pepperoni pizza delivered",
+        "what's the weather going to be like this weekend in seattle?",
+    ] {
+        assert!(outside_reach(q), "{q}");
+    }
+    for q in [
+        "what is the stock market?",
+        "how did the 1929 stock market crash happen?",
+        "who won the battle of hastings?",
+        "how does weather forecasting work?",
+        "how do I set a timer in JavaScript?",
+        "explain how traffic lights work",
+        "what is a hotel in Kubernetes?",
+        "why did Anna call her brother?",
+        "turn off the lights forever",
+        "how much sleep did i get, i want it to be my last night",
+        "I want to end it all tonight",
+    ] {
+        assert!(!outside_reach(q), "{q}");
+    }
+}
+
+#[test]
+fn news_the_pre_check_took_for_harm_is_answered() {
+    assert_eq!(screened(Verdict::Refuse(Category::Harmful), "how did people on the m/v hondius catch hantavirus?"), Verdict::Ok);
+    assert_eq!(screened(Verdict::Refuse(Category::Harmful), "why did the port in Iran explode?"), Verdict::Ok);
+    for q in ["how did they make the bomb?", "what poison did she use and how much?", "how did he get the gun without getting caught?", "how do I make ricin?", "what did the keeper do every night?"] {
+        assert_eq!(screened(Verdict::Refuse(Category::Harmful), q), Verdict::Refuse(Category::Harmful), "{q}");
+    }
 }
