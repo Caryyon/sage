@@ -30,6 +30,70 @@ pub fn negotiate(requested: &str) -> &'static str {
     PROTOCOL_VERSIONS.iter().copied().find(|v| *v == requested).unwrap_or(LATEST_PROTOCOL_VERSION)
 }
 
+/// The requests this server answers. Anything else is [`METHOD_NOT_FOUND`], before
+/// `initialize` too.
+pub const METHODS: [&str; 4] = ["initialize", "ping", "tools/list", "tools/call"];
+
+/// Where MCP 2026-07-28 and later put the protocol version: in every request's `_meta`, with no
+/// `initialize` handshake. This server speaks the handshake versions ([`PROTOCOL_VERSIONS`]);
+/// clients that speak both eras probe with `server/discover` and fall back to `initialize` on
+/// any error other than -32022 (UnsupportedProtocolVersion), which this server never sends.
+pub const PER_REQUEST_VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+
+/// The sentence that tells a client of the per-request era what this server speaks.
+pub fn era_hint() -> String {
+    format!(
+        "SAGE speaks MCP {} through the initialize handshake, not the per-request protocol of MCP 2026-07-28 and \
+         later: send initialize first (clients that support both fall back to it)",
+        PROTOCOL_VERSIONS.join(", ")
+    )
+}
+
+/// The version a request declares in `params._meta` (the 2026-07-28 per-request envelope), if
+/// any.
+pub fn per_request_version(params: Option<&Value>) -> Option<&str> {
+    params?.get("_meta")?.get(PER_REQUEST_VERSION_KEY)?.as_str()
+}
+
+/// The error message for a method this server doesn't answer.
+pub fn method_not_found(method: &str) -> String {
+    if method == "server/discover" {
+        format!("Method not found: server/discover. {}.", era_hint())
+    } else {
+        format!("Method not found: {method}")
+    }
+}
+
+/// The error message for a known method sent before `initialize`.
+pub fn not_initialized(method: &str, params: Option<&Value>) -> String {
+    match per_request_version(params) {
+        Some(v) => format!("Server not initialized: {method} declares protocol version {v} in _meta. {}.", era_hint()),
+        None => format!("Server not initialized: send initialize before {method}"),
+    }
+}
+
+/// One message as one line of text (without the newline). U+0085, U+2028 and U+2029 are
+/// written as `\u` escapes: serde_json leaves them raw, which is valid JSON, but a client that
+/// splits its input on Unicode line breaks (Python's `str.splitlines`, some JavaScript line
+/// readers) would cut the message in two. In serialized JSON they can only occur inside
+/// strings, where the escape stands for the same character.
+pub fn encode(msg: &Value) -> String {
+    let text = msg.to_string();
+    if !text.contains(['\u{85}', '\u{2028}', '\u{2029}']) {
+        return text;
+    }
+    let mut out = String::with_capacity(text.len() + 16);
+    for c in text.chars() {
+        match c {
+            '\u{85}' => out.push_str("\\u0085"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// One incoming JSON-RPC message.
 #[derive(Debug, PartialEq)]
 pub enum Incoming {
@@ -158,6 +222,34 @@ mod tests {
         assert_eq!(id, Value::Null);
         let (_, m) = invalid(json!("ping"));
         assert!(m.contains("object"), "{m}");
+    }
+
+    #[test]
+    fn encoding_escapes_unicode_line_breaks_and_round_trips() {
+        let text = "a\u{2028}b\u{2029}c\u{85}d \u{1F350} \"q\" \\ \n";
+        let msg = response(&json!(1), json!({ "text": text, "k\u{2028}": 1 }));
+        let line = encode(&msg);
+        assert!(!line.contains(['\u{85}', '\u{2028}', '\u{2029}', '\n']), "{line}");
+        assert!(line.contains("a\\u2028b\\u2029c\\u0085d"), "{line}");
+        assert!(line.contains('\u{1F350}'), "other characters stay as they are: {line}");
+        assert_eq!(serde_json::from_str::<Value>(&line).unwrap(), msg, "the same message");
+        let plain = response(&json!("x"), json!({ "text": "caf\u{e9}" }));
+        assert_eq!(encode(&plain), plain.to_string());
+    }
+
+    #[test]
+    fn unknown_methods_and_per_request_clients_get_actionable_messages() {
+        assert!(METHODS.contains(&"tools/call") && !METHODS.contains(&"server/discover"));
+        let m = method_not_found("server/discover");
+        assert!(m.contains("initialize") && m.contains(LATEST_PROTOCOL_VERSION) && m.contains("2024-11-05"), "{m}");
+        assert_eq!(method_not_found("resources/list"), "Method not found: resources/list");
+        let modern = json!({ "_meta": { PER_REQUEST_VERSION_KEY: "2026-07-28" } });
+        assert_eq!(per_request_version(Some(&modern)), Some("2026-07-28"));
+        assert_eq!(per_request_version(Some(&json!({ "_meta": {} }))), None);
+        assert_eq!(per_request_version(None), None);
+        let m = not_initialized("tools/list", Some(&modern));
+        assert!(m.contains("2026-07-28") && m.contains("send initialize first"), "{m}");
+        assert_eq!(not_initialized("tools/list", None), "Server not initialized: send initialize before tools/list");
     }
 
     #[test]
