@@ -76,7 +76,7 @@ pub fn key_terms(question: &str) -> Option<String> {
 pub fn wants_requery(question: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        Regex::new(r"(?i)^\s*(?:(?:hi|hey|ok|okay|so|please|sage)[,!.]?\s+)*(?:what|what's|whats|how|why|who|which|where|when|tell me|teach me|give me|explain|describe)\b").unwrap()
+        Regex::new(r"(?i)^\s*(?:(?:hi|hey|ok|okay|so|please|sage)[,!.]?\s+)*(?:in (?:plain|simple|simpler|everyday) (?:terms|words|english)[,:]?\s+)?(?:what|what's|whats|how|why|who|which|where|when|tell me|teach me|give me|explain|describe|does|do|is|are|was|were|did|should|any|are there|is there)\b").unwrap()
     });
     (super::checks::is_explain(question) || re.is_match(question)) && !super::asks_for_a_task(question)
 }
@@ -212,6 +212,16 @@ mod tests {
         assert_eq!(key_terms("why does captain nemo hate the land and live at sea?").as_deref(), Some("captain nemo hate land live sea"));
         assert_eq!(key_terms("gas hydrates"), None, "nothing taken away: the same search");
         assert_eq!(key_terms("what is it?"), None);
+    }
+
+    #[test]
+    fn yes_no_and_any_questions_are_searched_again_too() {
+        for q in ["does going around a circle at constant speed mean constant velocity?", "any new papers about galaxies or star clusters?", "in plain terms, what is the node.js event loop doing?", "is there a difference between copyright and trademark?"] {
+            assert!(wants_requery(q), "{q}");
+        }
+        for q in ["play some jazz", "translate this into German", "write me a poem about the sea"] {
+            assert!(!wants_requery(q), "{q}");
+        }
     }
 
     #[test]

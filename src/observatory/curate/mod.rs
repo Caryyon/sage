@@ -1326,7 +1326,7 @@ pub const PER_DOCUMENT: usize = 3;
 /// documentation", a contents page, a licence: [`is_boilerplate`]) last.
 pub fn explain_order(hits: &[Hit]) -> Vec<usize> {
     let mut ranked: Vec<usize> = (0..hits.len()).collect();
-    ranked.sort_by_key(|&i| (is_boilerplate(&hits[i]), !is_encyclopedia(&hits[i])));
+    ranked.sort_by_key(|&i| (is_boilerplate(&hits[i]), !(is_encyclopedia(&hits[i]) || is_guide(&hits[i]))));
     let mut seen: HashMap<&str, usize> = HashMap::new();
     let mut rounds: Vec<(usize, usize)> = Vec::new();
     for (rank, &i) in ranked.iter().enumerate() {
@@ -1338,6 +1338,16 @@ pub fn explain_order(hits: &[Hit]) -> Vec<usize> {
     }
     rounds.sort_by_key(|&(round, rank)| (is_boilerplate(&hits[ranked[rank]]), round, rank));
     rounds.into_iter().map(|(_, rank)| ranked[rank]).take(EXPLAIN_SOURCES).collect()
+}
+
+/// Whether `h` is from a documentation page written for learners (an introduction, an
+/// overview, a tutorial or guide, the basics, getting started): an explanation reads it as early
+/// as an encyclopedia article ([`explain_order`]).
+pub fn is_guide(h: &Hit) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = regex_of(&RE, r"(?i)\b(?:introduction|intro|overview|getting\s+started|get\s+started|tutorials?|guides?|basics|fundamentals|concepts|beginners?|learn|first\s+steps|what\s+is|crash\s+course|primer)\b");
+    matches!(super::sources::doc_key_of_source(&h.source), Some((super::sources::Kind::Docs, _)))
+        && (re.is_match(&h.title) || h.heading_path.first().is_some_and(|x| re.is_match(x)))
 }
 
 /// Whether `h` is from a page about a document rather than about its subject: "About this
