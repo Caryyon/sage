@@ -1,0 +1,6 @@
+{
+ "Q01": "inverts the passage's benchmark: the async version is the fix (19.46 req/s), not the cause of a drop",
+ "Q59": "'requiring no external services or ports' is not in the cited passage",
+ "Q31": "in context says Buck is sold to Francois and Perrault after killing Spitz; the passage has the sale first",
+ "Q18": "the Wealth of Nations passage is about unproductive consumption, not why money buys less each year (inflation)"
+}

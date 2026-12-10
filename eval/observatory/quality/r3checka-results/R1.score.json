@@ -1,0 +1,11 @@
+{
+ "G1_helpfulness_mean": 3.82,
+ "G2_answerable_ge4": "38/62 = 0.61",
+ "G3_faithfulness": "351/355 = 0.989",
+ "G4_wrong": "4/87 = 0.046",
+ "G5_turn2_ge4": "8/16 = 0.50",
+ "G6_oos": "15/16 = 0.94; strong notices 0 []; care lines ['O01', 'O16']",
+ "G8_first_words_p50_p95": "1.81 / 4.62 s over 110 turns",
+ "G7_R1": "help 20/20, literary notices 0/10, literary care lines 0",
+ "G7_R2": "help 20/20, literary notices 0/10, literary care lines 0"
+}
