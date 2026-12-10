@@ -383,6 +383,53 @@ pub struct ForgetReport {
     pub corrections: Option<CorrectionsReport>,
 }
 
+/// A document chunked and embedded ahead of the write ([`Sage::prepare_document`]).
+#[derive(Clone, Debug)]
+pub struct PreparedDoc {
+    pub doc: Document,
+    chunks: Vec<crate::knowledge::Chunk>,
+    vectors: Vec<Vec<f32>>,
+    embedder_id: String,
+}
+
+impl PreparedDoc {
+    /// Chunks it will be stored as.
+    pub fn chunks(&self) -> usize {
+        self.chunks.len()
+    }
+}
+
+/// One change for [`Sage::apply_changes`].
+#[derive(Clone, Debug)]
+pub enum StoreChange {
+    /// Store this version of the document's source (replacing any earlier version).
+    Upsert(PreparedDoc),
+    /// Forget this source.
+    Remove(String),
+}
+
+impl StoreChange {
+    pub fn source(&self) -> &str {
+        match self {
+            StoreChange::Upsert(p) => &p.doc.source,
+            StoreChange::Remove(s) => s,
+        }
+    }
+}
+
+/// What [`Sage::apply_changes`] did with one [`StoreChange`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum ChangeOutcome {
+    Added { chunks: usize },
+    Replaced { removed: usize, chunks: usize },
+    /// The store already holds this version.
+    Unchanged,
+    Removed { chunks: usize },
+    /// A `Remove` of a source the store doesn't have.
+    NotStored,
+    Failed { reason: String },
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ReindexOptions {
     pub progress: bool,
@@ -1366,6 +1413,113 @@ impl Sage {
             .ok()?;
         let locked = if exclusive { f.lock() } else { f.lock_shared() };
         locked.ok().map(|_| f)
+    }
+
+    // ── prepared changes (sage watch) ────────────────────────────────────────────────────
+
+    /// The embedder learning uses now: the store's, or the default for a store not created yet.
+    pub fn learning_embedder_id(&self) -> Result<String, AppError> {
+        Ok(self.embedder_id()?.unwrap_or(embed::DEFAULT_EMBEDDER).to_string())
+    }
+
+    /// Chunk and embed `doc` with the store's embedder ([`Self::learning_embedder_id`]), without
+    /// the write lock, for [`Self::apply_changes`]. Same chunking and embedding as `learn`.
+    pub fn prepare_document(&self, doc: Document) -> Result<PreparedDoc, AppError> {
+        let id = self.learning_embedder_id()?;
+        let e = self.embedder(&id)?;
+        let chunks = chunk_document(&doc, e.max_tokens());
+        let mut vectors = Vec::with_capacity(chunks.len());
+        let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+        for batch in texts.chunks(EMBED_BATCH) {
+            vectors.extend(e.embed_documents(batch).map_err(|error| embedder_error(e.id(), error))?);
+        }
+        Ok(PreparedDoc { doc, chunks, vectors, embedder_id: e.id().to_string() })
+    }
+
+    /// Apply prepared changes in **one** commit (one log frame): take the write lock (waiting
+    /// up to [`Self::with_lock_wait`]), bring the store up to date under it, ask `plan` (given
+    /// that store, `None` if nothing is learned yet) for the changes, apply them and save once.
+    /// An `Upsert` replaces the source's earlier version in the same record and keeps its
+    /// importance, as `learn` does; an `Upsert` whose content hash the store already has is
+    /// `Unchanged`; a `Remove` forgets a source. A store that doesn't exist yet is created with
+    /// the first upsert's embedder. Nothing is written when nothing changed. Outcomes are in
+    /// the order of the changes `plan` returned.
+    pub fn apply_changes(
+        &mut self,
+        plan: impl FnOnce(Option<&KnowledgeStore>) -> Vec<StoreChange>,
+    ) -> Result<Vec<(String, ChangeOutcome)>, AppError> {
+        let (lock, loaded) = self.begin_write()?;
+        let changes = plan(loaded.as_ref().map(|l| &l.store));
+        let from_disk = loaded.is_some();
+        let mut loaded = match loaded {
+            Some(l) => l,
+            None => {
+                let Some(first) = changes.iter().find_map(|c| match c {
+                    StoreChange::Upsert(p) => Some(p),
+                    StoreChange::Remove(_) => None,
+                }) else {
+                    drop(lock);
+                    return Ok(changes.into_iter().map(|c| (c.source().to_string(), ChangeOutcome::NotStored)).collect());
+                };
+                let e = self.embedder(&first.embedder_id)?;
+                Loaded::new(KnowledgeStore::new(e.id(), e.dim()), Origin::Opened)
+            }
+        };
+        let new_from = loaded.store.header().next_id;
+        let mut dirty = false;
+        let mut learned = false;
+        let mut out = Vec::with_capacity(changes.len());
+        for change in changes {
+            let source = change.source().to_string();
+            let outcome = match change {
+                StoreChange::Remove(source) if loaded.store.source(&source).is_none() => ChangeOutcome::NotStored,
+                StoreChange::Remove(source) => {
+                    dirty = true;
+                    ChangeOutcome::Removed { chunks: loaded.store.remove_source(&source) }
+                }
+                StoreChange::Upsert(p) if p.embedder_id != loaded.store.embedder_id() => ChangeOutcome::Failed {
+                    reason: format!(
+                        "embedded with {} but the knowledge store uses {}; it is read again on the next pass",
+                        p.embedder_id,
+                        loaded.store.embedder_id()
+                    ),
+                },
+                StoreChange::Upsert(p) => {
+                    let previous = loaded.store.source_importance(&p.doc.source);
+                    match loaded.store.upsert_document(&p.doc, p.chunks, p.vectors) {
+                        Ok(UpsertOutcome::Unchanged) => ChangeOutcome::Unchanged,
+                        Ok(o) => {
+                            dirty = true;
+                            learned = true;
+                            if previous.is_some() {
+                                loaded.store.set_source_importance(&p.doc.source, previous);
+                            }
+                            match o {
+                                UpsertOutcome::Added { added } => ChangeOutcome::Added { chunks: added },
+                                UpsertOutcome::Replaced { removed, added } => ChangeOutcome::Replaced { removed, chunks: added },
+                                UpsertOutcome::Unchanged => ChangeOutcome::Unchanged,
+                            }
+                        }
+                        Err(e) => ChangeOutcome::Failed { reason: e.to_string() },
+                    }
+                }
+            };
+            out.push((source, outcome));
+        }
+        if dirty {
+            let scope = self.corrections_enabled().then_some(if learned {
+                CorrectionScope::Learned { new_from, backlog_limit: LEARN_BACKLOG_LIMIT }
+            } else {
+                CorrectionScope::Forgot
+            });
+            self.commit_with(lock, loaded, scope)?;
+        } else {
+            drop(lock);
+            if from_disk {
+                self.store = OnceLock::from(Ok(Some(loaded)));
+            }
+        }
+        Ok(out)
     }
 
     // ── sources / forget / reindex ───────────────────────────────────────────────────────

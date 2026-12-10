@@ -230,8 +230,51 @@ pub fn load_document(path: &Path) -> Result<Document, IngestError> {
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
+    build_document(&bytes, format, None, path, source, stem)
+}
 
-    let parsed = parse_bytes(&bytes, format).map_err(|e| e.with_path(path))?;
+/// A [`Document`] from bytes already read (`sage watch`: a file read once and hashed, or a web
+/// page): `format` is `"text"`, `"markdown"`, `"html"` or `"pdf"`, read exactly as a file of
+/// that format is. `source` is the document's key, `fallback_title` its title when the
+/// document has none (a file's stem, a page's URL). `charset` is a declared charset label (an
+/// HTTP `Content-Type` parameter), which wins over an HTML `<meta charset>`. Same limits as
+/// [`load_document`] ([`MAX_FILE_BYTES`], binary detection, no text). `content_hash` is the
+/// SHA-256 of `bytes`.
+pub fn document_from_bytes(
+    bytes: &[u8],
+    format: &str,
+    source: &str,
+    fallback_title: &str,
+    charset: Option<&str>,
+) -> Result<Document, IngestError> {
+    let path = Path::new(source);
+    let Some(format) = ["text", "markdown", "html", "pdf"].into_iter().find(|f| *f == format) else {
+        return Err(IngestError::Unsupported { path: path.to_path_buf(), reason: format!("unsupported format {format}") });
+    };
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(IngestError::TooLarge {
+            path: path.to_path_buf(),
+            reason: format!(
+                "{:.1} MB is over the {} MB limit",
+                bytes.len() as f64 / (1024.0 * 1024.0),
+                MAX_FILE_BYTES / (1024 * 1024)
+            ),
+        });
+    }
+    let declared = charset.and_then(|c| encoding_rs::Encoding::for_label(c.trim().as_bytes()));
+    build_document(bytes, format, declared, path, source.to_string(), fallback_title.to_string())
+}
+
+/// Parse `bytes` and assemble the [`Document`] ([`load_document`], [`document_from_bytes`]).
+fn build_document(
+    bytes: &[u8],
+    format: &'static str,
+    declared: Option<&'static encoding_rs::Encoding>,
+    path: &Path,
+    source: String,
+    stem: String,
+) -> Result<Document, IngestError> {
+    let parsed = parse_bytes(bytes, format, declared).map_err(|e| e.with_path(path))?;
     let doc_title = parsed
         .title
         .map(|t| util::collapse_ws(&util::clean_chars(&t)))
@@ -260,7 +303,7 @@ pub fn load_document(path: &Path) -> Result<Document, IngestError> {
         title,
         format: format.to_string(),
         sections,
-        content_hash: content_hash(&bytes),
+        content_hash: content_hash(bytes),
     })
 }
 
@@ -284,14 +327,22 @@ impl ParseFailure {
     }
 }
 
-fn parse_bytes(bytes: &[u8], format: &str) -> Result<util::Parsed, ParseFailure> {
+fn parse_bytes(
+    bytes: &[u8],
+    format: &str,
+    charset: Option<&'static encoding_rs::Encoding>,
+) -> Result<util::Parsed, ParseFailure> {
     if format == "pdf" {
         return pdf::parse(bytes).map_err(|e| match e {
             pdf::PdfError::Parse(r) => ParseFailure::Parse(r),
             pdf::PdfError::NoText(r) => ParseFailure::NoText(r),
         });
     }
-    let declared = if format == "html" { decode::html_declared_charset(bytes) } else { None };
+    let declared = match charset {
+        Some(c) => Some(c),
+        None if format == "html" => decode::html_declared_charset(bytes),
+        None => None,
+    };
     let text = decode::decode_text_declared(bytes, declared).map_err(|e| match e {
         decode::DecodeError::Binary(r) => ParseFailure::Binary(r),
         decode::DecodeError::Encoding(r) => ParseFailure::Encoding(r),
