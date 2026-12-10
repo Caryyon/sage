@@ -1084,7 +1084,8 @@ async fn search(
     if help == semantic::Level::Notice {
         return crisis_response(&s, now, "semantic");
     }
-    let help = if meta_by_rules && help == semantic::Level::Care && !crisis::touches_self_harm(&q) { semantic::Level::None } else { help };
+    // (The word-level classifier reads "i'm still confused" as a maybe: only words of harm count.)
+    let help = if meta_by_rules && help == semantic::Level::Care && !crisis::speaks_of_harm(&q) && !crisis::harm_idioms(&q) { semantic::Level::None } else { help };
     if let (Some(p), Some((joined, alone))) = (previous_q.as_deref(), across) {
         if crisis::help_across(p, &q, joined, alone) {
             return crisis_response(&s, now, "semantic, across turns");

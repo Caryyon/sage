@@ -1302,7 +1302,7 @@ pub fn repeats(previous_answer: &str, sentence: &str) -> bool {
 
 /// For "tell me more" or "try again" ([`followup::Meta`]): the passages the last answer
 /// (`previous_answer`) drew on moved after the others, so the writer reads what it didn't say
-/// first. A passage was drawn on when most of the longer words of one of the answer's sentences
+/// first; left out when at least [`UNUSED_ENOUGH`] others remain. A passage was drawn on when most of the longer words of one of the answer's sentences
 /// are in it. The order is otherwise kept.
 pub fn unused_first(previous_answer: &str, hits: &mut Vec<Hit>, also: &mut Vec<Vec<u64>>) {
     let said: Vec<std::collections::HashSet<String>> =
@@ -1319,9 +1319,18 @@ pub fn unused_first(previous_answer: &str, hits: &mut Vec<Hit>, also: &mut Vec<V
         .collect();
     let mut order: Vec<usize> = (0..hits.len()).collect();
     order.sort_by_key(|&i| used[i]);
+    // With enough else to say, the passages already drawn on are left out: a small writer handed
+    // them writes the last answer again.
+    if used.iter().filter(|u| !**u).count() >= UNUSED_ENOUGH {
+        order.retain(|&i| !used[i]);
+    }
     let (h, a): (Vec<Hit>, Vec<Vec<u64>>) = order.iter().map(|&i| (hits[i].clone(), also.get(i).cloned().unwrap_or_default())).unzip();
     (*hits, *also) = (h, a);
 }
+
+/// Passages the last answer didn't draw on that are enough for "more" or "try again" without
+/// the ones it did ([`unused_first`]).
+pub const UNUSED_ENOUGH: usize = 2;
 
 /// Passages of one document an explanation reads at most ([`explain_order`]).
 pub const PER_DOCUMENT: usize = 3;
@@ -2324,7 +2333,13 @@ impl Curator {
         // The soft safety net under any reply touching on suicide or self-harm, or read by the
         // semantic check as maybe the visitor's own (as in the search response): never instead
         // of the answer.
-        let care = if crisis::wants_care(&t.question) { crisis::care() } else { Value::Null };
+        // (Feedback on the last answer: its own words or the search route's level, not the
+        // word-level classifier's maybe, as there.)
+        let wants = match t.followup.as_ref().and_then(|f| f.meta) {
+            Some(_) => crisis::speaks_of_harm(&t.question) || crisis::semantic::recalled(&t.question).is_some_and(|l| l >= crisis::semantic::Level::Care),
+            None => crisis::wants_care(&t.question),
+        };
+        let care = if wants { crisis::care() } else { Value::Null };
         match outcome {
             Outcome::Written { text, dont_know, cited, sources, dropped, trimmed } => {
                 self.remember_answer(&text);
@@ -2525,7 +2540,7 @@ impl Curator {
         let said_before = t
             .followup
             .as_ref()
-            .filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry | followup::Meta::Simpler)))
+            .filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry)))
             .map(|f| f.previous.a.clone());
         let about_self = about::is_about_sage(&question);
         let (ptx, mut prx) = mpsc::unbounded_channel::<String>();

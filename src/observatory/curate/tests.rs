@@ -1244,6 +1244,12 @@ fn more_reads_what_the_last_answer_didnt_use_first() {
     unused_first("The ship sailed from Plymouth Sound on 27 December 1831 under the command of Captain Robert FitzRoy.", &mut hits, &mut also);
     assert_eq!(hits.iter().map(|h| h.chunk_id).collect::<Vec<_>>(), vec![2, 1]);
     assert_eq!(also, vec![vec![2], vec![1]]);
+    // With two others to read, the one it drew on is left out.
+    hits.push(hit(3, "Beagle", "In Patagonia Darwin dug up the fossil bones of giant extinct mammals near Punta Alta.", Confidence::Medium));
+    also.push(vec![3]);
+    unused_first("The ship sailed from Plymouth Sound on 27 December 1831 under the command of Captain Robert FitzRoy.", &mut hits, &mut also);
+    assert_eq!(hits.iter().map(|h| h.chunk_id).collect::<Vec<_>>(), vec![2, 3]);
+    assert_eq!(also, vec![vec![2], vec![3]]);
 }
 
 #[test]
