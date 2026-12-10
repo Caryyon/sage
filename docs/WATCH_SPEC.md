@@ -212,7 +212,7 @@ For one path under a watched root (all changes go through §5):
 | content hash equals the store's | source | nothing: no read beyond the hash, no embedding, no store write (`unchanged`) |
 | content changed, settled | source | **replace** it: one commit stores the new version's passages and removes all of the old version's (`replaced`). Importance is kept, as `sage learn` keeps it. |
 | deleted (confirmed, §3.4) | source | `--on-delete forget` (default): forget it (`forgotten`). `keep`: keep its memories (`kept`), reported once |
-| renamed / moved within the watched roots, same content | source at the old path | **move**: one commit that removes the old source and learns the new path (`moved`, with `from`). The new path waits for the old path's deletion to be confirmed, so the two never exist side by side |
+| renamed / moved within the watched roots, same content | source at the old path | **move**: one commit that removes the old source and learns the new path (`moved`, with `from`). The new path waits for the old path's deletion to be confirmed, so the two never exist side by side (one exception: if the move leaves the old watched folder empty, the empty-root guard in §3.7 puts that watch in error and forgets nothing, so both paths stay until the old folder has an entry again) |
 | renamed and changed in the same pass | source at the old path | a deletion plus a new file |
 | moved out of every watched root / in from outside | | a deletion / a new file |
 | became empty, binary, too large, or has no text | source | forget the old version (the file no longer holds text SAGE can learn) and report the reason (problem kind `skipped`) |
