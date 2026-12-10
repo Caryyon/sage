@@ -2569,8 +2569,16 @@ impl Curator {
                 while open && all.len() > early.len() + 1 {
                     let i = early.len();
                     let s = &all[i];
+                    // "More", "try again": a sentence that says again what the last answer said is
+                    // left out (as below), and the ones after it may still be shown.
+                    if said_before.as_deref().is_some_and(|a| repeats(a, s)) {
+                        let c = SentenceCheck { text: s.clone(), cites: Vec::new(), ok: false, problem: Some("repeat"), score: None, overlap: 0.0, dont_know: false };
+                        early.push((c, starts.get(i).copied().unwrap_or(false)));
+                        early_src.push(s.clone());
+                        continue;
+                    }
                     let prev = if i == 0 { String::new() } else { checks::claim_of(&all[i - 1]) };
-                    let judged = match early_sentence(s, i, grounding.len(), about_self, said_before.as_deref()) {
+                    let judged = match early_sentence(s, i, grounding.len(), about_self) {
                         Some(cites) => Some(self.judge_sentence(&question, s, &prev, cites, &grounding).await),
                         None => None,
                     };
@@ -2587,7 +2595,8 @@ impl Curator {
                     }
                     early.push((c, starts.get(i).copied().unwrap_or(false)));
                     early_src.push(s.clone());
-                    let (answer, any_claim) = answer_text(&early);
+                    let passed: Vec<(SentenceCheck, bool)> = early.iter().filter(|(c, _)| c.ok).cloned().collect();
+                    let (answer, any_claim) = answer_text(&passed);
                     if any_claim && checks::on_the_question(&question, &answer, &titles) && checks::answers_what_is_asked(&question, &answer, &titles) {
                         let answer = with_prefix(answer);
                         if let Some(rest) = answer.strip_prefix(shown.as_str()).filter(|r| !r.is_empty()) {
@@ -2605,7 +2614,7 @@ impl Curator {
         // Shown already: whatever happens to the rest of the draft, the answer is at least that.
         let shown_only = |shown: &str, early: &[(SentenceCheck, bool)]| {
             let kept: Vec<usize> = {
-                let mut v: Vec<usize> = early.iter().flat_map(|(c, _)| c.cites.iter().copied()).collect();
+                let mut v: Vec<usize> = early.iter().filter(|(c, _)| c.ok).flat_map(|(c, _)| c.cites.iter().copied()).collect();
                 v.sort_unstable();
                 v.dedup();
                 v
@@ -2641,7 +2650,7 @@ impl Curator {
         let mut draft = checks::tidy_draft(&answer::clean_model_text(guard.text()));
         if !shown.is_empty() {
             // The draft as shown so far stays as it was (no second draft replaces it).
-            (self.log)(&format!("answer: {} sentence(s) shown while the draft was written", early.len()));
+            (self.log)(&format!("answer: {} sentence(s) shown while the draft was written", early.iter().filter(|(c, _)| c.ok).count()));
         }
         // A bare "I don't know" to a question for a name, a number or a date whose subject a
         // passage speaks of: asked once more, for what the passages do say (then checked like
@@ -3232,10 +3241,9 @@ fn answer_text(kept: &[(SentenceCheck, bool)]) -> (String, bool) {
 /// Whether the `i`th sentence of a draft being written may be shown before the draft is done,
 /// and against which passages it is judged: those it cites. Not a "don't know", not one that
 /// leans on the sentence before it as the first, not one of the wrong form or speaking as someone
-/// ([`checks::persona_problem`]), not a fragment, and for "more" or "try again" not one that says
-/// again what the last answer said (`said_before`). Anything else waits for the whole draft's
+/// ([`checks::persona_problem`]), not a fragment. Anything else waits for the whole draft's
 /// checks.
-pub fn early_sentence(sentence: &str, i: usize, n_sources: usize, about_self: bool, said_before: Option<&str>) -> Option<Vec<usize>> {
+pub fn early_sentence(sentence: &str, i: usize, n_sources: usize, about_self: bool) -> Option<Vec<usize>> {
     let bare = checks::without_citations(sentence);
     let (cites, invalid) = checks::citations_in(sentence, n_sources);
     let fragment = bare.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2).count() < 3 || bare.trim_end().ends_with(':');
@@ -3245,8 +3253,7 @@ pub fn early_sentence(sentence: &str, i: usize, n_sources: usize, about_self: bo
         || (i == 0 && checks::leans_back(&bare))
         || checks::persona_problem(&bare, about_self)
         || checks::format_problem(&bare).is_some()
-        || fragment
-        || said_before.is_some_and(|a| repeats(a, sentence));
+        || fragment;
     (!skip).then_some(cites)
 }
 
