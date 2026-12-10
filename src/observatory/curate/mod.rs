@@ -2525,7 +2525,7 @@ impl Curator {
         let said_before = t
             .followup
             .as_ref()
-            .filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry)))
+            .filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry | followup::Meta::Simpler)))
             .map(|f| f.previous.a.clone());
         let about_self = about::is_about_sage(&question);
         let (ptx, mut prx) = mpsc::unbounded_channel::<String>();

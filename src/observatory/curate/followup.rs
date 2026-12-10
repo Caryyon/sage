@@ -255,7 +255,7 @@ pub fn meta_writer_question(meta: Meta, f: &FollowUp, said: &str) -> String {
             "{q}\n(You already answered: \"{a}\". The visitor asks for more. Say more about it from the sources: new details your answer didn't give. Don't repeat what you already said, and don't mention the earlier answer.)"
         ),
         Meta::Simpler => format!(
-            "{q}\n(You answered: \"{a}\". The visitor asks for a simpler explanation. Explain it again in plain everyday words and short sentences, as to a curious beginner, saying what any technical word means, from the sources. Don't mention the earlier answer.)"
+            "{q}\n(You answered: \"{a}\". The visitor asks for a simpler explanation. Explain it again in plain everyday words and short sentences, as to a curious beginner, saying what any technical word means, from the sources. Write new sentences in your own simple words: don't reuse the sentences of the earlier answer, and don't mention it.)"
         ),
         Meta::Thanks => q.to_string(),
     }
