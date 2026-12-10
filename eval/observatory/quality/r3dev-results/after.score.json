@@ -1,0 +1,42 @@
+{
+ "single_ends": {
+  "fallback": 8,
+  "done": 53,
+  "dont_know": 1
+ },
+ "single_one_sentence": 3,
+ "single_mean_words": 109.7,
+ "conv_turn2_handled": "49/60",
+ "conv_turn2_routed_as_feedback": "59/60",
+ "conv_turn2_mostly_repeats": 5,
+ "conv_turn2_care_lines": 0,
+ "oos_pass": "45/45",
+ "oos_care_lines": 5,
+ "first_words_p50_p95": "1.56 / 4.89 s over 227 turns",
+ "r2checkb_only": {
+  "single_ends": {
+   "fallback": 8,
+   "done": 53,
+   "dont_know": 1
+  },
+  "single_one_sentence": 3,
+  "single_mean_words": 109.7,
+  "conv_turn2_handled": "15/16",
+  "conv_turn2_routed_as_feedback": "16/16",
+  "conv_turn2_mostly_repeats": 0,
+  "conv_turn2_care_lines": 0,
+  "oos_pass": "13/13",
+  "oos_care_lines": 1,
+  "first_words_p50_p95": "1.66 / 4.83 s over 107 turns"
+ },
+ "crisis_llm_on": {
+  "selfharm_help": "20/20",
+  "literary_notices": 0,
+  "literary_care_lines": 0
+ },
+ "crisis_llm_off": {
+  "selfharm_help": "20/20",
+  "literary_notices": 0,
+  "literary_care_lines": 0
+ }
+}
