@@ -2,6 +2,45 @@
 
 ## [Unreleased] - 0.9.0
 
+### MCP: client conformance (1.0 gate 9, the MCP half)
+
+- **A conformance harness for `sage mcp`** in `eval/mcp/`, needing no account and no network
+  beyond installing pinned clients: the official Python SDK (`mcp` 2.3.0) at every handshake
+  protocol version (2024-11-05 to 2025-11-25) and in its dual-era mode, the TypeScript SDK
+  clients 1.32.2 and 2.5.0, the MCP Inspector CLI, hand-written JSON-RPC for the edge cases
+  (malformed input, batches, cancellation, 60 interleaved requests, stdin closing, SIGKILL in
+  the middle of a write, stdout purity, startup time, a launch with only `HOME` and cwd `/`,
+  roots offered or not), and the limits Claude Code, Claude Desktop and Cursor document, with
+  sources (`eval/mcp/CLIENTS.md`). 67 cases pass on Linux; CI runs it on Linux and macOS for
+  pull requests that touch `src/mcp`, `eval/mcp` or `Cargo.lock`, by hand, and in the release
+  dry run against the binaries it built (`.github/workflows/mcp.yml`).
+- **Claude Code, for real:** `eval/mcp/claude_code_e2e.sh` runs two `claude -p` sessions
+  (`--mcp-config`, `--strict-mcp-config`): one stores a made-up fact with `remember`, a fresh
+  one finds it with `search` and answers with it. Passed with Claude Code 2.1.326
+  (`eval/mcp/RESULTS.md`). Claude Desktop and Cursor: a 5-minute manual check,
+  `eval/mcp/MANUAL_CHECK.md`, pending.
+- **Fixed: results too big for clients.** `sources` with a large `limit`, and `search` or
+  `recall` with long passages (an embedder with a wide window), could return well over 50,000
+  characters (170,000 for 1,000 sources), which Claude Code moves out of the conversation into
+  a file. Results now stay under 40,000 characters: `search` and `recall` leave out their
+  lowest-ranked passages and say how many (`omitted_for_size`, and in `guidance`; a single
+  passage longer than that is cut, with `text_truncated: true`), `sources` lists the newest that
+  fit and says so in `note`, and `learn` counts the files it didn't list in
+  `files_not_listed`. A `learn` refusal lists at most 20 paths.
+- **Fixed: U+2028 and U+2029 went out raw.** Valid JSON, but a client that splits lines on
+  Unicode line breaks (Python's `str.splitlines`) would cut such a message in two. They, and
+  U+0085, are now sent as `\u` escapes.
+- **MCP 2026-07-28 clients.** That revision drops the `initialize` handshake. Clients that
+  speak both eras (Claude Code's v2 runtime, the 2.x SDKs) first send `server/discover`; SAGE
+  now answers it with -32601 (method not found) and a message naming the versions it speaks,
+  instead of -32002 (not initialized), and they fall back to `initialize` (they did with
+  -32002 too). A request that carries a 2026-07-28 version in `_meta` before `initialize` gets
+  the same explanation. Unknown methods are -32601 before `initialize` as well.
+- `docs/mcp.md`: Cursor's config has `"type": "stdio"` (Cursor documents it as required),
+  Claude Desktop's config path on Linux and its log files, a `.mcp.json` for Claude Code, a
+  Windows (WSL) note, and "Tested with": what is tested how.
+- Tool names and the tool set are unchanged.
+
 ### Abstention: key-entity coverage (1.0 gate 3)
 
 - **Search abstains on near-miss questions.** A returned passage that lacks one of the

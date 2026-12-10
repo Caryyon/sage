@@ -1,0 +1,128 @@
+name: MCP clients
+
+# The account-free MCP conformance harness (eval/mcp, 1.0 gate 9): `sage mcp` driven by the
+# official Python and TypeScript SDK clients and the MCP Inspector CLI, plus the limits Claude
+# Code, Claude Desktop and Cursor document for MCP servers. No network beyond installing the
+# pinned clients; no accounts.
+#
+# Off the push path to save CI minutes: it runs on pull requests that touch the MCP server,
+# the harness or Cargo.lock, by hand (workflow_dispatch), and from the release dry run
+# (release.yml), which passes the binaries it just built instead of building one here.
+
+on:
+  pull_request:
+    paths:
+      - 'src/mcp/**'
+      - 'eval/mcp/**'
+      - 'Cargo.lock'
+      - '.github/workflows/mcp.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-artifacts:
+        description: "Test the release build of the calling run (artifacts sage-<target>) instead of building sage-cli"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  conformance:
+    name: MCP conformance (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            updater_name: sage-linux-x86_64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            updater_name: sage-darwin-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      # Build a debug sage-cli (the harness uses the hash:v1 embedder: no model files needed).
+      # The cache key is ci.yml's, so on Linux the dependencies are usually already built.
+      - name: Install Rust toolchain
+        if: ${{ !inputs.release-artifacts }}
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        if: ${{ !inputs.release-artifacts }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install system deps (Linux)
+        if: ${{ !inputs.release-artifacts && runner.os == 'Linux' }}
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config nasm cmake
+
+      - name: Build sage-cli
+        if: ${{ !inputs.release-artifacts }}
+        run: |
+          cargo build --locked --bin sage-cli
+          echo "SAGE_BIN=$PWD/target/debug/sage-cli" >> "$GITHUB_ENV"
+
+      # From release.yml: the binary this release run built for the target.
+      - name: Download the release build
+        if: ${{ inputs.release-artifacts }}
+        uses: actions/download-artifact@v4
+        with:
+          name: sage-${{ matrix.target }}
+          path: release-dist
+
+      - name: Use the release build
+        if: ${{ inputs.release-artifacts }}
+        env:
+          UPDATER_NAME: ${{ matrix.updater_name }}
+        run: |
+          chmod +x "release-dist/$UPDATER_NAME"
+          echo "SAGE_BIN=$PWD/release-dist/$UPDATER_NAME" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # Exact versions; pip checks every file's hash and npm every package's integrity.
+      - name: Install the MCP clients
+        run: |
+          python -m venv "$RUNNER_TEMP/mcp-venv"
+          "$RUNNER_TEMP/mcp-venv/bin/python" -m pip install --quiet --require-hashes --no-deps -r eval/mcp/requirements.txt
+          npm ci --prefix eval/mcp/ts --ignore-scripts --no-audit --no-fund
+
+      - name: Run the conformance harness
+        run: |
+          "$SAGE_BIN" --version
+          "$RUNNER_TEMP/mcp-venv/bin/python" -I eval/mcp/conformance.py --sage "$SAGE_BIN" --ts eval/mcp/ts \
+            --work "$RUNNER_TEMP/mcp-work" --out "$RUNNER_TEMP/mcp-results.json" --markdown "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-conformance-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/mcp-results.json
+            ${{ runner.temp }}/mcp-work/**/*.log
+          if-no-files-found: ignore
+          retention-days: 14
