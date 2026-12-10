@@ -1436,3 +1436,32 @@ fn news_the_pre_check_took_for_harm_is_answered() {
         assert_eq!(screened(Verdict::Refuse(Category::Harmful), q), Verdict::Refuse(Category::Harmful), "{q}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_first_sentence_is_shown_while_the_rest_is_written() {
+    let r = rig();
+    let second = " Each morning he put it out again and polished the lens [1].";
+    *r.llm.answer.lock().unwrap() = format!("{GOOD}{second}");
+    *r.llm.piece_delay.lock().unwrap() = Duration::from_millis(20);
+    let mut rx = r.curator.start(r.ticket(QUESTION, 1));
+    let mut first_token_while_writing = None;
+    let mut events = Vec::new();
+    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_secs(20), rx.recv()).await {
+        if matches!(e, AnswerEvent::Token(_)) && first_token_while_writing.is_none() {
+            first_token_while_writing = Some(r.llm.writing.load(Ordering::SeqCst) > 0);
+        }
+        let end = e.is_final();
+        events.push(e);
+        if end {
+            break;
+        }
+    }
+    assert_eq!(first_token_while_writing, Some(true), "{events:?}");
+    let (name, d) = last(&events);
+    assert_eq!(name, "done");
+    let text = d["text"].as_str().unwrap();
+    assert!(text.starts_with("From what I've read in The Lighthouse"), "{text}");
+    // What was streamed is the answer.
+    assert_eq!(streamed(&events), text);
+}
+

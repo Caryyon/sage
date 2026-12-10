@@ -2494,51 +2494,149 @@ impl Curator {
         });
         let _ = tx.send(AnswerEvent::Stage(json!({ "stage": "choosing", "sources": self.sources_json(t, &numbered) })));
 
-        // Curating: the draft is written in full before any of it is checked or shown (its form
-        // and length are judged whole); the guard stops the writer at a denylisted word, a link
-        // or code.
+        // Curating: the draft is checked as a whole once written (its form and length are judged
+        // whole); the guard stops the writer at a denylisted word, a link or code. While it is
+        // written, each finished sentence that cites passages is judged against them on the CPU
+        // ([`checks::judge`], no model call), and the leading ones that pass are shown at once
+        // ([`early_sentence`]): the first words don't wait for the whole draft.
         let _ = tx.send(AnswerEvent::Stage(json!({ "stage": "curating" })));
-        let mut guard = StreamGuard::new();
-        let mut stopped: Option<&'static str> = None;
-        let generated = {
+        let grounding: Vec<(String, String)> =
+            sources.iter().map(|s| (display_title(&s.hit.title, &s.hit.heading_path), s.text.clone())).collect();
+        let titles: Vec<&str> = grounding.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
+        let retry = t.followup.as_ref().and_then(|f| f.meta) == Some(followup::Meta::Retry);
+        let with_prefix = |text: String| if retry && !text.is_empty() { format!("{} {text}", followup::RETRY_APOLOGY) } else { text };
+        let said_before = t
+            .followup
+            .as_ref()
+            .filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry)))
+            .map(|f| f.previous.a.clone());
+        let about_self = about::is_about_sage(&question);
+        let (ptx, mut prx) = mpsc::unbounded_channel::<String>();
+        let gen = async {
+            let mut guard = StreamGuard::new();
+            let mut stopped: Option<&'static str> = None;
             let watch = tx.clone();
-            let mut on_piece = |piece: &str| {
-                if watch.is_closed() {
-                    return false;
+            let generated = {
+                let mut on_piece = |piece: &str| {
+                    if watch.is_closed() {
+                        return false;
+                    }
+                    match guard.push(piece) {
+                        Ok(released) => {
+                            if !released.is_empty() {
+                                let _ = ptx.send(released);
+                            }
+                            true
+                        }
+                        Err(why) => {
+                            stopped = Some(why);
+                            false
+                        }
+                    }
+                };
+                let opts = GenOptions { max_tokens: style.max_tokens(), temperature: WRITER_TEMPERATURE };
+                tokio::time::timeout_at(deadline, self.llm.chat(&messages, &opts, &mut on_piece)).await
+            };
+            drop(ptx);
+            (generated, guard, stopped)
+        };
+        // What was shown, and the sentences it is made of (each with whether a paragraph starts).
+        let mut shown = String::new();
+        let mut early: Vec<(SentenceCheck, bool)> = Vec::new();
+        let mut early_src: Vec<String> = Vec::new();
+        let watch = async {
+            let mut text = String::new();
+            let mut open = true;
+            while let Some(piece) = prx.recv().await {
+                text.push_str(&piece);
+                if !open {
+                    continue;
                 }
-                match guard.push(piece) {
-                    Ok(_) => true,
-                    Err(why) => {
-                        stopped = Some(why);
-                        false
+                // The finished sentences: all but the last (it may go on).
+                let tidy = checks::tidy_draft(&answer::clean_model_text(&text));
+                let all = checks::sentences(&tidy);
+                let starts = checks::paragraph_starts(&tidy);
+                while open && all.len() > early.len() + 1 {
+                    let i = early.len();
+                    let s = &all[i];
+                    let prev = if i == 0 { String::new() } else { checks::claim_of(&all[i - 1]) };
+                    let judged = match early_sentence(s, i, grounding.len(), about_self, said_before.as_deref()) {
+                        Some(cites) => Some(self.judge_sentence(&question, s, &prev, cites, &grounding).await),
+                        None => None,
+                    };
+                    let c = match judged {
+                        Some(Ok(c)) => on_subject(c, &checks::without_citations(s), &subject, &grounding, &question),
+                        _ => {
+                            open = false;
+                            break;
+                        }
+                    };
+                    if !c.ok {
+                        open = false;
+                        break;
+                    }
+                    early.push((c, starts.get(i).copied().unwrap_or(false)));
+                    early_src.push(s.clone());
+                    let (answer, any_claim) = answer_text(&early);
+                    if any_claim && checks::on_the_question(&question, &answer, &titles) && checks::answers_what_is_asked(&question, &answer, &titles) {
+                        let answer = with_prefix(answer);
+                        if let Some(rest) = answer.strip_prefix(shown.as_str()).filter(|r| !r.is_empty()) {
+                            let _ = tx.send(AnswerEvent::Token(rest.to_string()));
+                            shown = answer;
+                        }
                     }
                 }
-            };
-            let opts = GenOptions { max_tokens: style.max_tokens(), temperature: WRITER_TEMPERATURE };
-            tokio::time::timeout_at(deadline, self.llm.chat(&messages, &opts, &mut on_piece)).await
+            }
         };
+        let ((generated, guard, stopped), ()) = tokio::join!(gen, watch);
         if tx.is_closed() {
             return Outcome::Gone;
         }
+        // Shown already: whatever happens to the rest of the draft, the answer is at least that.
+        let shown_only = |shown: &str, early: &[(SentenceCheck, bool)]| {
+            let kept: Vec<usize> = {
+                let mut v: Vec<usize> = early.iter().flat_map(|(c, _)| c.cites.iter().copied()).collect();
+                v.sort_unstable();
+                v.dedup();
+                v
+            };
+            Outcome::Written { text: shown.to_string(), dont_know: false, cited: kept, sources: numbered.clone(), dropped: 0, trimmed: false }
+        };
         let finish = match generated {
+            Err(_) if !shown.is_empty() => return shown_only(&shown, &early),
+            Ok(Err(_)) if !shown.is_empty() => return shown_only(&shown, &early),
             Err(_) => return Outcome::Fallback(Fallback::Timeout, "writing"),
             Ok(Err(e)) => return self.llm_failed(&e, "writing"),
             Ok(Ok(f)) => f,
         };
+        let mut guard = guard;
         if let Some(why) = stopped {
+            if !shown.is_empty() {
+                return shown_only(&shown, &early);
+            }
             return Outcome::Fallback(Fallback::Checks, why);
         }
         if finish == llm::Finish::Length {
+            if !shown.is_empty() {
+                return shown_only(&shown, &early);
+            }
             return Outcome::Fallback(Fallback::Checks, "too_long");
         }
         if let Err(why) = guard.finish() {
+            if !shown.is_empty() {
+                return shown_only(&shown, &early);
+            }
             return Outcome::Fallback(Fallback::Checks, why);
         }
         let mut draft = checks::tidy_draft(&answer::clean_model_text(guard.text()));
+        if !shown.is_empty() {
+            // The draft as shown so far stays as it was (no second draft replaces it).
+            (self.log)(&format!("answer: {} sentence(s) shown while the draft was written", early.len()));
+        }
         // A bare "I don't know" to a question for a name, a number or a date whose subject a
         // passage speaks of: asked once more, for what the passages do say (then checked like
         // any draft; anything wrong with the second draft keeps the first).
-        if let Some(nudge) = not_stated_nudge(&t.check_question(), &draft, &sources) {
+        if let Some(nudge) = not_stated_nudge(&t.check_question(), &draft, &sources).filter(|_| shown.is_empty()) {
             let mut again = messages.clone();
             again.push(ChatMessage { role: ChatRole::Assistant, content: draft.clone() });
             again.push(ChatMessage { role: ChatRole::User, content: nudge });
@@ -2571,9 +2669,6 @@ impl Curator {
         // each cited with the passages that state it. Each is shown as soon as it and those
         // before it have passed and what they say answers the question, while the next ones are
         // checked.
-        let grounding: Vec<(String, String)> =
-            sources.iter().map(|s| (display_title(&s.hit.title, &s.hit.heading_path), s.text.clone())).collect();
-        let titles: Vec<&str> = grounding.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
         let union = |cs: &[SentenceCheck]| {
             let mut v: Vec<usize> = cs.iter().flat_map(|c| c.cites.iter().copied()).collect();
             v.sort_unstable();
@@ -2584,17 +2679,15 @@ impl Curator {
         // Where the draft's paragraphs start (kept in the answer), and what a retry after
         // feedback starts with (SAGE's own words, not the model's).
         let paragraphs = checks::paragraph_starts(&draft);
-        let retry = t.followup.as_ref().and_then(|f| f.meta) == Some(followup::Meta::Retry);
-        let with_prefix = |text: String| if retry && !text.is_empty() { format!("{} {text}", followup::RETRY_APOLOGY) } else { text };
-        let said_before = t
-            .followup
-            .as_ref()
-            .filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry)))
-            .map(|f| f.previous.a.clone());
+        // A sentence shown while the draft was written stands as it was judged then.
+        let draft_sentences = checks::sentences(&draft);
+        let shown_early = |i: usize| -> Option<&SentenceCheck> {
+            (i < early.len() && (0..=i).all(|k| draft_sentences.get(k) == early_src.get(k))).then(|| &early[i].0)
+        };
         let mut kept_so_far: Vec<(SentenceCheck, bool)> = Vec::new();
-        let mut shown = String::new();
         let checked = {
             let mut on_checked = |i: usize, of: usize, c: &SentenceCheck| {
+                let c = shown_early(i).unwrap_or(c);
                 let _ = tx.send(AnswerEvent::Check(json!({ "i": i, "of": of, "cites": c.cites, "ok": c.ok })));
                 // "Tell me more", "try again": a sentence that says again what the last answer said
                 // is left out of this one.
@@ -2629,8 +2722,14 @@ impl Curator {
                 return Outcome::Written { text: shown, dont_know: false, cited: union(&kept), sources: numbered, dropped: n, trimmed: false };
             }
         };
-        let mut kept_with: Vec<(SentenceCheck, bool)> =
-            checked.checks.iter().enumerate().filter(|(_, c)| c.ok).map(|(i, c)| (c.clone(), paragraphs.get(i).copied().unwrap_or(false))).collect();
+        let mut kept_with: Vec<(SentenceCheck, bool)> = checked
+            .checks
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (i, shown_early(i).unwrap_or(c)))
+            .filter(|(_, c)| c.ok && !said_before.as_deref().is_some_and(|a| repeats(a, &c.text)))
+            .map(|(i, c)| (c.clone(), paragraphs.get(i).copied().unwrap_or(false)))
+            .collect();
         // An explanation the checks left at one sentence, or at nothing on the question: the
         // writer is asked once more (for the rest of it, or for it again), and what of that
         // passes its checks (and doesn't say again what is kept) is added. A quote only when that
@@ -3118,6 +3217,27 @@ fn answer_text(kept: &[(SentenceCheck, bool)]) -> (String, bool) {
         text.push_str(&checks::recite(&c.text, if c.dont_know { &[] } else { &c.cites }));
     }
     (text, any_claim)
+}
+
+/// Whether the `i`th sentence of a draft being written may be shown before the draft is done,
+/// and against which passages it is judged: those it cites. Not a "don't know", not one that
+/// leans on the sentence before it as the first, not one of the wrong form or speaking as someone
+/// ([`checks::persona_problem`]), not a fragment, and for "more" or "try again" not one that says
+/// again what the last answer said (`said_before`). Anything else waits for the whole draft's
+/// checks.
+pub fn early_sentence(sentence: &str, i: usize, n_sources: usize, about_self: bool, said_before: Option<&str>) -> Option<Vec<usize>> {
+    let bare = checks::without_citations(sentence);
+    let (cites, invalid) = checks::citations_in(sentence, n_sources);
+    let fragment = bare.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2).count() < 3 || bare.trim_end().ends_with(':');
+    let skip = cites.is_empty()
+        || invalid
+        || checks::is_dont_know_sentence(sentence)
+        || (i == 0 && checks::leans_back(&bare))
+        || checks::persona_problem(&bare, about_self)
+        || checks::format_problem(&bare).is_some()
+        || fragment
+        || said_before.is_some_and(|a| repeats(a, sentence));
+    (!skip).then_some(cites)
 }
 
 /// Whether `sentence` is only the grounded rules' "I don't know based on what I've learned."
