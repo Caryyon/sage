@@ -1889,9 +1889,9 @@ fn run_watch(command: Option<WatchCommands>) {
     };
     match command {
         None => {
-            let mut cmd = <Cli as clap::CommandFactory>::command();
-            if let Some(sub) = cmd.find_subcommand_mut("watch") {
-                let _ = sub.print_help();
+            // Rendered as clap renders `sage watch --help` (with the full usage line).
+            if let Err(e) = <Cli as clap::CommandFactory>::command().try_get_matches_from(["sage", "watch", "--help"]) {
+                let _ = e.print();
             }
         }
         Some(WatchCommands::Add { target, every, exclude, on_delete, json }) => {
