@@ -12,6 +12,10 @@ sage --version
 SAGE_HOME=~/sage-mcp-check sage remember "The blue kettle in the Arbroath cottage holds 1.7 litres."
 ```
 
+If your `sage` doesn't bundle the embedding model (release builds do; a source build may
+not), that first `remember` downloads it (~134 MB) into `~/sage-mcp-check/models`: do it now,
+so no client times out waiting for it later.
+
 In the configs below, replace `/Users/YOU` with your home directory and the `command` path with
 the output of `which sage`.
 

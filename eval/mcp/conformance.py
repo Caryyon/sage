@@ -54,6 +54,9 @@ import warnings
 from pathlib import Path
 from typing import Any, Callable
 
+if sys.version_info < (3, 11):  # BaseExceptionGroup is builtin from 3.11; anyio pulls in the backport
+    from exceptiongroup import BaseExceptionGroup
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 

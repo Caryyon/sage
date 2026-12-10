@@ -1,6 +1,6 @@
 # Results
 
-## 2026-12-08: branch feature/mcp-clients (0.9.0-dev), Linux x86_64
+## 2026-12-08: branch feature/mcp-clients (sage-cli 0.8.1), Linux x86_64
 
 ### Conformance harness
 
@@ -70,4 +70,20 @@ The handshake Claude Code performed, from the recorded traffic (both sessions al
 
 ### Claude Desktop, Cursor
 
-Not run here (GUI apps). `MANUAL_CHECK.md` is pending.
+Not run here (GUI apps). The owner's check: `MANUAL_CHECK.md` (about 5 minutes per client).
+
+## 2026-12-09: re-run on feature/mcp-clients (sage-cli 0.8.1 debug build), Linux x86_64
+
+- Conformance harness, same pinned clients, Python 3.10: **67 passed, 1 expected failure, 0
+  failed**. The first try crashed in the runner on Python 3.10 (`BaseExceptionGroup` is only
+  builtin from 3.11) when the expected failure was reported; `conformance.py` now imports the
+  `exceptiongroup` backport there (already in `requirements.txt` for Python < 3.11).
+- `cargo test --test cli_mcp`: 12 passed; `cargo test --lib mcp`: 19 passed. `cargo clippy
+  --all-targets`: no warnings in `src/mcp` or `tests/cli_mcp.rs`.
+- `claude_code_e2e.sh` with Claude Code 2.1.326 (`claude -p --mcp-config <tmp file>
+  --strict-mcp-config`, two sessions, about 10 seconds): **passed, 7 of 7 checks**. Run 1 called
+  `mcp__sage__remember` (stored "Note from 2026-12-09 (via MCP, written by claude-code)"),
+  run 2 called `mcp__sage__search` and answered with the code, citing the note; no tool
+  errors, no other MCP server loaded. Handshake as on 2026-12-08: `server/discover` (-32601),
+  then `initialize` at 2025-11-25 (negotiated 2025-11-25, client `claude-code` 2.1.326,
+  capabilities `roots`, `elicitation`).

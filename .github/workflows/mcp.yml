@@ -5,16 +5,16 @@ name: MCP clients
 # Code, Claude Desktop and Cursor document for MCP servers. No network beyond installing the
 # pinned clients; no accounts.
 #
-# Off the push path to save CI minutes: it runs on pull requests that touch the MCP server,
-# the harness or Cargo.lock, by hand (workflow_dispatch), and from the release dry run
-# (release.yml), which passes the binaries it just built instead of building one here.
+# Off the push path to save CI minutes: it runs on pull requests that touch the MCP server or
+# the harness, by hand (workflow_dispatch), and from the release dry run (release.yml), which
+# passes the binaries it just built instead of building one here. Dependency bumps are covered
+# by ci.yml (tests/cli_mcp.rs) and the release dry run.
 
 on:
   pull_request:
     paths:
       - 'src/mcp/**'
       - 'eval/mcp/**'
-      - 'Cargo.lock'
       - '.github/workflows/mcp.yml'
   workflow_dispatch:
   workflow_call:

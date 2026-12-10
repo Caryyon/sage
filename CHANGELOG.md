@@ -12,7 +12,7 @@
   the middle of a write, stdout purity, startup time, a launch with only `HOME` and cwd `/`,
   roots offered or not), and the limits Claude Code, Claude Desktop and Cursor document, with
   sources (`eval/mcp/CLIENTS.md`). 67 cases pass on Linux; CI runs it on Linux and macOS for
-  pull requests that touch `src/mcp`, `eval/mcp` or `Cargo.lock`, by hand, and in the release
+  pull requests that touch `src/mcp` or `eval/mcp`, by hand, and in the release
   dry run against the binaries it built (`.github/workflows/mcp.yml`).
 - **Claude Code, for real:** `eval/mcp/claude_code_e2e.sh` runs two `claude -p` sessions
   (`--mcp-config`, `--strict-mcp-config`): one stores a made-up fact with `remember`, a fresh
