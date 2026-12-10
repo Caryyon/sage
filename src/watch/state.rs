@@ -150,6 +150,6 @@ impl State {
 
     pub fn save(&self, path: &Path) -> Result<(), WatchError> {
         let bytes = serde_json::to_vec(self).map_err(|e| WatchError::Io(format!("{}: {e}", path.display())))?;
-        atomic_write(path, &bytes).map_err(|e| WatchError::Io(format!("{}: {e}", path.display())))
+        atomic_write(path, &bytes, false).map_err(|e| WatchError::Io(format!("{}: {e}", path.display())))
     }
 }

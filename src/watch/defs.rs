@@ -105,6 +105,10 @@ impl WatchDef {
                 if !Path::new(&self.target).is_absolute() {
                     return Err(format!("{}: target must be an absolute path", self.id));
                 }
+                // `add` refuses it; a hand edit mustn't walk the whole filesystem either.
+                if Path::new(&self.target).parent().is_none() {
+                    return Err(format!("{}: refusing to watch / (choose the folders you mean)", self.id));
+                }
                 check_every(every, self.kind).map_err(|e| format!("{}: {e}", self.id))?;
             }
         }
@@ -159,7 +163,7 @@ impl WatchFile {
     pub fn save(&self, path: &Path) -> Result<(), WatchError> {
         let body = toml::to_string(self).map_err(|e| WatchError::Io(format!("{}: {e}", path.display())))?;
         let text = format!("# Written by `sage watch add` / `sage watch remove`.\n{body}");
-        atomic_write(path, text.as_bytes()).map_err(|e| WatchError::Io(format!("{}: {e}", path.display())))
+        atomic_write(path, text.as_bytes(), true).map_err(|e| WatchError::Io(format!("{}: {e}", path.display())))
     }
 
     pub fn get(&self, id: &str) -> Option<&WatchDef> {
@@ -402,6 +406,8 @@ mod tests {
         assert_eq!(WatchFile::load(&p).unwrap().next_id, 8, "next_id is raised past the ids in use");
         fs::write(&p, "[[watch]]\nid = \"w1\"\nkind = \"url\"\ntarget = \"https://x.org/\"\nevery = \"1m\"\n").unwrap();
         assert!(WatchFile::load(&p).is_err(), "a URL every minute is refused on load too");
+        fs::write(&p, "[[watch]]\nid = \"w1\"\nkind = \"dir\"\ntarget = \"/\"\nevery = \"5s\"\n").unwrap();
+        assert!(WatchFile::load(&p).is_err(), "a hand-edited watch of / is refused");
         fs::write(&p, "this is not toml [").unwrap();
         assert!(WatchFile::load(&p).is_err());
         assert_eq!(WatchFile::load(&dir.path().join("none.toml")).unwrap().watches.len(), 0);

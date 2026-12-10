@@ -23,7 +23,7 @@ use super::fetch::{Failure, Fetched, Http, RobotsFetch};
 use super::ignore::Rules;
 use super::robots::{self, Rule};
 use super::scan::{self, Meta, Walk};
-use super::state::{FileEntry, HttpState, Problem, RobotsEntry, State};
+use super::state::{FileEntry, HttpState, Problem, RobotsEntry, State, WatchStatus};
 use super::{lock_message, now_secs, RunLock, WatchError, WatchPaths};
 use crate::app::{AppError, ChangeOutcome, PreparedDoc, Sage, StoreChange};
 use crate::ingest::{self, IngestError};
@@ -179,7 +179,14 @@ pub(super) struct Engine {
     log: Option<bool>,
     /// URL watches whose changed page is being committed this pass: source → its check.
     pending_urls: HashMap<String, (WatchDef, UrlSuccess)>,
+    /// When `state.json` was last written (`run` writes a pass that only moved timestamps at
+    /// most every [`IDLE_STATE_WRITE`]).
+    last_save: Option<Instant>,
 }
+
+/// `run`: a pass that changed nothing but `last_checked` / `next_check` writes `state.json` at
+/// most this often (no disk writes every few seconds at idle).
+const IDLE_STATE_WRITE: Duration = Duration::from_secs(10);
 
 fn settle_from(sage: &Sage) -> Duration {
     match sage.config().watch.settle.as_deref() {
@@ -293,6 +300,20 @@ fn eloop() -> i32 {
     -1
 }
 
+/// Is `m` the same file (device and inode) as one of the candidates?
+fn same_file_as_candidate(m: &fs::Metadata, by_ino: &HashMap<u64, Vec<&str>>) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        by_ino.get(&m.ino()).is_some_and(|ps| ps.iter().any(|p| fs::metadata(p).is_ok_and(|c| c.dev() == m.dev() && c.ino() == m.ino())))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (m, by_ino);
+        false
+    }
+}
+
 fn is_skip(e: &IngestError) -> bool {
     matches!(e, IngestError::NoText { .. } | IngestError::Unsupported { .. } | IngestError::TooLarge { .. } | IngestError::Binary { .. })
 }
@@ -305,7 +326,7 @@ impl Engine {
         let settle = settle_from(&sage).as_secs_f64();
         let state = State::load(&paths.state);
         let data_dir = fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
-        Ok(Engine { paths, sage, defs, state, settle, data_dir, http: Http::new(), cache: HashMap::new(), stop, log, pending_urls: HashMap::new() })
+        Ok(Engine { paths, sage, defs, state, settle, data_dir, http: Http::new(), cache: HashMap::new(), stop, log, pending_urls: HashMap::new(), last_save: None })
     }
 
     fn stopped(&self) -> bool {
@@ -324,11 +345,12 @@ impl Engine {
             (a, _, None) => format!("{a} {}", c.source),
         };
         if !quiet || c.action == "error" {
-            eprintln!("[{}] {line}", c.watch);
+            eprintln!("[{}] {}", c.watch, crate::app::terminal_safe(&line));
         }
     }
 
     fn save_state(&mut self) {
+        self.last_save = Some(Instant::now());
         let ids: HashSet<&str> = self.defs.watches.iter().map(|w| w.id.as_str()).collect();
         self.state.watches.retain(|k, _| ids.contains(k.as_str()));
         if let Err(e) = self.state.save(&self.paths.state) {
@@ -370,11 +392,23 @@ impl Engine {
             }
         };
         let defs = self.defs.watches.clone();
+        let statuses_before = self.state.watches.clone();
+        let robots_before = self.state.robots.len();
 
         // Roots.
         let mut roots: BTreeMap<String, RootScan> = BTreeMap::new();
+        let user_home = crate::paths::user_home_dir().and_then(|h| fs::canonicalize(h).ok());
         for w in defs.iter().filter(|w| w.kind != Kind::Url && scan_ids.contains(&w.id)) {
-            let rs = match scan::resolve_root(w) {
+            // What `add` refuses, a hand edit of watches.toml can't sneak in (§1.1).
+            let target = Path::new(&w.target);
+            let refused = if user_home.as_deref() == Some(target) {
+                Some("refusing to watch the home directory itself (choose the folders you mean)".to_string())
+            } else if target.starts_with(&self.data_dir) {
+                Some("refusing to watch SAGE's data directory or a path inside it".to_string())
+            } else {
+                None
+            };
+            let rs = match refused.map_or_else(|| scan::resolve_root(w), Err) {
                 Err(e) => RootScan { error: Some(e), walk: Walk::default(), rules: None },
                 Ok(meta) => match w.kind {
                     Kind::Dir => {
@@ -405,6 +439,7 @@ impl Engine {
         }
 
         let old_files = std::mem::take(&mut self.state.files);
+        let files_before = old_files.clone();
         // Entries of files no healthy scanned watch covers this pass are kept as they are.
         let scanned_covers = |p: &str| defs.iter().any(|w| w.kind != Kind::Url && healthy(&w.id) && w.manages(p));
         let mut files: BTreeMap<String, FileEntry> =
@@ -440,6 +475,12 @@ impl Engine {
             return out;
         }
 
+        let mut cand_inodes: HashMap<u64, Vec<&str>> = HashMap::new();
+        for (p, m) in &candidates {
+            if m.ino != 0 {
+                cand_inodes.entry(m.ino).or_default().push(p.as_str());
+            }
+        }
         // Sources the scanned watches manage that no watch includes any more.
         let mut deleted: Vec<(String, String)> = Vec::new(); // confirmed: (source, hash)
         let mut missing_hashes: HashMap<String, f64> = HashMap::new(); // unconfirmed: hash -> decidable at
@@ -472,10 +513,15 @@ impl Engine {
                 forgets.push((src.clone(), Why::Ignored));
                 continue;
             }
-            if fs::symlink_metadata(src).is_ok_and(|m| m.is_file()) {
-                // There, but no walk included it (it can't be read through its path): kept.
-                carry(&mut files);
-                continue;
+            if let Ok(m) = fs::symlink_metadata(src) {
+                // Still there under this name, but no walk included it: kept. Unless it is
+                // the same file as one a walk included under another spelling (a case-only
+                // rename on a case-insensitive file system, macOS): then the old spelling is
+                // gone, and the pair becomes a move.
+                if m.is_file() && !same_file_as_candidate(&m, &cand_inodes) {
+                    carry(&mut files);
+                    continue;
+                }
             }
             let mut e = old_files.get(src.as_str()).cloned().unwrap_or_else(|| Meta { size: 0, mtime_ns: 0, ctime_ns: 0, ino: 0 }.entry(now));
             let since = *e.missing_since.get_or_insert(now);
@@ -618,7 +664,18 @@ impl Engine {
         // Forget cache entries no watch covers any more.
         let covered = |p: &str| defs.iter().any(|w| w.kind != Kind::Url && w.manages(p));
         self.state.files.retain(|p, _| covered(p));
-        self.save_state();
+        let timestamps_only = |a: &WatchStatus, b: &WatchStatus| {
+            WatchStatus { last_checked: None, next_check: None, ..a.clone() } == WatchStatus { last_checked: None, next_check: None, ..b.clone() }
+        };
+        let idle = out.changes.is_empty()
+            && self.state.robots.len() == robots_before
+            && self.state.files == files_before
+            && self.state.watches.len() == statuses_before.len()
+            && self.state.watches.iter().all(|(k, v)| statuses_before.get(k).is_some_and(|b| timestamps_only(v, b)));
+        let recently = self.last_save.is_some_and(|t| t.elapsed() < IDLE_STATE_WRITE);
+        if !(idle && recently && self.log.is_some()) {
+            self.save_state();
+        }
         out
     }
 
@@ -819,7 +876,7 @@ impl Engine {
         st.next_check = Some(now + wait);
         st.set_problems(Vec::new());
         if self.log.is_some() {
-            eprintln!("[{}] error {}: {}", w.id, w.target, f.reason);
+            eprintln!("[{}] {}", w.id, crate::app::terminal_safe(&format!("error {}: {}", w.target, f.reason)));
         }
     }
 
@@ -929,9 +986,6 @@ impl Engine {
                 } else {
                     lock_message(&e)
                 };
-                if self.log.is_some() && !e.is_locked() {
-                    eprintln!("error: {msg}");
-                }
                 out.blocked = Some(WatchError::Store(msg));
                 return Err(items.into_iter().map(|(p, _)| p).collect());
             }
@@ -1177,6 +1231,7 @@ pub fn run(home: &Path, opts: &RunOptions) -> Result<(), WatchError> {
     // When each directory / file watch is scanned next (in memory; URLs use their state).
     let mut due: HashMap<String, f64> = HashMap::new();
     let mut defs_error: Option<String> = None;
+    let mut store_error: Option<String> = None;
     let mut last_defs_check = Instant::now();
     while !e.stopped() {
         if last_defs_check.elapsed() >= Duration::from_secs(1) {
@@ -1215,11 +1270,17 @@ pub fn run(home: &Path, opts: &RunOptions) -> Result<(), WatchError> {
                 }
                 due.insert(id.clone(), next);
             }
-            if let Some(WatchError::Store(m)) = &out.blocked {
-                if m != LOCK_WAIT_MSG && m.starts_with("knowledge store") {
-                    eprintln!("error: {m}; retried on the next pass");
-                }
+            // A store problem is logged when it starts or changes, not on every pass.
+            let now_err = match &out.blocked {
+                Some(WatchError::Store(m)) if m != LOCK_WAIT_MSG => Some(m.clone()),
+                _ => None,
+            };
+            if now_err.is_some() && now_err != store_error {
+                eprintln!("error: {}; retried on every pass", now_err.as_deref().unwrap_or_default());
+            } else if now_err.is_none() && store_error.is_some() {
+                eprintln!("sage watch: the knowledge store is readable again");
             }
+            store_error = now_err;
         }
         // Sleep until something is due (checking for a stop every 100 ms, and for edits to
         // watches.toml every second).

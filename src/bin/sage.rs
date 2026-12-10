@@ -1930,7 +1930,7 @@ fn run_watch(command: Option<WatchCommands>) {
                     "{}  {:4}  {}  every {}  {}  {} source{}  checked {}  changed {}",
                     w["id"].as_str().unwrap_or(""),
                     w["kind"].as_str().unwrap_or(""),
-                    w["target"].as_str().unwrap_or(""),
+                    sage::app::terminal_safe(w["target"].as_str().unwrap_or("")),
                     every,
                     w["state"].as_str().unwrap_or(""),
                     w["sources"],
@@ -1939,7 +1939,7 @@ fn run_watch(command: Option<WatchCommands>) {
                     when(&w["last_changed"]),
                 );
                 if let Some(err) = w["error"].as_str() {
-                    println!("      error: {err}");
+                    println!("      error: {}", sage::app::terminal_safe(err));
                 }
                 if let Some(n) = w["problems_total"].as_u64().filter(|n| *n > 0) {
                     println!("      {n} file{} not learned or not current (sage watch list --json)", if n == 1 { "" } else { "s" });
@@ -1976,7 +1976,7 @@ fn run_watch(command: Option<WatchCommands>) {
             for c in &r.changes {
                 let from = c.from.as_deref().map(|f| format!(" (from {f})")).unwrap_or_default();
                 let reason = c.reason.as_deref().map(|r| format!(": {r}")).unwrap_or_default();
-                println!("{:9} {}{from}{reason}", c.action, c.source);
+                println!("{:9} {}", c.action, sage::app::terminal_safe(&format!("{}{from}{reason}", c.source)));
             }
             println!(
                 "{} added, {} replaced, {} moved, {} forgotten, {} kept, {} unchanged, {} skipped, {} error{}; {} URL{} checked ({:.1}s)",

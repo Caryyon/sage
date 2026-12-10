@@ -256,3 +256,42 @@ fn no_url_watch_means_no_http_client() {
     eng.pass_all().unwrap();
     assert!(!eng.http_built(), "an HTTP client was created without a URL watch");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_folder_replaced_by_a_symlink_to_its_new_place_is_a_move() {
+    // notes/sub moved to notes/real and a symlink left in its place: the old source path
+    // still opens (through the link), but it is the same file as notes/real/x.md.
+    let e = env();
+    e.write("notes/keep.md", "# K\n\nkeep\n");
+    let old = e.write("notes/sub/x.md", "# X\n\nx marks\n");
+    add(&e.home, e.data.join("notes").to_str().unwrap(), &AddOptions::default()).unwrap();
+    e.once();
+    fs::rename(e.data.join("notes/sub"), e.data.join("notes/real")).unwrap();
+    std::os::unix::fs::symlink("real", e.data.join("notes/sub")).unwrap();
+    let r = e.once();
+    let new = e.data.join("notes/real/x.md").to_string_lossy().into_owned();
+    assert_eq!(actions(&r, "moved"), vec![(new.clone(), Some(old.clone()))], "{:?}", r.changes);
+    let s = e.sources();
+    assert!(s.contains_key(&new) && !s.contains_key(&old));
+}
+
+#[test]
+fn hand_edited_forbidden_targets_are_refused_per_watch() {
+    let e = env();
+    e.write("notes/a.md", "# A\n\nalpha\n");
+    let inner = e.home.join("inner");
+    fs::create_dir_all(&inner).unwrap();
+    fs::write(inner.join("x.md"), "# X\n\nx\n").unwrap();
+    fs::create_dir_all(e.home.join("watch")).unwrap();
+    fs::write(
+        e.home.join("watch/watches.toml"),
+        format!("next_id = 3\n[[watch]]\nid = \"w1\"\nkind = \"dir\"\ntarget = {:?}\nevery = \"5s\"\n[[watch]]\nid = \"w2\"\nkind = \"dir\"\ntarget = {:?}\nevery = \"5s\"\n", inner.to_str().unwrap(), e.data.join("notes").to_str().unwrap()),
+    )
+    .unwrap();
+    let r = e.once();
+    assert_eq!(r.added, 1, "{:?}", r.changes);
+    let l = list(&e.home).unwrap();
+    assert_eq!(l["watches"][0]["state"], "error");
+    assert!(!e.sources().contains_key(inner.join("x.md").to_str().unwrap()));
+}
