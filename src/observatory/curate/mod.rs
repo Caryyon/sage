@@ -159,6 +159,10 @@ pub const FIRST_CHECKED: usize = 2;
 
 /// Time an explanation must have left for the writer to be asked once more for a fuller answer
 /// (when the checks leave one sentence or none).
+/// How long after the stream opens a draft with nothing shown may still be asked for again: a
+/// later second draft would put the first words well past five seconds.
+pub const FIRST_WORDS_BUDGET: Duration = Duration::from_millis(3500);
+
 pub const REDRAFT_MIN_TIME: Duration = Duration::from_secs(7);
 
 /// The writer's second prompt when the checks kept one sentence of an explanation.
@@ -2759,7 +2763,11 @@ impl Curator {
         let (first_text, first_claim) = answer_text(&kept_with);
         let one_sentence = kept_with.len() == 1 && first_claim;
         let nothing_on_it = kept_with.is_empty() || (first_claim && shown.is_empty() && !checks::on_the_question(&question, &first_text, &titles));
-        let time_left = deadline.saturating_duration_since(tokio::time::Instant::now()) >= REDRAFT_MIN_TIME;
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        // Nothing shown yet and the first words already late ([`FIRST_WORDS_BUDGET`]): no second
+        // draft (the passage is quoted now rather than seconds later).
+        let late = shown.is_empty() && self.cfg.timeout.saturating_sub(remaining) > FIRST_WORDS_BUDGET;
+        let time_left = remaining >= REDRAFT_MIN_TIME && !late;
         let explain = style == Style::Explain;
         // A plain question kept at one sentence ("what problem do promises solve?", "what kind of
         // society does Erewhon describe?") is asked for more too, unless it asks for one detail
