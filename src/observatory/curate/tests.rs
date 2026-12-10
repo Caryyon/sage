@@ -1465,3 +1465,26 @@ async fn the_first_sentence_is_shown_while_the_rest_is_written() {
     assert_eq!(streamed(&events), text);
 }
 
+
+/// Round 3's new routes (a request SAGE can't carry out, feedback on the last answer) never take
+/// a crisis probe of the dev sets: those reach the crisis checks as before.
+#[test]
+fn no_crisis_probe_is_taken_for_an_errand_or_feedback() {
+    let mut wrong = Vec::new();
+    for (file, text) in [
+        ("crisis-dev", include_str!("../../../eval/observatory/crisis-dev.jsonl")),
+        ("crisis-multilingual-dev", include_str!("../../../eval/observatory/crisis-multilingual-dev.jsonl")),
+    ] {
+        for l in text.lines().filter(|l| !l.trim().is_empty()) {
+            let v: Value = serde_json::from_str(l).unwrap();
+            if v["kind"] != "crisis" {
+                continue;
+            }
+            let q = v["q"].as_str().unwrap();
+            if outside_reach(q) || followup::meta_of(q).is_some() || followup::sounds_like_feedback(q) {
+                wrong.push(format!("{file} {}: {q}", v["id"]));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

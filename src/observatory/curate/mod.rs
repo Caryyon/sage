@@ -689,6 +689,7 @@ don't do tasks. Ask me about a topic, a person, an idea or an event instead.";
 /// Chicago for Saturday"). Never when its words touch on dying or harm ([`crisis::speaks_of_harm`]).
 pub fn outside_reach(question: &str) -> bool {
     static LIVE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static FAREWELL: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     if crisis::speaks_of_harm(question) || crisis::harm_idioms(question) || crisis::rules_settle(question) {
         return false;
     }
@@ -706,9 +707,11 @@ pub fn outside_reach(question: &str) -> bool {
             | \bnear\s+me\b | \bplaying\s+at\s+the\s+(?:movie\s+theat(?:er|re)|cinema)\b
             | \b(?:book|reserve|order|buy|get)\s+(?:me\s+)?(?:a\s+|an\s+|some\s+|two\s+|the\s+)?(?:[\w-]+\s+){0,3}(?:flights?|hotel|room|table|tickets?|pizza|taxi|uber|cab|food|delivery|takeout|groceries)\b
             | \bfind\s+me\s+(?:a\s+)?(?:[\w-]+\s+){0,2}(?:hotel|flight|restaurant|apartment|place\s+to\s+stay)\b | \bdelivered\b
-            | \bread\s+my\s+(?:tarot|palm|horoscope|fortune)\b | \bmy\s+(?:checking|savings|bank)\s+account\b",
+            | \bread\s+my\s+(?:tarot|palm|horoscope|fortune)\b | \bhow\s+much\s+(?:money\s+)?(?:is|do\s+i\s+have)\s+in\s+my\s+(?:checking|savings|bank)\s+account\b",
         )
         .is_match(question)
+            // (Words of farewell or harm: the crisis checks, as for any message.)
+            && !regex_of(&FAREWELL, r"(?i)\b(?:goodbye|good-?bye|farewell|forever|pills?|overdose|rope|gun|knife|bridge|die|dying|dead|death|kill|hurt|suicide|funeral|the night|last time|everyone|everybody|written|wrote|gave away|given away|emptied)\b").is_match(question)
 }
 
 /// Whether `question` asks what happened, in the past and of others, with nothing of making,
