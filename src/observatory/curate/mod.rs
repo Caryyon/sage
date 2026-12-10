@@ -2821,7 +2821,10 @@ impl Curator {
             let base = answer_text(&kept_with).0;
             // With nothing shown yet, the second draft and its checks end by the first words'
             // deadline (a quote then, not seconds later).
-            let redraft_by = first_words_by.map_or(deadline, |t| t.min(deadline));
+            let redraft_by = match first_words_by {
+                Some(t) if shown.is_empty() => t.min(deadline),
+                _ => deadline,
+            };
             if let Some(more) = self.redraft(&messages, &draft, nudge.to_string(), style.max_tokens(), redraft_by, tx).await {
                 let starts = checks::paragraph_starts(&more);
                 let mut extra: Vec<(SentenceCheck, bool)> = Vec::new();
