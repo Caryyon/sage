@@ -1,6 +1,6 @@
 [package]
 name = "sage"
-version = "0.8.1"
+version = "0.9.0"
 edition = "2021"
 description = "SAGE: a private learning memory. Learn your files, ask questions, get answers with citations, or hear that it doesn't know."
 default-run = "sage-cli"
@@ -21,7 +21,7 @@ async-trait = "0.1"
 jiff = "0.2"
 reqwest = { version = "0.12", features = ["json", "blocking"] }
 clap = { version = "4.5", features = ["derive", "env"] }
-ctrlc = "3.4"
+ctrlc = { version = "3.4", features = ["termination"] }
 
 # Candle ML framework: the embedded SmolLM2 answer model and the research code
 # (feature `embedded-llm`, which `research` implies). Not in the default build.
@@ -61,8 +61,9 @@ indicatif = "0.17"
 pulldown-cmark = { version = "0.13", default-features = false }
 scraper = "0.29"
 pdf-extract = "0.12"  # pure Rust; re-exports lopdf (PDF metadata, page access)
-# Lowers the Observatory's background threads' priority (nice) and CPU set (already a transitive dependency).
-libc = { version = "0.2", optional = true }
+# O_NOFOLLOW for `sage watch` reads; the Observatory's background threads' priority (nice) and
+# CPU set. Already a transitive dependency.
+libc = "0.2"
 tar = { version = "0.4", optional = true, default-features = false }  # the Observatory's docs tarballs (streamed)
 flate2 = "1"          # bounded inflate: PDF decompression-bomb check (already used by lopdf)
 encoding_rs = "0.8"   # legacy 8-bit encodings named by an HTML <meta charset> (already used by reqwest)
@@ -98,7 +99,7 @@ ollama = []
 # learning public-domain books (src/observatory, docs/observatory.md). Uses the axum / tokio /
 # reqwest dependencies the default build already has, plus libc (setpriority, sched_setaffinity).
 # Off by default.
-observatory = ["dep:libc", "dep:tar", "dep:ort", "dep:ndarray", "dep:tokenizers_obs"]
+observatory = ["dep:tar", "dep:ort", "dep:ndarray", "dep:tokenizers_obs"]
 local-llm = ["llama_cpp"]
 # GPU builds: CUDA for llama.cpp and (when `embedded-llm` or `research` is on) for candle.
 cuda = ["llama_cpp/cuda", "candle-core?/cuda", "candle-nn?/cuda", "candle-transformers?/cuda"]
@@ -376,11 +377,6 @@ required-features = ["research"]
 [[bin]]
 name = "sage_nca_train_text"
 path = "src/bin/sage_nca_train_text.rs"
-required-features = ["research"]
-
-[[bin]]
-name = "sage_watch"
-path = "src/bin/sage_watch.rs"
 required-features = ["research"]
 
 [[bin]]

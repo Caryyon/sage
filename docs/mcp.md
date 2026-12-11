@@ -15,8 +15,11 @@ stdin/stdout. Typed into a terminal, it just waits for protocol messages.
 ## Set it up
 
 First teach SAGE something, e.g. `sage learn ~/notes -r`. Then register the server with your
-client. The examples assume `sage` is on your `PATH` (a source build produces
-`target/release/sage-cli`; use its absolute path instead).
+client. The examples assume `sage` is on your `PATH` (`install.sh` puts it in `~/.local/bin`;
+a source build produces `target/release/sage-cli`, use its absolute path instead). Clients
+that don't use your shell's `PATH` need the absolute path (`which sage`).
+
+What was tested with each client, and how, is under [Tested with](#tested-with).
 
 ### Claude Code
 
@@ -32,18 +35,39 @@ claude mcp add -s user sage -e SAGE_HOME=$HOME/.sage -- sage mcp
 claude mcp list        # should show: sage: sage mcp - ✔ Connected
 ```
 
+Or share it with a project in `.mcp.json` at the project root (Claude Code expands `${VAR}`
+in `command`, `args` and `env`):
+
+```json
+{
+  "mcpServers": {
+    "sage": {
+      "type": "stdio",
+      "command": "sage",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The same JSON works for a one-off session that loads no other servers:
+`claude --mcp-config sage.json --strict-mcp-config`. In a session, `/mcp` shows SAGE's status
+and tools; `claude --debug=mcp` logs the connection.
+
 ### Claude Desktop
 
-Edit `claude_desktop_config.json` (Settings → Developer → Edit Config; on macOS it lives in
-`~/Library/Application Support/Claude/`, on Windows in `%APPDATA%\Claude\`) and restart
-Claude Desktop. Claude Desktop doesn't use your shell's `PATH`, so give the absolute path
+Edit `claude_desktop_config.json` (Settings → Developer → Edit Config; it lives in
+`~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows and
+`~/.config/Claude/` on Linux), then quit Claude Desktop completely and start it again. Claude
+Desktop doesn't use your shell's `PATH` and starts servers with only a few environment
+variables (`HOME` among them) and an unspecified working directory, so give the absolute path
 (`which sage`):
 
 ```json
 {
   "mcpServers": {
     "sage": {
-      "command": "/usr/local/bin/sage",
+      "command": "/Users/you/.local/bin/sage",
       "args": ["mcp"],
       "env": { "SAGE_HOME": "/Users/you/.sage" }
     }
@@ -51,7 +75,10 @@ Claude Desktop. Claude Desktop doesn't use your shell's `PATH`, so give the abso
 }
 ```
 
-`env` is optional (the default data directory is `~/.sage`).
+`env` is optional (the default data directory is `~/.sage`). SAGE then shows under
+Connectors (the "+" menu in the chat box). Its log, SAGE's stderr, is `mcp-server-sage.log`
+in `~/Library/Logs/Claude/` (macOS), `%APPDATA%\Claude\logs\` (Windows) or
+`~/.config/Claude/logs/` (Linux); `mcp.log` there records connection failures.
 
 ### Cursor
 
@@ -61,12 +88,23 @@ Add SAGE to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a proje
 {
   "mcpServers": {
     "sage": {
+      "type": "stdio",
       "command": "sage",
       "args": ["mcp"]
     }
   }
 }
 ```
+
+Cursor resolves `${userHome}` and `${env:NAME}` in `command`, `args` and `env`, so
+`"env": { "SAGE_HOME": "${userHome}/.sage" }` works too. If Cursor can't find `sage`, give
+the absolute path. The server's log is in the Output panel, "MCP Logs".
+
+### Windows
+
+SAGE runs on Windows inside WSL 2. A Windows client starts it through `wsl.exe`, with the path
+inside WSL, for example `"command": "wsl.exe", "args": ["-e", "/home/you/.local/bin/sage",
+"mcp"]`. This is not verified yet (eval/mcp/MANUAL_CHECK.md has the check).
 
 Other MCP clients need the same two things: the command `sage` with the argument `mcp`, over
 stdio.
@@ -92,6 +130,14 @@ instructions to it.
 Tool errors the model can fix (a missing or mistyped argument, a disabled tool, a path outside
 the allowed directories, the store being busy) come back as results with `isError: true` and
 a message saying what to do. An unknown tool name is a JSON-RPC error (`-32602`).
+
+A result's text stays under 40,000 characters, because clients cut, refuse or move big tool
+results out of the conversation (Claude Code saves a text result over 50,000 characters to a
+file). When more passages match than fit, `search` and `recall` leave out the lowest-ranked
+ones and say how many (`omitted_for_size`, and in `guidance`); `sources` lists the newest
+that fit and says so in `note`; `learn` reports the count of files it didn't list
+(`files_not_listed`). This matters with an embedder of a wide window, whose passages are
+long.
 
 ## Safety model
 
@@ -169,21 +215,45 @@ it never to store secrets.
 
 ## Protocol details
 
-- JSON-RPC 2.0 over stdio, one message per line (UTF-8).
-- MCP versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. The client's version is used
-  when it is one of these; otherwise the server offers 2025-11-25 and the client decides.
+- JSON-RPC 2.0 over stdio, one message per line (UTF-8). U+2028, U+2029 and U+0085 inside
+  strings are sent as `\u` escapes, so clients that split lines on them stay in sync.
+- MCP versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05, the versions with the
+  `initialize` handshake. The client's version is used when it is one of these; otherwise the
+  server offers 2025-11-25 and the client decides.
+- MCP 2026-07-28 (per-request versions, no `initialize`) is not spoken yet. Clients that speak
+  both eras (Claude Code's v2 runtime, the 2.x SDKs in `auto` mode) first send
+  `server/discover`; SAGE answers `-32601` (method not found) at once, and they fall back to
+  `initialize`. A client that speaks only 2026-07-28 can't connect; the error it gets names
+  the versions SAGE speaks.
 - Capabilities: `tools` (the list never changes during a session). No resources, prompts,
-  sampling or logging capability.
-- Before `initialize`, only `ping` is answered (others get `-32002`). Errors: `-32700` parse
-  error, `-32600` invalid request (also a second `initialize`), `-32601` unknown method,
-  `-32602` invalid params or unknown tool, `-32603` internal error.
+  sampling or logging capability; SAGE never sends requests to the client, so client
+  capabilities (roots, elicitation, sampling) change nothing. Client roots in particular never
+  widen what `learn` may read (only `learn_roots` does).
+- Before `initialize`, only `ping` is answered: other methods SAGE knows get `-32002`,
+  unknown ones `-32601`. Errors: `-32700` parse error, `-32600` invalid request (also a second
+  `initialize`), `-32601` unknown method, `-32602` invalid params or unknown tool, `-32603`
+  internal error.
 - JSON-RPC batches (arrays) are accepted.
-- When stdin closes, requests already received are answered, then the server exits.
+- When stdin closes, requests already received are answered, then the server exits (status
+  0). SIGTERM or SIGKILL at any moment leaves the store as it was before the interrupted write,
+  or with that write complete (see docs/STORE_FORMAT.md).
 
 Implemented in `src/mcp/` on `serde_json`, not with an MCP SDK crate: the subset SAGE needs
 is small, and it keeps the async runtime and macro dependencies out of a blocking app layer.
-Tested against Claude Code's client (`claude mcp list`: connected, protocol 2025-11-25) and the
-MCP Inspector CLI (every tool).
+
+## Tested with
+
+| Client | How | Status |
+|---|---|---|
+| Official Python SDK (`mcp` 2.3.0) | `eval/mcp/conformance.py`, in CI on Linux and macOS | Every handshake version (2024-11-05 to 2025-11-25) and the dual-era `auto` mode: every tool, error paths, cancellation, concurrency, Unicode |
+| Official TypeScript SDKs (`@modelcontextprotocol/sdk` 1.32.2, `@modelcontextprotocol/client` 2.5.0) | `eval/mcp/ts/conformance.mjs`, run by the same harness | Every handshake version (1.x); legacy and dual-era `auto` mode (2.x) |
+| MCP Inspector CLI 2.18.0 | the same harness | `tools/list` and every tool |
+| Protocol edge cases (raw JSON-RPC) | the same harness | Version negotiation, malformed input, batches, cancellation, stdin closing, SIGKILL during a write, stdout purity, startup time, a launch with only `HOME` and cwd `/`, roots offered or not |
+| Claude Code | `eval/mcp/claude_code_e2e.sh`: two real `claude -p` sessions; results in `eval/mcp/RESULTS.md` | Automated, needs a logged-in `claude` (not in CI) |
+| Claude Desktop (macOS, Windows) | `eval/mcp/MANUAL_CHECK.md` | Manual check pending. What its docs say a server must handle (launch with only `HOME`, absolute command, cwd `/`, logs on stderr) is in the harness |
+| Cursor | `eval/mcp/MANUAL_CHECK.md` | Manual check pending. Its documented limits (tool names, server + tool name length, tool count, `type: "stdio"`) are in the harness |
+
+Sources for each client's documented behaviour and limits: `eval/mcp/CLIENTS.md`.
 
 ## Troubleshooting
 
@@ -197,3 +267,4 @@ MCP Inspector CLI (every tool).
   it built in.
 - **Try it by hand** with the MCP Inspector:
   `npx @modelcontextprotocol/inspector --cli sage mcp --method tools/list`.
+- **Check a build against the clients** with the harness: `eval/mcp/README.md`.

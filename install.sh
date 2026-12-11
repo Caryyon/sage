@@ -2,12 +2,12 @@
 # SAGE installer: downloads a release binary from GitHub, checks its SHA-256 against the
 # release's SHA256SUMS and installs `sage` to ~/.local/bin (no sudo).
 #
-#   curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.1/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.9.0/install.sh | sh
 #   curl -fsSL .../install.sh | sh -s -- --prefix /opt/sage
 #
 # Options (or the environment variables in brackets):
 #   --prefix DIR     install to DIR/bin/sage                [SAGE_PREFIX, default ~/.local]
-#   --version TAG    release tag to install                 [SAGE_VERSION, default v0.8.1]
+#   --version TAG    release tag to install                 [SAGE_VERSION, default v0.9.0]
 #   --base-url URL   where the release files are (testing)  [SAGE_DOWNLOAD_BASE,
 #                    default https://github.com/Caryyon/sage/releases/download/TAG]
 #   --help
@@ -27,7 +27,7 @@
 set -eu
 
 REPO="Caryyon/sage"
-VERSION="${SAGE_VERSION:-v0.8.1}"
+VERSION="${SAGE_VERSION:-v0.9.0}"
 PREFIX="${SAGE_PREFIX:-${HOME:?HOME is not set}/.local}"
 BASE_URL="${SAGE_DOWNLOAD_BASE:-}"
 # The oldest glibc the gnu build runs on (from its versioned symbols).
@@ -48,7 +48,7 @@ Install SAGE from a GitHub release: download, check SHA-256, install to PREFIX/b
   install.sh [--prefix DIR] [--version TAG] [--base-url URL]
 
   --prefix DIR     install to DIR/bin/sage (default ~/.local; env SAGE_PREFIX)
-  --version TAG    release tag (default v0.8.1; env SAGE_VERSION)
+  --version TAG    release tag (default v0.9.0; env SAGE_VERSION)
   --base-url URL   where the release files are, for mirrors and testing
                    (default https://github.com/Caryyon/sage/releases/download/TAG;
                    env SAGE_DOWNLOAD_BASE)
@@ -68,7 +68,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --prefix) [ $# -ge 2 ] || die "--prefix needs a directory"; PREFIX="$2"; shift 2 ;;
         --prefix=*) PREFIX="${1#--prefix=}"; shift ;;
-        --version) [ $# -ge 2 ] || die "--version needs a tag, e.g. v0.8.1"; VERSION="$2"; shift 2 ;;
+        --version) [ $# -ge 2 ] || die "--version needs a tag, e.g. v0.9.0"; VERSION="$2"; shift 2 ;;
         --version=*) VERSION="${1#--version=}"; shift ;;
         --base-url) [ $# -ge 2 ] || die "--base-url needs a URL"; BASE_URL="$2"; shift 2 ;;
         --base-url=*) BASE_URL="${1#--base-url=}"; shift ;;

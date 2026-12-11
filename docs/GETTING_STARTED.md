@@ -1,12 +1,13 @@
-# Getting started with SAGE v0.8
+# Getting started with SAGE v0.9
 
 SAGE is a private learning memory: it learns your files, answers questions from them with
 citations, and says "I haven't learned anything about that yet." when they don't contain the
 answer. Everything runs on your machine; no LLM, account or API key is needed.
 
-This guide is for v0.8 (0.8.1), which is v0.7 plus corrections, on by default (the
-README's [Corrections](../README.md#corrections)). Coming from v0.6? See the README's
-[Upgrading from v0.6](../README.md#upgrading-from-v06).
+This guide is for v0.9 (0.9.0): v0.7's learning memory plus corrections, on by default (the
+README's [Corrections](../README.md#corrections)), crash-safe append-only saves, abstention on
+near-miss questions and `sage watch` ([What's new in v0.9](../README.md#whats-new-in-v09)).
+Coming from v0.6? See the README's [Upgrading from v0.6](../README.md#upgrading-from-v06).
 
 ## 1. Install it
 
@@ -15,7 +16,7 @@ first run). The script downloads it from the GitHub release, checks its SHA-256 
 `sage` to `~/.local/bin` without sudo (`--prefix DIR` installs to `DIR/bin`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.1/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.9.0/install.sh | sh
 sage version
 ```
 
@@ -80,7 +81,7 @@ Sources:
 reranks, and what writes the answers. It never downloads anything:
 
 ```text
-SAGE v0.8.1
+SAGE v0.9.0
   Data directory:   /home/you/.sage
   Knowledge:        /home/you/.sage/knowledge.bin (22.59 KB)
                     2 sources, 12 chunks; updated 2026-11-29 18:09
@@ -124,7 +125,7 @@ stops with the error and says how to answer without it; it never quietly switche
 ## Where your data lives
 
 Everything is in one directory: `$SAGE_HOME` if set, else `~/.sage`. The knowledge store is
-`knowledge.bin`; settings are in `config.toml`; source builds keep downloaded models in
+`knowledge.bin` with its log `knowledge.log`; settings are in `config.toml`; source builds keep downloaded models in
 `models/`. To try SAGE without touching your real data, point `SAGE_HOME` at another
 directory:
 

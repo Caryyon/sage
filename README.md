@@ -6,11 +6,11 @@
 those files and cites them, and when they don't contain the answer it says so instead of
 guessing. It runs on your machine and needs no LLM, no account and no API key.
 
-> **Status:** v0.8.1 is the current release: v0.7's learning memory plus
-> [corrections](#corrections), on by default, with portable Linux builds (x86_64 and arm64), a
-> macOS installer and the legacy v0.6 network removed. v0.8.0 was the first release since
-> v0.6.3, which worked differently; see [What's new in v0.8](#whats-new-in-v08) and
-> [Upgrading from v0.6](#upgrading-from-v06).
+> **Status:** v0.9.0 is the current release: an append-only store that survives a crash
+> mid-save, abstention on near-miss questions, `sage watch` for folders, files and web pages,
+> and MCP tested with real clients; see [What's new in v0.9](#whats-new-in-v09). v0.8.0 was
+> the first release since v0.6.3, which worked differently; see
+> [What's new in v0.8](#whats-new-in-v08) and [Upgrading from v0.6](#upgrading-from-v06).
 
 ## What SAGE is
 
@@ -43,14 +43,14 @@ knowledge. That is the job of the LLM you connect, if you connect one.
 Install the release binary (Linux x86_64 and arm64 with glibc 2.34 or newer, macOS on Apple
 Silicon and Intel; the embedder and reranker are built in, so it works offline from the first
 run). The installer downloads `sage` from the
-[GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.8.1), checks its SHA-256 and
+[GitHub release](https://github.com/Caryyon/sage/releases/tag/v0.9.0), checks its SHA-256 and
 puts it in `~/.local/bin` (no sudo; `--prefix DIR` installs to `DIR/bin` instead):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.8.1/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Caryyon/sage/v0.9.0/install.sh | sh
 ```
 
-Or download the archive for your system (`sage-v0.8.1-<target>.tar.gz`) and `SHA256SUMS` from
+Or download the archive for your system (`sage-v0.9.0-<target>.tar.gz`) and `SHA256SUMS` from
 the release yourself (`sha256sum -c --ignore-missing SHA256SUMS`, or `shasum -a 256 -c` on
 macOS). The macOS binaries are ad-hoc signed, not notarized: installed with the script (curl)
 they run as is; an archive downloaded with a browser is quarantined, so after checking its
@@ -101,6 +101,27 @@ offline from the first run (for new stores; a v0.6 store built with `--fastembed
 all-MiniLM-L6-v2, which isn't built in: run `sage reindex`, which works offline, or let it
 download once); to build that yourself, see [Builds](#builds).
 
+## What's new in v0.9
+
+- **Crash-safe, append-only saves.** `knowledge.bin` is now a base plus `knowledge.log`: each
+  save appends one checksummed frame and fsyncs it, so saving costs the size of the change,
+  and a process killed mid-save loses at most that save. A 0.7/0.8 store is read as before and
+  rewritten once in the new format (format 2) on its first save; SAGE 0.8 refuses a format-2
+  store without touching it, so back up `knowledge.bin` first if you may roll back
+  ([docs/STORE_FORMAT.md](docs/STORE_FORMAT.md)). Back up `knowledge.log` along with it.
+- **Abstains on near-misses.** A passage that lacks one of the question's key terms (a name, a
+  code, a version, the detail asked for) no longer counts as an answer, so "the Falcon API's
+  port" isn't answered with the Kestrel API's (`key_terms = false` in a calibration file turns
+  it off).
+- **`sage watch`** keeps memory in step with folders, files and web pages: added files are
+  learned, changed ones replaced, deleted ones forgotten ([docs/WATCH_SPEC.md](docs/WATCH_SPEC.md)).
+- **MCP tested with real clients**: a conformance harness over the official SDKs and the MCP
+  Inspector, and Claude Code end to end; results stay under client size limits
+  ([docs/mcp.md](docs/mcp.md)).
+- **Observatory**: fuller written answers, feedback understood, and new shelves.
+
+Full notes: [CHANGELOG.md](CHANGELOG.md).
+
 ## What's new in v0.8
 
 v0.8.0 is the first release since v0.6.3. Compared with v0.6:
@@ -132,6 +153,7 @@ Full notes: [CHANGELOG.md](CHANGELOG.md).
 | `sage search "<query>"` | Ranked passages with source, heading and a snippet around your terms. `-n N`, `--json`, `--lexical-only`. |
 | `sage remember "<text>"` | Keep a note as a source of its own (`note:…`), shown as "Note from <date>". The date is not embedded or indexed, so what search finds doesn't depend on the day you remembered something. |
 | `sage sources` | List everything SAGE has learned. |
+| `sage watch add\|list\|remove\|run\|once` | Keep memory in step with folders, files and web pages: new and changed files are learned, deleted ones forgotten, unchanged ones never re-read. `sage watch run` keeps watching; `once` does one pass. See [docs/WATCH_SPEC.md](docs/WATCH_SPEC.md). |
 | `sage forget <source>` | Forget a file, a folder, a title or a note. |
 | `sage reindex [--embedder ID]` | Re-embed everything with another embedder, for example to move a v0.6 store to the default one. With the store's own embedder, it re-embeds only the notes remembered before 0.8, which still carry their date in their embedding (`sage status` says when there are any). |
 | `sage status` | Data directory, knowledge store, embedder, reranker, answer engine and corrections. Never downloads anything. `--json`. |
@@ -505,19 +527,21 @@ Everything is in one directory: `$SAGE_HOME` if set, else `~/.sage`.
 
 | Path | What |
 |---|---|
-| `knowledge.bin` | The knowledge store: every passage, its source and heading, its vector. |
+| `knowledge.bin`, `knowledge.log` | The knowledge store: every passage, its source and heading, its vector. `knowledge.bin` is the base; each save appends its changes to `knowledge.log`, folded into the base by a compaction ([docs/STORE_FORMAT.md](docs/STORE_FORMAT.md)). Back up both. |
 | `knowledge.access.jsonl` | Which passages answers cited; folded into the store on the next write. |
 | `cube.index.bin` | Corrections: the concept index and the supersessions found while learning (with corrections on) or by `sage dream`. Derived from `knowledge.bin`; `sage dream` rebuilds it. Not written by `learn` with corrections off. |
 | `cube.bin`, `cube.dreams.jsonl` | Corrections `sage dream` found, and the last 100 dream digests. Derived; safe to delete. |
 | `config.toml` | Settings, including `[llm]` and `[memory]` (corrections). |
 | `models/` | Models downloaded by source builds (the embedder; nothing else unless you opt in). |
+| `watch/` | `sage watch`: the watch definitions (`watches.toml`), per-file state and the watcher's lock ([docs/WATCH_SPEC.md](docs/WATCH_SPEC.md)). |
 | `specialists/` | Knowledge packs of the specialists you hired (`sage specialist hire`). |
 | `hdc_store.bin` | A v0.6 store, if you had one: read in place, kept as a backup after the upgrade. |
 
-Writes are atomic (a temporary file, then a rename) and locked, so a crash or a second
-`sage` process can't leave a half-written store. A store SAGE can't read is reported as an
-error and never replaced. To start over, delete `knowledge.bin`; to remove everything,
-delete the directory.
+Writes are locked, and either append a checksummed, fsynced frame to `knowledge.log` or
+replace a file atomically (a temporary file, then a rename), so a crash or a second `sage`
+process can't leave a half-written store: a torn last frame is ignored on the next read. A
+store SAGE can't read is reported as an error and never replaced. To start over, delete
+`knowledge.bin` and `knowledge.log`; to remove everything, delete the directory.
 
 ## Privacy
 
@@ -570,7 +594,9 @@ delete the directory.
   Run `sage dream` once to check what you learned earlier (it builds `cube.index.bin` next to the
   store; `knowledge.bin` is never written by a dream). `[memory] corrections = false` in
   `config.toml` turns corrections off.
-- **From a v0.7 or v0.8 development build.** `knowledge.bin` is used as it is; nothing to do.
+- **From v0.7 or v0.8.** `knowledge.bin` is read as it is; the first save rewrites it once in
+  format 2 (append-only, [docs/STORE_FORMAT.md](docs/STORE_FORMAT.md)), which 0.8 can't open:
+  copy `knowledge.bin` first if you may go back.
 - `--fastembed` and `--chunk-size` are no longer needed: each store records its embedder, and
   documents are split along their headings.
 
@@ -633,7 +659,7 @@ with qwen3.5:4b. Learning the 16 test documents takes about 2 s, re-learning the
 | Memory Cube research | `cargo build --release --features cube,bundled-models` | Adds the Memory Cube research parts (bridges, the research dream, the `--cube*` flags) used by `eval/research/`. |
 | Observatory | `cargo build --release --features observatory` | Adds `sage observe`: the public, live 3D view of a demo brain reading public-domain books ([docs/observatory.md](docs/observatory.md)). It never serves your own data directory. |
 
-`sage version` lists the features a binary was built with. The v0.8.1 release ships binaries
+`sage version` lists the features a binary was built with. The v0.9.0 release ships binaries
 for Linux x86_64 and arm64 (glibc 2.34 or newer) and macOS (Apple Silicon and Intel); other
 platforms build from source.
 

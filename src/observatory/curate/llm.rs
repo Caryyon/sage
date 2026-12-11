@@ -112,6 +112,31 @@ pub struct OllamaWriter {
 /// model another client loaded with the default (a grounded prompt here is under 2,000 tokens).
 pub const NUM_CTX: u32 = 4096;
 
+/// How long Ollama keeps the writing model loaded after its last use, by default: long enough
+/// that a visitor a few minutes after the last finds it ready, bounded so the shared GPU is
+/// given back when nobody asks ([`bounded_keep_alive`]).
+pub const KEEP_ALIVE: &str = "30m";
+
+/// The longest keep-alive SAGE asks for (never "forever" on a shared GPU).
+pub const MAX_KEEP_ALIVE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// `keep_alive` within bounds: whole seconds up to [`MAX_KEEP_ALIVE`] ("90s", "30m", "1h", or
+/// plain seconds); anything else (negative, "forever", longer) is [`KEEP_ALIVE`].
+pub fn bounded_keep_alive(keep_alive: &str) -> String {
+    let t = keep_alive.trim();
+    let (num, unit) = t.split_at(t.find(|c: char| !c.is_ascii_digit()).unwrap_or(t.len()));
+    let secs = match (num.parse::<u64>(), unit) {
+        (Ok(n), "" | "s") => Some(n),
+        (Ok(n), "m") => n.checked_mul(60),
+        (Ok(n), "h") => n.checked_mul(3600),
+        _ => None,
+    };
+    match secs {
+        Some(s) if s <= MAX_KEEP_ALIVE.as_secs() => format!("{s}s"),
+        _ => KEEP_ALIVE.to_string(),
+    }
+}
+
 /// Longest wait for `GET /api/ps` and other quick calls.
 const QUICK: Duration = Duration::from_secs(4);
 /// Longest wait for a model to load (a cold start from disk took 46 s on the Ollama host).
@@ -130,7 +155,7 @@ impl OllamaWriter {
             client,
             url: crate::inference::ollama::normalize_ollama_url(url),
             model: model.to_string(),
-            keep_alive: keep_alive.to_string(),
+            keep_alive: bounded_keep_alive(keep_alive),
             num_ctx: NUM_CTX,
             think: tokio::sync::OnceCell::new(),
         })
@@ -325,6 +350,23 @@ impl CurateLlm for OllamaWriter {
             Ok(Finish::Stop)
         } else {
             Err(LlmError::Empty)
+        }
+    }
+}
+
+#[cfg(test)]
+mod keep_alive_tests {
+    use super::*;
+
+    #[test]
+    fn keep_alive_is_bounded() {
+        assert_eq!(bounded_keep_alive("1800s"), "1800s");
+        assert_eq!(bounded_keep_alive("30m"), "1800s");
+        assert_eq!(bounded_keep_alive("1h"), "3600s");
+        assert_eq!(bounded_keep_alive("0"), "0s");
+        // Forever, negative, too long or unreadable: the default.
+        for bad in ["-1", "-1s", "2h", "999999", "forever", ""] {
+            assert_eq!(bounded_keep_alive(bad), KEEP_ALIVE, "{bad}");
         }
     }
 }

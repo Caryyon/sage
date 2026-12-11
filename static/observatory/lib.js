@@ -375,6 +375,11 @@ const SMALL_TALK = [
   ['greeting', new RegExp(`^${GREETING}$`)],
   ['greeting', /^(?:how are you(?: doing)?|how's it going|hows it going|what's up|whats up|sup)(?: today)?$/],
   ['thanks', /^(?:(?:ok|okay|great|cool|awesome|nice|perfect|wow) )?(?:thanks|thank you|thank u|thankyou|thx|ty|cheers|much appreciated)(?: (?:so much|a lot|very much|again))?$/],
+  // Thanks with praise ("thanks, that's helpful", "great answer, thank you"); feedback that
+  // isn't thanks ("not a very good answer") goes to the server, which answers the last
+  // question again (src/observatory/curate/followup.rs, meta_of).
+  ['thanks', /^(?:(?:ok|okay|oh|wow) )?(?:(?:thanks|thank you|thank u|thx|ty|cheers)(?: (?:so much|a lot|very much|again))? )?(?:that'?s|that is|that was|this is|this was|very|really|so|super)? ?(?:(?:very|really|so|super) )?(?:helpful|useful|great|perfect|interesting|clear|cool|awesome|brilliant|excellent|lovely|fascinating|good to know|makes sense|a (?:great|good|nice|helpful) answer|(?:great|good|nice|helpful) answer)(?: (?:thanks|thank you|thank u|thx|ty|cheers)(?: (?:so much|a lot|very much))?)?$/],
+  ['thanks', /^(?:that (?:helps|helped)|got it|i see|good to know|makes sense)(?: (?:thanks|thank you|thx|ty))?$/],
   ['who', new RegExp(`^(?:(?:who|what) (?:are|r) (?:you|u)(?: exactly| really)?|(?:who|what) is sage|${WHATS} sage|tell me about (?:yourself|sage)|introduce yourself|(?:are you|r u) (?:an ai|a bot|a robot|a chatbot|a human|human|real|an llm|chatgpt)|${WHATS} your name)$`)],
   ['can', /^(?:what (?:can|do) (?:you|u|sage) do|what can (?:i|you) ask(?: you| about)?|what should i ask(?: you)?|what do you know|help)$/],
   ['how', new RegExp(`^(?:how (?:does|do) (?:this|it|you|sage|this page|this site|this demo|the cube|this thing) work|how do i use this|${WHATS} this(?: page| site| thing| demo)?|what am i looking at)$`)],
@@ -458,9 +463,11 @@ export function titleList(titles) {
 export const SHELVES = [
   { id: 'books', name: 'Books', one: 'book', many: 'books', kinds: ['gutenberg'] },
   { id: 'encyclopedia', name: 'Encyclopedia', one: 'encyclopedia article', many: 'encyclopedia articles', kinds: ['wikipedia'] },
-  { id: 'news', name: 'News', one: 'news article', many: 'news articles', kinds: ['wikinews'] },
-  { id: 'courses', name: 'Courses', one: 'course chapter', many: 'course chapters', kinds: ['wikibooks'] },
+  { id: 'news', name: 'News', one: 'news article', many: 'news articles', kinds: ['wikinews', 'govnews'] },
+  { id: 'courses', name: 'Courses', one: 'course chapter', many: 'course chapters', kinds: ['wikibooks', 'openstax'] },
   { id: 'docs', name: 'Docs', one: 'documentation page', many: 'documentation pages', kinds: ['docs'] },
+  { id: 'research', name: 'Research', one: 'research abstract', many: 'research abstracts', kinds: ['arxiv'] },
+  { id: 'documents', name: 'Documents', one: 'historic document', many: 'historic documents', kinds: ['wikisource'] },
   { id: 'about', name: 'About SAGE', one: 'page about SAGE', many: 'pages about SAGE', kinds: ['self'] },
 ];
 
@@ -614,4 +621,59 @@ export function pickSuggestions(catalog, have, { n = 3, exclude = [], rand = Mat
     }
   }
   return out;
+}
+
+// ── Conversation context (follow-ups) ─────────────────────────────────────────────────────
+// The last few turns stay in this tab only (never stored) and go with each question, so the
+// server can tell what a follow-up ("What was the cat's name?") is about. Bounds as the
+// server's (src/observatory/curate/followup.rs), in characters.
+
+export const CONTEXT_TURNS = 3;
+export const CONTEXT_QUESTION_CHARS = 300;
+export const CONTEXT_ANSWER_CHARS = 500;
+export const CONTEXT_SOURCES = 3;
+export const CONTEXT_TITLE_CHARS = 120;
+
+/** `s` with whitespace collapsed, at most `n` characters (whole code points, an ellipsis when cut). */
+export function clipText(s, n) {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+  const chars = Array.from(t);
+  return chars.length > n ? `${chars.slice(0, n - 1).join('').trimEnd()}…` : t;
+}
+
+/** One turn as the page keeps it: the question, the reply's text (citation marks dropped,
+ *  shortened) and the titles it cited (at most CONTEXT_SOURCES, each shortened, no repeats). */
+export function contextTurn(q, text, titles = []) {
+  const a = clipText(String(text ?? '').replace(/\s*\[\d+\]/g, ''), CONTEXT_ANSWER_CHARS);
+  const sources = [...new Set((Array.isArray(titles) ? titles : []).map((t) => clipText(t, CONTEXT_TITLE_CHARS)).filter(Boolean))].slice(0, CONTEXT_SOURCES);
+  return { q: clipText(q, CONTEXT_QUESTION_CHARS), a, sources };
+}
+
+/** A declined turn as the page keeps it: the question only (no reply, no sources). The server
+ *  reads it with the next question for the crisis checks ("Would that work for me?" after a
+ *  declined question about a poisoning), and resolves nothing against it. */
+export function declinedTurn(turn) {
+  return { q: clipText(turn?.q, CONTEXT_QUESTION_CHARS), a: '', sources: [] };
+}
+
+/** The conversation with `turn` added: its last CONTEXT_TURNS turns. */
+export function withTurn(history, turn) {
+  return [...(Array.isArray(history) ? history : []), turn].filter((t) => t && typeof t.q === 'string' && t.q).slice(-CONTEXT_TURNS);
+}
+
+/** The search request's body: the question, with the turns before it when there are any. */
+export function searchBody(q, history) {
+  const context = (Array.isArray(history) ? history : []).slice(-CONTEXT_TURNS).map((t) => ({ q: t.q, a: t.a || '', sources: t.sources || [] }));
+  return context.length ? { q, context } : { q };
+}
+
+/** The quiet line saying what a follow-up was searched as ('' when it was searched as asked). */
+export function rewriteText(rewrite, template = 'Searching for: {q}') {
+  if (typeof rewrite !== 'string' || !rewrite.trim()) return '';
+  return template.replace('{q}', clipText(rewrite, 200));
+}
+
+/** The titles of the passages a quoted reply came from (relevant hits, best first). */
+export function hitTitles(hits) {
+  return (Array.isArray(hits) ? hits : []).filter((h) => h && h.relevance !== 'none' && typeof h.title === 'string').map((h) => h.title);
 }

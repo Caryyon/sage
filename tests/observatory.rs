@@ -491,7 +491,7 @@ fn observatory_end_to_end() {
         .post(format!("{url}/api/search"))
         .header("CF-Connecting-IP", "198.51.100.4")
         .header("Content-Type", "application/json")
-        .body(format!(r#"{{"q":"{}"}}"#, "a".repeat(8000)))
+        .body(format!(r#"{{"q":"{}"}}"#, "a".repeat(20_000)))
         .send()
         .unwrap();
     assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
@@ -499,7 +499,7 @@ fn observatory_end_to_end() {
     assert_eq!(r.headers()["content-type"], "application/json", "the same error shape as every other error");
     let j: Value = r.json().unwrap();
     assert_eq!(j["error"], "too_large", "{j}");
-    assert!(j["message"].as_str().is_some_and(|m| m.contains("4 KB")), "{j}");
+    assert!(j["message"].as_str().is_some_and(|m| m.contains("16 KB")), "{j}");
 
     // Rate limiting: 6 a minute per client, keyed on CF-Connecting-IP.
     for i in 0..6 {
@@ -558,15 +558,19 @@ fn observatory_end_to_end() {
     // (2m) but not more than twice it (that would refit at once), and within the hour (the
     // default rate limit): placed with the same map, and nothing that was there moves.
     std::fs::write(sb.path("feed/pg90004.txt"), book(90004, "The Clockmaker", "clock")).unwrap();
-    // The next feed attempt is kept across restarts: put it 4 s ahead, so the short fourth book
-    // is learned after the event stream below has connected (else its batches can be missed).
-    let state_path = sb.path("data").join("observatory.state.json");
-    let mut state: Value = serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+    // The next download is due a feed interval after the restart (as after a book just
+    // learned), and the viewer connects first: a book this small is learned in milliseconds,
+    // and one finished before a viewer connects is neither replayed nor sent to it (the race
+    // behind "the fourth book's batches were seen" failing on some runs when the stored
+    // schedule had already passed).
+    let state_path = data.join("observatory.state.json");
+    let mut state: Value = serde_json::from_slice(&std::fs::read(&state_path).unwrap()).unwrap();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    state["next_feed_at"] = json!(now + 4);
-    std::fs::write(&state_path, state.to_string()).unwrap();
+    state["next_feed_at"] = serde_json::json!(now + 3);
+    std::fs::write(&state_path, serde_json::to_vec(&state).unwrap()).unwrap();
     let server = Server::start_with(&sb, &sb.base_args());
     let sse = listen(&format!("{}/api/events", server.url));
+    wait_for("the viewer to connect after the restart", Duration::from_secs(20), || !events_named(&sse.lock().unwrap(), "status").is_empty(), &server.log);
     let old: std::collections::HashMap<u64, [u32; 3]> = snap.ids().into_iter().zip(snap.positions.iter().map(|p| p.map(f32::to_bits))).collect();
     let unmoved = |d: &snapshot::Decoded| {
         for (id, p) in d.ids().into_iter().zip(&d.positions) {
@@ -598,6 +602,14 @@ fn observatory_end_to_end() {
     assert!(d.header.points > points_before);
     unmoved(&d);
     assert_eq!(d.header.layout.generation, generation, "no refit within the hour");
+    // The book was appended to the store's log, not saved by rewriting the store, and the
+    // status says so (the base's and the log's sizes, as searches see them).
+    let status: Value = client.get(format!("{}/api/status", server.url)).send().unwrap().json().unwrap();
+    let store = &status["store"];
+    assert!(store["base_bytes"].as_u64().unwrap() > 0 && store["log_bytes"].as_u64().unwrap() > 0, "{status}");
+    assert!(store["log_records"].as_u64().unwrap() >= 1, "{status}");
+    let on_disk = std::fs::metadata(data.join("knowledge.log")).map(|m| m.len()).unwrap_or(0);
+    assert!(store["log_bytes"].as_u64().unwrap() <= on_disk, "the log only grows between compactions: {status}");
     let after = sse.lock().unwrap().clone();
     assert!(events_named(&after, "layout").iter().all(|e| e["reason"] != "refit"));
     // The new book's points were shown where the stored book's points are (events round to

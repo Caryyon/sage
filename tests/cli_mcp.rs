@@ -300,6 +300,8 @@ impl Drop for Mcp {
 /// A stdout line is one JSON-RPC 2.0 response (or a batch of them): `jsonrpc`, an `id`, and
 /// exactly one of `result` / `error` (with an integer `code` and a `message`).
 fn assert_jsonrpc_response_line(line: &str) {
+    // Unicode line breaks are escaped, so clients that split lines on them stay in sync.
+    assert!(!line.contains(['\u{85}', '\u{2028}', '\u{2029}']), "raw Unicode line break on stdout: {line}");
     let v: Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("stdout line is not JSON ({e}): {line}"));
     let msgs = match &v {
         Value::Array(a) => {
@@ -833,5 +835,87 @@ fn search_and_recall_carry_superseded_by_for_a_corrected_passage() {
         assert!(v["guidance"].as_str().unwrap().contains("superseded_by"), "{tool}: {v:#}");
     }
     assert!(checked > 0, "the older passage is returned at least once");
+    s.finish();
+}
+
+/// What a client of MCP 2026-07-28 (per-request versions, no handshake) sends first.
+fn per_request_meta() -> Value {
+    json!({ "_meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": { "name": "probe", "version": "1" },
+        "io.modelcontextprotocol/clientCapabilities": {}
+    } })
+}
+
+#[test]
+fn clients_of_the_per_request_era_fall_back_to_initialize() {
+    // Claude Code's v2 runtime and the 2.x SDKs probe with server/discover and fall back to
+    // initialize on any error but -32022. The answer must be quick, not -32022, and say what
+    // SAGE speaks; the session then goes on as usual.
+    let sb = Sandbox::learned("");
+    let mut s = sb.mcp();
+    let t = Instant::now();
+    let r = s.request("server/discover", per_request_meta());
+    assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
+    assert_eq!(error_code(&r), -32601, "method not found, not -32022 or not-initialized: {r:#}");
+    let msg = r["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("initialize") && msg.contains("2025-11-25") && msg.contains("2026-07-28"), "{msg}");
+    // A client that speaks only 2026-07-28 gets a message naming the versions SAGE speaks.
+    let r = s.request("tools/list", per_request_meta());
+    assert_eq!(error_code(&r), -32002, "{r:#}");
+    assert!(r["error"]["message"].as_str().unwrap().contains("2026-07-28"), "{r:#}");
+    // Unknown methods are -32601 before initialize too; known ones -32002.
+    assert_eq!(error_code(&s.request("resources/list", json!({}))), -32601);
+    assert_eq!(error_code(&s.request("tools/call", json!({ "name": "status" }))), -32002);
+    s.initialize();
+    assert_eq!(s.ok("search", json!({ "query": "Heron production port" }))["confidence"], "high");
+    assert_eq!(error_code(&s.request("server/discover", per_request_meta())), -32601, "after initialize too");
+    s.finish();
+}
+
+#[test]
+fn unicode_line_separators_are_escaped_on_the_wire() {
+    let sb = Sandbox::learned("");
+    let mut s = sb.mcp();
+    s.initialize();
+    let note = "The Quillane depot\u{2028}opens at six\u{2029}and closes at nine.";
+    s.ok("remember", json!({ "text": note }));
+    let v = s.ok("search", json!({ "query": "Quillane depot opens closes \u{2028}" }));
+    assert_eq!(hits(&v)[0]["text"], note, "the text is unchanged once parsed: {v:#}");
+    assert!(v["query"].as_str().unwrap().contains('\u{2028}'));
+    // finish() checks that no stdout line carries a raw U+2028 or U+2029.
+    s.finish();
+}
+
+#[test]
+fn big_results_stay_under_the_result_budget() {
+    // 400 sources: listing them all would take ~70,000 characters, more than clients take
+    // inline (Claude Code moves text results over 50,000 to a file).
+    let sb = Sandbox::learned("");
+    let dir = sb.path("many");
+    std::fs::create_dir(&dir).unwrap();
+    for i in 0..400 {
+        std::fs::write(
+            dir.join(format!("field-note-{i:03}-about-the-corvane-survey.md")),
+            format!("# Corvane field note number {i}\n\nThe Corvane survey marker {i} stands by the old mill.\n"),
+        )
+        .unwrap();
+    }
+    let r = sb.cli_json(&["learn", "--json", &dir.to_string_lossy()]);
+    assert_eq!(r["added"], 400, "{r:#}");
+    let mut s = sb.mcp();
+    s.initialize();
+    let res = s.call("sources", json!({ "limit": 1000 }));
+    let text = res["content"][0]["text"].as_str().unwrap();
+    assert!(text.chars().count() <= 40_000, "{} characters", text.chars().count());
+    let v: Value = serde_json::from_str(text).unwrap();
+    let listed = v["listed"].as_u64().unwrap();
+    assert!((100..403).contains(&listed), "as many as fit: {listed}");
+    assert_eq!(v["sources"].as_array().unwrap().len() as u64, listed);
+    assert_eq!(v["total_sources"], 403);
+    assert!(v["note"].as_str().unwrap().contains("contains"), "says how to narrow it: {v:#}");
+    // A list that fits is complete and has no note.
+    let v = s.ok("sources", json!({ "limit": 50 }));
+    assert!(v["listed"] == 50 && v.get("note").is_none(), "{v:#}");
     s.finish();
 }

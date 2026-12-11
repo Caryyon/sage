@@ -30,6 +30,7 @@ pub mod mcp;
 #[cfg(feature = "observatory")]
 pub mod observatory;
 pub mod paths;
+pub mod watch;
 pub mod query_router_intelligent;
 pub mod specialist;
 
@@ -46,7 +47,7 @@ pub mod corrections;
 pub mod cube;
 
 // ── Research (`--features research`) ────────────────────────────────────────
-/// HDC → NCA "sleep" consolidation (used by sage_consolidate / sage_watch).
+/// HDC → NCA "sleep" consolidation (used by sage_consolidate).
 #[cfg(feature = "research")]
 pub mod consolidation;
 /// Pixel-art town visualisation (miniworld_server).

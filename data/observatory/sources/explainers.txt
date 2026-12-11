@@ -1,0 +1,369 @@
+# SAGE Observatory, Encyclopedia shelf: explainers. English Wikipedia articles that explain the
+# topics visitors ask about and the other shelves cover (the languages, runtimes and tools of the
+# Docs shelf; computer science; AI and statistics behind the Research shelf; the science and
+# maths of the Courses and News shelves; history and people the Vital Articles leave out).
+#
+# Made 2026-12-08 by scripts/observatory-explainers.py from its seed: every title looked up
+# through the Wikipedia API (redirects followed to the article's own title; missing pages,
+# disambiguation pages and stubs left out) and left out when wikipedia.txt or companions.txt
+# already lists it. 354 of 410 seed titles kept; sections interleaved.
+#
+# Learned first on the shelf (before the companions and the Vital Articles), like them: plain
+# text through the MediaWiki API, CC BY-SA 4.0, credited to Wikipedia's contributors with the
+# revision read. Titles already learned are not fetched again.
+#
+# Format: <article title> | <section>
+Node.js | Programming
+Recursion (computer science) | Computer science
+Machine learning | Artificial intelligence
+Confidence interval | Statistics
+Transistor | Science
+Supply and demand | Economics and law
+Ada Lovelace | People
+React (software) | Programming
+Hash table | Computer science
+Deep learning | Artificial intelligence
+P-value | Statistics
+Integrated circuit | Science
+Derivative | Mathematics
+Inflation | Economics and law
+Kublai Khan | History
+Charles Babbage | People
+Kubernetes | Programming
+Dynamic programming | Computer science
+Neural network (machine learning) | Artificial intelligence
+Statistical hypothesis test | Statistics
+Lithium | Science
+Integral | Mathematics
+Gross domestic product | Economics and law
+Grace Hopper | People
+JavaScript | Programming
+Data structure | Computer science
+Convolutional neural network | Artificial intelligence
+Standard deviation | Statistics
+Lithium-ion battery | Science
+Interest rate | Economics and law
+John von Neumann | People
+Python (programming language) | Programming
+Recursion | Computer science
+Recurrent neural network | Artificial intelligence
+Normal distribution | Statistics
+Stock market | Economics and law
+Tim Berners-Lee | People
+TypeScript | Programming
+Linked list | Computer science
+Long short-term memory | Artificial intelligence
+Average | Statistics
+Matrix (mathematics) | Mathematics
+Cryptocurrency | Economics and law
+Qing dynasty | History
+Linus Torvalds | People
+Rust (programming language) | Programming
+Array (data structure) | Computer science
+Transformer (deep learning) | Artificial intelligence
+Median | Statistics
+Eigenvalues and eigenvectors | Mathematics
+Bitcoin | Economics and law
+Ming dynasty | History
+Dennis Ritchie | People
+Go (programming language) | Programming
+Stack (abstract data type) | Computer science
+Attention (machine learning) | Artificial intelligence
+Variance | Statistics
+Solar cell | Science
+Differential equation | Mathematics
+Blockchain | Economics and law
+Ken Thompson | People
+PostgreSQL | Programming
+Queue (abstract data type) | Computer science
+Large language model | Artificial intelligence
+Correlation | Statistics
+Superconductivity | Science
+Exponential function | Mathematics
+Patent | Economics and law
+Guido van Rossum | People
+Django (web framework) | Programming
+Tree (abstract data type) | Computer science
+Generative pre-trained transformer | Artificial intelligence
+Correlation does not imply causation | Statistics
+Electric current | Science
+Copyright | Economics and law
+Aztec Empire | History
+Brendan Eich | People
+HTML | Programming
+Binary search tree | Computer science
+ChatGPT | Artificial intelligence
+Regression analysis | Statistics
+Voltage | Science
+Intellectual property | Economics and law
+Bjarne Stroustrup | People
+CSS | Programming
+Binary search | Computer science
+Diffusion model | Artificial intelligence
+Linear regression | Statistics
+Ohm's law | Science
+Pythagorean theorem | Mathematics
+Trademark | Economics and law
+Donald Knuth | People
+SQL | Programming
+Graph (abstract data type) | Computer science
+Generative adversarial network | Artificial intelligence
+Logistic regression | Statistics
+Creative Commons | Economics and law
+Edsger W. Dijkstra | People
+Git | Programming
+Graph theory | Computer science
+Autoencoder | Artificial intelligence
+Bayesian inference | Statistics
+Claude Shannon | People
+Linux | Programming
+Heap (data structure) | Computer science
+Variational autoencoder | Artificial intelligence
+Bayes' theorem | Statistics
+Set theory | Mathematics
+Rosalind Franklin | People
+Docker (software) | Programming
+Sorting algorithm | Computer science
+Word embedding | Artificial intelligence
+Sampling (statistics) | Statistics
+Richard Feynman | People
+Npm | Programming
+Quicksort | Computer science
+Retrieval-augmented generation | Artificial intelligence
+Central limit theorem | Statistics
+Fibonacci sequence | Mathematics
+Niels Bohr | People
+V8 (JavaScript engine) | Programming
+Merge sort | Computer science
+Prompt engineering | Artificial intelligence
+Law of large numbers | Statistics
+Johannes Kepler | People
+ECMAScript | Programming
+Big O notation | Computer science
+Hallucination (artificial intelligence) | Artificial intelligence
+Probability distribution | Statistics
+Covalent bond | Science
+Russian Revolution | History
+Nikola Tesla | People
+Document Object Model | Programming
+Time complexity | Computer science
+Natural language processing | Artificial intelligence
+Random variable | Statistics
+Ionic bonding | Science
+Golden ratio | Mathematics
+JSON | Programming
+Computational complexity theory | Computer science
+Computer vision | Artificial intelligence
+Expected value | Statistics
+PH | Science
+Fractal | Mathematics
+Space Race | History
+Geoffrey Hinton | People
+WebAssembly | Programming
+P versus NP problem | Computer science
+Reinforcement learning | Artificial intelligence
+Randomized controlled trial | Statistics
+Redox | Science
+Game theory | Mathematics
+Apollo 11 | History
+Katherine Johnson | People
+Java (programming language) | Programming
+NP-completeness | Computer science
+Supervised learning | Artificial intelligence
+Meta-analysis | Statistics
+Fall of the Berlin Wall | History
+Hedy Lamarr | People
+C (programming language) | Programming
+Dijkstra's algorithm | Computer science
+Unsupervised learning | Artificial intelligence
+Peer review | Statistics
+Enzyme | Science
+Partition of India | History
+Margaret Hamilton (software engineer) | People
+C++ | Programming
+Breadth-first search | Computer science
+Backpropagation | Artificial intelligence
+Placebo | Statistics
+C Sharp (programming language) | Programming
+Depth-first search | Computer science
+Gradient descent | Artificial intelligence
+Columbian exchange | History
+Ruby (programming language) | Programming
+Greedy algorithm | Computer science
+Stochastic gradient descent | Artificial intelligence
+CRISPR gene editing | Science
+Atlantic slave trade | History
+PHP | Programming
+Divide-and-conquer algorithm | Computer science
+Overfitting | Artificial intelligence
+Kotlin | Programming
+Turing machine | Computer science
+Artificial general intelligence | Artificial intelligence
+Mitochondria | Science
+Meiji Restoration | History
+Swift (programming language) | Programming
+Halting problem | Computer science
+Turing test | Artificial intelligence
+Haskell | Programming
+Boolean algebra | Computer science
+Data science | Artificial intelligence
+Cellular respiration | Science
+Civil rights movement | History
+Lisp (programming language) | Programming
+Logic gate | Computer science
+Big data | Artificial intelligence
+Women's suffrage | History
+Assembly language | Programming
+Binary number | Computer science
+Decision tree learning | Artificial intelligence
+Printing press | History
+Bash (Unix shell) | Programming
+Bit | Computer science
+Random forest | Artificial intelligence
+Captain Nemo | History
+Unix | Programming
+Byte | Computer science
+Support vector machine | Artificial intelligence
+Linux kernel | Programming
+Floating-point arithmetic | Computer science
+K-means clustering | Artificial intelligence
+Neuron | Science
+Shell (computing) | Programming
+Central processing unit | Computer science
+Principal component analysis | Artificial intelligence
+Greenhouse effect | Science
+Command-line interface | Programming
+Random-access memory | Computer science
+Version control | Programming
+Cache (computing) | Computer science
+GitHub | Programming
+Computer architecture | Computer science
+Containerization (computing) | Programming
+Von Neumann architecture | Computer science
+General relativity | Science
+Virtual machine | Programming
+Instruction set architecture | Computer science
+Special relativity | Science
+Cloud computing | Programming
+Parallel computing | Computer science
+Dark matter | Science
+Microservices | Programming
+Distributed computing | Computer science
+DevOps | Programming
+Moore's law | Computer science
+Continuous integration | Programming
+Quantum computing | Computer science
+Relational database | Programming
+Qubit | Computer science
+Entropy | Science
+Database | Programming
+Kinetic energy | Science
+NoSQL | Programming
+Public-key cryptography | Computer science
+Momentum | Science
+MongoDB | Programming
+Encryption | Computer science
+SQLite | Programming
+Hash function | Computer science
+MySQL | Programming
+Cryptographic hash function | Computer science
+Database index | Programming
+Authentication | Computer science
+Join (SQL) | Programming
+OAuth | Computer science
+Database normalization | Programming
+Cross-site scripting | Computer science
+SQL injection | Computer science
+Object–relational mapping | Programming
+Computer security | Computer science
+Compiler | Programming
+Malware | Computer science
+Interpreter (computing) | Programming
+Information theory | Computer science
+Just-in-time compilation | Programming
+Entropy (information theory) | Computer science
+Garbage collection (computer science) | Programming
+Data compression | Computer science
+Memory management | Programming
+Lambda calculus | Computer science
+Type system | Programming
+Finite-state machine | Computer science
+Object-oriented programming | Programming
+Abstraction (computer science) | Computer science
+Functional programming | Programming
+Software design pattern | Computer science
+Procedural programming | Programming
+Model–view–controller | Computer science
+Concurrent computing | Programming
+Programming paradigm | Computer science
+Asynchronous I/O | Programming
+Variable (high-level programming language) | Computer science
+Event loop | Programming
+Function (computer programming) | Computer science
+Thread (computing) | Programming
+Control flow | Computer science
+Process (computing) | Programming
+Exception handling | Computer science
+Callback (computer programming) | Programming
+Pointer (computer programming) | Computer science
+Futures and promises | Programming
+Operating system | Computer science
+Async/await | Programming
+Regular expression | Programming
+Unit testing | Programming
+Test-driven development | Programming
+Software testing | Programming
+Debugging | Programming
+Software engineering | Programming
+Agile software development | Programming
+Integrated development environment | Programming
+Visual Studio Code | Programming
+Package manager | Programming
+Open-source software | Programming
+Free software | Programming
+MIT License | Programming
+Markdown | Programming
+XML | Programming
+YAML | Programming
+Unicode | Programming
+UTF-8 | Programming
+ASCII | Programming
+HTTP | Programming
+HTTPS | Programming
+REST | Programming
+API | Programming
+Web application | Programming
+Web framework | Programming
+Front end and back end | Programming
+Single-page application | Programming
+Ajax (programming) | Programming
+Web server | Programming
+Web browser | Programming
+Nginx | Programming
+Apache HTTP Server | Programming
+Content delivery network | Programming
+Domain Name System | Programming
+Internet protocol suite | Programming
+Transmission Control Protocol | Programming
+IP address | Programming
+Transport Layer Security | Programming
+WebSocket | Programming
+GraphQL | Programming
+Vue.js | Programming
+Angular (web framework) | Programming
+JQuery | Programming
+Express.js | Programming
+Ruby on Rails | Programming
+Flask (web framework) | Programming
+.NET | Programming
+Java virtual machine | Programming
+Deno (software) | Programming
+Responsive web design | Programming
+Flexbox | Programming
+CSS grid layout | Programming
+Web accessibility | Programming
+Project Jupyter | Programming
+NumPy | Programming
+Pandas (software) | Programming
+TensorFlow | Programming
+PyTorch | Programming

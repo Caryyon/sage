@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  smallTalkIntent as smallTalkIntentForThanks,
   agoText,
   badgeAt,
   boundingSphere,
@@ -395,7 +396,12 @@ test('sources sit on shelves, counted and put in words', async () => {
   assert.equal(shelfOf('wikibooks:Cookbook/01-Eggs'), 'courses');
   assert.equal(shelfOf('docs:rust-book/ch04-00-ownership'), 'docs');
   assert.equal(shelfOf('unknown'), 'books');
-  assert.deepEqual(SHELVES.map((s) => s.name), ['Books', 'Encyclopedia', 'News', 'Courses', 'Docs', 'About SAGE']);
+  assert.equal(shelfOf('govnews:nasa/2026-12-02-Moon'), 'news');
+  assert.equal(shelfOf('openstax:physics/0002-m3'), 'courses');
+  assert.equal(shelfOf('arxiv:cs-AI/2026-12-07-2612-00001'), 'research');
+  assert.equal(shelfOf('wikisource:speeches/gettysburg-address'), 'documents');
+  assert.deepEqual(SHELVES.map((s) => s.name), ['Books', 'Encyclopedia', 'News', 'Courses', 'Docs', 'Research', 'Documents', 'About SAGE']);
+  assert.equal(readText([['research', 2], ['documents', 1]]), '2 research abstracts and 1 historic document');
   const sources = [{ origin: 'gutenberg:1' }, null, { origin: 'docs:mdn/x' }, { origin: 'gutenberg:2' }, { origin: 'wikipedia:A' }];
   assert.deepEqual(shelfCounts(sources), [['books', 2], ['encyclopedia', 1], ['docs', 1]]);
   // A books-only brain says it as before.
@@ -450,4 +456,13 @@ test('the About SAGE shelf: its pages are named as such', async () => {
   assert.equal(shelfOf('self:memory'), 'about');
   assert.equal(sourceLabel({ title: 'How SAGE remembers', heading: 'Storage', origin: 'self:memory', doc: { shelf: 'about' } }), 'About SAGE: How SAGE remembers · Storage');
   assert.equal(readText([['books', 2], ['about', 5]]), '2 books and 5 pages about SAGE');
+});
+
+test('thanks with praise is small talk; feedback and requests go to the server', () => {
+  for (const s of ["thanks, that's helpful", 'great answer, thank you', 'that helps', 'very helpful!', 'thanks!']) {
+    assert.equal(smallTalkIntentForThanks(s), 'thanks', s);
+  }
+  for (const s of ['not a very good answer...', 'tell me more', "that's wrong", 'simpler please', 'who is great?']) {
+    assert.equal(smallTalkIntentForThanks(s), null, s);
+  }
 });

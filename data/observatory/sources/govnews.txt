@@ -1,0 +1,51 @@
+# SAGE Observatory, News shelf (more): science and health news of US federal agencies. Works of
+# the US federal government are in the public domain in the USA (17 U.S.C. 105); an article
+# whose text marks anything as copyrighted or used with permission is skipped, and images (often
+# credited to others) are never read. Feeds checked 2026-12-06.
+#
+# mode: feed (the feed's own full text), page (the article's page, its main part: the first of
+# `main` that matches), cdc (CDC's content syndication API, made for reuse).
+# hosts: an article must be on one of them. exclude: links containing any of these are skipped.
+#
+# Left out: NIH (www.nih.gov and newsinhealth.nih.gov answer this crawler with a bot challenge,
+# HTTP 403, on 2026-12-06); NOAA's article pages answer HTTP 403 too, so NOAA is read from its
+# feed's full text only (items whose feed text is a teaser are skipped).
+
+[nasa]
+title = NASA
+feed = https://www.nasa.gov/news-release/feed/
+mode = feed
+hosts = www.nasa.gov
+exclude = /image-article/, /podcasts-and-audio/, /video/, apod, /blogs/, /gallery/
+min_words = 120
+attribution = NASA (National Aeronautics and Space Administration), a US federal government work
+
+[noaa]
+title = NOAA
+feed = https://www.noaa.gov/rss.xml
+mode = feed
+hosts = www.noaa.gov
+exclude = -ext
+min_words = 150
+attribution = NOAA (National Oceanic and Atmospheric Administration), a US federal government work
+
+[usgs]
+title = USGS
+feed = https://www.usgs.gov/news/national-news-release/feed
+feed = https://www.usgs.gov/news/featured-story/feed
+feed = https://www.usgs.gov/news/science-snippet/feed
+mode = page
+hosts = www.usgs.gov
+main = .field-text-with-media, .tex2jax_process, main
+min_words = 120
+attribution = USGS (U.S. Geological Survey), a US federal government work
+
+[cdc]
+title = CDC
+feed = https://tools.cdc.gov/api/v2/resources/media/132608.rss
+mode = cdc
+hosts = www.cdc.gov
+min_words = 120
+# CDC's terms for its public-domain content (cdc.gov/other/agencymaterials.html) ask for the
+# source, a no-endorsement statement and a note that it is available free on its website.
+attribution = Source: CDC (Centers for Disease Control and Prevention), a US federal government work, available free of charge at cdc.gov; its use here implies no endorsement by CDC, HHS or the US Government

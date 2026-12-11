@@ -75,6 +75,7 @@ fn article(title: &str, words: usize, extra: &str) -> Vec<u8> {
 /// A context against `base`, whose learner "learns" every file (3 memories each) into `store`.
 fn ctx(dir: &Path, base: &str, store: Arc<Mutex<HashSet<String>>>, cfg: ShelvesConfig) -> Ctx {
     let s2 = Arc::clone(&store);
+    let s3 = Arc::clone(&store);
     Ctx {
         data_dir: dir.to_path_buf(),
         cfg: ShelvesConfig {
@@ -84,6 +85,9 @@ fn ctx(dir: &Path, base: &str, store: Arc<Mutex<HashSet<String>>>, cfg: ShelvesC
                 wikibooks: format!("{base}/wikibooks/api.php"),
                 codeload: format!("{base}/codeload"),
                 about: format!("{base}/site"),
+                raw: format!("{base}/raw"),
+                wikisource: format!("{base}/wikisource/api.php"),
+                arxiv: format!("{base}/arxiv"),
             },
             gap: Duration::from_millis(1),
             ..cfg
@@ -103,13 +107,21 @@ fn ctx(dir: &Path, base: &str, store: Arc<Mutex<HashSet<String>>>, cfg: ShelvesC
                     .collect())
             })
         }),
-        learned_keys: Box::new(move || store.lock().unwrap().clone()),
+        learned_keys: Box::new(move || s3.lock().unwrap().clone()),
+        forget: Box::new(move |keys| {
+            let store = Arc::clone(&store);
+            Box::pin(async move {
+                let mut s = store.lock().unwrap();
+                Ok(keys.iter().filter(|k| s.remove(*k)).count() * 3)
+            })
+        }),
     }
 }
 
 #[tokio::test]
 async fn an_encyclopedia_batch_skips_stubs_and_stops_at_a_failing_request() {
-    let first = wiki::builtin_wikipedia();
+    // The explainers are read first.
+    let first = wiki::builtin_explainers();
     let (t0, t1, t2) = (first[0].title.clone(), first[1].title.clone(), first[2].title.clone());
     let (a, b) = (t0.clone(), t1.clone());
     let (base, _) = stub(Arc::new(move |target: &str| {
@@ -233,9 +245,12 @@ async fn docs_are_read_from_the_tarball_then_learned_in_batches() {
     // Batches 2 and 3: the other collections aren't on the stub (404: skipped for good), the last page is learned.
     let b = run_batch(&mut c, Kind::Docs, &mut st).await.unwrap();
     assert_eq!(b.learned, 1);
-    assert!(st.skipped.contains_key("docs/kubernetes"));
-    let _ = run_batch(&mut c, Kind::Docs, &mut st).await.unwrap();
-    assert!(run_batch(&mut c, Kind::Docs, &mut st).await.unwrap().idle);
+    assert!(st.skipped.contains_key("docs/nodejs-learn"));
+    let mut rounds = 0;
+    while !run_batch(&mut c, Kind::Docs, &mut st).await.unwrap().idle {
+        rounds += 1;
+        assert!(rounds < 20);
+    }
     assert_eq!(store.lock().unwrap().len(), 3);
     let prov = crate::observatory::guard::Provenance::load(dir.path()).unwrap();
     let rec = &prov.documents["docs/rust-book/ch04-00-ownership.md"];
@@ -243,7 +258,7 @@ async fn docs_are_read_from_the_tarball_then_learned_in_batches() {
     assert_eq!((rec.license.as_str(), rec.revision.as_deref()), ("MIT OR Apache-2.0", Some(c0.commit.as_str())));
     assert!(rec.title.starts_with("Ownership — "));
     assert!(!dir.path().join("docs-rust-book.tar.gz.part").exists());
-    assert!(hits.load(Ordering::SeqCst) <= 3, "each tarball downloaded once");
+    assert!(hits.load(Ordering::SeqCst) <= docs::builtin_docs().len(), "each tarball downloaded once");
 }
 
 #[test]
@@ -263,7 +278,7 @@ fn shelves_take_turns_and_flags_parse() {
     )
     .unwrap();
     assert_eq!(c.kinds, [Kind::Wikipedia, Kind::Wikinews, Kind::Docs]);
-    assert_eq!((c.cap(Kind::Wikipedia), c.cap(Kind::Docs), c.collection_caps["mdn"]), (20, 2500, 5));
+    assert_eq!((c.cap(Kind::Wikipedia), c.cap(Kind::Docs), c.collection_caps["mdn"]), (20, 4200, 5));
     assert_eq!((c.interval(Kind::Wikipedia).as_secs(), c.interval(Kind::Wikinews).as_secs()), (300, 3600));
     assert!(ShelvesConfig::from_flags(&["gutenberg".into()], &[], &[], 10, "6h").unwrap().kinds.is_empty());
     assert!(ShelvesConfig::from_flags(&["blogs".into()], &[], &[], 10, "6h").is_err());
@@ -343,4 +358,283 @@ fn about_sage_is_an_opt_in_source_and_in_all() {
     assert_eq!(ShelvesConfig::from_flags(&["self".into()], &[], &[], 10, "6h").unwrap().kinds, vec![Kind::About]);
     assert!(ShelvesConfig::from_flags(&["all".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::About));
     assert!(!ShelvesConfig::from_flags(&["wikipedia".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::About));
+}
+
+// ── The second set of shelves ───────────────────────────────────────────────────────────────
+
+fn has(keys: &HashSet<String>, prefix: &str) -> bool {
+    keys.iter().any(|k| k.starts_with(prefix))
+}
+
+fn provenance_has(dir: &Path, key: &str) -> bool {
+    crate::observatory::guard::Provenance::load(dir).unwrap().documents.contains_key(key)
+}
+
+#[tokio::test]
+async fn openstax_books_need_cc_by_in_licence_and_collection() {
+    let handler: Handler = Arc::new(|t: &str| {
+        let cc_by = b"Attribution 4.0 International\n\n====\nCreative Commons Corporation".to_vec();
+        if t.contains("osbooks-physics/") {
+            if t.ends_with("/LICENSE") {
+                return (200, cc_by);
+            }
+            if t.ends_with(".collection.xml") {
+                return (200, sources::openstax::tests::COLLECTION.as_bytes().to_vec());
+            }
+            if t.contains("/modules/m1/") {
+                return (200, sources::openstax::tests::module("", "Preface", 10).into_bytes());
+            }
+            if let Some(m) = ["m2", "m3"].iter().find(|m| t.contains(&format!("/modules/{m}/"))) {
+                let class = if *m == "m2" { "introduction" } else { "" };
+                return (200, sources::openstax::tests::module(class, "Physics: Definitions", 150).into_bytes());
+            }
+        }
+        if t.contains("osbooks-statistics/") && t.ends_with("/LICENSE") {
+            return (200, b"Attribution-NonCommercial-ShareAlike 4.0 International\n".to_vec());
+        }
+        if t.contains("osbooks-life-liberty") {
+            if t.ends_with("/LICENSE") {
+                return (200, cc_by);
+            }
+            if t.ends_with(".collection.xml") {
+                return (200, sources::openstax::tests::COLLECTION.replace("licenses/by/4.0", "licenses/by-nc-sa/4.0").into_bytes());
+            }
+        }
+        (404, Vec::new())
+    });
+    let (base, _) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Openstax], ..Default::default() });
+    let mut st = ShelfState::default();
+    let b = run_batch(&mut c, Kind::Openstax, &mut st).await.unwrap();
+    // Physics read (its preface too short), the NC licence and the NC collection refused, the
+    // missing repository skipped.
+    assert_eq!((b.learned, b.skipped), (2, 1), "{st:?}");
+    assert!(st.skipped["openstax/statistics"].contains("not CC BY 4.0"));
+    assert!(st.skipped["openstax/life-liberty-and-pursuit-happiness"].contains("not CC BY 4.0"));
+    assert!(st.skipped.contains_key("openstax/introduction-intellectual-property"));
+    let keys = store.lock().unwrap().clone();
+    assert!(keys.contains("openstax/physics/0001-m2.md") && keys.contains("openstax/physics/0002-m3.md"));
+    let rec = &crate::observatory::guard::Provenance::load(dir.path()).unwrap().documents["openstax/physics/0002-m3.md"];
+    assert_eq!((rec.license.as_str(), rec.attribution.as_str()), ("CC BY 4.0", "OpenStax, Physics, CC BY 4.0; access for free at openstax.org"));
+    assert_eq!(rec.url, "https://openstax.org/books/physics/pages/1-1-physics-definitions");
+    assert!(run_batch(&mut c, Kind::Openstax, &mut st).await.unwrap().idle);
+}
+
+fn nasa_item(title: &str, date: &str) -> (String, String, String, String) {
+    (
+        title.to_string(),
+        format!("https://www.nasa.gov/news-release/{}/", title.to_lowercase().replace(' ', "-")),
+        date.to_string(),
+        format!("<p>{}</p>", "NASA astronauts tested the new lander on the Moon today. ".repeat(30)),
+    )
+}
+
+#[tokio::test]
+async fn us_government_news_keeps_a_rolling_window() {
+    let day = Arc::new(AtomicUsize::new(1));
+    let d2 = Arc::clone(&day);
+    let handler: Handler = Arc::new(move |t: &str| {
+        let long = "Scientists at the agency measured the river and the rocks. ".repeat(30);
+        let rss = |items: Vec<(String, String, String, String)>| {
+            let refs: Vec<(&str, &str, &str, &str)> = items.iter().map(|(a, b, c, d)| (a.as_str(), b.as_str(), c.as_str(), d.as_str())).collect();
+            sources::govnews::tests::rss(&refs).into_bytes()
+        };
+        match t {
+            "/nasa/news-release/feed/" => {
+                let mut items = vec![nasa_item("Moon One", "Mon, 30 Nov 2026 10:00:00 +0000"), nasa_item("Moon Two", "Tue, 01 Dec 2026 10:00:00 +0000"), nasa_item("Moon Three", "Wed, 02 Dec 2026 10:00:00 +0000")];
+                if d2.load(Ordering::SeqCst) >= 2 {
+                    items.push(nasa_item("Moon Four", "Thu, 03 Dec 2026 10:00:00 +0000"));
+                }
+                (200, rss(items))
+            }
+            "/noaa/rss.xml" => (200, rss(vec![("Storm".into(), "https://www.noaa.gov/news/storm".into(), "Wed, 02 Dec 2026 10:00:00 +0000".into(), "<p>A teaser.</p>".into())])),
+            "/usgs/robots.txt" => (200, b"User-agent: *\nDisallow: /news/private\n".to_vec()),
+            t if t.starts_with("/usgs/news/") && t.ends_with("/feed") => (
+                200,
+                rss(vec![
+                    ("Rivers".into(), "https://www.usgs.gov/news/national-news-release/rivers?utm_source=rss".into(), "Tue, 01 Dec 2026 10:00:00 EST".into(), "<p>teaser</p>".into()),
+                    ("Secret".into(), "https://www.usgs.gov/news/private/secret".into(), "Tue, 01 Dec 2026 09:00:00 EST".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            "/usgs/news/national-news-release/rivers" => (200, format!("<html><body><nav>Menu</nav><main><div class=\"field-text-with-media\"><p>{long}</p></div></main></body></html>").into_bytes()),
+            "/cdc/api/v2/resources/media/132608.rss" => (
+                200,
+                rss(vec![("Measles".into(), "https://tools.cdc.gov/api/embed/downloader/download.asp?m=132608&amp;c=766843".into(), "Tue, 17 Nov 2026 16:10:00 GMT".into(), String::new())]),
+            ),
+            "/cdc/api/v2/resources/media/766843/syndicate.json" => (
+                200,
+                serde_json::json!({"results": {"name": "Measles", "sourceUrl": "https://www.cdc.gov/media/releases/2026/measles.html", "content": format!("<h1>Measles</h1><p>{}</p>", "CDC and partners work to stop measles outbreaks. ".repeat(30))}}).to_string().into_bytes(),
+            ),
+            _ => (404, Vec::new()),
+        }
+    });
+    let (base, _) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut caps = BTreeMap::new();
+    caps.insert(Kind::Govnews, 8); // four agencies: two each
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc")] {
+        c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
+    }
+    let mut st = ShelfState::default();
+    let b = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap();
+    let keys = store.lock().unwrap().clone();
+    assert_eq!(b.learned, 4, "{keys:?} {st:?}");
+    assert!(has(&keys, "govnews/nasa/2026-12-02-Moon_Three") && has(&keys, "govnews/nasa/2026-12-01-Moon_Two"));
+    assert!(!keys.iter().any(|k| k.contains("Moon_One")), "older than the window");
+    assert!(keys.contains("govnews/usgs/2026-12-01-Rivers.md") && keys.contains("govnews/cdc/2026-11-17-Measles.md"));
+    assert!(st.skipped.keys().any(|k| k.starts_with("govnews/noaa/")), "a teaser is not an article");
+    assert!(st.skipped.iter().any(|(k, why)| k.contains("Secret") && why.contains("robots.txt")));
+    let rec = &crate::observatory::guard::Provenance::load(dir.path()).unwrap().documents["govnews/cdc/2026-11-17-Measles.md"];
+    assert_eq!((rec.url.as_str(), rec.license.as_str()), ("https://www.cdc.gov/media/releases/2026/measles.html", "Public domain (US federal government work)"));
+    assert_eq!(rec.published.as_deref(), Some("2026-11-17"));
+    let old_keys = keys.clone();
+    // Nothing new until the next listing.
+    assert!(run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap().idle);
+    // A day later NASA has a newer article: it is learned and the oldest NASA one forgotten.
+    day.store(2, Ordering::SeqCst);
+    st.listed_at = st.listed_at.map(|t| t - ROLLING_REFRESH);
+    let b = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap();
+    assert_eq!(b.learned, 1);
+    let keys = store.lock().unwrap().clone();
+    assert!(has(&keys, "govnews/nasa/2026-12-03-Moon_Four"));
+    let two = old_keys.iter().find(|k| k.starts_with("govnews/nasa/2026-12-01-Moon_Two")).unwrap();
+    assert!(!keys.contains(two), "forgotten: {keys:?}");
+    assert!(!doc_path(dir.path(), two).exists());
+    assert!(!provenance_has(dir.path(), two));
+    assert_eq!(st.learned, 4);
+    // A smaller window (one each) with nothing new: kept all the same, the older ones forgotten.
+    c.cfg.caps.insert(Kind::Govnews, 4);
+    assert!(run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap().idle);
+    let keys = store.lock().unwrap().clone();
+    assert!(has(&keys, "govnews/nasa/2026-12-03-Moon_Four") && !has(&keys, "govnews/nasa/2026-12-02"), "{keys:?}");
+    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 4, "{keys:?}");
+    assert_eq!(st.learned, keys.iter().filter(|k| k.starts_with("govnews/")).count());
+}
+
+#[tokio::test]
+async fn arxiv_abstracts_roll_per_category() {
+    let day = Arc::new(AtomicUsize::new(1));
+    let d2 = Arc::clone(&day);
+    let handler: Handler = Arc::new(move |t: &str| match t {
+        "/arxiv/rss/cs.AI" => {
+            let d = d2.load(Ordering::SeqCst);
+            let date = format!("Mon, 0{} Dec 2026 00:00:00 -0500", 6 + d);
+            let (a, b) = (format!("2612.0{d}001"), format!("2612.0{d}002"));
+            (200, sources::arxiv::tests::feed(&[(&a, "new", &date), (&b, "new", &date), ("2611.00009", "cross", &date)]).into_bytes())
+        }
+        t if t.starts_with("/arxiv/rss/") => (200, sources::arxiv::tests::feed(&[]).into_bytes()),
+        _ => (404, Vec::new()),
+    });
+    let (base, _) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut caps = BTreeMap::new();
+    caps.insert(Kind::Arxiv, 14); // seven categories: two each
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Arxiv], caps, ..Default::default() });
+    let mut st = ShelfState::default();
+    assert_eq!(run_batch(&mut c, Kind::Arxiv, &mut st).await.unwrap().learned, 2);
+    day.store(2, Ordering::SeqCst);
+    st.listed_at = st.listed_at.map(|t| t - ROLLING_REFRESH);
+    assert_eq!(run_batch(&mut c, Kind::Arxiv, &mut st).await.unwrap().learned, 2);
+    let keys = store.lock().unwrap().clone();
+    assert_eq!(keys.len(), 2, "{keys:?}");
+    assert!(keys.contains("arxiv/cs-AI/2026-12-08-2612-02001.md") && keys.contains("arxiv/cs-AI/2026-12-08-2612-02002.md"));
+    assert!(!provenance_has(dir.path(), "arxiv/cs-AI/2026-12-07-2612-01001.md"));
+    let rec = &crate::observatory::guard::Provenance::load(dir.path()).unwrap().documents["arxiv/cs-AI/2026-12-08-2612-02001.md"];
+    assert_eq!((rec.license.as_str(), rec.url.as_str()), ("CC0 1.0", "https://arxiv.org/abs/2612.02001"));
+}
+
+#[tokio::test]
+async fn wikisource_documents_need_a_public_domain_template() {
+    let handler: Handler = Arc::new(|t: &str| {
+        let page = param(t, "page");
+        let tpl = match page.as_str() {
+            "United States Declaration of Independence (engrossed copy)" => "Template:PD-old",
+            "Constitution of the United States of America" => "Template:Cc-by-sa-4.0",
+            _ => return (200, serde_json::json!({"error": {"code": "missingtitle", "info": "The page you specified doesn't exist."}}).to_string().into_bytes()),
+        };
+        let text = format!("<div class=\"wst-header\">{page}</div><p>{}</p>", "When in the course of human events it becomes necessary. ".repeat(40));
+        (200, serde_json::json!({"parse": {"title": page, "pageid": 3, "revid": 77, "text": text, "templates": [{"ns": 10, "title": "Template:Header"}, {"ns": 10, "title": tpl}]}}).to_string().into_bytes())
+    });
+    let (base, _) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Wikisource], batch: 3, ..Default::default() });
+    let mut st = ShelfState::default();
+    let b = run_batch(&mut c, Kind::Wikisource, &mut st).await.unwrap();
+    assert_eq!((b.learned, b.skipped), (1, 2));
+    assert!(store.lock().unwrap().contains("wikisource/founding/declaration-of-independence.md"));
+    assert!(st.skipped["wikisource/founding/constitution.md"].contains("isn't public domain"));
+    assert!(st.skipped["wikisource/founding/bill-of-rights.md"].contains("not on Wikisource"));
+    let rec = &crate::observatory::guard::Provenance::load(dir.path()).unwrap().documents["wikisource/founding/declaration-of-independence.md"];
+    assert_eq!(rec.license, "Public domain");
+    assert!(rec.attribution.contains("PD-old"));
+}
+
+#[test]
+fn new_sources_are_opt_in_and_rolling_windows_share_the_cap() {
+    let c = ShelvesConfig::from_flags(&["openstax,govnews,arxiv,wikisource".into()], &["arxiv=700".into()], &[], 10, "6h").unwrap();
+    assert_eq!(c.kinds, vec![Kind::Openstax, Kind::Govnews, Kind::Arxiv, Kind::Wikisource]);
+    assert_eq!(window(&c, Kind::Arxiv), 100);
+    assert_eq!(window(&c, Kind::Govnews), 60);
+    assert_eq!(batch_size(&c, Kind::Arxiv), 50);
+    assert!(!ShelvesConfig::from_flags(&["wikipedia".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::Arxiv));
+    // Shelf names still mean the first kind of the shelf.
+    assert_eq!(ShelvesConfig::from_flags(&["news".into()], &[], &[], 10, "6h").unwrap().kinds, vec![Kind::Wikinews]);
+    assert_eq!(ShelvesConfig::from_flags(&["research".into()], &[], &[], 10, "6h").unwrap().kinds, vec![Kind::Arxiv]);
+}
+
+#[test]
+fn guides_go_before_every_other_docs_page() {
+    let item = |k: &str, guide: bool| Item { key: k.into(), guide, ..Default::default() };
+    let queue = vec![item("a/ref1", false), item("a/guide1", true), item("a/ref2", false)];
+    let new = vec![item("b/guide1", true), item("b/guide2", true), item("b/ref1", false)];
+    let keys: Vec<String> = queue_docs(queue, new).into_iter().map(|i| i.key).collect();
+    assert_eq!(keys, ["a/guide1", "b/guide1", "b/guide2", "a/ref1", "b/ref1", "a/ref2"]);
+    // The flag is kept in the saved state, and an old state (no flag) reads as not a guide.
+    let saved = serde_json::to_string(&item("x", true)).unwrap();
+    assert!(serde_json::from_str::<Item>(&saved).unwrap().guide);
+    assert!(!serde_json::from_str::<Item>(r#"{"key":"x","title":"t"}"#).unwrap().guide);
+}
+
+#[tokio::test]
+async fn courses_go_on_to_the_completed_books_and_news_to_the_archive() {
+    let (base, _) = stub(Arc::new(|target: &str| {
+        if target.contains("list=categorymembers") && target.starts_with("/wikinews/") {
+            // The archive: as many as asked for, newest first.
+            let n: usize = param(target, "cmlimit").parse().unwrap();
+            let m: Vec<serde_json::Value> = (0..n.min(6)).map(|i| serde_json::json!({"title": format!("News {i}"), "pageid": 100 + i, "timestamp": format!("2020-01-{:02}T00:00:00Z", 20 - i)})).collect();
+            return (200, serde_json::json!({"query": {"categorymembers": m}}).to_string().into_bytes());
+        }
+        if target.contains("list=categorymembers") {
+            let books: &[&str] = if param(target, "cmtitle") == "Category:Featured books" { &["Cookbook"] } else { &["Cookbook", "Chess"] };
+            let m: Vec<serde_json::Value> = books.iter().enumerate().map(|(i, b)| serde_json::json!({"title": b, "pageid": i + 1, "timestamp": "2020-01-01T00:00:00Z"})).collect();
+            return (200, serde_json::json!({"query": {"categorymembers": m}}).to_string().into_bytes());
+        }
+        if target.contains("action=parse") {
+            return (200, serde_json::json!({"parse": {"wikitext": "[[/Openings/]] [[/Endgames/]]"}}).to_string().into_bytes());
+        }
+        (200, article(&param(target, "titles"), 300, ""))
+    }))
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let cfg = ShelvesConfig { batch: 10, caps: [(Kind::Wikinews, 5)].into(), news_check: Duration::from_secs(0), ..Default::default() };
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), cfg);
+    // The featured books are read: the completed ones come next, the featured ones left out.
+    let mut courses = ShelfState { listed_at: Some(1), ..Default::default() };
+    let b = run_batch(&mut c, Kind::Wikibooks, &mut courses).await.unwrap();
+    assert!(courses.more_books);
+    assert_eq!(b.learned, 2);
+    assert!(store.lock().unwrap().contains("wikibooks/Chess/01-Openings.md"));
+    assert!(!store.lock().unwrap().iter().any(|k| k.starts_with("wikibooks/Cookbook/")), "featured books are not read again");
+    assert!(run_batch(&mut c, Kind::Wikibooks, &mut courses).await.unwrap().idle, "listed once");
+    // News read up to its first listing: the next check lists back through the archive, to the cap.
+    let mut news = ShelfState { listed_at: Some(1), ..Default::default() };
+    let b = run_batch(&mut c, Kind::Wikinews, &mut news).await.unwrap();
+    assert_eq!(b.learned, 5);
 }

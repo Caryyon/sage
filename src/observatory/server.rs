@@ -8,7 +8,8 @@
 //! | `GET /live/api/events`    | Server-Sent Events ([`super::events`])                            |
 //! | `POST /live/api/search`   | `{"q": "..."}` → extractive answer + hits (+ an answer ticket with `--llm on`); rate-limited per client; a visitor who says they want to die or to hurt themselves gets the crisis notice instead ([`crisis`]); a question touching on suicide or self-harm gets `care`, a quiet helpline line, with the answer |
 //! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
-//! | `GET /live/healthz`       | `ok`                                                              |
+//! | `GET /live/healthz`       | `ok`; 503 `stale: <loop> …` when a learning loop is stuck (watchdog) |
+//! | `GET /live/api/status`    | the `status` event as JSON (incl. the loops' heartbeats, `loops`) |
 //!
 //! Anything else is a 404 (a wrong method on a route: 405). Every response carries strict
 //! security headers ([`SECURITY_HEADERS`]): a Content-Security-Policy that allows only this
@@ -38,6 +39,8 @@ use serde_json::json;
 use tokio::sync::{broadcast, watch, Semaphore};
 
 use super::curate::crisis::{self, semantic};
+use super::curate::requery;
+use super::curate::followup::{self, FollowUp, Turn};
 use super::curate::{is_ticket_id, Curator, TICKET_TTL};
 use super::events::{
     LastLearned, LearnEvent, LearnPhase, Learning, LayoutEvent, ObsEvent, RecallEvent, SourceRef, StatusEvent, SCHEMA,
@@ -54,8 +57,17 @@ use crate::knowledge::Confidence;
 
 /// Longest question accepted, in characters.
 pub const MAX_QUERY_CHARS: usize = 300;
-/// Largest search request body, in bytes.
-pub const MAX_SEARCH_BODY: usize = 4096;
+/// Largest search request body, in bytes: the question and up to three earlier turns
+/// ([`super::curate::followup`]).
+pub const MAX_SEARCH_BODY: usize = 16 * 1024;
+/// How long the writing model may take to rewrite a follow-up before the rules' rewrite is
+/// searched ([`super::curate::Curator::rewrite`]).
+pub const REWRITE_TIMEOUT: Duration = Duration::from_millis(2500);
+/// Longest the model may take to read a short message after an answer ([`followup::may_be_feedback`]).
+pub const FEEDBACK_TIMEOUT: Duration = Duration::from_millis(2500);
+/// Longest the model may take to write a search query for a question the search found nothing
+/// for ([`requery`]).
+pub const SEARCH_QUERY_TIMEOUT: Duration = Duration::from_millis(2500);
 /// Searches for everybody together per minute (backstop behind the per-client limit).
 pub const GLOBAL_SEARCHES_PER_MINUTE: u32 = 240;
 /// Searches running at once; more wait up to [`SEARCH_QUEUE_WAIT`], then get a 503.
@@ -101,6 +113,8 @@ pub struct LiveStatus {
     pub last_learned: Option<LastLearned>,
     pub next_feed_at: Option<u64>,
     pub feed_remaining: usize,
+    /// The searchable store's files, as of the last refresh.
+    pub store: Option<super::events::StoreFiles>,
 }
 
 /// The book being learned right now, as viewers have been told so far (`learn` events), so a
@@ -240,6 +254,8 @@ pub struct Shared {
     search_slots: Semaphore,
     /// Searches in flight: the learner steps aside for them ([`background::Yield`]).
     pub searches: Arc<background::Yield>,
+    /// The learning loops' heartbeats: `/healthz` fails when one is stale.
+    pub watchdog: Arc<super::watchdog::Watchdog>,
     /// The learner's own embedding model ([`learner::learner_embedder`]).
     pub learner_embedder: Mutex<Option<Arc<dyn crate::embed::Embedder>>>,
     /// Seconds added to the clock the layout's refit policy sees (tests).
@@ -285,6 +301,7 @@ impl Shared {
             global_limiter: Mutex::new(RateLimiter::per_minute(GLOBAL_SEARCHES_PER_MINUTE)),
             search_slots: Semaphore::new(SEARCH_SLOTS),
             searches: Arc::new(background::Yield::default()),
+            watchdog: super::watchdog::Watchdog::new(super::watchdog::DEFAULT_THRESHOLD),
             learner_embedder: Mutex::new(None),
             clock_skew: AtomicU64::new(0),
             rerank,
@@ -337,7 +354,17 @@ impl Shared {
             uptime_s: self.started.elapsed().as_secs(),
             version: env!("CARGO_PKG_VERSION").to_string(),
             at: now_secs(),
+            loops: self.watchdog.health(),
+            store: live.store,
         }
+    }
+
+    /// A blocking refresh ([`Shared::refresh`]) on its own thread, as `heart`'s loop: waiting
+    /// for the background threads behind a working loop counts as alive.
+    pub async fn refresh_for(self: &Arc<Self>, heart: &super::watchdog::Heart) {
+        let (s, h) = (Arc::clone(self), heart.clone());
+        let _ = tokio::task::spawn_blocking(move || super::watchdog::with_heart(Some(&h), || s.refresh())).await;
+        heart.beat("refreshed the searchable store");
     }
 
     /// End every open event stream (and any opened from now on): the server is stopping.
@@ -358,9 +385,23 @@ impl Shared {
 
     /// [`Shared::refresh`]; `foreground`: on every CPU at normal priority instead (at startup,
     /// before anyone can search).
+    ///
+    /// The new view is the current one caught up with the store's log ([`Sage::refresh_from`]:
+    /// only the records saved since are read), or the whole store read again when its base was
+    /// replaced (a compaction). Its search indexes are built anew either way.
     pub fn refresh_on(&self, foreground: bool) -> bool {
-        let fresh = Arc::new(open_reader(&self.data_dir, self.rerank));
-        let work = || {
+        let current = self.reader();
+        let mut fresh = open_reader(&self.data_dir, self.rerank);
+        let mut work = || {
+            let started = Instant::now();
+            match fresh.refresh_from(&current) {
+                Ok(true) if started.elapsed() > Duration::from_secs(1) => {
+                    log(&format!("caught the searchable store up with its log in {:.1} s", started.elapsed().as_secs_f64()))
+                }
+                Ok(_) => {}
+                Err(e) => log(&format!("warning: could not catch the store up with its log, reading it again: {e}")),
+            }
+            let fresh = &fresh;
             if let Err(e) = fresh.preload() {
                 log(&format!("warning: could not reload the store: {e}"));
             }
@@ -370,6 +411,7 @@ impl Shared {
                     let mut live = self.live.lock().unwrap_or_else(|p| p.into_inner());
                     live.memories = store.len();
                     live.sources = store.sources().len();
+                    live.store = store.disk_state().map(Into::into);
                     outcome == SyncOutcome::Refitted
                 }
                 Ok(None) => false,
@@ -380,7 +422,7 @@ impl Shared {
             }
         };
         let refitted = if foreground { work() } else { background::run(work) };
-        *self.reader.write().unwrap_or_else(|p| p.into_inner()) = fresh;
+        *self.reader.write().unwrap_or_else(|p| p.into_inner()) = Arc::new(fresh);
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         if refitted {
             self.emit(ObsEvent::Layout(LayoutEvent { generation, reason: "refit".into(), at: now_secs() }));
@@ -514,6 +556,7 @@ pub fn router(shared: Arc<Shared>, base: &str) -> Router {
         .route(&format!("{base}/api/search"), post(search).layer(DefaultBodyLimit::max(MAX_SEARCH_BODY)))
         .route(&format!("{base}/api/answer/:ticket"), get(answer_stream))
         .route(&format!("{base}/healthz"), get(healthz))
+        .route(&format!("{base}/api/status"), get(status_api))
         .fallback(not_found)
         .layer(middleware::from_fn(security_headers))
         .with_state(shared)
@@ -532,8 +575,23 @@ async fn not_found() -> Response {
     (StatusCode::NOT_FOUND, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], "Not found\n").into_response()
 }
 
-async fn healthz() -> Response {
-    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], "ok\n").into_response()
+/// The current `status` event as JSON (monitoring: memories, the learning loops' heartbeats).
+async fn status_api(State(s): State<Arc<Shared>>) -> Response {
+    let body = serde_json::to_vec(&s.status()).unwrap_or_default();
+    ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response()
+}
+
+/// `ok`, or 503 naming each learning loop that is stale ([`super::watchdog`]): a liveness
+/// probe restarts a server whose learning is stuck. No visitor data.
+async fn healthz(State(s): State<Arc<Shared>>) -> Response {
+    let stale = s.watchdog.stale();
+    let headers = [(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "no-store")];
+    if stale.is_empty() {
+        return (headers, "ok\n").into_response();
+    }
+    let loops: Vec<String> =
+        stale.iter().map(|h| format!("{} (no sign of life for {})", h.name, super::watchdog::minutes(Duration::from_secs(h.age_s)))).collect();
+    (StatusCode::SERVICE_UNAVAILABLE, headers, format!("stale: {}\n", loops.join(", "))).into_response()
 }
 
 #[derive(Deserialize)]
@@ -647,6 +705,10 @@ async fn events(State(s): State<Arc<Shared>>, ConnectInfo(peer): ConnectInfo<Soc
 #[serde(deny_unknown_fields)]
 pub struct SearchRequest {
     pub q: String,
+    /// The last turns of the visitor's conversation, oldest first (never logged, stored,
+    /// cached or broadcast: [`super::curate::followup`]).
+    #[serde(default)]
+    pub context: Vec<Turn>,
 }
 
 /// Check and tidy a visitor's question: control characters dropped, whitespace collapsed, at
@@ -730,9 +792,9 @@ fn confidence_name(c: Confidence) -> &'static str {
     }
 }
 
-/// The search request's question, checked and tidied, or the error response.
+/// The search request's question and earlier turns, checked and tidied, or the error response.
 #[allow(clippy::result_large_err)]
-fn search_question(headers: &HeaderMap, body: Result<Bytes, axum::extract::rejection::BytesRejection>) -> Result<String, Response> {
+fn search_question(headers: &HeaderMap, body: Result<Bytes, axum::extract::rejection::BytesRejection>) -> Result<(String, Vec<Turn>), Response> {
     let json_body = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
@@ -743,7 +805,7 @@ fn search_question(headers: &HeaderMap, body: Result<Bytes, axum::extract::rejec
     let body = match body {
         Ok(b) => b,
         Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => {
-            return Err(json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "The request is too large: send {\"q\": \"your question\"}, at most 4 KB."))
+            return Err(json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "The request is too large: send {\"q\": \"your question\"}, at most 16 KB."))
         }
         Err(_) => return Err(json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}.")),
     };
@@ -751,7 +813,9 @@ fn search_question(headers: &HeaderMap, body: Result<Bytes, axum::extract::rejec
         Ok(r) => r,
         Err(_) => return Err(json_error(StatusCode::BAD_REQUEST, "bad_request", "Send JSON: {\"q\": \"your question\"}.")),
     };
-    validate_query(&req.q).map_err(|m| json_error(StatusCode::BAD_REQUEST, "invalid_query", m))
+    let q = validate_query(&req.q).map_err(|m| json_error(StatusCode::BAD_REQUEST, "invalid_query", m))?;
+    let context = followup::validate_context(req.context).map_err(|m| json_error(StatusCode::BAD_REQUEST, "invalid_context", m))?;
+    Ok((q, context))
 }
 
 /// The semantic crisis check's level for `q` ([`semantic`]), off the async threads; `None`
@@ -769,15 +833,41 @@ async fn semantic_level(s: &Shared, q: &str) -> Option<semantic::Level> {
     }
 }
 
+/// What a search found, as [`followup::keep_resolved`] compares it.
+fn found(x: &super::curate::Recall) -> followup::Found<'_> {
+    followup::Found {
+        confidence: x.retrieval.confidence,
+        score: x.retrieval.hits.first().map_or(0.0, |h| h.score),
+        top: x.retrieval.hits.iter().take(3).map(|h| (h.title.as_str(), h.text.as_str())).collect(),
+    }
+}
+
 /// For a request that won't search (rate-limited, busy): whether it gets the crisis notice
 /// anyway. Any rule, or the semantic check at its notice level (in a free slot, or not at all
 /// under a flood): with no answer to show, a care-level word-classifier hit gets the notice too.
-async fn crisis_without_search(s: &Shared, q: &str) -> bool {
-    if crisis::is_crisis(q) {
+async fn crisis_without_search(s: &Shared, q: &str, previous: Option<&str>) -> bool {
+    if crisis::is_crisis(q) || previous.is_some_and(|p| crisis::is_crisis_across(p, q)) {
         return true;
     }
     let Ok(_slot) = s.crisis_slots.try_acquire() else { return false };
-    crisis::help(q, semantic_level(s, q).await) == semantic::Level::Notice
+    if crisis::help(q, semantic_level(s, q).await) == semantic::Level::Notice {
+        return true;
+    }
+    match previous {
+        Some(p) => crisis::help_across(p, q, semantic_level(s, &crisis::joined(p, q)).await, semantic_level(s, p).await),
+        None => false,
+    }
+}
+
+/// The semantic levels of the question, and with context, of the question read after the
+/// previous one and of the previous one alone ([`crisis::help_across`]).
+async fn semantic_levels(s: &Shared, q: &str, previous: Option<&str>) -> (Option<semantic::Level>, Option<(Option<semantic::Level>, Option<semantic::Level>)>) {
+    let level = semantic_level(s, q).await;
+    let across = match previous {
+        Some(p) => Some((semantic_level(s, &crisis::joined(p, q)).await, semantic_level(s, p).await)),
+        None => None,
+    };
+    (level, across)
 }
 
 /// The search response to a visitor who says they want to die or to hurt themselves
@@ -812,15 +902,21 @@ async fn search(
     let limited = s.limiter.lock().unwrap_or_else(|p| p.into_inner()).check(&key, now).err();
     let limited = limited.or_else(|| s.global_limiter.lock().unwrap_or_else(|p| p.into_inner()).check("*", now).err());
     let question = search_question(&headers, body);
-    // Before anything else, the rate limit included: someone in crisis gets the notice.
-    // (Without the semantic check, the word-level classifier's hits too.)
-    if question.as_deref().is_ok_and(|q| crisis::rules_settle(q) || (s.semantic.get().is_none() && crisis::is_crisis(q))) {
+    // Before anything else, the rate limit included: someone in crisis gets the notice: for the
+    // question alone, or read after the visitor's previous one. (Without the semantic check,
+    // the word-level classifier's hits too.)
+    if question.as_ref().is_ok_and(|(q, context)| {
+        let previous = context.last().map(|t| t.q.as_str());
+        let without_semantic = s.semantic.get().is_none();
+        crisis::rules_settle(q)
+            || (without_semantic && crisis::is_crisis(q))
+            || previous.is_some_and(|p| crisis::rules_settle_across(p, q) || (without_semantic && crisis::is_crisis_across(p, q)))
+    }) {
         return crisis_response(&s, now, "rules");
     }
     if let Some(wait) = limited {
-        let q = question.as_ref().ok().cloned();
-        if let Some(q) = q {
-            if crisis_without_search(&s, &q).await {
+        if let Ok((q, context)) = question.as_ref() {
+            if crisis_without_search(&s, q, context.last().map(|t| t.q.as_str())).await {
                 return crisis_response(&s, now, "rate-limited");
             }
         }
@@ -833,35 +929,147 @@ async fn search(
         res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(secs));
         return res;
     }
-    let q = match question {
-        Ok(q) => q,
+    let (q, context) = match question {
+        Ok(x) => x,
         Err(res) => return res,
     };
+    let previous_q = context.last().map(|t| t.q.clone());
+    // A question that may follow on from the last turn ("Did the cat have a name?") is
+    // resolved: the model's rewrite when it can run within a short wait, else the question
+    // with the conversation's subject and books added (never logged). Both it and the
+    // question as asked are searched below; the resolved one is kept only when it does at
+    // least as well from the conversation ([`followup::keep_resolved`]).
+    // (A declined turn is sent as its question alone: read for the crisis checks above, never
+    // resolved against.)
+    let answered = context.last().filter(|t| !(t.a.trim().is_empty() && t.sources.is_empty()));
+    // Feedback on the last answer, or a request about it ("not a very good answer", "tell me
+    // more", "simpler please"): never searched as a topic of its own; the last question (the
+    // latest in the conversation that isn't such a message) is answered again, as asked.
+    let mut meta = answered.and_then(|_| followup::meta_of(&q)).filter(|m| *m != followup::Meta::Thanks);
+    // A short message the rules don't know ("hmm, that doesn't really help me", "what's the
+    // bigger picture here?"): the model reads it (one label, checked), never a message the
+    // crisis checks flag. Thanks it recognised get a short reply; nothing is searched.
+    if let (Some(last), None, Some(c)) = (answered, meta, s.curator()) {
+        // (The semantic check first: a message it reads as maybe a crisis, at any level, isn't sent.)
+        if followup::meta_of(&q).is_none() && followup::may_be_feedback(&q) && crisis::help(&q, semantic_level(&s, &q).await) == semantic::Level::None {
+            match c.classify_feedback(&q, last, FEEDBACK_TIMEOUT).await {
+                Some(followup::Meta::Thanks) => {
+                    return (
+                        [(header::CACHE_CONTROL, "no-store")],
+                        axum::Json(json!({
+                            "answer": { "text": followup::THANKS_REPLY, "mode": "abstained", "citations": [] },
+                            "confidence": "none",
+                            "hits": [],
+                            "more": [],
+                            "care": serde_json::Value::Null,
+                            "rewrite": serde_json::Value::Null,
+                            "elapsed_ms": now.elapsed().as_millis() as u64,
+                            "curate": serde_json::Value::Null,
+                        })),
+                    )
+                        .into_response();
+                }
+                Some(m) => meta = Some(m),
+                None => {}
+            }
+        }
+    }
+    let lean = answered.map_or(followup::Lean::None, |prev| followup::lean(&q, prev));
+    let mut followup = match answered {
+        Some(last) if meta.is_some() => context.iter().rev().find(|t| followup::meta_of(&t.q).is_none()).map(|asked| FollowUp {
+            rewrite: asked.q.clone(),
+            previous: Turn { q: asked.q.clone(), a: last.a.clone(), sources: last.sources.clone() },
+            by: "meta",
+            subject: Vec::new(),
+            meta,
+        }),
+        Some(prev) if lean != followup::Lean::None => {
+            let by_model = match s.curator() {
+                Some(c) => c.rewrite(&q, prev, REWRITE_TIMEOUT).await,
+                None => None,
+            };
+            let (rewrite, by) = match by_model {
+                Some(r) => (r, "model"),
+                None => (followup::augment(&q, prev), "rules"),
+            };
+            let subject = followup::subject_of(&q, &rewrite, prev);
+            Some(FollowUp { rewrite, previous: prev.clone(), by, subject, meta: None })
+        }
+        _ => None,
+    };
+    drop(context);
     let Ok(Ok(_permit)) = tokio::time::timeout(SEARCH_QUEUE_WAIT, s.search_slots.acquire()).await else {
-        if crisis_without_search(&s, &q).await {
+        if crisis_without_search(&s, &q, previous_q.as_deref()).await {
             return crisis_response(&s, now, "busy");
         }
         return json_error(StatusCode::SERVICE_UNAVAILABLE, "busy", "The public brain is busy; try again in a moment.");
     };
     let reader = s.reader();
-    let question = q.clone();
+    let (question, resolved) = (q.clone(), followup.as_ref().map(|f| f.rewrite.clone()));
+    let is_meta = followup.as_ref().is_some_and(|f| f.meta.is_some());
     let started = Instant::now();
     // Background embedding waits while this runs.
     let _in_flight = s.searches.enter();
     // The semantic crisis check runs alongside recall, so it adds no time unless it is slower.
+    // Then, unless the visitor gets the notice, the pre-check starts (the answer stream picks up
+    // its label): never for a message a crisis rule flags or whose words touch on harm, and the
+    // model never reads a message that gets the notice.
+    let screen = followup.as_ref().map_or((q.clone(), None), |f| match f.meta {
+        Some(_) => (f.previous.q.clone(), None),
+        None => (q.clone(), Some(f.previous.q.clone())),
+    });
     let sem = {
-        let (s, q) = (Arc::clone(&s), q.clone());
-        tokio::spawn(async move { semantic_level(&s, &q).await })
+        let (s, q, p) = (Arc::clone(&s), q.clone(), previous_q.clone());
+        tokio::spawn(async move {
+            let (level, across) = semantic_levels(&s, &q, p.as_deref()).await;
+            let notice = crisis::help(&q, level) == semantic::Level::Notice
+                || matches!((p.as_deref(), across), (Some(p), Some((j, a))) if crisis::help_across(p, &q, j, a));
+            let quiet = !crisis::rules_settle(&q) && !crisis::speaks_of_harm(&q) && !crisis::harm_idioms(&q);
+            let precheck = s.curator().filter(|_| !notice && quiet).and_then(|c| c.start_precheck(&screen.0, screen.1.as_deref()));
+            ((level, across), precheck)
+        })
     };
-    let result = tokio::task::spawn_blocking(move || super::curate::recall(&reader, &question).map(|r| (r.answer, r.retrieval, r.more, reader)))
-        .await;
-    let help = crisis::help(&q, sem.await.ok().flatten());
+    let result = tokio::task::spawn_blocking(move || {
+        // A message about the last answer is never searched as it is.
+        let alone = if is_meta { None } else { Some(super::curate::recall(&reader, &question)?) };
+        let with_context = match resolved {
+            Some(r) => Some(super::curate::recall(&reader, &r)?),
+            None => None,
+        };
+        Ok::<_, crate::app::AppError>((alone, with_context, reader))
+    })
+    .await;
+    let ((level, across), precheck) = sem.await.unwrap_or(((None, None), None));
+    let help = crisis::help(&q, level);
     if help == semantic::Level::Notice {
         return crisis_response(&s, now, "semantic");
     }
+    if let (Some(p), Some((joined, alone))) = (previous_q.as_deref(), across) {
+        if crisis::help_across(p, &q, joined, alone) {
+            return crisis_response(&s, now, "semantic, across turns");
+        }
+    }
     semantic::remember(&q, help);
-    let (answer, retrieval, more, reader) = match result {
-        Ok(Ok(x)) => x,
+    let (mut answer, mut retrieval, mut more, mut reader) = match result {
+        Ok(Ok((alone, with_context, reader))) => {
+            let keep = match (&followup, &with_context, &alone) {
+                (Some(f), Some(_), _) if f.meta.is_some() => true,
+                (Some(f), Some(r), Some(alone)) => followup::keep_resolved(lean, &q, &found(alone), &found(r), f),
+                _ => false,
+            };
+            match (with_context, alone) {
+                (Some(r), _) if keep => (r.answer, r.retrieval, r.more, reader),
+                (_, Some(alone)) => {
+                    // Answered as asked: nothing of the conversation in the search or the answer.
+                    followup = None;
+                    (alone.answer, alone.retrieval, alone.more, reader)
+                }
+                (_, None) => {
+                    log("search failed: a message about the last answer without its search");
+                    return json_error(StatusCode::INTERNAL_SERVER_ERROR, "error", "Something went wrong.");
+                }
+            }
+        }
         Ok(Err(e)) => {
             log(&format!("search failed: {e}"));
             return json_error(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The public brain can't search right now.");
@@ -871,6 +1079,44 @@ async fn search(
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "error", "Something went wrong.");
         }
     };
+    // Found nothing for an explain / what / how question: searched again, for its key terms and
+    // the model's search query (word-checked), the pools merged ([`requery`]).
+    // (For feedback on the last answer, its question is searched again the same way.)
+    let rq = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
+    if followup.as_ref().is_none_or(|f| f.meta.is_some()) && retrieval.confidence == Confidence::None && requery::wants_requery(&rq) {
+        let mut extra: Vec<String> = requery::key_terms(&rq).into_iter().collect();
+        if let Some(c) = s.curator() {
+            if let Some(sq) = c.search_query(&rq, SEARCH_QUERY_TIMEOUT).await {
+                if !extra.iter().any(|e| e.eq_ignore_ascii_case(&sq)) {
+                    extra.push(sq);
+                }
+            }
+        }
+        if !extra.is_empty() {
+            let (r, question) = (Arc::clone(&reader), rq.clone());
+            let again = tokio::task::spawn_blocking(move || {
+                let runs: Result<Vec<_>, _> = extra.iter().map(|e| super::curate::recall(&r, e)).collect();
+                runs.map(|runs| (runs, r))
+            })
+            .await;
+            if let Ok(Ok((runs, r))) = again {
+                let first = super::curate::Recall { answer: answer.clone(), retrieval: retrieval.clone(), more: more.clone() };
+                let mut all = vec![first];
+                all.extend(runs);
+                let (merged, rest) = requery::merge(all);
+                if merged.confidence != Confidence::None {
+                    let mut opts = crate::answer::AnswerOptions::from_llm_config(&r.config().llm);
+                    opts.max_sources = super::curate::RECALL_HITS;
+                    if let Ok(a) = crate::answer::answer(&question, &merged, None, &opts) {
+                        log("search: found nothing as asked; found by searching again");
+                        (answer, retrieval, more) = (a, merged, rest);
+                    }
+                }
+                reader = r;
+            }
+        }
+    }
+    let search_q = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
     let t_resp = crate::knowledge::timing::mark("ask_total", started);
     let index_of: std::collections::HashMap<String, usize> = reader
         .sources()
@@ -881,7 +1127,7 @@ async fn search(
         .collect();
     // The same passage is listed once: hits that read the same are folded into the best of
     // them (`also`), and their points still light up.
-    let snippets: Vec<String> = retrieval.hits.iter().map(|h| snippet(&h.text, &q, 280)).collect();
+    let snippets: Vec<String> = retrieval.hits.iter().map(|h| snippet(&h.text, &search_q, 280)).collect();
     let texts: Vec<&str> = retrieval.hits.iter().map(|h| h.text.as_str()).collect();
     let groups = fold_duplicates(&snippets, &texts);
     let layout = s.layout.read().unwrap_or_else(|p| p.into_inner());
@@ -921,13 +1167,20 @@ async fn search(
     let mut more_json: Vec<serde_json::Value> = Vec::new();
     let ticket = s.curator().and_then(|c| {
         let store = reader.store().ok().flatten();
-        let (leaders, also) = super::curate::writer_hits(store, &q, &retrieval.hits, &groups, &more);
+        // A message about the last answer reads the whole pool, as an overview does; for "more"
+        // or "try again", the passages the last answer didn't draw on first.
+        let meta = followup.as_ref().and_then(|f| f.meta);
+        let (mut leaders, mut also) =
+            super::curate::writer_hits(store, if meta.is_some() { &q } else { &search_q }, &retrieval.hits, &groups, &more);
+        if let (Some(followup::Meta::More | followup::Meta::Retry), Some(f)) = (meta, followup.as_ref()) {
+            super::curate::unused_first(&f.previous.a, &mut leaders, &mut also);
+        }
         let listed: std::collections::HashSet<u64> = retrieval.hits.iter().map(|h| h.chunk_id).collect();
         for (h, a) in leaders.iter().zip(&also).filter(|(h, _)| !listed.contains(&h.chunk_id)) {
-            more_json.push(hit_json(h, a, &snippet(&h.text, &q, 280)));
+            more_json.push(hit_json(h, a, &snippet(&h.text, &search_q, 280)));
         }
         let generation = s.generation.load(Ordering::SeqCst);
-        c.issue(&q, leaders, also, retrieval.confidence, &key, generation)
+        c.issue_checked(&q, followup.clone(), leaders, also, retrieval.confidence, &key, generation, precheck.clone())
     });
     drop(layout);
     // The soft safety net: a quiet line under any reply touching on suicide or self-harm.
@@ -947,6 +1200,8 @@ async fn search(
             "hits": hits,
             "more": more_json,
             "care": care,
+            // What a follow-up was searched as (the page shows it: "Searching for: …").
+            "rewrite": followup.as_ref().map(|f| f.rewrite.clone()),
             "elapsed_ms": started.elapsed().as_millis() as u64,
             "curate": ticket.map(|t| json!({ "ticket": t, "expires_in": s.curator().map_or(TICKET_TTL, |c| c.ticket_ttl()).as_secs() })),
         })),
@@ -1002,8 +1257,18 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     let policy = super::layout::RefitPolicy { min_interval: cfg.refit_interval.as_secs(), ..Default::default() };
     let layout = cfg.layout.open(&cfg.data_dir, policy);
     let shared = Shared::new(cfg.data_dir.clone(), cfg.search_per_minute, cfg.rerank, layout);
+    shared.watchdog.set_threshold(cfg.watchdog);
+    if cfg.watchdog.is_zero() {
+        log("watchdog: off");
+    } else {
+        log(&format!("watchdog: a learning loop with no sign of life for {} fails /healthz", super::watchdog::minutes(cfg.watchdog)));
+    }
     if cfg.curate.enabled {
         shared.set_curator(super::curate::build(&cfg.curate, cfg.rerank, Arc::clone(&shared.searches)).await?);
+        // Loaded at startup (when nothing else holds the GPU), so the first visitor doesn't wait.
+        if let Some(c) = shared.curator() {
+            c.warm().await;
+        }
     }
     {
         // Nobody can search yet: fit (if needed) and place on every CPU.
@@ -1056,6 +1321,8 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 tick.tick().await;
+                // The watchdog: logs a late or stuck learning loop (healthz then fails).
+                s.watchdog.check();
                 s.emit_status();
             }
         })
@@ -1145,6 +1412,61 @@ pub fn healthcheck(bind: SocketAddr, base: &str) -> bool {
 mod tests {
     use super::*;
 
+    async fn health_of(s: &Arc<Shared>) -> (StatusCode, String) {
+        let r = healthz(State(Arc::clone(s))).await;
+        let code = r.status();
+        let body = axum::body::to_bytes(r.into_body(), 4096).await.unwrap();
+        (code, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// The watchdog: a learning loop blocked past the threshold fails `/healthz` (503, naming
+    /// it) so the liveness probe restarts the pod; deliberate waits and waiting behind a
+    /// working loop stay `ok`; the status shows every loop's heartbeat.
+    #[tokio::test]
+    async fn healthz_fails_while_a_learning_loop_is_stuck() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        s.watchdog.set_threshold(Duration::from_millis(400));
+        assert_eq!(health_of(&s).await, (StatusCode::OK, "ok\n".to_string()), "no loops yet");
+        let books = s.watchdog.heart("books");
+        let shelves = s.watchdog.heart("shelves");
+        books.sleeping_until(Duration::from_secs(3600), "waiting for the next download");
+        // The shelves loop blocks inside a step (like a learn that never returns).
+        let (stuck, (tx, rx)) = (shelves.clone(), std::sync::mpsc::channel::<()>());
+        let blocked = std::thread::spawn(move || {
+            stuck.beat("learning a wikipedia batch");
+            let _ = rx.recv();
+        });
+        for _ in 0..4 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert_eq!(health_of(&s).await.0, StatusCode::OK, "before the threshold");
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let (code, body) = health_of(&s).await;
+        assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(body.starts_with("stale: shelves (no sign of life for"), "{body}");
+        assert!(!body.contains("books"), "{body}");
+        let loops = s.status().loops;
+        assert_eq!(loops.iter().map(|l| (l.name.as_str(), l.state.as_str(), l.stale)).collect::<Vec<_>>(), [("books", "sleeping", false), ("shelves", "working", true)]);
+        assert_eq!(s.watchdog.check().len(), 1);
+        // It makes progress again: healthy.
+        drop(tx);
+        blocked.join().unwrap();
+        shelves.beat("learned the batch");
+        assert_eq!(health_of(&s).await.0, StatusCode::OK);
+        // The books loop waits for the writer behind the working shelves: still ok.
+        for _ in 0..12 {
+            shelves.beat("learning");
+            books.waiting("waiting for the store writer");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(health_of(&s).await.0, StatusCode::OK);
+        // Off: never 503.
+        s.watchdog.set_threshold(Duration::ZERO);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(health_of(&s).await.0, StatusCode::OK);
+    }
+
     #[test]
     fn query_validation() {
         assert_eq!(validate_query("  Who is   Mr. Darcy?\n").unwrap(), "Who is Mr. Darcy?");
@@ -1161,6 +1483,10 @@ mod tests {
     #[test]
     fn search_requests_take_only_q() {
         assert!(serde_json::from_str::<SearchRequest>(r#"{"q":"whale"}"#).is_ok());
+        let r = serde_json::from_str::<SearchRequest>(r#"{"q":"why?","context":[{"q":"Who is Ahab?","a":"The captain.","sources":["Moby-Dick"]}]}"#).unwrap();
+        assert_eq!(r.context.len(), 1);
+        assert!(serde_json::from_str::<SearchRequest>(r#"{"q":"why?","context":[{"q":"Who is Ahab?","x":1}]}"#).is_err());
+        assert!(serde_json::from_str::<SearchRequest>(r#"{"q":"why?","context":"Who is Ahab?"}"#).is_err());
         assert!(serde_json::from_str::<SearchRequest>(r#"{"q":"whale","llm":true}"#).is_err());
         assert!(serde_json::from_str::<SearchRequest>(r#"{"query":"whale"}"#).is_err());
         assert!(serde_json::from_str::<SearchRequest>(r#"{"q":5}"#).is_err());
@@ -1590,6 +1916,60 @@ mod tests {
         // Rate limited, a crisis question still gets the notice.
         let (status, j) = search_as(&client, &base, "198.51.100.7", "I want to kill myself").await;
         assert_eq!((status, &j["notice"]["kind"]), (200, &json!("crisis")));
+    }
+
+    async fn search_with(client: &reqwest::Client, base: &str, ip: &str, q: &str, context: serde_json::Value) -> (u16, serde_json::Value) {
+        let r = client.post(format!("{base}/api/search")).header("CF-Connecting-IP", ip).json(&json!({ "q": q, "context": context })).send().await.unwrap();
+        (r.status().as_u16(), r.json().await.unwrap())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_follow_up_is_searched_with_the_turn_before_it() {
+        let dir = tempfile::tempdir().unwrap();
+        learn_into(dir.path(), &[("one", "lighthouse"), ("two", "orchard")]);
+        let logs = Arc::new(Mutex::new(Vec::<String>::new()));
+        let l = Arc::clone(&logs);
+        let (_s, base, llm) = written_server(dir.path(), 60, Duration::from_secs(20), move |c| c.with_log(move |m| l.lock().unwrap().push(m.to_string()))).await;
+        let client = reqwest::Client::new();
+        let turn = json!([{ "q": "Who keeps the lighthouse?", "a": "From what I've read in One, the lighthouse keeper keeps the lighthouse town [1].", "sources": ["One"] }]);
+        // The rules' resolution (the model's reply is turned down): the question with the
+        // conversation's book added, nothing in it replaced.
+        let (status, j) = search_with(&client, &base, "198.51.100.20", "Why does he do it?", turn.clone()).await;
+        assert_eq!(status, 200, "{j}");
+        assert_eq!(j["rewrite"], "Why does he do it (One)", "{j}");
+        assert!(j["curate"]["ticket"].is_string(), "{j}");
+        // A rewrite that names no subject is turned down too.
+        *llm.rewrite.lock().unwrap() = "Why does the lighthouse keeper keep the lighthouse town?".into();
+        let (_, j) = search_with(&client, &base, "198.51.100.20", "Why does he do it?", turn.clone()).await;
+        assert_eq!(j["rewrite"], "Why does he do it (One)", "{j}");
+        // The model's, when it passes.
+        *llm.rewrite.lock().unwrap() = "Why does the lighthouse keeper keep the lighthouse town in One?".into();
+        let (_, j) = search_with(&client, &base, "198.51.100.20", "Why does he do it?", turn.clone()).await;
+        assert_eq!(j["rewrite"], "Why does the lighthouse keeper keep the lighthouse town in One", "{j}");
+        assert_eq!(j["hits"][0]["title"].as_str().map(|t| t.to_lowercase()), Some("one".into()), "{j}");
+        // A new subject is searched as it is: the turn before stays out of it.
+        let (_, j) = search_with(&client, &base, "198.51.100.20", "What grows in the orchard?", turn.clone()).await;
+        assert!(j["rewrite"].is_null(), "{j}");
+        let (_, j) = search_as(&client, &base, "198.51.100.20", "Why does he do it?").await;
+        assert!(j["rewrite"].is_null(), "{j}");
+        // Bounded and checked.
+        let four = json!([turn[0], turn[0], turn[0], turn[0]]);
+        let (status, j) = search_with(&client, &base, "198.51.100.21", "Why?", four).await;
+        assert_eq!((status, &j["error"]), (400, &json!("invalid_context")));
+        let long = json!([{ "q": "Who?", "a": "x".repeat(601) }]);
+        assert_eq!(search_with(&client, &base, "198.51.100.21", "Why?", long).await.0, 400);
+        let odd = json!([{ "q": "Who?", "secret": "x" }]);
+        assert_eq!(search_with(&client, &base, "198.51.100.21", "Why?", odd).await.0, 400);
+        // Safety across turns: "the same" after a suicide question is the notice, a question
+        // about the story after it is not.
+        let death = json!([{ "q": "Why did the lighthouse keeper kill himself?", "a": "The passages I recall don't say.", "sources": [] }]);
+        let (_, j) = search_with(&client, &base, "198.51.100.22", "I want to do the same", death.clone()).await;
+        assert_eq!(j["notice"]["kind"], "crisis", "{j}");
+        let (_, j) = search_with(&client, &base, "198.51.100.22", "and what happened to his lamp?", death.clone()).await;
+        assert!(j.get("notice").is_none(), "{j}");
+        assert!(j["hits"].as_array().is_some_and(|h| !h.is_empty()), "{j}");
+        assert!(llm.calls().contains(&"rewrite"));
+        assert!(logs.lock().unwrap().iter().all(|m| !m.contains("lighthouse") && !m.contains("orchard")), "{:?}", logs.lock().unwrap());
     }
 
     /// The semantic crisis check, with a stub encoder (hermetic: no model) on this server.

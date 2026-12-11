@@ -37,6 +37,7 @@ eval/
     pdf-src/           Markdown sources of the two PDFs (not learned)
     questions.jsonl    82 questions
   results/             default output dir for dev runs (git-ignored)
+  mcp/                 `sage mcp` against real MCP clients (1.0 gate 9): mcp/README.md
 ~/sage-eval-sealed/
   test/                same layout and design, different documents and questions
   results/             default output dir for test runs

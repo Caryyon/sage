@@ -517,6 +517,8 @@ button { font: inherit; color: inherit; }
 
 .msg { flex: none; animation: rise 0.3s ease; }
 .msg p { margin: 0; }
+/* A written explanation keeps its paragraphs (a blank line between them). */
+.msg.sage .body > p { white-space: pre-line; }
 
 /* The visitor's message, on the right. */
 .msg.me {
@@ -564,6 +566,7 @@ button { font: inherit; color: inherit; }
 .text.draft { color: #c3cae6; }
 .foot { color: var(--faint); font-size: 11.5px; line-height: 1.4; }
 /* The soft safety net: a quiet line under the bubble, never instead of the answer. */
+.msg.sage .rewrite { margin: 0 0 4px; padding-left: 2px; color: var(--faint); font-size: 11.5px; font-style: italic; line-height: 1.4; }
 .msg.sage .care { max-width: 46ch; margin: 2px 0 0; padding-left: 2px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
 .msg.sage .care a { color: #c9d1f2; text-decoration: underline; text-underline-offset: 2px; }
 
