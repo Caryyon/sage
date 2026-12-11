@@ -4,11 +4,13 @@
 //! counts as a transient failure: the shelf backs off).
 //!
 //! - **Wikipedia**: the titles of `data/observatory/sources/wikipedia.txt` (Vital Articles,
-//!   level 3), in that order. Disambiguation pages and stubs (fewer than [`MIN_ARTICLE_WORDS`])
+//!   level 3), then those of `vital4.txt` (level 4, made by `scripts/observatory-vital4.py`), in
+//!   that order. Disambiguation pages and stubs (fewer than [`MIN_ARTICLE_WORDS`])
 //!   are skipped; "See also", "References", "External links" and the like are dropped.
 //!   CC BY-SA 4.0, credited to Wikipedia's contributors, with the revision read.
 //! - **Wikinews**: the members of `Category:Published`, newest first ([`NEWS_INITIAL`] to start
-//!   with), checked again every `--news-check` for new ones. The publication date goes
+//!   with), checked again every `--news-check` for new ones; once those are read, a check lists
+//!   back through the archive up to the shelf's cap. The publication date goes
 //!   into the title ("… (3 May 2026)"), so a recall shows it. The licence follows the date, as
 //!   Wikinews states it: public domain before 25 September 2005, CC BY 2.5 until 16 December
 //!   2024, CC BY 4.0 after ([`wikinews_license`]). (Wikinews closed to new articles in May 2026;
@@ -20,6 +22,9 @@ use super::{markdown_doc, qs, slug, word_count, Http, NewDoc};
 use crate::observatory::feed::DownloadError;
 
 pub const WIKIPEDIA_LIST: &str = include_str!("../../../data/observatory/sources/wikipedia.txt");
+/// Vital Articles, level 4, less what the other lists hold (made by `scripts/observatory-vital4.py`),
+/// read after level 3.
+pub const VITAL4_LIST: &str = include_str!("../../../data/observatory/sources/vital4.txt");
 /// Companion articles of the reading list: `<gutenberg id> | <article or -> | <author article or ->`
 /// (made by `scripts/observatory-companions.py`).
 pub const COMPANIONS_LIST: &str = include_str!("../../../data/observatory/sources/companions.txt");
@@ -35,6 +40,8 @@ pub const NEWS_CATEGORY: &str = "Published";
 pub const NEWS_INITIAL: usize = 200;
 /// Wikibooks' category of featured books.
 pub const FEATURED_BOOKS: &str = "Featured books";
+/// Wikibooks' category of completed books, read after the featured ones (those left out).
+pub const MORE_BOOKS: &str = "Completed books";
 /// At most this many chapters of one book, in the book's order.
 pub const MAX_CHAPTERS: usize = 40;
 /// A chapter shorter than this is a table of contents or a stub: skipped.
@@ -93,8 +100,9 @@ pub fn parse_wikipedia_list(text: &str) -> Result<Vec<WikiEntry>, String> {
     Ok(out)
 }
 
+/// The Vital Articles: level 3, then level 4.
 pub fn builtin_wikipedia() -> Vec<WikiEntry> {
-    parse_wikipedia_list(WIKIPEDIA_LIST).expect("data/observatory/sources/wikipedia.txt parses")
+    parse_wikipedia_list(&format!("{WIKIPEDIA_LIST}\n{VITAL4_LIST}")).expect("data/observatory/sources/wikipedia.txt and vital4.txt parse")
 }
 
 /// The explainers, in their list's order (`explainers.txt` has the Vital Articles' format).
@@ -566,7 +574,15 @@ mod tests {
     #[test]
     fn the_builtin_lists() {
         let list = builtin_wikipedia();
-        assert!(list.len() >= 950, "{}", list.len());
+        assert!(list.len() >= 950 + 8000, "{}", list.len());
+        // Level 3 first, then level 4 (also interleaved, none a level 3 article again).
+        assert_eq!(list[0].title, "Hammurabi");
+        let l3 = parse_wikipedia_list(WIKIPEDIA_LIST).unwrap();
+        assert!(list[..l3.len()] == l3[..]);
+        let l4: Vec<&WikiEntry> = list[l3.len()..].iter().collect();
+        let sublists: std::collections::HashSet<&str> = l4.iter().take(20).map(|e| e.section.as_str()).collect();
+        assert!(sublists.len() >= 8, "{sublists:?}");
+        assert!(list.iter().any(|e| e.title == "Ada Lovelace" || e.title == "Toshiro Mifune"));
         assert!(list.iter().any(|e| e.title == "Photosynthesis"));
         assert!(list.iter().all(|e| !e.section.is_empty()));
         let comp = builtin_companions();
