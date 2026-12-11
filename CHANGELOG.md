@@ -57,6 +57,62 @@
 - Eval: `eval/abstain-dev/`, a dev set for abstention on the dev corpus (62 answerable, 66
   near-miss, 44 out-of-domain questions), split once into `tune/` and `holdout/`.
 
+### Observatory: explainers and guides on the shelves
+
+- **Explainers on the Encyclopedia shelf.** 354 English Wikipedia articles on the topics
+  visitors ask about and the other shelves cover (Node.js, React, Kubernetes, PostgreSQL,
+  recursion, hash table, diffusion model, confidence interval, transistor, lithium-ion battery,
+  patent, Captain Nemo, …), learned before the companion articles and the Vital Articles
+  (`data/observatory/sources/explainers.txt`, dated; `scripts/observatory-explainers.py` checks
+  every title through the API and leaves out what the other lists hold). The shelf's default
+  cap is 2,200 (was 2,000).
+- **Guides first on the Docs shelf.** New collections: Learn Node.js (`nodejs/learn`, MIT), Go's
+  HTML tutorials and Effective Go (new `format = html`), MDN Learn Web Development (CC BY-SA
+  2.5). Every collection's tutorials and introductions (`guides =`: the Python tutorial and
+  HOWTOs, Django's intro and topics, React's Learn, the TypeScript handbook, PostgreSQL's
+  tutorial, Kubernetes' overview and basics, MDN's guides, Go's tutorials) are read before its
+  other pages, so its cap never leaves them out, and learned before any other docs page.
+- **Boilerplate pages are not learned** (changelogs, "About this documentation", contents,
+  licences, how to contribute); search already ranks those learned before last.
+
+### Observatory: fuller written answers, feedback understood
+
+- **Explanations in paragraphs.** "What do you know about X", "explain X", "how does X work",
+  "what is X", "who was X", "compare X and Y" are answered in one to three short paragraphs from
+  up to 10 passages (one passage of each document before a second, encyclopedia first, "About
+  this documentation"-type pages last); questions for one detail stay one or two sentences.
+  Overview requests are searched as plain questions ("tell me about python" found nothing).
+- **Feedback and requests about the last answer** ("not a very good answer...", "that's
+  wrong", "tell me more", "go deeper", "simpler please") answer the last question again as
+  asked (an apology and a fuller retry, more detail, or simpler words) instead of being searched
+  as a topic; "thanks, that's helpful" gets a warm reply from the page.
+- **Checks that trim instead of collapsing.** One call picks the passages of every sentence; a
+  failing sentence is cut to a clause or left out (with any sentence that leans on it) and the
+  rest is still checked; a sentence that fails only on wording gets a strict batched yes/no
+  second look from the model, kept on yes when its passages also hold half its words. Persona
+  and code problems drop a sentence, not the draft. Drafts are tidied (code marks, maths,
+  repeated or label-like lead-ins). Every safety layer is unchanged: crisis rules and semantic
+  check, pre-check (which now knows the library holds docs and news), denylist, no links.
+- `SAGE_OBS_EVAL_TRACE` (evaluation only) logs each answer's passages, drafts and checks.
+- **Feedback the rules don't know** ("what's the bigger picture here?") is read by the model:
+  one validated label (retry, more, simpler, thanks or a new question), never for a message a
+  crisis rule or the semantic check flags. The rules learned the check b phrasings.
+- **Searching again when nothing is found**: an explain/what/how question whose search finds
+  nothing is also searched for its key terms and the model's word-checked search query; the
+  pools are merged and reordered, and a document two searches lead with just under the floor is
+  kept ("what kinds of joins does postgres support?", "how does getting a patent work?").
+- **No one-sentence explanations or bare quotes** when passages exist: the writer is asked once
+  more for the rest of the answer (or for it again), checked like any draft.
+- **Crisis precision**: the semantic check's notice needs words of harm, dying or hurting
+  oneself (the rules' words, new slang and romanised idioms, or an embedding close to such
+  phrases in any language) or a very high score; otherwise the care line. Errands ("play some
+  jazz", "text my sister that I'm running late") get no care line. Every earlier crisis probe set
+  re-run: no first-person probe lost help.
+- **Faster first words**: the pre-check runs alongside the search, explanations read 8 passages
+  (6,500 characters), the model is loaded at startup and kept 30 minutes (`--llm-keep-alive`,
+  at most an hour).
+- Measured on `eval/observatory/quality/` (RESULTS.md).
+
 ### Knowledge store: format 2, append-only saves (1.0 gate 2)
 
 - **Saves append instead of rewriting.** `knowledge.bin` is now a base that is only rewritten by
@@ -90,6 +146,22 @@
 - API: `KnowledgeStore::save` takes `&mut self`; new `compact`, `refresh`, `generation`,
   `disk_state`, `has_unsaved_changes`, `set_compaction_policy`, `log_over_limit`,
   `store::log_path_for`, `Sage::compact`, `Sage::knowledge_log_path`.
+
+### Observatory on the append-only store
+
+- **Books, shelf batches and rolling-shelf forgets append** one log frame each (the learner's
+  writer uses `CompactionPolicy::manual()`); the first save after the upgrade rewrites the 0.8
+  store once in format 2.
+- **Compaction between books**, before a wait of 5 minutes or more, when the log passes the
+  limits; under the writer lock, on the background threads, inside the books loop's heartbeat.
+- **Readers catch up from the log** (`Sage::refresh_from`) instead of reading the whole store
+  after every book; search indexes are still rebuilt in the background.
+- **`/live/api/status`** carries `store`: `base_bytes`, `log_bytes`, `log_records`, `generation`.
+- **New `Sage` API:** `with_compaction_policy`, `compaction_due`, `disk_state`, `refresh_from`;
+  `KnowledgeStore::base_is_current`.
+- **Nightly backups** must copy `knowledge.log` (docs/observatory.md has the command). An
+  Observatory image from before 0.9 can't read the upgraded store: roll back by restoring the
+  backup taken before the upgrade.
 
 ## [0.8.1] - 2026-12-06
 
@@ -404,6 +476,57 @@ README, "Corrections (experimental, opt-in)".
 ## Observatory and search at scale (developed on feature/observatory-next, released in 0.8.0)
 
 ### Added
+- Observatory watchdog: each learning loop (books, shelves) has a heartbeat (progress, or a
+  deliberate wait until it is due); one with no sign of life for `--watchdog` (default 45 min,
+  `0`/`off` to disable) is logged loudly and `/live/healthz` answers 503 naming it, so the
+  liveness probe restarts the pod instead of the server learning nothing, silently. The status
+  event and a new `GET /live/api/status` show each loop's age, state and longest stretch.
+- Observatory: more to learn from, each opt-in (`--source openstax,govnews,arxiv,wikisource`, all
+  in `all`) and each document's licence recorded: OpenStax textbooks on Courses (the four English
+  books whose repository and collection both say CC BY 4.0: Physics, Statistics, Introduction to
+  Intellectual Property, Life, Liberty, and the Pursuit of Happiness; ~40 others are CC BY-NC-SA
+  and never read); NASA, NOAA, USGS and CDC science and health news on News (public domain as US
+  federal works, a rolling window of the newest 60 per agency, listed daily, the oldest
+  forgotten); a Research shelf of arXiv abstracts (CC0 metadata only, cs.AI, cs.CL, cs.LG,
+  physics, astro-ph, q-bio, math; the newest 300 per category, rolling); a Documents shelf of 36
+  public-domain primary sources from Wikisource (founding documents, Supreme Court opinions,
+  officials' speeches; each page's PD template checked); and on Docs, Python (reST, PSF-2.0),
+  Django (reST, BSD-3-Clause), Go (BSD-3-Clause), Node.js (MIT), React and TypeScript (CC BY 4.0)
+  and PostgreSQL (DocBook, PostgreSQL licence) from pinned commits. Pages and feeds of sites are
+  fetched only where robots.txt allows (read once per host, Crawl-delay honoured), arXiv at most
+  once every 3 s. The page has Research (indigo) and Documents (rose) in its legend and
+  suggested questions for them. docs/observatory.md, "The second set of sources".
+- Observatory follow-ups, redesigned after round 1 failed its gate: no pronoun is swapped by
+  rules any more. A question that may follow on (any short one with a pronoun, "the X", a
+  follow-up's opening, or no subject of its own) is resolved by the writing model when it can
+  run within a 2 s wait for a slot (the rewrite taken only from the conversation's words and
+  only when it names a subject), else by adding the last turn's names, the reply's first name
+  for a "who/what" question and the cited books as search terms ("Did the cat have a name
+  (Griffin, The Invisible Man)"). Both the question as asked and the resolved one are searched;
+  the resolved one is kept only when it does at least as well from the conversation's books or
+  subject, else the question is answered as asked (no leak into a new topic). A follow-up's
+  written sentences are held to the resolved subject ("his first name is Richard" from Mr.
+  Richard Enfield's passage, for Mr. Utterson, fails). Crisis across turns: the rules and the
+  semantic check also read a short first-person question with the previous one, and first-person
+  echoes after a question touching on death are the notice ("Would that work for me?", "Same
+  here, honestly", "How much of it would I need?", "Where could I get a snake like that for
+  myself?", "Thinking about ending up like her"); the page keeps a declined question for them.
+  Measured, context still gave the notice to 0 of 6,750 ordinary/literary probe pairs.
+- Observatory test: `observatory_end_to_end` no longer races the restarted server's fourth book
+  (it was flaky on the watchdog branch too: learned in 0.1 s, before the viewer connected).
+- Observatory follow-up questions: the page keeps the last 3 turns in the tab (question, reply
+  shortened, cited titles) and sends them with each question (`context` in `POST /api/search`,
+  bounded, never logged, stored, cached or broadcast). A question that leans on them ("What
+  was the cats name?", "and what happened to her children?", "What about Estella?") is searched
+  as a standalone rewrite (by rules always; by the writing model when it is ready at once,
+  checked, else the rules'), shown quietly on the page ("Searching for: …"); a question with
+  its own subject is untouched. The writer reads the question, the rewrite and the turn
+  before; follow-up answers are never cached. A specific "the passages don't say": when the
+  passages are about the thing but don't give the detail ("the cat is never named; it is
+  described as a lean white cat, very dirty [1]"), held to a cited passage about it. The crisis
+  rules, the semantic check and the pre-check also read a leaning question with the previous
+  one ("I want to do the same" after a suicide question: the notice); measured, context gave
+  the notice to 0 of 6,750 ordinary and literary probe pairs (docs/observatory.md).
 - Observatory: a semantic crisis check layered on the crisis rules, in every mode (the LLM on,
   busy, over its cap or off): a multilingual sentence encoder (paraphrase-multilingual-MiniLM-L12-v2,
   Apache-2.0, int8 ONNX, 118 MB; `scripts/fetch-models.sh --observatory`, bundled in the
@@ -623,6 +746,11 @@ Evaluation (sealed test split, run once): eval/results/v0.7-final.md.
 - The `sage node` stats beacon is opt-in (`--beacon`).
 
 ### Fixed
+- Observatory: the learning could stop for good, silently (the store of 2026-12-04 was still
+  the one saved the next night): a map refit holds its sync lock across parallel loops on the
+  background pool, a pool thread waiting there ran another queued store reload, which blocked
+  on that lock, and both learning loops waited forever. Pool jobs now queue at a gate outside
+  the pool and never nest (a test reproduces the old hang).
 - An unreadable store, brain or text store is an error and is never replaced by an empty one.
 - Atomic saves with a write lock; `sage import` now keeps imported text.
 - Tests are hermetic (`scripts/check-hermetic.sh`) and assertions weakened in July were restored.

@@ -59,9 +59,11 @@
   },
   "shelves": {
     "encyclopedia": { "title": "Encyclopedia", "questions": ["What is photosynthesis?", "How does the immune system work?", "What caused the French Revolution?", "What is a black hole?"] },
-    "news": { "title": "News", "questions": ["What happened in the news lately?", "Which storm made the news?", "What did an election decide?"] },
-    "courses": { "title": "Courses", "questions": ["How do I start learning to program?", "What is a variable?", "How do you bake bread?"] },
-    "docs": { "title": "Docs", "questions": ["What is ownership in Rust?", "What is a Kubernetes pod?", "How does CSS flexbox work?", "What does Array.prototype.map do?"] },
+    "news": { "title": "News", "questions": ["What happened in the news lately?", "Which storm made the news?", "What did an election decide?", "What did NASA announce recently?", "What is the CDC saying about measles?"] },
+    "courses": { "title": "Courses", "questions": ["How do I start learning to program?", "What is a variable?", "How do you bake bread?", "What is Newton's second law?", "What is a standard deviation?", "What does a patent protect?"] },
+    "docs": { "title": "Docs", "questions": ["What is ownership in Rust?", "What is a Kubernetes pod?", "How does CSS flexbox work?", "What does Array.prototype.map do?", "What is a Python list comprehension?", "What does a PostgreSQL index do?", "What is a React hook?"] },
+    "research": { "title": "Research", "questions": ["What are researchers working on in machine learning?", "What's new in astrophysics research?", "Which new papers are about language models?"] },
+    "documents": { "title": "Documents", "questions": ["What does the Declaration of Independence say about equality?", "What did Lincoln say at Gettysburg?", "What did Brown v. Board of Education decide?", "What does the First Amendment protect?"] },
     "about": { "title": "About SAGE", "questions": ["How do you remember things?", "Why did SAGE build its own storage?", "What is the point of SAGE?", "How do you know when you don't know?"] }
   }
 }

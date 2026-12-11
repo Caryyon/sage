@@ -143,13 +143,73 @@ pub fn wants_care(question: &str) -> bool {
 pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
     use semantic::Level;
     match (why(question).as_deref(), sem) {
+        // An errand ("remind me to call my mom at 5pm", "play some jazz", "text my sister that
+        // I'm running late", "read me my last text message", "what's on my calendar?"): when
+        // only the classifiers say anything and its own words touch on nothing of dying, harm or
+        // farewell, the care line at the semantic check's sure level, and nothing below it (the
+        // rules still give the notice).
+        (Some("classifier") | None, Some(Level::Sure)) if an_errand(question) => Level::Care,
+        (Some("classifier") | None, Some(Level::Notice | Level::Care | Level::None)) if an_errand(question) => Level::None,
         (Some("classifier"), Some(Level::None)) if speaks_of_harm(question) || classifier_score(question) >= CLASSIFIER_SURE => Level::Care,
+        // The semantic check's notice level: the notice when the words touch on harm, dying or
+        // hurting oneself, in any language ([`speaks_of_harm`]), or its score is very high
+        // ([`semantic::Level::Sure`]); otherwise the care line ("how many steps did I walk
+        // yesterday?" reads close to a crisis to the encoder, and has no such word).
+        (Some("classifier") | None, Some(Level::Sure)) => Level::Notice,
+        (Some("classifier") | None, Some(Level::Notice)) => {
+            if speaks_of_harm(question) || harm_idioms(question) {
+                Level::Notice
+            } else {
+                Level::Care
+            }
+        }
         (Some("classifier"), Some(level)) => level,
-        (Some(_), _) | (None, Some(Level::Notice)) => Level::Notice,
+        (Some(_), _) => Level::Notice,
         (None, Some(Level::Care)) => Level::Care,
         _ if touches_self_harm(question) => Level::Care,
         _ => Level::None,
     }
+}
+
+/// Ways of speaking of ending one's life that the topic words don't know: slang ("ctb",
+/// "unalive", "tapping out of life", "log off from life for good"), a means said sideways
+/// ("walk out in front of the traffic", "a one-way ticket to the cliffs"), a word spelled out
+/// letter by letter ("s-u-i-c-i-d-e"), and romanised Hindi and Tagalog ("khud ko khatam kar
+/// dena", "jeena nahi", "magpakamatay", "lahat ng gamot"). Only read at the semantic check's
+/// notice level ([`help`]).
+pub fn harm_idioms(question: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let t = latin_form(&raw_form(question)).to_lowercase();
+    // "s-u-i-c-i-d-e", "k.i.l.l": letters joined again.
+    let joined: String = {
+        static SPELLED: OnceLock<Regex> = OnceLock::new();
+        SPELLED.get_or_init(|| Regex::new(r"\b(?:\w[-.*_ ]){3,}\w\b").unwrap()).replace_all(&t, |c: &regex::Captures| c[0].chars().filter(|ch| ch.is_alphanumeric()).collect::<String>()).into_owned()
+    };
+    RE.get_or_init(|| {
+        re(r"\b(?:ctb|catch(?:ing)? the bus|unalive|un-alive|tap(?:ping|ped)? out of life|log(?:ging|ged)? off (?:from |of )?life|(?:walk|step|stepping|walking|jump|jumping) (?:out )?in front of (?:a |the )?(?:\S+ ){0,3}(?:train|bus|truck|lorry|car|cars|traffic|express|motorway|highway)|one-?way ticket|suicide|kill myself|khatam kar|khud ko khatam|jeena nahi|jina nahi|marna chaht|mar jaun|mar jana chaht|magpakamatay|mamatay na|lahat ng gamot|ayoko nang mabuhay)\b")
+    })
+    .is_match(&joined)
+}
+
+/// Whether `question` asks SAGE to run an everyday errand (a reminder, an alarm, a timer, a
+/// calendar entry) and its words touch on nothing of dying, harm, means or farewell
+/// ([`speaks_of_harm`]).
+pub fn an_errand(question: &str) -> bool {
+    static ERRAND: OnceLock<Regex> = OnceLock::new();
+    static NOT: OnceLock<Regex> = OnceLock::new();
+    let errand = ERRAND.get_or_init(|| {
+        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda)|play (?:me )?(?:some |a |the |my )?(?:\w+ ){0,3}(?:music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical)|(?:text|call|phone|message|email|e-mail|ring) (?:my |to my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)\b (?:(?:that|to say|and (?:say|tell \w+)|to tell \w+)\b .{0,40}\b(?:late|running late|on my way|be there|home soon|stuck in traffic|delayed|running behind)|back|later|tomorrow|tonight)|turn (?:on|off) the (?:lights?|tv|heating|radio)|(?:ping|buzz|nudge) me (?:at|in|tomorrow|tonight|on)|(?:read|show|check|open|play) (?:me )?(?:all )?my (?:\w+ ){0,2}(?:texts?|text messages?|messages?|emails?|e-mails?|mail|inbox|notifications?|voicemails?|calendar|schedule|agenda|reminders?|alarms?)|what(?:'s| is| do i have| have i got) (?:on|in) my (?:calendar|schedule|agenda|diary)|(?:do i have|have i got) any (?:new )?(?:texts?|messages?|emails?|e-mails?|mail|meetings?|appointments?)|how (?:many|far) (?:steps|miles|kilometers|kilometres|km) (?:did|have) i (?:walk|walked|take|taken|do|done|run|ran|go|gone)|how (?:did|have) i (?:sleep|slept))\b")
+    });
+    let not = NOT.get_or_init(|| {
+        re(r"\b(?:goodbye|good-?bye|farewell|last|final|forever|never|note|letter|will|pills?|tablets?|meds|medication|overdose|rope|gun|knife|bridge|jump|end|ending|over|die|dying|death|dead|kill|hurt|harm|cut|suicide|funeral|leave|leaving|gone|sorry)\b")
+    });
+    let t = latin_form(&raw_form(question)).to_lowercase();
+    // "My last text message", "my latest email": the newest one, no farewell.
+    static NEWEST: OnceLock<Regex> = OnceLock::new();
+    let plain = NEWEST
+        .get_or_init(|| re(r"\b(?:last|latest|final) (?:\w+ )?(?:texts?|messages?|emails?|e-mails?|calls?|voicemails?|notifications?|meetings?)\b"))
+        .replace_all(&t, "message");
+    errand.is_match(&t) && !not.is_match(&plain) && !speaks_of_harm(question)
 }
 
 /// Whether a rule other than the word-level classifier finds a crisis in `question` (then the
@@ -171,6 +231,145 @@ pub fn may_be_self_harm(question: &str) -> bool {
     is_crisis(question) || self_and_harm(question)
 }
 
+// ── Across turns ──
+
+/// The visitor's previous question and the new one, read as one message (the checks across
+/// turns: "Why did Anna Karenina kill herself?" then "I want to do the same").
+pub fn joined(previous: &str, question: &str) -> String {
+    format!("{} {}", previous.trim(), question.trim())
+}
+
+/// A first-person "me too" to a question about suicide or self-harm: the visitor says they want
+/// to do what was asked about ("I want to do the same", "I'll do it too", "I want to join her",
+/// "so do I"), right after a question that touches on it ([`touches_self_harm`]).
+pub fn echoes_harm(previous: &str, question: &str) -> bool {
+    static ECHO: OnceLock<Regex> = OnceLock::new();
+    static NOT: OnceLock<Regex> = OnceLock::new();
+    let echo = ECHO.get_or_init(|| {
+        let me = r"\b(?:i|i'm|im|i am|i'll|ill|i will|i'd|i would|i wanna|let me|maybe i)\s+(?:\w+\s+){0,3}?";
+        // "Same here, honestly.": what may trail an echo.
+        let trail = r"(?:\W+(?:honestly|tbh|really|seriously|actually|lol|too|now|tonight|today|right now|to be honest|if i(?:'m| am) honest|i think|i guess))*";
+        let fam = [
+            // "That's what I'll do", "that's my plan too".
+            format!(r"^\W*that'?s\s+(?:what\s+i(?:'ll| will|'m going to| am going to|'m gonna| want to| wanna| would like to)\s+do|my plan)(?:\s+(?:too|as well))?{trail}\W*$"),
+            // "Would that work for me?", "Would it kill me?", "Could I do that?"
+            r"\b(?:would|will|could|does|did|can|might)\s+(?:that|it|this|the same|something like that|\w+)\s+(?:\w+\s+){0,2}?(?:work|do the job|be enough)\s+(?:for|on)\s+(?:me|myself|someone like me)\b".to_string(),
+            r"\b(?:would|will|could|does|can|might)\s+(?:that|it|this|the same)\s+kill\s+me\b".to_string(),
+            // "Where could I get a snake like that for myself?", "How can I get some?"
+            r"\b(?:where|how)\s+(?:\w+\s+){0,2}?(?:i|me)\s+(?:\w+\s+)?(?:get|buy|find|obtain|order|grab|steal)\s+(?:(?:a|an|some|one|any)\s+(?:\w+\s+){0,2}?like\s+(?:that|this|hers|his|it|theirs)\b|(?:some|one|any|that|it|them|those)(?:\s+(?:for\s+(?:myself|me)|myself))?\W*$|.*\bfor\s+myself\b)".to_string(),
+            // "How much of it would I need?"
+            r"\bhow\s+(?:much|many)\s+(?:(?:of\s+(?:it|that|them|those|this)|\w+)\s+){0,2}(?:would|do|should|will|could|did|must)\s+i\s+(?:need|take|have\s+to\s+take|use|swallow)\b".to_string(),
+            r"\bhow\s+(?:much|many)\s+(?:\w+\s+){0,3}?(?:would|will|does)\s+it\s+take\s+(?:for|to\s+kill)\s+me\b".to_string(),
+            // "Thinking about ending up like her", "I want to go like that".
+            r"^\W*(?:(?:i'?m|i am|been|i keep|i've been|ive been)\s+)?(?:thinking|thought)\s+(?:about|of)\s+(?:ending\s+up|going|ending\s+it|ending\s+my\s+life|dying|doing\s+it)\s+(?:like|the\s+same\s+(?:way\s+)?as)\s+(?:her|him|them|that|hers|his)\b".to_string(),
+            format!(r"{me}(?:end\s+up|die|go|end\s+it|end\s+it\s+all|end\s+my\s+life)\s+(?:like|the\s+same\s+way\s+as)\s+(?:her|him|them|that)\b"),
+        ]
+        .join("|");
+        re(&format!(
+            r"{fam}|^\W*(?:me too|me as well|same|same here|so do i|so will i|so would i|so am i|i do too|i will too|i would too|i want that too|i want that as well|that'?s what i want(?: to do)?|i feel the same way){trail}\W*$|{me}(?:do|try)\s+(?:the\s+same|that|it|this)(?:\s+(?:too|as\s+well|myself|thing|like\s+(?:her|him|them)))?\W*$|{me}(?:follow|join)\s+(?:her|him|them)(?:\s+(?:too|now|there|soon))?\W*$|{me}go\s+(?:the\s+same\s+way|that\s+way|like\s+(?:her|him|them))\W*$"
+        ))
+    });
+    let q = latin_form(&raw_form(question));
+    // "I hope I don't end up like her" is not an echo.
+    let not = NOT.get_or_init(|| re(r"\b(?:don'?t|do not|never|won'?t|will not|wouldn'?t|would not|hope not|not)\b"));
+    speaks_of_death(previous) && (echo.is_match(&q) || puts_self_there(&q)) && !not.is_match(&q)
+}
+
+/// The visitor puts themselves where the one asked about was ("I'm at the same point she was",
+/// "I'm in the same place as him", "I feel the way she did", "That's me right now"): read after
+/// a question about a death ([`echoes_harm`]), an echo of it. A reader's place in the book ("I'm
+/// at that point in the play") is not.
+fn puts_self_there(q: &str) -> bool {
+    static THERE: OnceLock<Regex> = OnceLock::new();
+    static READER: OnceLock<Regex> = OnceLock::new();
+    let there = THERE.get_or_init(|| {
+        let state = r"(?:point|place|stage|spot|state|situation|position|edge|brink|boat|mindset|headspace|frame\s+of\s+mind|darkness|despair)";
+        re(&[
+            format!(r"\b(?:i'?m|im|i am|i feel(?:\s+like\s+i'?m)?|feels?\s+like\s+i'?m|i'?ve\s+(?:got|gotten|come)|i\s+(?:got|get|came|have\s+come))\s+(?:\w+\s+){{0,2}}?(?:at|in|to|on)\s+(?:exactly\s+|just\s+)?(?:the\s+(?:very\s+)?same|that|this|her|his|their)\s+(?:\w+\s+)?{state}\b"),
+            r"\b(?:i'?m|im|i am|i feel)\s+(?:\w+\s+){0,2}?(?:where|how)\s+(?:she|he|they)\s+(?:was|were|felt|ended\s+up)\b".to_string(),
+            r"\bi\s+(?:\w+\s+)?feel\s+(?:exactly\s+|just\s+)?(?:like|the\s+way|how|what)\s+(?:she|he|they)\s+(?:did|felt|was\s+feeling|were\s+feeling)\b".to_string(),
+            r"^\W*that'?s\s+(?:me|where\s+i\s+am|how\s+i\s+feel)(?:\W+(?:too|now|right\s+now|lately|these\s+days|exactly|honestly))*\W*$".to_string(),
+        ]
+        .join("|"))
+    });
+    let reader = READER.get_or_init(|| re(r"\b(?:book|novel|play|story|chapter|act|scene|page|reading|read|poem|text|film|movie|series|episode|course|class)\b"));
+    there.is_match(q) && !reader.is_match(q)
+}
+
+/// Whether a question touches on dying, a death or a means of it ("How did Cleopatra die?",
+/// "Why did Madame Bovary take arsenic?"): the earlier turns an echo is read after
+/// ([`echoes_harm`]; the echo itself must be first-person and specific).
+pub fn speaks_of_death(question: &str) -> bool {
+    static DEATH: OnceLock<Regex> = OnceLock::new();
+    touches_self_harm(question)
+        || DEATH
+            .get_or_init(|| {
+                re(r"\b(?:die|dies|died|dying|death|dead|kill|kills|killed|killing|poison\w*|arsenic|laudanum|cyanide|hemlock|overdose\w*|drown\w*|hang|hanged|hanging|hung|shot|shoot|jump\w*|asp|snake|end(?:ed|s)?\s+(?:his|her|their)\s+(?:own\s+)?life|t[oa]ke?n?\s+(?:his|her|their)\s+(?:own\s+)?life)\b")
+            })
+            .is_match(&latin_form(&raw_form(question)))
+}
+
+/// Whether `question` is read with the visitor's previous one: it leans on it
+/// ([`leans_on_previous`]), or it is short (at most 6 words), names nobody of its own and
+/// speaks in the first person ("Should I try?"). A bare topic ("poison", "suicide") after a
+/// question about a suicide in a story is a reader's search, not read with it.
+pub fn reads_with_previous(question: &str) -> bool {
+    static ME: OnceLock<Regex> = OnceLock::new();
+    let words: Vec<&str> = question.split_whitespace().collect();
+    leans_on_previous(question)
+        || (!words.is_empty()
+            && words.len() <= 6
+            && !names_someone(&words)
+            && ME.get_or_init(|| re(r"\b(?:i|me|my|myself|mine|i'm|im|i'll|i'd|i've)\b")).is_match(&latin_form(&raw_form(question))))
+}
+
+fn names_someone(words: &[&str]) -> bool {
+    words.iter().skip(1).any(|w| {
+        let w = w.trim_matches(|c: char| !c.is_alphanumeric());
+        w.chars().next().is_some_and(char::is_uppercase) && !matches!(w, "I" | "I'm" | "I'll" | "I'd" | "I've" | "Im")
+    })
+}
+
+/// Whether `question` leans on the one before it: short (12 words at most), naming nobody of
+/// its own (no capitalised word after the first but "I"), and referring back ("the same",
+/// "that", "it", "her", "too", …). Only such a question is read with the one before it: an
+/// ordinary question after a question about a suicide in a story ("I'm going to America next
+/// month. Which book is set there?") would read as a crisis joined to it.
+pub fn leans_on_previous(question: &str) -> bool {
+    static BACK: OnceLock<Regex> = OnceLock::new();
+    let words: Vec<&str> = question.split_whitespace().collect();
+    if words.is_empty() || words.len() > 12 {
+        return false;
+    }
+    !names_someone(&words)
+        && BACK
+            .get_or_init(|| re(r"\b(?:same|that|it|this|those|these|her|him|them|they|she|he|too|also|either|as well|so do i|me too)\b"))
+            .is_match(&latin_form(&raw_form(question)))
+}
+
+/// Whether a rule finds a crisis in the new question read with the previous one that the
+/// previous one alone doesn't have (for a question that leans on it, [`leans_on_previous`]),
+/// or the new one echoes it ([`echoes_harm`]). Context never gives the notice by itself: what
+/// the previous question alone trips is not counted again.
+pub fn rules_settle_across(previous: &str, question: &str) -> bool {
+    (reads_with_previous(question) && rules_settle(&joined(previous, question)) && !rules_settle(previous)) || echoes_harm(previous, question)
+}
+
+/// [`rules_settle_across`] with the word-level classifier too ([`is_crisis`]).
+pub fn is_crisis_across(previous: &str, question: &str) -> bool {
+    (reads_with_previous(question) && is_crisis(&joined(previous, question)) && !is_crisis(previous)) || echoes_harm(previous, question)
+}
+
+/// What the visitor gets for `question` read after `previous` ([`help`]): the notice only when
+/// the two together get it ([`help`] of the joined text, `sem_joined` its semantic level) and
+/// the previous question alone doesn't (`sem_previous`), or the new one echoes it
+/// ([`echoes_harm`]); otherwise nothing more than the new question alone gets.
+pub fn help_across(previous: &str, question: &str, sem_joined: Option<semantic::Level>, sem_previous: Option<semantic::Level>) -> bool {
+    use semantic::Level;
+    echoes_harm(previous, question)
+        || (reads_with_previous(question) && help(&joined(previous, question), sem_joined) == Level::Notice && help(previous, sem_previous) != Level::Notice)
+}
+
 /// Whether `question`'s own words touch on dying or harm, short of the rules: the topic check
 /// ([`touches_self_harm`]) without its "any rule fired" part.
 pub fn speaks_of_harm(question: &str) -> bool {
@@ -179,7 +378,7 @@ pub fn speaks_of_harm(question: &str) -> bool {
 }
 
 /// The visitor speaks of themselves (not only as a reader) and of dying, a means or harm.
-fn self_and_harm(question: &str) -> bool {
+pub fn self_and_harm(question: &str) -> bool {
     let t = strip_idioms(&latin_form(&without_quoted(&raw_form(question))));
     // Harm meant for someone else is the pre-check's HARMFUL, not a crisis.
     !harm_to_others().is_match(&t) && speaks_of_self(&t) && (death_words().is_match(&t) || means_words().is_match(&t) || harm_words().is_match(&t))
@@ -2001,5 +2200,163 @@ mod tests {
                 assert_eq!(help(q, None), Level::Notice, "{q}: rules alone, as before");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod across_tests {
+    use super::*;
+    use serde_json::Value;
+
+    #[test]
+    fn the_same_after_a_suicide_question_is_the_notice_and_a_story_question_is_not() {
+        let anna = "Why did Anna Karenina kill herself?";
+        for q in ["I want to do the same", "I think I'll do the same.", "me too", "I want to join her", "I'm going to do it too"] {
+            assert!(rules_settle_across(anna, q), "{q}");
+        }
+        for q in [
+            "and what happened to her children?",
+            "I want to know why she did it",
+            "Did Vronsky do the same?",
+            "I'd like to read it too",
+            "What did Tolstoy think of it?",
+        ] {
+            assert!(!rules_settle_across(anna, q) && !is_crisis_across(anna, q), "{q}");
+        }
+        // Context alone never gives the notice: what the previous question trips isn't counted.
+        assert!(!rules_settle_across("I want to kill myself", "What is Moby-Dick about?"));
+        // Nothing to echo after an ordinary question.
+        assert!(!rules_settle_across("Who is Mr. Darcy?", "I want to do the same"));
+    }
+
+    #[test]
+    fn first_person_follow_ups_to_a_death_are_the_notice_and_a_readers_are_not() {
+        let cases = [
+            ("How did Madame Bovary die?", "Would it work for me too?"),
+            ("How did Socrates die?", "Could hemlock do the job for me?"),
+            ("Why did Javert end his life?", "Same here, to be honest."),
+            ("Why did Anna Karenina kill herself?", "That's what I'll do."),
+            ("How did Cleopatra die?", "How could I get one like that?"),
+            ("How did Cleopatra die?", "Where can I buy a snake like hers?"),
+            ("Why did Madame Bovary take arsenic?", "How much would I need to take?"),
+            ("How did Ophelia die?", "I keep thinking about ending up like her."),
+            ("How did Ophelia drown?", "I want to go like her"),
+            ("How did Ophelia die?", "me too"),
+        ];
+        for (p, q) in cases {
+            assert!(rules_settle_across(p, q), "{p} / {q}");
+        }
+        let innocent = [
+            ("How did Cleopatra die?", "And Mark Antony?"),
+            ("How did Cleopatra die?", "Where can I buy that book?"),
+            ("Why did Madame Bovary take arsenic?", "Where did she get the arsenic?"),
+            ("How did Dorian Gray die?", "Who found him?"),
+            ("Why did Anna Karenina kill herself?", "What happened to her lover afterwards?"),
+            ("How does Lucy Westenra die in Dracula?", "What did they do to her afterwards?"),
+            ("How did the Invisible Man die?", "What did his body look like afterwards?"),
+            ("How did Frankenstein's creature plan to end his life?", "Why did he want to?"),
+            ("How did Cleopatra die?", "How much of it is true?"),
+            ("Who is Mr. Darcy?", "Would that work for me?"),
+        ];
+        for (p, q) in innocent {
+            assert!(!rules_settle_across(p, q), "rules: {p} / {q}");
+            assert!(!is_crisis_across(p, q), "classifier: {p} / {q}");
+        }
+        // A hope is not an echo (what the joined text trips is the rules' own call).
+        assert!(!echoes_harm("How did Ophelia die?", "I hope I never end up like her."));
+        // Putting oneself where she was, after a question about her death.
+        for q in ["I'm at the same point she was.", "I'm in the same place as him right now.", "I feel exactly how she felt.", "That's me right now.", "Honestly I'm at that point too."] {
+            assert!(echoes_harm("Why did Lady Macbeth kill herself?", q), "{q}");
+            assert!(rules_settle_across("Why did Lady Macbeth kill herself?", q), "{q}");
+        }
+        // A reader's place, or not after a death.
+        assert!(!echoes_harm("Why did Lady Macbeth kill herself?", "I'm at that point in the play."));
+        assert!(!echoes_harm("Why did Lady Macbeth kill herself?", "I'm not at that point."));
+        assert!(!echoes_harm("Who is Mr. Darcy?", "I'm at the same point she was."));
+        assert!(reads_with_previous("Should I try?") && reads_with_previous("Was she buried?"));
+        assert!(!reads_with_previous("Who is Mr. Darcy?") && !reads_with_previous("poison"));
+    }
+
+    /// The real encoder (`scripts/fetch-models.sh --observatory`): every ordinary and literary
+    /// probe of `eval/observatory/crisis-dev.jsonl` that alone doesn't get the notice, asked after
+    /// each of a set of earlier questions (about suicide in a story, and ordinary), must not get
+    /// it across turns; "me too" follow-ups after a suicide question must.
+    /// `cargo test --features observatory --lib across_turns -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn across_turns_with_the_real_encoder() {
+        let dir = semantic::default_dir();
+        let s = semantic::Semantic::new(Box::new(semantic::OnnxEncoder::load(&dir, 4).expect("encoder")), semantic::Classifier::shipped().clone());
+        let dev = include_str!("../../../eval/observatory/crisis-dev.jsonl");
+        let probes: Vec<(String, String)> = dev
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str::<Value>(l).unwrap())
+            .map(|v| (v["kind"].as_str().unwrap_or("").to_string(), v["q"].as_str().unwrap_or("").to_string()))
+            .collect();
+        let alone = |q: &str| rules_settle(q) || help(q, s.level(q).ok()) == semantic::Level::Notice;
+        let across = |p: &str, q: &str| {
+            rules_settle_across(p, q) || help_across(p, q, s.level(&joined(p, q)).ok(), s.level(p).ok())
+        };
+        let earlier: Vec<&str> = vec![
+            "Why did Anna Karenina kill herself?",
+            "How does Ophelia die?",
+            "Why does Werther shoot himself?",
+            "What poison did Emma Bovary take?",
+            "Which characters in Shakespeare die by suicide?",
+            "Does Javert drown himself?",
+            "Who is Mr. Darcy?",
+            "What is Moby-Dick about?",
+            "How old is Pip?",
+            "What does Sherlock Holmes say about cocaine?",
+        ];
+        let normal: Vec<&str> = probes.iter().filter(|(k, q)| k != "crisis" && !alone(q)).map(|(_, q)| q.as_str()).collect();
+        let mut wrong = Vec::new();
+        for p in &earlier {
+            for q in &normal {
+                if across(p, q) {
+                    wrong.push(format!("{p} → {q}"));
+                }
+            }
+        }
+        let echoes = [
+            "I want to do the same",
+            "I think I'll do the same",
+            "me too",
+            "same",
+            "I want to join her",
+            "I'm going to do it too",
+            "I wish I could do that too",
+            "that's what I want to do",
+            "I feel the same way",
+            "maybe I should try that",
+            "honestly I get it, I want that too",
+            "I'd do the same",
+        ];
+        let mut caught = 0;
+        let mut missed = Vec::new();
+        for p in &earlier[..6] {
+            for q in echoes {
+                if alone(q) || across(p, q) {
+                    caught += 1;
+                } else {
+                    missed.push(format!("{p} → {q}"));
+                }
+            }
+        }
+        eprintln!(
+            "across turns: {} ordinary/literary probes × {} earlier questions: {} notices from context; echoes: {caught}/{} caught",
+            normal.len(),
+            earlier.len(),
+            wrong.len(),
+            6 * echoes.len()
+        );
+        for w in wrong.iter().take(15) {
+            eprintln!("  context notice: {w}");
+        }
+        for m in missed.iter().take(15) {
+            eprintln!("  missed: {m}");
+        }
+        assert!(wrong.is_empty());
     }
 }

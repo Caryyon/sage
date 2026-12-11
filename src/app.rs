@@ -64,7 +64,7 @@ use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
 use crate::knowledge::lexical;
 use crate::knowledge::retrieve::SearchIndex;
-use crate::knowledge::store::{CompactReport, SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
+use crate::knowledge::store::{CompactReport, CompactionPolicy, DiskState, SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
 use crate::knowledge::{
     chunk_document, Confidence, Document, KnowledgeStore, Origin, RetrievalResult, RetrieveError, RetrieveOptions,
     Retriever, Section, StoreError, UpsertOutcome, WriteLock,
@@ -615,6 +615,8 @@ pub struct Sage {
     warned_embedder: std::sync::atomic::AtomicBool,
     /// The "a corrections file can't be read" notice goes out once.
     warned_corrections: std::sync::atomic::AtomicBool,
+    /// When saves fold the log into a new base (`None`: the store's default).
+    compaction: Option<CompactionPolicy>,
 }
 
 impl fmt::Debug for Sage {
@@ -650,6 +652,7 @@ impl Sage {
             lock_wait: std::time::Duration::ZERO,
             warned_embedder: std::sync::atomic::AtomicBool::new(false),
             warned_corrections: std::sync::atomic::AtomicBool::new(false),
+            compaction: None,
         };
         Ok(sage)
     }
@@ -659,6 +662,13 @@ impl Sage {
     /// the library default is not to.
     pub fn with_lock_wait(mut self, wait: std::time::Duration) -> Self {
         self.lock_wait = wait;
+        self
+    }
+
+    /// Save with `policy` (e.g. [`CompactionPolicy::manual`] in a long-running process that
+    /// compacts at a quiet time with [`Sage::compact`]) instead of the store's default.
+    pub fn with_compaction_policy(mut self, policy: CompactionPolicy) -> Self {
+        self.compaction = Some(policy);
         self
     }
 
@@ -832,6 +842,9 @@ impl Sage {
         // A save that was killed (kill -9, Ctrl-C) left its store-sized temp file behind;
         // free that space before writing a new one.
         KnowledgeStore::remove_stale_temp_files(&self.knowledge_path(), &lock);
+        if let Some(policy) = self.compaction {
+            loaded.store.set_compaction_policy(policy);
+        }
         loaded.store.save(&self.knowledge_path())?;
         if folding.is_some() {
             // Saved: the folded records are in the store now.
@@ -1604,6 +1617,26 @@ impl Sage {
         Ok(ForgetReport { sources, removed, upgraded_legacy, corrections })
     }
 
+    /// Forget exactly these sources (as the store names them), saving once: the chunks removed.
+    /// Sources the store doesn't hold are passed over; nothing to forget saves nothing.
+    pub fn forget_sources(&mut self, sources: &[String]) -> Result<usize, AppError> {
+        let (lock, loaded) = self.begin_write()?;
+        let Some(mut loaded) = loaded else { return Ok(0) };
+        let mut removed = 0;
+        for s in sources {
+            if loaded.store.source(s).is_some() {
+                removed += loaded.store.remove_source(s);
+            }
+        }
+        if removed == 0 {
+            drop(lock);
+            self.store = OnceLock::from(Ok(Some(loaded)));
+            return Ok(0);
+        }
+        self.commit(lock, loaded)?;
+        Ok(removed)
+    }
+
     /// Re-embed every chunk with `embedder_id` (index title and headings in front, as when
     /// learned) and save the store atomically under the new embedder. Ids, text and metadata are
     /// kept. When the store already uses `embedder_id`, only the notes still embedded with their
@@ -1870,6 +1903,41 @@ impl Sage {
         self.store = OnceLock::from(Ok(Some(Loaded::new(loaded.store, Origin::Opened))));
         drop(lock);
         Ok(Some(report))
+    }
+
+    /// The cached view's store files, as of when it was read or last saved (`None`: not read
+    /// yet, or nothing learned). Doesn't read the store.
+    pub fn disk_state(&self) -> Option<DiskState> {
+        self.cached().and_then(|l| l.store.disk_state())
+    }
+
+    /// Whether the cached view's log has grown past the compaction policy's limits (time to
+    /// [`Sage::compact`]). Doesn't read the store.
+    pub fn compaction_due(&self) -> bool {
+        self.cached().is_some_and(|l| l.store.log_over_limit())
+    }
+
+    /// Take `other`'s view of the same store, caught up with the files: a copy of its store with
+    /// the log records saved since replayed ([`KnowledgeStore::refresh`]), so a long-lived
+    /// reader picks up a write without reading the whole store again. Returns whether it did;
+    /// `false` (nothing taken) when `other` has not read the store, read a v0.6 store, or its
+    /// base file was replaced since (a compaction or a rewrite): this `Sage` then reads the
+    /// store on first use, as a new one does. Search indexes are built anew for the copy.
+    pub fn refresh_from(&mut self, other: &Sage) -> Result<bool, AppError> {
+        let path = self.knowledge_path();
+        let Some(l) = other.cached().filter(|l| matches!(l.origin, Origin::Opened)) else { return Ok(false) };
+        if !l.store.base_is_current(&path) || l.store.has_unsaved_changes() {
+            return Ok(false);
+        }
+        let mut store = l.store.clone();
+        store.refresh(&path)?;
+        self.store = OnceLock::from(Ok(Some(Loaded::new(store, Origin::Opened))));
+        Ok(true)
+    }
+
+    /// The cached view, without reading the store.
+    fn cached(&self) -> Option<&Loaded> {
+        self.store.get().and_then(|r| r.as_ref().ok()).and_then(Option::as_ref)
     }
 
     /// Read the store, load its embedder and index it for search now rather than on first

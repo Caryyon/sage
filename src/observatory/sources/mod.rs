@@ -4,10 +4,14 @@
 //! | kind        | shelf        | what                                                     | licence                        |
 //! |-------------|--------------|----------------------------------------------------------|--------------------------------|
 //! | `gutenberg` | Books        | the reading list of Project Gutenberg ebooks ([`super::feed`]) | public domain in the USA  |
-//! | `wikipedia` | Encyclopedia | Wikipedia's Vital Articles, level 3 ([`wiki`])           | CC BY-SA 4.0                   |
+//! | `wikipedia` | Encyclopedia | Wikipedia's Vital Articles, levels 3 and 4 ([`wiki`])    | CC BY-SA 4.0                   |
 //! | `wikinews`  | News         | Wikinews' published articles, newest first ([`wiki`])    | by date: CC BY 4.0, CC BY 2.5, public domain ([`wiki::wikinews_license`]) |
-//! | `wikibooks` | Courses      | Wikibooks' featured books, chapter by chapter ([`wiki`]) | CC BY-SA 4.0                   |
-//! | `docs`      | Docs         | open documentation from markdown repositories ([`docs`]) | MIT / Apache-2.0, CC BY 4.0, CC BY-SA 2.5 |
+//! | `wikibooks` | Courses      | Wikibooks' featured, then completed books, by chapter ([`wiki`]) | CC BY-SA 4.0                   |
+//! | `docs`      | Docs         | open documentation from repositories: Markdown, reST, DocBook ([`docs`]) | MIT / Apache-2.0 / BSD-3-Clause / PSF-2.0 / PostgreSQL, CC BY 4.0, CC BY-SA 2.5 |
+//! | `openstax`  | Courses      | OpenStax textbooks whose repository and book both say CC BY 4.0 ([`openstax`]) | CC BY 4.0 |
+//! | `govnews`   | News         | NASA, NOAA, USGS and CDC news, a rolling window ([`govnews`]) | public domain (US federal government work) |
+//! | `arxiv`     | Research     | arXiv abstracts (metadata only), a rolling window ([`arxiv`]) | CC0 1.0 |
+//! | `wikisource`| Documents    | public-domain primary sources on Wikisource ([`history`]) | public domain |
 //!
 //! Books are on by default; every other kind is opt-in (`--source`). Each kind has a curated
 //! list compiled into the binary (`data/observatory/sources/`). A document is written to
@@ -22,8 +26,15 @@
 //! HTTP 429 / 5xx ends the batch (the shelf backs off, [`super::shelves`]).
 
 pub mod about;
+pub mod arxiv;
 pub mod docs;
+pub mod govnews;
+pub mod history;
+pub mod openstax;
+pub mod rest;
+pub mod robots;
 pub mod wiki;
+pub mod xmlish;
 
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -48,12 +59,32 @@ pub enum Kind {
     /// About SAGE: SAGE's own site ([`about`]).
     #[serde(rename = "self")]
     About,
+    /// Courses too: OpenStax textbooks under CC BY 4.0 ([`openstax`]).
+    Openstax,
+    /// News too: US federal agencies' science and health news ([`govnews`]).
+    Govnews,
+    /// Research: arXiv abstracts ([`arxiv`]).
+    Arxiv,
+    /// Documents: public-domain primary sources on Wikisource ([`history`]).
+    Wikisource,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 6] = [Kind::Gutenberg, Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs, Kind::About];
+    pub const ALL: [Kind; 10] = [
+        Kind::Gutenberg,
+        Kind::Wikipedia,
+        Kind::Wikinews,
+        Kind::Wikibooks,
+        Kind::Docs,
+        Kind::About,
+        Kind::Openstax,
+        Kind::Govnews,
+        Kind::Arxiv,
+        Kind::Wikisource,
+    ];
     /// The kinds learned as documents in batches (everything but books).
-    pub const DOCUMENTS: [Kind; 5] = [Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs, Kind::About];
+    pub const DOCUMENTS: [Kind; 9] =
+        [Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs, Kind::About, Kind::Openstax, Kind::Govnews, Kind::Arxiv, Kind::Wikisource];
 
     /// Its name in flags, origins and directories.
     pub fn name(self) -> &'static str {
@@ -64,6 +95,10 @@ impl Kind {
             Kind::Wikibooks => "wikibooks",
             Kind::Docs => "docs",
             Kind::About => "self",
+            Kind::Openstax => "openstax",
+            Kind::Govnews => "govnews",
+            Kind::Arxiv => "arxiv",
+            Kind::Wikisource => "wikisource",
         }
     }
 
@@ -76,6 +111,10 @@ impl Kind {
             Kind::Wikibooks => "courses",
             Kind::Docs => "docs",
             Kind::About => "about",
+            Kind::Openstax => "courses",
+            Kind::Govnews => "news",
+            Kind::Arxiv => "research",
+            Kind::Wikisource => "documents",
         }
     }
 
@@ -88,9 +127,14 @@ impl Kind {
             Kind::Wikibooks => "Courses",
             Kind::Docs => "Docs",
             Kind::About => "About SAGE",
+            Kind::Openstax => "Courses",
+            Kind::Govnews => "News",
+            Kind::Arxiv => "Research",
+            Kind::Wikisource => "Documents",
         }
     }
 
+    /// A kind by its name, or by its shelf's (the shelf's first kind: `news` is Wikinews).
     pub fn from_name(s: &str) -> Option<Kind> {
         Kind::ALL.into_iter().find(|k| k.name() == s || k.shelf() == s)
     }
@@ -111,7 +155,7 @@ pub fn parse_sources(given: &[String]) -> Result<Vec<Kind>, String> {
             continue;
         }
         let k = Kind::from_name(&g).ok_or_else(|| {
-            format!("--source {g}: unknown source (use gutenberg, wikipedia, wikinews, wikibooks, docs, self, or all)")
+            format!("--source {g}: unknown source (use gutenberg, wikipedia, wikinews, wikibooks, docs, self, openstax, govnews, arxiv, wikisource, or all)")
         })?;
         on.push(k);
     }
@@ -135,6 +179,10 @@ pub const ALLOWED_LICENSES: &[(&str, &str)] = &[
     ("MIT", "https://opensource.org/license/mit"),
     ("Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
     ("MIT OR Apache-2.0", "https://opensource.org/license/mit"),
+    ("BSD-3-Clause", "https://opensource.org/license/bsd-3-clause"),
+    ("PSF-2.0", "https://docs.python.org/3/license.html"),
+    ("PostgreSQL", "https://www.postgresql.org/about/licence/"),
+    ("Public domain (US federal government work)", "https://www.usa.gov/government-copyright"),
 ];
 
 /// Whether a document under licence `name` may be learned and shown.
@@ -154,6 +202,16 @@ pub fn forbids_public_excerpts(text: &str) -> bool {
     ["noncommercial", "non-commercial", "noderivatives", "noderivs", "no derivatives", "by-nc", "-nc-", "by-nd", "-nd/", "-nd-"]
         .iter()
         .any(|m| t.contains(m))
+}
+
+/// Whether a public-domain or openly licensed text marks part of itself as someone else's
+/// (a copyright notice, a reprint permission): the phrase found, if so. Such documents are
+/// skipped whole.
+pub fn marks_third_party(text: &str) -> Option<&'static str> {
+    let t = text.to_ascii_lowercase();
+    ["©", "(c) copyright", "all rights reserved", "used with permission", "reprinted with permission", "reproduced with permission", "copyrighted", "copyright 19", "copyright 20"]
+        .into_iter()
+        .find(|m| t.contains(m))
 }
 
 // ── Provenance of a document ────────────────────────────────────────────────────────────────
@@ -341,6 +399,20 @@ fn norm(s: &str) -> String {
 }
 
 /// How many words `text` has.
+/// Whether a title (a page's, a document's, a section's) is one of a page about a document
+/// rather than its subject: "About this documentation", a contents or index page, a licence, how
+/// to contribute, a changelog. Docs pages like this are not learned; search ranks them last.
+pub fn is_boilerplate_title(title: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| {
+        regex::Regex::new(
+            r"(?i)^\s*(?:about (?:this|these|the) (?:documentation|documents|docs|manual|guide|book|site|reference)|(?:table of )?contents|index|indices and tables|licen[cs]e|copyright|contributing|contribute|how to (?:use|read) (?:this|these|the) (?:documentation|docs|manual|guide)|changelog|change ?log|release notes|what'?s new|colophon|acknowledg(?:e)?ments?|navigation|search|sitemap|glossary|documentation conventions|conventions used|reporting (?:bugs|issues)|stability index|deprecated apis|dealing with bugs)\s*(?:$|[—–|:(-])",
+        )
+        .unwrap()
+    });
+    re.is_match(title)
+}
+
 pub fn word_count(text: &str) -> usize {
     text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count()
 }
@@ -403,6 +475,7 @@ pub fn check_url(url: &str) -> Result<reqwest::Url, String> {
 }
 
 /// One request at a time, at least [`Http::gap`] apart, with the generic User-Agent.
+/// [`Http::get_polite`] also keeps to each host's robots.txt and its own pace ([`host_gap`]).
 pub struct Http {
     pub client: reqwest::Client,
     /// The pause between two requests (one second by default; zero in tests).
@@ -410,11 +483,32 @@ pub struct Http {
     last: Option<Instant>,
     /// Requests made (tests, logs).
     pub requests: usize,
+    /// Tests: URL prefixes sent elsewhere (`https://www.nasa.gov` → a stub server).
+    pub rewrite: Vec<(String, String)>,
+    /// robots.txt per host, when it was read (`None`: none, so everything is allowed).
+    robots: std::collections::HashMap<String, (Instant, Option<robots::Robots>)>,
+    host_last: std::collections::HashMap<String, Instant>,
+    /// The loop this client fetches for (the watchdog): every answer is a sign of life.
+    pub heart: Option<super::watchdog::Heart>,
+}
+
+/// How long a robots.txt is kept before it is read again (RFC 9309 asks for at most a day).
+pub const ROBOTS_MAX_AGE: Duration = Duration::from_secs(24 * 3600);
+
+/// The least time between two requests to `host`: arXiv asks for three seconds
+/// (<https://info.arxiv.org/help/api/tou.html>), everyone else gets [`Http::gap`] or what their
+/// robots.txt's Crawl-delay asks.
+pub fn host_gap(host: &str) -> Duration {
+    if host == "arxiv.org" || host.ends_with(".arxiv.org") {
+        Duration::from_secs(3)
+    } else {
+        Duration::ZERO
+    }
 }
 
 impl Http {
     pub fn new(client: reqwest::Client, gap: Duration) -> Self {
-        Http { client, gap, last: None, requests: 0 }
+        Http { client, gap, last: None, requests: 0, rewrite: Vec::new(), robots: Default::default(), host_last: Default::default(), heart: None }
     }
 
     /// Wait until the next request may go.
@@ -429,12 +523,75 @@ impl Http {
         self.requests += 1;
     }
 
+    fn target(&self, url: &str) -> String {
+        for (from, to) in &self.rewrite {
+            if let Some(rest) = url.strip_prefix(from.as_str()) {
+                return format!("{to}{rest}");
+            }
+        }
+        url.to_string()
+    }
+
     /// GET `url` (at most `max` bytes): the body, or why not ([`DownloadError`]: 404 / 410
     /// gone, 429 / 5xx / network transient, too large invalid). The message starts with the URL.
     pub async fn get(&mut self, url: &str, max: usize) -> Result<Vec<u8>, DownloadError> {
         check_url(url).map_err(DownloadError::Invalid)?;
         self.pace().await;
-        get_limited(&self.client, url, max).await.map_err(|e| prefix(url, e))
+        let target = self.target(url);
+        let got = get_limited(&self.client, &target, max).await.map_err(|e| prefix(url, e));
+        self.beat("fetching");
+        got
+    }
+
+    /// A sign of life for the watchdog (an answer, a chunk of a long download).
+    pub fn beat(&self, doing: &str) {
+        if let Some(h) = &self.heart {
+            h.beat(doing);
+        }
+    }
+
+    /// [`Http::get`] for pages and feeds of sites (not APIs made for programs): only what the
+    /// host's robots.txt allows (read again after [`ROBOTS_MAX_AGE`]), and no faster than [`host_gap`] or its
+    /// Crawl-delay. A URL robots.txt disallows is [`DownloadError::Invalid`].
+    pub async fn get_polite(&mut self, url: &str, max: usize) -> Result<Vec<u8>, DownloadError> {
+        let u = check_url(url).map_err(DownloadError::Invalid)?;
+        let host = u.host_str().unwrap_or_default().to_string();
+        if self.robots.get(&host).is_none_or(|(at, _)| at.elapsed() >= ROBOTS_MAX_AGE) {
+            let robots_url = format!("{}://{}/robots.txt", u.scheme(), u.authority());
+            // Re-read after a day: still no sooner than the host's own pace after its last request.
+            if let Some(since) = self.host_last.get(&host).map(Instant::elapsed) {
+                if since < host_gap(&host) {
+                    tokio::time::sleep(host_gap(&host) - since).await;
+                }
+            }
+            let r = match self.get(&robots_url, 512 * 1024).await {
+                Ok(b) => Some(robots::Robots::parse(&String::from_utf8_lossy(&b), USER_AGENT)),
+                Err(DownloadError::Gone(_)) => None,
+                Err(e) => return Err(e),
+            };
+            self.host_last.insert(host.clone(), Instant::now());
+            self.robots.insert(host.clone(), (Instant::now(), r));
+        }
+        let rules = self.robots.get(&host).and_then(|(_, r)| r.clone());
+        let path = match u.query() {
+            Some(q) => format!("{}?{q}", u.path()),
+            None => u.path().to_string(),
+        };
+        if let Some(r) = &rules {
+            if !r.allowed(&path) {
+                return Err(DownloadError::Invalid(format!("{url}: robots.txt disallows it")));
+            }
+        }
+        let wait = host_gap(&host).max(rules.as_ref().map(|r| r.crawl_delay).unwrap_or_default()).min(Duration::from_secs(60));
+        if let Some(last) = self.host_last.get(&host) {
+            let since = last.elapsed();
+            if since < wait {
+                tokio::time::sleep(wait - since).await;
+            }
+        }
+        let r = self.get(url, max).await;
+        self.host_last.insert(host, Instant::now());
+        r
     }
 
     /// GET a JSON document.
@@ -512,7 +669,7 @@ pub fn qs(v: &str) -> String {
 
 // ── Colours ─────────────────────────────────────────────────────────────────────────────────
 
-/// The hue (OKLCH degrees) of each shelf: six families far apart on the wheel.
+/// The hue (OKLCH degrees) of each shelf: eight families far apart on the wheel.
 pub fn shelf_hue(kind: Kind) -> f64 {
     match kind {
         Kind::Gutenberg => 75.0,  // amber
@@ -521,6 +678,11 @@ pub fn shelf_hue(kind: Kind) -> f64 {
         Kind::Wikibooks => 148.0,  // green
         Kind::Docs => 305.0,      // violet
         Kind::About => 190.0,     // teal
+        // More of a shelf's kinds share its family.
+        Kind::Openstax => 148.0,
+        Kind::Govnews => 18.0,
+        Kind::Arxiv => 270.0,      // indigo
+        Kind::Wikisource => 340.0, // rose
     }
 }
 
@@ -698,7 +860,10 @@ mod tests {
     fn shelf_colours_are_families() {
         let shelves: Vec<String> = Kind::ALL.iter().map(|&k| shelf_color(k)).collect();
         let unique: std::collections::HashSet<_> = shelves.iter().collect();
-        assert_eq!(unique.len(), Kind::ALL.len());
+        let names: std::collections::HashSet<_> = Kind::ALL.iter().map(|k| k.shelf()).collect();
+        assert_eq!(unique.len(), names.len(), "one colour family per shelf");
+        assert_eq!(shelf_color(Kind::Openstax), shelf_color(Kind::Wikibooks));
+        assert_eq!(shelf_color(Kind::Govnews), shelf_color(Kind::Wikinews));
         let a = document_color(Kind::Wikipedia, "wikipedia:A");
         let b = document_color(Kind::Wikipedia, "wikipedia:B");
         assert_eq!(a, document_color(Kind::Wikipedia, "wikipedia:A"), "stable");

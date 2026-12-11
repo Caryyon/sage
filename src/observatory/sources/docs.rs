@@ -12,6 +12,7 @@
 use std::io::Read;
 use std::path::Path;
 
+use super::xmlish::{self, Rules};
 use super::{markdown_doc, parse_sections, slug, word_count, Http, NewDoc, ALLOWED_LICENSES};
 use crate::observatory::feed::DownloadError;
 
@@ -43,6 +44,10 @@ pub struct Collection {
     pub include: Vec<String>,
     /// Sub-paths of `dir` to leave out.
     pub exclude: Vec<String>,
+    /// Sub-paths of `dir` (pages of the collection) that are tutorials, guides and introductions:
+    /// read before every other page, in this order, so the collection's cap never leaves them
+    /// out, and learned before any page that isn't one ([`Pages::guides`]).
+    pub guides: Vec<String>,
     /// A page's original: `{stem}` (its path below `dir`, without `.md`), `{hugo}` (the same,
     /// without a final `index`/`_index`, as a directory) or `{slug}` (its front matter's slug).
     pub url: String,
@@ -56,7 +61,40 @@ pub struct Collection {
     /// A page below `dir` whose links give the pages' order (mdBook's `SUMMARY.md`); pages it
     /// doesn't link come after, in path order.
     pub order: Option<String>,
+    /// What the pages are written in.
+    pub format: Format,
+    /// The pages' file extension (`.md`; reST `.rst` or `.txt`; DocBook `.sgml`).
+    pub ext: String,
 }
+
+/// What a collection's pages are written in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Markdown,
+    /// reStructuredText ([`super::rest`]).
+    Rest,
+    /// DocBook written as XML (PostgreSQL's `.sgml` files), [`DOCBOOK`].
+    DocBook,
+    /// HTML fragments, as Go's pages are (a `<!--{ "Title": … }-->` comment first).
+    Html,
+}
+
+/// What DocBook elements are, for [`xmlish::to_markdown`].
+pub const DOCBOOK: Rules = Rules {
+    sections: &["chapter", "sect1", "sect2", "sect3", "sect4", "sect5", "section", "refsect1", "refsect2", "refsect3", "refsynopsisdiv", "simplesect", "appendix", "preface", "part", "partintro"],
+    titles: &["title"],
+    blocks: &[
+        "para", "simpara", "note", "tip", "warning", "caution", "important", "formalpara", "refnamediv", "variablelist", "varlistentry", "term", "itemizedlist", "orderedlist",
+        "blockquote", "example", "informalexample", "table", "informaltable", "procedure", "step", "glosslist", "glossentry", "glossterm", "glossdef", "abstract",
+    ],
+    items: &["listitem"],
+    code: &["programlisting", "screen", "synopsis", "literallayout", "cmdsynopsis", "funcsynopsis"],
+    rows: &["row"],
+    cells: &["entry"],
+    drop: &["indexterm", "refmeta", "comment", "remark", "figure", "mediaobject", "toc", "index", "tocentry", "titleabbrev", "bookinfo", "info"],
+    drop_classes: &[],
+    inline_code: &["literal", "command", "function", "type", "varname", "structfield", "structname", "parameter", "option", "filename", "symbol", "envar", "returnvalue", "token"],
+};
 
 pub fn parse_docs_list(text: &str) -> Result<Vec<Collection>, String> {
     let mut out = Vec::new();
@@ -90,6 +128,7 @@ pub fn parse_docs_list(text: &str) -> Result<Vec<Collection>, String> {
             dir: s.need("dir")?.trim_matches('/').to_string(),
             include: list("include"),
             exclude: list("exclude"),
+            guides: list("guides"),
             url,
             license,
             attribution: s.need("attribution")?.to_string(),
@@ -98,6 +137,19 @@ pub fn parse_docs_list(text: &str) -> Result<Vec<Collection>, String> {
             license_file: s.need("license_file")?.to_string(),
             license_phrase: s.need("license_phrase")?.to_string(),
             order: s.get("order").filter(|v| !v.is_empty()).map(str::to_string),
+            format: match s.get("format").unwrap_or("markdown") {
+                "markdown" | "md" => Format::Markdown,
+                "rst" | "rest" => Format::Rest,
+                "docbook" => Format::DocBook,
+                "html" => Format::Html,
+                f => return Err(format!("[{}]: unknown format {f}", s.name)),
+            },
+            ext: s.get("ext").map(str::to_string).unwrap_or_else(|| match s.get("format").unwrap_or("markdown") {
+                "rst" | "rest" => ".rst".into(),
+                "docbook" => ".sgml".into(),
+                "html" => ".html".into(),
+                _ => ".md".into(),
+            }),
         });
     }
     if out.is_empty() {
@@ -142,7 +194,13 @@ pub async fn download_to(http: &mut Http, url: &str, dest: &Path, max: u64) -> R
             Ok(r) => r,
         };
         let chunk = match chunk {
-            Ok(Some(c)) => c,
+            Ok(Some(c)) => {
+                // A long download (330 MB) shows life every 8 MB; a stall is bounded above.
+                if (n + c.len() as u64) >> 23 != n >> 23 {
+                    http.beat("downloading a docs tarball");
+                }
+                c
+            }
             Ok(None) => break,
             Err(e) => {
                 drop(file);
@@ -191,7 +249,7 @@ fn walk(path: &Path, mut f: impl FnMut(&str, u64, &mut dyn Read) -> Result<bool,
 /// repository root belongs to, if it is one of the collection's pages.
 fn bucket(c: &Collection, p: &str) -> Option<usize> {
     let rel = p.strip_prefix(&c.dir)?.strip_prefix('/')?;
-    if !rel.ends_with(".md") || rel.split('/').any(|s| s.starts_with('.')) {
+    if !rel.ends_with(c.ext.as_str()) || rel.split('/').any(|s| s.starts_with('.')) {
         return None;
     }
     if c.exclude.iter().any(|x| rel == x || rel.starts_with(&format!("{x}/"))) {
@@ -200,13 +258,41 @@ fn bucket(c: &Collection, p: &str) -> Option<usize> {
     if c.include.is_empty() {
         return Some(0);
     }
-    c.include.iter().position(|x| rel.starts_with(&format!("{x}/")))
+    c.include.iter().position(|x| rel == x || rel.starts_with(&format!("{x}/")))
+}
+
+/// Which guide (index into `c.guides`) a page path below the repository root is part of.
+fn guide(c: &Collection, p: &str) -> Option<usize> {
+    let rel = p.strip_prefix(&c.dir)?.strip_prefix('/')?;
+    c.guides.iter().position(|x| rel == x || rel.starts_with(&format!("{x}/")))
+}
+
+/// The pages a collection's tarball gives: its guides first ([`Collection::guides`]), then the rest.
+#[derive(Debug, Default)]
+pub struct Pages {
+    pub docs: Vec<NewDoc>,
+    /// How many of `docs` (the first ones) are guides.
+    pub guides: usize,
+    /// Pages left out: too short, a draft, or about the documentation rather than its subject
+    /// ([`is_boilerplate_page`]).
+    pub skipped: usize,
+}
+
+/// Whether a page is about the documentation rather than its subject (a changelog, "About this
+/// documentation", a contents page, a licence, how to contribute): not learned. Search ranks
+/// such pages last too ([`super::is_boilerplate_title`]), for those learned before this check.
+pub fn is_boilerplate_page(page_title: &str, stem: &str) -> bool {
+    let last = stem.rsplit('/').next().unwrap_or(stem).to_ascii_lowercase();
+    super::is_boilerplate_title(page_title)
+        || matches!(last.as_str(), "documentation" | "contents" | "license" | "licence" | "contributing" | "changelog" | "changes" | "copyright" | "bugs" | "whatsnew" | "release-notes")
 }
 
 /// The pages of `c` in the tarball at `path`: its licence file checked, then at most
-/// `max_pages`, the includes taken in turn, each in path order. Blocking (two passes over the file).
-pub fn pages_from_tarball(path: &Path, c: &Collection, fetched_from: &str) -> Result<(Vec<NewDoc>, usize), String> {
+/// `max_pages`: its guides first (in the order `guides` lists them), then the includes taken in
+/// turn, each in path order. Blocking (two passes over the file).
+pub fn pages_from_tarball(path: &Path, c: &Collection, fetched_from: &str) -> Result<Pages, String> {
     let mut candidates: Vec<Vec<String>> = vec![Vec::new(); c.include.len().max(1)];
+    let mut guide_pages: Vec<(usize, String)> = Vec::new();
     let mut license_ok = false;
     let order_file = c.order.as_ref().map(|o| format!("{}/{o}", c.dir));
     let mut listed: Vec<String> = Vec::new();
@@ -222,7 +308,10 @@ pub fn pages_from_tarball(path: &Path, c: &Collection, fetched_from: &str) -> Re
             license_ok = text.contains(&c.license_phrase) && !super::forbids_public_excerpts(&text);
         } else if size <= MAX_PAGE_BYTES {
             if let Some(b) = bucket(c, p) {
-                candidates[b].push(p.to_string());
+                match guide(c, p) {
+                    Some(g) => guide_pages.push((g, p.to_string())),
+                    None => candidates[b].push(p.to_string()),
+                }
             }
         }
         Ok(true)
@@ -235,9 +324,14 @@ pub fn pages_from_tarball(path: &Path, c: &Collection, fetched_from: &str) -> Re
     for b in candidates.iter_mut() {
         b.sort_by(|x, y| rank(x).cmp(&rank(y)).then(x.cmp(y)));
     }
-    let mut i = 0;
-    // Round robin over the includes, a few more than the cap (some pages are skipped as short).
+    guide_pages.sort_by(|(g, x), (h, y)| g.cmp(h).then(rank(x).cmp(&rank(y))).then(x.cmp(y)));
+    // A few more than the cap (some pages are skipped as short): the guides, then round robin
+    // over the includes.
     let want = c.max_pages + c.max_pages / 4 + 8;
+    for (_, p) in guide_pages.iter().take(want) {
+        chosen.insert(p.clone());
+    }
+    let mut i = 0;
     while chosen.len() < want && candidates.iter().any(|b| i < b.len()) {
         for b in &candidates {
             if let Some(p) = b.get(i) {
@@ -255,25 +349,30 @@ pub fn pages_from_tarball(path: &Path, c: &Collection, fetched_from: &str) -> Re
         }
         Ok(pages.len() < chosen.len())
     })?;
-    // Back into the round-robin order.
-    let order: std::collections::HashMap<&str, (usize, usize)> = candidates
+    // Back into the order: the guides, then round robin.
+    let order: std::collections::HashMap<&str, (bool, usize, usize)> = guide_pages
         .iter()
         .enumerate()
-        .flat_map(|(b, list)| list.iter().enumerate().map(move |(i, p)| (p.as_str(), (i, b))))
+        .map(|(i, (_, p))| (p.as_str(), (false, i, 0)))
+        .chain(candidates.iter().enumerate().flat_map(|(b, list)| list.iter().enumerate().map(move |(i, p)| (p.as_str(), (true, i, b)))))
         .collect();
-    pages.sort_by_key(|(p, _)| order.get(p.as_str()).copied().unwrap_or((usize::MAX, 0)));
-    let mut skipped = 0;
-    let mut out = Vec::new();
+    pages.sort_by_key(|(p, _)| order.get(p.as_str()).copied().unwrap_or((true, usize::MAX, 0)));
+    let mut out = Pages::default();
     for (p, raw) in pages {
-        if out.len() >= c.max_pages {
+        if out.docs.len() >= c.max_pages {
             break;
         }
         match page_doc(c, &p, &raw, fetched_from) {
-            Ok(d) => out.push(d),
-            Err(_) => skipped += 1,
+            Ok(d) => {
+                if guide(c, &p).is_some() {
+                    out.guides += 1;
+                }
+                out.docs.push(d);
+            }
+            Err(_) => out.skipped += 1,
         }
     }
-    Ok((out, skipped))
+    Ok(out)
 }
 
 /// Front matter (`---` … `---` at the top): its `key: value` lines, and the rest.
@@ -353,17 +452,25 @@ pub fn clean_markdown(body: &str) -> String {
         .join("\n")
 }
 
-fn page_url(c: &Collection, rel_stem: &str, front: &[(String, String)]) -> Result<String, String> {
+fn page_url(c: &Collection, rel_stem: &str, front: &[(String, String)], id: Option<&str>) -> Result<String, String> {
     let get = |k: &str| front.iter().find(|(f, _)| f == k).map(|(_, v)| v.as_str());
     let hugo = {
         let s = rel_stem.strip_suffix("_index").or_else(|| rel_stem.strip_suffix("index")).unwrap_or(rel_stem);
         let s = s.trim_end_matches('/');
         if s.is_empty() { String::new() } else { format!("{s}/") }
     };
-    let mut url = c.url.replace("{stem}", rel_stem).replace("{hugo}", &hugo);
+    let mut url = c.url.replace("{stem}", rel_stem).replace("{hugo}", &hugo).replace("{dir}", hugo.trim_end_matches('/'));
     if url.contains("{slug}") {
         let slug = get("slug").ok_or("no slug in its front matter")?;
         url = url.replace("{slug}", slug);
+    }
+    if url.contains("{permalink}") {
+        let p = get("permalink").filter(|p| p.starts_with('/')).ok_or("no permalink in its front matter")?;
+        url = url.replace("{permalink}", p);
+    }
+    if url.contains("{id}") {
+        let id = id.filter(|i| !i.is_empty() && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')).ok_or("no id on its root element")?;
+        url = url.replace("{id}", &id.to_ascii_lowercase());
     }
     if url.contains(char::is_whitespace) || !url.starts_with("https://") {
         return Err(format!("not a URL: {url}"));
@@ -371,16 +478,54 @@ fn page_url(c: &Collection, rel_stem: &str, front: &[(String, String)]) -> Resul
     Ok(url)
 }
 
+/// An HTML page's `<!--{ "Title": … }-->` comment (Go's pages): its title, and the rest.
+pub fn html_front(raw: &str) -> (Option<String>, &str) {
+    let t = raw.trim_start_matches('\u{feff}').trim_start();
+    let Some(json) = t.strip_prefix("<!--{") else { return (None, raw) };
+    let Some(end) = json.find("}-->") else { return (None, raw) };
+    let title = serde_json::from_str::<serde_json::Value>(&format!("{{{}}}", &json[..end]))
+        .ok()
+        .and_then(|v| v.get("Title").and_then(|t| t.as_str()).map(|t| t.trim().to_string()))
+        .filter(|t| !t.is_empty());
+    (title, &json[end + 4..])
+}
+
 /// The document of page `p` (its path below the repository root).
 pub fn page_doc(c: &Collection, p: &str, raw: &str, fetched_from: &str) -> Result<NewDoc, String> {
     let rel = p.strip_prefix(&c.dir).unwrap_or(p).trim_start_matches('/');
-    let stem = rel.strip_suffix(".md").unwrap_or(rel);
-    let (front, body) = split_front_matter(raw);
+    let stem = rel.strip_suffix(c.ext.as_str()).unwrap_or(rel);
+    let (front, body) = if c.format == Format::Markdown { split_front_matter(raw) } else { (Vec::new(), raw) };
     let get = |k: &str| front.iter().find(|(f, _)| f == k).map(|(_, v)| v.as_str());
     if get("draft") == Some("true") {
         return Err(format!("{p}: a draft"));
     }
-    let body = clean_markdown(body);
+    let mut root_id: Option<String> = None;
+    let mut doc_title: Option<String> = None;
+    let body = match c.format {
+        // Heading anchors (`## Title {#anchor}`, Go's pages) dropped.
+        Format::Markdown => clean_markdown(body)
+            .lines()
+            .map(|l| match (l.starts_with('#'), l.trim_end().strip_suffix('}').and_then(|x| x.rfind(" {#").map(|at| &l[..at]))) {
+                (true, Some(head)) => head.to_string(),
+                _ => l.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        Format::Rest => super::rest::to_markdown(body),
+        Format::DocBook => {
+            let tree = xmlish::parse(body);
+            let root = tree.elements().next().ok_or_else(|| format!("{p}: no root element"))?;
+            root_id = root.attr("id").or_else(|| root.attr("xml:id")).map(str::to_string);
+            let t = root.find("refentrytitle").or_else(|| root.child("title")).or_else(|| root.find("refname")).map(|t| t.text().split_whitespace().collect::<Vec<_>>().join(" "));
+            doc_title = t.filter(|t| !t.is_empty());
+            xmlish::to_markdown(root, &DOCBOOK)
+        }
+        Format::Html => {
+            let (title, rest) = html_front(body);
+            doc_title = title;
+            xmlish::html_to_markdown(rest)
+        }
+    };
     let words = word_count(&body);
     if words < MIN_PAGE_WORDS {
         return Err(format!("{p}: too short ({words} words)"));
@@ -389,8 +534,12 @@ pub fn page_doc(c: &Collection, p: &str, raw: &str, fetched_from: &str) -> Resul
         .lines()
         .find(|l| l.starts_with('#') && l.trim_start_matches('#').starts_with(' '))
         .map(|l| clean_markdown(l.trim_start_matches('#')).trim().to_string());
-    let page = get("title").map(str::to_string).or(heading).filter(|t| !t.is_empty()).unwrap_or_else(|| stem.rsplit('/').next().unwrap_or(stem).to_string());
-    let url = page_url(c, stem, &front)?;
+    let page = get("title").map(str::to_string).or(doc_title).or(heading).filter(|t| !t.is_empty()).unwrap_or_else(|| stem.rsplit('/').next().unwrap_or(stem).to_string());
+    let page = page.replace('`', "").replace(" --- ", " — ");
+    if is_boilerplate_page(&page, stem) {
+        return Err(format!("{p}: about the documentation ({page})"));
+    }
+    let url = page_url(c, stem, &front, root_id.as_deref())?;
     let title = format!("{page} — {}", c.title);
     let segments: Vec<String> = stem.split('/').map(|s| slug(s)).collect();
     Ok(NewDoc {
@@ -441,7 +590,7 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let tgz = dir.path().join("t.tgz");
         std::fs::write(&tgz, tarball(&files)).unwrap();
-        let (docs, _) = pages_from_tarball(&tgz, c, "x").unwrap();
+        let docs = pages_from_tarball(&tgz, c, "x").unwrap().docs;
         let titles: Vec<&str> = docs.iter().map(|d| d.title.as_str()).collect();
         assert_eq!(titles, ["Getting Started — B", "Ownership — B"]);
         let d = page_doc(c, "src/appendix-01-keywords.md", &a, "x").unwrap();
@@ -460,8 +609,49 @@ pub(crate) mod tests {
     fn the_builtin_list() {
         let list = builtin_docs();
         let ids: Vec<&str> = list.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, ["rust-book", "kubernetes", "mdn"]);
+        assert_eq!(ids, ["rust-book", "nodejs-learn", "go-tutorial", "mdn-learn", "kubernetes", "mdn", "python", "django", "go", "nodejs", "react", "typescript", "postgresql"]);
+        // Every collection's guides are pages it reads.
+        for c in &list {
+            assert!(c.guides.iter().all(|g| c.include.is_empty() || c.include.iter().any(|i| g == i || g.starts_with(&format!("{i}/")) || i.starts_with(&format!("{g}/")))), "{}: guides inside its includes", c.id);
+        }
+        let guided = |id: &str| list.iter().find(|c| c.id == id).map(|c| !c.guides.is_empty()).unwrap();
+        assert!(["nodejs-learn", "go-tutorial", "mdn-learn", "kubernetes", "mdn", "python", "django", "go", "react", "typescript", "postgresql"].iter().all(|id| guided(id)));
         assert!(list.iter().all(|c| c.max_pages <= 1500 && c.url.starts_with("https://")));
+        let total: usize = list.iter().map(|c| c.max_pages).sum();
+        assert!(total <= crate::observatory::shelves::default_cap(super::super::Kind::Docs) + 400, "the shelf's cap leaves room for every collection");
+        let guides: usize = list.iter().filter(|c| !c.guides.is_empty()).map(|c| c.max_pages.min(150)).sum();
+        assert!(guides <= crate::observatory::shelves::default_cap(super::super::Kind::Docs) / 2, "the guides fit the shelf's cap");
+    }
+
+    #[test]
+    fn rest_and_docbook_pages() {
+        let list = builtin_docs();
+        let py = list.iter().find(|c| c.id == "python").unwrap();
+        let raw = format!(":mod:`json` --- JSON encoder and decoder\n=========================================\n\n{}\n\n.. function:: dumps(obj)\n\n   Serialize *obj*.\n", "The json module encodes and decodes JSON documents for you. ".repeat(12));
+        let d = page_doc(py, "Doc/library/json.rst", &raw, "https://codeload.example/x").unwrap();
+        assert_eq!(d.title, "json — JSON encoder and decoder — The Python Documentation");
+        assert_eq!(d.url, "https://docs.python.org/3.14/library/json.html");
+        assert_eq!(d.key, "docs/python/library/json.md");
+        assert_eq!(d.license, "PSF-2.0");
+        assert!(d.markdown.contains("`dumps(obj)`"));
+        let dj = list.iter().find(|c| c.id == "django").unwrap();
+        let d = page_doc(dj, "docs/topics/db/models.txt", &format!("======\nModels\n======\n\n{}", "A model is the single source of truth about your data. ".repeat(12)), "x").unwrap();
+        assert_eq!((d.title.as_str(), d.url.as_str()), ("Models — The Django Documentation", "https://docs.djangoproject.com/en/5.2/topics/db/models/"));
+        let pg = list.iter().find(|c| c.id == "postgresql").unwrap();
+        let sgml = format!("<!-- doc/src/sgml/ref/select.sgml -->\n<refentry id=\"SQL-SELECT\">\n <indexterm zone=\"sql-select\"><primary>SELECT</primary></indexterm>\n <refmeta><refentrytitle>SELECT</refentrytitle></refmeta>\n <refnamediv><refname>SELECT</refname><refpurpose>retrieve rows from a table or view</refpurpose></refnamediv>\n <refsect1><title>Description</title><para>{} &version; <command>SELECT</command> &mdash; rows.</para><programlisting>SELECT * FROM t WHERE a &lt; 3;</programlisting></refsect1>\n</refentry>", "SELECT retrieves rows from zero or more tables in the database. ".repeat(10));
+        let d = page_doc(pg, "doc/src/sgml/ref/select.sgml", &sgml, "x").unwrap();
+        assert_eq!((d.title.as_str(), d.url.as_str()), ("SELECT — PostgreSQL Documentation", "https://www.postgresql.org/docs/18/sql-select.html"));
+        assert!(d.markdown.contains("## Description") && d.markdown.contains("```\nSELECT * FROM t WHERE a < 3;\n```") && d.markdown.contains("`SELECT` — rows."), "{}", d.markdown);
+        assert!(!d.markdown.contains("primary") && !d.markdown.contains("refentrytitle"));
+        let ts = list.iter().find(|c| c.id == "typescript").unwrap();
+        let md = format!("---\ntitle: Everyday Types\npermalink: /docs/handbook/2/everyday-types.html\n---\n\n{}", "Types describe the shape of values in your program. ".repeat(12));
+        assert_eq!(page_doc(ts, "packages/documentation/copy/en/handbook-v2/Everyday Types.md", &md, "x").unwrap().url, "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html");
+        let react = list.iter().find(|c| c.id == "react").unwrap();
+        let md = format!("---\ntitle: Thinking in React\n---\n\n{}", "React can change how you think about designs. ".repeat(12));
+        assert_eq!(page_doc(react, "src/content/learn/thinking-in-react.md", &md, "x").unwrap().url, "https://react.dev/learn/thinking-in-react");
+        let go = list.iter().find(|c| c.id == "go").unwrap();
+        let md = format!("# Canceling database operations {{#timeout_cancel}}\n\n{}", "Go code can cancel a query after a timeout. ".repeat(12));
+        assert_eq!(page_doc(go, "_content/doc/database/cancel-operations.md", &md, "x").unwrap().title, "Canceling database operations — Go Documentation");
     }
 
     #[test]
@@ -495,7 +685,8 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let tgz = dir.path().join("t.tgz");
         std::fs::write(&tgz, tarball(&files)).unwrap();
-        let (docs, skipped) = pages_from_tarball(&tgz, c, "https://codeload.example/o/guide").unwrap();
+        let Pages { docs, skipped, guides } = pages_from_tarball(&tgz, c, "https://codeload.example/o/guide").unwrap();
+        assert_eq!(guides, 0);
         let titles: Vec<&str> = docs.iter().map(|d| d.title.as_str()).collect();
         assert_eq!(titles, ["Nodes — The Guide", "Run a job — The Guide", "Pods — The Guide"]);
         assert_eq!(skipped, 0);
@@ -508,6 +699,55 @@ pub(crate) mod tests {
         std::fs::write(&tgz, tarball(&[("LICENSE", "Attribution-NonCommercial 4.0 International"), files[1]])).unwrap();
         assert!(pages_from_tarball(&tgz, c, "x").unwrap_err().contains("not learned"));
         assert!(pages_from_tarball(&dir.path().join("none"), c, "x").is_err());
+    }
+
+    #[test]
+    fn guides_come_first_and_boilerplate_is_left_out() {
+        let list = LIST.replace("max_pages = 3", "max_pages = 4\nguides = tasks/intro, concepts/overview");
+        let c = &parse_docs_list(&list).unwrap()[0];
+        assert_eq!(c.guides, ["tasks/intro", "concepts/overview"]);
+        let page = |t: &str| format!("---\ntitle: {t}\n---\n{}", words(100));
+        let p: Vec<String> = ["Pods", "Nodes", "Run a job", "Start here", "What is it", "Changelog", "About this documentation", "Zones"].iter().map(|t| page(t)).collect();
+        let files = [
+            ("LICENSE", "Creative Commons Attribution 4.0 International"),
+            ("content/en/docs/concepts/a-pods.md", p[0].as_str()),
+            ("content/en/docs/concepts/b-nodes.md", p[1].as_str()),
+            ("content/en/docs/concepts/c-zones.md", p[7].as_str()),
+            ("content/en/docs/tasks/a-job.md", p[2].as_str()),
+            ("content/en/docs/tasks/intro/start.md", p[3].as_str()),
+            ("content/en/docs/concepts/overview/what.md", p[4].as_str()),
+            ("content/en/docs/concepts/a-changelog.md", p[5].as_str()),
+            ("content/en/docs/concepts/a-about.md", p[6].as_str()),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let tgz = dir.path().join("t.tgz");
+        std::fs::write(&tgz, tarball(&files)).unwrap();
+        let got = pages_from_tarball(&tgz, c, "x").unwrap();
+        let titles: Vec<&str> = got.docs.iter().map(|d| d.title.trim_end_matches(" — The Guide")).collect();
+        // The guides in the order listed, then round robin; the cap (4) takes guides first.
+        assert_eq!(titles, ["Start here", "What is it", "Run a job", "Pods"]);
+        assert_eq!(got.guides, 2);
+        assert_eq!(got.skipped, 2, "the changelog and the about page");
+        assert!(is_boilerplate_page("Changelog", "x/changelog") && is_boilerplate_page("About this documentation", "documentation"));
+        assert!(is_boilerplate_page("Deprecated APIs", "deprecations") && is_boilerplate_page("Whatever", "x/CONTRIBUTING"));
+        assert!(!is_boilerplate_page("Indexed collections", "guide/indexed_collections") && !is_boilerplate_page("Introduction to Node.js", "getting-started/introduction-to-nodejs"));
+    }
+
+    #[test]
+    fn html_pages() {
+        let list = builtin_docs();
+        let go = list.iter().find(|c| c.id == "go-tutorial").unwrap();
+        assert_eq!(go.format, Format::Html);
+        let raw = format!("<!--{{\n    \"Title\": \"Tutorial: Get started with Go\",\n    \"Breadcrumb\": true\n}}-->\n\n<p>\n  In this tutorial, you'll get a brief introduction.\n</p>\n<h2 id=\"x\">Prerequisites</h2>\n<p>{}</p>\n<pre>\nfunc main() {{}}\n</pre>\n", "Go is a programming language for building software. ".repeat(12));
+        let d = page_doc(go, "_content/doc/tutorial/getting-started.html", &raw, "x").unwrap();
+        assert_eq!((d.title.as_str(), d.url.as_str()), ("Tutorial: Get started with Go — Go Documentation", "https://go.dev/doc/tutorial/getting-started"));
+        assert_eq!(d.key, "docs/go-tutorial/tutorial/getting-started.md");
+        assert!(d.markdown.contains("## Prerequisites") && d.markdown.contains("brief introduction") && !d.markdown.contains("Breadcrumb") && !d.markdown.contains("<p>"), "{}", d.markdown);
+        assert_eq!(html_front("<p>no comment</p>"), (None, "<p>no comment</p>"));
+        let node = list.iter().find(|c| c.id == "nodejs-learn").unwrap();
+        let md = format!("---\nauthors: a, b\n---\n\n# Introduction to Node.js\n\n{}", "Node.js is an open-source and cross-platform JavaScript runtime environment. ".repeat(10));
+        let d = page_doc(node, "pages/getting-started/introduction-to-nodejs.md", &md, "x").unwrap();
+        assert_eq!((d.title.as_str(), d.url.as_str(), d.license), ("Introduction to Node.js — Learn Node.js", "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs", "MIT"));
     }
 
     #[test]

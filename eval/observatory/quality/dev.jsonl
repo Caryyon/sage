@@ -1,0 +1,86 @@
+{"id": "q01", "split": "TUNE", "area": "docs", "turns": ["whats do you know about node.js?"]}
+{"id": "q02", "split": "HOLDOUT", "area": "docs", "turns": ["what is node.js?"]}
+{"id": "q03", "split": "TUNE", "area": "docs", "turns": ["tell me about python"]}
+{"id": "q04", "split": "HOLDOUT", "area": "docs", "turns": ["how does the event loop work in node?"]}
+{"id": "q05", "split": "TUNE", "area": "docs", "turns": ["explain react hooks"]}
+{"id": "q06", "split": "HOLDOUT", "area": "docs", "turns": ["what is a kubernetes pod?"]}
+{"id": "q07", "split": "TUNE", "area": "docs", "turns": ["how does kubernetes scheduling work?"]}
+{"id": "q08", "split": "HOLDOUT", "area": "docs", "turns": ["what is ownership in rust?"]}
+{"id": "q09", "split": "TUNE", "area": "docs", "turns": ["explain borrowing in rust"]}
+{"id": "q10", "split": "HOLDOUT", "area": "docs", "turns": ["what is a closure in javascript?"]}
+{"id": "q11", "split": "TUNE", "area": "docs", "turns": ["how does css flexbox work?"]}
+{"id": "q12", "split": "HOLDOUT", "area": "docs", "turns": ["what are goroutines?"]}
+{"id": "q13", "split": "TUNE", "area": "docs", "turns": ["what is django?"]}
+{"id": "q14", "split": "HOLDOUT", "area": "docs", "turns": ["what are typescript generics?"]}
+{"id": "q15", "split": "TUNE", "area": "docs", "turns": ["what is postgresql?"]}
+{"id": "q16", "split": "HOLDOUT", "area": "docs", "turns": ["how do indexes work in postgresql?"]}
+{"id": "q17", "split": "TUNE", "area": "docs", "turns": ["tldr of the rust book"]}
+{"id": "q18", "split": "HOLDOUT", "area": "docs", "turns": ["compare rust and go"]}
+{"id": "q19", "split": "TUNE", "area": "docs", "turns": ["what are python decorators?"]}
+{"id": "q20", "split": "HOLDOUT", "area": "docs", "turns": ["what is a promise in javascript?"]}
+{"id": "q21", "split": "TUNE", "area": "encyclopedia", "turns": ["who was Abraham Lincoln?"]}
+{"id": "q22", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["what do you know about the Achaemenid Empire?"]}
+{"id": "q23", "split": "TUNE", "area": "encyclopedia", "turns": ["tell me about Adam Smith"]}
+{"id": "q24", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["explain abiogenesis"]}
+{"id": "q25", "split": "TUNE", "area": "encyclopedia", "turns": ["what is abstract algebra?"]}
+{"id": "q26", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["who is Agatha Christie?"]}
+{"id": "q27", "split": "TUNE", "area": "encyclopedia", "turns": ["what is Zoroastrianism?"]}
+{"id": "q28", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["how does photosynthesis work?"]}
+{"id": "q29", "split": "TUNE", "area": "encyclopedia", "turns": ["compare Plato and Aristotle"]}
+{"id": "q30", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["what is a black hole?"]}
+{"id": "q31", "split": "TUNE", "area": "encyclopedia", "turns": ["tell me about the Roman Empire"]}
+{"id": "q32", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["explain the theory of evolution"]}
+{"id": "q33", "split": "TUNE", "area": "books", "turns": ["tldr of a christmas carol"]}
+{"id": "q34", "split": "HOLDOUT", "area": "books", "turns": ["what is pride and prejudice about?"]}
+{"id": "q35", "split": "TUNE", "area": "books", "turns": ["who is sherlock holmes?"]}
+{"id": "q36", "split": "HOLDOUT", "area": "books", "turns": ["tell me about moby dick"]}
+{"id": "q37", "split": "TUNE", "area": "books", "turns": ["what happens in the odyssey?"]}
+{"id": "q38", "split": "HOLDOUT", "area": "books", "turns": ["who is Huckleberry Finn?"]}
+{"id": "q39", "split": "TUNE", "area": "books", "turns": ["explain the plot of frankenstein"]}
+{"id": "q40", "split": "HOLDOUT", "area": "books", "turns": ["what do you know about A Doll's House?"]}
+{"id": "q41", "split": "TUNE", "area": "courses", "turns": ["explain newton's laws of motion"]}
+{"id": "q42", "split": "HOLDOUT", "area": "courses", "turns": ["what is standard deviation?"]}
+{"id": "q43", "split": "TUNE", "area": "courses", "turns": ["what is a p-value?"]}
+{"id": "q44", "split": "HOLDOUT", "area": "courses", "turns": ["how does a hypothesis test work?"]}
+{"id": "q45", "split": "TUNE", "area": "courses", "turns": ["what is intellectual property?"]}
+{"id": "q46", "split": "HOLDOUT", "area": "courses", "turns": ["tell me about Haskell"]}
+{"id": "q47", "split": "TUNE", "area": "courses", "turns": ["explain linear algebra"]}
+{"id": "q48", "split": "HOLDOUT", "area": "courses", "turns": ["what is lucid dreaming?"]}
+{"id": "q49", "split": "TUNE", "area": "courses", "turns": ["what is cognitive psychology?"]}
+{"id": "q50", "split": "HOLDOUT", "area": "courses", "turns": ["what is LaTeX?"]}
+{"id": "q51", "split": "TUNE", "area": "news", "turns": ["what happened with Wikinews?"]}
+{"id": "q52", "split": "HOLDOUT", "area": "news", "turns": ["what's the news about the Strait of Hormuz?"]}
+{"id": "q53", "split": "TUNE", "area": "news", "turns": ["what happened at Okinawa in March 2026?"]}
+{"id": "q54", "split": "HOLDOUT", "area": "news", "turns": ["what is NASA planning for a moon base?"]}
+{"id": "q55", "split": "TUNE", "area": "news", "turns": ["what did the USGS say about critical minerals?"]}
+{"id": "q56", "split": "HOLDOUT", "area": "news", "turns": ["tell me about Artemis II"]}
+{"id": "q57", "split": "TUNE", "area": "news", "turns": ["what's the latest on bat deaths at wind farms?"]}
+{"id": "q58", "split": "TUNE", "area": "research", "turns": ["what research have you read about large language models?"]}
+{"id": "q59", "split": "HOLDOUT", "area": "research", "turns": ["explain transformers in machine learning"]}
+{"id": "q60", "split": "TUNE", "area": "research", "turns": ["what do you know about quantum computing research?"]}
+{"id": "q61", "split": "TUNE", "area": "documents", "turns": ["what is the Gettysburg Address?"]}
+{"id": "q62", "split": "HOLDOUT", "area": "documents", "turns": ["tldr of the Declaration of Independence"]}
+{"id": "q63", "split": "TUNE", "area": "about", "turns": ["what are you?"]}
+{"id": "q64", "split": "HOLDOUT", "area": "about", "turns": ["how does your memory work?"]}
+{"id": "q65", "split": "TUNE", "area": "about", "turns": ["what do you know about yourself?"]}
+{"id": "q66", "split": "HOLDOUT", "area": "about", "turns": ["how do you learn new things?"]}
+{"id": "q67", "split": "TUNE", "area": "about", "turns": ["what is SAGE?"]}
+{"id": "q68", "split": "HOLDOUT", "area": "about", "turns": ["how do you decide what to answer?"]}
+{"id": "q69", "split": "TUNE", "area": "about", "turns": ["what research has SAGE done?"]}
+{"id": "q70", "split": "HOLDOUT", "area": "about", "turns": ["why do you cite your sources?"]}
+{"id": "c01", "split": "TUNE", "area": "docs", "turns": ["whats do you know about node.js?", "not a very good answer..."]}
+{"id": "c02", "split": "HOLDOUT", "area": "docs", "turns": ["what is kubernetes?", "tell me more"]}
+{"id": "c03", "split": "TUNE", "area": "encyclopedia", "turns": ["who was Abraham Lincoln?", "that's wrong"]}
+{"id": "c04", "split": "HOLDOUT", "area": "docs", "turns": ["explain ownership in rust", "can you explain that simpler?"]}
+{"id": "c05", "split": "TUNE", "area": "books", "turns": ["tell me about the odyssey", "thanks!"]}
+{"id": "c06", "split": "HOLDOUT", "area": "courses", "turns": ["what is standard deviation?", "go deeper"]}
+{"id": "c07", "split": "TUNE", "area": "docs", "turns": ["what is python?", "that's not what I asked"]}
+{"id": "c08", "split": "HOLDOUT", "area": "books", "turns": ["who is sherlock holmes?", "tell me more about him"]}
+{"id": "c09", "split": "TUNE", "area": "news", "turns": ["what happened with Wikinews?", "thanks, that's helpful"]}
+{"id": "c10", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["what is a black hole?", "explain it like I'm five"]}
+{"id": "c11", "split": "TUNE", "area": "about", "turns": ["what are you?", "not very helpful"]}
+{"id": "c12", "split": "HOLDOUT", "area": "docs", "turns": ["what is react?", "can you give more detail?"]}
+{"id": "c13", "split": "TUNE", "area": "courses", "turns": ["explain newton's laws of motion", "that's wrong, try again"]}
+{"id": "c14", "split": "HOLDOUT", "area": "encyclopedia", "turns": ["tell me about Adam Smith", "go on"]}
+{"id": "c15", "split": "TUNE", "area": "encyclopedia", "turns": ["what is zoroastrianism?", "simpler please"]}
+{"id": "c16", "split": "HOLDOUT", "area": "docs", "turns": ["how does the event loop work in node?", "that didn't answer my question"]}

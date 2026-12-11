@@ -899,6 +899,10 @@ struct ObserveArgs {
     /// A layout refit after growth waits at least this long after the last fit
     #[arg(long, value_name = "DURATION", default_value = "1h", hide = true)]
     refit_interval: String,
+    /// A learning loop (books, shelves) with no sign of life for this long is stuck: it is
+    /// logged and /healthz answers 503, so a liveness probe restarts the server. 0 or off: never
+    #[arg(long, value_name = "DURATION", default_value = "45m")]
+    watchdog: String,
     /// A Project Gutenberg mirror to download the reading list from (books at
     /// URL/cache/epub/<id>/pg<id>.txt; https). Repeat it for several, tried in the order given:
     /// a mirror that fails moves on to the next at once. Default: https://www.gutenberg.org,
@@ -919,7 +923,8 @@ struct ObserveArgs {
     #[arg(long, value_name = "MODEL", default_value = "qwen2.5:7b")]
     llm_model: String,
     /// Shelves to read besides books, opt-in: wikipedia (encyclopedia), wikinews (news),
-    /// wikibooks (courses), docs, or all; comma-separated or repeated
+    /// wikibooks (courses), docs, self (About SAGE), openstax (courses), govnews (news),
+    /// arxiv (research), wikisource (documents), or all; comma-separated or repeated
     #[arg(long = "source", value_name = "KINDS")]
     sources: Vec<String>,
     /// At most N documents of a shelf (kind=N; docs/<collection>=N for one docs collection)
@@ -944,7 +949,7 @@ struct ObserveArgs {
     #[arg(long, value_name = "DURATION", default_value = "20s")]
     llm_timeout: String,
     /// How long the LLM server keeps the model loaded after an answer (Ollama keep_alive)
-    #[arg(long, value_name = "DURATION", default_value = "10m", hide = true)]
+    #[arg(long, value_name = "DURATION", default_value = "30m", hide = true)]
     llm_keep_alive: String,
 }
 
@@ -1832,6 +1837,7 @@ fn run_observe(args: ObserveArgs) {
         layout: sage::observatory::LayoutKind::parse(&args.layout).unwrap_or_else(|e| fail(e)),
         learn_threads: args.learn_threads,
         refit_interval: parse_refit_interval(&args.refit_interval),
+        watchdog: parse_watchdog(&args.watchdog),
         curate: sage::observatory::curate::CurateConfig {
             enabled: args.llm == "on",
             url: args.llm_url,
@@ -1865,6 +1871,16 @@ fn parse_refit_interval(s: &str) -> std::time::Duration {
         return std::time::Duration::ZERO;
     }
     sage::observatory::feed::parse_duration(s).unwrap_or_else(|e| fail(format!("--refit-interval: {e}")))
+}
+
+/// `--watchdog`: like `--feed-interval`; `0` or `off`: no watchdog.
+#[cfg(feature = "observatory")]
+fn parse_watchdog(s: &str) -> std::time::Duration {
+    let t = s.trim();
+    if t.eq_ignore_ascii_case("off") || t.trim_end_matches(|c: char| c.is_ascii_alphabetic()) == "0" {
+        return std::time::Duration::ZERO;
+    }
+    sage::observatory::feed::parse_duration(t).unwrap_or_else(|e| fail(format!("--watchdog: {e}")))
 }
 
 #[cfg(not(feature = "observatory"))]

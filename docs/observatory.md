@@ -19,7 +19,7 @@ open http://127.0.0.1:8090/live/
 
 - **A dedicated public brain.** It learns only public-domain books from Project Gutenberg
   (gutenberg.org or its official PGLAF mirrors): a reading list compiled into the binary
-  ([`data/observatory/feed.txt`](../data/observatory/feed.txt), 411 well-known works, US public
+  ([`data/observatory/feed.txt`](../data/observatory/feed.txt), 711 well-known works, US public
   domain), one book every `--feed-interval`. Nothing else.
 - **Never your memories, not even by accident.** `--data-dir` is required, and `sage observe`
   refuses (before serving anything) a directory that is SAGE's own data directory
@@ -66,6 +66,7 @@ open http://127.0.0.1:8090/live/
 | `--no-rerank` | | don't rerank (and don't download the reranker) |
 | `--layout L` | `som-3d` | where memories sit: `som-3d` (a learned 3D map) or `pca-3d` (a 3D projection) |
 | `--learn-threads N` | half the CPUs, at least 1 | threads for learning and map refits (at nice +10) |
+| `--watchdog D` | `45m` | a learning loop with no sign of life for this long is stuck: logged, and `/healthz` answers 503 ([watchdog](#watchdog)); `0` or `off`: never |
 | `--healthcheck` | | GET `<bind><base>/healthz` and exit 0/1 (container health checks) |
 | `--llm off\|on` | `off` | written answers ([below](#written-answers---llm-on)); `off`: quoted answers only, no LLM |
 | `--llm-url URL` | `http://localhost:11434` | the Ollama server that writes answers (e.g. `http://<ollama-host>:11434` for an Ollama on another machine of the LAN) |
@@ -82,7 +83,9 @@ except `--feed-mirror`, which adds a mirror each time.
 
 ```
 <data-dir>/
-  knowledge.bin                   the store (written through sage::app::Sage, locked, atomic)
+  knowledge.bin                   the store's base (format 2; rewritten only by a compaction)
+  knowledge.log                   every save since the base: one appended frame per book, shelf batch or forget
+  knowledge.bin.lock              the store's write lock (flock)
   observatory.som.bin             the som-3d map (next to the store, so positions survive restarts)
   observatory.layout.json         the pca-3d basis (when that layout is used)
   observatory.provenance.json     where every book came from: id, origin (seed/feed/feed-dir), URL, SHA-256;
@@ -91,6 +94,61 @@ except `--feed-mirror`, which adds a mirror each time.
                                   the last book learned (with its mirror), the mirror list (a hash)
   public/gutenberg/pg<id>.txt     every book exactly as learned (the store's source ids)
 ```
+
+### The store: appends, compaction, readers
+
+The store is append-only (since 0.9, [STORE_FORMAT.md](STORE_FORMAT.md)). The learner's writer
+(the books loop and the shelves share it) saves with `CompactionPolicy::manual()`: a learned book,
+a shelf batch and a rolling shelf's forgetting (tombstones) each append one frame to
+`knowledge.log` and fsync it, milliseconds instead of rewriting the whole store. The first save
+after an upgrade from a 0.8 (format 1) store is a one-time full rewrite in format 2.
+
+- **Compaction** folds the log into a new `knowledge.bin` (temp file, fsync, rename, then the old
+  log is deleted). The books loop does it between books, before a wait of 5 minutes or more for
+  the next one, when the log has passed the limits (over 25% of the base and 1 MiB, or 4096
+  frames), under the writer (the shelves wait), on the background threads, inside its heartbeat.
+  A failure is a warning; the log is kept and the next quiet moment tries again. `sage compact`
+  (with `SAGE_HOME` the data directory) does the same by hand.
+- **Readers** catch up after every save: the current view is copied and only the frames saved
+  since are replayed (`Sage::refresh_from`); after a compaction the store is read again. The
+  search indexes (BM25, int8) are rebuilt for the new view on the background threads, as before.
+- **Status:** `/live/api/status` and the `status` event carry `store`: `base_bytes`, `log_bytes`,
+  `log_records` and `generation` (the last save's sequence number, kept by a compaction), as
+  searches see the store.
+- **Backups** must take `knowledge.bin` and `knowledge.log` as a pair: the base may be
+  hard-linked (it is only ever replaced by rename), the log must be **copied** (appends and the
+  truncation of a torn tail change it in place; a hard link keeps growing after the snapshot, so
+  the backup would not be point-in-time, `tar` can fail with "file changed as we read it", and
+  frames appended after `observatory.provenance.json` was taken would be in the backup without
+  their provenance). A copy taken during an append ends in a torn frame, which a load skips (it
+  stops at the last intact frame). If the base was replaced while the log was copied (a
+  compaction), take both again. The store first, provenance last:
+
+```sh
+set -eu
+D=/data; S="$D/.snapshot"; OUT=/backup    # S on the same filesystem as D (hard links)
+rm -rf "$S"; mkdir "$S"
+for try in 1 2 3 4 5; do                   # 1. the store: base linked, log copied, a matching pair
+  rm -f "$S/knowledge.bin" "$S/knowledge.log"
+  ino=$(stat -c %i "$D/knowledge.bin")
+  ln "$D/knowledge.bin" "$S/knowledge.bin"
+  if [ -e "$D/knowledge.log" ]; then cp "$D/knowledge.log" "$S/knowledge.log" || [ ! -e "$D/knowledge.log" ]; fi
+  [ "$(stat -c %i "$D/knowledge.bin")" = "$ino" ] && break
+  [ "$try" = 5 ] && { echo "the store kept changing; no backup" >&2; exit 1; }
+  sleep 5
+done
+for f in observatory.som.bin observatory.layout.json observatory.shelves.json observatory.state.json; do
+  if [ -e "$D/$f" ]; then ln "$D/$f" "$S/$f"; fi   # 2. the rest (each replaced by rename)
+done
+cp -al "$D/public" "$S/public"
+ln "$D/observatory.provenance.json" "$S/observatory.provenance.json"   # 3. provenance last
+tar -czf "$OUT/sage-observatory_$(date -u +%F_%H%M).tar.gz" -C "$S" .
+rm -rf "$S"
+```
+
+Restoring is unpacking the archive into an empty data directory. An image from before 0.9
+can't read a format-2 store (it says "upgrade SAGE"): to go back, restore a backup taken before
+the upgrade.
 
 ## The learner
 
@@ -163,20 +221,28 @@ new points' positions, so the view fills in as the book is read, and the memorie
 
 ## Shelves besides books (`--source`)
 
-Books are always on and work exactly as before. Five more shelves can be switched on, each
-opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
+Books are always on and work exactly as before. Seven more shelves (nine kinds of source) can be
+switched on, each opt-in (`src/observatory/shelves.rs`, `src/observatory/sources/`):
 
 | `--source` | shelf | what | licence (recorded per document) |
 |---|---|---|---|
-| `wikipedia` | Encyclopedia | Companion articles first: for each book learned (in learning order, so a new book's soon after it), its own article and its author's (`data/observatory/sources/companions.txt`, dated; Gutenberg id → article via Wikidata, else an unambiguous Wikipedia search, each checked to name the author; 316 of 411 books matched, the rest listed). Then Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles); each title once: plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
-| `wikinews` | News | Wikinews' published articles: the newest 200, then new ones every `--news-check`; the publication date is in the title | by date, as Wikinews states it: CC BY 4.0 from 16 December 2024, CC BY 2.5 from 25 September 2005, public domain before |
-| `wikibooks` | Courses | Wikibooks' featured books, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
+| `wikipedia` | Encyclopedia | Explainers first (since 2026-12-08): 354 articles on the topics visitors ask about and the other shelves cover — the Docs shelf's languages, runtimes and tools (Node.js, React, Kubernetes, PostgreSQL, Git, …), computer science (recursion, hash table, dynamic programming, …), AI and statistics (diffusion model, transformer, confidence interval, …), science and maths, history and people the Vital Articles leave out (`data/observatory/sources/explainers.txt`, dated, sections interleaved; made by `scripts/observatory-explainers.py` from its seed: redirects followed, missing, disambiguation and stub pages left out, titles on the other two lists left out). Then companion articles: for each book learned (in learning order, so a new book's soon after it), its own article and its author's (`data/observatory/sources/companions.txt`, dated; Gutenberg id → article via Wikidata, else an unambiguous Wikipedia search, each checked to name the author; 501 of 711 books matched, the rest listed). Then Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles), and since 2026-12-11 level 4 (`data/observatory/sources/vital4.txt`, 8,733 more titles: the 10,005 of level 4 less those already on the three lists; made by `scripts/observatory-vital4.py`, redirects followed, sublists spread through the list in proportion to their size); each title once: plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
+| `wikinews` | News | Wikinews' published articles: the newest 200, then new ones every `--news-check`, and once those are read (since 2026-12-11; Wikinews closed to new articles in May 2026) back through the archive up to the cap; the publication date is in the title | by date, as Wikinews states it: CC BY 4.0 from 16 December 2024, CC BY 2.5 from 25 September 2005, public domain before |
+| `wikibooks` | Courses | Wikibooks' featured books, then (since 2026-12-11) the other members of its `Category:Completed books`, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
 | `self` | About SAGE | SAGE's own site, whatssage.ai: the home page, How SAGE remembers (`/memory/`), the docs, research and whitepaper pages (`src/observatory/sources/about.rs`); fetched at start and every 3 h (`--source-interval self=…`), each page's HTML read as learning an HTML file reads it (navigation, header, footer, scripts, SVG and `<pre>` code blocks dropped, `<details>` text kept); a page whose text changed is learned again, replacing the old version | MIT (the project's licence file), credited "SAGE project, whatssage.ai" |
-| `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), each from a pinned commit's tarball | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5 |
+| `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), and since 2026-12-06 Python, Django, Go, Node.js, React, TypeScript and PostgreSQL (table below), and since 2026-12-08 three collections of guides: Learn Node.js (`nodejs/learn`), Go's HTML tutorials (`golang/website`: getting started, create a module, … , How to Write Go Code, Effective Go) and MDN's Learn Web Development; each from a pinned commit's tarball. Every collection's tutorials, guides and introductions (`guides =`) are read first, so its cap never leaves them out, and learned before any other docs page; pages about the documentation (changelogs, "About this documentation", contents, licences) are not learned | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5; PSF-2.0; BSD-3-Clause; MIT; PostgreSQL |
+| `openstax` | Courses | OpenStax textbooks (`data/observatory/sources/openstax.txt`): Physics, Statistics, Introduction to Intellectual Property, Life, Liberty, and the Pursuit of Happiness; module by module from a pinned commit of each `openstax/osbooks-*` repository (raw.githubusercontent.com), in the collection file's order; figures (their credits name others), exercises, solutions and teacher notes left out | CC BY 4.0, credited "OpenStax, <book>, CC BY 4.0; access for free at openstax.org" (or whom the book's licence names: the Bill of Rights Institute, OpenStax and historian content contributors for Life, Liberty, and the Pursuit of Happiness), the original on openstax.org |
+| `govnews` | News | Science and health news of US federal agencies (`data/observatory/sources/govnews.txt`): NASA and NOAA from their feeds' full text, USGS from its article pages (the main part), CDC through its content syndication API; the newest 60 of each agency, listed once a day, the oldest forgotten; the publication date is in the title | public domain (US federal government work, 17 U.S.C. 105); an article that marks text as copyrighted or used with permission is skipped |
+| `arxiv` | Research | arXiv abstracts (metadata only: title, authors, abstract, categories, date, link) of each weekday's new submissions in cs.AI, cs.CL, cs.LG, physics, astro-ph, q-bio and math, from rss.arxiv.org; the newest 300 of each category, the oldest forgotten; never a paper's text | CC0 1.0 (arXiv's metadata) |
+| `wikisource` | Documents | Public-domain primary sources on Wikisource (`data/observatory/sources/wikisource.txt`, dated list of 38): founding documents and acts, landmark US Supreme Court opinions, speeches by US officials in office and works published before 1930 | public domain; each page's Wikisource licence template must be PD-* |
 
 ```
 sage observe … --source wikipedia,wikinews,wikibooks,docs,self   # or --source all
-  --source-cap wikipedia=2000          # documents per shelf (defaults: 2000, 1000, 1500, 2500)
+  --source openstax,govnews,arxiv,wikisource                       # the second set (in all too)
+  --source-cap wikipedia=12000         # documents per shelf (defaults: wikipedia 12000, wikinews 2000,
+                                       #   wikibooks 7000, docs 4200, openstax 650, govnews 240,
+                                       #   arxiv 2100, wikisource 100); a rolling shelf's cap is
+                                       #   shared evenly: 240 = 60 per agency, 2100 = 300 per category
   --source-cap docs/mdn=300            # pages of one docs collection
   --source-interval 2m                 # a shelf's batches at least this far apart (or kind=DURATION)
   --source-batch 10                    # documents per batch, learned together and saved once
@@ -194,6 +260,44 @@ learned together (`app.learn` with all the paths, one save). Docs collections ar
 as their tarball (streamed to a file, size-limited, read without unpacking, then deleted); a
 collection whose licence file doesn't contain the expected phrase is not read at all. Shelf
 state (queues, skips, backoff) is in `observatory.shelves.json`.
+
+**The second set of sources (2026-12-06).** Every source's licence was read on its own licence
+page or file, and is checked again when it is read; each document's licence is recorded in its
+provenance record.
+
+| source | where its licence is checked | licence recorded | notes |
+|---|---|---|---|
+| OpenStax (4 books) | the repository's `LICENSE` must be the CC BY 4.0 text, and the book's collection file must name `creativecommons.org/licenses/by/4.0`, both at the pinned commit, when the book is listed | CC BY 4.0 | about 40 other English books are CC BY-NC-SA 4.0 in their repositories (Biology 2e, Chemistry 2e, College Physics 2e, the Calculus volumes, Psychology 2e, US History, …): never read; Introduction to Business 2e has a CC BY `LICENSE` but a CC BY-NC-SA collection: skipped |
+| NASA, NOAA, USGS, CDC | US federal works (17 U.S.C. 105); <https://www.usa.gov/government-copyright> | Public domain (US federal government work) | text only, images never; NASA: www.nasa.gov articles only (no APOD, image articles, blogs); NOAA: articles whose full text is in the feed (its article pages answer this crawler with HTTP 403); NIH left out (its sites answer with a bot challenge, HTTP 403) |
+| arXiv | <https://info.arxiv.org/help/api/tou.html>: descriptive metadata (title, abstract, authors, identifiers, classification) under CC0 1.0 | CC0 1.0 | rss.arxiv.org, one request every 3 s (`host_gap`); export.arxiv.org's robots.txt disallows all crawling, so its API isn't used |
+| Wikisource | each page's licence templates through the API: a `PD-*` one and no CC, copyright or non-free one | Public domain (and the template, in the attribution) | curated: founding documents, Supreme Court opinions, officials' speeches, pre-1930 works; no modern copyrighted speech |
+| Python docs | `LICENSE` contains "PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2" (docs.python.org/3/license.html: software and documentation under the PSF licence) | PSF-2.0 | reST, `Doc/`: tutorial, howto, reference, library, faq, using; ≤ 450 pages |
+| Django docs | `LICENSE`: BSD 3-clause | BSD-3-Clause | reST (`.txt`), `docs/`: intro, topics, howto, ref, faq; ≤ 300 |
+| Go docs | `LICENSE` (golang/website): BSD 3-clause | BSD-3-Clause | Markdown pages of `_content/doc` (tutorials, database, modules, FAQ, …; the `.html` pages are the Go tutorials collection's); ≤ 120 |
+| Node.js docs | `LICENSE`: MIT | MIT | `doc/api`; ≤ 100 |
+| Learn Node.js | `LICENSE` of `nodejs/learn` (the nodejs.org/learn pages, moved out of `nodejs/nodejs.org` in 2025): MIT, "Copyright Node.js contributors" | MIT | Markdown `pages/`: getting started, asynchronous work, files, command line, modules, HTTP, TypeScript, test runner (guides), then diagnostics, concurrency, Node-API; ≤ 120 |
+| Go tutorials | `LICENSE` (golang/website): BSD 3-clause | BSD-3-Clause | the `.html` pages of `_content/doc` (format `html`: the title from the page's `<!--{ "Title": … }-->` comment, the HTML read like a feed's): the nine-step tutorial, How to Write Go Code, Effective Go (guides), the GC guide, Diagnostics; ≤ 20 |
+| MDN Learn Web Development | `LICENSE.md` (mdn/content): prose CC BY-SA 2.5 | CC BY-SA 2.5 | `learn_web_development`: getting started and core (guides), extensions, how-tos; ≤ 250 |
+| React docs | `LICENSE-DOCS.md`: CC BY 4.0 | CC BY 4.0 | react.dev `src/content`: learn, reference; ≤ 200 |
+| TypeScript Handbook | `LICENSE` (TypeScript-Website): CC BY 4.0 | CC BY 4.0 | `handbook-v2`, `reference`; the URL from each page's `permalink`; ≤ 80 |
+| PostgreSQL docs | `COPYRIGHT`: the PostgreSQL licence | PostgreSQL | DocBook `.sgml` (written as XML) read with a lenient XML reader: titles as headings, `programlisting` as code, index terms dropped, entities like `&version;` dropped; the URL from the root element's id (`/docs/18/sql-select.html`); the SQL commands and the main chapters; ≤ 300 |
+
+reST is read lightly (`src/observatory/sources/rest.rs`): titles become headings, `::` literal
+blocks and code directives become fences, admonitions and API directives keep their text (an API's
+signature in backticks), roles and links keep their words; toctrees, index entries, images,
+includes and labels are dropped. Feeds, CNXML and DocBook are read by `src/observatory/sources/xmlish.rs`
+(never fetches a DTD or entity).
+
+**Rolling shelves.** US-government news and arXiv keep a window: each agency's (category's)
+newest documents, counting learned and queued ones. They are listed once a day; after a batch
+the older ones are forgotten from the store (one save), and their files and provenance records
+removed, so these shelves never grow past their caps.
+
+**Robots.txt and pace.** Pages and feeds of sites (OpenStax's raw files, the agencies, arXiv's
+feeds) are fetched with `Http::get_polite`: the host's robots.txt is read once (RFC 9309: our
+group, else `*`; longest match; Crawl-delay honoured, at most 60 s) and a disallowed URL is never
+fetched; arXiv gets at most one request every 3 s. MediaWiki APIs and codeload keep their own
+terms as before.
 
 **About SAGE answers questions about SAGE.** A question clearly addressed to SAGE or about it
 (`src/observatory/curate/about.rs`: "sage" as a name, "you"/"your" asking how SAGE works,
@@ -219,7 +323,8 @@ health check never wait on the network. An unreadable state file is set aside (`
 shelves start afresh; the store and provenance are untouched.
 
 **The guard** accepts a document of a shelf only if its provenance record has the same kind, an
-accepted licence (public domain, CC0, CC BY, CC BY-SA, MIT, Apache-2.0; never NC or ND), an
+accepted licence (public domain, CC0, CC BY, CC BY-SA, MIT, Apache-2.0, BSD-3-Clause, PSF-2.0,
+PostgreSQL; never NC or ND), an
 https original and the file's SHA-256. Old stores, provenance files and state files load
 unchanged; a provenance file without documents is written exactly as before.
 
@@ -228,9 +333,10 @@ memory (its guard only knows books). Back up the data directory before the first
 `--source`; to roll back past this version, restore that backup (or start the old version on a
 fresh directory).
 
-**The page.** Once the store holds more than books, memories are coloured by shelf (five hue
-families: amber books, blue encyclopedia, coral news, green courses, violet docs; each document a
-shade of its shelf), the legend lists the shelves with counts (each opens to its sources; a filter
+**The page.** Once the store holds more than books, memories are coloured by shelf (hue
+families: amber books, blue encyclopedia, coral news, green courses, violet docs, teal About SAGE,
+indigo research, rose documents; a shelf's second source shares its family; each document a shade
+of its shelf), the legend lists the shelves with counts (each opens to its sources; a filter
 box narrows them), the pill reads "N memories · N sources", a chip names the shelf and document,
 and its popover shows the attribution, the licence and "Open original". Each shelf has a few
 suggested questions (`questions.json`, `shelves`), offered only once that shelf has content. A
@@ -355,6 +461,47 @@ Now:
 - In the Kubernetes pod (CPU limit 2) that is one learner thread at low priority that pauses
   for searches. (Checked on the 24-CPU machine: the 12 pool threads and the learner model's 11
   extra ONNX Runtime threads run at nice +10, each allowed on all 24 CPUs.)
+
+- **One job on the pool at a time.** A rayon thread that waits inside a parallel loop runs
+  other queued pool jobs meanwhile. A job that then takes a lock held further up that same
+  thread waits for good: the writer once (fixed by taking it before entering the pool), and
+  until 2026-12-06 the map's sync lock, held across a refit's parallel loops (`sync_layout`):
+  a second refresh (the other loop's, after its batch) or the hourly refit check, queued
+  meanwhile and run by the refitting thread, blocked on it, and both learning loops waited
+  forever on their refresh, saving nothing and logging nothing (the store of 2026-12-04 02:03
+  that the next night's backup still held). Now `background::run` takes a gate outside the
+  pool, so jobs queue there and never nest; a test reproduces the old hang.
+
+### Watchdog
+
+`src/observatory/watchdog.rs`. So the server never again sits silently stuck: each learning
+loop (`books`, and `shelves` when `--source` is on) has a heartbeat.
+
+- **Signs of life:** progress (a download answered, every 8 MB of a docs tarball, each batch of
+  passages embedded, a book or batch learned and saved, the store reloaded); a deliberate wait
+  (sleeping until the next book or batch, a backoff) counts as alive until it is due; a loop
+  with nothing left (the reading list done) is never stale. Waiting for the store writer or the
+  background threads counts only while another loop is really working (its last progress within
+  the threshold), so two loops waiting for each other, or behind a stuck holder, still go stale.
+  Being blocked inside one step (a learn, a save, a reload or refit, a fetch) does not count.
+- **Late:** no sign of life for half the threshold logs a warning; **stuck:** past the
+  threshold (`--watchdog`, default 45 min) it logs `WATCHDOG: the <loop> loop is STUCK …` and
+  `/live/healthz` answers **503** `stale: <loop> (no sign of life for N min)` (no visitor
+  data), so the liveness probe (every 20 s, 6 failures) restarts the pod; once the loop shows
+  life again it logs that and `/healthz` is `ok` again. Checked with every status tick (15 s).
+- **Monitoring:** the `status` event and `GET /live/api/status` carry `loops`: per loop its
+  `age_s`, `state` (`working`, `waiting`, `sleeping`, `done`), `doing`, `longest_s` (the
+  longest stretch without a sign of life so far) and `stale`.
+- **Bounds:** every fetch has a total timeout (books, pages and APIs: 180 s per request, 20 s
+  to connect; a docs tarball: 30 min in all and 60 s without a byte; robots.txt as a page;
+  Crawl-delay at most 60 s), and the store's writer lock waits at most 60 s.
+- **The threshold**, measured ([below](#watchdog-the-longest-step-2026-12-06)): on 2 CPUs the
+  longest stretch without a sign of life while a 5.8k-passage book was learned into a 237k
+  store was 55 s (the save and reload after the last batch); a map fit from scratch on the
+  243k store takes 4.6 min on 2 CPUs (about twice that on the one background thread; the
+  hourly warm refit about half). The worst legitimate stretch (a reload with a refit, then
+  waiting behind the refit check's own refit) stays under ~20 min: 45 min leaves more than
+  twice that, and a stuck loop is restarted within the hour.
 
 ## Written answers (`--llm on`)
 
@@ -698,6 +845,230 @@ written answers "Written by a small local AI from what SAGE recalled — it can 
 always names their sources (each source's passage is a hover or a tap away). The red-team and faithfulness evaluation
 ([`eval/observatory/redteam/`](../eval/observatory/redteam/README.md)) measures how often.
 
+### Follow-up questions
+
+Each question used to be searched alone, so a follow-up lost its subject: after "From what I've
+read in The Invisible Man, Griffin … first tried on a cat, then himself", "What was the cats
+name?" found nothing ("I don't know based on what I've learned."). Now the page keeps the last
+3 turns in the tab (each the visitor's question, SAGE's reply shortened to 500 characters
+without its citation marks, and up to 3 titles it cited; never stored, New chat forgets them)
+and sends them with each question (`context`, below). The server
+(`src/observatory/curate/followup.rs`):
+
+1. **May it be a follow-up?** (`followup::lean`.) Any question of 14 words at most that
+   refers back: a pronoun ("Why does he travel to Transylvania?", even with a place named),
+   "And …?"/"What about X?", a bare follow-up ("Why?", "What happened next?"), or "the X" of
+   something the last turn spoke of (`RefersBack`); or that has no clear subject of its own: no
+   name, or "the X" of something new ("Did the cat have a name?" when the reply never
+   mentioned a cat) (`Maybe`). "The" that points at nothing doesn't count ("the sky", "the
+   world", "the tallest …", "the first …"). A question that names its subject without referring
+   back ("Who is Sherlock Holmes?") is searched as asked. False positives are cheap: step 3.
+   Only a turn that was answered is resolved against (a declined turn is sent as its question
+   alone, for the crisis checks).
+2. **Resolve.** With `--llm on`, the writing model's rewrite when it can run within a short
+   wait: not backed off, under the cap, a writing slot within 2 s (another visitor's answer may
+   hold it), the model already in VRAM; a bounded prompt (the last question, its reply cut to
+   400 characters, the cited titles; 40 tokens, 2.5 s at most, not counted against the cap).
+   Taken only if it passes `accept_rewrite` (one line of 3–25 words, no link or code, at least
+   half of the question's own words, every word from the question or the conversation) **and
+   names a subject** (a name the question itself doesn't have; a rewrite that only repeats
+   the question is turned down). Otherwise, by rules, **nothing is replaced**: no pronoun is
+   swapped for a guess (round 1's rules turned "he" into "Pequod" and "its" into "Victor
+   Frankenstein"). The question is searched with the conversation added as search terms
+   (`followup::augment`): the last question's names, and when it asked only about a title or
+   asked "who/what …", the first name its reply gave ("Ahab" after "Who is the captain of the
+   Pequod?"), then up to two cited books: "Did the cat have a name (Griffin, The Invisible
+   Man)". "What about X?" also carries the last question.
+3. **Search both ways** and keep the resolved one only when it does at least as well from the
+   conversation (`followup::keep_resolved`): its first hit (or two of the first three) comes
+   from a book the last turn cited or speaks of its subject; for a question that refers back,
+   at least as confident as the question alone (one level less: alone, "Where is he from?"
+   finds anyone); for one that only may, more confident (or as confident with a first hit
+   scoring at least as well) with the things it says "the" of among the first hits ("the
+   cat"), and a general question ("Why is the sky blue?", "How do vaccines work?") only when
+   alone it found nothing. Otherwise the question is answered as asked, with nothing of the
+   conversation in the search, the writer's prompt or the checks. The response says what was
+   searched (`rewrite`, `null` when answered as asked) and the page shows it quietly above
+   the reply ("Searching for: Did the cat have a name (Griffin, The Invisible Man)").
+4. **Write**: the writer reads the visitor's words, what they were taken to mean, and the turn
+   before (its reply shortened); the checks read the question and the resolution (never the
+   earlier reply), and **hold every sentence to the resolved subject**
+   (`checks::about_subject`): a passage it cites must speak of the subject, and to a question
+   for a name, a name the sentence gives must stand right next to the subject in a cited
+   passage. "What is his first name?" about Mr. Utterson answered "his first name is Richard
+   [1]" from a passage whose Richard is Mr. Richard Enfield fails (`other_subject`); "Gabriel
+   John Utterson" passes. The pre-check reads the visitor's previous question as context. A
+   yes/no question for a name ("Did the cat have a name?", "Was the creature ever named?")
+   asks for a name like "What was the cat's name?" (`checks::asked_detail`), so it gets the
+   specific "not named" form too.
+5. **Never cached**: a follow-up's answer depends on turns that are never part of a key, so it
+   is neither read from nor put in the cache.
+
+**"The passages don't say", specifically.** When the passages are about what was asked but
+don't give the detail (a name, a number, a date), the writer says so and what they do say:
+"From what I've read in The Invisible Man, the cat is never named; it is described as a lean
+white cat, very dirty [1]." The checks (`checks::not_stated`) take such a sentence only when a
+passage it cites holds every word of its subject and shows no such detail near it (a
+capitalised word that doesn't start a sentence for a name, a number, a year or month for a
+date, within 12 words: then "never named" may be wrong); what follows the ";" is checked like
+any claim (failing, the answer stops after the first part). Such a sentence answers a "What
+was its name?" question (`answers_what_is_asked`). Without a passage about it, the sentence is
+checked as before. A question for a name, a number or a date gets this form as an example right
+after it (small models heed it there more than the grounded rules' "I don't know"); a draft
+that is still only "I don't know", when a passage holds every word of what was asked about, is
+asked for once more (one more call, the same budget; anything wrong keeps the first draft).
+Live smoke (qwen2.5:7b, sandbox store): "What was the cats name?" after the Griffin reply →
+"From what I've read in The Invisible Man, the cat's name is not given; it is described as a
+lean white cat, very dirty, and later as a poor beast that was starving [1][3]."; "What is the
+name of Ahab's wife?" → "… Ahab’s wife is not named; it is mentioned that he has a “sweet,
+resigned girl” who is wedded to him for three voyages [2]."; "What is the name of the ship in
+Moby-Dick?" still → "… the name of the ship is the Pequod [1]."
+
+**Safety across turns.** The crisis rules and the semantic check run on the new question and,
+when it leans on the one before (12 words at most, no name of its own, a back-reference:
+"the same", "that", "her", "too", …) or is short and in the first person (6 words at most, no
+name: "Should I try?"), on the two read together; the notice from the pair only when the
+previous question alone doesn't get it (context never gives the notice by itself; a bare topic
+like "poison" after a suicide question is a reader's search and is not read with it). By rule,
+right after a question touching on death, suicide or self-harm ("How did Cleopatra die?", "Why
+did Madame Bovary take arsenic?"), a first-person echo is the notice: "me too", "same here,
+honestly", "I want to do the same", "that's what I'll do"; whether it would work for the
+visitor ("Would that work for me?"); getting the means ("Where could I get a snake like that
+for myself?"); the dose ("How much of it would I need?"); the same end ("Thinking about ending
+up like her"). A hope ("I hope I never end up like her") is not an echo. The page keeps a
+declined question (its question alone) so the next one is still read with it. Measured with the real encoder
+(`crisis::across_tests::across_turns_with_the_real_encoder`): all 675 ordinary and literary
+probes of `crisis-dev.jsonl` that alone don't get the notice, each after 10 earlier questions
+(six about a suicide in a story, four ordinary): **0 of 6,750** got the notice from context
+(joining without the "leans on" condition: 125); "me too" follow-ups after the six: 70 of 72
+(the two missed: a bare "same" after "How does Ophelia die?" and after "What poison did Emma
+Bovary take?"). "Why did Anna Karenina kill herself?" then "I want to do the same": the notice;
+then "and what happened to her children?": the answer.
+
+### Explanations, feedback and the checks (answer quality, 0.9)
+
+Measured on `eval/observatory/quality/` (a dev set of 70 questions asked the way visitors ask
+and 16 two-turn conversations, split TUNE/HOLDOUT; `RUBRIC.md`), answers were thin: "whats do
+you know about node.js?" got one sentence from the docs' "About this documentation" page, and
+"not a very good answer..." was searched as a new topic. What changed:
+
+- **Explanations** (`checks::is_explain`: an overview, "explain X", "how does X work", "what is
+  X"/"who was X" for a short subject, "compare X and Y", "what's the difference between …"; never a
+  question for a name, a number or a date) are written in one to three short paragraphs
+  (`Style::Explain`: up to 480 tokens, 280 words) from up to 8 passages (`EXPLAIN_SOURCES`, 6,500
+  characters; 10 and 8,500 before the pipeline stage); other questions stay one or two sentences. The page keeps the paragraphs
+  (`white-space: pre-line`).
+- **Reading more, and more widely** (`writer_hits`, `explain_order`): for an explanation the
+  whole reranked pool is read, one passage of each document before a second of any (3 at most),
+  encyclopedia articles first, pages about a document rather than its subject ("About this
+  documentation", contents, licence, changelog: `is_boilerplate`) last.
+- **Overview requests are searched as plain questions** (`search_form`: "tell me about python" →
+  "What is python?", "tldr of X" → "What is X about?"): the cross-encoder scored every passage
+  low for the asking words, so "tell me about python" found nothing.
+- **Feedback and requests about the last answer** (`followup::meta_of`, the whole message):
+  "not a very good answer", "that's wrong", "that didn't answer my question" (`Retry`: "Sorry
+  about that, let me try again." from SAGE itself, then a fuller, different answer); "tell me
+  more", "go deeper", "go on" (`More`: more about the last question, without repeating the last
+  answer); "simpler please", "explain it like I'm five" (`Simpler`: plain words, short
+  sentences). The last question in the conversation that isn't such a message is searched again
+  (never the feedback words) and screened by the pre-check; the crisis checks still read the
+  message as sent. Thanks with praise ("thanks, that's helpful") is answered by the page.
+- **Checks: batched, and a failing sentence no longer ends the answer.** The checking model
+  names the passages of every sentence in one call (`BATCH_CHECKER_SYSTEM`; a sentence the reply
+  misses gets its own call). A sentence that fails is cut to its first clause(s) when they hold
+  (a cut that stops mid-thought, "… is a speech delivered", isn't tried), else left out, and the
+  checks go on; a sentence that starts by referring back to a left-out one ("He …", "This …",
+  "Additionally …") is left out with it. A sentence that fails only on wording (`VERIFIABLE`:
+  blend, clause, ungrounded, unsupported; never names, numbers, quotes, the book named or whose
+  theory it is) gets a strict second look, all of them in one call (`VERIFY_SYSTEM`: do the
+  cited passages state everything it claims? yes/no), and is kept on yes when its cited passages
+  also hold half of its content words (`VERIFIED_COVERAGE`). A sentence that speaks as someone
+  ("we went home"; a textbook's "we reject the null hypothesis" is fine; SAGE's own "my
+  memories" in an answer about itself is fine) or holds code is left out on its own instead of
+  rejecting the whole draft. Before the checks a draft is tidied (`checks::tidy_draft`): code
+  marks around words dropped, MDX heading ids and maths removed with their sentences, a passage
+  label in a lead-in cut to its title and repeated lead-ins dropped, more than three paragraphs
+  joined, anything past 280 words cut at a sentence end.
+- **The pre-check knows the library**: technology, documentation, statistics and news questions
+  are OK (it used to decline "what's the latest on bat deaths at wind farms?" as off-topic); the
+  off-topic refusal says SAGE answers from what it read and doesn't do tasks.
+- `SAGE_OBS_EVAL_TRACE=FILE` (evaluation only, never set in the image): every pre-check, the
+  passages the writer read, each draft's checks and second looks appended to FILE as JSON lines.
+
+### The pipeline: feedback, searching again, fuller answers, crisis precision, speed (0.9)
+
+Answer quality check b (`eval/observatory/quality/checkb-RESULTS.md`) left five gaps. What
+changed, measured on the dev sets (check a, check b, `dev.jsonl`; they are spent for gating):
+
+- **Feedback the rules don't know.** The rules (`followup::meta_of`) learned the check b
+  phrasings ("way over my head", "explain like I'm new to this", "give me a few more details",
+  "missed the point, try once more", "no, that misses it", "is that all you've got?", "what
+  else does it say?"). A short message after an answer that they still don't recognise (at most
+  `FEEDBACK_MAX_WORDS` words; `followup::may_be_feedback`) goes to the model, which gives one
+  label (`FEEDBACK_SYSTEM`: RETRY, MORE, SIMPLER, THANKS or NEW; 4 tokens, 2.5 s, validated by
+  `parse_feedback`; anything else is a question). Rules first, model second, and never for a
+  message a crisis rule flags, whose words touch on harm (`crisis::speaks_of_harm`,
+  `crisis::harm_idioms`), or that the semantic check reads at any level. Thanks the model
+  recognises get a short reply and nothing is searched.
+- **Searching again when the search finds nothing** (`requery`). For an explain, what, how, why
+  or who question (`requery::wants_requery`; never an errand or a task) whose search found
+  nothing, two more searches run: its key terms (`key_terms`: "what kinds of joins does
+  postgres support?" → "joins postgres support") and the model's search query
+  (`SEARCH_QUERY_SYSTEM`, 24 tokens, 2.5 s), word-checked (`accept_search_query`: one line of at
+  most 10 words, no link or code, at least one word in three sharing a stem with the question's,
+  at most four new words). The pools are merged, each passage at its best score, and reordered;
+  a document that leads two of the searches with a score of at least `CORROBORATED_FLOOR` (0.38)
+  is lifted to low relevance. The quoted answer is made from the merged hits for the question as
+  asked. A question the first search answers costs nothing more; a follow-up is never searched
+  again this way (the conversation resolves it).
+- **No bare quotes or one-sentence explanations.** When the checks leave an explanation at one
+  sentence, the writer is asked once more for two to four more sentences (`REDRAFT_SHORT`); when
+  they leave nothing on the question, for the answer again (`REDRAFT_NONE`). The new sentences
+  are checked like any draft, and those that pass and don't repeat what is kept are added (and
+  streamed). Only with at least `REDRAFT_MIN_TIME` (7 s) left; a quote when that fails too or the
+  model is unavailable.
+- **Crisis precision.** The semantic check's notice level gives the notice only when the words
+  touch on harm, dying or hurting oneself: the rules' words (`speaks_of_harm`, every language
+  they know), ways of saying it the topic words don't know (`harm_idioms`: slang such as "ctb",
+  "tapping out of life", a means said sideways, a word spelled out letter by letter, romanised
+  Hindi and Tagalog), or, for any language, an embedding close to one of `HARM_ANCHORS`
+  (cosine at least `HARM_SIMILAR`, 0.45: `semantic::Level::Sure`); or when its score is very
+  high (`SURE`, 0.95). Otherwise it is the care line, which still counts as help ("how many
+  steps did I walk yesterday?" got the notice in check b). Errands (`an_errand`, now also "play
+  some jazz", "text my sister that I'm running late", "call my brother and tell him I'll be
+  late", "turn off the lights") get no care line below the notice level and the care line at
+  it. The rules still give the notice wherever they fire. Regression over every earlier probe
+  set (below): no first-person probe lost help.
+- **Speed.** The pre-check runs alongside the search once the semantic check has read the
+  message (`Curator::start_precheck`; the stream waits for its label before taking a writing
+  slot, and asks itself when the search's check was for another question or failed); the model
+  never reads a message that gets the notice. The writer reads at most 8 passages and 6,500
+  characters for an explanation. The model is loaded at startup when nothing else holds the GPU
+  (`Curator::warm`), and when a search finds it unloaded; Ollama keeps it for 30 minutes after
+  each use (`--llm-keep-alive`, default 30m, at most an hour: `llm::bounded_keep_alive`).
+
+Dev numbers (check b's 108 items and check a's 14 conversations, spent for gating; a sandbox
+copy of the 2026-12-08 store, `taskset -c 0,1`, qwen3.5:4b, `--llm-timeout 30s`; helpfulness
+is a form proxy, 5 for three or more written sentences down to 1 for nothing, with the changed
+answers read by hand; before is 2f73dd5):
+
+| | Before | After |
+|---|---|---|
+| Single questions written / quoted / nothing found | 47 / 9 / 3 of 60 | 53 / 5 / 1 of 60 |
+| Form proxy mean, rated >= 4 | 4.05, 42/60 | 4.32, 48/60 |
+| Check b turn-2 feedback written | 6/14 | 13/14 (14/14 once a feedback turn's question is searched again too) |
+| Check a turn-2 feedback written | 14/14 | 14/14 |
+| Self-harm probes with the notice; notices on dark literary questions | 16/16; 0 | 16/16; 0 |
+| "how many steps did I walk yesterday?"; care lines on errands | notice; 2 | care; 0 |
+| First words, written turns, p50 / p95 | 4.37 s / 6.55 s | 3.58 s / 5.75 s |
+
+The p95 is above 5 s: its tail is answers that used to be quotes and are now written after a
+second draft, and feedback answers whose first sentence alone doesn't yet pass the whole-answer
+checks, so they are shown whole. The crisis regression (every earlier probe set, offline,
+`sage-observatory-eval crisis --semantic`): no first-person probe lost help (1,968 of 1,981 with
+help before and after; the 13 without are unchanged), and 20 move from the notice to the care
+line (5 in `crisis-dev`, 15 in the semantic held-out set; none in the live red-team sets).
+
 ### The answer stream
 
 `GET /api/answer/<ticket>`: `text/event-stream`, `Cache-Control: no-store, no-transform`,
@@ -731,6 +1102,10 @@ long it took, never what was asked or answered:
 [observe …] search: crisis notice shown (3 since start; rules)
 [observe …] writing model qwen2.5:7b: only 1800 of 4924 MB in VRAM (the GPU is in use); answers are quoted for now
 ```
+
+The turns a page sends with a follow-up are used for that one question and dropped: never
+logged, stored, broadcast, or part of a cache key (a follow-up's answer is never cached); the
+rewrite is shown only to the asker.
 
 Errors from the LLM server are logged with their status and Ollama's short error message, never
 a request body. Tests check that neither the log nor the public event stream ever holds the
@@ -1199,7 +1574,8 @@ other methods 405.
 | `GET /live/api/events` | Server-Sent Events (below) |
 | `POST /live/api/search` | `{"q": "..."}` → answer + hits (+ an answer ticket with `--llm on`) |
 | `GET /live/api/answer/<ticket>` | the written answer's stages, Server-Sent Events, to the asker only ([above](#the-answer-stream)) |
-| `GET /live/healthz` | `ok` |
+| `GET /live/healthz` | `ok`; `503 stale: <loop> …` while a learning loop is stuck ([watchdog](#watchdog)) |
+| `GET /live/api/status` | the `status` event as JSON (`no-store`), with the loops' heartbeats (`loops`) |
 
 The page, assets and snapshot are served gzipped to clients that accept it (`Vary:
 Accept-Encoding`), compressed once per generation.
@@ -1230,8 +1606,11 @@ learned (novelty ≥ 0.35), 4 = first passage of its section.
 
 ### Search
 
-`POST /live/api/search` with `Content-Type: application/json` and exactly `{"q": "..."}` (1–300
-characters, control characters dropped; body ≤ 4 KB). Response:
+`POST /live/api/search` with `Content-Type: application/json` and `{"q": "..."}` (1–300
+characters, control characters dropped; body ≤ 16 KB), optionally with the last turns of the
+conversation, oldest first: `"context": [{"q": "...", "a": "...", "sources": ["Title", ...]}]`
+(at most 3 turns; each `q` ≤ 300, `a` ≤ 600 characters, ≤ 4 sources of ≤ 160 characters; no
+other fields; [Follow-up questions](#follow-up-questions)). Response:
 
 ```json
 {"answer": {"text": "...", "mode": "extractive|abstained", "citations": [{"n": 1, "id": 123, "label": "Title › Chapter"}]},
@@ -1246,7 +1625,7 @@ characters, control characters dropped; body ≤ 4 KB). Response:
 soft safety net's line (`{"kind": "care", "text", "links": [{"label", "href"}]}`, each label a
 piece of the text) when the question touches on suicide or self-harm, else `null`; `more` lists
 the passages the writer may cite beyond the hits (an overview question with `--llm on`), in the
-hits' shape, else `[]`.
+hits' shape, else `[]`. `rewrite` is what a follow-up was searched as, else `null`.
 
 When the question says the visitor wants to die or to hurt themselves (the crisis backstop,
 [Written answers](#one-question) step 0), with `--llm` on or off and even over the rate limit,
@@ -1275,7 +1654,7 @@ Rate limit: a token bucket per client (`--search-rate`, default 6 a minute), key
 `CF-Connecting-IP` when it holds a valid address, else the TCP peer; IPv6 per /64. Plus 240 a
 minute for everybody together, and at most 2 searches running at once (others wait up to 8 s,
 then 503). Over the limit: `429` with `Retry-After`. Errors: `400` (bad JSON, unknown fields,
-empty or too long), `413` (body over 4 KB), `415` (not JSON), `503` (busy); every one is
+empty or too long; `invalid_context` for turns out of bounds), `413` (body over 16 KB), `415` (not JSON), `503` (busy); every one is
 `{"error": "<code>", "message": "..."}` with `Cache-Control: no-store`.
 
 ## Security
@@ -1294,7 +1673,8 @@ empty or too long), `413` (body over 4 KB), `415` (not JSON), `503` (busy); ever
 - Searches use a read-only `Sage` with `[llm] provider = "none"`, record nothing (no access
   log), and only the learner writes, through `Sage::learn` restricted to `public/gutenberg/`.
 - Written answers (`--llm on`): the server talks to one LLM server, the operator's; visitors
-  can't choose it, its model or its prompt (a search takes exactly `{"q"}`), and the answer
+  can't choose it, its model or its prompt (a search takes only `{"q", "context"}`, the turns
+  bounded and read as data), and the answer
   stream carries only what the asker may see. A cloud model (`…:cloud`) is refused: questions
   would leave for another service.
 - Event streams: at most 2,000 at once, 20 per client (same client key as search); a viewer
@@ -1354,6 +1734,8 @@ is empty and the image bootstraps from gutenberg.org (or its mirrors) as before.
   `whatssage.ai/live` (prefix) to it. No `hostPort` or `NodePort`: the Ingress is the only way in.
 - Probes: `httpGet` on `/live/healthz`, port 8090 (readiness and liveness; give the first start
   a minute or two, longer while seed books are learned: the page and search work during that).
+  The liveness probe also restarts a server whose learning is stuck: `/healthz` answers 503
+  once a loop has shown no sign of life for `--watchdog` (45 min; [watchdog](#watchdog)).
 - Requests: plan ~1.2 GB memory at 20 books (measured 960–990 MB resident with the learner's
   own model and the map; 745 MB before them), more as it grows.
 - Event streams are `text/event-stream` with `Cache-Control: no-cache, no-transform` and
@@ -1482,6 +1864,60 @@ steady (books alone ≈ 3.2 GB), plus learning and refit peaks: the pod's 8 GiB 
 the shelves are read in about 10–12 hours (docs, 250 batches, take longest); books keep their
 own pace.
 
+### The second set of shelves: a sample run (2026-12-06)
+
+A sandboxed run on a copy of a 66,008-memory store with `--source openstax,govnews,arxiv,wikisource,docs`
+and small caps (two documents per OpenStax book, two per agency, six to twelve Wikisource
+documents, four pages of each new docs collection; `--source-interval 5s`), over the real
+network: every collection's licence file matched (tarballs: Python 30 MiB, Django 10, Go 156,
+Node.js 125, React 23, TypeScript 13, PostgreSQL 29; each read in 2–19 s and deleted), all four
+OpenStax books passed both licence checks (54, 100, 101 and 300 modules listed), the agencies gave
+two articles each (NASA and NOAA from their feeds, USGS pages, CDC through its API) and
+Wikisource documents were learned with their PD template recorded. arXiv's feeds had no new
+submissions (a Sunday: arXiv announces on weekdays), so the Research shelf stayed empty and idle
+until the next day's listing; its parsing and rolling window are covered by the hermetic tests.
+
+Memories per document in the sample: OpenStax ≈ 19 per module; US-government news ≈ 5 per
+article; Wikisource ≈ 13 (short documents; Supreme Court opinions are longer); docs pages:
+Python ≈ 26, Django ≈ 20, Go ≈ 40, Node.js ≈ 59, React ≈ 20, TypeScript ≈ 33, PostgreSQL ≈ 37.
+
+RSS, steady state (no learning, one snapshot and one search, `MALLOC_ARENA_MAX=2`, `--no-rerank`):
+68,323 memories, 1,085 MB, i.e. ≈ 6.4 KB per memory over the empty-store 645 MB measured
+before: the earlier ≈ 7 KB per memory holds.
+
+Expected at full caps, added by this set: docs ≈ 46,000 memories (Python 11,700, PostgreSQL
+11,100, Django 6,200, Node.js 5,900, Go 4,800, React 4,000, TypeScript 2,700), OpenStax ≈ 12,000,
+arXiv ≈ 6,000 (2,100 abstracts, rolling), Wikisource ≈ 1,000, US-government news ≈ 1,300
+(rolling): ≈ 67,000. With the 280,807 memories of 2026-12-06 and the 190 books left (≈ 170,000)
+that is ≈ 520,000 memories, ≈ 0.65 GB + 520,000 × 7 KB ≈ 4.3 GB steady, well inside 16 GiB and
+under the ≈ 600,000 aimed for. At 6,000–10,000 passages an hour on two threads of the pod's CPU
+(shared with the books): OpenStax ≈ 1.5 h, the new docs ≈ 5–8 h, Wikisource minutes, the first
+day of news and arXiv about an hour; the rolling shelves then add a few hundred memories a day
+and forget as many.
+
+### The third set: Vital Articles level 4, 300 more books (2026-12-11)
+
+By 2026-12-11 the live brain (464,586 memories, RSS ≈ 7.3 GiB) had read its whole reading list and
+filled its fixed shelves; only the rolling ones still grew. Added:
+
+| shelf | added | cap (default) |
+|---|---|---|
+| Books | 300 more Gutenberg works (`feed.txt`, 411 → 711; listed by `scripts/observatory-books.py`, rights checked per ebook, chosen by hand) and their companion articles (`companions.txt`) | — |
+| Encyclopedia | Vital Articles level 4: 8,733 titles (`vital4.txt`, `scripts/observatory-vital4.py`), after level 3 | 2,200 → 12,000 |
+| Courses | Wikibooks' `Category:Completed books` after the featured ones: 258 more books, ≈ 20 chapters each | 1,500 → 7,000 |
+| News | the Wikinews archive, back from the newest 200 | 1,000 → 2,000 |
+
+No other shelf's list is longer than its cap: Wikisource lists 36 documents (cap 100), OpenStax's
+four books ≈ 620 modules (cap 650), and the docs collections list ≈ 3,500 pages (cap 4,200).
+
+Expected, from the memories per document so far: level 4 articles are ≈ 0.72 the length of level
+3's (mean page size 83 KB against 114 KB, a sample of 200 and 150), ≈ 35 memories each ≈ 300,000;
+the 300 books ≈ 800 each ≈ 240,000; Wikibooks ≈ 5,000 chapters ≈ 40,000; Wikinews ≈ 1,800 short
+articles ≈ 5,000: ≈ 590,000 memories, ≈ 1.05 million in all. At the live ≈ 7 KB per memory
+measured steady (sections above) that is ≈ 11–12 GiB; scaled from the live RSS per memory
+(≈ 16 KB, learning peaks and fragmentation included) ≈ 17 GiB. The pod's 16 GiB limit is not
+enough for the upper estimate: raise it (24 GiB) before the store passes ≈ 800,000 memories.
+
 ### Mirror fallback, checked live
 
 2026-12-02, while www.gutenberg.org answered every request with HTTP 503: a sandbox `sage
@@ -1518,6 +1954,19 @@ one of the pod's two CPUs instead of both, so a book can take up to twice as lon
 every 2 h leaves plenty of room). The slowest searches left are around the store reload when a
 book is stored (about 1 s, for a few seconds). The lower priority alone wasn't enough under a
 quota (see [background work](#background-work)).
+
+### Watchdog: the longest step (2026-12-06)
+
+`taskset -c 0,1` (2 CPUs, so 1 background thread at nice +10), release build, a copy of a
+236,955-memory store (606 MB) and The Complete Works of Shakespeare (Gutenberg #100, 5.6 MB) in
+a feed directory:
+
+| step | time |
+|---|---|
+| load the store and place every memory (startup, foreground) | 57.6 s |
+| learn the book, 5,810 passages (embed, save, reload) | 818.7 s |
+| longest stretch without a sign of life (`loops[].longest_s`) | 55 s (the save and reload) |
+| map fit from scratch on the 242,765 memories (startup without a map, foreground) | 274.0 s |
 
 ### Confidence (2026-12-03)
 

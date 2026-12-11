@@ -1,0 +1,1 @@
+documents by kind {'docs': 3159, 'govnews': 114, 'openstax': 539, 'self': 5, 'wikibooks': 1219, 'wikinews': 198, 'wikipedia': 1396, 'wikisource': 36} books 317
