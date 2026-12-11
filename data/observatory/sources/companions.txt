@@ -2,12 +2,14 @@
 # For every book: its English Wikipedia article and its author's, learned like the Vital
 # Articles (CC BY-SA 4.0, attributed per article), companions of learned books first.
 #
-# Made 2026-12-03 by scripts/observatory-companions.py: Wikidata (P2034 Project Gutenberg
+# Made 2026-12-11 by scripts/observatory-companions.py: Wikidata (P2034 Project Gutenberg
 # ebook ID, editions followed to their work by P629; P50 author), every article checked to be no
 # disambiguation page and to name the author in its lead (a Wikidata article sharing no word with
 # the work's title gives way to a plain-title search match); else the Wikipedia search API when
 # exactly one result has the title (a plain title first) and names the author.
-# 316 of 411 books matched (215 via Wikidata, 101 via search); 379 with an author article.
+# 501 of 711 books matched; 617 with an author article. The 411 books listed before 2026-12-11
+# keep their matches of 2026-12-03; of the new ones, three were corrected by hand after review
+# (67098: the book's own article, not its sequel's; 10: no author; 360: a redirect to the author).
 #
 # <gutenberg id> | <article, or - for no confident match> | <author article, or ->
 1342 | Pride and Prejudice | Jane Austen
@@ -421,8 +423,310 @@
 5076 | The Spoilers (Beach novel) | Rex Beach
 131 | The Pilgrim's Progress | John Bunyan
 1097 | Mrs. Warren's Profession | George Bernard Shaw
+731 | The History of the Decline and Fall of the Roman Empire | Edward Gibbon
+2848 | Antiquities of the Jews | Josephus
+1251 | Le Morte d'Arthur | Thomas Malory
+67098 | Winnie-the-Pooh (book) | A. A. Milne
+2017 | - | -
+11030 | Incidents in the Life of a Slave Girl | Harriet Jacobs
+3800 | - | Baruch Spinoza
+6087 | The Vampyre | John William Polidori
+10 | King James Version | -
+1250 | Anthem (novella) | Ayn Rand
+33283 | Calculus Made Easy | Silvanus P. Thompson
+23700 | The Decameron | Giovanni Boccaccio
+852 | Democracy and Education | John Dewey
+902 | The Happy Prince and Other Tales | Oscar Wilde
+139 | The Lost World (Doyle novel) | Arthur Conan Doyle
+3177 | Roughing It | Mark Twain
+2376 | Up from Slavery | Booker T. Washington
+21765 | - | Ovid
+20439 | - | -
+201 | Flatland | Edwin Abbott Abbott
+146 | A Little Princess | Frances Hodgson Burnett
+2850 | The Jewish War | Josephus
+512 | Mosses from an Old Manse | Nathaniel Hawthorne
+16643 | - | Ralph Waldo Emerson
+14591 | - | Johann Wolfgang von Goethe
+4367 | Personal Memoirs of U. S. Grant | -
+24518 | - | -
+3781 | The Jewel of Seven Stars | Bram Stoker
+37134 | The Elements of Style | William Strunk Jr.
+45368 | The Outline of History | H. G. Wells
+22381 | - | -
+1365 | - | Henry Wadsworth Longfellow
+10136 | - | Isabella Beeton
+708 | The Princess and the Goblin | George MacDonald
+47 | Anne of Avonlea | Lucy Maud Montgomery
+19322 | The Antichrist (book) | Friedrich Nietzsche
+375 | An Occurrence at Owl Creek Bridge | Ambrose Bierce
+1874 | The Railway Children | E. Nesbit
+202 | My Bondage and My Freedom | Frederick Douglass
+10615 | - | John Locke
+54 | The Marvelous Land of Oz | L. Frank Baum
+7452 | Autobiography of a Yogi | -
+51 | Anne of the Island | Lucy Maud Montgomery
+9622 | Lyrical Ballads | William Wordsworth
+21279 | 2 B R 0 2 B | Kurt Vonnegut
+16287 | - | William James
+20239 | De architectura | Vitruvius
+7439 | English Fairy Tales | -
+8419 | - | -
+20411 | The Witch-Cult in Western Europe | Margaret Murray
+3623 | The Golden Bough | James George Frazer
+5160 | - | -
+1450 | Pollyanna | Eleanor H. Porter
+14975 | - | Ida B. Wells
+2274 | How to Live on 24 Hours a Day | Arnold Bennett
+130 | Orthodoxy (book) | G. K. Chesterton
+11757 | The Velveteen Rabbit | Margery Williams
+23684 | Keats–Shelley Memorial House | John Keats
+940 | The Last of the Mohicans | James Fenimore Cooper
+72 | Thuvia, Maid of Mars | Edgar Rice Burroughs
+25282 | Jewish state | Theodor Herzl
+28247 | - | Agnes Mary Clerke
+1152 | - | -
+503 | - | Andrew Lang
+1726 | Theaetetus (dialogue) | Plato
+22298 | - | James Slough Zerbe
+1448 | Heidi | Johanna Spyri
+8486 | Ghost Stories of an Antiquary | M. R. James
+8601 | - | Alfred, Lord Tennyson
+398 | - | -
+501 | The Story of Doctor Dolittle | Hugh Lofting
+15776 | The Economic Consequences of the Peace | John Maynard Keynes
+2527 | The Sorrows of Young Werther | Johann Wolfgang von Goethe
+4018 | - | -
+7700 | Lysistrata | Aristophanes
+5669 | Considerations on Representative Government | John Stuart Mill
+15735 | - | George Washington Williams
+11870 | The Country of the Blind | H. G. Wells
+14977 | - | Ida B. Wells
+17 | Book of Mormon | Joseph Smith
+1321 | The Waste Land | T. S. Eliot
+12814 | - | Mabel Cook Cole
+2350 | His Last Bow | Arthur Conan Doyle
+64 | The Gods of Mars | Edgar Rice Burroughs
+15210 | Darkwater: Voices from Within the Veil | W. E. B. Du Bois
+14264 | - | -
+1642 | Euthyphro | Plato
+599 | Vanity Fair (novel) | William Makepeace Thackeray
+21500 | - | Lucy Aikin
+18247 | The Last Man | Mary Shelley
+45109 | Enchiridion of Epictetus | Epictetus
+507 | Adam Bede | George Eliot
+35916 | - | -
+13 | The Hunting of the Snark | Lewis Carroll
+39863 | - | -
+10148 | The Merry Adventures of Robin Hood | Howard Pyle
+389 | The Great God Pan | Arthur Machen
+544 | Anne's House of Dreams | Lucy Maud Montgomery
+13707 | Twice-Told Tales | Nathaniel Hawthorne
+4352 | Laughter (book) | Henri Bergson
+2885 | The House of the Wolfings | William Morris
+10376 | American Indian Stories | Zitkala-Ša
+7256 | The Gift of the Magi | O. Henry
+21076 | The First Six Books of the Elements of Euclid | -
+30107 | Principles of Political Economy | John Stuart Mill
+25609 | A Child's Garden of Verses | Robert Louis Stevenson
+4361 | Memoirs of General W.T. Sherman | William Tecumseh Sherman
+16921 | Plague Ship | Andre Norton
+22373 | - | -
+4583 | Dialogues Concerning Natural Religion | David Hume
+13789 | - | -
+10897 | The Wendigo (novella) | Algernon Blackwood
+624 | Looking Backward | Edward Bellamy
+4320 | An Enquiry Concerning the Principles of Morals | David Hume
+28553 | - | -
+754 | The Story of Mankind | Hendrik Willem van Loon
+13437 | - | -
+2800 | - | -
+21300 | - | -
+68 | The Gods of Mars | Edgar Rice Burroughs
+778 | Five Children and It | E. Nesbit
+14314 | - | Emily Post
+25447 | - | Bertrand Russell
+540 | - | Andrew Lang
+885 | An Ideal Husband | Oscar Wilde
+2788 | Little Men | Louisa May Alcott
+12753 | - | -
+2040 | Confessions of an English Opium-Eater | Thomas De Quincey
+17611 | Summa Theologica | Thomas Aquinas
+903 | The White Company | Arthur Conan Doyle
+4800 | - | Percy Bysshe Shelley
+836 | The Phoenix and the Carpet | E. Nesbit
+22766 | - | James Slough Zerbe
+470 | Heretics (book) | G. K. Chesterton
+8106 | - | -
+10947 | - | -
+169 | The Well at the World's End | William Morris
+17306 | The Condition of the Working Class in England | Friedrich Engels
+22994 | - | -
+29728 | - | -
+479 | Little Lord Fauntleroy | Frances Hodgson Burnett
+11438 | The Willows (story) | Algernon Blackwood
+4723 | A Treatise Concerning the Principles of Human Knowledge | George Berkeley
+12101 | - | Benjamin Griffith Brawley
+22456 | - | Virgil
+456 | The Door in the Wall (short story) | H. G. Wells
+689 | The Kreutzer Sonata | Leo Tolstoy
+3072 | - | -
+29614 | The Game of Rat and Dragon | Cordwainer Smith
+15250 | - | -
+1300 | Riders of the Purple Sage | Zane Grey
+543 | Main Street (novel) | Sinclair Lewis
+17700 | - | W. E. B. Du Bois
+2044 | The Education of Henry Adams | Henry Adams
+517 | The Emerald City of Oz | L. Frank Baum
+610 | Idylls of the King | Alfred, Lord Tennyson
+23066 | - | -
+871 | - | Epictetus
+10002 | The House on the Borderland | William Hope Hodgson
+498 | Rebecca of Sunnybrook Farm | Kate Douglas Wiggin
+17366 | Notes on Nursing | -
+17851 | - | Mary Prince
+3253 | - | -
+2569 | The Day's Work | Rudyard Kipling
+8164 | My Man Jeeves | P. G. Wodehouse
+19139 | - | -
+2529 | The Analysis of Mind | Bertrand Russell
+8299 | - | -
+45858 | - | -
+24280 | Endymion (poem) | John Keats
+30486 | Shirley (novel) | Charlotte Brontë
+2526 | Yoga Sutras of Patanjali | Patanjali
+10662 | The Night Land | William Hope Hodgson
+420 | Dorothy and the Wizard in Oz | L. Frank Baum
+1515 | The Merchant of Venice | William Shakespeare
+12233 | Stonewall Jackson and the American Civil War | -
+17860 | - | Hans Christian Andersen
+6798 | - | Friedrich Schiller
+26163 | Creative Evolution (book) | Henri Bergson
+24882 | - | J. Franklin Jameson
+486 | Ozma of Oz | L. Frank Baum
+409 | Poems on Various Subjects, Religious and Moral | Phillis Wheatley
+654 | Grace Abounding to the Chief of Sinners | John Bunyan
+10554 | Right Ho, Jeeves | P. G. Wodehouse
+6317 | Sailing Alone Around the World | Joshua Slocum
+225 | At the Back of the North Wind | George MacDonald
+1156 | Babbitt (novel) | Sinclair Lewis
+3261 | News from Nowhere | William Morris
+917 | Barnaby Rudge | Charles Dickens
+22169 | - | -
+15114 | The Laws of Thought | George Boole
+123 | At the Earth's Core (novel) | Edgar Rice Burroughs
+678 | The Cricket on the Hearth | Charles Dickens
+15263 | The Underground Railroad (Still) | William Still
+847 | Lays of Ancient Rome | Thomas Babington Macaulay
+1635 | Ion (dialogue) | Plato
+38769 | A Course of Pure Mathematics | G. H. Hardy
+2995 | - | -
+36020 | - | -
+126 | The Poison Belt | Arthur Conan Doyle
+15489 | - | -
+7128 | - | -
+28020 | History of Woman Suffrage | Elizabeth Cady Stanton
+1685 | The Mystery of the Yellow Room | Gaston Leroux
+551 | The Land That Time Forgot (novel) | Edgar Rice Burroughs
+2162 | Anarchism and Other Essays | Emma Goldman
+13650 | - | Edward Lear
+770 | The Story of the Treasure Seekers | E. Nesbit
+24737 | - | Padraic Colum
+16772 | - | -
+27365 | Tales of Space and Time | H. G. Wells
+23031 | - | -
+22153 | - | -
+16653 | - | -
+5321 | - | -
+4362 | - | -
+32032 | Second Variety | Philip K. Dick
+10150 | Dracula's Guest | Bram Stoker
+25502 | - | -
+18500 | - | Robert Burns
+28696 | - | Lewis Carroll
+5998 | Waverley (novel) | Walter Scott
+1153 | The Chessmen of Mars | Edgar Rice Burroughs
+14417 | - | -
+2124 | - | -
+99 | - | Frederick Douglass
+14241 | - | -
+6340 | - | Stephen Leacock
+1015 | The Oregon Trail: Sketches of Prairie and Rocky-Mountain Life | Francis Parkman
+1059 | The World Set Free | H. G. Wells
+13871 | The Practice of the Presence of God | Brother Lawrence
+10122 | - | Robert Graves
+2038 | - | Julian Hawthorne
+3285 | The Deerslayer | James Fenimore Cooper
+8700 | - | Ernst Haeckel
+25012 | - | Friedrich Nietzsche
+149 | - | Edgar Rice Burroughs
+13015 | Tales of Old Japan | -
+25420 | - | -
+4341 | Mutual Aid: A Factor of Evolution | Peter Kropotkin
+955 | The Patchwork Girl of Oz | L. Frank Baum
+7025 | Rob Roy (novel) | Walter Scott
+353 | In Flanders Fields | John McCrae
+9411 | - | -
+4240 | Women in Love | D. H. Lawrence
+11666 | The Conjure Woman | Charles W. Chesnutt
+50133 | The Dunwich Horror | H. P. Lovecraft
+1972 | - | -
+1743 | - | H. G. Wells
+360 | - | Pierre-Joseph Proudhon
+1298 | The Virginian (novel) | Owen Wister
+1468 | - | Thomas Babington Macaulay
+22693 | - | -
+25267 | - | Camille Flammarion
+989 | - | Baruch Spinoza
+31516 | - | Philip K. Dick
+262 | - | Rupert Brooke
+589 | Catriona (novel) | Robert Louis Stevenson
+471 | The Bride of Lammermoor | Walter Scott
+20606 | The Magic City (novel) | E. Nesbit
+1565 | The Last Days of Pompeii | Edward Bulwer-Lytton
+34856 | - | -
+36462 | - | Thomas Malory
+14833 | Varney the Vampire | Thomas Peckett Prest
+4763 | The Game of Logic | Lewis Carroll
+337 | - | Charles Eastman
+12750 | The Stolen Bacillus and Other Incidents | H. G. Wells
+1016 | - | Baruch Spinoza
+1567 | - | T. S. Eliot
+677 | - | Charles Kingsley
+699 | A Child's History of England | Charles Dickens
+27378 | - | -
+958 | Rinkitink in Oz | L. Frank Baum
+1911 | - | Martin Luther
+854 | A Woman of No Importance | Oscar Wilde
+2988 | - | Albert Paine
+4558 | The Luck of Barry Lyndon | William Makepeace Thackeray
+1872 | The Red House Mystery | A. A. Milne
+1493 | Legends of the Jews | Louis Ginzberg
+837 | The Story of the Amulet | E. Nesbit
+3327 | Bulfinch's Mythology | Thomas Bulfinch
+7097 | - | -
+8209 | - | John Keats
+13468 | The New Jerusalem (Chesterton book) | G. K. Chesterton
+646 | The Coral Island | R. M. Ballantyne
+20857 | Spacehounds of IPC | E. E. Smith
+338 | Old Indian Legends | Zitkala-Ša
+20885 | - | Mary Antin
+6312 | Representative Men | Ralph Waldo Emerson
+17384 | - | David Hilbert
+23731 | A Martian Odyssey | Stanley G. Weinbaum
+238 | Dear Enemy (novel) | Jean Webster
+5164 | The Beetle (novel) | Richard Marsh (author)
+4391 | - | René Descartes
+3317 | - | Philip Gibbs
+19221 | - | Francis Turner Palgrave
+5348 | Ragged Dick | Horatio Alger
+2892 | Irish Fairy Tales | James Stephens (author)
+7864 | - | -
+2323 | - | -
 #
-# No confident match for the work (95):
+# No confident match for the work (210):
+#   360: What is Property? (Pierre-Joseph Proudhon)
+#   674: Plutarch: Lives of the noble Grecians and Romans (Plutarch)
 #   996: Don Quixote (Miguel de Cervantes Saavedra)
 #   1597: Andersen's Fairy Tales (Hans Christian Andersen)
 #   521: The Life and Adventures of Robinson Crusoe (Daniel Defoe)
@@ -456,7 +760,6 @@
 #   586: Religio Medici, Hydriotaphia, and the Letter to a Friend (Thomas, Sir Browne)
 #   204: The innocence of Father Brown (G. K. Chesterton)
 #   35451: Medea of Euripides (Euripides)
-#   674: Plutarch: Lives of the noble Grecians and Romans (Plutarch)
 #   2808: Treatises on Friendship and Old Age (Marcus Tullius Cicero)
 #   70175: The secret of Father Brown (G. K. Chesterton)
 #   779: The Tragical History of Doctor Faustus From the Quarto of 1604 (Christopher Marlowe)
@@ -518,3 +821,117 @@
 #   14322: The Electra of Euripides Translated into English rhyming verse (Euripides)
 #   5062: The Winds of Chance (Rex Beach)
 #   808: The Complete Plays of Gilbert and Sullivan (Arthur Sullivan)
+#   2017: Dhammapada, a Collection of Verses; Being One of the Canonical Books of the Buddhists (F. Max Müller)
+#   3800: Ethics (Baruch Spinoza)
+#   21765: The Metamorphoses of Ovid, Books I-VII (Ovid)
+#   20439: Susan B. Anthony Rebel, Crusader, Humanitarian (Alma Lutz)
+#   16643: Essays by Ralph Waldo Emerson (Ralph Waldo Emerson)
+#   14591: Faust [part 1]. Translated Into English in the Original Metres (Johann Wolfgang von Goethe)
+#   24518: Memoirs of Extraordinary Popular Delusions and the Madness of Crowds (Charles Mackay)
+#   22381: Myths and Legends of Ancient Greece and Rome (E. M. Berens)
+#   1365: The Complete Poetical Works of Henry Wadsworth Longfellow (Henry Wadsworth Longfellow)
+#   10136: The Book of Household Management (Isabella Beeton)
+#   10615: An Essay Concerning Humane Understanding, Volume 1 MDCXC, Based on the 2nd Edition, Books 1 and 2 (John Locke)
+#   16287: Talks To Teachers On Psychology; And To Students On Some Of Life's Ideals (William James)
+#   8419: The Journals of Lewis and Clark, 1804-1806 (Meriwether Lewis)
+#   5160: The Mabinogion (Lady Charlotte Guest)
+#   14975: Southern Horrors: Lynch Law in All Its Phases (Ida B. Wells-Barnett)
+#   28247: A Popular History of Astronomy During the Nineteenth Century Fourth Edition (Agnes M. Clerke)
+#   1152: The Story of the Volsungs (Volsunga Saga); with Excerpts from the Poetic Edda (Eiríkr Magnússon)
+#   503: The Blue Fairy Book (Andrew Lang)
+#   22298: Practical Mechanics for Boys (James Slough Zerbe)
+#   8601: The Early Poems of Alfred Lord Tennyson (Alfred Tennyson)
+#   398: The First Book of Adam and Eve (Rutherford Hayes Platt)
+#   4018: Japanese Fairy Tales (Yei Theodora Ozaki)
+#   15735: History of the Negro Race in America from 1619 to 1880. Vol 1 Negroes as Slaves, as Soldiers, and as Citizens (George Washington Williams)
+#   14977: The Red Record Tabulated Statistics and Alleged Causes of Lynching in the United States (Ida B. Wells-Barnett)
+#   12814: Philippine Folk Tales (Mabel Cook Cole)
+#   14264: The Practice and Science of Drawing (Harold Speed)
+#   21500: Memoirs of the Court of Queen Elizabeth (Lucy Aikin)
+#   35916: A History of the Growth of the Steam-Engine (Robert Henry Thurston)
+#   39863: The Montessori Method Scientific Pedagogy as Applied to Child Education in 'The Children's Houses' with Additions and (Maria Montessori)
+#   22373: Russian Fairy Tales: A Choice Collection of Muscovite Folk-lore (W. R. S. Ralston)
+#   13789: Great Britain and the American Civil War (Ephraim Douglass Adams)
+#   28553: How it Works Dealing in simple language with steam, electricity, light, heat, sound, hydraulics, optics, etc., and with (Archibald Williams)
+#   13437: Best Russian Short Stories (Thomas Seltzer)
+#   2800: The Koran (Al-Qur'an) (J. M. Rodwell)
+#   21300: Cowboy songs, and other frontier ballads (John Avery Lomax)
+#   14314: Etiquette (Emily Post)
+#   25447: Mysticism and Logic and Other Essays (Bertrand Russell)
+#   540: The Red Fairy Book (Andrew Lang)
+#   12753: The Legends of King Arthur and His Knights (James Knowles)
+#   4800: The Complete Poetical Works of Percy Bysshe Shelley — Complete (Percy Bysshe Shelley)
+#   22766: Electricity for Boys (James Slough Zerbe)
+#   8106: Captain Cook's Journal During His First Voyage Round the World Made in H. M. Bark "Endeavour", 1768-71 (James Cook)
+#   10947: The Best American Humorous Short Stories (Alexander Jessup)
+#   22994: The Frontier in American History (Frederick Jackson Turner)
+#   29728: Cookery and Dining in Imperial Rome (Apicius)
+#   12101: A Social History of the American Negro Being a History of the Negro Problem in the United States. Including A History (Benjamin Griffith Brawley)
+#   22456: The Aeneid of Virgil (Virgil)
+#   3072: Andersonville: A Story of Rebel Military Prisons (John McElroy)
+#   15250: Myths and Legends of China (E. T. C. Werner)
+#   17700: The Suppression of the African Slave Trade to the United States of America 1638-1870 (W. E. B. Du Bois)
+#   23066: The Prairie Traveler: A Hand-book for Overland Expeditions (Randolph B. Marcy)
+#   871: The Golden Sayings of Epictetus, with the Hymn of Cleanthes (Epictetus)
+#   17851: The History of Mary Prince, a West Indian Slave (Mary Prince)
+#   3253: The Papers and Writings of Abraham Lincoln, Complete (Abraham Lincoln)
+#   19139: The Buccaneers in the West Indies in the XVII Century (Clarence Henry Haring)
+#   8299: Filipino Popular Tales (Dean Spruill Fansler)
+#   45858: Lucian's True History (Lucian)
+#   17860: Stories from Hans Andersen (H. C. Andersen)
+#   6798: Aesthetical Essays of Friedrich Schiller (Friedrich Schiller)
+#   24882: Privateering and Piracy in the Colonial Period Illustrative Documents (J. Franklin Jameson)
+#   22169: The Story of the Barbary Corsairs (Stanley Lane-Poole)
+#   2995: Tacitus on Germany (Tacitus)
+#   36020: Slave Narratives: A Folk History of Slavery in the United States from Interviews with Former Slaves, Volume I, Alabama (Federal Writers' Project)
+#   15489: Dream Psychology: Psychoanalysis for Beginners (Sigmund Freud)
+#   7128: Indian Fairy Tales (Joseph Jacobs)
+#   13650: Nonsense Books (Edward Lear)
+#   24737: The Children of Odin: The Book of Northern Myths (Padraic Colum)
+#   16772: The Story of a Soul (L'Histoire d'une Âme): The Autobiography of St. Thérèse of Lisieux With Additional Writings and (Thérèse of Lisieux)
+#   23031: Wonderful Adventures of Mrs. Seacole in Many Lands (Mary Seacole)
+#   22153: Pagan and Christian Rome (Rodolfo Amedeo Lanciani)
+#   16653: Myths of Babylonia and Assyria (Donald A. Mackenzie)
+#   5321: Concerning the Spiritual in Art (Wassily Kandinsky)
+#   4362: Personal Memoirs of P. H. Sheridan, General, United States Army — Complete (Philip Henry Sheridan)
+#   25502: Hero-Myths & Legends of the British Race (M. I. Ebbutt)
+#   18500: The Complete Works of Robert Burns: Containing his Poems, Songs, and Correspondence. With a New Life of the Poet, and (Robert Burns)
+#   28696: Symbolic Logic (Lewis Carroll)
+#   14417: The Agamemnon of Aeschylus Translated into English Rhyming Verse with Explanatory Notes (Aeschylus)
+#   2124: A Record of Buddhistic Kingdoms Being an account by the Chinese monk Fa-hsien of travels in India and Ceylon (A.D. (Faxian)
+#   99: Collected Articles of Frederick Douglass (Frederick Douglass)
+#   14241: More English Fairy Tales (Joseph Jacobs)
+#   6340: Literary Lapses (Stephen Leacock)
+#   10122: Fairies and Fusiliers (Robert Graves)
+#   2038: The Lock and Key Library: Classic Mystery and Detective Stories: Modern English (Julian Hawthorne)
+#   8700: The Evolution of Man (Ernst Haeckel)
+#   25012: The Case of Wagner, Nietzsche Contra Wagner, and Selected Aphorisms. (Friedrich Nietzsche)
+#   149: The Lost Continent (Edgar Rice Burroughs)
+#   25420: The Early History of the Airplane (Orville Wright)
+#   9411: Legends of the Gods The Egyptian Texts, edited with Translations (E. A. Wallis Budge)
+#   1972: History of the Britons (Historia Brittonum) (Nennius)
+#   1743: Twelve Stories and a Dream (H. G. Wells)
+#   1468: The History of England, from the Accession of James II — Volume 1 (Thomas Babington Macaulay)
+#   22693: A Book of Myths (Jean Lang)
+#   25267: Astronomy for Amateurs (Camille Flammarion)
+#   989: Theologico-Political Treatise — Part 1 (Baruch Spinoza)
+#   31516: The Eyes Have It (Philip K. Dick)
+#   262: The Collected Poems of Rupert Brooke (Rupert Brooke)
+#   34856: My own story (Emmeline Pankhurst)
+#   36462: King Arthur and the Knights of the Round Table (Thomas Malory)
+#   337: Indian Boyhood (Charles A. Eastman)
+#   1016: On the Improvement of the Understanding (Baruch Spinoza)
+#   1567: Poems (T. S. Eliot)
+#   677: The Heroes; Or, Greek Fairy Tales for My Children (Charles Kingsley)
+#   27378: The Story of the Heavens (Robert S. Ball)
+#   1911: Concerning Christian Liberty; with Letter of Martin Luther to Pope Leo X. (Martin Luther)
+#   2988: Mark Twain: A Biography. Complete (Albert Bigelow Paine)
+#   7097: Autobiography of Ma-ka-tai-me-she-kia-kiak, or Black Hawk (Black Hawk)
+#   8209: Poems 1817 (John Keats)
+#   20885: The Promised Land (Mary Antin)
+#   17384: The Foundations of Geometry (David Hilbert)
+#   4391: Selections from the Principles of Philosophy (René Descartes)
+#   3317: Now It Can Be Told (Philip Gibbs)
+#   19221: The Golden Treasury Of the Best Songs and Lyrical Poems in the English Language (Francis Turner Palgrave)
+#   7864: The Mahabharata of Krishna-Dwaipayana Vyasa Translated into English Prose Adi Parva (Kisari Mohan Ganguli)
+#   2323: Recollections and Letters of General Robert E. Lee (Robert E. Lee)
