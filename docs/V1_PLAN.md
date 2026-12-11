@@ -44,6 +44,31 @@ v0.8.1 hardening -> v0.9 memory & quality -> v0.10 dreaming + private Observator
   site complete (gate 11), then the 2-week soak (gate 12).
 - **1.0:** the release candidate, unchanged, once the soak passes.
 
+## Progress
+
+Where each gate stands after a release (measured, not claimed; the gate is met only when
+measured on the release candidate).
+
+- **v0.8.1:** gate 1 (installer tested in CI on every release and in a dry run) and gate 8
+  (cargo-deny clean; the v0.6 network removed).
+- **v0.9.0:**
+  - Gate 2, storage half: append-only saves (store format 2, `docs/STORE_FORMAT.md`), the
+    kill-during-learn/forget/save/compact test (`tests/store_crash.rs`, run at
+    `SAGE_CRASH_ITERS=100` for the release: 100/100 without loss), torn-log and racing-reader
+    tests, and migrations tested from 0.6 (`hdc_store.bin`), 0.7/0.8 (format 1, a fixture
+    written by 0.8.1's store code) to format 2. Still open: the semver freeze of the format and
+    the CLI/MCP interface at 1.0-rc.
+  - Gate 3, abstention part: key-entity coverage; on the `eval/abstain-dev` holdout search
+    abstains on 22 of 33 near-miss and 22 of 22 out-of-domain questions with no answerable
+    question lost (`eval/results/abstention-v0.9.md`). The sealed split is run once, at RC.
+  - Gate 9: `sage watch` for folders, files and URLs, built to a pre-registered spec
+    (`docs/WATCH_SPEC.md`); MCP conformance harness in CI (`.github/workflows/mcp.yml`) and
+    Claude Code end to end (`eval/mcp/RESULTS.md`). **Pending:** the manual Claude Desktop and
+    Cursor check (`eval/mcp/MANUAL_CHECK.md`, about 5 minutes per client).
+  - Gate 10, Observatory answer quality: fuller answers and new shelves shipped; the r2 blind
+    checks did not reach the >= 85% good-answers bar (`eval/observatory/quality/`), so the
+    gate stays open for v0.10.
+
 ## How the release gate is checked
 
 `.github/workflows/release.yml` builds every target, smoke-tests it, fails a Linux build that

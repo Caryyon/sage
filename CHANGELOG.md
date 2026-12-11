@@ -1,6 +1,28 @@
 # Changelog
 
-## [Unreleased] - 0.9.0
+## [0.9.0] - 2026-12-11
+
+Memory and quality toward 1.0: an append-only knowledge store (format 2) that survives being
+killed mid-save, search and `ask` that abstain on near-miss questions, `sage watch` for folders,
+files and web pages, MCP tested against real clients, and the Observatory's fuller answers and
+new shelves. A 0.9 store can't be opened by 0.8 (it refuses it, unchanged); back up
+`knowledge.bin` before upgrading if you may roll back. Progress on the 1.0 gates is in
+[docs/V1_PLAN.md](docs/V1_PLAN.md).
+
+### `sage watch`: watched folders, files and web pages (1.0 gate 9, the watch half)
+
+- **`sage watch add|list|remove|run|once`** keeps memory in step with folders, single files and
+  URLs: new and changed files are learned once they settle (a changed file replaced in one
+  commit), deleted ones forgotten (or kept with `--on-delete keep`), and nothing unchanged is
+  re-read. Written to a pre-registered spec, [docs/WATCH_SPEC.md](docs/WATCH_SPEC.md), with
+  public acceptance checks in `eval/watch/`.
+- Scans, no OS notifications (the same on Linux, macOS and WSL); `.sageignore`, `--exclude`,
+  hidden files and `.git`/`node_modules`/`target` are never learned. A missing, re-pointed or
+  empty root forgets nothing. Symlinked directories are never followed.
+- URLs: robots.txt honoured, conditional GET, a 10 MiB cap, same-host redirects only, backoff
+  with `Retry-After`; a page is re-learned only when its text changes.
+- One watcher at a time (`watch/run.lock`); `sage status` lists the watches. The unrelated
+  v0.6 research binary `sage_watch` is removed.
 
 ### MCP: client conformance (1.0 gate 9, the MCP half)
 

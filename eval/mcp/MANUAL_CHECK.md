@@ -8,7 +8,7 @@ touched. Write what you see into `RESULTS.md` (template at the end).
 
 ```sh
 which sage                    # the absolute path the configs below need, e.g. /Users/you/.local/bin/sage
-sage --version
+sage --version                # sage 0.9.0 (install: README, Quick start)
 SAGE_HOME=~/sage-mcp-check sage remember "The blue kettle in the Arbroath cottage holds 1.7 litres."
 ```
 
