@@ -11,10 +11,12 @@
 pub mod calibration;
 pub mod chunk;
 pub mod dense;
+pub mod key_terms;
 pub mod lexical;
 pub mod migrate;
 pub mod retrieve;
 pub mod store;
+pub(crate) mod storelog;
 pub mod timing;
 pub mod types;
 pub(crate) mod vecmath;

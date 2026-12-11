@@ -73,3 +73,6 @@ sage_snapshots/
 
 __pycache__/
 *.pyc
+
+# eval/mcp: the TypeScript SDK clients installed by `npm ci` (pinned in package-lock.json)
+/eval/mcp/ts/node_modules/

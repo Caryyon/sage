@@ -504,3 +504,26 @@ fn status_and_empty_store_need_no_model_and_no_store() {
     // Nothing was downloaded: the models dir doesn't exist.
     assert!(!sb.home().join("models").exists());
 }
+
+/// Format 2: the first learn writes knowledge.bin, later ones append to knowledge.log, and
+/// `sage compact` folds the log back in; search is the same throughout.
+#[test]
+fn later_learns_append_to_the_log_and_compact_folds_it_in() {
+    let sb = Sandbox::new();
+    let first = sb.doc("heron-deploy-guide.md").to_string_lossy().into_owned();
+    sb.json(&["learn", "--embedder", "hash:v1", "--json", &first]);
+    let log = sb.store().with_extension("log");
+    assert!(sb.store().exists() && !log.exists(), "a new store is one base file");
+    let base = std::fs::read(sb.store()).unwrap();
+    assert_eq!(base[6..10], 2u32.to_le_bytes(), "format 2");
+    let second = sb.doc("lab-move-memo.txt").to_string_lossy().into_owned();
+    sb.json(&["learn", "--json", &second]);
+    assert!(log.exists(), "the second learn appended to the log");
+    assert_eq!(std::fs::read(sb.store()).unwrap(), base, "and left the base alone");
+    let before = top_hit_text(&sb.json(&["search", "Production port", "--json"]));
+    let out = sb.ok(&["compact"]);
+    assert!(out.contains("Compacted"), "{out}");
+    assert!(!log.exists());
+    assert_eq!(top_hit_text(&sb.json(&["search", "Production port", "--json"])), before);
+    assert!(sb.ok(&["compact"]).contains("nothing to do"));
+}

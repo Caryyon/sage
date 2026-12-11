@@ -264,7 +264,7 @@ mod tests {
         let before = std::fs::read(&path).unwrap();
         let mtime = std::fs::metadata(&path).unwrap().modified().unwrap();
 
-        let s = import_legacy_hdc(&path).unwrap();
+        let mut s = import_legacy_hdc(&path).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), before, "legacy file untouched");
         assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), mtime);
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "nothing written next to it");
@@ -315,8 +315,16 @@ mod tests {
         // The migrated store saves and reopens.
         let kp = dir.path().join("knowledge.bin");
         s.save(&kp).unwrap();
-        let t = KnowledgeStore::open(&kp).unwrap();
+        let mut t = KnowledgeStore::open(&kp).unwrap();
         assert_eq!(t.chunks(), s.chunks());
+        // As a format-2 store: later saves append to its log and replay to the same store.
+        let first = t.source_records()[0].source.clone();
+        assert!(t.remove_source(&first) > 0);
+        t.record_access(&[t.chunks()[0].id], 1700);
+        t.save(&kp).unwrap();
+        assert!(crate::knowledge::store::log_path_for(&kp).exists());
+        let u = KnowledgeStore::open(&kp).unwrap();
+        assert_eq!((u.chunks(), u.source_records(), u.header()), (t.chunks(), t.source_records(), t.header()));
     }
 
     #[test]

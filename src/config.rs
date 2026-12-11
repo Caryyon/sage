@@ -14,6 +14,16 @@ pub struct SageConfig {
     pub mcp: McpConfig,
     /// `[memory]`: how SAGE keeps what it learned (corrections: on by default, detector v4).
     pub memory: MemoryConfig,
+    /// `[watch]`: `sage watch` (docs/WATCH_SPEC.md).
+    pub watch: WatchConfig,
+}
+
+/// `[watch]`: how long a file must be quiet before `sage watch` learns or forgets it
+/// (`settle`, a duration such as "2s"; 0.5s to 60s, default 2s). Parsed by `sage watch`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct WatchConfig {
+    pub settle: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -39,6 +49,7 @@ impl Default for SageConfig {
             llm: LlmConfig::default(),
             mcp: McpConfig::default(),
             memory: MemoryConfig::default(),
+            watch: WatchConfig::default(),
         }
     }
 }
@@ -532,9 +543,10 @@ fn unknown_keys(contents: &str) -> Vec<String> {
     ];
     const MCP: &[&str] = &["learn_roots", "allow_forget"];
     const MEMORY: &[&str] = &["corrections", "corrections_detector", "corrections_application"];
+    const WATCH: &[&str] = &["settle"];
     let Ok(table) = contents.parse::<toml::Table>() else { return Vec::new() };
     let mut out = Vec::new();
-    for (section, known) in [("llm", LLM), ("mcp", MCP), ("memory", MEMORY)] {
+    for (section, known) in [("llm", LLM), ("mcp", MCP), ("memory", MEMORY), ("watch", WATCH)] {
         if let Some(t) = table.get(section).and_then(|v| v.as_table()) {
             for k in t.keys().filter(|k| !known.contains(&k.as_str())) {
                 out.push(format!("unknown key '{k}' in [{section}] is ignored (known: {})", known.join(", ")));

@@ -64,7 +64,7 @@ use crate::ingest::{self, SkipReason};
 use crate::knowledge::chunk::{embed_text_for, estimate_tokens};
 use crate::knowledge::lexical;
 use crate::knowledge::retrieve::SearchIndex;
-use crate::knowledge::store::{SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
+use crate::knowledge::store::{CompactReport, SourceInfo, StoreStats, NOTE_FORMAT, NOTE_TITLE};
 use crate::knowledge::{
     chunk_document, Confidence, Document, KnowledgeStore, Origin, RetrievalResult, RetrieveError, RetrieveOptions,
     Retriever, Section, StoreError, UpsertOutcome, WriteLock,
@@ -383,6 +383,53 @@ pub struct ForgetReport {
     pub corrections: Option<CorrectionsReport>,
 }
 
+/// A document chunked and embedded ahead of the write ([`Sage::prepare_document`]).
+#[derive(Clone, Debug)]
+pub struct PreparedDoc {
+    pub doc: Document,
+    chunks: Vec<crate::knowledge::Chunk>,
+    vectors: Vec<Vec<f32>>,
+    embedder_id: String,
+}
+
+impl PreparedDoc {
+    /// Chunks it will be stored as.
+    pub fn chunks(&self) -> usize {
+        self.chunks.len()
+    }
+}
+
+/// One change for [`Sage::apply_changes`].
+#[derive(Clone, Debug)]
+pub enum StoreChange {
+    /// Store this version of the document's source (replacing any earlier version).
+    Upsert(PreparedDoc),
+    /// Forget this source.
+    Remove(String),
+}
+
+impl StoreChange {
+    pub fn source(&self) -> &str {
+        match self {
+            StoreChange::Upsert(p) => &p.doc.source,
+            StoreChange::Remove(s) => s,
+        }
+    }
+}
+
+/// What [`Sage::apply_changes`] did with one [`StoreChange`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum ChangeOutcome {
+    Added { chunks: usize },
+    Replaced { removed: usize, chunks: usize },
+    /// The store already holds this version.
+    Unchanged,
+    Removed { chunks: usize },
+    /// A `Remove` of a source the store doesn't have.
+    NotStored,
+    Failed { reason: String },
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ReindexOptions {
     pub progress: bool,
@@ -644,6 +691,13 @@ impl Sage {
         self.home.join(LEGACY_FILE)
     }
 
+    /// The knowledge store's append-only log (next to the file `knowledge.bin` points to).
+    pub fn knowledge_log_path(&self) -> PathBuf {
+        let path = self.knowledge_path();
+        let target = fs::canonicalize(&path).unwrap_or(path);
+        crate::knowledge::store::log_path_for(&target)
+    }
+
     pub fn access_log_path(&self) -> PathBuf {
         self.home.join(ACCESS_LOG_FILE)
     }
@@ -734,10 +788,27 @@ impl Sage {
                 other => break other?,
             }
         };
-        // Whatever happens next, the cached view may be stale.
-        self.store = OnceLock::new();
-        let loaded = self.load_from_disk()?;
+        // Whatever happens next, the cached view may be stale: catch it up with the files under
+        // the lock (cheap: only the log records saved since it was read), or read them again.
+        let loaded = match self.take_refreshed() {
+            Some(l) => Some(l),
+            None => self.load_from_disk()?,
+        };
         Ok((lock, loaded))
+    }
+
+    /// The cached view, brought up to date with the store's files ([`KnowledgeStore::refresh`])
+    /// with fresh search indexes; `None` (and no cached view) when there was none to refresh
+    /// or it couldn't be: then read the store again.
+    fn take_refreshed(&mut self) -> Option<Loaded> {
+        let path = self.knowledge_path();
+        match std::mem::take(&mut self.store).into_inner() {
+            Some(Ok(Some(l))) if matches!(l.origin, Origin::Opened) => {
+                let mut store = l.store;
+                store.refresh(&path).ok().map(|_| Loaded::new(store, Origin::Opened))
+            }
+            _ => None,
+        }
     }
 
     /// Fold pending access records in, save, and make `loaded` the current view. Returns the
@@ -1344,6 +1415,113 @@ impl Sage {
         locked.ok().map(|_| f)
     }
 
+    // ── prepared changes (sage watch) ────────────────────────────────────────────────────
+
+    /// The embedder learning uses now: the store's, or the default for a store not created yet.
+    pub fn learning_embedder_id(&self) -> Result<String, AppError> {
+        Ok(self.embedder_id()?.unwrap_or(embed::DEFAULT_EMBEDDER).to_string())
+    }
+
+    /// Chunk and embed `doc` with the store's embedder ([`Self::learning_embedder_id`]), without
+    /// the write lock, for [`Self::apply_changes`]. Same chunking and embedding as `learn`.
+    pub fn prepare_document(&self, doc: Document) -> Result<PreparedDoc, AppError> {
+        let id = self.learning_embedder_id()?;
+        let e = self.embedder(&id)?;
+        let chunks = chunk_document(&doc, e.max_tokens());
+        let mut vectors = Vec::with_capacity(chunks.len());
+        let texts: Vec<&str> = chunks.iter().map(|c| c.embed_text.as_str()).collect();
+        for batch in texts.chunks(EMBED_BATCH) {
+            vectors.extend(e.embed_documents(batch).map_err(|error| embedder_error(e.id(), error))?);
+        }
+        Ok(PreparedDoc { doc, chunks, vectors, embedder_id: e.id().to_string() })
+    }
+
+    /// Apply prepared changes in **one** commit (one log frame): take the write lock (waiting
+    /// up to [`Self::with_lock_wait`]), bring the store up to date under it, ask `plan` (given
+    /// that store, `None` if nothing is learned yet) for the changes, apply them and save once.
+    /// An `Upsert` replaces the source's earlier version in the same record and keeps its
+    /// importance, as `learn` does; an `Upsert` whose content hash the store already has is
+    /// `Unchanged`; a `Remove` forgets a source. A store that doesn't exist yet is created with
+    /// the first upsert's embedder. Nothing is written when nothing changed. Outcomes are in
+    /// the order of the changes `plan` returned.
+    pub fn apply_changes(
+        &mut self,
+        plan: impl FnOnce(Option<&KnowledgeStore>) -> Vec<StoreChange>,
+    ) -> Result<Vec<(String, ChangeOutcome)>, AppError> {
+        let (lock, loaded) = self.begin_write()?;
+        let changes = plan(loaded.as_ref().map(|l| &l.store));
+        let from_disk = loaded.is_some();
+        let mut loaded = match loaded {
+            Some(l) => l,
+            None => {
+                let Some(first) = changes.iter().find_map(|c| match c {
+                    StoreChange::Upsert(p) => Some(p),
+                    StoreChange::Remove(_) => None,
+                }) else {
+                    drop(lock);
+                    return Ok(changes.into_iter().map(|c| (c.source().to_string(), ChangeOutcome::NotStored)).collect());
+                };
+                let e = self.embedder(&first.embedder_id)?;
+                Loaded::new(KnowledgeStore::new(e.id(), e.dim()), Origin::Opened)
+            }
+        };
+        let new_from = loaded.store.header().next_id;
+        let mut dirty = false;
+        let mut learned = false;
+        let mut out = Vec::with_capacity(changes.len());
+        for change in changes {
+            let source = change.source().to_string();
+            let outcome = match change {
+                StoreChange::Remove(source) if loaded.store.source(&source).is_none() => ChangeOutcome::NotStored,
+                StoreChange::Remove(source) => {
+                    dirty = true;
+                    ChangeOutcome::Removed { chunks: loaded.store.remove_source(&source) }
+                }
+                StoreChange::Upsert(p) if p.embedder_id != loaded.store.embedder_id() => ChangeOutcome::Failed {
+                    reason: format!(
+                        "embedded with {} but the knowledge store uses {}; it is read again on the next pass",
+                        p.embedder_id,
+                        loaded.store.embedder_id()
+                    ),
+                },
+                StoreChange::Upsert(p) => {
+                    let previous = loaded.store.source_importance(&p.doc.source);
+                    match loaded.store.upsert_document(&p.doc, p.chunks, p.vectors) {
+                        Ok(UpsertOutcome::Unchanged) => ChangeOutcome::Unchanged,
+                        Ok(o) => {
+                            dirty = true;
+                            learned = true;
+                            if previous.is_some() {
+                                loaded.store.set_source_importance(&p.doc.source, previous);
+                            }
+                            match o {
+                                UpsertOutcome::Added { added } => ChangeOutcome::Added { chunks: added },
+                                UpsertOutcome::Replaced { removed, added } => ChangeOutcome::Replaced { removed, chunks: added },
+                                UpsertOutcome::Unchanged => ChangeOutcome::Unchanged,
+                            }
+                        }
+                        Err(e) => ChangeOutcome::Failed { reason: e.to_string() },
+                    }
+                }
+            };
+            out.push((source, outcome));
+        }
+        if dirty {
+            let scope = self.corrections_enabled().then_some(if learned {
+                CorrectionScope::Learned { new_from, backlog_limit: LEARN_BACKLOG_LIMIT }
+            } else {
+                CorrectionScope::Forgot
+            });
+            self.commit_with(lock, loaded, scope)?;
+        } else {
+            drop(lock);
+            if from_disk {
+                self.store = OnceLock::from(Ok(Some(loaded)));
+            }
+        }
+        Ok(out)
+    }
+
     // ── sources / forget / reindex ───────────────────────────────────────────────────────
 
     /// Everything learned, in learning order.
@@ -1673,7 +1851,25 @@ impl Sage {
     /// Drop the cached view of the store so the next use reads it from disk again (call it
     /// when another process changed `knowledge.bin`). The loaded embedder is kept.
     pub fn reload(&mut self) {
-        self.store = OnceLock::new();
+        if let Some(l) = self.take_refreshed() {
+            self.store = OnceLock::from(Ok(Some(l)));
+        }
+    }
+
+    /// Fold the knowledge store's log into a new base file (`sage compact`), under the write
+    /// lock. `Ok(None)`: nothing learned yet.
+    pub fn compact(&mut self) -> Result<Option<CompactReport>, AppError> {
+        let (lock, loaded) = self.begin_write()?;
+        let Some(mut loaded) = loaded else { return Ok(None) };
+        if !matches!(loaded.origin, Origin::Opened) {
+            drop(lock);
+            return Ok(None); // a v0.6 store: the first save converts it
+        }
+        KnowledgeStore::remove_stale_temp_files(&self.knowledge_path(), &lock);
+        let report = loaded.store.compact(&self.knowledge_path())?;
+        self.store = OnceLock::from(Ok(Some(Loaded::new(loaded.store, Origin::Opened))));
+        drop(lock);
+        Ok(Some(report))
     }
 
     /// Read the store, load its embedder and index it for search now rather than on first

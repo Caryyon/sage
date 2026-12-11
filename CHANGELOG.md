@@ -1,5 +1,96 @@
 # Changelog
 
+## [Unreleased] - 0.9.0
+
+### MCP: client conformance (1.0 gate 9, the MCP half)
+
+- **A conformance harness for `sage mcp`** in `eval/mcp/`, needing no account and no network
+  beyond installing pinned clients: the official Python SDK (`mcp` 2.3.0) at every handshake
+  protocol version (2024-11-05 to 2025-11-25) and in its dual-era mode, the TypeScript SDK
+  clients 1.32.2 and 2.5.0, the MCP Inspector CLI, hand-written JSON-RPC for the edge cases
+  (malformed input, batches, cancellation, 60 interleaved requests, stdin closing, SIGKILL in
+  the middle of a write, stdout purity, startup time, a launch with only `HOME` and cwd `/`,
+  roots offered or not), and the limits Claude Code, Claude Desktop and Cursor document, with
+  sources (`eval/mcp/CLIENTS.md`). 67 cases pass on Linux; CI runs it on Linux and macOS for
+  pull requests that touch `src/mcp` or `eval/mcp`, by hand, and in the release
+  dry run against the binaries it built (`.github/workflows/mcp.yml`).
+- **Claude Code, for real:** `eval/mcp/claude_code_e2e.sh` runs two `claude -p` sessions
+  (`--mcp-config`, `--strict-mcp-config`): one stores a made-up fact with `remember`, a fresh
+  one finds it with `search` and answers with it. Passed with Claude Code 2.1.326
+  (`eval/mcp/RESULTS.md`). Claude Desktop and Cursor: a 5-minute manual check,
+  `eval/mcp/MANUAL_CHECK.md`, pending.
+- **Fixed: results too big for clients.** `sources` with a large `limit`, and `search` or
+  `recall` with long passages (an embedder with a wide window), could return well over 50,000
+  characters (170,000 for 1,000 sources), which Claude Code moves out of the conversation into
+  a file. Results now stay under 40,000 characters: `search` and `recall` leave out their
+  lowest-ranked passages and say how many (`omitted_for_size`, and in `guidance`; a single
+  passage longer than that is cut, with `text_truncated: true`), `sources` lists the newest that
+  fit and says so in `note`, and `learn` counts the files it didn't list in
+  `files_not_listed`. A `learn` refusal lists at most 20 paths.
+- **Fixed: U+2028 and U+2029 went out raw.** Valid JSON, but a client that splits lines on
+  Unicode line breaks (Python's `str.splitlines`) would cut such a message in two. They, and
+  U+0085, are now sent as `\u` escapes.
+- **MCP 2026-07-28 clients.** That revision drops the `initialize` handshake. Clients that
+  speak both eras (Claude Code's v2 runtime, the 2.x SDKs) first send `server/discover`; SAGE
+  now answers it with -32601 (method not found) and a message naming the versions it speaks,
+  instead of -32002 (not initialized), and they fall back to `initialize` (they did with
+  -32002 too). A request that carries a 2026-07-28 version in `_meta` before `initialize` gets
+  the same explanation. Unknown methods are -32601 before `initialize` as well.
+- `docs/mcp.md`: Cursor's config has `"type": "stdio"` (Cursor documents it as required),
+  Claude Desktop's config path on Linux and its log files, a `.mcp.json` for Claude Code, a
+  Windows (WSL) note, and "Tested with": what is tested how.
+- Tool names and the tool set are unchanged.
+
+### Abstention: key-entity coverage (1.0 gate 3)
+
+- **Search abstains on near-miss questions.** A returned passage that lacks one of the
+  question's key terms (a name, error code, version or number) or the detail it asks for by
+  name (a phone number, an email address, a price after "how much") now has relevance `none`,
+  so "What port does the Falcon API use in staging?" no longer answers with the Kestrel API's
+  port, and `ask` says it doesn't know without calling the LLM. On the new
+  `eval/abstain-dev` holdout (86 questions, run once before and once after): search abstains
+  on 22 of 33 near-miss questions (2 before) and 22 of 22 out-of-domain ones (20 before); no
+  answerable question abstains, hit@1 0.806 and hit@5 1.000 unchanged; `ask --no-llm`
+  abstains on 29 of 33 near-misses (18 before). Details: eval/results/abstention-v0.9.md.
+- Calibration: `key_terms = true` (set `false` to turn the check off). `RetrievalTrace` has
+  `key_terms`, and each candidate `missing_key_terms`. New module `knowledge::key_terms`.
+- Eval: `eval/abstain-dev/`, a dev set for abstention on the dev corpus (62 answerable, 66
+  near-miss, 44 out-of-domain questions), split once into `tune/` and `holdout/`.
+
+### Knowledge store: format 2, append-only saves (1.0 gate 2)
+
+- **Saves append instead of rewriting.** `knowledge.bin` is now a base that is only rewritten by
+  a compaction; each save appends one checksummed, sequence-numbered frame with the changes
+  (learned, replaced and forgotten sources, access records, importance) to `knowledge.log`
+  and fsyncs it. A save costs the size of the change, not of the store: on a copy of the live
+  Observatory store (344k memories, 886 MB) saving a 10-document batch takes ~1 ms and a
+  500-passage book ~5 ms, where the whole-file save took 4–5 s (docs/STORE_FORMAT.md,
+  "Performance"). The store in memory applies the same records it appends, so memory and disk
+  stay identical.
+- **Compaction.** The log is folded into a new base (temp file, fsync, rename, directory fsync,
+  then the old log is deleted) when it passes a quarter of the base and 1 MiB, or 4096 saves;
+  `sage compact` does it by hand. A crash at any step loads the same store. Long-running
+  processes can compact at a quiet time instead (`CompactionPolicy::manual`).
+- **Crash safety.** A torn tail of the log (a save cut short) is ignored when reading and cut
+  off by the next save; a damaged frame followed by intact ones is an error, never silently
+  dropped data. New tests: `tests/store_crash.rs` kills a learning, forgetting, saving and
+  compacting child process with SIGKILL at random moments (100/100 for the gate) and checks
+  that the store holds exactly the committed saves and answers a search; property tests cut the
+  log at every byte and add garbage after it.
+- **Readers catch up cheaply.** `KnowledgeStore::refresh` applies only the frames saved since a
+  store was read; `sage` writers refresh their cached store under the write lock instead of
+  reading the whole store again, and `sage mcp` notices appends to the log.
+- **Format and migration.** Format 2 adds `base_id`/`base_seq` to the base header
+  (docs/STORE_FORMAT.md, with the 1.0 compatibility promise). Format-1 stores (0.7, 0.8) are read
+  as before and rewritten as format 2 by their first save; v0.6 `hdc_store.bin` is still
+  imported. SAGE 0.8.x refuses a format-2 store with "upgrade SAGE to open it". A fixture
+  written by 0.8.1 is in `tests/fixtures/store/`.
+- **Backups** need both files: copy `knowledge.log` (don't hard-link it), under the write lock
+  or checking that the base wasn't replaced meanwhile (docs/STORE_FORMAT.md, "Operations").
+- API: `KnowledgeStore::save` takes `&mut self`; new `compact`, `refresh`, `generation`,
+  `disk_state`, `has_unsaved_changes`, `set_compaction_policy`, `log_over_limit`,
+  `store::log_path_for`, `Sage::compact`, `Sage::knowledge_log_path`.
+
 ## [0.8.1] - 2026-12-06
 
 Hardening toward 1.0: portable Linux builds (x86_64 and arm64), a macOS installer, the legacy

@@ -4,8 +4,9 @@ name: Release
 # SHA256SUMS, then install from the published release on each supported system.
 #
 # Manual run (workflow_dispatch) with dry_run (the default): the same builds, smoke tests
-# and installer tests, but the archives and SHA256SUMS are uploaded as workflow artifacts,
-# not release assets, so a release can be checked before the tag is pushed:
+# and installer tests, plus the MCP conformance harness (mcp.yml), but the archives and
+# SHA256SUMS are uploaded as workflow artifacts, not release assets, so a release can be
+# checked before the tag is pushed:
 #   gh workflow run release.yml --ref <branch> -f dry_run=true
 # With dry_run off, a manual run on a tag ref rebuilds and re-uploads that release's assets.
 
@@ -284,6 +285,17 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+  # Dry runs only: the MCP conformance harness (eval/mcp, gate 9) against the sage binaries
+  # this run built for Linux x86_64 and Apple Silicon (bundled models, as released).
+  mcp-conformance:
+    needs: [plan, build]
+    if: needs.plan.outputs.publish != 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mcp.yml
+    with:
+      release-artifacts: true
 
   # Install with install.sh (from the release, or from the dry-run artifact via --base-url)
   # on each supported system, then learn a note and ask about it: the answer must quote the

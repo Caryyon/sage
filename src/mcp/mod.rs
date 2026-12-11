@@ -15,7 +15,12 @@
 //! `notifications/cancelled`, which is a few hundred lines on `serde_json`; `rmcp` would add an
 //! async runtime layer, schemars and proc-macros to a blocking app facade, and its 0.x API
 //! still changes between releases. Versions [`PROTOCOL_VERSIONS`] are spoken; JSON-RPC batches
-//! (2025-03-26) are accepted.
+//! (2025-03-26) are accepted. MCP 2026-07-28 (no handshake, a version in every request's
+//! `_meta`) is not: clients that speak both eras probe with `server/discover`, get
+//! method-not-found and fall back to `initialize` (eval/mcp/CLIENTS.md).
+//!
+//! The harness in eval/mcp drives this server with the official SDK clients and checks what
+//! Claude Code, Claude Desktop and Cursor document about MCP servers.
 //!
 //! # Threads
 //! The calling thread reads stdin and answers `initialize`, `ping`, `tools/list` and protocol
@@ -26,7 +31,8 @@
 //! response.
 //!
 //! # Stdout
-//! Only protocol messages go to stdout. On Unix, [`serve_stdio`] keeps a private duplicate of
+//! Only protocol messages go to stdout, one per line, with U+2028/U+2029/U+0085 escaped
+//! (`protocol::encode`). On Unix, [`serve_stdio`] keeps a private duplicate of
 //! stdout for them and points file descriptor 1 at stderr, so a stray `println!` anywhere in
 //! the process can't corrupt the stream. Logs and notices go to stderr.
 
@@ -50,8 +56,8 @@ use serde_json::{json, Map, Value};
 use crate::app::Sage;
 use crate::config::{LlmConfig, McpConfig, SageConfig};
 use protocol::{
-    classify, error, negotiate, params_object, response, Incoming, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST,
-    METHOD_NOT_FOUND, PARSE_ERROR, SERVER_NOT_INITIALIZED,
+    classify, encode, error, method_not_found, negotiate, not_initialized, params_object, response, Incoming,
+    INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHODS, METHOD_NOT_FOUND, PARSE_ERROR, SERVER_NOT_INITIALIZED,
 };
 
 /// A line on stderr (the server's log; MCP clients usually keep it in a log file).
@@ -185,9 +191,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Shared {
-    /// Write one message as one line.
+    /// Write one message as one line ([`protocol::encode`]).
     fn send(&self, msg: &Value) {
-        let mut line = msg.to_string();
+        let mut line = encode(msg);
         line.push('\n');
         let mut out = lock(&self.out);
         if out.write_all(line.as_bytes()).and_then(|_| out.flush()).is_err() {
@@ -311,13 +317,16 @@ impl Server {
     }
 
     /// The response, or `None` when the request was queued for the worker.
+    ///
+    /// An unknown method is [`METHOD_NOT_FOUND`] whether or not the session is initialized: a
+    /// client of MCP 2026-07-28 and later probes with `server/discover` before anything else,
+    /// and any error but -32022 tells it to fall back to `initialize`.
     fn request(&mut self, id: Value, method: &str, params: Option<Value>, reply: &Reply) -> Option<Value> {
         Some(match method {
             "initialize" => self.initialize(&id, params),
             "ping" => response(&id, json!({})),
-            _ if !self.initialized => {
-                error(&id, SERVER_NOT_INITIALIZED, format!("Server not initialized: send initialize before {method}"))
-            }
+            _ if !METHODS.contains(&method) => error(&id, METHOD_NOT_FOUND, method_not_found(method)),
+            _ if !self.initialized => error(&id, SERVER_NOT_INITIALIZED, not_initialized(method, params.as_ref())),
             "tools/list" => match params_object(params) {
                 Err(e) => error(&id, INVALID_PARAMS, format!("Invalid params: {e}")),
                 Ok(p) if p.get("cursor").is_some_and(|c| !c.is_null()) => {
@@ -326,7 +335,7 @@ impl Server {
                 Ok(_) => response(&id, json!({ "tools": tools::definitions(&self.cfg) })),
             },
             "tools/call" => return self.call(id, params, reply),
-            _ => error(&id, METHOD_NOT_FOUND, format!("Method not found: {method}")),
+            _ => error(&id, METHOD_NOT_FOUND, method_not_found(method)),
         })
     }
 
