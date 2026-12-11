@@ -622,7 +622,7 @@ user service (WSL with `systemd=true`) or the Windows Task Scheduler
 
 ## 10. Acceptance
 
-`eval/watch/ACCEPTANCE.md` lists the public scenarios; `eval/watch/run_acceptance.py --bin
+`eval/watch/run_acceptance.py` holds the public scenarios (`--list` prints them); `--bin
 <sage-cli>` runs them black-box (python3 stdlib only), each in its own sandbox data directory,
 with its own HTTP server on 127.0.0.1 for the URL scenarios. A held-out set of further
 scenarios, kept outside the repository and run once at the end, tests this same contract and

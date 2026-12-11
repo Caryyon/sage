@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Black-box acceptance scenarios for `sage watch` (docs/WATCH_SPEC.md, eval/watch/ACCEPTANCE.md).
+"""Black-box acceptance scenarios for `sage watch` (docs/WATCH_SPEC.md, section 10).
 
     python3 eval/watch/run_acceptance.py --bin target/release/sage-cli
     python3 eval/watch/run_acceptance.py --bin target/release/sage-cli --only run-live,url-basic
