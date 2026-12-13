@@ -48,6 +48,10 @@ pub struct Agency {
     /// Page mode: CSS selectors of the byline. When set, an article needs a byline (or a note
     /// that it is the agency's own) and no byline may name a wire service.
     pub byline: Vec<String>,
+    /// Page mode: CSS selectors of more of the page whose text is checked (not learned): a
+    /// credit line or a wire service there skips the article (NSF notes "This article was
+    /// originally published by …" below its body).
+    pub check: Vec<String>,
 }
 
 pub fn parse_list(text: &str) -> Result<Vec<Agency>, String> {
@@ -90,6 +94,7 @@ pub fn parse_list(text: &str) -> Result<Vec<Agency>, String> {
             },
             wire: list("wire"),
             byline: list("byline"),
+            check: list("check"),
         });
     }
     Ok(out)
@@ -377,6 +382,29 @@ pub fn credit_problem(agency: &Agency, title: &str, body: &str, bylines: Option<
     None
 }
 
+/// All the text of the parts of a page `selectors` match, credit and "related" blocks included
+/// (which [`xmlish::html_to_markdown`] leaves out); only scripts and styles are left out, and
+/// images' alt text is not text. Each text node on a line of its own.
+pub fn checked_text(html: &str, selectors: &[String]) -> String {
+    let doc = scraper::Html::parse_document(html);
+    let mut out = String::new();
+    for sel in selectors {
+        let Ok(s) = scraper::Selector::parse(sel) else { continue };
+        for el in doc.select(&s) {
+            for node in el.descendants() {
+                let Some(t) = node.value().as_text() else { continue };
+                let code = node.ancestors().filter_map(|a| a.value().as_element()).any(|e| matches!(e.name(), "script" | "style" | "noscript" | "template"));
+                let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+                if !code && !t.is_empty() {
+                    out.push_str(&t);
+                    out.push('\n');
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The bylines of an article page: the text of each element of `selectors`, without "By".
 pub fn bylines(html: &str, selectors: &[String]) -> Vec<String> {
     let doc = scraper::Html::parse_document(html);
@@ -475,6 +503,12 @@ pub fn page_doc(agency: &Agency, title: &str, date: &str, link: &str, html: &str
     if !agency.byline.is_empty() {
         if let Some(why) = credit_problem(agency, title, &body, Some(&bylines(html, &agency.byline))) {
             return Err(format!("{title}: {why}"));
+        }
+    }
+    if !agency.check.is_empty() {
+        let rest = checked_text(html, &agency.check);
+        if let Some(why) = super::marks_third_party(&rest).map(|m| format!("marks content as someone else's (“{m}”)")).or_else(|| credit_problem(agency, title, &rest, None)) {
+            return Err(format!("{title}: {why} (outside its body)"));
         }
     }
     article_doc(agency, title, date, link, &body, link)
@@ -800,6 +834,13 @@ pub(crate) mod tests {
         assert!(page_doc(&nsf, "Dwarf planet", "2026-10-27", url, &with("<p>This article was originally published by Rubin Observatory. It has been edited for length and style.</p>")).unwrap_err().contains("originally published"));
         assert!(page_doc(&nsf, "Lasers", "2026-10-27", url, &with("<p>Image courtesy of the University of Somewhere.</p>")).unwrap_err().contains("courtesy of"));
         assert!(page_doc(&nsf, "Lasers", "2026-10-27", url, &with("<p>This story was adapted from an NSF news release.</p>")).is_ok());
+        // The note below the body, as NSF puts it (in its related links, not the body).
+        let below = NSF_PAGE.replace("<div class=\"field--name-field-news-organizations\">", "<div class=\"field-news-related-links\"><h2 class=\"headline--left\">This article was originally published by Rubin Observatory. It has been edited for length and style.</h2><ul><li><a href=\"https://rubinobservatory.org/news/x\">Read the full story</a></li></ul></div><div class=\"field--name-field-news-organizations\">");
+        assert_ne!(below, NSF_PAGE);
+        let why = page_doc(&nsf, "Dwarf planet", "2026-10-27", url, &below).unwrap_err();
+        assert!(why.contains("originally published") && why.contains("outside its body"), "{why}");
+        let rights = NSF_PAGE.replace("<footer>Footer</footer>", "<footer>Footer</footer>").replace("<div class=\"field--name-field-news-organizations\">", "<p>Text © 2026 A Journal</p><div class=\"field--name-field-news-organizations\">");
+        assert!(page_doc(&nsf, "Lasers", "2026-10-27", url, &rights).unwrap_err().contains("outside its body"));
         // NSF has no byline selector: no byline is no reason to skip.
         assert!(nsf.byline.is_empty());
     }

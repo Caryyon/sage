@@ -12,7 +12,8 @@
 # unless it names the agency itself (govnews.rs, CREDIT_PHRASES), for every agency.
 # wire: news agencies whose copy the agency republishes under licence; an article that names
 # any of them anywhere (title, byline, text) is skipped. byline: the page's byline (CSS); with
-# one set, an article needs a byline, or a note that it is the agency's own original.
+# one set, an article needs a byline, or a note that it is the agency's own original. check: more
+# of the page (CSS) whose text is checked by the same rules, but not learned.
 #
 # Licences, as the agencies state them (read 2026-12-12):
 # - VOA, voanews.com/p/5338.html ("Copyright Statement"): "All text, audio and video material
@@ -95,6 +96,9 @@ mode = page
 hosts = www.nsf.gov
 exclude = /podcast-
 main = .field-news-body
+# The whole article is checked: NSF notes a republished story below its body, in its related
+# links ("This article was originally published by Rubin Observatory").
+check = main
 own = NSF, National Science Foundation
 min_words = 120
 attribution = Courtesy: U.S. National Science Foundation (NSF), a US federal government work
