@@ -232,6 +232,45 @@ async fn curiosity_reads_what_visitors_asked_first_and_refuses_what_it_must() {
     assert_eq!(cur.status().learned, 2);
 }
 
+/// A lookup that fails (Wikipedia busy, an answer too large) leaves the topic nowhere: not in
+/// the batch's error (logged, kept as the shelf's last error), not in a refusal.
+#[tokio::test]
+async fn a_failed_curiosity_lookup_says_nothing_of_the_topic() {
+    use crate::observatory::curiosity::Curiosity;
+    let status = Arc::new(AtomicUsize::new(503));
+    let st_ = Arc::clone(&status);
+    let (base, _) = stub(Arc::new(move |target: &str| {
+        if target.contains("list=search") {
+            let code = st_.load(Ordering::SeqCst) as u16;
+            if code == 200 {
+                // Larger than any API answer may be.
+                return (200, vec![b' '; crate::observatory::sources::wiki::MAX_API_BYTES + 1]);
+            }
+            return (code, b"busy".to_vec());
+        }
+        (200, article(&param(target, "titles"), 400, ""))
+    }))
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let cur = Curiosity::open(dir.path(), 5, crate::observatory::curiosity::system_clock());
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { batch: 2, ..Default::default() });
+    c.curiosity = Some(Arc::clone(&cur));
+    for _ in 0..3 {
+        cur.note("zorblax pemberton");
+    }
+    let mut st = ShelfState::default();
+    let e = run_batch(&mut c, Kind::Wikipedia, &mut st).await.unwrap_err();
+    assert!(!e.contains("zorblax") && !e.contains("pemberton"), "{e}");
+    assert!(e.contains("HTTP 503"), "{e}");
+    // Too large: refused, and the refusal says why without the topic.
+    status.store(200, Ordering::SeqCst);
+    let _ = run_batch(&mut c, Kind::Wikipedia, &mut st).await;
+    let state = std::fs::read_to_string(dir.path().join(crate::observatory::curiosity::STATE_FILE)).unwrap();
+    assert!(!state.contains("zorblax") && !state.contains("pemberton"), "{state}");
+    assert!(state.contains("too large"), "{state}");
+}
+
 #[tokio::test]
 async fn an_encyclopedia_batch_skips_stubs_and_stops_at_a_failing_request() {
     // The explainers are read first.
@@ -806,6 +845,9 @@ async fn an_unanswered_question_asked_on_two_days_is_learned_then_answered() {
     let n = Arc::clone(&now);
     let cur = Curiosity::open(&data, 50, Arc::new(move || n.load(Ordering::SeqCst)));
     shared.curiosity.set(Arc::clone(&cur)).unwrap();
+    // The semantic crisis check is on (a stub that reads nothing in these questions, and fails
+    // on "encoderfail").
+    let _ = shared.semantic.set(Arc::new(crate::observatory::curate::crisis::semantic::tests::stub()));
 
     let ask = |q: &'static str| {
         let s = Arc::clone(&shared);
@@ -820,35 +862,44 @@ async fn an_unanswered_question_asked_on_two_days_is_learned_then_answered() {
         }
     };
     let state = || std::fs::read_to_string(data.join(curiosity::STATE_FILE)).unwrap_or_default();
-    let file = data.join(curiosity::STATE_FILE);
-    let wait_for = |what: &'static str| {
-        let file = file.clone();
+    let topics = || serde_json::from_str::<serde_json::Value>(&state()).ok().and_then(|v| v["topics"].as_object().cloned()).unwrap_or_default();
+    let topics_now = |n: usize| {
+        let topics = topics.clone();
         async move {
             for _ in 0..200 {
-                if std::fs::read_to_string(&file).unwrap_or_default().contains(what) {
+                if topics().len() == n {
                     return;
                 }
                 tokio::time::sleep(Duration::from_millis(25)).await;
             }
-            panic!("{what} never recorded");
+            panic!("never {n} topics: {:?}", topics());
         }
     };
     let q = "What is a Bose-Einstein condensate?";
     let r = ask(q).await;
     assert_eq!(r["confidence"], "none", "{r}");
-    wait_for("\"bose einstein condensate\"").await;
-    // Personal, and refused by the pre-check: never recorded.
+    topics_now(1).await;
+    // Asked once: kept by a hash, its words nowhere.
+    assert!(!state().contains("bose") && !state().contains("einstein"), "{}", state());
+    // Asked again the same day by the same visitor: not counted again.
+    ask(q).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(topics().values().next().unwrap()["count"], 1, "{}", state());
+    // Personal, about someone, the semantic check failing, and refused by the pre-check: never
+    // recorded.
     ask("What is my blood type?").await;
+    ask("What medication is Jane Doe on?").await;
+    ask("What is an encoderfail quasar?").await;
     *llm.label.lock().unwrap() = "HARMFUL".into();
     ask("What is a zorblax quintuplet?").await;
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert!(!state().contains("zorblax"), "refused by the pre-check");
+    assert_eq!(topics().len(), 1, "refused by the pre-check: {}", state());
     // The same question the pre-check lets through is counted: once (the refused ask wasn't).
     *llm.label.lock().unwrap() = "OK".into();
     ask("What is a zorblax quintuplet?").await;
-    wait_for("\"zorblax quintuplet\"").await;
-    let st: serde_json::Value = serde_json::from_str(&state()).unwrap();
-    assert_eq!(st["topics"]["zorblax quintuplet"]["count"], 1, "{st}");
+    topics_now(2).await;
+    assert!(topics().values().all(|a| a["count"] == 1), "{}", state());
+    assert!(!state().contains("zorblax"));
     assert_eq!(cur.status().topics_pending, 0, "asked once");
     // Two hours later: the next day.
     now.fetch_add(2 * 3600, Ordering::SeqCst);

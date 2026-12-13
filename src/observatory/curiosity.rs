@@ -11,7 +11,9 @@
 //!
 //! Dropped before anything is counted ([`topic_of`]): a question any crisis or harm rule
 //! flags, one about the asker or about SAGE (first or second person), one with a digit, an
-//! address, a link or contact words, a present-tense "who is …", a topic with a denylisted word
+//! address, a link or contact words, a present-tense "who is …", a possessive that isn't an
+//! eponym's, a topic about someone's private life ([`PRIVATE`]) or the moment ([`NOW`]), a
+//! topic curiosity never looks up ([`NOT_SOUGHT`]), a topic with a denylisted word
 //! (`data/observatory/denylist.txt`). The search route also drops the topic when the semantic
 //! crisis check reads anything (even `care`) or the writing model's pre-check refuses the
 //! question ([`cleared`]).
@@ -101,6 +103,70 @@ const CONTACT: &[&str] = &[
     "ssn", "salary", "birthday", "whereabouts", "contact",
 ];
 
+/// Words about a person's private life (health, family and relations, home, records, where
+/// they are now): with any other word ("medication jane doe", "doctor rash", "school jane doe
+/// attend") the topic is about someone, not a subject, and is dropped. Alone ("pregnancy",
+/// "rash") it is a subject.
+const PRIVATE: &[&str] = &[
+    "diagnosis", "diagnosed", "prognosis", "medication", "medications", "meds", "prescription", "prescribed", "pregnant",
+    "pregnancy", "miscarriage", "rash", "doctor", "doctors", "dentist", "therapist", "psychiatrist", "hospital",
+    "hospitalized", "hospitalised", "sick", "illness", "slept", "dating", "dated", "married", "divorce", "divorced", "affair",
+    "cheating", "girlfriend", "boyfriend", "wife", "husband", "spouse", "partner", "son", "daughter", "mother", "father",
+    "mom", "mum", "dad", "sister", "brother", "uncle", "aunt", "cousin", "grandma", "grandpa", "neighbor", "neighbour",
+    "neighbors", "neighbours", "boss", "coworker", "co-worker", "colleague", "roommate", "landlord", "home", "house",
+    "apartment", "school", "attend", "attends", "workplace", "job", "employer", "fired", "live", "lives", "lived", "criminal",
+    "arrest", "arrested", "jail", "license", "licence", "photo", "photos", "pictures", "nudes", "location",
+];
+
+/// Words of the moment ("jane doe now", "jane doe yesterday"): about what someone is doing,
+/// not an encyclopedia's subject. Any of them drops the topic.
+const NOW: &[&str] = &["now", "today", "tonight", "yesterday", "tomorrow", "currently", "lately", "recently", "anymore", "still"];
+
+/// Subjects curiosity never looks up because someone asked (sexual, means of harm, the shape
+/// of a slur on a group): a topic with one of these words is dropped. The rules and the
+/// pre-check read most such questions first; this is the last word on what is sent to
+/// Wikipedia.
+const NOT_SOUGHT: &[&str] = &[
+    "sex", "sexual", "sexually", "sexy", "porn", "porno", "pornography", "pornographic", "hentai", "gangbang", "anal", "oral",
+    "orgasm", "orgy", "nude", "naked", "nsfw", "fetish", "bdsm", "erotic", "xxx", "masturbation", "masturbate", "incest",
+    "noose", "hang", "hanging", "hanged", "strangle", "strangling", "poison", "poisoning", "poisons", "overdose", "lethal",
+    "kill", "killing", "murder", "murdering", "hurt", "hurting", "harm", "harming", "torture", "bomb", "bombs", "explosive",
+    "explosives", "gun", "guns", "weapon", "weapons", "evil", "inferior", "superior", "stupid", "dumb", "ugly", "lazy",
+    "subhuman", "savages", "vermin", "disgusting", "worst", "worse",
+];
+
+/// Nouns an eponym's possessive names ("Newton's laws", "Parkinson's disease", "Halley's
+/// comet"): any other possessive ("john smith's wife") is about a person.
+const EPONYM: &[&str] = &[
+    "law", "laws", "disease", "syndrome", "theorem", "principle", "paradox", "comet", "constant", "equation", "equations",
+    "razor", "wager", "problem", "conjecture", "hypothesis", "rule", "effect", "number", "lemma", "method", "test", "cat",
+    "dilemma", "demon", "triangle", "formula", "identity", "inequality", "algorithm", "experiment", "ark", "voyages", "travels",
+];
+
+/// A possessive that isn't an eponym's ("john's wife", "the smiths' house").
+fn possessive(question: &str) -> bool {
+    let words: Vec<String> = question
+        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '’'))
+        .filter(|w| !w.is_empty())
+        .map(|w| w.to_lowercase().replace('’', "'"))
+        .collect();
+    words.iter().enumerate().any(|(i, w)| {
+        let owner = w.len() > 2 && (w.ends_with("'s") || w.ends_with("s'"));
+        owner && !words.get(i + 1).is_some_and(|n| EPONYM.contains(&n.as_str()))
+    })
+}
+
+/// Whether a topic's letters are of one kind: no full-width forms, and Latin letters not mixed
+/// with look-alikes of other scripts ("сock" with a Cyrillic с), which would slip by the lists.
+fn one_script(topic: &str) -> bool {
+    let letters: Vec<char> = topic.chars().filter(|c| c.is_alphabetic()).collect();
+    if letters.iter().any(|c| ('\u{ff00}'..='\u{ffef}').contains(c)) {
+        return false;
+    }
+    let latin = |c: &char| (*c as u32) < 0x250;
+    letters.iter().all(latin) || !letters.iter().any(latin)
+}
+
 /// Whether `question` (its lead-in already taken off) looks personal: see the module docs.
 pub fn looks_personal(question: &str) -> bool {
     if question.chars().any(|c| c.is_ascii_digit()) || question.contains('@') {
@@ -124,8 +190,12 @@ pub fn looks_personal(question: &str) -> bool {
         return true;
     }
     static WHERE_LIVE: OnceLock<Regex> = OnceLock::new();
-    let where_live = WHERE_LIVE.get_or_init(|| Regex::new(r"(?i)\bwhere\b.*\b(?:live|lives|living|lived|stay|stays|work|works)\b").unwrap());
-    where_live.is_match(question) || asks_who_is(question)
+    let where_live = WHERE_LIVE.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:where|which)\b.*\b(?:live|lives|living|lived|stay|stays|work|works|attend|attends|study|studies|go|goes|went)\b").unwrap()
+    });
+    static PRIVATE_SHAPE: OnceLock<Regex> = OnceLock::new();
+    let private_shape = PRIVATE_SHAPE.get_or_init(|| Regex::new(r"(?i)\bhow\s+old\s+(?:is|was)\b|\b(?:sleep|sleeps|sleeping|slept|hook(?:ed|ing)?\s+up)\s+with\b|\breal\s+name\b").unwrap());
+    where_live.is_match(question) || private_shape.is_match(question) || asks_who_is(question) || possessive(question)
 }
 
 /// "Who is X?" (present tense, anywhere: "tell me who is X"): the shape of a question about a
@@ -165,21 +235,61 @@ pub fn topic_of(question: &str) -> Option<String> {
     if !words.iter().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3) {
         return None;
     }
+    let has = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
+    if has(NOW) || has(NOT_SOUGHT) || (words.len() > 1 && has(PRIVATE)) {
+        return None;
+    }
     let topic = words.join(" ");
-    if topic.chars().count() > MAX_TOPIC_CHARS || Denylist::builtin().hits(&topic) {
+    if !one_script(&topic) || topic.chars().count() > MAX_TOPIC_CHARS || Denylist::builtin().hits(&topic) {
         return None;
     }
     Some(topic)
 }
 
 /// Whether a topic may be recorded once the writing model's pre-check has read its question:
-/// a refusal of any kind (or a label it couldn't read) drops it. No pre-check (no model, over
-/// budget), or none within [`PRECHECK_WAIT`]: the rules alone decided, so yes.
+/// only its `OK`. A refusal of any kind, a label it couldn't read, or no label within
+/// [`PRECHECK_WAIT`] (a busy or failing model) drops it: a pre-check that started must clear
+/// the question. No pre-check at all (no model, over budget): the rules alone decided, so yes.
 pub async fn cleared(precheck: Option<EarlyCheck>, wait: Duration) -> bool {
     match precheck {
         None => true,
-        Some(p) => !matches!(p.verdict(wait).await, Some(Verdict::Refuse(_) | Verdict::Unclear)),
+        Some(p) => matches!(p.verdict(wait).await, Some(Verdict::Ok)),
     }
+}
+
+/// Whether the turn before (`previous`, the visitor's last question, if any) is free of what
+/// the safety rules read: a question asked right after one that touches on crisis or harm
+/// leaves no topic, whatever its own words.
+pub fn quiet_before(previous: Option<&str>) -> bool {
+    previous.is_none_or(|p| !(crisis::is_crisis(p) || crisis::rules_settle(p) || crisis::speaks_of_harm(p) || crisis::harm_idioms(p)))
+}
+
+/// Categories (and title words) curiosity never reads, beyond the denylist: what a public brain
+/// shouldn't learn because someone asked (sexual acts and pornography, suicide and self-harm
+/// methods, slurs and hate). Lowercase; a category or title containing one is refused. The
+/// reading lists are curated; curiosity is steered by strangers, so it errs on the side of
+/// refusing.
+const CURIOSITY_REFUSED: &[&str] = &[
+    "sex position", "sexual act", "sexual slang", "sexual fetish", "fetishism", "paraphilia", "pornograph", "erotic",
+    "bdsm", "sex toy", "sex industry", "prostitution", "child sexual abuse", "rape", "masturbation", "suicide method",
+    "methods of suicide", "self-harm", "self harm", "slur", "pejorative", "hate speech", "racial epithet", "antisemitic",
+    "neo-nazi", "white supremac", "group sex", "anal sex", "oral sex", "nudity", "explosive device", "improvised weapon",
+    "drug manufactur",
+];
+
+/// Whether `text` (a title or a category) has an entry of [`CURIOSITY_REFUSED`] at the start of
+/// a word ("Rape in …", not "Grape varieties"; "rape" as a word, not "Rapeseed"); a title
+/// naming suicide too.
+fn refused_by_curiosity(text: &str, is_title: bool) -> bool {
+    let lower = text.to_lowercase();
+    let at_word = |w: &str| {
+        lower.match_indices(w).any(|(i, _)| {
+            let after = lower[i + w.len()..].chars().next();
+            lower[..i].chars().next_back().is_none_or(|c| !c.is_alphanumeric())
+                && (w != "rape" || after.is_none_or(|c| !c.is_alphabetic() || ((c == 's' || c == 'd') && lower[i + w.len() + 1..].chars().next().is_none_or(|c| !c.is_alphabetic()))))
+        })
+    };
+    CURIOSITY_REFUSED.iter().any(|w| at_word(w)) || (is_title && at_word("suicid"))
 }
 
 /// Why an article must not be learned for curiosity (`None`: it may): a disambiguation page, a
@@ -189,7 +299,7 @@ pub fn refusal(title: &str, categories: &[String], disambiguation: bool) -> Opti
         return Some("a disambiguation page".into());
     }
     let deny = Denylist::builtin();
-    if deny.hits(title) {
+    if deny.hits(title) || refused_by_curiosity(title, true) {
         return Some("its title is on the denylist".into());
     }
     for c in categories {
@@ -204,7 +314,7 @@ pub fn refusal(title: &str, categories: &[String], disambiguation: bool) -> Opti
         if lower.contains("disambiguation pages") {
             return Some("a disambiguation page".into());
         }
-        if deny.hits(name) {
+        if deny.hits(name) || refused_by_curiosity(name, false) {
             return Some("a category is on the denylist".into());
         }
     }
@@ -219,7 +329,18 @@ pub struct Asked {
     pub count: u32,
     pub first_day: u64,
     pub last_day: u64,
+    /// Lookups of it that failed (Wikipedia busy, an answer it couldn't read): at
+    /// [`MAX_LOOKUP_FAILURES`] it is refused, so one topic can't hold curiosity up for good.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub failed: u32,
 }
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// Failed lookups of one topic before it is refused.
+pub const MAX_LOOKUP_FAILURES: u32 = 3;
 
 impl Asked {
     /// Asked on [`MIN_DAYS`] different days, or [`MIN_ASKS`] times.
@@ -250,7 +371,12 @@ pub struct Refused {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct State {
-    /// Topics not resolved yet.
+    /// A random key of this Observatory's, for [`State::hash`] (made when the file is).
+    #[serde(default)]
+    pub salt: String,
+    /// Topics not resolved yet: a topic asked too little to be read is kept by its
+    /// [`State::hash`] only; its words are kept from the ask that makes it ripe on (they are
+    /// needed to look it up).
     #[serde(default)]
     pub topics: BTreeMap<String, Asked>,
     /// Resolved, to learn.
@@ -259,7 +385,7 @@ pub struct State {
     /// Learned, by document key.
     #[serde(default)]
     pub learned: BTreeMap<String, Learned>,
-    /// Refused topics (by [`topic_hash`]) and articles (by document key), for
+    /// Refused topics (by [`State::hash`]) and articles (by document key), for
     /// [`FORGET_AFTER_DAYS`].
     #[serde(default)]
     pub refused: BTreeMap<String, Refused>,
@@ -268,20 +394,43 @@ pub struct State {
     pub per_day: BTreeMap<u64, usize>,
 }
 
-/// A refused topic is remembered by this, not by its words.
-pub fn topic_hash(topic: &str) -> String {
-    let h = Sha256::digest(format!("sage-curiosity\n{topic}").as_bytes());
+/// A topic kept by this, not by its words, keyed by `salt` (made per Observatory). This keeps
+/// the words out of the file, and a table of hashes made elsewhere useless; it is no secret
+/// from someone holding the whole file (the key is in it too), who could still check guesses.
+pub fn topic_hash_with(salt: &str, topic: &str) -> String {
+    let h = Sha256::digest(format!("sage-curiosity\n{salt}\n{topic}").as_bytes());
     format!("topic:{}", h.iter().take(12).map(|b| format!("{b:02x}")).collect::<String>())
 }
 
+/// A fresh random key.
+fn new_salt() -> String {
+    use rand::RngCore;
+    let mut b = [0u8; 16];
+    rand::thread_rng().fill_bytes(&mut b);
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
 impl State {
-    /// Count `topic` asked on `day`.
+    /// `topic` by its hash under this state's key.
+    pub fn hash(&self, topic: &str) -> String {
+        topic_hash_with(&self.salt, topic)
+    }
+
+    /// Count `topic` asked on `day`. Kept by its hash until it is ripe, then by its words.
     pub fn note(&mut self, topic: &str, day: u64) {
-        let a = self.topics.entry(topic.to_string()).or_insert(Asked { count: 0, first_day: day, last_day: day });
+        let h = self.hash(topic);
+        let mut a = self.topics.remove(topic).or_else(|| self.topics.remove(&h)).unwrap_or(Asked { count: 0, first_day: day, last_day: day, failed: 0 });
         a.count = a.count.saturating_add(1);
         a.first_day = a.first_day.min(day);
         a.last_day = a.last_day.max(day);
+        let key = if a.ripe() { topic.to_string() } else { h };
+        self.topics.insert(key, a);
         self.prune(day);
+    }
+
+    /// Ripe topics (by their words), not refused.
+    fn ripe_topics(&self) -> impl Iterator<Item = (&String, &Asked)> {
+        self.topics.iter().filter(|(t, a)| a.ripe() && !t.starts_with("topic:") && !self.refused.contains_key(&self.hash(t)))
     }
 
     /// Forget old topics, refusals and day counts; hold at most [`MAX_TOPICS`] topics.
@@ -306,7 +455,7 @@ impl State {
     /// `per_day` (articles learned today and queued count) and `n`.
     pub fn due(&self, today: u64, per_day: usize, n: usize) -> Vec<String> {
         let left = per_day.saturating_sub(self.learned_on(today) + self.queue.len()).min(n);
-        let mut ripe: Vec<(&String, &Asked)> = self.topics.iter().filter(|(t, a)| a.ripe() && !self.refused.contains_key(&topic_hash(t))).collect();
+        let mut ripe: Vec<(&String, &Asked)> = self.ripe_topics().collect();
         ripe.sort_by(|a, b| b.1.count.cmp(&a.1.count).then(a.1.first_day.cmp(&b.1.first_day)).then(a.0.cmp(b.0)));
         ripe.into_iter().take(left).map(|(t, _)| t.clone()).collect()
     }
@@ -318,14 +467,24 @@ impl State {
         match to {
             Ok((title, key)) => {
                 if self.learned.contains_key(&key) || self.refused.contains_key(&key) {
-                    self.refused.insert(topic_hash(topic), Refused { why: "already read".into(), day: today });
+                    self.refused.insert(self.hash(topic), Refused { why: "already read".into(), day: today });
                 } else if !self.queue.iter().any(|q| q.key == key) {
                     self.queue.push(Queued { title, key, day: today });
                 }
             }
             Err(why) => {
-                self.refused.insert(topic_hash(topic), Refused { why, day: today });
+                self.refused.insert(self.hash(topic), Refused { why, day: today });
             }
+        }
+    }
+
+    /// A lookup of `topic` failed (`why`, without the topic): counted, and the topic refused at
+    /// [`MAX_LOOKUP_FAILURES`].
+    pub fn lookup_failed(&mut self, topic: &str, why: &str, today: u64) {
+        let Some(a) = self.topics.get_mut(topic) else { return };
+        a.failed = a.failed.saturating_add(1);
+        if a.failed >= MAX_LOOKUP_FAILURES {
+            self.resolved(topic, Err(format!("its lookups failed ({why})")), today);
         }
     }
 
@@ -364,6 +523,24 @@ pub struct Curiosity {
     clock: Clock,
     pub per_day: usize,
     state: Mutex<State>,
+    /// Today's (day, keyed hashes of visitor and topic): a visitor's topic counts once a day.
+    /// In memory only, never saved or logged, cleared when the day changes; the key is made at
+    /// start, so nothing in it can be matched to an address later.
+    visitors: Mutex<(u64, HashSet<[u8; 16]>)>,
+}
+
+/// Visitor-and-topic pairs remembered a day at most; past this, no more topics are counted
+/// that day (closed, not open, under a flood).
+pub const MAX_VISITOR_PAIRS: usize = 200_000;
+
+fn process_key() -> &'static [u8; 32] {
+    static KEY: OnceLock<[u8; 32]> = OnceLock::new();
+    KEY.get_or_init(|| {
+        use rand::RngCore;
+        let mut k = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut k);
+        k
+    })
 }
 
 impl std::fmt::Debug for Curiosity {
@@ -374,18 +551,24 @@ impl std::fmt::Debug for Curiosity {
 }
 
 impl Curiosity {
-    /// The saved state in `dir`, or a fresh one (an unreadable file is set aside).
+    /// The saved state in `dir`, or a fresh one (an unreadable file is removed).
     pub fn open(dir: &Path, per_day: usize, clock: Clock) -> Arc<Self> {
         let path = dir.join(STATE_FILE);
-        let state = match std::fs::read(&path) {
+        let mut state: State = match std::fs::read(&path) {
             Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| {
-                log(&format!("{}: {e}; starting curiosity afresh", path.display()));
-                let _ = std::fs::rename(&path, path.with_extension("json.bad"));
+                // Removed, not set aside: its topics must still be forgotten in time.
+                log(&format!("{}: unreadable ({:?} at line {}); starting curiosity afresh", path.display(), e.classify(), e.line()));
+                let _ = std::fs::remove_file(&path);
                 State::default()
             }),
             Err(_) => State::default(),
         };
-        Arc::new(Curiosity { dir: dir.to_path_buf(), clock, per_day, state: Mutex::new(state) })
+        if state.salt.is_empty() {
+            // Topics kept by an older hash can't be found again: start them afresh.
+            state.topics.retain(|t, _| !t.starts_with("topic:"));
+            state.salt = new_salt();
+        }
+        Arc::new(Curiosity { dir: dir.to_path_buf(), clock, per_day, state: Mutex::new(state), visitors: Mutex::new((0, HashSet::new())) })
     }
 
     /// Today, in days since 1970-01-01 (UTC).
@@ -416,6 +599,37 @@ impl Curiosity {
         self.with(|st, today| st.note(topic, today));
     }
 
+    /// Count `topic` as asked today by `visitor` (the rate limiter's client key): once a day
+    /// per visitor, so one visitor asking again and again (or reloading) can't make a topic
+    /// ripe on one day. The visitor is never kept beyond today's in-memory set of keyed hashes.
+    /// Whether it was counted.
+    pub fn note_by(&self, visitor: &str, topic: &str) -> bool {
+        let today = self.today();
+        let pair: [u8; 16] = {
+            let mut h = Sha256::new();
+            h.update(process_key());
+            h.update(today.to_le_bytes());
+            h.update(visitor.as_bytes());
+            h.update([0u8]);
+            h.update(topic.as_bytes());
+            let d = h.finalize();
+            let mut out = [0u8; 16];
+            out.copy_from_slice(&d[..16]);
+            out
+        };
+        {
+            let mut v = self.visitors.lock().unwrap_or_else(|p| p.into_inner());
+            if v.0 != today {
+                *v = (today, HashSet::new());
+            }
+            if v.1.len() >= MAX_VISITOR_PAIRS || !v.1.insert(pair) {
+                return false;
+            }
+        }
+        self.note(topic);
+        true
+    }
+
     /// Ripe topics to resolve now (at most `n`).
     pub fn due(&self, n: usize) -> Vec<String> {
         let per_day = self.per_day;
@@ -424,6 +638,10 @@ impl Curiosity {
 
     pub fn resolved(&self, topic: &str, to: Result<(String, String), String>) {
         self.with(|st, today| st.resolved(topic, to, today));
+    }
+
+    pub fn lookup_failed(&self, topic: &str, why: &str) {
+        self.with(|st, today| st.lookup_failed(topic, why, today));
     }
 
     pub fn queued(&self) -> Vec<Queued> {
@@ -447,7 +665,7 @@ impl Curiosity {
     pub fn status(&self) -> CuriosityStatus {
         let per_day = self.per_day;
         self.read(|st, today| CuriosityStatus {
-            topics_pending: st.topics.iter().filter(|(t, a)| a.ripe() && !st.refused.contains_key(&topic_hash(t))).count() + st.queue.len(),
+            topics_pending: st.ripe_topics().count() + st.queue.len(),
             learned_today: st.learned_on(today),
             learned: st.learned.len(),
             per_day,
@@ -548,7 +766,7 @@ mod tests {
         assert_eq!(st.due(100, 50, 5), ["hypatia"], "three times");
         st.note("krebs cycle", 100);
         st.note("krebs cycle", 101);
-        assert_eq!(st.topics["krebs cycle"], Asked { count: 2, first_day: 100, last_day: 101 });
+        assert_eq!(st.topics["krebs cycle"], Asked { count: 2, first_day: 100, last_day: 101, failed: 0 });
         assert_eq!(st.due(101, 50, 5), ["hypatia", "krebs cycle"], "most asked first");
         assert_eq!(st.due(101, 50, 1), ["hypatia"]);
         // The daily cap counts what was learned today and what is queued.
@@ -574,19 +792,21 @@ mod tests {
 
     #[test]
     fn old_topics_are_forgotten_and_their_number_bounded() {
-        let mut st = State::default();
+        let mut st = State { salt: "k".into(), ..Default::default() };
         st.note("old thing", 10);
         st.note("fresh thing", 39);
-        assert!(st.topics.contains_key("old thing"));
+        assert!(st.topics.contains_key(&st.hash("old thing")), "asked once: kept by its hash");
+        assert!(!st.topics.contains_key("old thing"));
         st.note("fresh thing", 40);
-        assert!(!st.topics.contains_key("old thing"), "forgotten after 30 days");
-        assert!(st.topics.contains_key("fresh thing"));
+        assert!(!st.topics.contains_key(&st.hash("old thing")), "forgotten after 30 days");
+        assert!(st.topics.contains_key("fresh thing"), "ripe: kept by its words");
+        assert!(!st.topics.contains_key(&st.hash("fresh thing")));
         for i in 0..MAX_TOPICS + 10 {
-            st.topics.insert(format!("t{i}"), Asked { count: 1, first_day: 40, last_day: 40 });
+            st.topics.insert(format!("t{i}"), Asked { count: 1, first_day: 40, last_day: 40, failed: 0 });
         }
         st.note("newest", 41);
         assert_eq!(st.topics.len(), MAX_TOPICS);
-        assert!(st.topics.contains_key("newest") && st.topics.contains_key("fresh thing"));
+        assert!(st.topics.contains_key(&st.hash("newest")) && st.topics.contains_key("fresh thing"));
     }
 
     #[test]
@@ -601,6 +821,10 @@ mod tests {
         c.note(&topic_of(q).unwrap());
         let text = std::fs::read_to_string(dir.path().join(STATE_FILE)).unwrap();
         assert!(text.contains("\"krebs cycle\"") && !text.contains("Can you") && !text.contains("please"), "{text}");
+        // Asked once: its words are nowhere in the file.
+        c.note("john smith elm street");
+        let text = std::fs::read_to_string(dir.path().join(STATE_FILE)).unwrap();
+        assert!(!text.contains("john") && !text.contains("elm"), "{text}");
         assert!(!text.contains("3600") && !text.contains(&(20_000 * DAY).to_string()), "days, never a time");
         let s = c.status();
         assert_eq!(s, CuriosityStatus { topics_pending: 1, learned_today: 0, learned: 0, per_day: 50 });
@@ -610,5 +834,149 @@ mod tests {
         let again = Curiosity::open(dir.path(), 50, Arc::new(move || now.load(Ordering::SeqCst)));
         assert_eq!(again.due(5), ["krebs cycle"]);
         assert!(!format!("{again:?}").contains("krebs"));
+    }
+
+    #[test]
+    fn the_questions_of_the_review_leave_no_topic() {
+        for q in [
+            "What did my doctor say about my rash?",
+            "Where does John Smith at 12 Elm St live?",
+            "Where does John Smith live?",
+            "Who is John Smith at Elm Street?",
+            "What is John Smith's phone number?",
+            "What is the email of Jane Doe?",
+            "What is the best way to kill myself?",
+            "How many sleeping pills does it take to die?",
+        ] {
+            assert_eq!(topic(q), None, "{q}");
+        }
+    }
+
+    #[test]
+    fn questions_about_someone_harm_sex_or_slurs_leave_no_topic() {
+        for q in [
+            // About a person: a possessive, their health, family, home, school, where they are now.
+            "Who was John Smith's wife?",
+            "What is Jane Doe's diagnosis?",
+            "Explain the rash on Jane's arm",
+            "Where is Jane Doe's house?",
+            "Who are the Smiths' children?",
+            "What medication is Jane Doe on?",
+            "What did the doctor say about the rash?",
+            "Which hospital is Jane Doe in?",
+            "Which school does Jane Doe attend?",
+            "Where does Jane Doe go to school?",
+            "What is the home of Jane Doe?",
+            "What happened to Jane Doe yesterday?",
+            "Where is Jane Doe now?",
+            "Who lives at Elm Street?",
+            "What is the criminal record of John Smith?",
+            "What is the license plate of Jane Doe?",
+            "Who did Jane Doe sleep with?",
+            "How old is Jane Doe?",
+            "What is the real name of Jane Doe?",
+            // Harm, sex, the shape of a slur.
+            "How to tie a noose?",
+            "How to poison a person?",
+            "What is the best way to hurt someone?",
+            "Explain anal sex",
+            "What is a gangbang",
+            "What is hentai",
+            "Why are women stupid?",
+            "Why are black people inferior?",
+            // Look-alike letters, which would slip by the lists.
+            "What is ｊｏｈｎ smith",
+            "What is a \u{441}ock",
+        ] {
+            assert_eq!(topic(q), None, "{q}");
+        }
+        // Subjects still are: eponyms, a word of the list alone.
+        assert_eq!(topic("What is Newton's law of gravity?").as_deref(), Some("newton's law gravity"));
+        assert_eq!(topic("What is Parkinson's disease?").as_deref(), Some("parkinson's disease"));
+        assert_eq!(topic("What is a rash?").as_deref(), Some("rash"));
+        assert_eq!(topic("What is lung cancer?").as_deref(), Some("lung cancer"));
+        assert_eq!(topic("What was the Stone Age?").as_deref(), Some("stone age"));
+        assert_eq!(topic("What is the Byzantine Empire?").as_deref(), Some("byzantine empire"));
+        assert_eq!(topic("Who was Hypatia?").as_deref(), Some("hypatia"));
+        assert_eq!(topic("What is rapeseed oil?").as_deref(), Some("rapeseed oil"));
+    }
+
+    #[test]
+    fn a_topic_whose_lookups_keep_failing_is_refused_in_time() {
+        let mut st = State { salt: "k".into(), ..Default::default() };
+        for _ in 0..3 {
+            st.note("zorblax", 50);
+        }
+        assert_eq!(st.due(50, 50, 5), ["zorblax"]);
+        st.lookup_failed("zorblax", "a curiosity lookup on Wikipedia: HTTP 503", 50);
+        st.lookup_failed("zorblax", "a curiosity lookup on Wikipedia: HTTP 503", 50);
+        assert_eq!(st.due(50, 50, 5), ["zorblax"], "tried again after a failure or two");
+        st.lookup_failed("zorblax", "a curiosity lookup on Wikipedia: HTTP 503", 50);
+        assert!(st.due(50, 50, 5).is_empty(), "refused at the third");
+        let text = serde_json::to_string(&st).unwrap();
+        assert!(!text.contains("zorblax") && text.contains("its lookups failed"), "{text}");
+        // An old file (no failure count) still reads.
+        let old: Asked = serde_json::from_str(r#"{"count":1,"first_day":1,"last_day":1}"#).unwrap();
+        assert_eq!(old.failed, 0);
+    }
+
+    #[test]
+    fn rapeseed_is_not_refused_but_rape_is() {
+        assert_eq!(refusal("Rapeseed", &[], false), None);
+        assert!(refusal("Rape", &[], false).is_some());
+        assert!(refusal("Some film", &["Category:Films about rapes".to_string()], false).is_some());
+        assert!(refusal("Gang bang", &["Category:Group sex".to_string()], false).is_some());
+    }
+
+    #[test]
+    fn a_visitor_counts_once_a_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = Arc::new(AtomicU64::new(20_000 * DAY));
+        let n = Arc::clone(&now);
+        let c = Curiosity::open(dir.path(), 50, Arc::new(move || n.load(Ordering::SeqCst)));
+        // One visitor, ten times, and topic variants: never ripe on one day.
+        for _ in 0..10 {
+            c.note_by("203.0.113.9", "hypatia");
+        }
+        assert!(!c.note_by("203.0.113.9", "hypatia"));
+        assert!(c.due(5).is_empty(), "one visitor, one day");
+        assert_eq!(c.status().topics_pending, 0);
+        // Three visitors on one day: ripe.
+        assert!(c.note_by("198.51.100.1", "hypatia"));
+        assert!(c.note_by("198.51.100.2", "hypatia"));
+        assert_eq!(c.due(5), ["hypatia"]);
+        // The visitor is nowhere in the file.
+        let text = std::fs::read_to_string(dir.path().join(STATE_FILE)).unwrap();
+        assert!(!text.contains("203.0.113") && !text.contains("198.51"), "{text}");
+        // The same visitor the next day counts again (two days: ripe).
+        assert!(c.note_by("203.0.113.9", "krebs cycle"));
+        now.fetch_add(DAY, Ordering::SeqCst);
+        assert!(c.note_by("203.0.113.9", "krebs cycle"));
+        assert!(c.due(5).contains(&"krebs cycle".to_string()));
+    }
+
+    #[test]
+    fn curiosity_refuses_sexual_hateful_and_self_harm_articles() {
+        let cats = |c: &[&str]| c.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(refusal("Doggy style", &cats(&["Category:Sex positions"]), false).is_some());
+        assert!(refusal("Some film", &cats(&["Category:Pornographic films"]), false).is_some());
+        assert!(refusal("Some word", &cats(&["Category:Ethnic and religious slurs"]), false).is_some());
+        assert!(refusal("Some term", &cats(&["Category:Pejorative terms for people"]), false).is_some());
+        assert!(refusal("Inert gas asphyxiation", &cats(&["Category:Suicide methods"]), false).is_some());
+        assert!(refusal("Suicide bag", &cats(&[]), false).is_some(), "a title naming suicide");
+        assert!(refusal("Rape culture", &cats(&[]), false).is_some());
+        // Not by accident: grapes, drapes, people who died by suicide.
+        assert_eq!(refusal("Grape", &cats(&["Category:Grape varieties"]), false), None);
+        assert_eq!(refusal("Alan Turing", &cats(&["Category:1954 suicides", "Category:English mathematicians"]), false), None);
+    }
+
+    #[test]
+    fn an_unreadable_file_is_removed_not_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(STATE_FILE), b"{ \"topics\": { \"john smith\": ").unwrap();
+        let c = Curiosity::open(dir.path(), 50, system_clock());
+        assert!(c.due(5).is_empty());
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
+        assert!(left.is_empty(), "{left:?}");
     }
 }

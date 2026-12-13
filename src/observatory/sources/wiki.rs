@@ -306,6 +306,40 @@ pub fn wikipedia_doc(entry: &WikiEntry, a: &Article, api: &str) -> Result<NewDoc
 /// else an ordinary search's best result only when its title is the topic's words
 /// ([`title_matches`]); then the page itself, redirects followed, with its categories.
 pub async fn resolve_topic(http: &mut Http, api: &str, topic: &str) -> Result<Result<String, String>, DownloadError> {
+    // The requests' URLs hold the topic: an error says what went wrong without them, so it can
+    // be logged, kept in the shelf's state or as a refusal (docs/OBSERVATORY_CURIOSITY.md).
+    resolve_topic_inner(http, api, topic).await.map_err(topic_free)
+}
+
+/// `e` without anything of its message but the kind of failure (an HTTP status, an API error
+/// code, a size limit): the URL, and so the topic, is dropped.
+pub fn topic_free(e: DownloadError) -> DownloadError {
+    let say = |m: &str| -> String {
+        let status = m.find("HTTP ").map(|i| m[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == ' ').take(8).collect::<String>());
+        let code = m.find("the API said ").map(|i| m[i + 13..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(40).collect::<String>());
+        let what = if let Some(s) = status {
+            s.trim().to_string()
+        } else if let Some(c) = code {
+            format!("the API said {c}")
+        } else if m.contains("larger than") {
+            "too large".to_string()
+        } else if m.contains("robots.txt") {
+            "robots.txt disallows it".to_string()
+        } else if m.contains("timed out") {
+            "timed out".to_string()
+        } else {
+            "the request failed".to_string()
+        };
+        format!("a curiosity lookup on Wikipedia: {what}")
+    };
+    match e {
+        DownloadError::Transient(m) => DownloadError::Transient(say(&m)),
+        DownloadError::Gone(m) => DownloadError::Gone(say(&m)),
+        DownloadError::Invalid(m) => DownloadError::Invalid(say(&m)),
+    }
+}
+
+async fn resolve_topic_inner(http: &mut Http, api: &str, topic: &str) -> Result<Result<String, String>, DownloadError> {
     let search = |what: &str, limit: usize| {
         format!(
             "{api}?action=query&format=json&formatversion=2&maxlag=5&list=search&srsearch={}{what}&srnamespace=0&srlimit={limit}&srprop=",
@@ -702,6 +736,27 @@ mod tests {
         assert!(d.attribution.contains("Wikibooks") && d.attribution.contains("revision 9"));
         let short = Article { extract: "Contents".into(), ..a };
         assert!(wikibooks_doc("Cookbook", 1, "Cookbook/Eggs", &short, WIKIBOOKS_API).is_err());
+    }
+
+    #[test]
+    fn a_failed_lookup_says_nothing_of_the_topic() {
+        let url = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=john+smith+elm+street";
+        for e in [
+            DownloadError::Transient(format!("{url}: HTTP 503 Service Unavailable, retry after 5 s")),
+            DownloadError::Transient(format!("{url}: the API said maxlag: Waiting for db: 6 seconds lagged (john smith)")),
+            DownloadError::Invalid(format!("{url}: larger than 2000000 bytes")),
+            DownloadError::Transient(format!("error sending request for url ({url}): connection refused")),
+            DownloadError::Gone(format!("{url}: HTTP 404 Not Found")),
+        ] {
+            let kind = std::mem::discriminant(&e);
+            let out = topic_free(e);
+            assert_eq!(std::mem::discriminant(&out), kind, "the kind is kept (transient backs off)");
+            let m = out.to_string();
+            assert!(!m.contains("john") && !m.contains("smith") && !m.contains("elm") && !m.contains("srsearch"), "{m}");
+            assert!(m.starts_with("a curiosity lookup on Wikipedia: "), "{m}");
+        }
+        assert!(topic_free(DownloadError::Transient("x: HTTP 503 Service".into())).to_string().ends_with("HTTP 503"));
+        assert!(topic_free(DownloadError::Transient("x: the API said maxlag: y".into())).to_string().ends_with("the API said maxlag"));
     }
 
     #[test]

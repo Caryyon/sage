@@ -734,7 +734,11 @@ async fn curious_items(ctx: &mut Ctx, c: &Arc<Curiosity>, st: &ShelfState, have:
     for topic in &due {
         let to = match wiki::resolve_topic(&mut ctx.http, &api, topic).await {
             Ok(r) => r,
-            Err(e) if transient(&e) => return Err(e),
+            Err(e) if transient(&e) => {
+                // The batch backs off; a topic that fails again and again is refused in time.
+                c.lookup_failed(topic, &e.to_string());
+                return Err(e);
+            }
             Err(e) => Err(e.to_string()),
         };
         let to = to.and_then(|title| {

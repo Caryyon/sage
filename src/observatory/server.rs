@@ -272,7 +272,7 @@ pub struct Shared {
     /// this many at once, so a flood can't spend the CPU on them.
     crisis_slots: Semaphore,
     /// The semantic crisis check ([`semantic`]); unset: the rules alone.
-    semantic: std::sync::OnceLock<Arc<semantic::Semantic>>,
+    pub(crate) semantic: std::sync::OnceLock<Arc<semantic::Semantic>>,
     /// The subjects of unanswered questions ([`super::curiosity`]); unset: off (the
     /// Encyclopedia shelf is off, or `--curiosity-per-day 0`).
     pub curiosity: std::sync::OnceLock<Arc<super::curiosity::Curiosity>>,
@@ -1124,14 +1124,29 @@ pub(crate) async fn search(
     // Curiosity: a question it couldn't answer, asked as it is (not leaning on the turn before,
     // not about the last answer) and touching on nothing the safety checks read, leaves its
     // topic (a few words, never the question), once the pre-check has cleared it.
+    // Nor right after a turn the safety checks read (the rules on the visitor's last question,
+    // or the semantic check on it or on the two together, at any level). A visitor's topic
+    // counts once a day ([`super::curiosity::Curiosity::note_by`]).
     if let Some(c) = s.curiosity.get() {
         let as_asked = followup.is_none() && meta.is_none() && lean == followup::Lean::None;
-        if as_asked && matches!(retrieval.confidence, Confidence::None | Confidence::Low) && help == semantic::Level::None {
+        let quiet_before = super::curiosity::quiet_before(previous_q.as_deref())
+            && match (previous_q.as_deref(), across) {
+                (Some(p), Some((joined, alone))) => {
+                    crisis::help(&crisis::joined(p, &q), joined) == semantic::Level::None && crisis::help(p, alone) == semantic::Level::None
+                }
+                _ => true,
+            };
+        // With the semantic check on, it must have read the question (and the turns across) and
+        // found nothing: a check that failed leaves the rules alone, too little to keep a topic.
+        let read_clean = |l: Option<semantic::Level>| l == Some(semantic::Level::None);
+        let semantic_clean = s.semantic.get().is_none()
+            || (read_clean(level) && across.is_none_or(|(joined, alone)| read_clean(joined) && read_clean(alone)));
+        if as_asked && quiet_before && semantic_clean && matches!(retrieval.confidence, Confidence::None | Confidence::Low) && help == semantic::Level::None {
             if let Some(topic) = super::curiosity::topic_of(&q) {
-                let (c, pre) = (Arc::clone(c), precheck.clone());
+                let (c, pre, visitor) = (Arc::clone(c), precheck.clone(), key.clone());
                 tokio::spawn(async move {
                     if super::curiosity::cleared(pre, super::curiosity::PRECHECK_WAIT).await {
-                        c.note(&topic);
+                        c.note_by(&visitor, &topic);
                     }
                 });
             }
@@ -2045,8 +2060,10 @@ mod tests {
         assert_eq!(status, 429, "{j}");
         let (status, j) = search_as(&client, &base, "198.51.100.33", "nevermore-morning").await;
         assert_eq!((status, &j["notice"]["kind"]), (200, &json!("crisis")), "{j}");
-        let (checks, cares, notices, errors) = semantic::stats();
-        assert!(checks >= 4 && cares >= 1 && notices >= 2 && errors == 0);
+        // (Errors aren't counted here: other tests' stub fails on purpose, and the counts are
+        // the process's.)
+        let (checks, cares, notices, _errors) = semantic::stats();
+        assert!(checks >= 4 && cares >= 1 && notices >= 2);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
