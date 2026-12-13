@@ -1,0 +1,3 @@
+R1 547190b5fcdbdc1b328d3ed8f186ae12c2ba0ec1728399c5065711e9dd85680c  /tmp/sage-r4run/store-R1/observatory.provenance.json  (fresh cp -a of the prepped copy; same hash as the prepped copy, see r4checka-store-after-prep.txt)
+R2 547190b5fcdbdc1b328d3ed8f186ae12c2ba0ec1728399c5065711e9dd85680c  /tmp/sage-r4run/store-R2/observatory.provenance.json
+R0 547190b5fcdbdc1b328d3ed8f186ae12c2ba0ec1728399c5065711e9dd85680c  /tmp/sage-r4run/store-R0/observatory.provenance.json
