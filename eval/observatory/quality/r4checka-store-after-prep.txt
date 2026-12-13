@@ -1,0 +1,16 @@
+Store after prep (sandbox copy of /tmp/sage-smoke-store-1210, the 2026-12-10 nightly backup; the original was not served or modified).
+Learned by the build under test (fde6027; code = f4007b0) with `sage observe --llm off --source wikipedia,wikibooks,wikinews --feed-interval 5m`
+(other flags default), local port, 07:38:39-09:58:44 UTC 2026-12-13 (2 h 20 min). Stopped at the first 10-minute check where every `new`
+item was answerable (09:58:43). Checks: 07:48 63/78, 07:58 69/78, 08:08 72/78, 08:18 75/78, 08:28 76/78, 08:38-09:48 77/78 (Q37,
+The Lost World), 09:58 78/78.
+
+Before: arxiv 1805, docs 3503, govnews 122, openstax 539, self 5, wikibooks 1219, wikinews 198, wikipedia 1834, wikisource 36; books 410.
+After:  arxiv 1805, docs 3503, govnews 122, openstax 539, self 5, wikibooks 1573, wikinews 758, wikipedia 2414, wikisource 36; books 424.
+New: wikipedia +580 (Vital Articles level 4, first "Academic art", last learned "Thomas Müntzer"); wikibooks +354 (completed books in sort
+order, "3D Printing" through "Chip's Challenge", last learned "Chip's Challenge — Levels 81-100"); wikinews +560 (archive, newest first,
+from 2 April 2025 back to 17 February 2025, last learned "Football: Chelsea sacks Frank Lampard as club's manager"); books +14 (feed from
+line 442: Gibbon vol. 1 through The Lost World, last learned "The Lost World" at 09:49:52; Gutenberg #33283 Calculus Made Easy was skipped:
+404 on gutenberg.org and gutenberg.pglaf.org and a connection error on aleph.pglaf.org, so the feed backed off 08:52-09:32 and retried it
+as transient, then moved on).
+
+sha256 observatory.provenance.json (prepped copy): 547190b5fcdbdc1b328d3ed8f186ae12c2ba0ec1728399c5065711e9dd85680c
