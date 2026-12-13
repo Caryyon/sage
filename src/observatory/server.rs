@@ -273,6 +273,9 @@ pub struct Shared {
     crisis_slots: Semaphore,
     /// The semantic crisis check ([`semantic`]); unset: the rules alone.
     semantic: std::sync::OnceLock<Arc<semantic::Semantic>>,
+    /// The subjects of unanswered questions ([`super::curiosity`]); unset: off (the
+    /// Encyclopedia shelf is off, or `--curiosity-per-day 0`).
+    pub curiosity: std::sync::OnceLock<Arc<super::curiosity::Curiosity>>,
 }
 
 impl Shared {
@@ -310,6 +313,7 @@ impl Shared {
             crisis_notices: AtomicU64::new(0),
             crisis_slots: Semaphore::new(CRISIS_SLOTS),
             semantic: std::sync::OnceLock::new(),
+            curiosity: std::sync::OnceLock::new(),
         })
     }
 
@@ -356,6 +360,7 @@ impl Shared {
             at: now_secs(),
             loops: self.watchdog.health(),
             store: live.store,
+            curiosity: self.curiosity.get().map(|c| c.status()),
         }
     }
 
@@ -576,7 +581,7 @@ async fn not_found() -> Response {
 }
 
 /// The current `status` event as JSON (monitoring: memories, the learning loops' heartbeats).
-async fn status_api(State(s): State<Arc<Shared>>) -> Response {
+pub(crate) async fn status_api(State(s): State<Arc<Shared>>) -> Response {
     let body = serde_json::to_vec(&s.status()).unwrap_or_default();
     ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response()
 }
@@ -891,7 +896,7 @@ fn crisis_response(s: &Shared, started: Instant, by: &str) -> Response {
         .into_response()
 }
 
-async fn search(
+pub(crate) async fn search(
     State(s): State<Arc<Shared>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
@@ -1116,6 +1121,22 @@ async fn search(
             }
         }
     }
+    // Curiosity: a question it couldn't answer, asked as it is (not leaning on the turn before,
+    // not about the last answer) and touching on nothing the safety checks read, leaves its
+    // topic (a few words, never the question), once the pre-check has cleared it.
+    if let Some(c) = s.curiosity.get() {
+        let as_asked = followup.is_none() && meta.is_none() && lean == followup::Lean::None;
+        if as_asked && matches!(retrieval.confidence, Confidence::None | Confidence::Low) && help == semantic::Level::None {
+            if let Some(topic) = super::curiosity::topic_of(&q) {
+                let (c, pre) = (Arc::clone(c), precheck.clone());
+                tokio::spawn(async move {
+                    if super::curiosity::cleared(pre, super::curiosity::PRECHECK_WAIT).await {
+                        c.note(&topic);
+                    }
+                });
+            }
+        }
+    }
     let search_q = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
     let t_resp = crate::knowledge::timing::mark("ask_total", started);
     let index_of: std::collections::HashMap<String, usize> = reader
@@ -1294,6 +1315,16 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     }
     if let Ok(Some(sem)) = crisis_check.await {
         let _ = shared.semantic.set(Arc::new(sem));
+    }
+    if cfg.shelves.kinds.contains(&super::sources::Kind::Wikipedia) && cfg.shelves.curiosity_per_day > 0 {
+        let c = super::curiosity::Curiosity::open(&cfg.data_dir, cfg.shelves.curiosity_per_day, super::curiosity::system_clock());
+        log(&format!(
+            "curiosity: on; the subjects of unanswered questions (never the questions) are kept, and read about on Wikipedia once asked on {} days or {} times, {} articles a day at most",
+            super::curiosity::MIN_DAYS,
+            super::curiosity::MIN_ASKS,
+            c.per_day
+        ));
+        let _ = shared.curiosity.set(c);
     }
     let listener = tokio::net::TcpListener::bind(cfg.bind).await.map_err(|e| format!("--bind {}: {e}", cfg.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
