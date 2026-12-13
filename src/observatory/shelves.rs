@@ -110,11 +110,13 @@ impl Default for ShelvesConfig {
 pub fn default_cap(kind: Kind) -> usize {
     match kind {
         Kind::Gutenberg => usize::MAX,
-        // The explainers (~350), the reading list's companion articles (~700) and the Vital
-        // Articles (~1,000).
-        Kind::Wikipedia => 2200,
-        Kind::Wikinews => 1000,
-        Kind::Wikibooks => 1500,
+        // The explainers (~350), the reading list's companion articles (~1,200), the Vital
+        // Articles of level 3 (~1,000) and of level 4 (~8,700 more).
+        Kind::Wikipedia => 12_000,
+        // The newest 200, then back through the archive (Wikinews closed in May 2026).
+        Kind::Wikinews => 2000,
+        // The featured books (~1,450 chapters), then the other completed books (~5,000).
+        Kind::Wikibooks => 7000,
         // The first three collections (~2,500 pages), seven more (~1,550) and three of guides
         // (~400; guides are learned first, so the cap only ever leaves out reference pages).
         Kind::Docs => 4200,
@@ -240,6 +242,9 @@ pub struct ShelfState {
     /// Courses: the featured books whose chapters are still to be listed.
     #[serde(default)]
     pub books: Vec<String>,
+    /// Courses: Wikibooks' completed books (after the featured ones) have been listed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub more_books: bool,
     /// Docs: the collections read from their tarball (id → commit).
     #[serde(default)]
     pub collections: BTreeMap<String, String>,
@@ -352,7 +357,10 @@ async fn discover(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState, have: &HashSet
             let due = st.listed_at.is_none_or(|at| now >= at + ctx.cfg.news_check.as_secs());
             if due {
                 let first = st.listed_at.is_none();
-                let limit = if first { wiki::NEWS_INITIAL.min(ctx.cfg.cap(kind)) } else { 50 };
+                // Once the queue is read, a check lists back through the archive, up to the cap
+                // (Wikinews closed to new articles in May 2026: its archive is what is left).
+                let read = !st.queue.iter().any(|i| !known_done(st, have, &i.key));
+                let limit = if first { wiki::NEWS_INITIAL.min(ctx.cfg.cap(kind)) } else if read { ctx.cfg.cap(kind) } else { 50 };
                 let api = api(&ctx.cfg, kind).to_string();
                 let items = wiki::published_news(&mut ctx.http, &api, wiki::NEWS_CATEGORY, limit).await?;
                 let mut fresh: Vec<Item> = Vec::new();
@@ -378,6 +386,14 @@ async fn discover(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState, have: &HashSet
                 st.books = books.into_iter().map(|b| b.title).collect();
                 st.listed_at = Some(now);
                 log(&format!("courses: {} featured books to read", st.books.len()));
+            }
+            // The featured books read: Wikibooks' other completed books, once.
+            if st.books.is_empty() && !st.more_books && !st.queue.iter().any(|i| !known_done(st, have, &i.key)) {
+                let featured: HashSet<String> = wiki::category_members(&mut ctx.http, &api, wiki::FEATURED_BOOKS, false, 500).await?.into_iter().map(|b| b.title).collect();
+                let more = wiki::category_members(&mut ctx.http, &api, wiki::MORE_BOOKS, false, 2000).await?;
+                st.books = more.into_iter().map(|b| b.title).filter(|t| !featured.contains(t)).collect();
+                st.more_books = true;
+                log(&format!("courses: {} more completed books to read", st.books.len()));
             }
             while !st.queue.iter().any(|i| !known_done(st, have, &i.key)) && !st.books.is_empty() {
                 let book = st.books[0].clone();

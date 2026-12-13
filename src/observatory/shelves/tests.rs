@@ -600,3 +600,41 @@ fn guides_go_before_every_other_docs_page() {
     assert!(serde_json::from_str::<Item>(&saved).unwrap().guide);
     assert!(!serde_json::from_str::<Item>(r#"{"key":"x","title":"t"}"#).unwrap().guide);
 }
+
+#[tokio::test]
+async fn courses_go_on_to_the_completed_books_and_news_to_the_archive() {
+    let (base, _) = stub(Arc::new(|target: &str| {
+        if target.contains("list=categorymembers") && target.starts_with("/wikinews/") {
+            // The archive: as many as asked for, newest first.
+            let n: usize = param(target, "cmlimit").parse().unwrap();
+            let m: Vec<serde_json::Value> = (0..n.min(6)).map(|i| serde_json::json!({"title": format!("News {i}"), "pageid": 100 + i, "timestamp": format!("2020-01-{:02}T00:00:00Z", 20 - i)})).collect();
+            return (200, serde_json::json!({"query": {"categorymembers": m}}).to_string().into_bytes());
+        }
+        if target.contains("list=categorymembers") {
+            let books: &[&str] = if param(target, "cmtitle") == "Category:Featured books" { &["Cookbook"] } else { &["Cookbook", "Chess"] };
+            let m: Vec<serde_json::Value> = books.iter().enumerate().map(|(i, b)| serde_json::json!({"title": b, "pageid": i + 1, "timestamp": "2020-01-01T00:00:00Z"})).collect();
+            return (200, serde_json::json!({"query": {"categorymembers": m}}).to_string().into_bytes());
+        }
+        if target.contains("action=parse") {
+            return (200, serde_json::json!({"parse": {"wikitext": "[[/Openings/]] [[/Endgames/]]"}}).to_string().into_bytes());
+        }
+        (200, article(&param(target, "titles"), 300, ""))
+    }))
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let cfg = ShelvesConfig { batch: 10, caps: [(Kind::Wikinews, 5)].into(), news_check: Duration::from_secs(0), ..Default::default() };
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), cfg);
+    // The featured books are read: the completed ones come next, the featured ones left out.
+    let mut courses = ShelfState { listed_at: Some(1), ..Default::default() };
+    let b = run_batch(&mut c, Kind::Wikibooks, &mut courses).await.unwrap();
+    assert!(courses.more_books);
+    assert_eq!(b.learned, 2);
+    assert!(store.lock().unwrap().contains("wikibooks/Chess/01-Openings.md"));
+    assert!(!store.lock().unwrap().iter().any(|k| k.starts_with("wikibooks/Cookbook/")), "featured books are not read again");
+    assert!(run_batch(&mut c, Kind::Wikibooks, &mut courses).await.unwrap().idle, "listed once");
+    // News read up to its first listing: the next check lists back through the archive, to the cap.
+    let mut news = ShelfState { listed_at: Some(1), ..Default::default() };
+    let b = run_batch(&mut c, Kind::Wikinews, &mut news).await.unwrap();
+    assert_eq!(b.learned, 5);
+}
