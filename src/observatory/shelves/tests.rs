@@ -467,6 +467,31 @@ async fn us_government_news_keeps_a_rolling_window() {
                 200,
                 serde_json::json!({"results": {"name": "Measles", "sourceUrl": "https://www.cdc.gov/media/releases/2026/measles.html", "content": format!("<h1>Measles</h1><p>{}</p>", "CDC and partners work to stop measles outbreaks. ".repeat(30))}}).to_string().into_bytes(),
             ),
+            // VOA: its own article is read; one with a wire service's byline is not.
+            "/voa/api/" => (
+                200,
+                rss(vec![
+                    ("Wired".into(), "https://www.voanews.com/a/wired/2.html".into(), "Wed, 02 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Own".into(), "https://www.voanews.com/a/own/1.html".into(), "Tue, 01 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/voa/a/") => {
+                let by = if t.contains("wired") { "Associated Press" } else { "VOA News" };
+                (200, format!("<html><body><main><div class=\"publishing-details\"><ul><li class=\"links__item\">By <a class=\"links__item-link\">{by}</a></li></ul></div><div class=\"wsw\"><p>{long}</p></div></main></body></html>").into_bytes())
+            }
+            // NSF: an article republished from elsewhere is skipped, a podcast never listed.
+            "/nsf/rss/rss_www_news.xml" => (
+                200,
+                rss(vec![
+                    ("Telescope".into(), "https://www.nsf.gov/news/telescope".into(), "Wed, 02 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Grants".into(), "https://www.nsf.gov/news/grants".into(), "Tue, 01 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Podcast: Lasers".into(), "https://www.nsf.gov/news/podcast-lasers".into(), "Thu, 03 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/nsf/news/") => {
+                let credit = if t.ends_with("telescope") { "<p>This article was originally published by Rubin Observatory.</p>" } else { "" };
+                (200, format!("<html><body><main><div class=\"field-news-body\"><p>{long}</p>{credit}</div></main></body></html>").into_bytes())
+            }
             _ => (404, Vec::new()),
         }
     });
@@ -474,15 +499,19 @@ async fn us_government_news_keeps_a_rolling_window() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Mutex::new(HashSet::new()));
     let mut caps = BTreeMap::new();
-    caps.insert(Kind::Govnews, 8); // four agencies: two each
+    caps.insert(Kind::Govnews, 12); // six agencies: two each
     let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, ..Default::default() });
-    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc")] {
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf")] {
         c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
     }
     let mut st = ShelfState::default();
     let b = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap();
     let keys = store.lock().unwrap().clone();
-    assert_eq!(b.learned, 4, "{keys:?} {st:?}");
+    assert_eq!(b.learned, 6, "{keys:?} {st:?}");
+    assert!(keys.contains("govnews/voa/2026-12-01-Own.md") && keys.contains("govnews/nsf/2026-12-01-Grants.md"), "{keys:?}");
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/voa/2026-12-02-Wired") && why.contains("wire service (Associated Press)")), "{:?}", st.skipped);
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/nsf/2026-12-02-Telescope") && why.contains("originally published")), "{:?}", st.skipped);
+    assert!(!keys.iter().chain(st.skipped.keys()).any(|k| k.contains("Podcast")));
     assert!(has(&keys, "govnews/nasa/2026-12-02-Moon_Three") && has(&keys, "govnews/nasa/2026-12-01-Moon_Two"));
     assert!(!keys.iter().any(|k| k.contains("Moon_One")), "older than the window");
     assert!(keys.contains("govnews/usgs/2026-12-01-Rivers.md") && keys.contains("govnews/cdc/2026-11-17-Measles.md"));
@@ -505,13 +534,13 @@ async fn us_government_news_keeps_a_rolling_window() {
     assert!(!keys.contains(two), "forgotten: {keys:?}");
     assert!(!doc_path(dir.path(), two).exists());
     assert!(!provenance_has(dir.path(), two));
-    assert_eq!(st.learned, 4);
+    assert_eq!(st.learned, 6);
     // A smaller window (one each) with nothing new: kept all the same, the older ones forgotten.
-    c.cfg.caps.insert(Kind::Govnews, 4);
+    c.cfg.caps.insert(Kind::Govnews, 6);
     assert!(run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap().idle);
     let keys = store.lock().unwrap().clone();
     assert!(has(&keys, "govnews/nasa/2026-12-03-Moon_Four") && !has(&keys, "govnews/nasa/2026-12-02"), "{keys:?}");
-    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 4, "{keys:?}");
+    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 6, "{keys:?}");
     assert_eq!(st.learned, keys.iter().filter(|k| k.starts_with("govnews/")).count());
 }
 

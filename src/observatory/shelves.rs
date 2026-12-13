@@ -123,8 +123,9 @@ pub fn default_cap(kind: Kind) -> usize {
         Kind::About => about::CAP,
         // Four CC BY 4.0 books, 620 modules at most (openstax.txt).
         Kind::Openstax => 650,
-        // The rolling ones: the cap is shared out evenly, a window per agency / category.
-        Kind::Govnews => 240,
+        // The rolling ones: the cap is shared out evenly, a window per agency / category (six
+        // agencies, the newest 60 of each).
+        Kind::Govnews => 360,
         Kind::Arxiv => 2100,
         Kind::Wikisource => 100,
     }
