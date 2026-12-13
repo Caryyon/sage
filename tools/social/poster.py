@@ -20,6 +20,7 @@ The account handles are whatever the credentials name.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import datetime as dt
 import hashlib
@@ -29,7 +30,8 @@ import random
 import re
 import sys
 import tempfile
-from typing import Any, Callable
+import urllib.error
+from typing import Any, Callable, Iterator
 from zoneinfo import ZoneInfo
 
 from backends import Bluesky, Mastodon
@@ -47,6 +49,7 @@ from compose import (
 import compose
 from observatory import DEFAULT_BASE, Observatory, Source
 from text import best_sentence, sensitive
+from verify import SourceCheck
 
 TZ = ZoneInfo("America/Chicago")
 # Shelves "Today I learned" quotes from: the encyclopedia and open courses read as facts.
@@ -62,9 +65,16 @@ MAX_CANDIDATES = 12
 MAX_THREADS_PER_DAY = 3
 # Don't quote the same source again within this many days.
 REUSE_AFTER_DAYS = 365
+# Sources never quoted. OpenStax: its books' pages now say they "may not be … ingested into
+# large language models or generative AI offerings without OpenStax's prior written
+# permission", and some (Physics, from the Texas Education Agency) must be credited to another
+# body under noncommercial terms, so "OpenStax (CC BY 4.0)" would be the wrong credit.
+EXCLUDED_KINDS = {"openstax"}
+# Licences a quote may carry: attribution (and share-alike) only; nothing NC or ND.
+_LICENCE_OK = re.compile(r"^(?:CC BY(?:-SA)? [1-4]\.\d|CC0(?: 1\.0)?|Public domain\b.*)$", re.I)
 
 _BAD_TITLE = re.compile(
-    r"^(?:list of|lists of|index of|outline of|glossary of|timeline of|category:|talk:|template:|portal:|"
+    r"^(?:list of|lists of|index of|outline of|glossary of|timeline of|category:|talk:|template:|portal:|transcript\b|"
     r"\d{1,4}(?: (?:bc|ad))?$|.*\(disambiguation\)$)",
     re.I,
 )
@@ -83,12 +93,16 @@ class State:
 
     `posted[key][backend]` = the ids posted for `key` (`til:2026-12-12`, `fact:<origin>`,
     `milestone:700000`, `weekly:2026-W50`); `threads[day]` = threads started that day;
-    `last_milestone`."""
+    `last_milestone`; `pending["<key>/<backend>"]` = a thread being posted. A pending entry
+    left behind means a run stopped (crashed, killed, timed out) while posting, when a post
+    may or may not have gone out: that thread is never retried on that network (a person
+    checks the account and removes the entry to retry)."""
 
     posted: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
     threads: dict[str, int] = dataclasses.field(default_factory=dict)
     last_milestone: int | None = None
     path: str | None = None
+    pending: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
 
     @classmethod
     def load(cls, path: str | None) -> "State":
@@ -96,7 +110,7 @@ class State:
             return cls(path=path)
         with open(path, encoding="utf-8") as f:
             j = json.load(f)
-        return cls(j.get("posted", {}), j.get("threads", {}), j.get("last_milestone"), path)
+        return cls(j.get("posted", {}), j.get("threads", {}), j.get("last_milestone"), path, j.get("pending", {}))
 
     def save(self) -> None:
         if not self.path:
@@ -105,7 +119,14 @@ class State:
         os.makedirs(d, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=d, prefix=".state-")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"posted": self.posted, "threads": self.threads, "last_milestone": self.last_milestone}, f, indent=1, sort_keys=True)
+            json.dump(
+                {"posted": self.posted, "threads": self.threads, "last_milestone": self.last_milestone, "pending": self.pending},
+                f,
+                indent=1,
+                sort_keys=True,
+            )
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, self.path)
 
     def done(self, key: str, backend: str) -> bool:
@@ -116,11 +137,35 @@ class State:
         return {k[5:] for k, v in self.posted.items() if k.startswith("fact:") and v.get("at", 0) >= cutoff}
 
 
+@contextlib.contextmanager
+def run_lock(state_path: str) -> Iterator[bool]:
+    """An exclusive lock next to the state file for a live run: two runs at once (a manual
+    run during the CronJob's) could both post. Yields False when another run holds it."""
+    import fcntl
+
+    d = os.path.dirname(os.path.abspath(state_path))
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.abspath(state_path) + ".lock", "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
 # ── Picking facts ─────────────────────────────────────────────────────────────────────────
 
 
 def title_ok(title: str) -> bool:
     return not _BAD_TITLE.match(title.strip()) and sensitive(title) is None
+
+
+def licence_ok(lic: str) -> bool:
+    return bool(_LICENCE_OK.match(lic.strip()))
 
 
 def pick_facts(
@@ -131,6 +176,7 @@ def pick_facts(
     n: int = FACTS_PER_DAY,
     max_candidates: int = MAX_CANDIDATES,
     shelves: list[str] = TIL_SHELVES,
+    confirm: Callable[[Fact], bool] | None = None,
 ) -> list[Fact]:
     """Up to `n` facts, one per source, from `sources` (learned in the window).
 
@@ -138,9 +184,15 @@ def pick_facts(
     an order shuffled by `seed` (the day: variety, yet reproducible), at most `max_candidates`.
     A source is dropped when its first passage touches crisis, violence, sexual content or a
     living person; then its best stand-alone sentence ([`text.best_sentence`]) must score at
-    least [`MIN_FACT_SCORE`], have an https link and a licence, and fit a post.
+    least [`MIN_FACT_SCORE`], have an https link and an attribution-only licence, and fit a post.
+    Best first, each is then checked against its original (`confirm`, [`verify.SourceCheck`]):
+    one whose sentence is no longer there is dropped.
     """
-    cands = [s for s in sources if s.shelf in shelves and s.origin not in used and title_ok(s.title)]
+    cands = [
+        s
+        for s in sources
+        if s.shelf in shelves and s.origin not in used and s.origin.split(":", 1)[0] not in EXCLUDED_KINDS and title_ok(s.title)
+    ]
     rng = random.Random(hashlib.sha256(seed.encode()).hexdigest())
     rng.shuffle(cands)
     facts: list[Fact] = []
@@ -148,7 +200,7 @@ def pick_facts(
         fill(s)
         doc = s.doc or {}
         url, lic = doc.get("url") or "", doc.get("license") or ""
-        if not url.startswith("https://") or not lic or not s.passages:
+        if not url.startswith("https://") or not licence_ok(lic) or not s.passages:
             continue
         if sensitive(s.passages[0]) in ("crisis", "violence", "sexual", "person"):
             continue
@@ -161,7 +213,15 @@ def pick_facts(
         if len(facts) >= n + 2:  # a little choice beyond n is enough
             break
     facts.sort(key=lambda f: -f.score)
-    return facts[:n]
+    if confirm is None:
+        return facts[:n]
+    out: list[Fact] = []
+    for f in facts:
+        if len(out) >= n:
+            break
+        if confirm(f):
+            out.append(f)
+    return out
 
 
 # ── Gathering ─────────────────────────────────────────────────────────────────────────────
@@ -205,16 +265,18 @@ class Reader:
         return by, mem
 
 
-def gather_facts(reader: "Reader", since: int, until: int, used: set[str], seed: str, n: int = FACTS_PER_DAY) -> tuple[list[Fact], int]:
+def gather_facts(
+    reader: "Reader", since: int, until: int, used: set[str], seed: str, n: int = FACTS_PER_DAY, confirm: Callable[[Fact], bool] | None = None
+) -> tuple[list[Fact], int]:
     """Facts for the window: from [`TIL_SHELVES`], topped up from [`FALLBACK_SHELVES`]. Also
     returns how many sources were considered."""
     srcs = reader.sources(since, until, TIL_SHELVES)
-    facts = pick_facts(srcs, reader.fill, used, seed, n)
+    facts = pick_facts(srcs, reader.fill, used, seed, n, confirm=confirm)
     seen = len(srcs)
     if len(facts) < n:
         more = reader.sources(since, until, FALLBACK_SHELVES)
         seen += len(more)
-        facts += pick_facts(more, reader.fill, used | {f.origin for f in facts}, seed, n - len(facts), shelves=FALLBACK_SHELVES)
+        facts += pick_facts(more, reader.fill, used | {f.origin for f in facts}, seed, n - len(facts), shelves=FALLBACK_SHELVES, confirm=confirm)
     return facts, seen
 
 
@@ -237,7 +299,9 @@ class Planned:
     record_only: int | None = None
 
 
-def plan(reader: Reader, state: State, now: dt.datetime, weekly_day: int, post_current_milestone: bool = False) -> list[Planned]:
+def plan(
+    reader: Reader, state: State, now: dt.datetime, weekly_day: int, post_current_milestone: bool = False, confirm: Callable[[Fact], bool] | None = None
+) -> list[Planned]:
     """What to post at `now` (local time), in priority order: milestone, TIL, weekly."""
     out: list[Planned] = []
     status = reader.obs.status()
@@ -254,7 +318,7 @@ def plan(reader: Reader, state: State, now: dt.datetime, weekly_day: int, post_c
     until = int(now.timestamp())
     since = until - 24 * 3600
     day = now.date().isoformat()
-    facts, seen = gather_facts(reader, since, until, state.used_origins(now), seed=day)
+    facts, seen = gather_facts(reader, since, until, state.used_origins(now), seed=day, confirm=confirm)
     if facts:
         out.append(Planned(f"til:{day}", "til", til_thread("in the last day", facts), facts))
     else:
@@ -280,16 +344,37 @@ def render(p: Planned) -> str:
 # ── Commands ──────────────────────────────────────────────────────────────────────────────
 
 
+def make_checker(a: argparse.Namespace) -> Callable[[Fact], bool] | None:
+    """The check of each quote against its original ([`verify`]); None with --no-verify."""
+    if a.no_verify:
+        return None
+    check = SourceCheck(log=log)
+    return lambda f: check.confirms(f.sentence, f.url)
+
+
 def cmd_run(a: argparse.Namespace) -> int:
-    obs = Observatory(a.base, cache_dir=a.cache_dir, search_pause=a.search_pause, log=log)
-    state = State.load(a.state)
-    now = dt.datetime.now(TZ) if not a.now else dt.datetime.fromisoformat(a.now).astimezone(TZ)
-    plans = plan(Reader(obs), state, now, a.weekly_day, a.post_current_milestone)
     backends = []
     if a.live:
         backends = [b for b in (Bluesky.from_env(), Mastodon.from_env()) if b is not None]
         if not backends:
             log("--live, but no credentials in the environment: dry run")
+    if not backends:
+        return _run(a, [])
+    if a.no_verify:
+        log("--no-verify is for dry runs only: a live run checks every quote against its original")
+        return 2
+    with run_lock(a.state) as locked:
+        if not locked:
+            log(f"another run holds {a.state}.lock: nothing posted")
+            return 1
+        return _run(a, backends)
+
+
+def _run(a: argparse.Namespace, backends: list[Any]) -> int:
+    obs = Observatory(a.base, cache_dir=a.cache_dir, search_pause=a.search_pause, log=log)
+    state = State.load(a.state)
+    now = dt.datetime.now(TZ) if not a.now else dt.datetime.fromisoformat(a.now).astimezone(TZ)
+    plans = plan(Reader(obs), state, now, a.weekly_day, a.post_current_milestone, confirm=make_checker(a))
     text = "".join(render(p) for p in plans if p.posts)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
@@ -306,6 +391,10 @@ def cmd_run(a: argparse.Namespace) -> int:
             log(f"milestone: first run, recorded {p.record_only:,} without posting")
             continue
         for b in backends:
+            pend = f"{p.key}/{b.name}"
+            if pend in state.pending:
+                log(f"{p.key}: an earlier run stopped while posting it to {b.name}; not retried (check the account, then remove {pend!r} from the state's pending to retry)")
+                continue
             if state.done(p.key, b.name):
                 log(f"{p.key}: already on {b.name}")
                 continue
@@ -330,12 +419,25 @@ def cmd_run(a: argparse.Namespace) -> int:
                     state.threads[f"{today}/{b.name}"] = state.threads.get(f"{today}/{b.name}", 0) + 1
                 state.save()
 
+            # Marked before anything is sent: a crash from here on leaves it, and the thread
+            # is not retried (it may be out). Cleared when the network answered every request.
+            state.pending[pend] = {"at": int(now.timestamp())}
+            state.save()
             try:
                 b.post_thread(p.posts, record, key=p.key)
                 log(f"{p.key}: posted to {b.name} ({len(ids)} posts)")
-            except Exception as e:  # noqa: BLE001 — log and carry on with the other backend
+                del state.pending[pend]
+            except urllib.error.HTTPError as e:
+                # The network answered with an error: that post wasn't made. Whatever went out
+                # before it is recorded (so the thread isn't started again).
                 failed = True
-                log(f"{p.key}: {b.name} failed after {len(ids)} posts: {e}")
+                e.close()
+                log(f"{p.key}: {b.name} refused post {len(ids) + 1} (HTTP {e.code}); {len(ids)} posted")
+                del state.pending[pend]
+            except Exception as e:  # noqa: BLE001 — no answer (timeout, connection): it may be out
+                failed = True
+                log(f"{p.key}: {b.name} stopped after {len(ids)} posts with no answer ({type(e).__name__}); not retried")
+            state.save()
         if p.kind == "milestone":
             state.last_milestone = int(p.key.split(":")[1])
             state.save()
@@ -347,6 +449,7 @@ def cmd_drafts(a: argparse.Namespace) -> int:
     America/Chicago, today included), this week's weekly post and the next milestone."""
     obs = Observatory(a.base, cache_dir=a.cache_dir, search_pause=a.search_pause, log=log)
     reader = Reader(obs)
+    confirm = make_checker(a)
     today = dt.datetime.now(TZ).date() if not a.today else dt.date.fromisoformat(a.today)
     os.makedirs(a.out_dir, exist_ok=True)
     used: set[str] = set()
@@ -354,7 +457,7 @@ def cmd_drafts(a: argparse.Namespace) -> int:
     for k in range(a.days - 1, -1, -1):
         day = today - dt.timedelta(days=k)
         since, until = day_bounds(day)
-        facts, seen = gather_facts(reader, since, until, used, seed=day.isoformat())
+        facts, seen = gather_facts(reader, since, until, used, seed=day.isoformat(), confirm=confirm)
         used |= {f.origin for f in facts}
         name = f"{day.isoformat()}-til.md"
         if facts:
@@ -391,6 +494,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--name", default=os.environ.get("SAGE_SOCIAL_NAME"), help="the name posts use (default SAGE)")
     ap.add_argument("--live-url", default=os.environ.get("SAGE_SOCIAL_LIVE_URL"), help="the live page posts link to (default https://whatssage.ai/live)")
     ap.add_argument("--search-pause", type=float, default=15.0, help="seconds between searches (fallback only)")
+    ap.add_argument("--no-verify", action="store_true", help="don't check quotes against their originals (dry runs and drafts only)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="post what is due now (dry run unless --live)")
     r.add_argument("--live", action="store_true", help="really post (needs credentials in the environment)")

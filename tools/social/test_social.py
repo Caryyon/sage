@@ -335,15 +335,42 @@ class Backends(unittest.TestCase):
         self.assertIsNone(Mastodon.from_env({"SAGE_SOCIAL_MASTODON_BASE": "https://x"}))
 
 
-class Running(unittest.TestCase):
+class FakeCheck:
+    """Stands in for verify.SourceCheck: no network; every quote is still on its page unless
+    its URL is in `gone`."""
+
+    gone: set[str] = set()
+    calls: list[str] = []
+
+    def __init__(self, *a, **k):
+        pass
+
+    def confirms(self, sentence, url):
+        FakeCheck.calls.append(url)
+        return url not in FakeCheck.gone
+
+
+class NoNetwork(unittest.TestCase):
+    def setUp(self):
+        self._orig_check = poster.SourceCheck
+        poster.SourceCheck = FakeCheck  # type: ignore[assignment,misc]
+        FakeCheck.gone, FakeCheck.calls = set(), []
+
+    def tearDown(self):
+        poster.SourceCheck = self._orig_check  # type: ignore[misc]
+
+
+class Running(NoNetwork):
     """The run command end to end, with a fake API and fake backends."""
 
     def setUp(self):
+        super().setUp()
         self.tmp = tempfile.TemporaryDirectory()
         self.state_path = os.path.join(self.tmp.name, "state.json")
 
     def tearDown(self):
         self.tmp.cleanup()
+        super().tearDown()
 
     def fake_reader(self, memories=682_021):
         class Obs:
@@ -494,7 +521,7 @@ class CourseBooksAndRespellings(unittest.TestCase):
         self.assertIsNotNone(fact_score("When a computer has a Java bytecode interpreter, it can run any Java bytecode program anywhere."))
 
 
-class DryRunByDefault(unittest.TestCase):
+class DryRunByDefault(NoNetwork):
     def test_credentials_without_live_never_post(self):
         called = []
 
@@ -519,6 +546,248 @@ class DryRunByDefault(unittest.TestCase):
                 self.assertIn("Today I learned", buf.getvalue())
             finally:
                 poster.Reader, Bluesky.from_env, Mastodon.from_env = orig_reader, orig_b, orig_m  # type: ignore[assignment]
+
+
+class Verifying(unittest.TestCase):
+    """Quotes are checked against the original before they are posted (verify.py)."""
+
+    PAGE = (
+        "<html><head><title>P. G. Wodehouse</title><style>p{}</style></head><body><p><b>Sir Pelham Grenville Wodehouse</b> "
+        '(<span class="IPA">/ˈwʊdhaʊs/</span> <i>WUUD-howss</i>; 15 October 1881 – 14 February 1975) was an English writer '
+        'and one of the most widely read humorists of the 20th century.<sup class="reference"><a href="#c1">[1]</a></sup></p>'
+        "<p>Internet Protocol version 4 (IPv4) was the first standalone specification for the IP address, and has been first "
+        "deployed in 1983 in the ARPANET.</p><p>The abundance of <math><semantics><msup><mrow></mrow><mn>14</mn></msup>"
+        "<mtext>C</mtext><annotation-xml>14 C</annotation-xml></semantics></math> nuclei in them is greater.</p>"
+        "<p>Apuleius (<span>/ˌæpjʊˈliːəs/</span> APP-yuu-LEE-əs), also called Lucius Apuleius Madaurensis (c. 124 – after "
+        "170<sup>[1]</sup>), was a Numidian Latin-language prose writer.</p></body></html>"
+    )
+
+    def test_the_quote_must_still_be_there(self):
+        from verify import contains_quote, page_text
+
+        t = page_text(self.PAGE)
+        for ok in [
+            "Sir Pelham Grenville Wodehouse (15 October 1881 – 14 February 1975) was an English writer and one of the most widely read humorists of the 20th century.",
+            "Apuleius, also called Lucius Apuleius Madaurensis (c. 124 – after 170), was a Numidian Latin-language prose writer.",
+            "The abundance of 14 C nuclei in them is greater.",
+            "Internet Protocol version 4 (IPv4) was the first standalone specification for the IP address, and has been first deployed in 1983 in the ARPANET.",
+        ]:
+            self.assertTrue(contains_quote(t, ok), ok)
+        for gone in [
+            # The article was edited since SAGE read it.
+            "Internet Protocol version 4 (IPv4) was the first standalone specification for the IP address, and has been in use since 1983.",
+            "Sir Pelham Grenville Wodehouse (15 October 1881 – 14 February 1976) was an English writer.",
+            "Apuleius was a Numidian Latin-language prose writer.",
+        ]:
+            self.assertFalse(contains_quote(t, gone), gone)
+        self.assertNotIn("p{}", t, "styles aren't text")
+
+    def fake(self, pages, robots="User-agent: *\nDisallow: /w/\n"):
+        calls, sleeps = [], []
+
+        class Resp:
+            def __init__(self, b):
+                self.b = b
+
+            def read(self, n=-1):
+                return self.b
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def opener(req, timeout=None):
+            calls.append(req.full_url)
+            self.assertIn("SAGE-observatory", req.get_header("User-agent"))
+            if req.full_url.endswith("/robots.txt"):
+                return Resp(robots.encode())
+            if req.full_url not in pages:
+                raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, io.BytesIO(b""))
+            return Resp(pages[req.full_url].encode())
+
+        from verify import SourceCheck
+
+        return SourceCheck(opener=opener, pause=3.0, sleep=sleeps.append), calls, sleeps
+
+    def test_fetched_politely_once(self):
+        url = "https://en.wikipedia.org/wiki/P._G._Wodehouse"
+        check, calls, sleeps = self.fake({url: self.PAGE})
+        s = "The abundance of 14 C nuclei in them is greater."
+        self.assertTrue(check.confirms(s, url))
+        self.assertTrue(check.confirms(s, url))
+        self.assertFalse(check.confirms("Nothing like this is on the page at all, anywhere.", url))
+        self.assertEqual(calls, ["https://en.wikipedia.org/robots.txt", url], "robots.txt, then the page once")
+        self.assertEqual(len(sleeps), 1, "a pause between requests")
+        # Disallowed by robots.txt, not https, or gone: never confirmed.
+        self.assertFalse(check.confirms(s, "https://en.wikipedia.org/w/index.php?title=X"))
+        self.assertFalse(check.confirms(s, "http://en.wikipedia.org/wiki/X"))
+        self.assertFalse(check.confirms(s, "https://en.wikipedia.org/wiki/Missing"))
+
+    def test_pick_facts_skips_unconfirmed_and_excluded(self):
+        sel = Selecting()
+
+        def src(origin, url, lic="CC BY-SA 4.0", topic="cave painting"):
+            return Source(origin.split(":")[1], origin, 100, 3, "", {"url": url, "license": lic}, [CAVE.replace("cave painting", topic)])
+
+        srcs = [
+            src("wikipedia:A", "https://en.wikipedia.org/wiki/A", topic="alpha painting"),
+            src("wikipedia:B", "https://en.wikipedia.org/wiki/B", topic="beta painting"),
+            src("openstax:physics/1", "https://openstax.org/books/physics/pages/1", lic="CC BY 4.0", topic="gamma painting"),
+            src("wikibooks:NC", "https://en.wikibooks.org/wiki/NC", lic="CC BY-NC-SA 4.0", topic="delta painting"),
+        ]
+        asked = []
+
+        def confirm(f):
+            asked.append(f.origin)
+            return f.origin != "wikipedia:A"
+
+        facts = poster.pick_facts(srcs, lambda s: None, set(), seed="d", shelves=["encyclopedia", "courses"], confirm=confirm)
+        self.assertEqual([f.origin for f in facts], ["wikipedia:B"])
+        self.assertNotIn("openstax:physics/1", asked, "OpenStax is never quoted")
+        self.assertNotIn("wikibooks:NC", asked, "nothing noncommercial")
+        self.assertIn("wikipedia:A", asked)
+        del sel
+
+
+class CrashSafety(NoNetwork):
+    """A run that stops mid-post never posts that thread again; two runs never overlap."""
+
+    def setUp(self):
+        super().setUp()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state_path = os.path.join(self.tmp.name, "state.json")
+        self.orig = poster.Reader, Bluesky.from_env, Mastodon.from_env
+        reader = Running.fake_reader(Running())
+        poster.Reader = lambda obs: reader  # type: ignore[assignment]
+        Mastodon.from_env = classmethod(lambda cls, env=None: None)  # type: ignore[assignment]
+        self.posted = []
+        self.args = ["run", "--live", "--state", self.state_path, "--now", "2026-12-12T10:17:00-06:00", "--weekly-day", "6"]
+
+    def tearDown(self):
+        poster.Reader, Bluesky.from_env, Mastodon.from_env = self.orig  # type: ignore[assignment]
+        self.tmp.cleanup()
+        super().tearDown()
+
+    def backend(self, fail_at=None, exc=None):
+        posted = self.posted
+
+        class B:
+            name = "bluesky"
+
+            def post_thread(self, posts, on_post, key=""):
+                for i, _ in enumerate(posts):
+                    if i == fail_at:
+                        raise exc
+                    posted.append((key, i))
+                    on_post(i, f"at://x/{key}/{i}")
+
+        Bluesky.from_env = classmethod(lambda cls, env=None: B())  # type: ignore[assignment]
+
+    def state(self):
+        with open(self.state_path) as f:
+            return json.load(f)
+
+    def test_killed_mid_thread_is_never_reposted(self):
+        # Killed after the root went out (KeyboardInterrupt stands in for SIGKILL: no cleanup).
+        self.backend(fail_at=1, exc=KeyboardInterrupt())
+        with self.assertRaises(KeyboardInterrupt):
+            poster.main(self.args)
+        self.assertEqual(self.posted, [("til:2026-12-12", 0)])
+        self.assertIn("til:2026-12-12/bluesky", self.state()["pending"])
+        # The next run (healthy network) doesn't touch it.
+        self.backend()
+        self.assertEqual(poster.main(self.args), 0)
+        self.assertEqual(self.posted, [("til:2026-12-12", 0)])
+
+    def test_killed_before_the_first_post_answered_is_not_retried(self):
+        self.backend(fail_at=0, exc=TimeoutError("timed out"))
+        self.assertEqual(poster.main(self.args), 1)
+        self.assertIn("til:2026-12-12/bluesky", self.state()["pending"], "no answer: it may be out")
+        self.backend()
+        self.assertEqual(poster.main(self.args), 0)
+        self.assertEqual(self.posted, [])
+
+    def test_a_refusal_is_retried_next_time(self):
+        self.backend(fail_at=0, exc=urllib.error.HTTPError("https://bsky.social/xrpc/x", 502, "Bad Gateway", {}, io.BytesIO(b"")))
+        self.assertEqual(poster.main(self.args), 1)
+        self.assertEqual(self.state()["pending"], {})
+        self.backend()
+        self.assertEqual(poster.main(self.args), 0)
+        self.assertEqual(self.posted, [("til:2026-12-12", i) for i in range(2)])
+
+    def test_two_runs_never_overlap(self):
+        import fcntl
+
+        self.backend()
+        with open(self.state_path + ".lock", "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            self.assertEqual(poster.main(self.args), 1)
+        self.assertEqual(self.posted, [])
+        self.assertEqual(poster.main(self.args), 0)
+        self.assertTrue(self.posted)
+
+    def test_live_runs_always_verify(self):
+        self.backend()
+        self.assertEqual(poster.main(["--no-verify"] + self.args), 2)
+        self.assertEqual(self.posted, [])
+        FakeCheck.gone = {"https://en.wikipedia.org/wiki/Cave_painting"}
+        self.assertEqual(poster.main(self.args), 0)
+        self.assertEqual(self.posted, [], "the only fact is no longer on its page: no TIL")
+        self.assertIn("https://en.wikipedia.org/wiki/Cave_painting", FakeCheck.calls)
+
+
+class Credentials(unittest.TestCase):
+    def test_https_only(self):
+        with self.assertRaises(ValueError):
+            Bluesky.from_env({"SAGE_SOCIAL_BSKY_HANDLE": "h", "SAGE_SOCIAL_BSKY_APP_PASSWORD": "p", "SAGE_SOCIAL_BSKY_PDS": "http://pds.example"})
+        with self.assertRaises(ValueError):
+            Mastodon.from_env({"SAGE_SOCIAL_MASTODON_BASE": "http://m.example", "SAGE_SOCIAL_MASTODON_TOKEN": "t"})
+
+    def test_never_shown(self):
+        b = Bluesky("sage.example", "app-pass-SECRET")
+        m = Mastodon("https://m.example", "tok-SECRET")
+        self.assertNotIn("SECRET", repr(b) + str(b) + repr(m) + str(m))
+
+    def test_a_failed_login_logs_no_secret(self):
+        def opener(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"error":"AuthenticationRequired"}'))
+
+        orig = poster.Reader, Bluesky.from_env, Mastodon.from_env, poster.SourceCheck
+        reader = Running.fake_reader(Running())
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                poster.Reader = lambda obs: reader  # type: ignore[assignment]
+                poster.SourceCheck = FakeCheck  # type: ignore[assignment,misc]
+                Bluesky.from_env = classmethod(lambda cls, env=None: Bluesky("sage.example", "app-pass-SECRET", opener=opener))  # type: ignore[assignment]
+                Mastodon.from_env = classmethod(lambda cls, env=None: Mastodon("https://m.example", "tok-SECRET", opener=opener))  # type: ignore[assignment]
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    rc = poster.main(["run", "--live", "--state", os.path.join(d, "s.json"), "--now", "2026-12-12T10:17:00-06:00"])
+                self.assertEqual(rc, 1)
+                self.assertIn("HTTP 401", err.getvalue())
+                self.assertNotIn("SECRET", err.getvalue())
+                with open(os.path.join(d, "s.json")) as f:
+                    self.assertNotIn("SECRET", f.read(), "the state file holds no secret")
+            finally:
+                poster.Reader, Bluesky.from_env, Mastodon.from_env, poster.SourceCheck = orig  # type: ignore[assignment,misc]
+
+
+class NewsTone(unittest.TestCase):
+    """Found in the 2026-12-06 drafts: a press-call transcript naming a reporter, on an Ebola
+    outbreak, nearly became a "Today I learned"."""
+
+    def test_press_calls_and_outbreaks_are_skipped(self):
+        self.assertIsNone(fact_score("The first question in the queue is from Melody Schreiber with Guardian U.S. Your line is now open."))
+        self.assertIsNone(fact_score("Your line is now open, and the operator will take the first question from the queue."))
+        self.assertIsNone(fact_score("We expect the new satellite to reach its final orbit some time early in the next year."))
+        self.assertEqual(sensitive("Update on Ebola Outbreak in the Democratic Republic of the Congo"), "death")
+        self.assertFalse(poster.title_ok("Transcript - Update on the agency's response"))
+        self.assertIsNone(fact_score("Beginning about 6.6 million years ago, the sand within these lake deposits shows a clear Colorado River signature."))
+        self.assertEqual(compose.short_licence("Public domain (US federal government work)"), "public domain")
+        self.assertIn("(public domain)", fact_post(fact(license="Public domain (US federal government work)", origin="govnews:usgs/x")).mastodon())
+        self.assertIsNotNone(fact_score("The US Geological Survey has provided continuous Earth observation data for more than 50 years."))
 
 
 if __name__ == "__main__":

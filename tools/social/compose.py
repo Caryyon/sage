@@ -166,6 +166,11 @@ def credit_of(fact: "Fact") -> str:
     return CREDIT.get(kind_of(fact.origin), "the original") or BRAND.name
 
 
+def short_licence(lic: str) -> str:
+    """The licence as a post shows it: "Public domain (US federal government work)" → "public domain"."""
+    return "public domain" if lic.lower().startswith("public domain") else lic
+
+
 def human_date(day: dt.date) -> str:
     return f"{day:%b} {day.day}"
 
@@ -232,10 +237,10 @@ def fact_post(f: Fact, n: int | None = None, of: int | None = None) -> Post:
     for max_title in (90, 70, 50, 35, 20):
         t = shorten(title, max_title)
         parts: list[str | Link] = [
-            f"{counter}“{f.sentence}”\n\n— {t} · {credit_of(f)} ({f.license})\n",
+            f"{counter}“{f.sentence}”\n\n— {t} · {credit_of(f)} ({short_licence(f.license)})\n",
             Link(f.url),
         ]
-        post = Post(parts, Card(f.url, title, f"{credit_of(f)} · {f.license} · quoted by {BRAND.name}, a learning memory"))
+        post = Post(parts, Card(f.url, title, f"{credit_of(f)} · {short_licence(f.license)} · quoted by {BRAND.name}, a learning memory"))
         if post.fits():
             return post
     raise ValueError(f"the fact from {f.origin} doesn't fit a post")

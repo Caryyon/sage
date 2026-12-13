@@ -14,7 +14,7 @@ RUN pip install --no-cache-dir tzdata==2024.2 \
  && mkdir /state && chown sage /state
 
 WORKDIR /app
-COPY observatory.py text.py compose.py backends.py poster.py ./
+COPY observatory.py text.py compose.py backends.py verify.py poster.py ./
 
 USER 10001
 ENV SAGE_SOCIAL_STATE=/state/sage-social-state.json \

@@ -27,6 +27,13 @@ from observatory import USER_AGENT
 TIMEOUT = 30
 
 
+def _https(url: str, var: str) -> str:
+    """Credentials only ever go over https."""
+    if not urllib.parse.urlsplit(url).scheme == "https" or not urllib.parse.urlsplit(url).hostname:
+        raise ValueError(f"{var} must be an https:// URL")
+    return url
+
+
 def _http(opener: Callable[..., Any], url: str, body: bytes, headers: dict[str, str]) -> dict[str, Any]:
     h = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     h.update(headers)
@@ -50,7 +57,10 @@ class Bluesky:
         h, p = env.get("SAGE_SOCIAL_BSKY_HANDLE"), env.get("SAGE_SOCIAL_BSKY_APP_PASSWORD")
         if not h or not p:
             return None
-        return cls(h, p, env.get("SAGE_SOCIAL_BSKY_PDS", "https://bsky.social"))
+        return cls(h, p, _https(env.get("SAGE_SOCIAL_BSKY_PDS") or "https://bsky.social", "SAGE_SOCIAL_BSKY_PDS"))
+
+    def __repr__(self) -> str:  # never the app password or the session's tokens
+        return f"Bluesky(handle={self.handle!r}, pds={self.pds!r})"
 
     def _xrpc(self, method: str, payload: dict[str, Any], auth: bool = True) -> dict[str, Any]:
         headers = {"Content-Type": "application/json"}
@@ -93,7 +103,10 @@ class Mastodon:
         b, t = env.get("SAGE_SOCIAL_MASTODON_BASE"), env.get("SAGE_SOCIAL_MASTODON_TOKEN")
         if not b or not t:
             return None
-        return cls(b, t)
+        return cls(_https(b, "SAGE_SOCIAL_MASTODON_BASE"), t)
+
+    def __repr__(self) -> str:  # never the token
+        return f"Mastodon(base={self.base!r})"
 
     def post_thread(self, posts: list[Post], on_post: Callable[[int, str], None] = lambda i, ref: None, key: str = "") -> list[str]:
         ids: list[str] = []

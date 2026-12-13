@@ -31,6 +31,15 @@ a passage as it stands; the only changes are light trimming (citation marks like
 pronunciation brackets, Markdown emphasis, doubled spaces). A sentence that would need more
 than that to read well on its own is skipped.
 
+Every quote is **checked against the original right before it is posted**: SAGE may have read
+the page weeks ago and the article may have been edited since (a draft once quoted Wikipedia's
+"IPv4 … has been in use since 1983" after the article had changed it to "has been first deployed
+in 1983 in the ARPANET"). The poster fetches the linked page (robots.txt honoured, one request
+at a time, 3 s apart, the User-Agent below) and the sentence must still be on it, give or take
+the light trimming above; if it isn't, or the page can't be fetched, that fact is skipped and
+the next one tried. A live run always checks (`--no-verify` is refused with `--live`; it is
+only for offline dry runs and drafts).
+
 How a fact is chosen: from the encyclopedia and open-course shelves (topped up from news and
 research abstracts on days those had nothing), in an order shuffled by the date (varied, yet
 reproducible), each source's best stand-alone sentence: 50–220 characters, starting with a
@@ -51,7 +60,14 @@ year.
 - **Living people**: a source whose first passage reads like a living person's biography
   (`(born 1970)`, "is an American actor") is skipped, and so is any such sentence.
 - Lists, indexes, timelines, disambiguation pages and bare years.
-- Anything without an `https` link to the original and a licence.
+- Anything without an `https` link to the original and an attribution-only licence (CC BY,
+  CC BY-SA, CC0, public domain: nothing NC or ND).
+- **OpenStax.** Its book pages now say the books "may not be … ingested into large language
+  models or generative AI offerings without OpenStax's prior written permission", and some
+  (Physics, from the Texas Education Agency) must be credited to another body under
+  noncommercial terms, so "OpenStax (CC BY 4.0)" would be the wrong credit. Excluded
+  (`EXCLUDED_KINDS` in `poster.py`) until that is settled — see the note at the end.
+- A quote that is no longer on the original's page (above).
 - The same source twice; the same post twice (the state file); more than three threads a day per
   network (`--max-threads`).
 - On a fresh state file, the milestone already reached (it is recorded, not announced: the first
@@ -157,7 +173,7 @@ account). The handles the poster posts as are simply whatever the Secret names.
 
 ## Running it every day
 
-1. Build and push the image (`tools/social/Dockerfile`: `python:3.12-slim`, the five scripts,
+1. Build and push the image (`tools/social/Dockerfile`: `python:3.12-slim`, the six scripts,
    tzdata; runs as uid 10001; entrypoint `poster.py`, default `run`):
 
    ```sh
@@ -198,5 +214,27 @@ hand: `kubectl -n sage create job --from=cronjob/sage-social sage-social-manual`
 - **State.** A JSON file: every key posted (`til:<day>`, `fact:<origin>`, `milestone:<n>`,
   `weekly:<year>-W<week>`) per network with the post ids, written after **every single post**
   so a run that fails midway never posts the same thing again; threads per day per network
-  (the cap); the last milestone announced. A failure on one network doesn't stop the other; the
-  run exits 1 so the Job shows it.
+  (the cap); the last milestone announced. Before a thread is sent to a network it is marked
+  `pending` (saved, fsynced); the mark is cleared once the network has answered every request.
+  A mark left behind means a run was killed or timed out while posting, when a post may or may
+  not have gone out (Bluesky has no idempotency key): that thread is **never retried** on that
+  network; check the account, and delete the entry from `pending` to retry it. An error answer
+  (HTTP 4xx/5xx) means the post wasn't made: the mark is cleared and the next run tries again
+  (unless part of the thread went out, which is recorded). A live run holds an exclusive lock
+  (`<state>.lock`), so two runs (a manual Job during the CronJob's) can't both post. A failure on
+  one network doesn't stop the other; the run exits 1 so the Job shows it.
+- **Credentials** come only from the environment, go only to `https` endpoints (an `http`
+  `SAGE_SOCIAL_BSKY_PDS` or `SAGE_SOCIAL_MASTODON_BASE` is refused), and are never logged or
+  written to the state file (the clients' `repr` leaves them out; errors are logged as the
+  HTTP status only).
+
+## Open question: OpenStax
+
+Found while checking the drafts (2026-12-12): OpenStax's book pages now carry, under
+"Citation/Attribution", *"This book may not be used in the training of large language models or
+otherwise be ingested into large language models or generative AI offerings without OpenStax's
+prior written permission."* The Physics book adds that it may be reused "only for noncommercial
+purposes" and must be credited to the Texas Education Agency, while its licence link is CC BY
+4.0. This is wider than the poster: the Observatory reads OpenStax books onto its courses shelf
+(`data/observatory/sources/`). The poster excludes OpenStax for now; whether the Observatory
+should keep reading it (or ask OpenStax) is the owner's call.

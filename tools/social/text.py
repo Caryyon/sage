@@ -160,7 +160,7 @@ SENSITIVE = {
         r"deaths?", r"died", r"dies", r"dying", r"dead", r"deadl\w*", r"fatal\w*", r"funeral\w*", r"corpses?", r"buried", r"burial",
         r"earthquakes?", r"tsunami\w*", r"hurricanes?", r"tornado\w*", r"disasters?", r"crash\w*", r"famine\w*", r"epidemic\w*",
         r"pandemic\w*", r"plague\w*", r"wildfires?", r"casualt\w*", r"victims?", r"mourn\w*", r"obituar\w*", r"cancer\w*",
-        r"tumou?rs?", r"injur\w*", r"wounded", r"drown\w*", r"accident\w*", r"collapse\w*", r"catastroph\w*", r"refugee\w*",
+        r"tumou?rs?", r"injur\w*", r"outbreaks?", r"ebola", r"cholera", r"measles", r"infectio\w*", r"emergenc\w*", r"wounded", r"drown\w*", r"accident\w*", r"collapse\w*", r"catastroph\w*", r"refugee\w*",
     ),
     "drugs": _words(r"cocaine", r"heroin", r"methamphetamine", r"opioid\w*", r"narcotic\w*", r"drug abuse"),
     "divisive": _words(r"racis\w*", r"nazi\w*", r"hitler", r"extremis\w*", r"hate", r"abortion\w*", r"religious conflict"),
@@ -203,7 +203,9 @@ _PRONOUN_START = re.compile(
     re.I,
 )
 _BAD_CHARS = re.compile(r"[|#`{}<>$\\=_~^]|https?://|www\.|\.{3}|…|\s[-–]\s*$|:$")
-_SECOND_PERSON = re.compile(r"\b(?:you|your|we|our|us|I|my)\b")
+# First and second person, at the start of a sentence too ("Your line is now open."); "US"
+# in capitals is the country, "I" only as a word.
+_SECOND_PERSON = re.compile(r"\b(?:[Yy]ou(?:rs?|rsel(?:f|ves))?|[Ww]e|[Oo]urs?|us|I|[Mm]y|[Mm]e)\b")
 # A bibliography entry, not a fact: "Crosby, Alfred W. The Columbian Exchange: …",
 # "Smith, J. (1999). …", "… University Press, 2004.", "pp. 12–19".
 _REFERENCE = re.compile(
@@ -254,6 +256,8 @@ def fact_score(sentence: str, title: str = "") -> float | None:
     if _REFERENCE.search(s) or _INSTRUCTION.search(s):
         return None
     if _EARLY_PRONOUN.search(s):  # "The information it presents …": needs the passage before it
+        return None
+    if re.search(r"\b(?:these|those)\b", s, re.I):  # "the sand within these lake deposits": which?
         return None
     if s.count("(") != s.count(")") or s.count('"') % 2 or s.count("“") != s.count("”"):
         return None
