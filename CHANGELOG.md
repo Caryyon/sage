@@ -4,14 +4,18 @@
 
 ### Observatory: more news, wire copy kept out
 
-- **Voice of America and NSF on the News shelf** (`govnews`): VOA's Top Stories (its topic feeds
+- **Voice of America, NSF and NIH on the News shelf** (`govnews`): VOA's Top Stories (its topic feeds
   stopped in March 2025) and NSF's news, read from the article pages. VOA's own work is public
   domain, but it also carries AP, Reuters and AFP copy under licence: an article that names a
   wire service anywhere (title, byline, text), has no byline (unless it notes it is VOA's
   original), or has a credit line that is not VOA's own is skipped. For every agency, a credit
   line that is not its own ("contributed to this report", "originally published by", "adapted
-  from", "courtesy of", …) now skips the article. NIH is still left out (it blocks this
-  crawler). The shelf's default cap is 360 (was 240): 60 per agency.
+  from", "courtesy of", …) now skips the article, and NSF's whole article is checked (it notes
+  a republished story below the body). NIH's news comes through its National Cancer Institute
+  (cancer.gov: NIH's news releases and the Cancer Currents blog), since www.nih.gov blocks this
+  crawler; a release adapted from a university's, or with a credit line in its intro or footer
+  that is not NCI's or NIH's, is skipped. The shelf's default cap is 420 (was 240): 60 per
+  agency, seven agencies.
 
 ### Observatory: explainers and guides on the shelves
 

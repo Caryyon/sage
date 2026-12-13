@@ -1,7 +1,7 @@
 # SAGE Observatory, News shelf (more): news of US federal agencies and of the Voice of America.
 # Works of the US federal government are in the public domain in the USA (17 U.S.C. 105); an
 # article whose text marks anything as copyrighted or used with permission is skipped, and images
-# (often credited to others) are never read. Feeds checked 2026-12-06; VOA and NSF added
+# (often credited to others) are never read. Feeds checked 2026-12-06; VOA, NSF and NIH (NCI) added
 # 2026-12-12 (feeds, robots.txt and licence pages read that day).
 #
 # mode: feed (the feed's own full text), page (the article's page, its main part: the first of
@@ -29,9 +29,20 @@
 #   Its articles that were "originally published by" someone else (e.g. Rubin Observatory) are
 #   skipped by the credit-line rule; podcasts are left out.
 #
-# Left out: NIH (www.nih.gov answers this crawler with a Cloudflare block, HTTP 403, for its
-# robots.txt and its news feed, on 2026-12-06 and again 2026-12-12; newsinhealth.nih.gov the
-# same; the institutes' own feeds, e.g. NIEHS's, have not been updated since 2025). NOAA's article
+# - NIH, read through its National Cancer Institute (cancer.gov), whose news releases are NIH's
+#   (issued by the NIH Press Office) and whose site still answers this crawler:
+#   cancer.gov/policies/copyright-reuse ("Reuse of NCI Information"): "Unless otherwise
+#   indicated, all text within National Cancer Institute (NCI) products is free of copyright and
+#   may be reused without our permission. Credit the National Cancer Institute as the source",
+#   e.g. "<title> was originally published by the National Cancer Institute"; graphics "are a mix
+#   of copyrighted and copyright-free materials" (images are never read). A release "adapted
+#   from" a university's, or noting text as someone else's, is skipped by the credit-line rule.
+#   robots.txt (read 2026-12-12) allows everything but /search/ and Drupal's own paths.
+#
+# Left out: www.nih.gov itself (it answers this crawler with a Cloudflare block, HTTP 403, for
+# its robots.txt and its news feed, on 2026-12-06 and twice on 2026-12-12; nihrecord.nih.gov and
+# newsinhealth.nih.gov the same; NHLBI has no feed; NIEHS's feed has not been updated since
+# 2025), so NIH's news comes from NCI, above. NOAA's article
 # pages answer HTTP 403 too, so NOAA is read from its feed's full text only (items whose feed text
 # is a teaser are skipped). VOA's topic feeds (voanews.com/rssfeeds) stopped on 2025-03-15; only
 # its Top Stories feed (/api/) is current, so it is the one read.
@@ -102,3 +113,19 @@ check = main
 own = NSF, National Science Foundation
 min_words = 120
 attribution = Courtesy: U.S. National Science Foundation (NSF), a US federal government work
+
+[nci]
+title = NCI
+# NIH's National Cancer Institute: its news releases (NIH's, about ten a year) and its Cancer
+# Currents blog (by NCI's staff writers), read from the article pages (the feeds are teasers).
+feed = https://www.cancer.gov/publishedcontent/rss/syndication/rss/ncinewsreleases.rss
+feed = https://www.cancer.gov/publishedcontent/rss/news-events/cancer-currents-blog.rss
+mode = page
+hosts = www.cancer.gov
+exclude = /espanol/
+main = article .usa-prose--ncids-full-html
+# The intro and the footer (references, the reuse note) are checked too, not learned.
+check = .cgdp-field-intro-text, .cgdp-article-footer
+own = NCI, National Cancer Institute, NIH, National Institutes of Health
+min_words = 150
+attribution = Originally published by the National Cancer Institute (NCI), part of the US National Institutes of Health (NIH), a US federal government work

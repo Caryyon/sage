@@ -719,6 +719,9 @@ pub(crate) mod tests {
     const VOA_NO_BYLINE: &str = include_str!("../../../tests/fixtures/govnews/voa-no-byline.html");
     const NSF_FEED: &str = include_str!("../../../tests/fixtures/govnews/nsf-news.xml");
     const NSF_PAGE: &str = include_str!("../../../tests/fixtures/govnews/nsf-article.html");
+    const NCI_NEWS: &str = include_str!("../../../tests/fixtures/govnews/nci-news.xml");
+    const NCI_BLOG: &str = include_str!("../../../tests/fixtures/govnews/nci-currents.xml");
+    const NCI_PAGE: &str = include_str!("../../../tests/fixtures/govnews/nci-release.html");
 
     fn agency(id: &str) -> Agency {
         builtin_agencies().into_iter().find(|a| a.id == id).unwrap()
@@ -741,7 +744,7 @@ pub(crate) mod tests {
         let nsf = agency("nsf");
         assert!(nsf.attribution.starts_with("Courtesy: U.S. National Science Foundation"));
         assert_eq!(agency("nasa").own, vec!["NASA".to_string()], "own defaults to the title");
-        assert!(builtin_agencies().iter().all(|a| a.id != "nih"), "NIH blocks this crawler");
+        assert!(builtin_agencies().iter().all(|a| !a.feeds.iter().any(|f| f.contains("www.nih.gov"))), "www.nih.gov blocks this crawler");
         assert!(LIST.contains("voanews.com/p/5338.html") && LIST.contains("nsf.gov/policies/digital"));
     }
 
@@ -843,5 +846,50 @@ pub(crate) mod tests {
         assert!(page_doc(&nsf, "Lasers", "2026-10-27", url, &rights).unwrap_err().contains("outside its body"));
         // NSF has no byline selector: no byline is no reason to skip.
         assert!(nsf.byline.is_empty());
+    }
+
+    #[test]
+    fn nih_news_from_nci_with_its_credit_rules() {
+        let nci = agency("nci");
+        assert_eq!(nci.mode, Mode::Page);
+        assert_eq!(nci.feeds.len(), 2);
+        assert!(nci.own.contains(&"National Cancer Institute".to_string()) && nci.own.contains(&"NIH".to_string()));
+        assert!(nci.attribution.starts_with("Originally published by the National Cancer Institute"));
+        assert!(LIST.contains("cancer.gov/policies/copyright-reuse"));
+        // The feeds: news releases and the Cancer Currents blog, items only (not the channel).
+        let news: Vec<FeedItem> = parse_feed(NCI_NEWS).into_iter().filter(|i| wanted(&nci, i)).collect();
+        assert_eq!(news.len(), 3, "{news:?}");
+        assert_eq!(news[0].date, "2026-05-06");
+        assert_eq!(news[0].title, "NIH-funded study suggests that testosterone suppresses brain tumor growth in males");
+        assert!(news[0].link.starts_with("https://www.cancer.gov/news-events/press-releases/2026/"));
+        let blog: Vec<FeedItem> = parse_feed(NCI_BLOG).into_iter().filter(|i| wanted(&nci, i)).collect();
+        assert_eq!(blog.len(), 3, "{blog:?}");
+        assert!(blog.iter().all(|i| i.link.contains("/cancer-currents-blog/2026/")), "{blog:?}");
+        assert_eq!(blog[0].date, "2026-10-08");
+        // The release: its body, without the image (or its credit), the contact or the footer.
+        let url = news[0].link.as_str();
+        let d = page_doc(&nci, &news[0].title, "2026-05-06", url, NCI_PAGE).unwrap();
+        assert!(d.markdown.contains("Published by NCI on 6 May 2026."));
+        assert!(d.markdown.contains("supplemental testosterone was significantly associated with improved survival"));
+        assert!(!d.markdown.contains("Michelle Monje") && !d.markdown.contains("NIH Press Office") && !d.markdown.contains("Menu") && !d.markdown.contains("Footer"));
+        assert!(!d.markdown.contains("Reuse of NCI Information"));
+        assert!(d.attribution.contains("National Institutes of Health") && d.license == LICENSE);
+        // Its footer says it "was originally published by the National Cancer Institute": NCI's own.
+        assert!(checked_text(NCI_PAGE, &nci.check).contains("originally published by the National Cancer Institute"));
+        // A release adapted from someone else's, in its body or in its footer: skipped.
+        let body_end = NCI_PAGE.find("</p></div>").unwrap() + 4;
+        let adapted = format!("{}<p>This release was adapted from a Cleveland Clinic news release.</p>{}", &NCI_PAGE[..body_end], &NCI_PAGE[body_end..]);
+        assert!(page_doc(&nci, "Testosterone", "2026-05-06", url, &adapted).unwrap_err().contains("adapted from"));
+        let footer = NCI_PAGE.replace("<div class=\"cgdp-public-use\">", "<div class=\"cgdp-public-use\"><p>This story first appeared in the Cleveland Clinic Newsroom.</p>");
+        assert_ne!(footer, NCI_PAGE);
+        let why = page_doc(&nci, "Testosterone", "2026-05-06", url, &footer).unwrap_err();
+        assert!(why.contains("first appeared") && why.contains("outside its body"), "{why}");
+        let rights = NCI_PAGE.replace("<div class=\"cgdp-public-use\">", "<div class=\"cgdp-public-use\"><p>Text © 2026 Cleveland Clinic. Used with permission.</p>");
+        assert!(page_doc(&nci, "Testosterone", "2026-05-06", url, &rights).unwrap_err().contains("outside its body"));
+        // A credit line naming NCI or NIH is its own.
+        let own = format!("{}<p>Some information in this report came from NIH's National Cancer Institute.</p>{}", &NCI_PAGE[..body_end], &NCI_PAGE[body_end..]);
+        assert!(page_doc(&nci, "Testosterone", "2026-05-06", url, &own).is_ok());
+        // NCI has no byline selector and no wire list: wire names are only a credit line's.
+        assert!(nci.byline.is_empty() && nci.wire.is_empty());
     }
 }

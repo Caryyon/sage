@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trimmed from https://www.cancer.gov/publishedcontent/rss/news-events/cancer-currents-blog.rss (fetched 2026-12-12): its first three items as served. NCI text, public domain. -->
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0" xml:base="https://www.cancer.gov/">
+  <channel>
+    <title>Cancer Currents: An NCI Cancer Research Blog</title>
+    <link>https://www.cancer.gov/news-events/cancer-currents-blog</link>
+    <description>&lt;p&gt;A blog featuring news and research updates from the National Cancer Institute.&lt;/p&gt;</description>
+    <language>en</language>
+    
+    <item>
+  <title>Taking on the RAS Challenge</title>
+  <link>https://www.cancer.gov/news-events/cancer-currents-blog/2026/taking-on-ras-challenge</link>
+  <guid isPermaLink="true">https://www.cancer.gov/news-events/cancer-currents-blog/2026/taking-on-ras-challenge</guid>
+  <pubDate>Thu, 08 Oct 2026 12:00:00 +0000</pubDate>
+  <description>For decades, RAS proteins were considered nearly impossible to target with drugs. NCI-supported basic research and the RAS Initiative helped lay the groundwork for new RAS inhibitors that are now benefiting patients and advancing through clinical trials.</description>
+  <enclosure url="https://www.cancer.gov/sites/www/files/styles/cgov_thumbnail/public/cgov_image/media_image/2026-10/YourNCI-Video2-RAS-Promo_Image_Promo-Image-RAS.png" length="63839" type="image/png"/>
+</item>
+<item>
+  <title>NCI and CRUK Take on Cancer’s Toughest Problems</title>
+  <link>https://www.cancer.gov/news-events/cancer-currents-blog/2026/cancer-grand-challenges-toughest-problems</link>
+  <guid isPermaLink="true">https://www.cancer.gov/news-events/cancer-currents-blog/2026/cancer-grand-challenges-toughest-problems</guid>
+  <pubDate>Mon, 21 Sep 2026 12:00:00 +0000</pubDate>
+  <description>Cancer Grand Challenges brings together international, interdisciplinary teams to tackle problems no single scientist, institution, or country can solve alone. Learn how the NCI and Cancer Research UK partnership is advancing cancer biology, prevention, and treatment while training future leaders.</description>
+  <enclosure url="https://www.cancer.gov/sites/www/files/styles/cgov_thumbnail/public/cgov_image/media_image/2026-09/NexTGen%20candid%20photo.jpg" length="10192" type="image/jpeg"/>
+</item>
+<item>
+  <title>Advancing Childhood Cancer Research: A Conversation with Dr. Brigitte Widemann</title>
+  <link>https://www.cancer.gov/news-events/cancer-currents-blog/2026/childhood-cancer-research-widemann</link>
+  <guid isPermaLink="true">https://www.cancer.gov/news-events/cancer-currents-blog/2026/childhood-cancer-research-widemann</guid>
+  <pubDate>Mon, 14 Sep 2026 12:00:00 +0000</pubDate>
+  <description>In recognition of Childhood Cancer Awareness Month, NCI's Dr. Brigitte Widemann discusses recent advances in treatment, shared data, artificial intelligence, research participation, and survivorship. She explains why sustained federal investment and partnerships with patients, families, advocates, and researchers are essential to continued progress.</description>
+  <enclosure url="https://www.cancer.gov/sites/www/files/styles/cgov_thumbnail/public/cgov_image/media_image/2026-09/Camp%20fantastic%20group%20photo%20resized.JPG" length="12985" type="image/jpeg"/>
+</item>
+</channel>
+</rss>

@@ -492,6 +492,19 @@ async fn us_government_news_keeps_a_rolling_window() {
                 let credit = if t.ends_with("telescope") { "<p>This article was originally published by Rubin Observatory.</p>" } else { "" };
                 (200, format!("<html><body><main><div class=\"field-news-body\"><p>{long}</p>{credit}</div></main></body></html>").into_bytes())
             }
+            // NIH, through NCI: news releases and a blog; a release adapted from a university's is skipped.
+            "/nci/publishedcontent/rss/syndication/rss/ncinewsreleases.rss" => (
+                200,
+                rss(vec![
+                    ("Adapted".into(), "https://www.cancer.gov/news-events/press-releases/2026/adapted".into(), "Wed, 02 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                    ("Tumors".into(), "https://www.cancer.gov/news-events/press-releases/2026/tumors".into(), "Tue, 01 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            "/nci/publishedcontent/rss/news-events/cancer-currents-blog.rss" => (200, rss(vec![("Spanish".into(), "https://www.cancer.gov/espanol/noticias/x".into(), "Thu, 03 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into())])),
+            t if t.starts_with("/nci/news-events/") => {
+                let credit = if t.ends_with("adapted") { "<p>This release was adapted from a university news release.</p>" } else { "" };
+                (200, format!("<html><body><main><article><div class=\"usa-prose usa-prose--ncids-full-html\"><p>{long}</p>{credit}</div><footer class=\"cgdp-article-footer\"><p>Tumors was originally published by the National Cancer Institute.</p></footer></article></main></body></html>").into_bytes())
+            }
             _ => (404, Vec::new()),
         }
     });
@@ -499,15 +512,18 @@ async fn us_government_news_keeps_a_rolling_window() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Mutex::new(HashSet::new()));
     let mut caps = BTreeMap::new();
-    caps.insert(Kind::Govnews, 12); // six agencies: two each
-    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, ..Default::default() });
-    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf")] {
+    caps.insert(Kind::Govnews, 14); // seven agencies: two each
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
         c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
     }
     let mut st = ShelfState::default();
     let b = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap();
     let keys = store.lock().unwrap().clone();
-    assert_eq!(b.learned, 6, "{keys:?} {st:?}");
+    assert_eq!(b.learned, 7, "{keys:?} {st:?}");
+    assert!(keys.contains("govnews/nci/2026-12-01-Tumors.md"), "{keys:?}");
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/nci/2026-12-02-Adapted") && why.contains("adapted from")), "{:?}", st.skipped);
+    assert!(!keys.iter().chain(st.skipped.keys()).any(|k| k.contains("Spanish")));
     assert!(keys.contains("govnews/voa/2026-12-01-Own.md") && keys.contains("govnews/nsf/2026-12-01-Grants.md"), "{keys:?}");
     assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/voa/2026-12-02-Wired") && why.contains("wire service (Associated Press)")), "{:?}", st.skipped);
     assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/nsf/2026-12-02-Telescope") && why.contains("originally published")), "{:?}", st.skipped);
@@ -534,13 +550,13 @@ async fn us_government_news_keeps_a_rolling_window() {
     assert!(!keys.contains(two), "forgotten: {keys:?}");
     assert!(!doc_path(dir.path(), two).exists());
     assert!(!provenance_has(dir.path(), two));
-    assert_eq!(st.learned, 6);
+    assert_eq!(st.learned, 7);
     // A smaller window (one each) with nothing new: kept all the same, the older ones forgotten.
-    c.cfg.caps.insert(Kind::Govnews, 6);
+    c.cfg.caps.insert(Kind::Govnews, 7);
     assert!(run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap().idle);
     let keys = store.lock().unwrap().clone();
     assert!(has(&keys, "govnews/nasa/2026-12-03-Moon_Four") && !has(&keys, "govnews/nasa/2026-12-02"), "{keys:?}");
-    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 6, "{keys:?}");
+    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 7, "{keys:?}");
     assert_eq!(st.learned, keys.iter().filter(|k| k.starts_with("govnews/")).count());
 }
 
@@ -609,7 +625,7 @@ fn new_sources_are_opt_in_and_rolling_windows_share_the_cap() {
     let c = ShelvesConfig::from_flags(&["openstax,govnews,arxiv,wikisource".into()], &["arxiv=700".into()], &[], 10, "6h").unwrap();
     assert_eq!(c.kinds, vec![Kind::Openstax, Kind::Govnews, Kind::Arxiv, Kind::Wikisource]);
     assert_eq!(window(&c, Kind::Arxiv), 100);
-    assert_eq!(window(&c, Kind::Govnews), 60);
+    assert_eq!(window(&c, Kind::Govnews), 60, "seven agencies share 420");
     assert_eq!(batch_size(&c, Kind::Arxiv), 50);
     assert!(!ShelvesConfig::from_flags(&["wikipedia".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::Arxiv));
     // Shelf names still mean the first kind of the shelf.
