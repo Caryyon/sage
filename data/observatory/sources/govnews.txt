@@ -8,8 +8,9 @@
 # `main` that matches), cdc (CDC's content syndication API, made for reuse).
 # hosts: an article must be on one of them. exclude: links containing any of these are skipped.
 # own: the names the agency goes by (default: its title). A credit line ("contributed to this
-# report", "originally published by", "adapted from", "courtesy of", ...) skips the article
-# unless it names the agency itself (govnews.rs, CREDIT_PHRASES), for every agency.
+# report", "originally published by", "adapted from", "translated from", "courtesy of", ...)
+# skips the article unless it credits the agency alone: named next to the phrase, no one else
+# joined to it (govnews.rs, CREDIT_PHRASES, foreign_credit), for every agency.
 # wire: news agencies whose copy the agency republishes under licence; an article that names
 # any of them anywhere (title, byline, text) is skipped. byline: the page's byline (CSS); with
 # one set, an article needs a byline, or a note that it is the agency's own original. check: more

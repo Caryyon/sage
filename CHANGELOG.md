@@ -16,6 +16,16 @@
   crawler; a release adapted from a university's, or with a credit line in its intro or footer
   that is not NCI's or NIH's, is skipped. The shelf's default cap is 420 (was 240): 60 per
   agency, seven agencies.
+- **A credit line is the agency's own only when it credits the agency alone**: the agency named
+  right after "adapted from", "came from", … (only "the original" and such between), or before
+  "contributed to this report", with no one else joined to it ("VOA Mandarin and Meduza", "…
+  with additional reporting by …"); "translated from", "excerpted from" and "reproduced from"
+  are credit lines too. A VOA story "translated from the original Mandarin article" (no VOA
+  named) is skipped.
+- **One agency's site failing does not hold up the others' news**: a listing that fails for one
+  agency (a block, an outage) goes on with the others, and an article whose page fails goes to
+  the back of the queue while the batch reads the other agencies' (one request to the failing
+  site per batch); before, a site answering 403, as www.nih.gov does, stopped the whole shelf.
 
 ### Observatory: explainers and guides on the shelves
 

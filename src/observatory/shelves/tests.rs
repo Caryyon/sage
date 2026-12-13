@@ -561,6 +561,74 @@ async fn us_government_news_keeps_a_rolling_window() {
 }
 
 #[tokio::test]
+async fn one_news_agency_failing_does_not_hold_up_the_others() {
+    // VOA answers 403 to everything (a block, as www.nih.gov does): its listing fails. NCI lists
+    // but its article pages answer 403. USGS works: its (older) articles are still learned.
+    let nci_pages = Arc::new(AtomicUsize::new(0));
+    let n2 = Arc::clone(&nci_pages);
+    let handler: Handler = Arc::new(move |t: &str| {
+        let long = "Scientists at the agency measured the river and the rocks. ".repeat(30);
+        let rss = |items: Vec<(String, String, String, String)>| {
+            let refs: Vec<(&str, &str, &str, &str)> = items.iter().map(|(a, b, c, d)| (a.as_str(), b.as_str(), c.as_str(), d.as_str())).collect();
+            sources::govnews::tests::rss(&refs).into_bytes()
+        };
+        match t {
+            t if t.starts_with("/voa/") => (403, b"blocked".to_vec()),
+            t if t.starts_with("/usgs/news/") && t.ends_with("/feed") => (
+                200,
+                rss(vec![
+                    ("Rivers".into(), "https://www.usgs.gov/news/national-news-release/rivers".into(), "Tue, 01 Dec 2026 10:00:00 EST".into(), "<p>teaser</p>".into()),
+                    ("Rocks".into(), "https://www.usgs.gov/news/national-news-release/rocks".into(), "Mon, 30 Nov 2026 10:00:00 EST".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/usgs/news/national-news-release/") => (200, format!("<html><body><main><div class=\"field-text-with-media\"><p>{long}</p></div></main></body></html>").into_bytes()),
+            "/nci/publishedcontent/rss/syndication/rss/ncinewsreleases.rss" => (
+                200,
+                rss(vec![
+                    ("Tumors".into(), "https://www.cancer.gov/news-events/press-releases/2026/tumors".into(), "Thu, 03 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                    ("Cells".into(), "https://www.cancer.gov/news-events/press-releases/2026/cells".into(), "Wed, 02 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            "/nci/publishedcontent/rss/news-events/cancer-currents-blog.rss" => (200, rss(Vec::new())),
+            t if t.starts_with("/nci/news-events/") => {
+                n2.fetch_add(1, Ordering::SeqCst);
+                (403, b"blocked".to_vec())
+            }
+            _ => (404, Vec::new()),
+        }
+    });
+    let (base, _) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
+        c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
+    }
+    let mut st = ShelfState::default();
+    // The batch reports the failure (so the shelf backs off) but has learned USGS's articles.
+    let e = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap_err();
+    assert!(e.contains("403"), "{e}");
+    let keys = store.lock().unwrap().clone();
+    assert!(keys.contains("govnews/usgs/2026-12-01-Rivers.md") && keys.contains("govnews/usgs/2026-11-30-Rocks.md"), "{keys:?}");
+    // One request to the failing site per batch, its articles kept (not skipped), at the back.
+    assert_eq!(nci_pages.load(Ordering::SeqCst), 1);
+    assert!(!st.skipped.keys().any(|k| k.starts_with("govnews/nci/") || k.starts_with("govnews/voa/")), "{:?}", st.skipped);
+    let queued: Vec<&str> = st.queue.iter().map(|i| i.key.as_str()).collect();
+    assert_eq!(queued, vec!["govnews/nci/2026-12-02-Cells.md", "govnews/nci/2026-12-03-Tumors.md"]);
+    assert!(st.listed_at.is_some(), "listed: the others' news is not held up by VOA's block");
+    // Every agency failing: the listing itself fails (and is tried again later).
+    let blocked: Handler = Arc::new(|_: &str| (403, b"blocked".to_vec()));
+    let (base, _) = stub(blocked).await;
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
+        c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
+    }
+    let mut fresh = ShelfState::default();
+    assert!(run_batch(&mut c, Kind::Govnews, &mut fresh).await.is_err());
+    assert!(fresh.listed_at.is_none());
+}
+
+#[tokio::test]
 async fn arxiv_abstracts_roll_per_category() {
     let day = Arc::new(AtomicUsize::new(1));
     let d2 = Arc::clone(&day);

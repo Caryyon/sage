@@ -317,34 +317,43 @@ pub const CREDIT_PHRASES: &[&str] = &[
     "first published",
     "first appeared",
     "adapted from",
+    "translated from",
+    "excerpted from",
+    "reproduced from",
     "republished",
     "reprinted",
     "courtesy of",
 ];
 
-/// Whether `word` is in `text` as a whole word (not inside another). Names of four letters or
-/// fewer ("AP", "AFP", "dpa") are matched as written; longer ones ignoring case.
-pub fn has_word(text: &str, word: &str) -> bool {
+/// Where `word` first is in `text` as a whole word (not inside another): its byte range. Names
+/// of four letters or fewer ("AP", "AFP", "dpa") are matched as written; longer ones ignoring
+/// case (ASCII case, so the range is the same in `text`).
+pub fn find_word(text: &str, word: &str) -> Option<(usize, usize)> {
     let w = word.trim();
     if w.is_empty() {
-        return false;
+        return None;
     }
     let exact = w.chars().count() <= 4;
-    let (hay, needle) = if exact { (text.to_string(), w.to_string()) } else { (text.to_lowercase(), w.to_lowercase()) };
+    let (hay, needle) = if exact { (text.to_string(), w.to_string()) } else { (text.to_ascii_lowercase(), w.to_ascii_lowercase()) };
     let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
     let mut from = 0;
     while let Some(at) = hay[from..].find(&needle) {
         let a = from + at;
         let e = a + needle.len();
         if boundary(hay[..a].chars().next_back()) && boundary(hay[e..].chars().next()) {
-            return true;
+            return Some((a, e));
         }
         from = a + needle.len().max(1);
         while !hay.is_char_boundary(from) {
             from += 1;
         }
     }
-    false
+    None
+}
+
+/// Whether `word` is in `text` as a whole word ([`find_word`]).
+pub fn has_word(text: &str, word: &str) -> bool {
+    find_word(text, word).is_some()
 }
 
 /// The sentences of a text (split at full stops, ! ? and line ends: "U.S." splits a sentence
@@ -353,11 +362,93 @@ fn sentences(text: &str) -> impl Iterator<Item = &str> {
     text.split(['.', '!', '?', '\n']).map(str::trim).filter(|s| !s.is_empty())
 }
 
+/// Credit phrases that name who is credited before them ("Jane Doe contributed to this
+/// report"); the others name them after ("adapted from …", "courtesy of …").
+fn credited_before(phrase: &str) -> bool {
+    phrase.starts_with("contributed") || phrase == "agencies contributed"
+}
+
+/// Credit phrases that are never an agency's own (it is no news agency or wire service).
+const NEVER_OWN: &[&str] = &["wire services", "wire reports", "news agencies", "agencies contributed"];
+
+/// Words that may stand between a credit phrase and the agency's name ("adapted from the
+/// original VOA Mandarin article", "came from NIH's …"), in any case.
+const LINKING: &[&str] = &[
+    "a", "an", "the", "original", "of", "by", "from", "in", "for", "this", "that", "its", "our", "report", "story", "article",
+    "release", "news", "came", "come", "comes", "was", "were", "is", "are", "has", "have", "been", "editor's", "note", "note:",
+];
+
+/// Joining another party into a credit ("VOA Mandarin and the Kyiv Independent").
+const JOINERS: &[&str] = &[" and ", ",", ";", " with ", "&", " as well as ", " plus ", " along ", "/", "(", " via "];
+
+/// The first credit phrase of `sentence` that credits someone other than `agency`, if any.
+/// Each phrase is read with its own part of the sentence (up to the next phrase): the party it
+/// credits must be the agency, named next to it (only linking words between: "the original",
+/// "came from"), and no one joined to it ("and", a comma, "with" …). When in doubt: not its own.
+pub fn foreign_credit(agency: &Agency, sentence: &str) -> Option<&'static str> {
+    let l = sentence.to_ascii_lowercase();
+    let mut hits: Vec<(usize, usize, &'static str)> = Vec::new();
+    for p in CREDIT_PHRASES {
+        let mut from = 0;
+        while let Some(at) = l[from..].find(p) {
+            hits.push((from + at, from + at + p.len(), p));
+            from += at + p.len();
+        }
+    }
+    hits.sort();
+    // Overlapping phrases are one ("some information for this report came from"), credited
+    // before if any of them is.
+    let mut merged: Vec<(usize, usize, &'static str)> = Vec::new();
+    for h in hits {
+        match merged.last_mut() {
+            Some(m) if h.0 < m.1 => {
+                m.1 = m.1.max(h.1);
+                if NEVER_OWN.contains(&h.2) || (credited_before(h.2) && !NEVER_OWN.contains(&m.2)) {
+                    m.2 = h.2;
+                }
+            }
+            _ => merged.push(h),
+        }
+    }
+    let hits = merged;
+    let joined = |t: &str| {
+        let t = t.to_ascii_lowercase();
+        JOINERS.iter().any(|j| t.contains(j))
+    };
+    for &(a, e, p) in &hits {
+        if NEVER_OWN.contains(&p) {
+            return Some(p);
+        }
+        let ok = if credited_before(p) {
+            let start = hits.iter().filter(|h| h.1 <= a).map(|h| h.1).max().unwrap_or(0);
+            let part = &sentence[start..a];
+            agency.own.iter().any(|o| has_word(part, o)) && !joined(part)
+        } else {
+            let end = hits.iter().filter(|h| h.0 >= e).map(|h| h.0).min().unwrap_or(sentence.len());
+            let part = &sentence[e..end];
+            match agency.own.iter().filter_map(|o| find_word(part, o)).min() {
+                None => false,
+                Some((oa, oe)) => {
+                    let linking = part[..oa].split_whitespace().all(|w| {
+                        let lw = w.to_lowercase();
+                        LINKING.contains(&lw.as_str()) || (w == lw && !w.chars().any(|c| c.is_ascii_digit()))
+                    });
+                    linking && !joined(&part[..oa]) && !joined(&part[oe..])
+                }
+            }
+        };
+        if !ok {
+            return Some(p);
+        }
+    }
+    None
+}
+
 /// Why an article's credit makes it someone else's work, if it does (conservative: when in
 /// doubt, skip). `bylines` are the page's bylines (`None` when the agency has none to read):
 ///
 /// 1. a wire service of `agency.wire` named anywhere: the title, a byline, the text;
-/// 2. a credit line ([`CREDIT_PHRASES`]) in a sentence that does not name the agency itself;
+/// 2. a credit line ([`CREDIT_PHRASES`]) that does not credit the agency alone ([`foreign_credit`]);
 /// 3. an agency with a byline selector: no byline, unless the text notes it is the agency's
 ///    own (a sentence naming it with "original"), is not known to be the agency's own work.
 pub fn credit_problem(agency: &Agency, title: &str, body: &str, bylines: Option<&[String]>) -> Option<String> {
@@ -369,11 +460,8 @@ pub fn credit_problem(agency: &Agency, title: &str, body: &str, bylines: Option<
     }
     let own = |s: &str| agency.own.iter().any(|o| has_word(s, o));
     for s in sentences(body) {
-        let l = s.to_lowercase();
-        if let Some(p) = CREDIT_PHRASES.iter().find(|p| l.contains(*p)) {
-            if !own(s) {
-                return Some(format!("a credit line (“{p}”) that is not {}'s", agency.title));
-            }
+        if let Some(p) = foreign_credit(agency, s) {
+            return Some(format!("a credit line (“{p}”) that is not {}'s", agency.title));
         }
     }
     if bylines.is_some_and(|b| b.is_empty()) && !agency.byline.is_empty() && !sentences(body).any(|s| own(s) && s.to_lowercase().contains("original")) {
@@ -805,6 +893,30 @@ pub(crate) mod tests {
         // VOA's own credit lines are fine.
         assert!(page_doc(&voa, "S", "2026-12-08", VOA_URL, &voa_with("<p>VOA's Jane Doe contributed to this report.</p>")).is_ok());
         assert!(page_doc(&voa, "S", "2026-12-08", VOA_URL, &voa_with("<p>Some information for this report came from VOA Mandarin.</p>")).is_ok());
+        // A credit line naming VOA and someone else, or someone else next to VOA, is not VOA's
+        // (seen on VOA: "translated from the original VOA Persian article", whose wording a
+        // third party's credit can share).
+        for extra in [
+            "<p>Some information for this report came from VOA Mandarin and Meduza.</p>",
+            "<p>Editor's note: this story was adapted from the original VOA Russian article, with additional reporting by Meduza.</p>",
+            "<p>Editor's note: this story was adapted from the original VOA Russian article with reporting by Meduza.</p>",
+            "<p>This story was adapted from a Meduza report for VOA.</p>",
+            "<p>This story was translated from a Meduza article.</p>",
+            "<p>Editor's note: this story was translated from the original Mandarin article.</p>",
+            "<p>VOA's Jane Doe and Kyiv Independent reporters contributed to this report.</p>",
+            "<p>Material from VOA and wire services was used.</p>",
+        ] {
+            assert!(page_doc(&voa, "S", "2026-12-08", VOA_URL, &voa_with(extra)).is_err(), "{extra}");
+        }
+        for extra in [
+            "<p>Editor's note: this story was translated from the original VOA Persian article.</p>",
+            "<p>Editor's Note: This story was adapted from the original VOA Mandarin article.</p>",
+            "<p>VOA Korean's Jane Doe contributed to this report from Seoul.</p>",
+        ] {
+            assert!(page_doc(&voa, "S", "2026-12-08", VOA_URL, &voa_with(extra)).is_ok(), "{extra}");
+        }
+        assert_eq!(foreign_credit(&voa, "Some information for this report came from VOA Mandarin"), None);
+        assert_eq!(foreign_credit(&voa, "Some information for this report came from VOA Mandarin and Meduza"), Some("some information"));
         // No byline and no note that it is VOA's own: not known to be VOA's.
         let a = VOA_PAGE.find("<p><em>Editor").unwrap();
         let e = a + VOA_PAGE[a..].find("</p>").unwrap() + 4;
@@ -893,3 +1005,4 @@ pub(crate) mod tests {
         assert!(nci.byline.is_empty() && nci.wire.is_empty());
     }
 }
+
