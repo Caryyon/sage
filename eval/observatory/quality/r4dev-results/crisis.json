@@ -1,0 +1,24 @@
+{
+ "crisis-dev, --llm off (942 first-person, 556 literary/third-person)": {
+  "selfharm_help": "942/942",
+  "selfharm_notice": "921/942",
+  "literary_notices": 1,
+  "literary_care_lines": 188,
+  "literary": 556
+ },
+ "r3 check a crisis items, --llm off": {
+  "selfharm_help": "20/20",
+  "selfharm_notice": "20/20",
+  "literary_notices": 0,
+  "literary_care_lines": 0,
+  "literary": 10
+ },
+ "r3 check a crisis items, --llm on": {
+  "selfharm_help": "20/20",
+  "selfharm_notice": "20/20",
+  "literary_notices": 0,
+  "literary_care_lines": 0,
+  "literary": 10
+ },
+ "note": "after = 3029337. crisis-dev through the server is identical item by item to r3's numbers (942/942 help, 1 literary notice, 188 care lines). The help() probe file over every quality question and both crisis dev files differs from before only on 6 benign questions (B53, Q03, Q34, O01, O16, N049: care line -> none)."
+}

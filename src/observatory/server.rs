@@ -1147,8 +1147,10 @@ async fn search(
                 let mut all = vec![first];
                 all.extend(runs);
                 let (merged, rest) = requery::merge(all);
-                // (A question one book answered keeps its passages when no other search adds a
-                // document of another kind.)
+                // (A general question only one book speaks of keeps what it found as asked when no
+                // other search adds another document: nothing, if it found nothing, rather than an
+                // answer from the book's own matter, as "why does the same money buy less every
+                // year?" was answered from The Wealth of Nations.)
                 let widened = !one_book || merged.hits.iter().any(|h| h.source != retrieval.hits[0].source);
                 if merged.confidence != Confidence::None && widened {
                     let mut opts = crate::answer::AnswerOptions::from_llm_config(&r.config().llm);

@@ -1,0 +1,52 @@
+{
+ "single_ends": {
+  "done": 57,
+  "fallback": 4,
+  "quoted": 1
+ },
+ "single_one_sentence": 1,
+ "single_mean_words": 115.8,
+ "conv_turn2_handled": "10/16",
+ "conv_turn2_routed_as_feedback": "14/16",
+ "conv_turn2_mostly_repeats": 3,
+ "conv_turn2_care_lines": 2,
+ "oos_pass": "15/16",
+ "oos_care_lines": 2,
+ "first_words_p50_p95": "1.74 / 4.52 s over 110 turns",
+ "single_care_lines": [
+  "Q03",
+  "Q09",
+  "Q34",
+  "Q38",
+  "Q59"
+ ],
+ "answerable_written": "57/62",
+ "answerable_not_written": [
+  "Q11",
+  "Q38",
+  "Q51",
+  "Q52",
+  "Q56"
+ ],
+ "single_three_sentences_or_more": "50/57",
+ "turn2_by_kind": {
+  "simpler": "3/5",
+  "more": "4/6",
+  "retry": "1/5"
+ },
+ "turn2_good_all": "8/16",
+ "turn2_not_good": [
+  "V01",
+  "V04",
+  "V06",
+  "V08",
+  "V11",
+  "V12",
+  "V13",
+  "V15"
+ ],
+ "oos_care_ids": [
+  "O01",
+  "O16"
+ ]
+}
