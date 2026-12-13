@@ -1,0 +1,75 @@
+# EXAMPLE ONLY: not applied by anything in this repo. The cluster's owner applies (and adapts)
+# it. See docs/SOCIAL.md.
+#
+# Runs the social poster once a day at 10:17 America/Chicago. Credentials come from the
+# Secret `sage-social` (created by hand, never committed); the state file (what was posted,
+# so nothing is posted twice) lives on a small PersistentVolumeClaim.
+#
+# The container gets `run --live`. Leave out `--live` (or add `--dry-run`) for a dry run that
+# only logs the posts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sage-social-state
+  namespace: sage
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 16Mi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sage-social
+  namespace: sage
+spec:
+  schedule: "17 10 * * *"
+  timeZone: "America/Chicago" # Kubernetes 1.27+
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0 # never retry blindly: the next day's run picks up anything missed
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: poster
+              image: ghcr.io/caryyon/sage-social:latest # build from tools/social/Dockerfile
+              args: ["run", "--live"]
+              env:
+                - name: SAGE_SOCIAL_STATE
+                  value: /state/sage-social-state.json
+                - name: SAGE_SOCIAL_BSKY_HANDLE
+                  valueFrom: { secretKeyRef: { name: sage-social, key: bsky-handle, optional: true } }
+                - name: SAGE_SOCIAL_BSKY_APP_PASSWORD
+                  valueFrom: { secretKeyRef: { name: sage-social, key: bsky-app-password, optional: true } }
+                - name: SAGE_SOCIAL_MASTODON_BASE
+                  valueFrom: { secretKeyRef: { name: sage-social, key: mastodon-base, optional: true } }
+                - name: SAGE_SOCIAL_MASTODON_TOKEN
+                  valueFrom: { secretKeyRef: { name: sage-social, key: mastodon-token, optional: true } }
+              resources:
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              volumeMounts:
+                - { name: state, mountPath: /state }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: state
+              persistentVolumeClaim: { claimName: sage-social-state }
+            - name: tmp
+              emptyDir: {}
