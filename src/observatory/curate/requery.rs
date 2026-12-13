@@ -84,14 +84,15 @@ pub fn wants_requery(question: &str) -> bool {
     (super::checks::is_explain(question) || re.is_match(question) || re.is_match(&after_if)) && !super::asks_for_a_task(question)
 }
 
-/// Whether a general question was answered only from one book ([`super::sources::Kind::Gutenberg`]):
+/// Whether a general question was answered only from one book (a Gutenberg feed file):
 /// every listed hit from the same novel or treatise, and the question names nothing of its title
 /// ("why does the same money buy less every year?" answered from *The Wealth of Nations*). Then
 /// it is searched again too, as for a question that found nothing: an encyclopedia article or
 /// a course says it better.
 pub fn one_book_only(question: &str, hits: &[Hit]) -> bool {
     let Some(first) = hits.first() else { return false };
-    if !matches!(super::super::sources::doc_key_of_source(&first.source), Some((super::super::sources::Kind::Gutenberg, _))) {
+    // (A Gutenberg book's source is its feed file: no document key.)
+    if super::super::guard::feed_id_of_source(&first.source).is_none() {
         return false;
     }
     if hits.iter().any(|h| h.source != first.source) {
@@ -99,7 +100,12 @@ pub fn one_book_only(question: &str, hits: &[Hit]) -> bool {
     }
     let asked: HashSet<String> = words(question).into_iter().filter(|w| w.len() >= 4).collect();
     let titled = words(&first.title).into_iter().filter(|w| w.len() >= 4 && !ASKING.contains(&w.as_str())).any(|w| asked.contains(&w));
-    !titled && super::checks::wants_explanation(question)
+    // A name the passages use ("what happens to buck after he's stolen?": "… and Buck …") makes
+    // it a question about the book.
+    static NAME: OnceLock<Regex> = OnceLock::new();
+    let name = NAME.get_or_init(|| Regex::new(r"[a-z,;] ([A-Z][a-z]{3,})").unwrap());
+    let named = hits.iter().flat_map(|h| name.captures_iter(&h.text).map(|c| c[1].to_lowercase()).collect::<Vec<_>>()).any(|w| asked.contains(&w));
+    !titled && !named && super::checks::wants_explanation(question)
 }
 
 /// The search-query writer's messages.
@@ -202,6 +208,29 @@ pub fn recall_multi(reader: &crate::app::Sage, question: &str, extra: &[String])
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_general_question_answered_from_one_book_is_searched_again() {
+        let hit = |text: &str| Hit {
+            chunk_id: 1,
+            source: "/data/public/gutenberg/pg3300.txt".into(),
+            title: "An Inquiry into the Nature and Causes of the Wealth of Nations by Adam Smith".into(),
+            heading_path: vec![],
+            text: text.into(),
+            context: None,
+            dense_score: None,
+            lexical_score: None,
+            rerank_score: None,
+            score: 1.0,
+            relevance: Confidence::Low,
+            superseded_by: None,
+        };
+        let smith = vec![hit("Every year, therefore, there would still be some diminution in the value of the annual produce.")];
+        assert!(one_book_only("why does the same money buy less every year?", &smith));
+        assert!(!one_book_only("what does adam smith say about money?", &smith));
+        let buck = vec![hit("He was sold, and Buck was led away by the man in the red sweater.")];
+        assert!(!one_book_only("what happens to buck after he's stolen?", &buck));
+    }
 
     fn hit(id: u64, source: &str, score: f32, relevance: Confidence) -> Hit {
         Hit {

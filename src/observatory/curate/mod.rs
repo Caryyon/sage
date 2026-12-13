@@ -166,6 +166,9 @@ pub const FIRST_WORDS_BUDGET: Duration = Duration::from_millis(3500);
 /// When nothing of a draft has passed its checks this long after the stream opened, the checks
 /// stop and the passage is quoted ([`Fallback::Timeout`]).
 pub const FIRST_WORDS_DEADLINE: Duration = Duration::from_millis(4500);
+/// Sentences the checks left out while the draft was written after which the next ones may
+/// still be shown early (a repeat of the last answer doesn't count).
+pub const EARLY_LEFT_OUT: usize = 2;
 
 pub const REDRAFT_MIN_TIME: Duration = Duration::from_secs(7);
 
@@ -2745,6 +2748,16 @@ impl Curator {
                         early_src.push(s.clone());
                         continue;
                     }
+                    // After a sentence that was left out, one that refers back to it ("It also …")
+                    // is left out too, as in the checks of the whole draft.
+                    let left_out = early.last().is_some_and(|(c, _)| !c.ok);
+                    let bare = checks::without_citations(s);
+                    if left_out && (checks::refers_back(&bare) || (!early.iter().any(|(c, _)| c.ok) && checks::leans_back(&bare))) {
+                        let c = SentenceCheck { text: s.clone(), cites: Vec::new(), ok: false, problem: Some("after_left_out"), score: None, overlap: 0.0, dont_know: false };
+                        early.push((c, starts.get(i).copied().unwrap_or(false)));
+                        early_src.push(s.clone());
+                        continue;
+                    }
                     let prev = if i == 0 { String::new() } else { checks::claim_of(&all[i - 1]) };
                     let judged = match early_sentence(s, i, grounding.len(), about_self) {
                         Some(cites) => Some(self.judge_sentence(&question, s, &prev, cites, &grounding).await),
@@ -2757,9 +2770,18 @@ impl Curator {
                             break;
                         }
                     };
+                    // A sentence its passages don't support is left out (as the checks of the
+                    // whole draft leave it out), and the ones after it may still be shown: an
+                    // explanation's first words don't wait for the whole draft because one
+                    // sentence failed. (At most [`EARLY_LEFT_OUT`] of them.)
                     if !c.ok {
-                        open = false;
-                        break;
+                        early.push((c, starts.get(i).copied().unwrap_or(false)));
+                        early_src.push(s.clone());
+                        if early.iter().filter(|(c, _)| !c.ok && c.problem != Some("repeat")).count() > EARLY_LEFT_OUT {
+                            open = false;
+                            break;
+                        }
+                        continue;
                     }
                     early.push((c, starts.get(i).copied().unwrap_or(false)));
                     early_src.push(s.clone());
@@ -2777,6 +2799,12 @@ impl Curator {
             }
         };
         let ((generated, guard, stopped), ()) = tokio::join!(gen, watch);
+        // Sentences left out after the last one that passed stand for nothing shown: the checks
+        // of the whole draft judge them again (a strict second look may keep one).
+        while early.last().is_some_and(|(c, _)| !c.ok) {
+            early.pop();
+            early_src.pop();
+        }
         if tx.is_closed() {
             return Outcome::Gone;
         }

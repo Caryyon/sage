@@ -1201,6 +1201,24 @@ async fn search(
         })
         .collect();
     crate::knowledge::timing::mark("response_hits", t_resp);
+    // "More" or "try again": the passage quoted (if the written answer falls back) is one the
+    // last answer didn't draw on, so the quote doesn't say again what was just said.
+    if let Some(f) = followup.as_ref().filter(|f| matches!(f.meta, Some(followup::Meta::More | followup::Meta::Retry))) {
+        let unused: Vec<crate::knowledge::Hit> =
+            retrieval.hits.iter().filter(|h| h.relevance >= Confidence::Low && !super::curate::drawn_on(&f.previous.a, &h.text)).cloned().collect();
+        let quoted_again = !answer.text.is_empty() && super::curate::drawn_on(&f.previous.a, &answer.text);
+        if !unused.is_empty() && (quoted_again || answer.citations.is_empty()) {
+            let mut fresh = retrieval.clone();
+            fresh.hits = unused;
+            let mut opts = crate::answer::AnswerOptions::from_llm_config(&reader.config().llm);
+            opts.max_sources = super::curate::RECALL_HITS;
+            if let Ok(a) = crate::answer::answer(&search_q, &fresh, None, &opts) {
+                if !a.citations.is_empty() {
+                    answer = a;
+                }
+            }
+        }
+    }
     let citations: Vec<serde_json::Value> = answer
         .citations
         .iter()
