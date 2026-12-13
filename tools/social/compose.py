@@ -18,7 +18,10 @@ from typing import Any
 
 from text import graphemes, mastodon_length
 
+# The defaults; the product may be renamed, so the name and the live link are configurable
+# (`set_brand`, from `--name`/`--live-url` or SAGE_SOCIAL_NAME/SAGE_SOCIAL_LIVE_URL).
 LIVE_URL = "https://whatssage.ai/live"
+NAME = "SAGE"
 BSKY_LIMIT = 300
 MASTODON_LIMIT = 500
 # Room left for safety under each limit (grapheme counting is close, not exact).
@@ -38,7 +41,7 @@ CREDIT = {
     "arxiv": "arXiv",
     "govnews": "U.S. government",
     "docs": "the docs",
-    "self": "SAGE",
+    "self": "",  # the brand's own pages: credit_of() uses the current name
 }
 
 # Shelf → (emoji, plural noun, singular noun) for the weekly post, in display order.
@@ -160,7 +163,7 @@ def kind_of(origin: str) -> str:
 
 
 def credit_of(fact: "Fact") -> str:
-    return CREDIT.get(kind_of(fact.origin), "the original")
+    return CREDIT.get(kind_of(fact.origin), "the original") or BRAND.name
 
 
 def human_date(day: dt.date) -> str:
@@ -173,6 +176,33 @@ def nice_title(title: str) -> str:
     # OpenStax section numbers and their emoji: "9.7 🔎 Cowboys and Cattle Drives — …".
     t = re.sub(r"^\d+(?:\.\d+)+\s+(?:[^\w\s“\"']+\s+)?", "", t)
     return t
+
+
+# ── Brand ─────────────────────────────────────────────────────────────────────────────────
+
+
+@dataclasses.dataclass
+class Brand:
+    """What the account calls itself and where its live page is. Nothing else in the posts
+    names the product, so a rename is a change of these two values."""
+
+    name: str = NAME
+    live_url: str = LIVE_URL
+
+    def card(self) -> "Card":
+        return Card(self.live_url, f"{self.name} Observatory — watch a memory learn", "A learning memory reading open books and articles, live.")
+
+
+BRAND = Brand()
+
+
+def set_brand(name: str | None = None, live_url: str | None = None) -> Brand:
+    """Set the name and live link used by every post from now on (None keeps the current)."""
+    global BRAND
+    if live_url is not None and not live_url.startswith("https://"):
+        raise ValueError("the live link must be https")
+    BRAND = Brand(name or BRAND.name, live_url or BRAND.live_url)
+    return BRAND
 
 
 # ── Today I learned ───────────────────────────────────────────────────────────────────────
@@ -205,7 +235,7 @@ def fact_post(f: Fact, n: int | None = None, of: int | None = None) -> Post:
             f"{counter}“{f.sentence}”\n\n— {t} · {credit_of(f)} ({f.license})\n",
             Link(f.url),
         ]
-        post = Post(parts, Card(f.url, title, f"{credit_of(f)} · {f.license} · quoted by SAGE, a learning memory"))
+        post = Post(parts, Card(f.url, title, f"{credit_of(f)} · {f.license} · quoted by {BRAND.name}, a learning memory"))
         if post.fits():
             return post
     raise ValueError(f"the fact from {f.origin} doesn't fit a post")
@@ -228,9 +258,9 @@ def til_thread(when: dt.date | str, facts: list[Fact]) -> list[Post]:
             f"📚 Today I learned — {things} from what I read {when if isinstance(when, str) else 'on ' + human_date(when)}.\n\n"
             "Each one is quoted straight from the source, with a link. "
             "Watch me read live: ",
-            Link(LIVE_URL),
+            Link(BRAND.live_url),
         ],
-        Card(LIVE_URL, "SAGE Observatory — watch a memory learn", "A learning memory reading open books and articles, live."),
+        BRAND.card(),
     )
     return [root] + [fact_post(f, i + 1, n) for i, f in enumerate(facts)]
 
@@ -247,18 +277,18 @@ def next_milestone(last: int) -> int:
 
 def milestone_post(m: int, sources: int | None = None) -> Post:
     read = f" from {sources:,} sources" if sources else ""
-    card = Card(LIVE_URL, "SAGE Observatory — watch a memory learn", "A learning memory reading open books and articles, live.")
+    card = BRAND.card()
     if m == MILLION:
         return Post(
             [
                 "🎉 One million memories.\n\n"
                 f"Every one is a passage I read{read} — public-domain books, Wikipedia, open courses, research — "
                 "and can quote back with its source. Thank you for watching me learn.\n\n",
-                Link(LIVE_URL),
+                Link(BRAND.live_url),
             ],
             card,
         )
-    return Post([f"🧠 I just passed {m:,} memories{read}.\n\nEvery one is a passage I can quote back with its source. Watch me read: ", Link(LIVE_URL)], card)
+    return Post([f"🧠 I just passed {m:,} memories{read}.\n\nEvery one is a passage I can quote back with its source. Watch me read: ", Link(BRAND.live_url)], card)
 
 
 # ── What I read this week ─────────────────────────────────────────────────────────────────
@@ -271,14 +301,14 @@ def weekly_post(by_shelf: dict[str, dict[str, int]], memories: int, week_end: dt
     start = week_end - dt.timedelta(days=6)
     head = f"📅 What I read this week ({human_date(start)}–{human_date(week_end)}): {total:,} sources, {memories:,} new memories.\n\n"
     tail = "\nWatch me read: "
-    card = Card(LIVE_URL, "SAGE Observatory — watch a memory learn", "A learning memory reading open books and articles, live.")
+    card = BRAND.card()
     for keep in range(len(rows), -1, -1):
         lines = []
         for n, shelf in rows[:keep]:
             emoji, plural, singular = SHELVES.get(shelf, ("•", shelf, shelf))
             noun = singular if n == 1 else plural
             lines.append(f"{emoji} {n:,} {noun}")
-        post = Post([head + "\n".join(lines) + "\n" + tail, Link(LIVE_URL)], card)
+        post = Post([head + "\n".join(lines) + "\n" + tail, Link(BRAND.live_url)], card)
         if post.fits():
             return post
     raise ValueError("the weekly post doesn't fit")

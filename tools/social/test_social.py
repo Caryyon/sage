@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import gzip
 import io
@@ -416,6 +417,108 @@ class Running(unittest.TestCase):
             self.assertEqual({k for k, _ in posted}, {"til:2026-12-13"})
         finally:
             poster.Reader, Bluesky.from_env, Mastodon.from_env = orig_reader, orig_from_env, orig_m  # type: ignore[assignment]
+
+
+class Brand(unittest.TestCase):
+    """The product may be renamed: the name and live link are settings, not constants."""
+
+    def tearDown(self):
+        compose.set_brand(compose.NAME, compose.LIVE_URL)
+
+    def test_rename(self):
+        compose.set_brand("Foresight", "https://example.org/live")
+        posts = til_thread(dt.date(2026, 12, 12), [fact()])
+        root = posts[0]
+        self.assertEqual(root.bluesky()[1][0]["features"][0]["uri"], "https://example.org/live")
+        self.assertIn("Foresight Observatory", root.card.title)
+        self.assertIn("quoted by Foresight", posts[1].card.description)
+        m = milestone_post(700_000, 1)
+        self.assertIn("https://example.org/live", m.mastodon())
+        for p in posts + [m]:
+            self.assertNotIn("SAGE", p.mastodon() + p.card.title + p.card.description)
+            self.assertNotIn("whatssage", p.mastodon() + p.card.url)
+
+    def test_live_url_must_be_https(self):
+        with self.assertRaises(ValueError):
+            compose.set_brand(None, "http://example.org/live")
+
+    def test_from_the_command_line(self):
+        orig = poster.cmd_run
+        try:
+            poster.cmd_run = lambda a: 0  # type: ignore[assignment]
+            poster.main(["--name", "Foresight", "--live-url", "https://example.org/live", "run"])
+        finally:
+            poster.cmd_run = orig  # type: ignore[assignment]
+        self.assertEqual(compose.BRAND.name, "Foresight")
+        self.assertEqual(compose.BRAND.live_url, "https://example.org/live")
+
+
+class References(unittest.TestCase):
+    def test_bibliography_entries_are_not_facts(self):
+        for s in (
+            "Crosby, Alfred W. The Columbian Exchange: Biological and Cultural Consequences of 1492.",
+            "Smith, John (1999). A history of the very long and important thing in the world.",
+            "A history of the Columbian exchange in the Atlantic world, Oxford University Press, 2004.",
+        ):
+            self.assertIsNone(fact_score(s), s)
+        self.assertIsNotNone(fact_score("Paris, the capital of France, has been a major centre of finance for more than 300 years."))
+
+
+class CourseBooksAndRespellings(unittest.TestCase):
+    def test_instructions_and_headings_are_not_facts(self):
+        for s in (
+            "Consider a page called Arithmetic that only covers addition, or a page called Animals.",
+            "Facilitation Notes: Students can complete the readings for this activity in class or for homework.",
+            "The term Native XML database: has become popular since 1999, after Software AG released Tamino.",
+            "The first chapter introduces the reader to the XML document, XML schema and XML stylesheet.",
+        ):
+            self.assertIsNone(fact_score(s), s)
+
+    def test_respelled_pronunciations_are_trimmed(self):
+        self.assertEqual(
+            clean("Apuleius ( APP-yuu-LEE-əs), also called Lucius Apuleius Madaurensis, was a writer."),
+            "Apuleius, also called Lucius Apuleius Madaurensis, was a writer.",
+        )
+        self.assertEqual(
+            clean("P. G. Wodehouse ( WUUD-howss; 15 October 1881 – 14 February 1975) was an English writer."),
+            "P. G. Wodehouse (15 October 1881 – 14 February 1975) was an English writer.",
+        )
+        self.assertEqual(clean("Hydrogen (H-1) is light."), "Hydrogen (H-1) is light.", "not a respelling")
+
+    def test_quoted_as_it_stands(self):
+        self.assertEqual(clean("Using Web services a .NET client can call Java , here ."), "Using Web services a .NET client can call Java, here.")
+
+    def test_a_pronoun_early_on_needs_context(self):
+        self.assertIsNone(fact_score("The information it presents is not obviously incorrect, and only suffers in certain details."))
+        self.assertIsNone(fact_score("Exploring the systematic behavior of their interactions has revealed more about matter and energy."))
+        self.assertIsNotNone(fact_score("When a computer has a Java bytecode interpreter, it can run any Java bytecode program anywhere."))
+
+
+class DryRunByDefault(unittest.TestCase):
+    def test_credentials_without_live_never_post(self):
+        called = []
+
+        class Boom:
+            name = "bluesky"
+
+            def post_thread(self, *a, **k):
+                called.append(1)
+
+        orig_reader, orig_b, orig_m = poster.Reader, Bluesky.from_env, Mastodon.from_env
+        reader = Running.fake_reader(Running())
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                poster.Reader = lambda obs: reader  # type: ignore[assignment]
+                Bluesky.from_env = classmethod(lambda cls, env=None: Boom())  # type: ignore[assignment]
+                Mastodon.from_env = classmethod(lambda cls, env=None: Boom())  # type: ignore[assignment]
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(poster.main(["run", "--state", os.path.join(d, "s.json"), "--now", "2026-12-13T10:17:00-06:00"]), 0)
+                self.assertEqual(called, [])
+                self.assertFalse(os.path.exists(os.path.join(d, "s.json")), "a dry run writes no state")
+                self.assertIn("Today I learned", buf.getvalue())
+            finally:
+                poster.Reader, Bluesky.from_env, Mastodon.from_env = orig_reader, orig_b, orig_m  # type: ignore[assignment]
 
 
 if __name__ == "__main__":

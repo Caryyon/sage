@@ -8,6 +8,10 @@ Dry run is the default: posts are printed (and written to --out). Nothing is pos
     SAGE_SOCIAL_BSKY_HANDLE, SAGE_SOCIAL_BSKY_APP_PASSWORD [, SAGE_SOCIAL_BSKY_PDS]
     SAGE_SOCIAL_MASTODON_BASE, SAGE_SOCIAL_MASTODON_TOKEN
 
+The name the posts use and the live link are configurable (the product may be renamed):
+`--name` / SAGE_SOCIAL_NAME (default "SAGE"), `--live-url` / SAGE_SOCIAL_LIVE_URL.
+The account handles are whatever the credentials name.
+
     poster.py run                     # what would be posted now (dry run)
     poster.py run --live              # post it, record it in the state file
     poster.py drafts --days 7 --out-dir tools/social/drafts
@@ -38,7 +42,9 @@ from compose import (
     til_thread,
     weekly_post,
     MILESTONE_EVERY,
+    set_brand,
 )
+import compose
 from observatory import DEFAULT_BASE, Observatory, Source
 from text import best_sentence, sensitive
 
@@ -344,7 +350,7 @@ def cmd_drafts(a: argparse.Namespace) -> int:
     today = dt.datetime.now(TZ).date() if not a.today else dt.date.fromisoformat(a.today)
     os.makedirs(a.out_dir, exist_ok=True)
     used: set[str] = set()
-    index = ["# SAGE social drafts", "", f"Made {dt.datetime.now(TZ):%Y-%m-%d %H:%M %Z} from {a.base} (dry run; nothing posted).", ""]
+    index = [f"# {compose.BRAND.name} social drafts", "", f"Made {dt.datetime.now(TZ):%Y-%m-%d %H:%M %Z} from {a.base} (dry run; nothing posted).", ""]
     for k in range(a.days - 1, -1, -1):
         day = today - dt.timedelta(days=k)
         since, until = day_bounds(day)
@@ -382,6 +388,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", default=os.environ.get("SAGE_SOCIAL_BASE", DEFAULT_BASE), help="Observatory URL (default %(default)s)")
     ap.add_argument("--cache-dir", default=os.environ.get("SAGE_SOCIAL_CACHE"), help="cache search responses here (fallback only)")
+    ap.add_argument("--name", default=os.environ.get("SAGE_SOCIAL_NAME"), help="the name posts use (default SAGE)")
+    ap.add_argument("--live-url", default=os.environ.get("SAGE_SOCIAL_LIVE_URL"), help="the live page posts link to (default https://whatssage.ai/live)")
     ap.add_argument("--search-pause", type=float, default=15.0, help="seconds between searches (fallback only)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="post what is due now (dry run unless --live)")
@@ -398,6 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--out-dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "drafts"))
     d.add_argument("--today", help="YYYY-MM-DD (default: today in America/Chicago)")
     a = ap.parse_args(argv)
+    set_brand(a.name, a.live_url)
     if a.cmd == "run":
         if a.dry_run:
             a.live = False

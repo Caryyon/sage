@@ -23,7 +23,7 @@ Kubernetes Secret and started the poster with `--live`. **Dry run is the default
 | **Milestone** | when the brain passes a multiple of 100,000 memories | "I just passed 700,000 memories from 14,240 sources", with the live link. 1,000,000 has its own wording. |
 | **What I read this week** | Sundays | Sources per shelf over the last seven days (books, encyclopedia articles, course chapters, research abstracts, …) and the new memories, with the live link. |
 
-Samples made from the live Observatory are in [`tools/social/drafts/`](../tools/social/drafts/README.md):
+Samples (a week, made from a copy of the Observatory's store with the `/api/recent` build) are in [`tools/social/drafts/`](../tools/social/drafts/README.md):
 read them before going live.
 
 Facts are **quoted, never rewritten**: no language model touches them. A sentence is taken from
@@ -35,7 +35,9 @@ How a fact is chosen: from the encyclopedia and open-course shelves (topped up f
 research abstracts on days those had nothing), in an order shuffled by the date (varied, yet
 reproducible), each source's best stand-alone sentence: 50–220 characters, starting with a
 capital, ending with a full stop, no leading pronoun or "however", no "you"/"we", no maths,
-markup or URLs. Numbers, superlatives and words like "first", "oldest", "named after" score
+markup or URLs; no bibliography entries, course-book instructions ("Consider…", "Students…",
+"the following example") or sentences that lean on the one before (a pronoun in the first few
+words). Numbers, superlatives and words like "first", "oldest", "named after" score
 higher (surprising facts); hedges ("may", "allegedly") lower. A source is quoted at most once a
 year.
 
@@ -70,6 +72,9 @@ and the card) and as Mastodon would (text, length out of 500 with links counted 
 ## Creating the accounts
 
 These steps are for the owner; the poster never creates accounts.
+
+The handles below use today's domain; any other domain works the same way (see
+[the rename note](#storing-the-credentials)).
 
 ### Bluesky: `@whatssage.ai`
 
@@ -124,6 +129,9 @@ kubectl -n sage create secret generic sage-social \
   --from-literal=mastodon-token='<access token>'
 ```
 
+The same as YAML, with placeholders: [`tools/social/k8s/secret.example.yaml`](../tools/social/k8s/secret.example.yaml)
+(fill in a copy outside the repo, apply it, delete the copy).
+
 (Typing secrets on the command line leaves them in the shell history: prefix the line with a
 space if `HISTCONTROL=ignorespace`, or use `--from-file` with files you delete afterwards.)
 
@@ -137,7 +145,15 @@ The poster reads them from the environment:
 | `SAGE_SOCIAL_MASTODON_BASE` | `mastodon-base` | `https://<server>` |
 | `SAGE_SOCIAL_MASTODON_TOKEN` | `mastodon-token` | the access token |
 | `SAGE_SOCIAL_STATE` | — | the state file (the image: `/state/sage-social-state.json`) |
-| `SAGE_SOCIAL_BASE` | — | the Observatory, default `https://whatssage.ai/live` |
+| `SAGE_SOCIAL_BASE` | — | the Observatory API, default `https://whatssage.ai/live` |
+| `SAGE_SOCIAL_NAME` | — | the name the posts use (`--name`), default `SAGE` |
+| `SAGE_SOCIAL_LIVE_URL` | — | the live page the posts link to (`--live-url`), default `https://whatssage.ai/live` |
+
+**If the product is renamed**, nothing in the code changes: set `SAGE_SOCIAL_NAME` and
+`SAGE_SOCIAL_LIVE_URL` in the CronJob, and point the accounts at the new domain (Bluesky:
+Settings → Account → Handle, with the new domain's `_atproto` TXT record; Mastodon: display
+name and profile link; the handle on Mastodon can't be renamed in place, only moved to a new
+account). The handles the poster posts as are simply whatever the Secret names.
 
 ## Running it every day
 

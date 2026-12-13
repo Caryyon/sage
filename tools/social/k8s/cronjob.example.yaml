@@ -50,6 +50,11 @@ spec:
               env:
                 - name: SAGE_SOCIAL_STATE
                   value: /state/sage-social-state.json
+                # The name and live link in the posts (configurable: the product may be renamed).
+                - name: SAGE_SOCIAL_NAME
+                  value: SAGE
+                - name: SAGE_SOCIAL_LIVE_URL
+                  value: https://whatssage.ai/live
                 - name: SAGE_SOCIAL_BSKY_HANDLE
                   valueFrom: { secretKeyRef: { name: sage-social, key: bsky-handle, optional: true } }
                 - name: SAGE_SOCIAL_BSKY_APP_PASSWORD

@@ -77,6 +77,11 @@ _CITE = re.compile(r"\[(?:\d+|[a-z]|citation needed|note \d+|nb \d+)\]", re.I)
 # Pronunciation / transliteration brackets in an article's first sentence:
 # "(/ˈkeɪv/ KAYV; French: grotte)" — only brackets holding IPA slashes or "pronounced".
 _PRON = re.compile(r"\s*\((?:[^()]*?/[^()]*?/[^()]*?|[^()]*?pronounced[^()]*?|[^()]*?listen[^()]*?)\)", re.I)
+# Wikipedia's respelled pronunciations: "( APP-yuu-LEE-əs)", "( WUUD-howss; 15 October 1881 – …)".
+# A respelling is hyphenated syllables with at least one in capitals (the stressed one).
+_SYL = r"[A-Za-zəɪʊæɒʌɛɔː'’]+"
+_RESPELL_WORD = rf"(?=[^\s;)]*\b[A-Z]{{2,}}\b){_SYL}(?:-{_SYL})+"
+_RESPELL = re.compile(rf"\(\s*{_RESPELL_WORD}(?:\s+{_RESPELL_WORD})*\s*(?:;\s*|(?=\)))")
 _MD_LINK = re.compile(r"\[([^\]]+)\]\((?:[^)]+)\)")
 _MD_EMPH = re.compile(r"(\*\*|__|\*|_)(?=\S)(.+?)(?<=\S)\1")
 
@@ -87,9 +92,12 @@ def clean(s: str) -> str:
     s = _MD_EMPH.sub(r"\2", s)
     s = _CITE.sub("", s)
     s = _PRON.sub("", s)
+    s = _RESPELL.sub("(", s)
+    s = re.sub(r"\s*\(\s*\)", "", s)
     s = s.replace(" ", " ")
     s = re.sub(r"\s+", " ", s).strip()
-    s = re.sub(r"\s+([,.;:!?])", r"\1", s)
+    # A space before punctuation, but not before ".NET" or "!important".
+    s = re.sub(r"\s+([,.;:!?])(?=\s|$|[\"”’)])", r"\1", s)
     return s
 
 
@@ -196,6 +204,28 @@ _PRONOUN_START = re.compile(
 )
 _BAD_CHARS = re.compile(r"[|#`{}<>$\\=_~^]|https?://|www\.|\.{3}|…|\s[-–]\s*$|:$")
 _SECOND_PERSON = re.compile(r"\b(?:you|your|we|our|us|I|my)\b")
+# A bibliography entry, not a fact: "Crosby, Alfred W. The Columbian Exchange: …",
+# "Smith, J. (1999). …", "… University Press, 2004.", "pp. 12–19".
+_REFERENCE = re.compile(
+    r"^[A-Z][\w'’-]+, (?:[A-Z][a-z]+ )*[A-Z]\.(?:\s|$)"
+    r"|^[A-Z][\w'’-]+, [A-Z][\w'’-]+(?: [A-Z]\.)* \(?\d{4}\)?[.,]"
+    r"|\b(?:University Press|Publishers|Publishing|ISBN|doi:|pp\.|eds?\.|Retrieved)\b"
+    r"|\b(?:Press|Books), (?:\d{4}|[A-Z][a-z]+, \d{4})\.$"
+)
+# Course-book instructions and headings rather than facts: "Consider a page …", "Facilitation
+# Notes: Students …", and text broken by stripped markup ("… database: has become …").
+_INSTRUCTION = re.compile(
+    r"^(?:consider|imagine|suppose|note|notice|remember|recall|try|let|make sure|click|use|select|open|go to|read|"
+    r"complete|discuss|write|answer|compare|look at|think about|review|students?|learners?|teachers?|instructors?)\b"
+    r"|^[A-Z][\w’' -]{0,30}:\s"
+    r"|^the (?:following|above|previous|preceding|next|outer|inner|same|first|second|third) (?:\w+ )?(?:substring|step|line|example|figure|table|circle|group|code|column|row|query|function|method|command|exercise|round|part)s?\b"
+    r"|\w: (?:has|have|is|are|was|were|can|will)\b"
+    r"|^(?:first|second|next|then|finally|now|here),\s|\bkeep in mind\b|\bnote that\b"
+    r"|(?<!\w)[α-ωΑ-Ω](?!\w)"  # a lone Greek letter: a symbol in a formula
+    r"|\b(?:this (?:chapter|section|book|activity|lesson|module|page|exercise)|the (?:reader|student)s?|homework|in class)\b",
+    re.I,
+)
+_EARLY_PRONOUN = re.compile(r"^(?:\S+\s+){1,5}(?:it|its|they|their|them|he|his|she|her|this|these)\b", re.I)
 _HEDGES = re.compile(r"\b(?:may|might|perhaps|possibly|allegedly|reportedly|controvers\w*|disputed|unclear)\b", re.I)
 _SURPRISE = re.compile(
     r"\b(?:first|oldest|earliest|largest|smallest|longest|tallest|deepest|fastest|slowest|highest|lowest|only|"
@@ -220,6 +250,10 @@ def fact_score(sentence: str, title: str = "") -> float | None:
     if not s[0].isupper() or not s.endswith((".", "!")) or s.endswith(("e.g.", "i.e.", "etc.")):
         return None
     if _PRONOUN_START.match(s) or _BAD_CHARS.search(s) or _SECOND_PERSON.search(s):
+        return None
+    if _REFERENCE.search(s) or _INSTRUCTION.search(s):
+        return None
+    if _EARLY_PRONOUN.search(s):  # "The information it presents …": needs the passage before it
         return None
     if s.count("(") != s.count(")") or s.count('"') % 2 or s.count("“") != s.count("”"):
         return None

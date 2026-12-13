@@ -16,7 +16,7 @@ python3 -m unittest discover -s tools/social -v    # tests
 | `text.py` | grapheme counting, light trimming, sentences, the content filter, scoring a fact |
 | `compose.py` | the posts, rendered for Bluesky (facets, link card) and Mastodon |
 | `backends.py` | Bluesky (AT Protocol) and Mastodon clients |
-| `Dockerfile`, `k8s/cronjob.example.yaml` | the image and an example daily CronJob (not applied) |
-| `drafts/` | a week of sample posts from the live Observatory, for review |
+| `Dockerfile`, `k8s/*.example.yaml` | the image, an example daily CronJob and Secret (not applied) |
+| `drafts/` | a week of sample posts (from a store snapshot), for review |
 
 Accounts, credentials and deployment: [docs/SOCIAL.md](../../docs/SOCIAL.md).
