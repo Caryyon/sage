@@ -12,13 +12,15 @@
 //! | parameter  | default            | range                     | meaning                               |
 //! |------------|--------------------|---------------------------|---------------------------------------|
 //! | `since`    | now − [`DEFAULT_WINDOW`] | ≥ now − [`MAX_WINDOW`] | Unix seconds: sources learned at or after |
+//! | `until`    | none               | ≥ `since`                 | Unix seconds: and before (exclusive)  |
+//! | `shelf`    | every shelf        | comma-separated shelves   | list only these shelves' sources (`encyclopedia,courses`); the window's counts stay whole |
 //! | `limit`    | [`DEFAULT_LIMIT`]  | 1 ..= [`MAX_LIMIT`]       | sources listed, newest first          |
 //! | `passages` | [`DEFAULT_PASSAGES`] | 0 ..= [`MAX_PASSAGES`]  | passages per listed source            |
 //!
 //! # Response
 //!
 //! ```json
-//! { "schema": 1, "at": 1797133118, "since": 1796528318, "memories": 682021,
+//! { "schema": 1, "at": 1797133118, "since": 1796528318, "until": null, "memories": 682021,
 //!   "window": { "sources": 412, "memories": 9133,
 //!               "by_shelf": { "encyclopedia": { "sources": 300, "memories": 7000 }, … } },
 //!   "sources": [ { "title": "Cave painting", "origin": "wikipedia:Cave_painting",
@@ -55,28 +57,46 @@ const MIN_PASSAGE_CHARS: usize = 80;
 /// `Cache-Control` for the response: it changes once a book, at most.
 pub const CACHE_CONTROL: &str = "public, max-age=120";
 
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct RecentQuery {
     pub since: Option<u64>,
+    pub until: Option<u64>,
     pub limit: Option<usize>,
     pub passages: Option<usize>,
+    pub shelf: Option<String>,
 }
 
 /// The query with defaults filled in and every value clamped to its range, at `now`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Window {
     pub since: u64,
+    /// Exclusive; `None`: up to now.
+    pub until: Option<u64>,
     pub limit: usize,
     pub passages: usize,
+    /// List only these shelves' sources; empty: every shelf.
+    pub shelves: Vec<String>,
 }
 
 impl RecentQuery {
     pub fn window(&self, now: u64) -> Window {
         let earliest = now.saturating_sub(MAX_WINDOW);
+        let since = self.since.unwrap_or_else(|| now.saturating_sub(DEFAULT_WINDOW)).clamp(earliest, now);
+        let shelves = self
+            .shelf
+            .as_deref()
+            .unwrap_or_default()
+            .split(',')
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .take(16)
+            .collect();
         Window {
-            since: self.since.unwrap_or_else(|| now.saturating_sub(DEFAULT_WINDOW)).clamp(earliest, now),
+            since,
+            until: self.until.map(|u| u.max(since)),
             limit: self.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT),
             passages: self.passages.unwrap_or(DEFAULT_PASSAGES).min(MAX_PASSAGES),
+            shelves,
         }
     }
 }
@@ -93,7 +113,7 @@ pub fn recent(
     let mut in_window: Vec<(&crate::knowledge::store::SourceRecord, String)> = store
         .source_records()
         .iter()
-        .filter(|r| r.learned_at >= w.since && !r.is_note())
+        .filter(|r| r.learned_at >= w.since && w.until.is_none_or(|u| r.learned_at < u) && !r.is_note())
         .map(|r| (r, origin_of(&r.source)))
         .filter(|(_, o)| o != "unknown")
         .collect();
@@ -110,6 +130,7 @@ pub fn recent(
     in_window.sort_by_key(|(r, _)| std::cmp::Reverse(r.learned_at));
     let sources: Vec<Value> = in_window
         .iter()
+        .filter(|(_, origin)| w.shelves.is_empty() || w.shelves.iter().any(|s| s == shelf_of(origin)))
         .take(w.limit)
         .map(|(r, origin)| {
             let mut doc = doc_of(&r.source);
@@ -142,6 +163,7 @@ pub fn recent(
         "schema": SCHEMA,
         "at": now,
         "since": w.since,
+        "until": w.until,
         "memories": store.len(),
         "window": { "sources": in_window.len(), "memories": memories, "by_shelf": by_shelf },
         "sources": sources,
@@ -197,11 +219,13 @@ mod tests {
     fn the_query_is_clamped() {
         let now = 10_000_000;
         let w = RecentQuery::default().window(now);
-        assert_eq!(w, Window { since: now - DEFAULT_WINDOW, limit: DEFAULT_LIMIT, passages: DEFAULT_PASSAGES });
-        let w = RecentQuery { since: Some(0), limit: Some(0), passages: Some(99) }.window(now);
-        assert_eq!(w, Window { since: now - MAX_WINDOW, limit: 1, passages: MAX_PASSAGES });
-        let w = RecentQuery { since: Some(now + 50), limit: Some(10_000), passages: Some(0) }.window(now);
-        assert_eq!(w, Window { since: now, limit: MAX_LIMIT, passages: 0 });
+        let none = Vec::<String>::new();
+        assert_eq!(w, Window { since: now - DEFAULT_WINDOW, until: None, limit: DEFAULT_LIMIT, passages: DEFAULT_PASSAGES, shelves: none.clone() });
+        let w = RecentQuery { since: Some(0), limit: Some(0), passages: Some(99), ..Default::default() }.window(now);
+        assert_eq!(w, Window { since: now - MAX_WINDOW, until: None, limit: 1, passages: MAX_PASSAGES, shelves: none.clone() });
+        let w = RecentQuery { since: Some(now + 50), until: Some(3), limit: Some(10_000), passages: Some(0), shelf: Some(" Encyclopedia,,courses ".into()) }
+            .window(now);
+        assert_eq!(w, Window { since: now, until: Some(now), limit: MAX_LIMIT, passages: 0, shelves: vec!["encyclopedia".into(), "courses".into()] });
         // Early clocks don't underflow.
         assert_eq!(RecentQuery::default().window(5).since, 0);
     }
@@ -235,7 +259,14 @@ mod tests {
         let sage = crate::app::Sage::open_at(&dir).unwrap().with_config(super::super::server::public_config());
         let store = sage.store().unwrap().expect("a store");
         let newest = store.source_records().iter().map(|r| r.learned_at).max().unwrap_or(0);
-        let w = RecentQuery { since: Some(newest.saturating_sub(DEFAULT_WINDOW)), limit: Some(5), passages: Some(2) }.window(newest);
+        let w = RecentQuery {
+            since: Some(newest.saturating_sub(DEFAULT_WINDOW)),
+            limit: Some(5),
+            passages: Some(2),
+            shelf: std::env::var("SAGE_RECENT_SHELF").ok(),
+            ..Default::default()
+        }
+        .window(newest);
         let started = std::time::Instant::now();
         let v = for_server(store, &dir, w, newest);
         eprintln!("{} in {:?}", serde_json::to_string_pretty(&v).unwrap(), started.elapsed());

@@ -1576,7 +1576,7 @@ other methods 405.
 | `GET /live/api/answer/<ticket>` | the written answer's stages, Server-Sent Events, to the asker only ([above](#the-answer-stream)) |
 | `GET /live/healthz` | `ok`; `503 stale: <loop> …` while a learning loop is stuck ([watchdog](#watchdog)) |
 | `GET /live/api/status` | the `status` event as JSON (`no-store`), with the loops' heartbeats (`loops`) |
-| `GET /live/api/recent` | what was learned lately (`?since=<unix>&limit=1..100&passages=0..8`; window at most 14 days, default 7): sources newest first, each with its shelf, the original's URL, licence and credit (`doc`) and a few passages; plus the window's counts per shelf. Read-only, `public, max-age=120`; sources of unknown origin are never listed. Used by the social poster (`tools/social/`) |
+| `GET /live/api/recent` | what was learned lately (`?since=<unix>&until=<unix>&shelf=encyclopedia,courses&limit=1..100&passages=0..8`; window at most 14 days, default 7): sources newest first, each with its shelf, the original's URL, licence and credit (`doc`) and a few passages; plus the window's counts per shelf. Read-only, `public, max-age=120`; sources of unknown origin are never listed. Used by the social poster (`tools/social/`) |
 
 The page, assets and snapshot are served gzipped to clients that accept it (`Vary:
 Accept-Encoding`), compressed once per generation.

@@ -10,7 +10,7 @@
 //! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
 //! | `GET /live/healthz`       | `ok`; 503 `stale: <loop> …` when a learning loop is stuck (watchdog) |
 //! | `GET /live/api/status`    | the `status` event as JSON (incl. the loops' heartbeats, `loops`) |
-//! | `GET /live/api/recent`    | sources learned lately, a few passages of each with the original's link and licence, and the window's counts per shelf ([`super::recent`]) |
+//! | `GET /live/api/recent`    | sources learned lately (`since`, `until`, `shelf`, `limit`, `passages`), a few passages of each with the original's link and licence, and the window's counts per shelf ([`super::recent`]) |
 //!
 //! Anything else is a 404 (a wrong method on a route: 405). Every response carries strict
 //! security headers ([`SECURITY_HEADERS`]): a Content-Security-Policy that allows only this
@@ -1714,6 +1714,14 @@ mod tests {
         assert_eq!(j["window"]["by_shelf"]["encyclopedia"]["sources"], 1);
         let memories = j["window"]["memories"].as_u64().unwrap();
         assert!(memories > 0 && memories < j["memories"].as_u64().unwrap(), "the private file's memories aren't counted: {j}");
+
+        // shelf lists only those shelves' sources; the window stays whole. until bounds it.
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?shelf=books")).send().await.unwrap().json().await.unwrap();
+        let origins: Vec<&str> = j["sources"].as_array().unwrap().iter().map(|x| x["origin"].as_str().unwrap()).collect();
+        assert_eq!(origins, ["gutenberg:11"]);
+        assert_eq!(j["window"]["sources"], 2);
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?until=1")).send().await.unwrap().json().await.unwrap();
+        assert_eq!(j["window"]["sources"], 0, "{j}");
 
         // limit and since.
         let j: serde_json::Value = client.get(format!("{base}/api/recent?limit=1&passages=0")).send().await.unwrap().json().await.unwrap();
