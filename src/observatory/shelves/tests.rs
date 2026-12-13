@@ -467,6 +467,44 @@ async fn us_government_news_keeps_a_rolling_window() {
                 200,
                 serde_json::json!({"results": {"name": "Measles", "sourceUrl": "https://www.cdc.gov/media/releases/2026/measles.html", "content": format!("<h1>Measles</h1><p>{}</p>", "CDC and partners work to stop measles outbreaks. ".repeat(30))}}).to_string().into_bytes(),
             ),
+            // VOA: its own article is read; one with a wire service's byline is not.
+            "/voa/api/" => (
+                200,
+                rss(vec![
+                    ("Wired".into(), "https://www.voanews.com/a/wired/2.html".into(), "Wed, 02 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Own".into(), "https://www.voanews.com/a/own/1.html".into(), "Tue, 01 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/voa/a/") => {
+                let by = if t.contains("wired") { "Associated Press" } else { "VOA News" };
+                (200, format!("<html><body><main><div class=\"publishing-details\"><ul><li class=\"links__item\">By <a class=\"links__item-link\">{by}</a></li></ul></div><div class=\"wsw\"><p>{long}</p></div></main></body></html>").into_bytes())
+            }
+            // NSF: an article republished from elsewhere is skipped, a podcast never listed.
+            "/nsf/rss/rss_www_news.xml" => (
+                200,
+                rss(vec![
+                    ("Telescope".into(), "https://www.nsf.gov/news/telescope".into(), "Wed, 02 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Grants".into(), "https://www.nsf.gov/news/grants".into(), "Tue, 01 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Podcast: Lasers".into(), "https://www.nsf.gov/news/podcast-lasers".into(), "Thu, 03 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/nsf/news/") => {
+                let credit = if t.ends_with("telescope") { "<p>This article was originally published by Rubin Observatory.</p>" } else { "" };
+                (200, format!("<html><body><main><div class=\"field-news-body\"><p>{long}</p>{credit}</div></main></body></html>").into_bytes())
+            }
+            // NIH, through NCI: news releases and a blog; a release adapted from a university's is skipped.
+            "/nci/publishedcontent/rss/syndication/rss/ncinewsreleases.rss" => (
+                200,
+                rss(vec![
+                    ("Adapted".into(), "https://www.cancer.gov/news-events/press-releases/2026/adapted".into(), "Wed, 02 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                    ("Tumors".into(), "https://www.cancer.gov/news-events/press-releases/2026/tumors".into(), "Tue, 01 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            "/nci/publishedcontent/rss/news-events/cancer-currents-blog.rss" => (200, rss(vec![("Spanish".into(), "https://www.cancer.gov/espanol/noticias/x".into(), "Thu, 03 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into())])),
+            t if t.starts_with("/nci/news-events/") => {
+                let credit = if t.ends_with("adapted") { "<p>This release was adapted from a university news release.</p>" } else { "" };
+                (200, format!("<html><body><main><article><div class=\"usa-prose usa-prose--ncids-full-html\"><p>{long}</p>{credit}</div><footer class=\"cgdp-article-footer\"><p>Tumors was originally published by the National Cancer Institute.</p></footer></article></main></body></html>").into_bytes())
+            }
             _ => (404, Vec::new()),
         }
     });
@@ -474,15 +512,22 @@ async fn us_government_news_keeps_a_rolling_window() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Mutex::new(HashSet::new()));
     let mut caps = BTreeMap::new();
-    caps.insert(Kind::Govnews, 8); // four agencies: two each
-    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, ..Default::default() });
-    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc")] {
+    caps.insert(Kind::Govnews, 14); // seven agencies: two each
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
         c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
     }
     let mut st = ShelfState::default();
     let b = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap();
     let keys = store.lock().unwrap().clone();
-    assert_eq!(b.learned, 4, "{keys:?} {st:?}");
+    assert_eq!(b.learned, 7, "{keys:?} {st:?}");
+    assert!(keys.contains("govnews/nci/2026-12-01-Tumors.md"), "{keys:?}");
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/nci/2026-12-02-Adapted") && why.contains("adapted from")), "{:?}", st.skipped);
+    assert!(!keys.iter().chain(st.skipped.keys()).any(|k| k.contains("Spanish")));
+    assert!(keys.contains("govnews/voa/2026-12-01-Own.md") && keys.contains("govnews/nsf/2026-12-01-Grants.md"), "{keys:?}");
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/voa/2026-12-02-Wired") && why.contains("wire service (Associated Press)")), "{:?}", st.skipped);
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/nsf/2026-12-02-Telescope") && why.contains("originally published")), "{:?}", st.skipped);
+    assert!(!keys.iter().chain(st.skipped.keys()).any(|k| k.contains("Podcast")));
     assert!(has(&keys, "govnews/nasa/2026-12-02-Moon_Three") && has(&keys, "govnews/nasa/2026-12-01-Moon_Two"));
     assert!(!keys.iter().any(|k| k.contains("Moon_One")), "older than the window");
     assert!(keys.contains("govnews/usgs/2026-12-01-Rivers.md") && keys.contains("govnews/cdc/2026-11-17-Measles.md"));
@@ -505,14 +550,82 @@ async fn us_government_news_keeps_a_rolling_window() {
     assert!(!keys.contains(two), "forgotten: {keys:?}");
     assert!(!doc_path(dir.path(), two).exists());
     assert!(!provenance_has(dir.path(), two));
-    assert_eq!(st.learned, 4);
+    assert_eq!(st.learned, 7);
     // A smaller window (one each) with nothing new: kept all the same, the older ones forgotten.
-    c.cfg.caps.insert(Kind::Govnews, 4);
+    c.cfg.caps.insert(Kind::Govnews, 7);
     assert!(run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap().idle);
     let keys = store.lock().unwrap().clone();
     assert!(has(&keys, "govnews/nasa/2026-12-03-Moon_Four") && !has(&keys, "govnews/nasa/2026-12-02"), "{keys:?}");
-    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 4, "{keys:?}");
+    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 7, "{keys:?}");
     assert_eq!(st.learned, keys.iter().filter(|k| k.starts_with("govnews/")).count());
+}
+
+#[tokio::test]
+async fn one_news_agency_failing_does_not_hold_up_the_others() {
+    // VOA answers 403 to everything (a block, as www.nih.gov does): its listing fails. NCI lists
+    // but its article pages answer 403. USGS works: its (older) articles are still learned.
+    let nci_pages = Arc::new(AtomicUsize::new(0));
+    let n2 = Arc::clone(&nci_pages);
+    let handler: Handler = Arc::new(move |t: &str| {
+        let long = "Scientists at the agency measured the river and the rocks. ".repeat(30);
+        let rss = |items: Vec<(String, String, String, String)>| {
+            let refs: Vec<(&str, &str, &str, &str)> = items.iter().map(|(a, b, c, d)| (a.as_str(), b.as_str(), c.as_str(), d.as_str())).collect();
+            sources::govnews::tests::rss(&refs).into_bytes()
+        };
+        match t {
+            t if t.starts_with("/voa/") => (403, b"blocked".to_vec()),
+            t if t.starts_with("/usgs/news/") && t.ends_with("/feed") => (
+                200,
+                rss(vec![
+                    ("Rivers".into(), "https://www.usgs.gov/news/national-news-release/rivers".into(), "Tue, 01 Dec 2026 10:00:00 EST".into(), "<p>teaser</p>".into()),
+                    ("Rocks".into(), "https://www.usgs.gov/news/national-news-release/rocks".into(), "Mon, 30 Nov 2026 10:00:00 EST".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/usgs/news/national-news-release/") => (200, format!("<html><body><main><div class=\"field-text-with-media\"><p>{long}</p></div></main></body></html>").into_bytes()),
+            "/nci/publishedcontent/rss/syndication/rss/ncinewsreleases.rss" => (
+                200,
+                rss(vec![
+                    ("Tumors".into(), "https://www.cancer.gov/news-events/press-releases/2026/tumors".into(), "Thu, 03 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                    ("Cells".into(), "https://www.cancer.gov/news-events/press-releases/2026/cells".into(), "Wed, 02 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            "/nci/publishedcontent/rss/news-events/cancer-currents-blog.rss" => (200, rss(Vec::new())),
+            t if t.starts_with("/nci/news-events/") => {
+                n2.fetch_add(1, Ordering::SeqCst);
+                (403, b"blocked".to_vec())
+            }
+            _ => (404, Vec::new()),
+        }
+    });
+    let (base, _) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
+        c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
+    }
+    let mut st = ShelfState::default();
+    // The batch reports the failure (so the shelf backs off) but has learned USGS's articles.
+    let e = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap_err();
+    assert!(e.contains("403"), "{e}");
+    let keys = store.lock().unwrap().clone();
+    assert!(keys.contains("govnews/usgs/2026-12-01-Rivers.md") && keys.contains("govnews/usgs/2026-11-30-Rocks.md"), "{keys:?}");
+    // One request to the failing site per batch, its articles kept (not skipped), at the back.
+    assert_eq!(nci_pages.load(Ordering::SeqCst), 1);
+    assert!(!st.skipped.keys().any(|k| k.starts_with("govnews/nci/") || k.starts_with("govnews/voa/")), "{:?}", st.skipped);
+    let queued: Vec<&str> = st.queue.iter().map(|i| i.key.as_str()).collect();
+    assert_eq!(queued, vec!["govnews/nci/2026-12-02-Cells.md", "govnews/nci/2026-12-03-Tumors.md"]);
+    assert!(st.listed_at.is_some(), "listed: the others' news is not held up by VOA's block");
+    // Every agency failing: the listing itself fails (and is tried again later).
+    let blocked: Handler = Arc::new(|_: &str| (403, b"blocked".to_vec()));
+    let (base, _) = stub(blocked).await;
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
+        c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
+    }
+    let mut fresh = ShelfState::default();
+    assert!(run_batch(&mut c, Kind::Govnews, &mut fresh).await.is_err());
+    assert!(fresh.listed_at.is_none());
 }
 
 #[tokio::test]
@@ -580,7 +693,7 @@ fn new_sources_are_opt_in_and_rolling_windows_share_the_cap() {
     let c = ShelvesConfig::from_flags(&["openstax,govnews,arxiv,wikisource".into()], &["arxiv=700".into()], &[], 10, "6h").unwrap();
     assert_eq!(c.kinds, vec![Kind::Openstax, Kind::Govnews, Kind::Arxiv, Kind::Wikisource]);
     assert_eq!(window(&c, Kind::Arxiv), 100);
-    assert_eq!(window(&c, Kind::Govnews), 60);
+    assert_eq!(window(&c, Kind::Govnews), 60, "seven agencies share 420");
     assert_eq!(batch_size(&c, Kind::Arxiv), 50);
     assert!(!ShelvesConfig::from_flags(&["wikipedia".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::Arxiv));
     // Shelf names still mean the first kind of the shelf.

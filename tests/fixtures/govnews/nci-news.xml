@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trimmed from https://www.cancer.gov/publishedcontent/rss/syndication/rss/ncinewsreleases.rss (fetched 2026-12-12): its first three items as served. NCI text, public domain. -->
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0" xml:base="https://www.cancer.gov/">
+  <channel>
+    <title>NCI News Releases</title>
+    <link>https://www.cancer.gov/</link>
+    <description>The latest cancer news from the U.S. government's principal agency for cancer research.</description>
+    <language>en</language>
+    
+    <item>
+  <title>NIH-funded study suggests that testosterone suppresses brain tumor growth in males</title>
+  <link>https://www.cancer.gov/news-events/press-releases/2026/study-suggests-testosterone-suppresses-brain-tumor-growth</link>
+  <guid isPermaLink="true">https://www.cancer.gov/news-events/press-releases/2026/study-suggests-testosterone-suppresses-brain-tumor-growth</guid>
+  <pubDate>Wed, 06 May 2026 12:00:00 +0000</pubDate>
+  <description>In a new National Institutes of Health (NIH)-funded study, scientists at Cleveland Clinic discovered that hormones associated with male development may play a key role in limiting the growth of brain tumors in men. The research team found that the loss of androgen hormones, such as testosterone, in a preclinical model of glioblastoma drove tumor growth by inducing local inflammation and triggering the production of stress hormones.</description>
+  <enclosure url="https://www.cancer.gov/sites/www/files/styles/cgov_thumbnail/public/cgov_image/media_image/2026-06/Glioblastoma%20062526.jpg" length="4061" type="image/jpeg"/>
+</item>
+<item>
+  <title>NIH-funded AI model predicts cancer survival from single-cell tumor data </title>
+  <link>https://www.cancer.gov/news-events/press-releases/2026/ai-predicts-cancer-survival</link>
+  <guid isPermaLink="true">https://www.cancer.gov/news-events/press-releases/2026/ai-predicts-cancer-survival</guid>
+  <pubDate>Tue, 21 Apr 2026 12:00:00 +0000</pubDate>
+  <description>In a National Institutes of Health (NIH)-funded study, researchers developed a cancer assessment tool that can identify high-risk patients and the tumor cells linked to that risk. The model, called scSurvival, uses a machine learning framework designed to analyze large-scale data at single-cell resolution.</description>
+  <enclosure url="https://www.cancer.gov/sites/www/files/styles/cgov_thumbnail/public/cgov_image/media_image/2026-06/scSurvival%20062526.png" length="15221" type="image/png"/>
+</item>
+<item>
+  <title>Chronic inflammation leaves long-lasting impression on gut stem cells, increasing colorectal cancer risk</title>
+  <link>https://www.cancer.gov/news-events/press-releases/2026/chronic-inflammation-increased-colorectal-cancer-risk</link>
+  <guid isPermaLink="true">https://www.cancer.gov/news-events/press-releases/2026/chronic-inflammation-increased-colorectal-cancer-risk</guid>
+  <pubDate>Wed, 25 Mar 2026 12:00:00 +0000</pubDate>
+  <description>In a new study, funded in part by the National Institutes of Health (NIH), researchers have uncovered a molecular mechanism that could explain how chronic gut inflammation may increase the risk of colorectal cancer. By simulating chronic colitis in mice and tracking the colon’s response during inflammation and recovery, scientists demonstrated that these changes increased the activity of a specific group of proteins, AP-1 transcription factors, and promoted tumor growth.</description>
+  <enclosure url="https://www.cancer.gov/sites/www/files/styles/cgov_thumbnail/public/cgov_image/media_image/2026-06/Gut%20inflammation%20062526.jpeg" length="103376" type="image/jpeg"/>
+</item>
+</channel>
+</rss>

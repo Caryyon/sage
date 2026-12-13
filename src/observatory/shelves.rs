@@ -123,8 +123,9 @@ pub fn default_cap(kind: Kind) -> usize {
         Kind::About => about::CAP,
         // Four CC BY 4.0 books, 620 modules at most (openstax.txt).
         Kind::Openstax => 650,
-        // The rolling ones: the cap is shared out evenly, a window per agency / category.
-        Kind::Govnews => 240,
+        // The rolling ones: the cap is shared out evenly, a window per agency / category (seven
+        // agencies, the newest 60 of each).
+        Kind::Govnews => 420,
         Kind::Arxiv => 2100,
         Kind::Wikisource => 100,
     }
@@ -489,22 +490,32 @@ async fn discover(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState, have: &HashSet
 /// documents to stage, the others as items to read.
 async fn list_govnews(ctx: &mut Ctx, st: &mut ShelfState, have: &HashSet<String>, win: usize) -> Result<(Vec<Item>, Vec<NewDoc>), DownloadError> {
     let (mut items, mut docs) = (Vec::new(), Vec::new());
-    for agency in govnews::builtin_agencies() {
-        let listed = match govnews::list(&mut ctx.http, &agency).await {
+    let agencies = govnews::builtin_agencies();
+    let mut failed: Option<DownloadError> = None;
+    let mut listed_any = false;
+    for agency in &agencies {
+        let listed = match govnews::list(&mut ctx.http, agency).await {
             Ok(l) => l,
             Err(e) if !transient(&e) => {
                 log(&format!("news: {} not listed: {e}", agency.title));
                 continue;
             }
-            Err(e) => return Err(e),
+            // One agency's site failing (a block, an outage) does not hold up the others' news;
+            // only when every agency fails is the listing tried again later.
+            Err(e) => {
+                log(&format!("news: {} not listed now: {e}", agency.title));
+                failed.get_or_insert(e);
+                continue;
+            }
         };
+        listed_any = true;
         for it in listed.into_iter().take(win) {
-            let key = govnews::news_key(&agency, &it.date, &it.title);
+            let key = govnews::news_key(agency, &it.date, &it.title);
             if have.contains(&key) || st.skipped.contains_key(&key) || st.queue.iter().any(|i| i.key == key) || items.iter().any(|i: &Item| i.key == key) {
                 continue;
             }
             if agency.mode == govnews::Mode::Feed {
-                match govnews::feed_doc(&agency, &it, &agency.feeds[0]) {
+                match govnews::feed_doc(agency, &it, &agency.feeds[0]) {
                     Ok(d) if !docs.iter().any(|x: &NewDoc| x.key == d.key) => docs.push(d),
                     Ok(_) => {}
                     Err(why) => {
@@ -516,7 +527,10 @@ async fn list_govnews(ctx: &mut Ctx, st: &mut ShelfState, have: &HashSet<String>
             }
         }
     }
-    Ok((items, docs))
+    match failed {
+        Some(e) if !listed_any => Err(e),
+        _ => Ok((items, docs)),
+    }
 }
 
 /// Each category's new submissions, at most `win` each, as documents to stage.
@@ -748,17 +762,37 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     }
     {
         let mut fetched = Vec::new();
+        // News: an agency whose site fails (a block, an outage) does not hold up the others: its
+        // article goes to the back of the queue, its other articles wait for the next batch, and
+        // the batch goes on with the other agencies' (still reported as a failure, to back off).
+        let mut failed_agencies: Vec<String> = Vec::new();
+        let mut to_back: Vec<String> = Vec::new();
         for item in to_fetch {
+            if failed_agencies.contains(&item.book) {
+                continue;
+            }
             match fetch(ctx, kind, item).await {
                 Ok(Ok(doc)) => fetched.push(doc),
                 Ok(Err(why)) => {
                     st.skipped.insert(item.key.clone(), why);
                     batch.skipped += 1;
                 }
+                Err(e) if kind == Kind::Govnews => {
+                    log(&format!("news: {} not read now: {e}", item.title));
+                    failure.get_or_insert(e.to_string());
+                    failed_agencies.push(item.book.clone());
+                    to_back.push(item.key.clone());
+                }
                 Err(e) => {
                     failure = Some(e.to_string());
                     break;
                 }
+            }
+        }
+        for key in to_back {
+            if let Some(at) = st.queue.iter().position(|i| i.key == key) {
+                let it = st.queue.remove(at);
+                st.queue.push(it);
             }
         }
         for (p, _, key) in stage(&ctx.data_dir, &fetched, now)? {
