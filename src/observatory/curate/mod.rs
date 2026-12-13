@@ -166,6 +166,9 @@ pub const FIRST_WORDS_BUDGET: Duration = Duration::from_millis(3500);
 /// When nothing of a draft has passed its checks this long after the stream opened, the checks
 /// stop and the passage is quoted ([`Fallback::Timeout`]).
 pub const FIRST_WORDS_DEADLINE: Duration = Duration::from_millis(4500);
+/// More time for the first words when sentences the early checks found supported wait only on
+/// the checks of the whole draft ([`FIRST_WORDS_DEADLINE`]).
+pub const FIRST_WORDS_GRACE: Duration = Duration::from_millis(1500);
 /// Sentences the checks left out while the draft was written after which the next ones may
 /// still be shown early (a repeat of the last answer doesn't count).
 pub const EARLY_LEFT_OUT: usize = 2;
@@ -1422,7 +1425,7 @@ pub fn fresh_passages(store: &crate::knowledge::KnowledgeStore, hits: &[Hit], pr
                 relevance: Confidence::Low,
                 superseded_by: None,
             };
-            if c.text.trim().chars().count() < FRESH_MIN_CHARS || is_boilerplate(&h) || drawn_on(&c.text) {
+            if c.text.trim().chars().count() < FRESH_MIN_CHARS || is_boilerplate(&h) || is_contents(&c.text) || drawn_on(&c.text) {
                 continue;
             }
             out.push(h);
@@ -1430,6 +1433,15 @@ pub fn fresh_passages(store: &crate::knowledge::KnowledgeStore, hits: &[Hit], pr
         }
     }
     out
+}
+
+/// Whether `text` is a book's table of contents or front matter ("I. THE OLD SEA-DOG AT THE
+/// ADMIRAL BENBOW . . . . 11", "CONTENTS"): nothing to tell from.
+pub fn is_contents(text: &str) -> bool {
+    let leaders = text.matches(". . .").count();
+    let upper = text.chars().filter(|c| c.is_alphabetic()).collect::<Vec<_>>();
+    let caps = upper.iter().filter(|c| c.is_uppercase()).count();
+    leaders >= 3 || text.contains("CONTENTS") || (upper.len() >= 40 && caps * 2 >= upper.len())
 }
 
 /// Passages [`fresh_passages`] takes from one document at most.
@@ -2674,6 +2686,12 @@ impl Curator {
             sources.iter().map(|s| (display_title(&s.hit.title, &s.hit.heading_path), s.text.clone())).collect();
         let titles: Vec<&str> = grounding.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
         let retry = t.followup.as_ref().and_then(|f| f.meta) == Some(followup::Meta::Retry);
+        // "Tell me more": new things about the subject (each sentence held to it,
+        // [`checks::about_subject`]) needn't answer the last question again, so the answer as a
+        // whole isn't held to it.
+        let more = t.followup.as_ref().and_then(|f| f.meta) == Some(followup::Meta::More);
+        let on_question = |text: &str| more || checks::on_the_question(&question, text, &titles);
+        let answers_it = |text: &str| more || checks::answers_what_is_asked(&question, text, &titles);
         let with_prefix = |text: String| if retry && !text.is_empty() { format!("{} {text}", followup::RETRY_APOLOGY) } else { text };
         let said_before = t
             .followup
@@ -2685,6 +2703,10 @@ impl Curator {
         // Nothing shown by the first words' deadline ([`FIRST_WORDS_DEADLINE`]): the writer is
         // stopped and the passage quoted.
         let any_shown = std::sync::atomic::AtomicBool::new(false);
+        // The writer is done: sentences after one left out, with nothing shown yet, are left to
+        // the checks of the whole draft (judging them here only delays those).
+        let written = std::sync::atomic::AtomicBool::new(false);
+        let any_ok = std::sync::atomic::AtomicBool::new(false);
         // (At least [`FIRST_WORDS_BUDGET`] of writing: after the model was woken up, too.)
         let first_words_by =
             deadline.checked_sub(self.cfg.timeout).map(|start| (start + FIRST_WORDS_DEADLINE).max(tokio::time::Instant::now() + FIRST_WORDS_BUDGET));
@@ -2698,7 +2720,9 @@ impl Curator {
                     if watch.is_closed() {
                         return false;
                     }
-                    if !any_shown.load(std::sync::atomic::Ordering::Relaxed) && first_words_by.is_some_and(|t| tokio::time::Instant::now() >= t) {
+                    // (With a sentence the early checks found supported: a little longer.)
+                    let grace = if any_ok.load(std::sync::atomic::Ordering::Relaxed) { FIRST_WORDS_GRACE } else { Duration::ZERO };
+                    if !any_shown.load(std::sync::atomic::Ordering::Relaxed) && first_words_by.is_some_and(|t| tokio::time::Instant::now() >= t + grace) {
                         late = true;
                         return false;
                     }
@@ -2719,6 +2743,7 @@ impl Curator {
                 tokio::time::timeout_at(deadline, self.llm.chat(&messages, &opts, &mut on_piece)).await
             };
             drop(ptx);
+            written.store(true, std::sync::atomic::Ordering::Relaxed);
             (generated, guard, stopped)
         };
         // What was shown, and the sentences it is made of (each with whether a paragraph starts).
@@ -2758,6 +2783,13 @@ impl Curator {
                         early_src.push(s.clone());
                         continue;
                     }
+                    if written.load(std::sync::atomic::Ordering::Relaxed)
+                        && !any_shown.load(std::sync::atomic::Ordering::Relaxed)
+                        && early.iter().any(|(c, _)| !c.ok && c.problem != Some("repeat"))
+                    {
+                        open = false;
+                        break;
+                    }
                     let prev = if i == 0 { String::new() } else { checks::claim_of(&all[i - 1]) };
                     let judged = match early_sentence(s, i, grounding.len(), about_self) {
                         Some(cites) => Some(self.judge_sentence(&question, s, &prev, cites, &grounding).await),
@@ -2783,11 +2815,12 @@ impl Curator {
                         }
                         continue;
                     }
+                    any_ok.store(true, std::sync::atomic::Ordering::Relaxed);
                     early.push((c, starts.get(i).copied().unwrap_or(false)));
                     early_src.push(s.clone());
                     let passed: Vec<(SentenceCheck, bool)> = early.iter().filter(|(c, _)| c.ok).cloned().collect();
                     let (answer, any_claim) = answer_text(&passed);
-                    if any_claim && checks::on_the_question(&question, &answer, &titles) && checks::answers_what_is_asked(&question, &answer, &titles) {
+                    if any_claim && on_question(&answer) && answers_it(&answer) {
                         let answer = with_prefix(answer);
                         if let Some(rest) = answer.strip_prefix(shown.as_str()).filter(|r| !r.is_empty()) {
                             let _ = tx.send(AnswerEvent::Token(rest.to_string()));
@@ -2799,6 +2832,7 @@ impl Curator {
             }
         };
         let ((generated, guard, stopped), ()) = tokio::join!(gen, watch);
+        let judged_early: Vec<SentenceCheck> = if late { early.iter().map(|(c, _)| c.clone()).collect() } else { Vec::new() };
         // Sentences left out after the last one that passed stand for nothing shown: the checks
         // of the whole draft judge them again (a strict second look may keep one).
         while early.last().is_some_and(|(c, _)| !c.ok) {
@@ -2809,6 +2843,8 @@ impl Curator {
             return Outcome::Gone;
         }
         if late && shown.is_empty() {
+            // (The evaluation trace: what was written by the deadline, as judged so far.)
+            self.trace(|| Trace::Checked { draft: format!("[late] {}", guard.text()), checks: judged_early, trimmed: false });
             return Outcome::Fallback(Fallback::Timeout, "first words");
         }
         // Shown already: whatever happens to the rest of the draft, the answer is at least that.
@@ -2905,7 +2941,10 @@ impl Curator {
         };
         let mut kept_so_far: Vec<(SentenceCheck, bool)> = Vec::new();
         // (When nothing was shown while the draft was written.)
-        let first_words_by = shown.is_empty().then(|| deadline.checked_sub(self.cfg.timeout).map(|start| start + FIRST_WORDS_DEADLINE)).flatten();
+        // (Sentences the early checks found supported, held back only by the checks of the
+        // answer as a whole, are worth a little longer than a quote.)
+        let grace = if early.iter().any(|(c, _)| c.ok) { FIRST_WORDS_GRACE } else { Duration::ZERO };
+        let first_words_by = shown.is_empty().then(|| deadline.checked_sub(self.cfg.timeout).map(|start| start + FIRST_WORDS_DEADLINE + grace)).flatten();
         let checked = {
             let mut on_checked = |i: usize, of: usize, c: &SentenceCheck| {
                 let c = shown_early(i).unwrap_or(c);
@@ -2918,10 +2957,7 @@ impl Curator {
                 kept_so_far.push((c.clone(), paragraphs.get(i).copied().unwrap_or(false)));
                 let (text, any_claim) = answer_text(&kept_so_far);
                 // Both whole-answer checks below hold for every longer answer once they hold.
-                if any_claim
-                    && checks::on_the_question(&question, &text, &titles)
-                    && checks::answers_what_is_asked(&question, &text, &titles)
-                {
+                if any_claim && on_question(&text) && answers_it(&text) {
                     let text = with_prefix(text);
                     if let Some(rest) = text.strip_prefix(shown.as_str()).filter(|r| !r.is_empty()) {
                         let _ = tx.send(AnswerEvent::Token(rest.to_string()));
@@ -2957,7 +2993,7 @@ impl Curator {
         // fails too.
         let (first_text, first_claim) = answer_text(&kept_with);
         let one_sentence = kept_with.len() == 1 && first_claim;
-        let nothing_on_it = kept_with.is_empty() || (first_claim && shown.is_empty() && !checks::on_the_question(&question, &first_text, &titles));
+        let nothing_on_it = kept_with.is_empty() || (first_claim && shown.is_empty() && !on_question(&first_text));
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         // Nothing shown yet and the first words already late ([`FIRST_WORDS_BUDGET`]): no second
         // draft (the passage is quoted now rather than seconds later).
@@ -3020,11 +3056,11 @@ impl Curator {
             return Outcome::Fallback(Fallback::Checks, checked.problem.unwrap_or("empty"));
         }
         // Supported, but about something else than what was asked: quoted instead.
-        if any_claim && !checks::on_the_question(&question, &text, &titles) {
+        if any_claim && !on_question(&text) {
             return Outcome::Fallback(Fallback::Checks, "off_the_question");
         }
         // Talking around a name or a number the question asks for is not an answer.
-        if any_claim && !checks::answers_what_is_asked(&question, &text, &titles) {
+        if any_claim && !answers_it(&text) {
             let text = checks::DONT_SAY.to_string();
             let _ = tx.send(AnswerEvent::Token(text.clone()));
             return Outcome::Written { text, dont_know: true, cited: Vec::new(), sources: numbered, dropped: checked.sentences, trimmed: false };
