@@ -92,6 +92,8 @@ except `--feed-mirror`, which adds a mirror each time.
                                   for a download also the mirror that served it and the exact URL
   observatory.state.json          feed progress: next download time, failures by kind and their backoff, seeded,
                                   the last book learned (with its mirror), the mirror list (a hash)
+  observatory.curiosity.json      subjects of unanswered questions (a few words each, counts, first and last day;
+                                  never a question) and the Wikipedia articles read because of them (curiosity)
   public/gutenberg/pg<id>.txt     every book exactly as learned (the store's source ids)
 ```
 
@@ -247,6 +249,7 @@ sage observe … --source wikipedia,wikinews,wikibooks,docs,self   # or --source
   --source-interval 2m                 # a shelf's batches at least this far apart (or kind=DURATION)
   --source-batch 10                    # documents per batch, learned together and saved once
   --news-check 6h                      # how often Wikinews is checked for new articles
+  --curiosity-per-day 50               # Wikipedia articles a day on subjects visitors asked about (0: off)
 ```
 
 **How it reads.** The shelves run on a task of their own, sharing the store's writer with the
@@ -260,6 +263,19 @@ learned together (`app.learn` with all the paths, one save). Docs collections ar
 as their tarball (streamed to a file, size-limited, read without unpacking, then deleted); a
 collection whose licence file doesn't contain the expected phrase is not read at all. Shelf
 state (queues, skips, backoff) is in `observatory.shelves.json`.
+
+**Curiosity (with `--source wikipedia`).** When a question goes unanswered (its search finds
+nothing relevant, or only low relevance), its subject (a few lowercase words, extracted without
+a model; never the question, the visitor, the conversation or the time of day) is counted in
+`observatory.curiosity.json`. A subject asked on two different days, or three times, is looked
+up on English Wikipedia (a title match, redirects followed; disambiguation pages, stubs,
+biographies of living people and denylisted titles or categories refused) and learned on the
+Encyclopedia shelf ahead of its reading list, with the usual CC BY-SA credit, at most
+`--curiosity-per-day` articles a day (default 50; they don't count against the shelf's cap).
+Personal questions (first or second person, digits, contact details, "who is …"), and any turn a
+crisis or safety check flags (the pre-check included), leave nothing. `/live/api/status` gets
+`curiosity: {topics_pending, learned_today, learned, per_day}`, counts only. The design, and why
+each rule is there: [OBSERVATORY_CURIOSITY.md](OBSERVATORY_CURIOSITY.md).
 
 **The second set of sources (2026-12-06).** Every source's licence was read on its own licence
 page or file, and is checked again when it is read; each document's licence is recorded in its
@@ -1106,6 +1122,11 @@ long it took, never what was asked or answered:
 The turns a page sends with a follow-up are used for that one question and dropped: never
 logged, stored, broadcast, or part of a cache key (a follow-up's answer is never cached); the
 rewrite is shown only to the asker.
+
+Curiosity keeps the **subject** of a question it couldn't answer, never the question: a few
+words, counted, with the first and last day it was asked; never for a follow-up that leans on
+the turn before, a personal question or a turn any safety check flagged, and the log never names
+one ([OBSERVATORY_CURIOSITY.md](OBSERVATORY_CURIOSITY.md)).
 
 Errors from the LLM server are logged with their status and Ollama's short error message, never
 a request body. Tests check that neither the log nor the public event stream ever holds the

@@ -2,6 +2,17 @@
 
 ## [Unreleased] - 0.9.0
 
+### Observatory: curiosity (learning from what visitors ask)
+
+- **It reads about what it couldn't answer.** When a question goes unanswered, its subject (a
+  few words, extracted without a model; never the question, the visitor or the conversation) is
+  counted; a subject asked on two different days, or three times, is resolved to an English
+  Wikipedia article (redirects followed; disambiguation pages, stubs, living people and
+  denylisted titles or categories refused) and learned on the Encyclopedia shelf first, with its
+  CC BY-SA credit, at most `--curiosity-per-day` (50) a day. Personal questions and any turn a
+  safety check flags leave nothing; `/live/api/status` gets counts only (`curiosity`). Design:
+  docs/OBSERVATORY_CURIOSITY.md.
+
 ### Observatory: explainers and guides on the shelves
 
 - **Explainers on the Encyclopedia shelf.** 354 English Wikipedia articles on the topics
