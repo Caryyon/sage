@@ -36,7 +36,7 @@ pub const SEARCH_QUERY_TOKENS: usize = 24;
 pub const CORROBORATED_FLOOR: f32 = 0.38;
 
 /// Words that say what kind of question it is, not what it is about.
-const ASKING: &[&str] = &[
+pub(crate) const ASKING: &[&str] = &[
     "a", "an", "the", "of", "and", "or", "in", "on", "at", "to", "for", "from", "by", "with", "about", "into", "as", "is", "are",
     "was", "were", "be", "been", "being", "do", "does", "did", "done", "doing", "can", "could", "would", "should", "will",
     "shall", "may", "might", "must", "what", "what's", "whats", "which", "who", "whom", "whose", "why", "how", "when", "where",
@@ -49,7 +49,7 @@ const ASKING: &[&str] = &[
     "say", "says", "said", "if", "then", "than", "not", "no", "yes", "also", "too", "own",
 ];
 
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
         .replace(['’', '‘'], "'")
         .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '.' || c == '+' || c == '#'))

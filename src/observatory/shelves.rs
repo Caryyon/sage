@@ -27,6 +27,7 @@ use super::feed::{self, DownloadError};
 use super::guard::{update_provenance, write_atomic};
 use super::server::Shared;
 use super::sources::{self, about, arxiv, docs, doc_key_of_source, doc_path, govnews, history, openstax, wiki, DocRecord, Http, Kind, NewDoc};
+use super::curiosity::{self, Curiosity};
 use super::watchdog::{self, Heart};
 use super::{background, learner, log, now_secs};
 use crate::app::{FileOutcome, LearnOptions, PathFilter, ProgressSink, Sage};
@@ -39,6 +40,9 @@ pub const FIRST_DELAY: Duration = Duration::from_secs(60);
 pub const IDLE_RECHECK: u64 = 24 * 3600;
 /// The rolling shelves (US-government news, arXiv) list what is new this often.
 pub const ROLLING_REFRESH: u64 = 24 * 3600;
+/// With curiosity on, an Encyclopedia shelf with nothing to read looks again this often (for
+/// topics visitors asked about).
+pub const CURIOSITY_RECHECK: u64 = 3600;
 
 #[derive(Clone, Debug)]
 pub struct Endpoints {
@@ -87,6 +91,9 @@ pub struct ShelvesConfig {
     pub first_delay: Duration,
     /// Between two requests.
     pub gap: Duration,
+    /// `--curiosity-per-day`: Wikipedia articles learned a day at most because visitors asked
+    /// about their subject ([`curiosity`]; 0: off). Only with the Encyclopedia shelf on.
+    pub curiosity_per_day: usize,
 }
 
 impl Default for ShelvesConfig {
@@ -102,6 +109,7 @@ impl Default for ShelvesConfig {
             endpoints: Endpoints::default(),
             first_delay: FIRST_DELAY,
             gap: Duration::from_secs(1),
+            curiosity_per_day: curiosity::DEFAULT_PER_DAY,
         }
     }
 }
@@ -334,6 +342,9 @@ pub struct Ctx {
     pub learned_keys: Box<dyn Fn() -> HashSet<String> + Send + Sync>,
     /// Forget documents (by key) from the store, saving once: the memories removed.
     pub forget: Box<dyn Fn(Vec<String>) -> futures::future::BoxFuture<'static, Result<usize, String>> + Send + Sync>,
+    /// What visitors asked about and the brain couldn't answer ([`curiosity`]): read first on
+    /// the Encyclopedia shelf.
+    pub curiosity: Option<Arc<Curiosity>>,
 }
 
 fn api(cfg: &ShelvesConfig, kind: Kind) -> &str {
@@ -725,6 +736,54 @@ async fn fetch(ctx: &mut Ctx, kind: Kind, item: &Item) -> Result<Result<NewDoc, 
     })
 }
 
+/// Curiosity's articles to read now ([`curiosity`]): ripe topics resolved first (at most
+/// [`curiosity::RESOLVE_PER_BATCH`], within the daily cap; a failed request ends the resolving
+/// and the batch backs off), then what is queued, as Encyclopedia items in section
+/// [`curiosity::SECTION`]. A resolved article that is in the store, on the shelf's skip list or
+/// already curiosity's is refused.
+async fn curious_items(ctx: &mut Ctx, c: &Arc<Curiosity>, st: &ShelfState, have: &HashSet<String>) -> Result<Vec<Item>, DownloadError> {
+    let due = c.due(curiosity::RESOLVE_PER_BATCH);
+    let (mut queued, mut refused) = (0, 0);
+    let api = ctx.cfg.endpoints.wikipedia.clone();
+    for topic in &due {
+        let to = match wiki::resolve_topic(&mut ctx.http, &api, topic).await {
+            Ok(r) => r,
+            Err(e) if transient(&e) => {
+                // The batch backs off; a topic that fails again and again is refused in time.
+                c.lookup_failed(topic, &e.to_string());
+                return Err(e);
+            }
+            Err(e) => Err(e.to_string()),
+        };
+        let to = to.and_then(|title| {
+            let key = wiki::wikipedia_key(&title);
+            if have.contains(&key) || st.skipped.contains_key(&key) || c.known(&key) {
+                Err("already read".to_string())
+            } else {
+                Ok((title, key))
+            }
+        });
+        if to.is_ok() { queued += 1 } else { refused += 1 }
+        c.resolved(topic, to);
+    }
+    if !due.is_empty() {
+        // Counts only: a topic is never logged.
+        log(&format!("curiosity: {} topic{} looked up on Wikipedia, {queued} queued, {refused} not", due.len(), if due.len() == 1 { "" } else { "s" }));
+    }
+    let mut items = Vec::new();
+    for q in c.queued() {
+        if have.contains(&q.key) {
+            // Learned by the reading list meanwhile.
+            c.finished(&q.key, Ok(()));
+        } else if let Some(why) = st.skipped.get(&q.key) {
+            c.finished(&q.key, Err(why.clone()));
+        } else {
+            items.push(Item { key: q.key, title: q.title, book: curiosity::SECTION.to_string(), ..Default::default() });
+        }
+    }
+    Ok(items)
+}
+
 /// One batch of shelf `kind`. `Err`: a failure that isn't a document's (the shelf backs off);
 /// what was fetched before it is still learned.
 pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result<Batch, String> {
@@ -734,14 +793,33 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     }
     let have: HashSet<String> = (ctx.learned_keys)().into_iter().filter(|k| k.starts_with(&format!("{}/", kind.name()))).collect();
     st.learned = have.len();
+    // Encyclopedia: the articles visitors' questions asked for come first, and don't count
+    // against the shelf's cap (the daily cap bounds them).
+    let curious = match (kind, ctx.curiosity.clone()) {
+        (Kind::Wikipedia, Some(c)) => curious_items(ctx, &c, st, &have).await.map_err(|e| e.to_string())?,
+        _ => Vec::new(),
+    };
+    let listed = match (kind, &ctx.curiosity) {
+        (Kind::Wikipedia, Some(c)) => {
+            let by_curiosity = c.learned_keys();
+            have.iter().filter(|k| !by_curiosity.contains(*k)).count()
+        }
+        _ => have.len(),
+    };
     // A rolling shelf always takes what is new (its window is kept by forgetting the oldest).
-    if have.len() >= ctx.cfg.cap(kind) && !rolling(kind) {
+    if listed >= ctx.cfg.cap(kind) && !rolling(kind) && curious.is_empty() {
         return Ok(Batch { idle: true, ..Default::default() });
     }
-    discover(ctx, kind, st, &have, now).await.map_err(|e| e.to_string())?;
-    let room = if rolling(kind) { usize::MAX } else { ctx.cfg.cap(kind) - have.len() };
+    if listed < ctx.cfg.cap(kind) || rolling(kind) {
+        discover(ctx, kind, st, &have, now).await.map_err(|e| e.to_string())?;
+    }
+    let room = if rolling(kind) { usize::MAX } else { ctx.cfg.cap(kind).saturating_sub(listed) };
     let books = if kind == Kind::Wikipedia { learned_books(&ctx.data_dir) } else { Vec::new() };
-    let items = pending(kind, st, &have, &books, batch_size(&ctx.cfg, kind).min(room));
+    let size = batch_size(&ctx.cfg, kind);
+    let mut items: Vec<Item> = curious.into_iter().take(size).collect();
+    let taken: HashSet<String> = items.iter().map(|i| i.key.clone()).collect();
+    let from_list = (size - items.len()).min(room);
+    items.extend(pending(kind, st, &have, &books, from_list + taken.len()).into_iter().filter(|i| !taken.contains(&i.key)).take(from_list));
     if items.is_empty() {
         // Nothing new: a rolling shelf's window is still kept (a smaller cap, a restart).
         if rolling(kind) {
@@ -754,6 +832,7 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
     let mut batch = Batch::default();
     let mut failure: Option<String> = None;
     let mut files: Vec<(PathBuf, String)> = Vec::new();
+    let mut learned_now: HashSet<String> = HashSet::new();
     let (staged, to_fetch): (Vec<&Item>, Vec<&Item>) = items.iter().partition(|i| i.staged || kind == Kind::Docs);
     // Staged when they were listed (docs: when their collection was read).
     files.extend(staged.iter().map(|i| (doc_path(&ctx.data_dir, &i.key), i.key.clone())).filter(|(p, _)| p.is_file()));
@@ -806,12 +885,27 @@ pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result
                 Ok(chunks) => {
                     batch.learned += 1;
                     batch.chunks += chunks;
+                    learned_now.insert(key.clone());
                 }
                 Err(why) => {
                     st.skipped.insert(key.clone(), why);
                     batch.skipped += 1;
                 }
             }
+        }
+    }
+    if let Some(c) = ctx.curiosity.as_ref().filter(|_| kind == Kind::Wikipedia) {
+        let mut read = 0;
+        for i in items.iter().filter(|i| i.book == curiosity::SECTION) {
+            if learned_now.contains(&i.key) {
+                c.finished(&i.key, Ok(()));
+                read += 1;
+            } else if let Some(why) = st.skipped.get(&i.key) {
+                c.finished(&i.key, Err(why.clone()));
+            }
+        }
+        if read > 0 {
+            log(&format!("curiosity: learned {read} article{} visitors asked about", if read == 1 { "" } else { "s" }));
         }
     }
     let done: HashSet<&str> = files.iter().map(|(_, k)| k.as_str()).collect();
@@ -947,7 +1041,7 @@ async fn about_batch(ctx: &mut Ctx, st: &mut ShelfState, now: u64) -> Result<Bat
 // ── The task ────────────────────────────────────────────────────────────────────────────────
 
 /// Learn `paths` (all of one shelf) with the shared writer, saving once, with live events.
-async fn learn_files(
+pub(crate) async fn learn_files(
     shared: Arc<Shared>,
     writer: Arc<Mutex<Sage>>,
     embedder: Option<String>,
@@ -1087,6 +1181,7 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
             reader.reader().sources().unwrap_or_default().iter().filter_map(|s| doc_key_of_source(&s.source).map(|(_, k)| k)).collect()
         }),
         forget: Box::new(move |keys| Box::pin(forget_docs(Arc::clone(&forget_shared), Arc::clone(&forget_writer), keys, forget_heart.clone()))),
+        curiosity: shared.curiosity.get().cloned(),
         cfg,
     };
     let start = now_secs() + ctx.cfg.first_delay.as_secs();
@@ -1117,6 +1212,7 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
             Kind::Wikinews => ctx.cfg.news_check.as_secs(),
             Kind::About => ctx.cfg.intervals.get(&kind).copied().unwrap_or(about::RECHECK).as_secs(),
             k if rolling(k) => st.listed_at.map(|at| (at + ROLLING_REFRESH).saturating_sub(now)).unwrap_or(ROLLING_REFRESH).max(60),
+            Kind::Wikipedia if ctx.curiosity.is_some() => CURIOSITY_RECHECK,
             _ => IDLE_RECHECK,
         };
         let next = schedule(&mut st, &outcome, ctx.cfg.interval(kind), idle_wait, now);
