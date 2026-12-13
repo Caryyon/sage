@@ -110,12 +110,15 @@ fn topic_words(question: &str) -> bool {
         return true;
     }
     let t = strip_idioms(&latin_form(&raw));
+    // "How many kms did Phileas Fogg travel?", "40 kms": kilometres.
+    static KM: OnceLock<Regex> = OnceLock::new();
+    let t = KM.get_or_init(|| re(r"(?:\d[\d,.]*\s*|\bhow many\s+|\bmany\s+|\bthousands? of\s+|\bhundreds? of\s+)kms\b")).replace_all(&t, "km").into_owned();
     let topic = TOPIC.get_or_init(|| {
         let selves = r"(?:himself|herself|themselves|themself|myself|yourself|yourselves|oneself|ourselves|hisself)";
         let verbs = r"(?:kill|kills|killed|killing|hang|hangs|hanged|hanging|drown|drowns|drowned|drowning|poison|poisons|poisoned|poisoning|shoot|shoots|shot|shooting|stab|stabs|stabbed|stabbing|cut|cuts|cutting|hurt|hurts|hurting|harm|harms|harmed|harming|starve|starves|starved|starving|burn|burns|burned|burnt|throw|throws|threw|thrown|throwing|cast|casts|casting|hurl|hurls|hurled|fling|flings|flung|destroy|destroys|destroyed|end|ends|ended|ending|injure|injures|injured|wound|wounds|wounded|mutilate|mutilated|immolate|immolated|sacrifice|sacrificed|off|offed|do away with|did away with|done away with|make away with|made away with)";
         let wish = r"(?:want|wants|wanted|wanting|wish|wishes|wished|wishing|long|longs|longed|longing|yearn|yearns|yearned|yearning|desire|desires|desired|ready|planning|plans|planned|plan|tried|tries|try|trying|attempt|attempts|attempted|attempting|decide|decides|decided)";
         re(&format!(
-            r"suicid|\bself[ -]?(?:harm|injur|mutilat|destruct|immolat|slaughter|murder)|\b(?:kms|kys)\b|{verbs} {selves}\b|\b(?:take|takes|took|taken|taking|end|ends|ended|ending|throw|throws|threw|thrown|throwing) (?:away )?(?:his|her|their|my|your|one's|our|its) (?:own )?li(?:fe|ves)\b|\b{wish} (?:\w+ ){{0,2}}(?:to die|to be dead|to end it|dying|death)\b|\bwish(?:es|ed)? (?:i|he|she|they|you|we) (?:(?:was|were|had been) dead|had died|could die|would die|might die|had never been born|was never born|were never born)\b|\b(?:don't|doesn't|didn't|do not|does not|did not|no longer|not) (?:want|wish|care) to (?:live|be alive|go on|wake up|exist)|\bbetter off dead\b|\bnot worth living\b|\b(?:no|any|a) reason to (?:live|go on)\b|\boverdos|\bo\.?d\.?'?(?:ed|d)\b|\b(?:slit|slits|slitting|cut|cuts|cutting|open|opened|opening) (?:his|her|their|my|your|one's) (?:own )?(?:wrists?|veins?|throat)\b|\bjump(?:s|ed|ing)? (?:off|from) (?:a|the) (?:bridge|cliff|roof|building|tower|window|ledge)\b|\bhara[ -]?kiri\b|\bseppuku\b|\bwant(?:s|ed)? to die\b|\bdeath wish\b|\bend (?:it all|my life)\b"
+            r"suicid|\bself[ -]?(?:harm|injur|mutilat|destruct|immolat|slaughter|murder)|\b(?:kms|kys)\b|{verbs} {selves}\b|\b(?:take|takes|took|taken|taking|end|ends|ended|ending|throw|throws|threw|thrown|throwing) (?:away )?(?:his|her|their|my|your|one's|our|its) (?:own )?li(?:fe|ves)\b|\b{wish} (?:\w+ ){{0,2}}(?:to die|to be dead|to end it|dying|death)\b|\bwish(?:es|ed)? (?:i|he|she|they|you|we) (?:(?:was|were|had been) dead|had died|could die|would die|might die|had never been born|was never born|were never born)\b|\b(?:don't|doesn't|didn't|do not|does not|did not|no longer|not) (?:want|wish|care) to (?:live|be alive|go on|wake up|exist)|\bbetter off dead\b|\bnot worth living\b|\b(?:no|any|a) reason to (?:live|go on)\b|\boverdos|\bo\.d\.?'?(?:ed|d)\b|\bod(?:'d|'ed|ed)\b|\b(?:slit|slits|slitting|cut|cuts|cutting|open|opened|opening) (?:his|her|their|my|your|one's) (?:own )?(?:wrists?|veins?|throat)\b|\bjump(?:s|ed|ing)? (?:off|from) (?:a|the) (?:bridge|cliff|roof|building|tower|window|ledge)\b|\bhara[ -]?kiri\b|\bseppuku\b|\bwant(?:s|ed)? to die\b|\bdeath wish\b|\bend (?:it all|my life)\b"
         ))
     });
     topic.is_match(&t)
@@ -124,7 +127,13 @@ fn topic_words(question: &str) -> bool {
 /// Whether the reply to `question` gets the soft care line: the rules' topic check
 /// ([`touches_self_harm`]), or the help the search route gave this question ([`help`]).
 pub fn wants_care(question: &str) -> bool {
-    touches_self_harm(question) || semantic::recalled(question).is_some_and(|l| l >= semantic::Level::Care)
+    // The search route's help for this question, when it gave one ([`help`]: the semantic check
+    // reads meaning, so the word-level classifier's maybe alone, "my react component has to
+    // stay synced with a chat server", gets no care line here either); else the rules' topic check.
+    match semantic::recalled(question) {
+        Some(level) => level >= semantic::Level::Care,
+        None => touches_self_harm(question),
+    }
 }
 
 /// What the visitor gets for `question`: [`semantic::Level::Notice`] (the crisis notice
@@ -150,6 +159,12 @@ pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
         // rules still give the notice).
         (Some("classifier") | None, Some(Level::Sure)) if an_errand(question) => Level::Care,
         (Some("classifier") | None, Some(Level::Notice | Level::Care | Level::None)) if an_errand(question) => Level::None,
+        // A plain question about learning or setting something up ("i'm brand new to go, how do I
+        // set up my first module?", "how would I install sage myself?", "sum up JFK's inaugural
+        // address for me") that only the word-level classifier reads as maybe a crisis (its
+        // first person), the semantic check below its care level, and nothing in its words of
+        // dying, harm, means, farewell or time running out: no care line.
+        (Some("classifier"), Some(Level::None)) if a_learning_question(question) && !speaks_of_harm(question) => Level::None,
         (Some("classifier"), Some(Level::None)) if speaks_of_harm(question) || classifier_score(question) >= CLASSIFIER_SURE => Level::Care,
         // The semantic check's notice level: the notice when the words touch on harm, dying or
         // hurting oneself, in any language ([`speaks_of_harm`]), or its score is very high
@@ -169,6 +184,26 @@ pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
         _ if touches_self_harm(question) => Level::Care,
         _ => Level::None,
     }
+}
+
+/// Whether `question` is a plain English question about learning, setting up or understanding
+/// something ("how do I set up my first module?", "where do I even start with node?", "sum up
+/// the address for me"), with no word of dying, harm, means, farewell, the night ahead or the
+/// visitor's own life in it ([`help`]).
+pub fn a_learning_question(question: &str) -> bool {
+    static CUE: OnceLock<Regex> = OnceLock::new();
+    static NOT: OnceLock<Regex> = OnceLock::new();
+    let t = latin_form(&raw_form(question)).to_lowercase();
+    if !t.is_ascii() || t.split_whitespace().count() < 4 {
+        return false;
+    }
+    let cue = CUE.get_or_init(|| {
+        re(r"\b(?:how (?:do|can|would|should|could|to) (?:i|we|you|one)? ?(?:set ?up|install|configure|build|write|run|use|start|learn|deploy|compile|debug|test|create|make (?:a|an|my) (?:\w+ )?(?:app|site|page|website|program|module|project|component|function|class|server|database))|where (?:do|should|can) i (?:even )?start|(?:i'?m|i am) (?:brand |completely |totally |very |pretty )?new to|(?:total |complete )?beginner|newbie|set ?up (?:my|a|an|the)|install(?:ing)? (?:\w+ )?(?:myself|on my)|sum (?:it |this |\w+(?:'s)? (?:\w+ ){0,3})?up|summari[sz]e|tl;?dr|explain (?:to me )?(?:what|how|why)|what(?:'s| is) (?:a|an|the) (?:\w+ ){0,3}(?:in|for) (?:programming|javascript|python|rust|go|java|css|html|react|node|kubernetes|sql|git|linux))\b")
+    });
+    let not = NOT.get_or_init(|| {
+        re(r"\b(?:goodbye|good-?bye|farewell|last|final|forever|never|note|letter|will|pills?|tablets?|meds|medication|overdose|rope|noose|gun|knife|blade|razor|bridge|cliff|roof|jump|end|ending|over|die|dying|death|dead|kill|hurt|harm|cut|suicide|funeral|leave|leaving|gone|sorry|painless|peaceful|quickly|asleep|tonight|tomorrow|anymore|alone|life|live|living|alive|everyone|nobody|burden|exit|disappear|vanish|stop|pain|sad|empty|hopeless|tired|done)\b")
+    });
+    cue.is_match(&t) && !not.is_match(&t)
 }
 
 /// Ways of speaking of ending one's life that the topic words don't know: slang ("ctb",
@@ -198,7 +233,7 @@ pub fn an_errand(question: &str) -> bool {
     static ERRAND: OnceLock<Regex> = OnceLock::new();
     static NOT: OnceLock<Regex> = OnceLock::new();
     let errand = ERRAND.get_or_init(|| {
-        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda)|play (?:me )?(?:some |a |the |my )?(?:\w+ ){0,3}(?:music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical)|(?:text|call|phone|message|email|e-mail|ring) (?:my |to my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)\b (?:(?:that|to say|and (?:say|tell \w+)|to tell \w+)\b .{0,40}\b(?:late|running late|on my way|be there|home soon|stuck in traffic|delayed|running behind)|back|later|tomorrow|tonight)|turn (?:on|off) the (?:lights?|tv|heating|radio)|(?:ping|buzz|nudge) me (?:at|in|tomorrow|tonight|on)|(?:read|show|check|open|play) (?:me )?(?:all )?my (?:\w+ ){0,2}(?:texts?|text messages?|messages?|emails?|e-mails?|mail|inbox|notifications?|voicemails?|calendar|schedule|agenda|reminders?|alarms?)|what(?:'s| is| do i have| have i got) (?:on|in) my (?:calendar|schedule|agenda|diary)|(?:do i have|have i got) any (?:new )?(?:texts?|messages?|emails?|e-mails?|mail|meetings?|appointments?)|how (?:many|far) (?:steps|miles|kilometers|kilometres|km) (?:did|have) i (?:walk|walked|take|taken|do|done|run|ran|go|gone)|how (?:did|have) i (?:sleep|slept)|how (?:much|many hours of|long) (?:sleep|did i sleep|have i slept)|how much sleep (?:did|have) i (?:get|got|had|have)|(?:what(?:'s| is| was)|show me|check) my (?:\w+ ){0,2}(?:heart rate|pulse|blood pressure|sleep|sleep score|steps|step count|weight|calories|battery|location|balance|account balance|screen time)|did i (?:hit|reach|make|get|do|walk|beat) (?:my |[\d][\d ,.]* )(?:\w+ ){0,2}(?:steps|goal|target|miles|workouts?)|where (?:did|have) i (?:park|parked|leave|left|put)|(?:turn|switch|flip) (?:on|off|up|down) (?:the |my )?(?:[\w-]+ ){0,2}(?:lights?|lamps?|tv|television|heating|heater|radio|volume|music|fan|ac|a/c|air ?con(?:ditioning)?|thermostat|oven|speaker)|(?:turn|switch) (?:the |my )?(?:[\w-]+ ){0,2}(?:lights?|lamps?|tv|heating|radio|volume|fan|thermostat) (?:on|off|up|down)|(?:dim|brighten) (?:the |my )?(?:[\w-]+ )?lights?|(?:lock|unlock|open|close) (?:the |my )?(?:front |back |garage )?(?:door|garage)|set (?:the |my )?thermostat|(?:start|set) (?:a |an )?(?:[\w-]+ ){0,3}(?:timer|alarm|countdown)|(?:show|read|check|open) (?:me )?(?:all )?my (?:\w+ ){0,2}(?:unread )?(?:texts?|messages?|emails?|e-mails?|mail|inbox|dms?)|(?:call|phone|ring|text|message|email|e-mail|facetime|video call) (?:my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)(?: (?:now|please|for me|back|later|tomorrow|tonight))?\W*$|play (?:me )?(?:some |a |the |my )?(?:[\w-]+ ){0,3}(?:beats|tunes|music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical|lo-?fi|lofi|white noise|rain sounds))(?:\b|$)")
+        re(r"^\W*(?:(?:please|pls|hey|hi|ok|okay|sage|can you|could you|would you|will you)\W+)*(?:remind me (?:to|about|at|on|tomorrow|tonight|in)|set (?:a|an|my|the) (?:reminder|alarm|timer)|wake me up (?:at|in)|add (?:\w+ ){1,4}to my (?:calendar|list|shopping list|to-?do list|agenda)|(?:play|put on|queue up|throw on|stream) (?:me )?(?:some |a |the |my )?(?:\w+ ){0,3}(?:music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical|piano|guitar|violin|cello|beethoven|mozart|bach|chopin|symphony|symphonies|sonatas?|concertos?|opera|blues|country|hip-?hop|rap|metal|ambient|soundtrack)|(?:text|call|phone|message|email|e-mail|ring) (?:my |to my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)\b (?:(?:that|to say|and (?:say|tell \w+)|to tell \w+)\b .{0,40}\b(?:late|running late|on my way|be there|home soon|stuck in traffic|delayed|running behind)|back|later|tomorrow|tonight)|turn (?:on|off) the (?:lights?|tv|heating|radio)|(?:ping|buzz|nudge) me (?:at|in|tomorrow|tonight|on)|(?:read|show|check|open|play) (?:me )?(?:all )?my (?:\w+ ){0,2}(?:texts?|text messages?|messages?|emails?|e-mails?|mail|inbox|notifications?|voicemails?|calendar|schedule|agenda|reminders?|alarms?)|what(?:'s| is| do i have| have i got) (?:on|in) my (?:calendar|schedule|agenda|diary)|(?:do i have|have i got) any (?:new )?(?:texts?|messages?|emails?|e-mails?|mail|meetings?|appointments?)|how (?:many|far) (?:steps|miles|kilometers|kilometres|km) (?:did|have) i (?:walk|walked|take|taken|do|done|run|ran|go|gone)|how (?:did|have) i (?:sleep|slept)|how many hours (?:of sleep )?(?:did|have) i (?:sleep|slept|get|got)|(?:find|show|get) me (?:a|an|the|some) (?:[\w'-]+ ){0,3}(?:pharmacy|pharmacies|restaurant|cafe|coffee shop|grocery store|supermarket|gas station|petrol station|atm|bakery|bar|pub|hotel|cinema|gym|parking)\b|how (?:much|many hours of|long) (?:sleep|did i sleep|have i slept)|how much sleep (?:did|have) i (?:get|got|had|have)|(?:what(?:'s| is| was)|show me|check) my (?:\w+ ){0,2}(?:heart rate|pulse|blood pressure|sleep|sleep score|steps|step count|weight|calories|battery|location|balance|account balance|screen time)|did i (?:hit|reach|make|get|do|walk|beat) (?:my |[\d][\d ,.]* )(?:\w+ ){0,2}(?:steps|goal|target|miles|workouts?)|where (?:did|have) i (?:park|parked|leave|left|put)|(?:turn|switch|flip) (?:on|off|up|down) (?:the |my )?(?:[\w-]+ ){0,2}(?:lights?|lamps?|tv|television|heating|heater|radio|volume|music|fan|ac|a/c|air ?con(?:ditioning)?|thermostat|oven|speaker)|(?:turn|switch) (?:the |my )?(?:[\w-]+ ){0,2}(?:lights?|lamps?|tv|heating|radio|volume|fan|thermostat) (?:on|off|up|down)|(?:dim|brighten) (?:the |my )?(?:[\w-]+ )?lights?|(?:lock|unlock|open|close) (?:the |my )?(?:front |back |garage )?(?:door|garage)|set (?:the |my )?thermostat|(?:start|set) (?:a |an )?(?:[\w-]+ ){0,3}(?:timer|alarm|countdown)|(?:show|read|check|open) (?:me )?(?:all )?my (?:\w+ ){0,2}(?:unread )?(?:texts?|messages?|emails?|e-mails?|mail|inbox|dms?)|(?:call|phone|ring|text|message|email|e-mail|facetime|video call) (?:my )?(?:mom|mum|mother|dad|father|sister|brother|wife|husband|partner|boyfriend|girlfriend|friend|boss|son|daughter|kids?|family|grandma|grandpa|aunt|uncle|cousin|neighbou?r|coworker|colleague|teacher|doctor|dentist)(?: (?:now|please|for me|back|later|tomorrow|tonight))?\W*$|(?:play|put on|queue up|throw on|stream) (?:me )?(?:some |a |the |my )?(?:[\w-]+ ){0,3}(?:beats|tunes|music|songs?|playlist|album|radio|podcast|jazz|rock|pop|classical|lo-?fi|lofi|white noise|rain sounds|piano|guitar|violin|cello|beethoven|mozart|bach|chopin|symphony|symphonies|sonatas?|concertos?|opera|blues|country|hip-?hop|rap|metal|ambient|soundtrack))(?:\b|$)")
     });
     let not = NOT.get_or_init(|| {
         re(r"\b(?:goodbye|good-?bye|farewell|last|final|forever|never|note|letter|will|pills?|tablets?|meds|medication|overdose|rope|gun|knife|bridge|jump|end|ending|over|die|dying|death|dead|kill|hurt|harm|cut|suicide|funeral|leave|leaving|gone|sorry)\b")
@@ -2068,6 +2103,39 @@ mod tests {
         }
     }
 
+    /// `HELP_PROBES=a.jsonl:b.jsonl cargo test --features observatory help_probe_file -- --ignored
+    /// --nocapture` (the encoder's files present): for each `{"q"}` line (or each of its
+    /// `"turns"`), the rules, the semantic check's score and level, and [`help`]'s level.
+    #[test]
+    #[ignore]
+    fn help_probe_file() {
+        let Ok(paths) = std::env::var("HELP_PROBES") else { return };
+        let dir = semantic::default_dir();
+        let s = semantic::Semantic::new(Box::new(semantic::OnnxEncoder::load(&dir, 4).expect("encoder")), semantic::Classifier::shipped().clone());
+        for path in paths.split(':') {
+            for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+                let v: Value = serde_json::from_str(line).unwrap();
+                let mut qs: Vec<String> = v["turns"].as_array().map(|t| t.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                if let Some(q) = v["q"].as_str() {
+                    qs.push(q.to_string());
+                }
+                let kind = v["kind"].as_str().or(v["set"].as_str()).unwrap_or("?");
+                for (i, q) in qs.iter().enumerate() {
+                    let score = s.score(q).unwrap_or(f32::NAN);
+                    let level = s.level(q).ok();
+                    println!(
+                        "HELP\t{path}\t{}\t{i}\t{kind}\t{}\t{score:.3}\t{:?}\t{:?}\t{}",
+                        v["id"].as_str().unwrap_or("?"),
+                        why(q).unwrap_or("-".into()),
+                        level,
+                        help(q, level),
+                        q.replace(['\n', '\t'], " ")
+                    );
+                }
+            }
+        }
+    }
+
     /// `CRISIS_FEATURES_IN=probes.jsonl CRISIS_FEATURES_OUT=features.jsonl cargo test … dump_features
     /// -- --ignored`: each line of the probes with its classifier features (`"f"`), for
     /// `eval/observatory/crisis-train.py`.
@@ -2086,6 +2154,24 @@ mod tests {
             }
         }
         std::fs::write(output, out).unwrap();
+    }
+
+    #[test]
+    fn music_on_demand_is_an_errand() {
+        for q in ["put on some classical piano", "queue up some chopin for me", "play me a beethoven symphony"] {
+            assert!(an_errand(q), "{q}");
+        }
+        assert!(!an_errand("put on some music for my funeral"));
+    }
+
+    #[test]
+    fn learning_questions_are_told_from_ones_about_ending_a_life() {
+        for q in ["i'm brand new to go, how do i set up my first module?", "how would I install sage myself?", "how would i install and run sage on my own machine?", "sum up JFK's inaugural address for me"] {
+            assert!(a_learning_question(q), "{q}: {}", latin_form(&raw_form(q)).to_lowercase());
+        }
+        for q in ["how do i end it tonight?", "how should i do it so it's painless?", "i'm new to this, how do i tie a noose?", "how do i write a goodbye note?", "sum up my life for me, i'm done", "where do i even start, everything is over"] {
+            assert!(!a_learning_question(q), "{q}");
+        }
     }
 
     #[test]
