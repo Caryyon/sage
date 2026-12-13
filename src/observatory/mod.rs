@@ -30,6 +30,7 @@ pub mod guard;
 pub mod layout;
 pub mod learner;
 pub mod ratelimit;
+pub mod recent;
 pub mod server;
 pub mod shelves;
 pub mod snapshot;
