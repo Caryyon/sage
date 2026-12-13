@@ -10,6 +10,7 @@
 //! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
 //! | `GET /live/healthz`       | `ok`; 503 `stale: <loop> …` when a learning loop is stuck (watchdog) |
 //! | `GET /live/api/status`    | the `status` event as JSON (incl. the loops' heartbeats, `loops`) |
+//! | `GET /live/api/recent`    | sources learned lately (`since`, `until`, `shelf`, `limit`, `passages`), a few passages of each with the original's link and licence, and the window's counts per shelf ([`super::recent`]) |
 //!
 //! Anything else is a 404 (a wrong method on a route: 405). Every response carries strict
 //! security headers ([`SECURITY_HEADERS`]): a Content-Security-Policy that allows only this
@@ -245,6 +246,9 @@ pub struct Shared {
     pub generation: AtomicU64,
     snapshot: Mutex<Option<CachedSnapshot>>,
     snapshot_build: tokio::sync::Mutex<()>,
+    /// `/api/recent` answers by query, minute and generation; held while one is computed, so
+    /// at most one is computed at a time ([`super::recent::Cache`]).
+    recent_cache: tokio::sync::Mutex<super::recent::Cache>,
     pub viewers: AtomicUsize,
     /// Open event streams per client key.
     streams: Mutex<std::collections::HashMap<String, usize>>,
@@ -297,6 +301,7 @@ impl Shared {
             generation: AtomicU64::new(now_secs()),
             snapshot: Mutex::new(None),
             snapshot_build: tokio::sync::Mutex::new(()),
+            recent_cache: tokio::sync::Mutex::new(super::recent::Cache::default()),
             viewers: AtomicUsize::new(0),
             streams: Mutex::new(std::collections::HashMap::new()),
             started: Instant::now(),
@@ -562,6 +567,7 @@ pub fn router(shared: Arc<Shared>, base: &str) -> Router {
         .route(&format!("{base}/api/answer/:ticket"), get(answer_stream))
         .route(&format!("{base}/healthz"), get(healthz))
         .route(&format!("{base}/api/status"), get(status_api))
+        .route(&format!("{base}/api/recent"), get(recent_api))
         .fallback(not_found)
         .layer(middleware::from_fn(security_headers))
         .with_state(shared)
@@ -584,6 +590,50 @@ async fn not_found() -> Response {
 pub(crate) async fn status_api(State(s): State<Arc<Shared>>) -> Response {
     let body = serde_json::to_vec(&s.status()).unwrap_or_default();
     ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response()
+}
+
+/// What was learned lately ([`super::recent`]): JSON, cached briefly. Public and unmetered, so
+/// it is cheap by construction: the clock is taken to the minute, each distinct query is
+/// computed at most once a minute (and again when the brain changes), and only one is computed
+/// at a time (others wait, then mostly hit the cache). A computation is a scan of the source
+/// records plus at most `limit × passages` passages: tens of milliseconds on the live store.
+async fn recent_api(State(s): State<Arc<Shared>>, q: Option<Query<super::recent::RecentQuery>>) -> Response {
+    let Some(Query(q)) = q else {
+        return json_error(StatusCode::BAD_REQUEST, "bad_query", "since, limit and passages are whole numbers.");
+    };
+    let now = super::recent::Cache::minute(now_secs());
+    let w = q.window(now);
+    let generation = s.generation.load(Ordering::Relaxed);
+    let mut cache = s.recent_cache.lock().await;
+    if let Some(body) = cache.get(&w, now, generation) {
+        return ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, super::recent::CACHE_CONTROL)], body).into_response();
+    }
+    let me = Arc::clone(&s);
+    let win = w.clone();
+    let body = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        let w = win;
+        let reader = me.reader();
+        let value = match reader.store().map_err(|e| e.to_string())? {
+            Some(store) => super::recent::for_server(store, &me.data_dir, w, now),
+            None => super::recent::for_server(&KnowledgeStore::new("none", 1), &me.data_dir, w, now),
+        };
+        serde_json::to_vec(&value).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r)
+    .map(Bytes::from);
+    if let Ok(body) = &body {
+        cache.put(w, now, generation, body.clone());
+    }
+    drop(cache);
+    match body {
+        Ok(body) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, super::recent::CACHE_CONTROL)], body).into_response(),
+        Err(e) => {
+            log(&format!("recent failed: {e}"));
+            json_error(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The brain is being reloaded; try again shortly.")
+        }
+    }
 }
 
 /// `ok`, or 503 naming each learning loop that is stale ([`super::watchdog`]): a liveness
@@ -1667,6 +1717,99 @@ mod tests {
         let refit = refit.expect("a layout event");
         assert_eq!((refit.reason.as_str(), refit.generation), ("refit", g + 1));
         assert!(!s.refit_if_due(), "once");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn recent_lists_what_was_learned_with_passages_and_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |rel: &str, topic: &str| {
+            let p = dir.path().join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            let own: String = (0..12).map(|k| format!(" {topic}{}", (b'a' + k) as char)).collect();
+            let text: String = (0..200)
+                .map(|i| format!("Paragraph {i}: the {topic} is a remarkable thing that people have studied for a very long time.{own}\n\n"))
+                .collect();
+            std::fs::write(&p, text).unwrap();
+            p
+        };
+        let files = vec![
+            write("public/gutenberg/pg11.txt", "lighthouse"),
+            write("private/notes.txt", "orchard"),
+            write("public/wikipedia/Cave_painting.md", "ochre"),
+        ];
+        let mut sage = Sage::open_at(dir.path()).unwrap().with_config(public_config());
+        let opts = crate::app::LearnOptions { embedder: Some(crate::embed::HASH_V1.into()), ..Default::default() };
+        for f in &files {
+            sage.learn(std::slice::from_ref(f), &opts).unwrap();
+        }
+        drop(sage);
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        s.refresh_on(true);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let client = reqwest::Client::new();
+        let base = format!("http://{addr}/live");
+
+        let r = client.get(format!("{base}/api/recent?passages=2")).send().await.unwrap();
+        assert_eq!(r.status(), 200);
+        assert_eq!(r.headers()[header::CACHE_CONTROL], super::super::recent::CACHE_CONTROL);
+        assert!(r.headers().contains_key("content-security-policy"));
+        let body = r.bytes().await.unwrap();
+        let j: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        // The same query again within the minute: the same answer, from the cache.
+        let again = client.get(format!("{base}/api/recent?passages=2")).send().await.unwrap().bytes().await.unwrap();
+        if j["at"].as_u64() == Some(super::super::recent::Cache::minute(now_secs())) {
+            assert_eq!(again, body);
+            assert_eq!(s.recent_cache.lock().await.len(), 1);
+        }
+        assert_eq!(j["schema"], 1);
+        assert_eq!(j["at"].as_u64().unwrap() % 60, 0, "the clock to the minute");
+        let sources = j["sources"].as_array().unwrap();
+        let origins: Vec<&str> = sources.iter().map(|x| x["origin"].as_str().unwrap()).collect();
+        // The private file is never listed; newest first (same second: later learned first).
+        assert_eq!(origins, ["wikipedia:Cave_painting", "gutenberg:11"], "{j}");
+        let book = &sources[1];
+        assert_eq!(book["shelf"], "books");
+        assert_eq!(book["doc"]["url"], "https://www.gutenberg.org/ebooks/11");
+        assert_eq!(book["doc"]["attribution"], "Project Gutenberg");
+        assert!(book["doc"].get("shelf").is_none(), "the shelf is said once");
+        let passages = book["passages"].as_array().unwrap();
+        assert!(book["chunks"].as_u64().unwrap() >= 2, "{j}");
+        assert_eq!(passages.len(), 2);
+        assert_ne!(passages[0]["id"], passages[1]["id"]);
+        assert!(passages[0]["text"].as_str().unwrap().contains("lighthouse"), "{j}");
+        assert!(passages.iter().all(|p| p["text"].as_str().unwrap().chars().count() <= super::super::recent::MAX_PASSAGE_CHARS));
+        assert!(!j.to_string().contains(&dir.path().display().to_string()), "never a server path: {j}");
+        // The window counts every listed source by shelf.
+        assert_eq!(j["window"]["sources"], 2);
+        assert_eq!(j["window"]["by_shelf"]["books"]["sources"], 1);
+        assert_eq!(j["window"]["by_shelf"]["encyclopedia"]["sources"], 1);
+        let memories = j["window"]["memories"].as_u64().unwrap();
+        assert!(memories > 0 && memories < j["memories"].as_u64().unwrap(), "the private file's memories aren't counted: {j}");
+
+        // shelf lists only those shelves' sources; the window stays whole. until bounds it.
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?shelf=books")).send().await.unwrap().json().await.unwrap();
+        let origins: Vec<&str> = j["sources"].as_array().unwrap().iter().map(|x| x["origin"].as_str().unwrap()).collect();
+        assert_eq!(origins, ["gutenberg:11"]);
+        assert_eq!(j["window"]["sources"], 2);
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?until=1")).send().await.unwrap().json().await.unwrap();
+        assert_eq!(j["window"]["sources"], 0, "{j}");
+
+        // limit and since.
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?limit=1&passages=0")).send().await.unwrap().json().await.unwrap();
+        assert_eq!(j["sources"].as_array().unwrap().len(), 1);
+        assert_eq!(j["sources"][0]["passages"], json!([]));
+        assert_eq!(j["window"]["sources"], 2, "the window is counted whole");
+        let future = now_secs() + 3600;
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?since={future}")).send().await.unwrap().json().await.unwrap();
+        assert!(j["sources"].as_array().unwrap().is_empty() || j["since"].as_u64().unwrap() <= now_secs() + 1, "{j}");
+        // A bad query is a 400, a POST a 405.
+        let r = client.get(format!("{base}/api/recent?limit=lots")).send().await.unwrap();
+        assert_eq!(r.status(), 400);
+        let r = client.post(format!("{base}/api/recent")).send().await.unwrap();
+        assert_eq!(r.status(), 405);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
