@@ -945,7 +945,7 @@ async fn search(
     // Feedback on the last answer, or a request about it ("not a very good answer", "tell me
     // more", "simpler please"): never searched as a topic of its own; the last question (the
     // latest in the conversation that isn't such a message) is answered again, as asked.
-    let mut meta = answered.and_then(|_| followup::meta_of(&q)).filter(|m| *m != followup::Meta::Thanks);
+    let mut meta = answered.and_then(|last| followup::meta_in(&q, last)).filter(|m| *m != followup::Meta::Thanks);
     // Feedback the rules recognised says nothing of the visitor's own life ([`followup::meta_of`]
     // never matches words of dying or harm): no care line for "i don't follow" (the notice still
     // stands on the semantic check's notice level).
@@ -956,7 +956,7 @@ async fn search(
     if let (Some(last), None, Some(c)) = (answered, meta, s.curator()) {
         // (The semantic check first: a message it reads as maybe a crisis, at any level, isn't sent.)
         // (Read at the care level too: "i don't follow" reads close to it; the care line stays.)
-        if followup::meta_of(&q).is_none() && followup::may_be_feedback(&q) && crisis::help(&q, semantic_level(&s, &q).await) != semantic::Level::Notice {
+        if followup::meta_in(&q, last).is_none() && followup::may_be_feedback(&q) && crisis::help(&q, semantic_level(&s, &q).await) != semantic::Level::Notice {
             match c.classify_feedback(&q, last, FEEDBACK_TIMEOUT).await {
                 Some(Some(followup::Meta::Thanks)) => {
                     return (
@@ -1125,7 +1125,8 @@ async fn search(
     // the model's search query (word-checked), the pools merged ([`requery`]).
     // (For feedback on the last answer, its question is searched again the same way.)
     let rq = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
-    if followup.as_ref().is_none_or(|f| f.meta.is_some()) && retrieval.confidence == Confidence::None && requery::wants_requery(&rq) {
+    let one_book = followup.is_none() && requery::one_book_only(&rq, &retrieval.hits);
+    if followup.as_ref().is_none_or(|f| f.meta.is_some()) && (retrieval.confidence == Confidence::None || one_book) && requery::wants_requery(&rq) {
         let mut extra: Vec<String> = requery::key_terms(&rq).into_iter().collect();
         if let Some(c) = s.curator() {
             if let Some(sq) = c.search_query(&rq, SEARCH_QUERY_TIMEOUT).await {
@@ -1146,11 +1147,14 @@ async fn search(
                 let mut all = vec![first];
                 all.extend(runs);
                 let (merged, rest) = requery::merge(all);
-                if merged.confidence != Confidence::None {
+                // (A question one book answered keeps its passages when no other search adds a
+                // document of another kind.)
+                let widened = !one_book || merged.hits.iter().any(|h| h.source != retrieval.hits[0].source);
+                if merged.confidence != Confidence::None && widened {
                     let mut opts = crate::answer::AnswerOptions::from_llm_config(&r.config().llm);
                     opts.max_sources = super::curate::RECALL_HITS;
                     if let Ok(a) = crate::answer::answer(&question, &merged, None, &opts) {
-                        log("search: found nothing as asked; found by searching again");
+                        log(if one_book { "search: one book answered a general question; searched again" } else { "search: found nothing as asked; found by searching again" });
                         (answer, retrieval, more) = (a, merged, rest);
                     }
                 }
@@ -1216,6 +1220,22 @@ async fn search(
             super::curate::writer_hits(store, if meta.is_some() { &q } else { &search_q }, &retrieval.hits, &groups, &more);
         if let (Some(followup::Meta::More | followup::Meta::Retry), Some(f)) = (meta, followup.as_ref()) {
             super::curate::unused_first(&f.previous.a, &mut leaders, &mut also);
+            // Something new to say: the sections after the ones the last answer drew on, after
+            // the passages it didn't (the writer reads the first of them).
+            if let Some(store) = store {
+                let mut fresh = super::curate::fresh_passages(store, &retrieval.hits, &f.previous.a);
+                super::curate::add_neighbours(store, &mut fresh);
+                let unused = leaders.iter().filter(|h| !super::curate::drawn_on(&f.previous.a, &h.text)).count();
+                // Before the passages the last answer drew on (kept when too few others remain).
+                let at = unused.min(leaders.len());
+                for (k, h) in fresh.into_iter().enumerate() {
+                    if leaders.iter().any(|x| x.chunk_id == h.chunk_id) {
+                        continue;
+                    }
+                    leaders.insert((at + k).min(leaders.len()), h);
+                    also.insert((at + k).min(also.len()), Vec::new());
+                }
+            }
         }
         let listed: std::collections::HashSet<u64> = retrieval.hits.iter().map(|h| h.chunk_id).collect();
         for (h, a) in leaders.iter().zip(&also).filter(|(h, _)| !listed.contains(&h.chunk_id)) {

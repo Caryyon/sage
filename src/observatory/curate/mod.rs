@@ -106,8 +106,8 @@ concrete details from the sources";
 const LENGTH_EXPLAIN_REMINDER: &str = "in one to three short paragraphs (a blank line between them), clear and specific, \
 the most important first";
 /// … more simply ([`Style::Simple`]).
-const LENGTH_SIMPLE: &str = "in two to four short, simple sentences in everyday words, as to a curious beginner, saying \
-what any technical word means";
+const LENGTH_SIMPLE: &str = "in three to five short, simple sentences in everyday words, as to a curious beginner: first \
+what it is, then how it works or why it matters, saying what any technical word means";
 const BE_CONCISE: &str = "Be concise.";
 const BE_CLEAR: &str = "Be clear, specific and well organised, like a knowledgeable friend explaining it. Draw on the \
 sources that explain the subject itself (what it is, how it works, why it matters), not on ones that only describe a \
@@ -129,7 +129,7 @@ pub enum Style {
 
 impl Style {
     pub fn of(question: &str) -> Style {
-        if checks::is_explain(question) { Style::Explain } else { Style::Concise }
+        if checks::wants_explanation(question) { Style::Explain } else { Style::Concise }
     }
 
     /// The style of a ticket's answer: a follow-up that asks for more or another try is an
@@ -173,6 +173,11 @@ pub const REDRAFT_MIN_TIME: Duration = Duration::from_secs(7);
 pub const REDRAFT_SHORT: &str = "That is too short to explain it. Continue the answer: write two to four more sentences \
 that explain it further, saying only what the numbered sources state, each sentence with its citation like [1]. Don't \
 repeat what you already wrote; write only the new sentences.";
+
+/// The writer's second prompt when the checks kept one sentence of a simpler answer.
+pub const REDRAFT_SHORT_SIMPLE: &str = "That is too short. Continue the answer: write two or three more short, simple \
+sentences in everyday words that explain it further, saying only what the numbered sources state, each sentence with \
+its citation like [1]. Don't repeat what you already wrote; write only the new sentences.";
 
 /// The writer's second prompt when the checks kept nothing of a short answer (or only what was
 /// beside the question).
@@ -1254,7 +1259,7 @@ pub fn writer_hits(
             h.relevance = Confidence::Low;
         }
     };
-    let overview = checks::is_explain(question) || followup::meta_of(question).is_some_and(|m| m != followup::Meta::Thanks);
+    let overview = checks::wants_explanation(question) || followup::meta_of(question).is_some_and(|m| m != followup::Meta::Thanks);
     if overview || hits.iter().filter(|h| h.relevance >= Confidence::Low).count() < 2 {
         hits.iter_mut().for_each(promote);
     }
@@ -1273,7 +1278,7 @@ pub fn writer_hits(
             hits.push(h);
             also.push(folded.iter().map(|&j| all[j].chunk_id).collect());
         }
-        let order = explain_order(&hits);
+        let order = if asks_for_research(question) { research_order(&hits) } else { explain_order(&hits) };
         let (h, a): (Vec<Hit>, Vec<Vec<u64>>) = order.iter().map(|&i| (hits[i].clone(), also[i].clone())).unzip();
         (hits, also) = (h, a);
     }
@@ -1304,10 +1309,39 @@ pub fn repeats(previous_answer: &str, sentence: &str) -> bool {
     })
 }
 
+/// [`repeats`] for "more" and "try again", stricter: three fifths of the sentence's longer words
+/// in one sentence of the last answer, or four fifths in the last answer as a whole (a sentence
+/// that says again what two of them said, in other words).
+pub fn says_again(previous_answer: &str, sentence: &str) -> bool {
+    let opening = regex::Regex::new(r"(?i)^\s*(?:sorry about that, let me try again\.\s*)?from what i(?:'|’)ve read(?: in [^,]{1,80})?,\s*").unwrap();
+    let bare = checks::without_citations(sentence);
+    let words = long_words(&opening.replace(&bare, ""));
+    if words.len() < 4 {
+        return false;
+    }
+    let whole = long_words(previous_answer);
+    words.iter().filter(|w| whole.contains(*w)).count() * 5 >= words.len() * 4
+        || checks::sentences(previous_answer).iter().any(|p| {
+            let before = long_words(p);
+            words.iter().filter(|w| before.contains(*w)).count() * 5 >= words.len() * 3
+        })
+}
+
 /// For "tell me more" or "try again" ([`followup::Meta`]): the passages the last answer
 /// (`previous_answer`) drew on moved after the others, so the writer reads what it didn't say
 /// first; left out when at least [`UNUSED_ENOUGH`] others remain. A passage was drawn on when most of the longer words of one of the answer's sentences
 /// are in it. The order is otherwise kept.
+/// Whether the last answer (`previous_answer`) drew on a passage's `text`: most (three fifths)
+/// of the longer words of one of its sentences are in it ([`unused_first`], [`fresh_passages`]).
+pub fn drawn_on(previous_answer: &str, text: &str) -> bool {
+    let words = long_words(text);
+    checks::sentences(previous_answer)
+        .iter()
+        .map(|s| long_words(s))
+        .filter(|w| w.len() >= 3)
+        .any(|s| s.iter().filter(|w| words.contains(*w)).count() * 5 >= s.len() * 3)
+}
+
 pub fn unused_first(previous_answer: &str, hits: &mut Vec<Hit>, also: &mut Vec<Vec<u64>>) {
     let said: Vec<std::collections::HashSet<String>> =
         checks::sentences(previous_answer).iter().map(|s| long_words(s)).filter(|w| w.len() >= 3).collect();
@@ -1331,6 +1365,76 @@ pub fn unused_first(previous_answer: &str, hits: &mut Vec<Hit>, also: &mut Vec<V
     let (h, a): (Vec<Hit>, Vec<Vec<u64>>) = order.iter().map(|&i| (hits[i].clone(), also.get(i).cloned().unwrap_or_default())).unzip();
     (*hits, *also) = (h, a);
 }
+
+/// For "tell me more", "what happened next" or "try again" ([`followup::Meta`]): passages the
+/// writer hasn't been handed, from the documents of the best `hits` (two at most), read on from
+/// the furthest of their hits (then back from the first): the sections after the ones the last
+/// answer drew on, so the writer has something new to say. At most [`FRESH_PER_DOCUMENT`] per
+/// document; none that the last answer (`previous_answer`) drew on, none already in `hits`,
+/// none shorter than [`FRESH_MIN_CHARS`] and no boilerplate. Read as low relevance, after the
+/// hits.
+pub fn fresh_passages(store: &crate::knowledge::KnowledgeStore, hits: &[Hit], previous_answer: &str) -> Vec<Hit> {
+    let said: Vec<std::collections::HashSet<String>> =
+        checks::sentences(previous_answer).iter().map(|s| long_words(s)).filter(|w| w.len() >= 3).collect();
+    let drawn_on = |text: &str| {
+        let words = long_words(text);
+        said.iter().any(|s| s.iter().filter(|w| words.contains(*w)).count() * 5 >= s.len() * 3)
+    };
+    let have: std::collections::HashSet<u64> = hits.iter().map(|h| h.chunk_id).collect();
+    let mut sources: Vec<&str> = Vec::new();
+    for h in hits.iter().filter(|h| h.relevance >= Confidence::Low) {
+        if !sources.contains(&h.source.as_str()) && sources.len() < 2 {
+            sources.push(h.source.as_str());
+        }
+    }
+    let floor = hits.iter().map(|h| h.score).fold(f32::INFINITY, f32::min);
+    let floor = if floor.is_finite() { floor } else { 0.0 };
+    let mut out = Vec::new();
+    for source in sources {
+        let Some(rec) = store.source(source) else { continue };
+        let at: Vec<usize> = hits.iter().filter(|h| h.source == source).filter_map(|h| rec.chunk_ids.iter().position(|&x| x == h.chunk_id)).collect();
+        let (Some(&first), Some(&last)) = (at.iter().min(), at.iter().max()) else { continue };
+        let order = (last + 1..rec.chunk_ids.len()).chain((0..first).rev());
+        let mut taken = 0;
+        for i in order.take(FRESH_LOOK) {
+            if taken >= FRESH_PER_DOCUMENT {
+                break;
+            }
+            let id = rec.chunk_ids[i];
+            if have.contains(&id) {
+                continue;
+            }
+            let Some(c) = store.chunk(id) else { continue };
+            let h = Hit {
+                chunk_id: id,
+                source: c.source.clone(),
+                title: rec.title.clone(),
+                heading_path: c.heading_path.clone(),
+                text: c.text.clone(),
+                context: None,
+                dense_score: None,
+                lexical_score: None,
+                rerank_score: None,
+                score: floor - 0.001 * (out.len() + 1) as f32,
+                relevance: Confidence::Low,
+                superseded_by: None,
+            };
+            if c.text.trim().chars().count() < FRESH_MIN_CHARS || is_boilerplate(&h) || drawn_on(&c.text) {
+                continue;
+            }
+            out.push(h);
+            taken += 1;
+        }
+    }
+    out
+}
+
+/// Passages [`fresh_passages`] takes from one document at most.
+pub const FRESH_PER_DOCUMENT: usize = 3;
+/// Passages of a document [`fresh_passages`] looks at, at most.
+pub const FRESH_LOOK: usize = 12;
+/// A passage shorter than this (characters) says too little to be read on to.
+pub const FRESH_MIN_CHARS: usize = 200;
 
 /// Passages the last answer didn't draw on that are enough for "more" or "try again" without
 /// the ones it did ([`unused_first`]).
@@ -1358,6 +1462,33 @@ pub fn explain_order(hits: &[Hit]) -> Vec<usize> {
     }
     rounds.sort_by_key(|&(round, rank)| (is_boilerplate(&hits[ranked[rank]]), round, rank));
     rounds.into_iter().map(|(_, rank)| ranked[rank]).take(EXPLAIN_SOURCES).collect()
+}
+
+/// Whether `question` asks what research or papers say ("any recent research on …", "what's new
+/// on arXiv about …", "are there studies on …"): then the papers are read first ([`research_order`]).
+pub fn asks_for_research(question: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    regex_of(&RE, r"(?i)\b(?:research|researchers|papers?|preprints?|arxiv|stud(?:y|ies)|scientists? (?:found|find|have found|discovered|say)|findings)\b").is_match(question)
+}
+
+/// [`explain_order`] for a question about research ([`asks_for_research`]): arXiv papers first
+/// (one passage of each paper before a second), then the rest as [`explain_order`] reads them.
+pub fn research_order(hits: &[Hit]) -> Vec<usize> {
+    let paper = |h: &Hit| matches!(super::sources::doc_key_of_source(&h.source), Some((super::sources::Kind::Arxiv, _)));
+    let mut out: Vec<usize> = Vec::new();
+    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    for (i, h) in hits.iter().enumerate() {
+        if paper(h) && seen.insert(h.source.as_str()) {
+            out.push(i);
+        }
+    }
+    for i in explain_order(hits) {
+        if !out.contains(&i) {
+            out.push(i);
+        }
+    }
+    out.truncate(EXPLAIN_SOURCES);
+    out
 }
 
 /// Whether `h` is from a documentation page written for learners (an introduction, an
@@ -2608,7 +2739,7 @@ impl Curator {
                     let s = &all[i];
                     // "More", "try again": a sentence that says again what the last answer said is
                     // left out (as below), and the ones after it may still be shown.
-                    if said_before.as_deref().is_some_and(|a| repeats(a, s)) {
+                    if said_before.as_deref().is_some_and(|a| says_again(a, s)) {
                         let c = SentenceCheck { text: s.clone(), cites: Vec::new(), ok: false, problem: Some("repeat"), score: None, overlap: 0.0, dont_know: false };
                         early.push((c, starts.get(i).copied().unwrap_or(false)));
                         early_src.push(s.clone());
@@ -2753,7 +2884,7 @@ impl Curator {
                 let _ = tx.send(AnswerEvent::Check(json!({ "i": i, "of": of, "cites": c.cites, "ok": c.ok })));
                 // "Tell me more", "try again": a sentence that says again what the last answer said
                 // is left out of this one.
-                if !c.ok || said_before.as_deref().is_some_and(|a| repeats(a, &c.text)) {
+                if !c.ok || said_before.as_deref().is_some_and(|a| says_again(a, &c.text)) {
                     return;
                 }
                 kept_so_far.push((c.clone(), paragraphs.get(i).copied().unwrap_or(false)));
@@ -2789,7 +2920,7 @@ impl Curator {
             .iter()
             .enumerate()
             .map(|(i, c)| (i, shown_early(i).unwrap_or(c)))
-            .filter(|(_, c)| c.ok && !said_before.as_deref().is_some_and(|a| repeats(a, &c.text)))
+            .filter(|(_, c)| c.ok && !said_before.as_deref().is_some_and(|a| says_again(a, &c.text)))
             .map(|(i, c)| (c.clone(), paragraphs.get(i).copied().unwrap_or(false)))
             .collect();
         // An explanation the checks left at one sentence, or at nothing on the question: the
@@ -2808,9 +2939,10 @@ impl Curator {
         // A plain question kept at one sentence ("what problem do promises solve?", "what kind of
         // society does Erewhon describe?") is asked for more too, unless it asks for one detail
         // (a name, a number, a date), which one sentence answers.
-        let wants_more = explain || (style == Style::Concise && !checks::asks_for_a_number(&question) && !checks::asked_detail(&question).is_some_and(|d| d != checks::Detail::Other));
+        let wants_more = explain || style == Style::Simple || (style == Style::Concise && !checks::asks_for_a_number(&question) && !checks::asked_detail(&question).is_some_and(|d| d != checks::Detail::Other));
         if time_left && ((wants_more && one_sentence) || nothing_on_it) && !tx.is_closed() {
             let nudge = match (nothing_on_it, explain) {
+                (false, _) if style == Style::Simple => REDRAFT_SHORT_SIMPLE,
                 (false, _) => REDRAFT_SHORT,
                 (true, true) => REDRAFT_NONE,
                 (true, false) => REDRAFT_NONE_CONCISE,
@@ -2829,7 +2961,7 @@ impl Curator {
                 let starts = checks::paragraph_starts(&more);
                 let mut extra: Vec<(SentenceCheck, bool)> = Vec::new();
                 let mut on_more = |i: usize, _of: usize, c: &SentenceCheck| {
-                    if c.ok && !repeats(&base, &c.text) && !said_before.as_deref().is_some_and(|a| repeats(a, &c.text)) {
+                    if c.ok && !repeats(&base, &c.text) && !said_before.as_deref().is_some_and(|a| says_again(a, &c.text)) {
                         extra.push((c.clone(), starts.get(i).copied().unwrap_or(false) && i > 0));
                     }
                 };

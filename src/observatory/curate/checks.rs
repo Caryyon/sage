@@ -544,7 +544,8 @@ pub fn sentences(text: &str) -> Vec<String> {
                 }
             }
             let next = text[j..].trim_start_matches([' ', '\t']).chars().next();
-            if next.is_none_or(|n| !n.is_lowercase()) {
+            // ("From what I've read in "Ain't I a Woman?", Truth …": a title's question mark.)
+            if next.is_none_or(|n| !n.is_lowercase() && !matches!(n, ',' | ';' | ':')) {
                 push(&mut out, &text[start..j]);
                 start = j;
             }
@@ -1180,7 +1181,7 @@ pub fn is_overview(question: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
-            r"(?i)\btl\s*;?\s*dr\b|\bsumm(?:ary|aries|ari[sz]e|ari[sz]ing|ed up)\b|\bsum (?:it |\w+ )?up\b|\boverview\b|\bin a nutshell\b|\bthe gist\b|\b(?:tell|teach|show) (?:me|us) (?:\w+ ){0,2}about\b|\bwhat(?:s|'s|’s)? (?:do|can|could) you (?:\w+ ){0,2}(?:tell|say|know) (?:me |us )?(?:\w+ ){0,1}about\b|\bwhat(?:s|'s|’s)? do you know about\b|\bwhat(?:'s|’s| is| was| are| were) (?:.+ )?about\??\s*$|\bwhat (?:is|was) (?:.+ )?all about\b|\bwhat happens in\b|\bwhat (?:is|was) the (?:plot|story|premise) of\b|^\s*describe\b|\bgive me (?:an? |the )?(?:quick |short |brief )?(?:rundown|recap|run-down|outline|synopsis|introduction|intro)\b|\b(?:synopsis|recap|rundown|plot summary)\b",
+            r"(?i)\btl\s*;?\s*dr\b|\bsumm(?:ary|aries|ari[sz]e|ari[sz]ing|ed up)\b|\bsum (?:it |\w+ )?up\b|\boverview\b|\bin a nutshell\b|\bthe gist\b|\b(?:tell|teach|show) (?:me|us) (?:\w+ ){0,2}about\b|\bwhat(?:s|'s|’s)? (?:do|can|could) you (?:\w+ ){0,2}(?:tell|say|know) (?:me |us )?(?:\w+ ){0,1}about\b|\bwhat(?:s|'s|’s)? do you know about\b|\bwhat(?:'s|’s| is| was| are| were) (?:.+ )?about\??\s*$|\bwhat (?:is|was) (?:.+ )?all about\b|\bwhat happens in\b|\bwhat (?:is|was) the (?:plot|story|premise) of\b|^\s*(?:(?:can|could|would) you |please )?(?:briefly )?describe\b|\b(?:in|using|with) (?:just )?(?:a couple of|a few|two or three|two|three|a|one) (?:short )?(?:sentences?|lines|words)\b|\bgive me (?:an? |the )?(?:quick |short |brief )?(?:rundown|recap|run-down|outline|synopsis|introduction|intro)\b|\b(?:synopsis|recap|rundown|plot summary)\b",
         )
         .unwrap()
     })
@@ -1202,11 +1203,32 @@ pub fn is_explain(question: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
-            r"(?i)^\s*(?:(?:can|could) you |please )?(?:explain\b|how (?:does|do|did|is|are|can|could) .{2,80}\b(?:work|works|working|function|happen|happens|form|forms|run|runs|differ)\b|how (?:does|do) .{2,60}$|what (?:is|are|was|were)\s+(?:a |an |the )?[^,;:]{2,40}\??\s*$|what(?:'s|’s) (?:a |an |the )?[^,;:]{2,40}\??\s*$|who (?:is|was|were|are)\s+[^,;:]{2,40}\??\s*$|compare\b|what(?:'s|’s| is| are) the differences? between\b|(?:the )?differences? between\b|why (?:is|are|do|does|did|was|were)\b|define\b|what does .{2,40} mean\??\s*$)",
+            r"(?i)^\s*(?:(?:can|could) you |please )?(?:explain\b|how (?:does|do|did|is|are|can|could) .{2,80}\b(?:work|works|working|function|happen|happens|form|forms|run|runs|differ)\b|how (?:does|do) .{2,60}$|what (?:is|are|was|were)\s+(?:a |an |the )?[^,;:]{2,40}\??\s*$|what(?:'s|’s) (?:a |an |the )?[^,;:]{2,40}\??\s*$|who (?:is|was|were|are)\s+[^,;:]{2,40}\??\s*$|compare\b|what(?:'s|’s| is| are) the differences? between\b|(?:the )?differences? between\b|why (?:is|are|do|does|did|was|were)\b|define\b|what does .{2,40} mean\??\s*$)|\bwhat(?:'s|’s| has| had)? happen(?:ed|ing)\??\s*$|\bwhat(?:'s|’s| is) (?:the )?(?:deal|story|situation) with\b|\bwhat(?:'s|’s| is) (?:going on|up) with\b",
         )
         .unwrap()
     })
     .is_match(question.trim())
+}
+
+/// Whether `question` is answered as an explanation ([`super::Style::Explain`]): one
+/// ([`is_explain`]), or any question that doesn't ask plainly for one detail: a name, a number
+/// or a date ([`asked_detail`]), or a short who / when / where / which question ("Who wrote
+/// Persuasion?"). "What was Eisenhower warning about?", "what happens to Buck after he's
+/// stolen?", "does Anne end up with Wentworth?", "what's the deal with moringa supplements?" are
+/// told in one to three short paragraphs: in r3 check a, the explanations rated 4.0 on average
+/// and the one-sentence answers 3.6.
+pub fn wants_explanation(question: &str) -> bool {
+    if is_explain(question) {
+        return true;
+    }
+    if asked_detail(question).is_some_and(|d| d != Detail::Other) || asks_for_a_number(question) {
+        return false;
+    }
+    static FACT: OnceLock<Regex> = OnceLock::new();
+    static MORE: OnceLock<Regex> = OnceLock::new();
+    let fact = FACT.get_or_init(|| Regex::new(r"(?i)^\s*(?:who|whom|whose|when|where|which)\b").unwrap());
+    let more = MORE.get_or_init(|| Regex::new(r"(?i)\b(?:and|but) (?:why|how|what)\b|\bwhy\b|\bhow (?:does|do|did|is|was|were|are|can|could)\b").unwrap());
+    !(fact.is_match(question) && !more.is_match(question))
 }
 
 /// Whether `sentence` starts by referring back to the sentence before it ("He …", "This
@@ -1267,7 +1289,11 @@ pub fn on_the_question(question: &str, answer: &str, titles: &[&str]) -> bool {
     }
     let title_words: HashSet<String> = titles.iter().flat_map(|t| stems(t)).collect();
     let name_words: HashSet<String> = names_in(question).iter().flat_map(|n| plain_words(n)).filter_map(|w| stem(&w)).collect();
-    let asked: Vec<String> = stems(question).into_iter().filter(|w| !title_words.contains(w) && !name_words.contains(w)).collect();
+    // How the visitor wants it said ("describe … in a couple of sentences") is no part of what
+    // is asked.
+    let framing: HashSet<String> = stems("describe explain couple sentence sentences words lines brief briefly short quick quickly simple simply please tell summary summarise summarize");
+    let asked: Vec<String> =
+        stems(question).into_iter().filter(|w| !title_words.contains(w) && !name_words.contains(w) && !framing.contains(w)).collect();
     if asked.len() < 2 {
         return true;
     }
@@ -1925,6 +1951,12 @@ mod tests {
         for q in ["How old was Pip when he met Magwitch?", "What year did Lincoln die?", "What is the name of Ahab's ship?", "Who killed Mercutio and why did Romeo take revenge on him in the end?", "Did the cat have a name?"] {
             assert!(!is_explain(q), "{q}");
         }
+        for q in ["what was eisenhower warning about in his farewell speech?", "does anne elliot end up with captain wentworth in persuasion?", "what's the deal with salmonella and moringa powder supplements?", "who is the narrator of notes from underground and what's eating him?", "in chess, how do you checkmate with just a king and queen?"] {
+            assert!(wants_explanation(q), "{q}");
+        }
+        for q in ["How old was Pip when he met Magwitch?", "What year did Lincoln die?", "What is the name of Ahab's ship?", "Did the cat have a name?", "Who wrote Persuasion?", "where did Gatsby live?", "which ship did Ahab command?"] {
+            assert!(!wants_explanation(q), "{q}");
+        }
     }
 
     #[test]
@@ -2005,6 +2037,10 @@ mod tests {
             "Then J. Watson left, etc. and so on [2]."
         ]);
         assert_eq!(sentences("One [1]\nTwo [2]"), vec!["One [1]", "Two [2]"]);
+        assert_eq!(
+            sentences("From what I've read in \"Ain't I a Woman?\", Truth argued for women's rights [2]. She spoke in 1851 [1]."),
+            vec!["From what I've read in \"Ain't I a Woman?\", Truth argued for women's rights [2].", "She spoke in 1851 [1]."]
+        );
         assert_eq!(sentences("“Quoted,” she said. [1] Done [2]."), vec!["“Quoted,” she said. [1]", "Done [2]."]);
         // Gutenberg's _italics_ inside a quote.
         assert_eq!(sentences("He hears \"It's _Tom Sawyer!_\" and laughs [1]. Done [1]."), vec![

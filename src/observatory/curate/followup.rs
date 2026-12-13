@@ -129,6 +129,56 @@ pub fn meta_of(message: &str) -> Option<Meta> {
     res.iter().find(|(_, re)| re.is_match(&s)).map(|(m, _)| *m).or_else(|| meta_by_words(&s))
 }
 
+/// [`meta_of`], with the words of the last question (`previous.q`) read as "it": "explain it like
+/// I've never heard of a volcano" after "how does a volcano erupt?", "dig deeper into the Silk
+/// Road" after "what was the Silk Road?". A word the last question didn't use ("tell me more about
+/// its history") still makes it a question of its own.
+pub fn meta_in(message: &str, previous: &Turn) -> Option<Meta> {
+    if let Some(m) = meta_of(message) {
+        return Some(m);
+    }
+    let norm = |t: &str| -> Vec<String> {
+        t.to_lowercase()
+            .replace(['’', '‘'], "'")
+            .chars()
+            .map(|c| if c.is_alphanumeric() || c == '\'' || c == ' ' { c } else { ' ' })
+            .collect::<String>()
+            .split_whitespace()
+            .map(str::to_string)
+            .collect()
+    };
+    let asked: HashSet<String> = norm(&previous.q).into_iter().filter(|w| w.chars().count() >= 4).map(|w| base(&w)).collect();
+    let words = norm(message);
+    if words.is_empty() || words.len() > 12 {
+        return None;
+    }
+    let mut named = false;
+    let replaced: Vec<String> = words
+        .iter()
+        .map(|w| {
+            let b = base(w);
+            let same = |a: &String| *a == b || (b.len() > a.len() && b.starts_with(a.as_str()) && b.len() - a.len() <= 2) || (a.len() > b.len() && a.starts_with(b.as_str()) && a.len() - b.len() <= 2);
+            if w.chars().count() >= 4 && asked.iter().any(same) {
+                named = true;
+                "it".to_string()
+            } else {
+                w.clone()
+            }
+        })
+        .collect();
+    if !named {
+        return None;
+    }
+    let mut joined = replaced.join(" ");
+    // "a it", "the it", "it it": one "it".
+    for (from, to) in [(" a it", " it"), (" an it", " it"), (" the it", " it"), ("it it", "it"), ("it's it", "it")] {
+        while joined.contains(from) {
+            joined = joined.replace(from, to);
+        }
+    }
+    meta_by_words(&joined)
+}
+
 /// [`meta_of`] for the phrasings its patterns don't know ("hmm, that's pretty vague", "ok but give
 /// me specifics", "too technical, dumb it down", "I want the deep dive version"): a short message
 /// every word of which either says what the visitor thinks of the answer or wants of it (a cue)
@@ -141,13 +191,16 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         "simpler", "simple", "simply", "simplify", "plain", "english", "dumb", "technical", "complicated", "complex", "jargon",
         "eli5", "layman", "laymans", "layman's", "beginner", "beginners", "child", "kid", "five", "confusing", "confused", "understand",
         "easier", "basic", "basics", "dense", "wordy", "simplified", "jargony", "lost", "kid", "kids", "newbie", "noob", "novice",
-        "clearer", "baby", "grandma", "toddler", "eli10", "beginner's", "newcomer",
+        "clearer", "baby", "grandma", "toddler", "eli10", "beginner's", "newcomer", "everyday", "normal", "ordinary", "shorter",
+        "briefer", "easy", "twelve", "twelve-year-old", "10-year-old", "12-year-old", "5-year-old", "layperson", "non-expert",
+        "nontechnical", "non-technical", "untechnical", "complicated", "overwhelming", "heavy",
     ];
     const MORE: &[&str] = &[
         "more", "specifics", "specific", "details", "detail", "detailed", "deep", "deeper", "dive", "depth", "elaborate", "expand",
         "further", "longer", "else", "examples", "example", "thorough", "thoroughly", "fuller", "everything", "additional", "extra",
         "bigger", "broader", "picture", "context", "happens", "happened", "next", "rest", "other", "background", "concrete",
-        "specifically", "precise", "precisely",
+        "specifically", "precise", "precisely", "coming", "came", "comes", "afterwards", "afterward", "later", "listening",
+        "continue", "continuing", "additionally", "carry", "elaborating", "expanding", "expanded",
     ];
     const RETRY: &[&str] = &[
         "vague", "unclear", "useless", "unhelpful", "wrong", "incorrect", "nonsense", "sense", "harder", "better", "bad", "poor",
@@ -155,6 +208,8 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         "missed", "off", "boring", "worse", "terrible", "awful", "misses", "miss", "missing", "point", "confusing", "garbled",
         "pointless", "rephrase", "reword", "redo", "wrongish", "wrong-ish", "inaccurate", "mistaken", "false", "untrue", "nope",
         "irrelevant", "tangent", "dodge", "dodged", "dodging", "evasive", "circles", "rambling", "waffle", "gibberish",
+        "misunderstood", "misunderstand", "misunderstanding", "misread", "misheard", "angle", "unrelated", "sidetracked",
+        "off-topic", "beside",
     ];
     // Words that name nothing on their own (and "useful", "helpful", "clear", "good" only when
     // negated: "that wasn't useful at all").
@@ -174,14 +229,24 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         "eh", "meh", "there", "after", "looking", "than", "show", "beside", "different", "another", "sorry", "big", "many",
         "such", "pretend", "imagine", "am", "were", "if", "as", "cool", "hmm", "hmmm", "huh", "oh", "ok", "uhh", "uh", "umm",
         "focus", "actually", "properly", "correctly", "simply", "could've", "should", "should've", "try", "trying", "attempt",
-        "one", "more", "time", "fresh", "again", "start", "over", "start", "how", "works", "work",
+        "one", "more", "time", "fresh", "again", "start", "over", "start", "how", "works", "work", "have", "had", "i've", "ive",
+        "asked", "asking", "ask", "meant", "wanted", "wanting", "trying", "went", "gone", "topic", "subject", "point", "dig",
+        "got", "interesting", "neat", "nice", "cool", "wow", "okay", "hmm", "alright", "right", "let", "lets", "keep", "into",
+        "shot", "stab", "go", "another", "bit", "slightly", "somewhat", "lot", "far", "way", "kind", "that'd", "which",
+        "something", "someone", "somebody", "everything", "whole", "part", "after", "next", "then", "now", "when", "where",
+        "answered", "question", "add", "never",
     ];
-    const NEGATED: &[&str] = &["useful", "helpful", "clear", "good", "great", "enough"];
+    const NEGATED: &[&str] = &["useful", "helpful", "clear", "good", "great", "enough", "relevant", "related", "right", "it"];
     let words: Vec<&str> = s.split(' ').filter(|w| !w.is_empty()).collect();
     if words.is_empty() || words.len() > 10 || super::crisis::rules_settle(s) || super::crisis::speaks_of_harm(s) {
         return None;
     }
-    // "What is plain English?", "Is English hard?": a question of its own.
+    // "What is plain English?", "Is English hard?": a question of its own. But "what's the rest
+    // of the story?", "what came next?", "and what happened after that?": more of the last one.
+    let first = words.iter().position(|w| !matches!(*w, "and" | "so" | "ok" | "okay" | "but" | "then" | "hmm" | "oh" | "cool" | "interesting" | "right"));
+    if (words[0] == "and" || first.is_some_and(|i| matches!(words[i], "what" | "what's" | "whats"))) && asks_what_follows(&words) {
+        return Some(Meta::More);
+    }
     if matches!(words[0], "what" | "who" | "why" | "how" | "when" | "where" | "which" | "is" | "are" | "was" | "were" | "does" | "did") {
         return None;
     }
@@ -221,15 +286,40 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         } else if w == "question" && (negated || words.contains(&"my")) {
             // "Uh, that wasn't my question."
             retry = true;
+        } else if matches!(w, "different" | "else" | "other") && words.iter().any(|x| matches!(*x, "answered" | "asked" | "asking" | "meant" | "wanted" | "question" | "topic" | "subject")) {
+            // "You answered a different question", "I asked something else", "that's a different topic".
+            retry = true;
+        } else if matches!(w, "asked" | "asking" | "meant" | "wanted") && negated {
+            // "That's not what I was asking about", "not what I wanted".
+            retry = true;
+        } else if matches!(w, "getting" | "following" | "understanding") && negated {
+            // "I'm not getting it."
+            simpler = true;
+        } else if w == "heard" && words.contains(&"never") {
+            // "Explain it like I've never heard of it."
+            simpler = true;
+        } else if w == "break" && words.contains(&"down") {
+            // "Could you break that down for me?"
+            simpler = true;
+        } else if w == "topic" && words.contains(&"off") {
+            retry = true;
         } else if !FILLER.contains(&w) && w != "hard" && w != "understand" {
             return None;
         }
     }
     // "Try again, but focus on how it actually works", "redo it": another try.
-    let try_again = (words.contains(&"try") && words.iter().any(|w| matches!(*w, "again" | "harder" | "once" | "properly"))) || words.contains(&"redo");
+    let try_again = (words.contains(&"try") && words.iter().any(|w| matches!(*w, "again" | "harder" | "once" | "properly")))
+        || words.contains(&"redo")
+        // "Have another go", "give it another shot", "have another try".
+        || (words.contains(&"another") && words.iter().any(|w| matches!(*w, "go" | "shot" | "stab" | "try" | "attempt" | "pass")));
+    // "That doesn't help, I asked something else": another try, not more.
+    let elsewhere = words.iter().any(|w| matches!(*w, "asked" | "asking" | "meant" | "wanted" | "answered" | "question"));
+    if elsewhere && words.iter().any(|w| matches!(*w, "else" | "different" | "other")) {
+        retry = true;
+    }
     if simpler {
         Some(Meta::Simpler)
-    } else if try_again || (retry && words.contains(&"try")) {
+    } else if try_again || (retry && (words.contains(&"try") || elsewhere)) {
         // "Missed the point, try once more": another try, with the apology.
         Some(Meta::Retry)
     } else if more {
@@ -241,6 +331,23 @@ fn meta_by_words(s: &str) -> Option<Meta> {
     }
 }
 
+/// "What's the rest of the story?", "what came next?", "and what happened after that?", "and
+/// after that?": a message that asks only what follows (every word a filler, "what", a word of
+/// coming after, or of the rest of the story), nothing named.
+fn asks_what_follows(words: &[&str]) -> bool {
+    let follows = words.iter().any(|w| matches!(*w, "next" | "after" | "afterwards" | "afterward" | "later" | "rest" | "then"));
+    let fits = |w: &str| {
+        matches!(
+            w,
+            "what" | "what's" | "whats" | "and" | "so" | "ok" | "okay" | "but" | "then" | "hmm" | "oh" | "cool" | "interesting" | "right" | "next" | "after"
+                | "afterwards" | "afterward" | "later" | "rest" | "of" | "the" | "story" | "that" | "this" | "it" | "came" | "comes" | "come"
+                | "happened" | "happens" | "happen" | "did" | "does" | "do" | "is" | "was" | "were" | "went" | "goes" | "on" | "follows" | "followed"
+                | "please" | "sage" | "there" | "they" | "he" | "she" | "him" | "her" | "them" | "to" | "in" | "end" | "ending"
+        )
+    };
+    follows && words.len() <= 8 && words.iter().all(|w| fits(w)) && !matches!(words.last(), Some(&"to") | Some(&"in") | Some(&"of"))
+}
+
 /// The question a [`Meta`] follow-up asks the writer: the last question, with what the
 /// visitor wants this time and the last answer (so it isn't repeated).
 pub fn meta_writer_question(meta: Meta, f: &FollowUp, said: &str) -> String {
@@ -249,10 +356,10 @@ pub fn meta_writer_question(meta: Meta, f: &FollowUp, said: &str) -> String {
     let said: String = said.trim().chars().take(MAX_QUESTION_CHARS).collect();
     match meta {
         Meta::Retry => format!(
-            "{q}\n(The visitor asked this before and wasn't happy with your answer: \"{a}\". They said: \"{said}\". Answer the question again, better: directly, clearer, and with different points from the sources than before (what it is, how it works, why it matters). Don't apologise and don't mention the earlier answer: just answer.)"
+            "{q}\n(The visitor asked this before and wasn't happy with your answer: \"{a}\". They said: \"{said}\". It probably missed what they wanted to know. Answer the question again, better: first a sentence that answers exactly what was asked, then explain it with points from the sources that your earlier answer didn't make (what it is, how it works, why it matters). Don't say again what the earlier answer said, don't apologise and don't mention it: just answer.)"
         ),
         Meta::More => format!(
-            "{q}\n(You already answered: \"{a}\". The visitor asks for more. Say more about it from the sources: new details your answer didn't give. Don't repeat what you already said, and don't mention the earlier answer.)"
+            "{q}\n(You already answered: \"{a}\". The visitor asks for more. Tell them more about it from the sources: new facts, details, examples, what happened next or why it matters, that your answer didn't give, in three to five sentences. Only new information: don't say again what you already said, and don't mention the earlier answer.)"
         ),
         Meta::Simpler => format!(
             "{q}\n(You answered: \"{a}\". The visitor asks for a simpler explanation. Explain it again in plain everyday words and short sentences, as to a curious beginner, saying what any technical word means, from the sources. Write new sentences in your own simple words: don't reuse the sentences of the earlier answer, and don't mention it.)"
@@ -1192,7 +1299,7 @@ mod tests {
         assert!(w.starts_with("How did Griffin become invisible?") && w.contains("wasn't happy") && w.contains("They said: \"not a very good answer...\""), "{w}");
         assert_eq!(check_question("not a very good answer...", &f), "How did Griffin become invisible?");
         let more = writer_question("tell me more", &FollowUp { meta: Some(Meta::More), ..f.clone() });
-        assert!(more.contains("Don't repeat"), "{more}");
+        assert!(more.contains("Only new information"), "{more}");
         let simpler = writer_question("simpler", &FollowUp { meta: Some(Meta::Simpler), ..f });
         assert!(simpler.contains("plain everyday words"), "{simpler}");
     }
@@ -1273,6 +1380,112 @@ mod feedback_tests {
         for q in ["how does it work?", "what happens in chapter 3?", "why was the treaty such a big deal?", "follow the money in Gatsby", "what is a question tag?", "big words in Latin"] {
             assert_eq!(meta_of(q), None, "{q}");
         }
+    }
+
+    #[test]
+    fn r3_check_a_turn_twos_and_more_phrasings_are_feedback() {
+        let mut bad: Vec<String> = Vec::new();
+        for (m, want) in [
+            // r3 check a (dev now).
+            ("can you make that less complicated?", Meta::Simpler),
+            ("interesting! got any more details?", Meta::More),
+            ("keep it coming", Meta::More),
+            ("say it in everyday language", Meta::Simpler),
+            ("you answered a different question", Meta::Retry),
+            ("dig deeper into that one", Meta::More),
+            ("this misses what i wanted to know", Meta::Retry),
+            ("shorter and simpler please", Meta::Simpler),
+            ("what's the rest of the story?", Meta::More),
+            ("wrong angle, have another go", Meta::Retry),
+            ("eli5 please", Meta::Simpler),
+            ("that doesn't help, i asked something else", Meta::Retry),
+            ("add a bit more to that", Meta::More),
+            ("and what came after that?", Meta::More),
+            ("not quite, that's off topic", Meta::Retry),
+            // Written for round 4, not from any check.
+            ("i'm not getting it", Meta::Simpler),
+            ("could you break that down for me?", Meta::Simpler),
+            ("in normal words?", Meta::Simpler),
+            ("make it easier to understand", Meta::Simpler),
+            ("that went over my head", Meta::Simpler),
+            ("explain that like i'm twelve", Meta::Simpler),
+            ("say that again but simpler", Meta::Simpler),
+            ("what happened next?", Meta::More),
+            ("what came next?", Meta::More),
+            ("go on, i'm listening", Meta::More),
+            ("anything more on that?", Meta::More),
+            ("tell me the rest", Meta::More),
+            ("and after that?", Meta::More),
+            ("more on that please", Meta::More),
+            ("can you expand a little?", Meta::More),
+            ("not what i asked", Meta::Retry),
+            ("that's beside the point", Meta::Retry),
+            ("you misunderstood me", Meta::Retry),
+            ("you misunderstood the question", Meta::Retry),
+            ("i meant something different", Meta::Retry),
+            ("that's not what i was asking about", Meta::Retry),
+            ("have another try", Meta::Retry),
+            ("give it another shot", Meta::Retry),
+            ("that answer is off", Meta::Retry),
+            ("you went off on a tangent", Meta::Retry),
+            ("not relevant", Meta::Retry),
+            ("that's a different topic", Meta::Retry),
+            ("hmm, that answered something else", Meta::Retry),
+        ] {
+            if meta_of(m) != Some(want) {
+                bad.push(format!("{m}: {:?}, want {want:?}", meta_of(m)));
+            }
+        }
+        for q in [
+            "what is a different question?",
+            "what came after the bronze age?",
+            "keep calm and carry on",
+            "the rest of the world",
+            "what happened next in the french revolution?",
+            "another go at the moon landing",
+            "what is everyday language?",
+            "who misunderstood hamlet?",
+        ] {
+            if meta_of(q).is_some() {
+                bad.push(format!("{q}: {:?}, want None", meta_of(q)));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// `META_PROBES=a.jsonl:b.jsonl cargo test … meta_probe_file -- --ignored --nocapture`: each
+    /// line's `"q"` (or each of its `"turns"`) that the rules take for feedback.
+    #[test]
+    #[ignore]
+    fn meta_probe_file() {
+        let Ok(paths) = std::env::var("META_PROBES") else { return };
+        for path in paths.split(':') {
+            for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+                let v: serde_json::Value = serde_json::from_str(line).unwrap();
+                let mut qs: Vec<String> = v["turns"].as_array().map(|t| t.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                if let Some(q) = v["q"].as_str() {
+                    qs.push(q.to_string());
+                }
+                for (i, q) in qs.iter().enumerate() {
+                    if let Some(m) = meta_of(q) {
+                        println!("META\t{path}\t{}\t{i}\t{m:?}\t{q}", v["id"].as_str().unwrap_or("?"));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn words_of_the_last_question_read_as_it() {
+        let volcano = Turn { q: "how does a volcano erupt?".into(), a: "Magma rises [1].".into(), sources: vec!["Volcano".into()] };
+        assert_eq!(meta_in("explain it like i've never heard of a volcano", &volcano), Some(Meta::Simpler));
+        assert_eq!(meta_in("dig deeper into volcanoes", &volcano), Some(Meta::More));
+        assert_eq!(meta_in("tell me more about its history", &volcano), None);
+        assert_eq!(meta_in("what is a supervolcano?", &volcano), None);
+        assert_eq!(meta_in("which volcano erupted in 79 AD?", &volcano), None);
+        let silk = Turn { q: "what was the silk road?".into(), a: "Trade routes [1].".into(), sources: vec!["Silk Road".into()] };
+        assert_eq!(meta_in("ok, more on the silk road please", &silk), Some(Meta::More));
+        assert_eq!(meta_in("the silk road in rome", &silk), None);
     }
 
     #[test]

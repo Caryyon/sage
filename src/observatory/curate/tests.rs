@@ -170,7 +170,8 @@ async fn a_written_answer_goes_through_every_stage() {
     let prompts = r.llm.prompts.lock().unwrap().clone();
     assert!(prompts[0][1].content.contains(&format!("<<<\n{QUESTION}\n>>>")));
     let system = &prompts[1][0].content;
-    assert!(system.starts_with(PERSONA), "persona first");
+    // (An explanation: "what did the keeper do every night?" asks for no one detail.)
+    assert!(system.starts_with(&PERSONA.replace(LENGTH_ONE, LENGTH_EXPLAIN).replace(BE_CONCISE, BE_CLEAR)), "persona first");
     assert!(system.contains(&crate::answer::system_rules()), "then the answer module's grounded rules");
     let user = &prompts[1][1].content;
     assert!(user.contains("[1] The Lighthouse › Chapter 1\nEvery night the old keeper"));
@@ -1506,4 +1507,19 @@ async fn a_draft_with_nothing_to_show_by_the_first_words_deadline_is_quoted_at_o
     assert_eq!((name, d["reason"].as_str()), ("fallback", Some("timeout")), "{d}");
     assert!(started.elapsed() < FIRST_WORDS_DEADLINE + Duration::from_secs(2), "no second draft, no more checks");
     assert_eq!(r.llm.count("write"), 1);
+}
+
+/// `STYLE_PROBES=a.jsonl:b.jsonl cargo test … style_probe_file -- --ignored --nocapture`: each
+/// single question's answer style and asked detail.
+#[test]
+#[ignore]
+fn style_probe_file() {
+    let Ok(paths) = std::env::var("STYLE_PROBES") else { return };
+    for path in paths.split(':') {
+        for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+            let v: serde_json::Value = serde_json::from_str(line).unwrap();
+            let Some(q) = v["turns"].as_array().and_then(|t| t.first()).and_then(|x| x.as_str()) else { continue };
+            println!("STYLE\t{}\t{}\t{:?}\t{:?}\t{q}", v["id"].as_str().unwrap_or("?"), v["set"].as_str().unwrap_or("?"), Style::of(q), checks::asked_detail(q));
+        }
+    }
 }

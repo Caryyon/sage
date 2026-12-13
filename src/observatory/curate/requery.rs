@@ -78,7 +78,28 @@ pub fn wants_requery(question: &str) -> bool {
     let re = RE.get_or_init(|| {
         Regex::new(r"(?i)^\s*(?:(?:hi|hey|ok|okay|so|please|sage)[,!.]?\s+)*(?:in (?:plain|simple|simpler|everyday) (?:terms|words|english)[,:]?\s+)?(?:what|what's|whats|how|why|who|which|where|when|tell me|teach me|give me|explain|describe|does|do|is|are|was|were|did|should|any|are there|is there)\b").unwrap()
     });
-    (super::checks::is_explain(question) || re.is_match(question)) && !super::asks_for_a_task(question)
+    // "If I push on a wall, does the wall push back on me?": a question after a clause of its own.
+    static IF: OnceLock<Regex> = OnceLock::new();
+    let after_if = IF.get_or_init(|| Regex::new(r"(?i)^\s*(?:if|when|say|suppose|imagine)\b[^,?]{3,80},\s*").unwrap()).replace(question, "");
+    (super::checks::is_explain(question) || re.is_match(question) || re.is_match(&after_if)) && !super::asks_for_a_task(question)
+}
+
+/// Whether a general question was answered only from one book ([`super::sources::Kind::Gutenberg`]):
+/// every listed hit from the same novel or treatise, and the question names nothing of its title
+/// ("why does the same money buy less every year?" answered from *The Wealth of Nations*). Then
+/// it is searched again too, as for a question that found nothing: an encyclopedia article or
+/// a course says it better.
+pub fn one_book_only(question: &str, hits: &[Hit]) -> bool {
+    let Some(first) = hits.first() else { return false };
+    if !matches!(super::super::sources::doc_key_of_source(&first.source), Some((super::super::sources::Kind::Gutenberg, _))) {
+        return false;
+    }
+    if hits.iter().any(|h| h.source != first.source) {
+        return false;
+    }
+    let asked: HashSet<String> = words(question).into_iter().filter(|w| w.len() >= 4).collect();
+    let titled = words(&first.title).into_iter().filter(|w| w.len() >= 4 && !ASKING.contains(&w.as_str())).any(|w| asked.contains(&w));
+    !titled && super::checks::wants_explanation(question)
 }
 
 /// The search-query writer's messages.
