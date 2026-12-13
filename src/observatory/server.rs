@@ -1256,7 +1256,7 @@ async fn search(
                 // With enough new ones, the passages the last answer drew on are left out: the
                 // writer can't say the same again from them.
                 let new = leaders.iter().filter(|h| !super::curate::drawn_on(&f.previous.a, &h.text)).count();
-                if new > super::curate::UNUSED_ENOUGH {
+                if new >= super::curate::UNUSED_ENOUGH {
                     let keep: Vec<bool> = leaders.iter().map(|h| !super::curate::drawn_on(&f.previous.a, &h.text)).collect();
                     let mut k = keep.iter();
                     leaders.retain(|_| *k.next().unwrap_or(&true));

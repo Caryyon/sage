@@ -356,7 +356,7 @@ pub fn meta_writer_question(meta: Meta, f: &FollowUp, said: &str) -> String {
     let said: String = said.trim().chars().take(MAX_QUESTION_CHARS).collect();
     match meta {
         Meta::Retry => format!(
-            "{q}\n(The visitor asked this before and wasn't happy with your answer: \"{a}\". They said: \"{said}\". It probably missed what they wanted to know. Answer the question again, better: first a sentence that answers exactly what was asked, then explain it with points from the sources that your earlier answer didn't make (what it is, how it works, why it matters). Don't say again what the earlier answer said, don't apologise and don't mention it: just answer.)"
+            "{q}\n(The visitor asked this before and wasn't happy with your answer. They said: \"{said}\". It probably missed what they wanted to know. Answer the question again, better: first a sentence that answers exactly what was asked, then explain it simply and concretely from the sources (what it is, how it works, why it matters). Don't apologise and don't mention the earlier answer: just answer.)"
         ),
         Meta::More => format!(
             "{q}\n(You already answered: \"{a}\". The visitor asks for more. Tell them more about it from the sources: new facts, details, examples, what happened next or why it matters, that your answer didn't give, in three to five sentences. Only new information: don't say again what you already said, and don't mention the earlier answer.)"
