@@ -2707,6 +2707,8 @@ impl Curator {
         // the checks of the whole draft (judging them here only delays those).
         let written = std::sync::atomic::AtomicBool::new(false);
         let any_ok = std::sync::atomic::AtomicBool::new(false);
+        // How many of the early sentences the text shown so far is made of.
+        let shown_upto = std::sync::atomic::AtomicUsize::new(0);
         // (At least [`FIRST_WORDS_BUDGET`] of writing: after the model was woken up, too.)
         let first_words_by =
             deadline.checked_sub(self.cfg.timeout).map(|start| (start + FIRST_WORDS_DEADLINE).max(tokio::time::Instant::now() + FIRST_WORDS_BUDGET));
@@ -2826,6 +2828,7 @@ impl Curator {
                             let _ = tx.send(AnswerEvent::Token(rest.to_string()));
                             shown = answer;
                             any_shown.store(true, std::sync::atomic::Ordering::Relaxed);
+                            shown_upto.store(early.len(), std::sync::atomic::Ordering::Relaxed);
                         }
                     }
                 }
@@ -2833,12 +2836,12 @@ impl Curator {
         };
         let ((generated, guard, stopped), ()) = tokio::join!(gen, watch);
         let judged_early: Vec<SentenceCheck> = if late { early.iter().map(|(c, _)| c.clone()).collect() } else { Vec::new() };
-        // Sentences left out after the last one that passed stand for nothing shown: the checks
-        // of the whole draft judge them again (a strict second look may keep one).
-        while early.last().is_some_and(|(c, _)| !c.ok) {
-            early.pop();
-            early_src.pop();
-        }
+        // Only what was shown stands as judged early (with the sentences left out before it):
+        // the checks of the whole draft judge the rest again (a strict second look may keep a
+        // sentence the early checks left out).
+        let upto = shown_upto.load(std::sync::atomic::Ordering::Relaxed);
+        early.truncate(upto);
+        early_src.truncate(upto);
         if tx.is_closed() {
             return Outcome::Gone;
         }
