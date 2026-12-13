@@ -246,6 +246,9 @@ pub struct Shared {
     pub generation: AtomicU64,
     snapshot: Mutex<Option<CachedSnapshot>>,
     snapshot_build: tokio::sync::Mutex<()>,
+    /// `/api/recent` answers by query, minute and generation; held while one is computed, so
+    /// at most one is computed at a time ([`super::recent::Cache`]).
+    recent_cache: tokio::sync::Mutex<super::recent::Cache>,
     pub viewers: AtomicUsize,
     /// Open event streams per client key.
     streams: Mutex<std::collections::HashMap<String, usize>>,
@@ -295,6 +298,7 @@ impl Shared {
             generation: AtomicU64::new(now_secs()),
             snapshot: Mutex::new(None),
             snapshot_build: tokio::sync::Mutex::new(()),
+            recent_cache: tokio::sync::Mutex::new(super::recent::Cache::default()),
             viewers: AtomicUsize::new(0),
             streams: Mutex::new(std::collections::HashMap::new()),
             started: Instant::now(),
@@ -583,15 +587,26 @@ async fn status_api(State(s): State<Arc<Shared>>) -> Response {
     ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response()
 }
 
-/// What was learned lately ([`super::recent`]): JSON, cached briefly.
+/// What was learned lately ([`super::recent`]): JSON, cached briefly. Public and unmetered, so
+/// it is cheap by construction: the clock is taken to the minute, each distinct query is
+/// computed at most once a minute (and again when the brain changes), and only one is computed
+/// at a time (others wait, then mostly hit the cache). A computation is a scan of the source
+/// records plus at most `limit × passages` passages: tens of milliseconds on the live store.
 async fn recent_api(State(s): State<Arc<Shared>>, q: Option<Query<super::recent::RecentQuery>>) -> Response {
     let Some(Query(q)) = q else {
         return json_error(StatusCode::BAD_REQUEST, "bad_query", "since, limit and passages are whole numbers.");
     };
+    let now = super::recent::Cache::minute(now_secs());
+    let w = q.window(now);
+    let generation = s.generation.load(Ordering::Relaxed);
+    let mut cache = s.recent_cache.lock().await;
+    if let Some(body) = cache.get(&w, now, generation) {
+        return ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, super::recent::CACHE_CONTROL)], body).into_response();
+    }
     let me = Arc::clone(&s);
+    let win = w.clone();
     let body = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
-        let now = now_secs();
-        let w = q.window(now);
+        let w = win;
         let reader = me.reader();
         let value = match reader.store().map_err(|e| e.to_string())? {
             Some(store) => super::recent::for_server(store, &me.data_dir, w, now),
@@ -601,7 +616,12 @@ async fn recent_api(State(s): State<Arc<Shared>>, q: Option<Query<super::recent:
     })
     .await
     .map_err(|e| e.to_string())
-    .and_then(|r| r);
+    .and_then(|r| r)
+    .map(Bytes::from);
+    if let Ok(body) = &body {
+        cache.put(w, now, generation, body.clone());
+    }
+    drop(cache);
     match body {
         Ok(body) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, super::recent::CACHE_CONTROL)], body).into_response(),
         Err(e) => {
@@ -1690,8 +1710,16 @@ mod tests {
         assert_eq!(r.status(), 200);
         assert_eq!(r.headers()[header::CACHE_CONTROL], super::super::recent::CACHE_CONTROL);
         assert!(r.headers().contains_key("content-security-policy"));
-        let j: serde_json::Value = r.json().await.unwrap();
+        let body = r.bytes().await.unwrap();
+        let j: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        // The same query again within the minute: the same answer, from the cache.
+        let again = client.get(format!("{base}/api/recent?passages=2")).send().await.unwrap().bytes().await.unwrap();
+        if j["at"].as_u64() == Some(super::super::recent::Cache::minute(now_secs())) {
+            assert_eq!(again, body);
+            assert_eq!(s.recent_cache.lock().await.len(), 1);
+        }
         assert_eq!(j["schema"], 1);
+        assert_eq!(j["at"].as_u64().unwrap() % 60, 0, "the clock to the minute");
         let sources = j["sources"].as_array().unwrap();
         let origins: Vec<&str> = sources.iter().map(|x| x["origin"].as_str().unwrap()).collect();
         // The private file is never listed; newest first (same second: later learned first).

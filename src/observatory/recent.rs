@@ -101,6 +101,45 @@ impl RecentQuery {
     }
 }
 
+/// Recent answers, so a public, unmetered route stays cheap (see `recent_api` in the server):
+/// keyed by the clamped query, the minute and the snapshot generation; only the current
+/// minute's are kept, at most [`Cache::MAX`].
+#[derive(Default)]
+pub struct Cache {
+    entries: Vec<(Window, u64, u64, axum::body::Bytes)>,
+}
+
+impl Cache {
+    /// Seconds the clock is rounded down to (and an answer is reused for).
+    pub const TTL: u64 = 60;
+    pub const MAX: usize = 32;
+
+    /// `now` rounded down to the minute: every request within it sees the same window.
+    pub fn minute(now: u64) -> u64 {
+        now / Self::TTL * Self::TTL
+    }
+
+    pub fn get(&self, w: &Window, minute: u64, generation: u64) -> Option<axum::body::Bytes> {
+        self.entries.iter().find(|(ew, m, g, _)| ew == w && *m == minute && *g == generation).map(|e| e.3.clone())
+    }
+
+    pub fn put(&mut self, w: Window, minute: u64, generation: u64, body: axum::body::Bytes) {
+        self.entries.retain(|(_, m, g, _)| *m == minute && *g == generation);
+        if self.entries.len() >= Self::MAX {
+            self.entries.remove(0);
+        }
+        self.entries.push((w, minute, generation, body));
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
 /// The response body for `w` over `store` (see the module docs). `origin_of` and `doc_of` are
 /// [`super::guard::origin_of_source`] and [`super::sources::doc_info`] in the server.
 pub fn recent(
@@ -228,6 +267,26 @@ mod tests {
         assert_eq!(w, Window { since: now, until: Some(now), limit: MAX_LIMIT, passages: 0, shelves: vec!["encyclopedia".into(), "courses".into()] });
         // Early clocks don't underflow.
         assert_eq!(RecentQuery::default().window(5).since, 0);
+    }
+
+    #[test]
+    fn the_cache_keeps_this_minute_and_generation_only() {
+        let w = |since| Window { since, until: None, limit: 1, passages: 0, shelves: vec![] };
+        let b = |s: &'static str| axum::body::Bytes::from_static(s.as_bytes());
+        assert_eq!(Cache::minute(119), 60);
+        assert_eq!(Cache::minute(120), 120);
+        let mut c = Cache::default();
+        c.put(w(1), 60, 7, b("a"));
+        assert_eq!(c.get(&w(1), 60, 7), Some(b("a")));
+        assert_eq!(c.get(&w(2), 60, 7), None, "another query");
+        assert_eq!(c.get(&w(1), 120, 7), None, "the next minute");
+        assert_eq!(c.get(&w(1), 60, 8), None, "the brain changed");
+        c.put(w(2), 120, 7, b("b"));
+        assert_eq!(c.len(), 1, "older minutes are dropped");
+        for i in 0..(Cache::MAX as u64 + 10) {
+            c.put(w(100 + i), 120, 7, b("x"));
+        }
+        assert_eq!(c.len(), Cache::MAX, "bounded");
     }
 
     #[test]
