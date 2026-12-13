@@ -9,7 +9,7 @@
 //! | `wikibooks` | Courses      | Wikibooks' featured, then completed books, by chapter ([`wiki`]) | CC BY-SA 4.0                   |
 //! | `docs`      | Docs         | open documentation from repositories: Markdown, reST, DocBook ([`docs`]) | MIT / Apache-2.0 / BSD-3-Clause / PSF-2.0 / PostgreSQL, CC BY 4.0, CC BY-SA 2.5 |
 //! | `openstax`  | Courses      | OpenStax textbooks whose repository and book both say CC BY 4.0 ([`openstax`]) | CC BY 4.0 |
-//! | `govnews`   | News         | NASA, NOAA, USGS and CDC news, a rolling window ([`govnews`]) | public domain (US federal government work) |
+//! | `govnews`   | News         | NASA, NOAA, USGS, CDC, VOA and NSF news, a rolling window ([`govnews`]) | public domain (US federal government work) |
 //! | `arxiv`     | Research     | arXiv abstracts (metadata only), a rolling window ([`arxiv`]) | CC0 1.0 |
 //! | `wikisource`| Documents    | public-domain primary sources on Wikisource ([`history`]) | public domain |
 //!

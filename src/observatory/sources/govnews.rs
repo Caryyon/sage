@@ -1,8 +1,10 @@
-//! US federal science and health news (the News shelf, with Wikinews): the agencies of
-//! `data/observatory/sources/govnews.txt` (NASA, NOAA, USGS, CDC), read from their official
-//! feeds. Works of the US federal government are in the public domain (17 U.S.C. 105); an
-//! article that marks any of its text as someone else's is skipped ([`super::marks_third_party`]),
-//! and images are never read. The shelf is a rolling window: the newest articles of each agency
+//! US federal news (the News shelf, with Wikinews): the agencies of
+//! `data/observatory/sources/govnews.txt` (NASA, NOAA, USGS, CDC, the Voice of America, NSF),
+//! read from their official feeds. Works of the US federal government are in the public domain
+//! (17 U.S.C. 105); an article that marks any of its text as someone else's is skipped
+//! ([`super::marks_third_party`]), as is one with a credit line that is not the agency's own or
+//! one naming a wire service it republishes under licence ([`credit_problem`]: VOA carries AP,
+//! Reuters and AFP copy), and images are never read. The shelf is a rolling window: the newest articles of each agency
 //! are kept, the oldest forgotten ([`super::super::shelves`]).
 
 use super::wiki::{long_date, news_title};
@@ -38,6 +40,14 @@ pub struct Agency {
     pub main: Vec<String>,
     pub min_words: usize,
     pub attribution: String,
+    /// Names the agency goes by: a credit line that names it is its own ([`credit_problem`]).
+    pub own: Vec<String>,
+    /// News agencies (wire services) and others whose copy the agency republishes under licence:
+    /// an article naming any of them anywhere (title, byline, text) is skipped.
+    pub wire: Vec<String>,
+    /// Page mode: CSS selectors of the byline. When set, an article needs a byline (or a note
+    /// that it is the agency's own) and no byline may name a wire service.
+    pub byline: Vec<String>,
 }
 
 pub fn parse_list(text: &str) -> Result<Vec<Agency>, String> {
@@ -74,6 +84,12 @@ pub fn parse_list(text: &str) -> Result<Vec<Agency>, String> {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(120),
             attribution: s.need("attribution")?.to_string(),
+            own: match list("own") {
+                o if o.is_empty() => vec![s.need("title")?.to_string()],
+                o => o,
+            },
+            wire: list("wire"),
+            byline: list("byline"),
         });
     }
     Ok(out)
@@ -266,6 +282,121 @@ pub fn cdc_media_id(link: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Phrases of a credit line: the article (or part of it) is someone else's work, or was
+/// reported with someone else. A sentence holding one is fine only when it names the agency
+/// itself ("adapted from the original VOA Mandarin article", "VOA's … contributed").
+pub const CREDIT_PHRASES: &[&str] = &[
+    "contributed to this report",
+    "contributed to this story",
+    "contributed to this article",
+    "contributed reporting",
+    "contributed to the reporting",
+    "additional reporting",
+    "with reporting by",
+    "reporting by",
+    "information for this report",
+    "information in this report",
+    "information from this report",
+    "some information",
+    "material for this report",
+    "material from",
+    "report came from",
+    "this report includes",
+    "this report contains",
+    "wire services",
+    "wire reports",
+    "news agencies",
+    "agencies contributed",
+    "originally published",
+    "originally appeared",
+    "first published",
+    "first appeared",
+    "adapted from",
+    "republished",
+    "reprinted",
+    "courtesy of",
+];
+
+/// Whether `word` is in `text` as a whole word (not inside another). Names of four letters or
+/// fewer ("AP", "AFP", "dpa") are matched as written; longer ones ignoring case.
+pub fn has_word(text: &str, word: &str) -> bool {
+    let w = word.trim();
+    if w.is_empty() {
+        return false;
+    }
+    let exact = w.chars().count() <= 4;
+    let (hay, needle) = if exact { (text.to_string(), w.to_string()) } else { (text.to_lowercase(), w.to_lowercase()) };
+    let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    let mut from = 0;
+    while let Some(at) = hay[from..].find(&needle) {
+        let a = from + at;
+        let e = a + needle.len();
+        if boundary(hay[..a].chars().next_back()) && boundary(hay[e..].chars().next()) {
+            return true;
+        }
+        from = a + needle.len().max(1);
+        while !hay.is_char_boundary(from) {
+            from += 1;
+        }
+    }
+    false
+}
+
+/// The sentences of a text (split at full stops, ! ? and line ends: "U.S." splits a sentence
+/// too, which only ever makes a credit line stricter).
+fn sentences(text: &str) -> impl Iterator<Item = &str> {
+    text.split(['.', '!', '?', '\n']).map(str::trim).filter(|s| !s.is_empty())
+}
+
+/// Why an article's credit makes it someone else's work, if it does (conservative: when in
+/// doubt, skip). `bylines` are the page's bylines (`None` when the agency has none to read):
+///
+/// 1. a wire service of `agency.wire` named anywhere: the title, a byline, the text;
+/// 2. a credit line ([`CREDIT_PHRASES`]) in a sentence that does not name the agency itself;
+/// 3. an agency with a byline selector: no byline, unless the text notes it is the agency's
+///    own (a sentence naming it with "original"), is not known to be the agency's own work.
+pub fn credit_problem(agency: &Agency, title: &str, body: &str, bylines: Option<&[String]>) -> Option<String> {
+    let names = bylines.unwrap_or_default();
+    for w in &agency.wire {
+        if has_word(title, w) || names.iter().any(|b| has_word(b, w)) || has_word(body, w) {
+            return Some(format!("names a wire service ({w})"));
+        }
+    }
+    let own = |s: &str| agency.own.iter().any(|o| has_word(s, o));
+    for s in sentences(body) {
+        let l = s.to_lowercase();
+        if let Some(p) = CREDIT_PHRASES.iter().find(|p| l.contains(*p)) {
+            if !own(s) {
+                return Some(format!("a credit line (“{p}”) that is not {}'s", agency.title));
+            }
+        }
+    }
+    if bylines.is_some_and(|b| b.is_empty()) && !agency.byline.is_empty() && !sentences(body).any(|s| own(s) && s.to_lowercase().contains("original")) {
+        return Some(format!("no byline, nothing to say it is {}'s own", agency.title));
+    }
+    None
+}
+
+/// The bylines of an article page: the text of each element of `selectors`, without "By".
+pub fn bylines(html: &str, selectors: &[String]) -> Vec<String> {
+    let doc = scraper::Html::parse_document(html);
+    let mut out: Vec<String> = Vec::new();
+    for sel in selectors {
+        let Ok(s) = scraper::Selector::parse(sel) else { continue };
+        for el in doc.select(&s) {
+            let t = el.text().collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+            let t = match t.strip_prefix("By") {
+                Some(rest) if rest.is_empty() || rest.starts_with(' ') => rest.trim().to_string(),
+                _ => t,
+            };
+            if !t.is_empty() && !out.contains(&t) {
+                out.push(t);
+            }
+        }
+    }
+    out
+}
+
 /// An article as a document, or why not.
 pub fn article_doc(
     agency: &Agency,
@@ -290,6 +421,9 @@ pub fn article_doc(
         return Err(format!(
             "{title}: marks content as someone else's (“{mark}”)"
         ));
+    }
+    if let Some(why) = credit_problem(agency, title, body, None) {
+        return Err(format!("{title}: {why}"));
     }
     let full = news_title(&format!("{title} — {}", agency.title), date);
     let text = format!(
@@ -330,6 +464,20 @@ pub fn main_text(html: &str, selectors: &[String], min_words: usize) -> Option<S
         }
     }
     None
+}
+
+/// The document of an article page (`Mode::Page`): its main part, its credit checked (with
+/// its bylines, when the agency has a byline selector).
+pub fn page_doc(agency: &Agency, title: &str, date: &str, link: &str, html: &str) -> Result<NewDoc, String> {
+    let Some(body) = main_text(html, &agency.main, agency.min_words) else {
+        return Err(format!("{title}: no main text found"));
+    };
+    if !agency.byline.is_empty() {
+        if let Some(why) = credit_problem(agency, title, &body, Some(&bylines(html, &agency.byline))) {
+            return Err(format!("{title}: {why}"));
+        }
+    }
+    article_doc(agency, title, date, link, &body, link)
 }
 
 /// The items of `agency`'s feeds (each feed one request), newest first, wanted ones only.
@@ -374,10 +522,7 @@ pub async fn fetch(
                 Ok(b) => String::from_utf8_lossy(&b).into_owned(),
                 Err(e) => return skip(e),
             };
-            match main_text(&html, &agency.main, agency.min_words) {
-                Some(body) => Ok(article_doc(agency, title, date, link, &body, link)),
-                None => Ok(Err(format!("{title}: no main text found"))),
-            }
+            Ok(page_doc(agency, title, date, link, &html))
         }
         Mode::Cdc => {
             let Some(id) = cdc_media_id(link) else {
@@ -533,5 +678,129 @@ pub(crate) mod tests {
         assert!(
             md.starts_with("NASA astronauts") && !md.contains("Menu") && !md.contains("Footer")
         );
+    }
+
+    const VOA_FEED: &str = include_str!("../../../tests/fixtures/govnews/voa-top.xml");
+    const VOA_PAGE: &str = include_str!("../../../tests/fixtures/govnews/voa-article.html");
+    const VOA_NO_BYLINE: &str = include_str!("../../../tests/fixtures/govnews/voa-no-byline.html");
+    const NSF_FEED: &str = include_str!("../../../tests/fixtures/govnews/nsf-news.xml");
+    const NSF_PAGE: &str = include_str!("../../../tests/fixtures/govnews/nsf-article.html");
+
+    fn agency(id: &str) -> Agency {
+        builtin_agencies().into_iter().find(|a| a.id == id).unwrap()
+    }
+
+    /// The VOA page with its last paragraph followed by `extra` (HTML).
+    fn voa_with(extra: &str) -> String {
+        let at = VOA_PAGE.rfind("</p>").unwrap() + 4;
+        format!("{}{extra}{}", &VOA_PAGE[..at], &VOA_PAGE[at..])
+    }
+
+    const VOA_URL: &str = "https://www.voanews.com/a/serbia-extradites-russian-accused-in-50m-us-fraud-scheme/8232602.html";
+
+    #[test]
+    fn voa_and_nsf_are_listed_with_their_licences() {
+        let voa = agency("voa");
+        assert_eq!((voa.mode, voa.feeds.as_slice()), (Mode::Page, &["https://www.voanews.com/api/".to_string()][..]));
+        assert!(voa.own.contains(&"VOA".to_string()) && voa.wire.iter().any(|w| w == "AP") && voa.wire.iter().any(|w| w == "Reuters"));
+        assert!(!voa.byline.is_empty());
+        let nsf = agency("nsf");
+        assert!(nsf.attribution.starts_with("Courtesy: U.S. National Science Foundation"));
+        assert_eq!(agency("nasa").own, vec!["NASA".to_string()], "own defaults to the title");
+        assert!(builtin_agencies().iter().all(|a| a.id != "nih"), "NIH blocks this crawler");
+        assert!(LIST.contains("voanews.com/p/5338.html") && LIST.contains("nsf.gov/policies/digital"));
+    }
+
+    #[test]
+    fn voa_feed_and_page_parse() {
+        let voa = agency("voa");
+        let items: Vec<FeedItem> = parse_feed(VOA_FEED).into_iter().filter(|i| wanted(&voa, i)).collect();
+        assert_eq!(items.len(), 5, "{items:?}");
+        assert_eq!(items[0].date, "2026-12-11");
+        assert!(items[0].title.starts_with("France’s UN ambassador tells VOA"));
+        // The same story twice (an article, then its video page): one key, the article first.
+        assert_eq!(news_key(&voa, &items[0].date, &items[0].title), news_key(&voa, &items[1].date, &items[1].title));
+        assert!(items[0].link.ends_with("/8233955.html"));
+        assert_eq!(items.iter().find(|i| i.title.starts_with("Rubio")).unwrap().title, "Rubio tells VOA U.S. has ‘no quarrel’ with Iranian people, criticizes Tehran’s policies");
+        assert_eq!(bylines(VOA_PAGE, &voa.byline), vec!["VOA Russian".to_string()]);
+        assert!(bylines(VOA_NO_BYLINE, &voa.byline).is_empty());
+        let d = page_doc(&voa, "Serbia Extradites Russian Accused in $50M US Fraud Scheme", "2026-12-08", VOA_URL, VOA_PAGE).unwrap();
+        assert!(d.key.starts_with("govnews/voa/2026-12-08-Serbia_Extradites_Russian_Accused_in_50M_US_Fraud_Scheme"), "{}", d.key);
+        assert!(d.markdown.contains("Published by VOA on 8 December 2026."));
+        assert!(d.markdown.contains("Viacheslav Slabenko") && !d.markdown.contains("Menu") && !d.markdown.contains("Footer"));
+        assert!(d.attribution.contains("Voice of America") && d.license == LICENSE);
+        // No byline, but the editor's note says it is VOA's own (translated from VOA Persian).
+        assert!(page_doc(&voa, "Mai Sato", "2026-12-10", VOA_URL, VOA_NO_BYLINE).is_ok());
+    }
+
+    #[test]
+    fn voa_wire_and_credit_filter() {
+        let voa = agency("voa");
+        let why = |html: &str| match page_doc(&voa, "Serbia Extradites Russian", "2026-12-08", VOA_URL, html) {
+            Ok(d) => panic!("kept: {}", &d.markdown[d.markdown.len().saturating_sub(300)..]),
+            Err(e) => e,
+        };
+        // A wire service's byline.
+        let ap = VOA_PAGE.replace(">VOA Russian<", ">Associated Press<");
+        assert!(why(&ap).contains("wire service (Associated Press)"));
+        let reuters = VOA_PAGE.replace(">VOA Russian<", ">Reuters<");
+        assert!(why(&reuters).contains("(Reuters)"));
+        // A credit line naming a wire service, a dateline, a photo credit, a citation.
+        for (extra, wire) in [
+            ("<p>Some information for this report came from Reuters and AFP.</p>", "Reuters"),
+            ("<p>(AP) — Officials said more on Tuesday.</p>", "AP"),
+            ("<p>Officials said so on Tuesday. (AP Photo/Jane Doe)</p>", "AP"),
+            ("<p>According to documents reviewed by Reuters, the plant was rebuilt.</p>", "Reuters"),
+            ("<p>The Associated Press contributed to this report.</p>", "Associated Press"),
+            ("<p>Agence France-Presse said the talks would go on.</p>", "Agence France-Presse"),
+            ("<p>Xinhua reported the visit.</p>", "Xinhua"),
+            ("<p>Photo: Getty Images.</p>", "Getty"),
+        ] {
+            assert!(why(&voa_with(extra)).contains(&format!("({wire})")), "{extra}");
+        }
+        // A credit line that is not VOA's: someone else contributed, the text is adapted.
+        assert!(why(&voa_with("<p>Jane Doe contributed to this report from Qamishlo.</p>")).contains("contributed to this report"));
+        assert!(why(&voa_with("<p>This story was adapted from an article by the Kyiv Independent.</p>")).contains("adapted from"));
+        assert!(why(&voa_with("<p>Additional reporting by John Roe.</p>")).contains("additional reporting"));
+        assert!(why(&voa_with("<p>This story originally appeared in The Diplomat.</p>")).contains("originally appeared"));
+        // Copyright notices (the shared check).
+        assert!(why(&voa_with("<p>© 2026 Some Paper. All rights reserved.</p>")).contains("someone else"));
+        // VOA's own credit lines are fine.
+        assert!(page_doc(&voa, "S", "2026-12-08", VOA_URL, &voa_with("<p>VOA's Jane Doe contributed to this report.</p>")).is_ok());
+        assert!(page_doc(&voa, "S", "2026-12-08", VOA_URL, &voa_with("<p>Some information for this report came from VOA Mandarin.</p>")).is_ok());
+        // No byline and no note that it is VOA's own: not known to be VOA's.
+        let a = VOA_PAGE.find("<p><em>Editor").unwrap();
+        let e = a + VOA_PAGE[a..].find("</p>").unwrap() + 4;
+        let anon = format!("{}{}", &VOA_PAGE[..a], &VOA_PAGE[e..]).replace("VOA Russian</a>", "</a>");
+        assert!(why(&anon).contains("no byline"), "{}", why(&anon));
+        // A wire service in the title.
+        assert!(page_doc(&voa, "AP: talks resume", "2026-12-08", VOA_URL, VOA_PAGE).unwrap_err().contains("(AP)"));
+        // Whole words only: "AAPI", "Apple", "laptop", "TASSEL" do not name a wire service.
+        assert!(!has_word("AAPI lawmakers met. Apple laptops. TASSEL. rapport", "AP"));
+        assert!(!has_word("TASSEL", "TASS") && has_word("said TASS.", "TASS"));
+        assert!(!has_word("ap", "AP") && has_word("(AP)", "AP"));
+        assert!(has_word("the associated press said", "Associated Press"));
+    }
+
+    #[test]
+    fn nsf_feed_page_and_republished_articles() {
+        let nsf = agency("nsf");
+        let items: Vec<FeedItem> = parse_feed(NSF_FEED).into_iter().filter(|i| wanted(&nsf, i)).collect();
+        assert_eq!(items.len(), 3, "the podcast is left out: {items:?}");
+        assert!(items.iter().all(|i| !i.link.contains("podcast")));
+        assert_eq!(items[0].date, "2026-12-11");
+        let url = "https://www.nsf.gov/news/nsf-awards-funding-expand-student-educator-participation";
+        let d = page_doc(&nsf, &items[1].title, &items[1].date, url, NSF_PAGE).unwrap();
+        assert!(d.markdown.contains("Published by NSF on 10 December 2026.") && d.markdown.contains("supplemental funding"));
+        assert!(!d.markdown.contains("Organizations") && !d.markdown.contains("Footer"));
+        assert_eq!(d.url, url);
+        assert!(d.attribution.contains("Courtesy: U.S. National Science Foundation"));
+        // Republished from someone else: skipped. NSF's own credit lines: kept.
+        let with = |extra: &str| NSF_PAGE.replacen("</div>", &format!("{extra}</div>"), 1);
+        assert!(page_doc(&nsf, "Dwarf planet", "2026-10-27", url, &with("<p>This article was originally published by Rubin Observatory. It has been edited for length and style.</p>")).unwrap_err().contains("originally published"));
+        assert!(page_doc(&nsf, "Lasers", "2026-10-27", url, &with("<p>Image courtesy of the University of Somewhere.</p>")).unwrap_err().contains("courtesy of"));
+        assert!(page_doc(&nsf, "Lasers", "2026-10-27", url, &with("<p>This story was adapted from an NSF news release.</p>")).is_ok());
+        // NSF has no byline selector: no byline is no reason to skip.
+        assert!(nsf.byline.is_empty());
     }
 }
