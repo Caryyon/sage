@@ -68,6 +68,10 @@ pub struct FollowUp {
     /// more", "simpler please"): the last question is answered again, as the visitor asks
     /// ([`meta_of`]); `rewrite` is that question.
     pub meta: Option<Meta>,
+    /// `previous.a` is an answer this server wrote (and checked), as it wrote it
+    /// ([`super::Curator::full_answer`]), not only the page's copy of it: a simpler or shorter
+    /// answer may then be checked against it too ([`super::checks::restated`]).
+    pub verified: bool,
 }
 
 /// A message about SAGE's last answer rather than a new question ([`meta_of`]).
@@ -91,6 +95,88 @@ impl Meta {
             Meta::More => "more",
             Meta::Simpler => "simpler",
             Meta::Thanks => "thanks",
+        }
+    }
+}
+
+/// What a message about the last answer asks the writer for: [`Meta`], told apart further from
+/// the visitor's own words ("give me the short version" is shorter, not simpler; "use an example
+/// from everyday shopping" is an example, not just more). The writer is told this by SAGE, as its
+/// instruction ([`Ask::task`]), never read from the visitor's message as one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ask {
+    /// Simpler, for a beginner.
+    Simpler,
+    /// The short version: the main point in a sentence or two.
+    Shorter,
+    /// A concrete example of it.
+    Example,
+    /// More, beyond what was said.
+    More,
+    /// Another try: the last answer missed what was asked.
+    Retry,
+}
+
+impl Ask {
+    /// The [`Ask`] of a [`Meta`] follow-up whose message was `said` (`None` for thanks).
+    pub fn of(meta: Meta, said: &str) -> Option<Ask> {
+        let s = said.to_lowercase().replace(['’', '‘'], "'");
+        let words: Vec<&str> = s.split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '-')).filter(|w| !w.is_empty()).collect();
+        let has = |w: &str| words.contains(&w);
+        let example = words.iter().any(|w| matches!(*w, "example" | "examples" | "instance" | "illustrate" | "illustration" | "real-world" | "real-life"))
+            || s.contains("real world")
+            || s.contains("real life")
+            || s.contains("in practice");
+        let simple = words.iter().any(|w| {
+            matches!(
+                *w,
+                "simpler" | "simple" | "simply" | "simplify" | "plain" | "eli5" | "beginner" | "beginners" | "child" | "kid" | "kids" | "five"
+                    | "layman" | "laymans" | "layman's" | "jargon" | "technical" | "complicated" | "complex" | "confusing" | "confused"
+                    | "understand" | "easier" | "dumb" | "grader" | "everyday" | "new" | "newbie" | "novice" | "basics" | "basic"
+            )
+        });
+        let too_short = words.windows(2).any(|p| matches!(p[0], "too" | "very" | "so" | "quite" | "pretty" | "bit") && p[1] == "short");
+        let shorter = !too_short
+            && (words.iter().any(|w| {
+                matches!(*w, "short" | "shorter" | "shorten" | "brief" | "briefer" | "briefly" | "wordy" | "tldr" | "nutshell" | "gist" | "summary" | "summarise" | "summarize" | "concise" | "condense")
+            }) || (has("tl") && has("dr"))
+                || words.windows(2).any(|p| p[0] == "too" && matches!(p[1], "long" | "much")));
+        match meta {
+            Meta::Thanks => None,
+            _ if example => Some(Ask::Example),
+            Meta::Simpler if shorter && !simple => Some(Ask::Shorter),
+            Meta::Simpler => Some(Ask::Simpler),
+            Meta::More => Some(Ask::More),
+            Meta::Retry => Some(Ask::Retry),
+        }
+    }
+
+    /// What SAGE tells the writer to do ([`super::followup_messages`]), for the question `q`.
+    pub fn task(self, q: &str) -> String {
+        let q = q.trim();
+        match self {
+            Ask::Simpler => "Explain it again more simply, for a beginner: three or four short sentences in everyday words, \
+the main idea first. Keep the key words the sources use for the main things (say in plain words what a hard one means), \
+but leave out details and jargon a beginner doesn't need. Say only what the sources say: don't compare it to anything and \
+add no stories or examples of your own. End each sentence with its source number, like: A lighthouse is a tall tower \
+with a bright lamp that warns ships at night [1]."
+                .to_string(),
+            Ask::Shorter => "Give the short version: the main point in one or two short sentences, in plain words. Write it \
+fresh: don't copy your earlier answer."
+                .to_string(),
+            Ask::Example => "Give a concrete example that shows it at work, as they ask, from what the sources say (a case, a \
+situation or an instance they describe), then say in a sentence what it shows: three or four sentences in all. If the \
+sources give no example of the kind they ask for, give the most concrete one they do give."
+                .to_string(),
+            Ask::More => "Tell them more about it: three to five sentences of new facts, details, examples or what happened \
+next, from the sources, that your earlier answer didn't say. Don't say again what you already said."
+                .to_string(),
+            Ask::Retry => format!(
+                "Your earlier answer missed what they wanted. Answer their question \"{q}\" itself this time: first one \
+sentence that answers exactly that, then two to four sentences that explain it concretely from the sources (how it works, \
+what it is, why). Draw on the passages that answer it best, and say it differently from your earlier answer. Don't \
+apologise and don't mention the earlier answer."
+            ),
         }
     }
 }
@@ -193,14 +279,17 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         "easier", "basic", "basics", "dense", "wordy", "simplified", "jargony", "lost", "kid", "kids", "newbie", "noob", "novice",
         "clearer", "baby", "grandma", "toddler", "eli10", "beginner's", "newcomer", "everyday", "normal", "ordinary", "shorter",
         "briefer", "easy", "twelve", "twelve-year-old", "10-year-old", "12-year-old", "5-year-old", "layperson", "non-expert",
-        "nontechnical", "non-technical", "untechnical", "complicated", "overwhelming", "heavy",
+        "nontechnical", "non-technical", "untechnical", "complicated", "overwhelming", "heavy", "wordy", "brief", "briefly",
+        "tldr", "nutshell", "gist", "summary", "summarise", "summarize", "concise", "condense", "shorten", "grader", "graders",
+        "second-grader", "fifth-grader",
     ];
     const MORE: &[&str] = &[
         "more", "specifics", "specific", "details", "detail", "detailed", "deep", "deeper", "dive", "depth", "elaborate", "expand",
         "further", "longer", "else", "examples", "example", "thorough", "thoroughly", "fuller", "everything", "additional", "extra",
         "bigger", "broader", "picture", "context", "happens", "happened", "next", "rest", "other", "background", "concrete",
         "specifically", "precise", "precisely", "coming", "came", "comes", "afterwards", "afterward", "later", "listening",
-        "continue", "continuing", "additionally", "carry", "elaborating", "expanding", "expanded",
+        "continue", "continuing", "additionally", "carry", "elaborating", "expanding", "expanded", "instance", "illustrate",
+        "illustration", "practice",
     ];
     const RETRY: &[&str] = &[
         "vague", "unclear", "useless", "unhelpful", "wrong", "incorrect", "nonsense", "sense", "harder", "better", "bad", "poor",
@@ -234,7 +323,7 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         "got", "interesting", "neat", "nice", "cool", "wow", "okay", "hmm", "alright", "right", "let", "lets", "keep", "into",
         "shot", "stab", "go", "another", "bit", "slightly", "somewhat", "lot", "far", "way", "kind", "that'd", "which",
         "something", "someone", "somebody", "everything", "whole", "part", "after", "next", "then", "now", "when", "where",
-        "answered", "question", "add", "never",
+        "answered", "question", "add", "never", "total", "complete", "absolute",
     ];
     const NEGATED: &[&str] = &["useful", "helpful", "clear", "good", "great", "enough", "relevant", "related", "right", "it"];
     let words: Vec<&str> = s.split(' ').filter(|w| !w.is_empty()).collect();
@@ -254,7 +343,19 @@ fn meta_by_words(s: &str) -> Option<Meta> {
     let (mut simpler, mut more, mut retry) = (false, false, false);
     for (i, w) in words.iter().enumerate() {
         let w = *w;
-        if SIMPLER.contains(&w) || (w == "hard" && i > 0 && words[i - 1] == "too") {
+        if w == "short" || (w == "long" && i > 0 && words[i - 1] == "too") || (w == "tl" && words.get(i + 1) == Some(&"dr")) {
+            // "Give me the short version", "too long", "tl;dr": shorter ([`Ask::Shorter`]); "too
+            // short", "that's very short": more.
+            if w == "short" && i > 0 && matches!(words[i - 1], "too" | "very" | "so" | "quite" | "pretty" | "bit") {
+                more = true;
+            } else {
+                simpler = true;
+            }
+        } else if w == "dr" && i > 0 && words[i - 1] == "tl" {
+        } else if matches!(w, "first" | "second" | "third" | "fourth" | "fifth" | "sixth") && words.get(i + 1).is_some_and(|n| n.starts_with("grade")) {
+            // "Explain it so a second grader would get it."
+            simpler = true;
+        } else if SIMPLER.contains(&w) || (w == "hard" && i > 0 && words[i - 1] == "too") {
             // "I understand" alone is no complaint; "I don't understand" is.
             if w != "understand" || negated {
                 simpler = true;
@@ -280,7 +381,7 @@ fn meta_by_words(s: &str) -> Option<Meta> {
         } else if w == "words" && words.contains(&"big") {
             // "Too many big words."
             simpler = true;
-        } else if matches!(w, "address" | "addresses" | "addressed" | "answer" | "answered" | "answers") && negated {
+        } else if matches!(w, "address" | "addresses" | "addressed" | "addressing" | "answer" | "answered" | "answers" | "answering") && negated {
             // "Doesn't really address my question though."
             retry = true;
         } else if w == "question" && (negated || words.contains(&"my")) {
@@ -1155,7 +1256,7 @@ mod tests {
     #[test]
     fn the_context_is_kept_only_when_it_does_at_least_as_well_from_the_conversation() {
         use Confidence as C;
-        let f = FollowUp { rewrite: "r".into(), previous: invisible(), by: "rules", subject: vec!["Griffin".into(), "cat".into()], meta: None };
+        let f = FollowUp { rewrite: "r".into(), previous: invisible(), by: "rules", subject: vec!["Griffin".into(), "cat".into()], meta: None, verified: false };
         let found = |confidence, score, top: &[(&'static str, &'static str)]| Found { confidence, score, top: top.to_vec() };
         let book = [("The Invisible Man by H. G. Wells", "a lean white cat"), ("Other", "x")];
         let other = [("Moby-Dick", "a whale"), ("Emma", "a ball"), ("Other", "x")];
@@ -1264,6 +1365,43 @@ mod tests {
         assert!(!format!("{:?}", invisible()).contains("Griffin"));
     }
 
+    /// `ASK_PROBES=conv.jsonl cargo test --features observatory ask_probe_file -- --ignored
+    /// --nocapture`: for each two-turn item, how the rules read its second turn ([`meta_in`],
+    /// [`Ask::of`]).
+    #[test]
+    #[ignore]
+    fn ask_probe_file() {
+        let Ok(path) = std::env::var("ASK_PROBES") else { return };
+        for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+            let v: serde_json::Value = serde_json::from_str(line).unwrap();
+            let Some(t) = v["turns"].as_array().filter(|t| t.len() >= 2) else { continue };
+            let (q1, q2) = (t[0].as_str().unwrap_or_default(), t[1].as_str().unwrap_or_default());
+            let meta = meta_in(q2, &turn(q1, "An answer.", &["A book"]));
+            println!("ASK\t{}\t{:?}\t{:?}\t{q2}", v["id"].as_str().unwrap_or("?"), meta, meta.and_then(|m| Ask::of(m, q2)));
+        }
+    }
+
+    #[test]
+    fn what_the_visitor_asks_of_the_last_answer() {
+        for (said, ask) in [
+            ("too wordy, give me the short version", Ask::Shorter),
+            ("tl;dr please", Ask::Shorter),
+            ("shorter and simpler please", Ask::Simpler),
+            ("explain it so a second grader would get it", Ask::Simpler),
+            ("use an example from everyday shopping instead", Ask::Example),
+            ("can you give me a real world example?", Ask::Example),
+            ("that's too short, tell me more", Ask::More),
+            ("you missed the question i actually asked", Ask::Retry),
+        ] {
+            let meta = meta_in(said, &turn("how do supply and demand set prices?", "An answer.", &["A book"])).unwrap_or(Meta::More);
+            assert_eq!(Ask::of(meta, said), Some(ask), "{said}");
+        }
+        assert_eq!(meta_of("too wordy, give me the short version"), Some(Meta::Simpler));
+        assert_eq!(meta_of("break it down for a total beginner"), Some(Meta::Simpler));
+        assert_eq!(meta_of("you're not answering my question"), Some(Meta::Retry));
+        assert_eq!(Ask::of(Meta::Thanks, "thanks"), None);
+    }
+
     #[test]
     fn feedback_and_requests_about_the_last_answer_are_recognised() {
         for (m, msgs) in [
@@ -1294,7 +1432,7 @@ mod tests {
 
     #[test]
     fn a_meta_follow_up_asks_the_last_question_again_as_wanted() {
-        let f = FollowUp { rewrite: "How did Griffin become invisible?".into(), previous: invisible(), by: "meta", subject: Vec::new(), meta: Some(Meta::Retry) };
+        let f = FollowUp { rewrite: "How did Griffin become invisible?".into(), previous: invisible(), by: "meta", subject: Vec::new(), meta: Some(Meta::Retry), verified: false };
         let w = writer_question("not a very good answer...", &f);
         assert!(w.starts_with("How did Griffin become invisible?") && w.contains("wasn't happy") && w.contains("They said: \"not a very good answer...\""), "{w}");
         assert_eq!(check_question("not a very good answer...", &f), "How did Griffin become invisible?");

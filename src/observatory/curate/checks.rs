@@ -1545,6 +1545,68 @@ pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Groundin
     check
 }
 
+/// A sentence of an answer this server wrote and checked, for a simpler or shorter answer of it
+/// ([`restated`]): the sentence (citations removed) and the numbers of the passages it drew on
+/// among the new answer's sources.
+pub type Earlier = (String, Vec<usize>);
+
+/// The cross-encoder's score (a logit) at which a sentence says again what a sentence of the last
+/// answer said ([`restated`]): stricter than [`CROSS_THRESHOLD`] for a passage, as the two are
+/// short and on one subject. On eight pairs (`restated_scores`): plain restatements 0.10 and
+/// 0.14; an added detail ("special food from the soil") -1.03; unrelated or false claims -1.21 to
+/// -1.95; one looser restatement -0.99 is left out too.
+pub const RESTATED_MIN: f32 = -0.5;
+
+/// [`judge`], and for a sentence it fails, whether it says again, more simply, what a sentence of
+/// the visitor's last answer said ([`restated`]): then it is kept, cited with the passages that
+/// sentence drew on. (A simpler answer says the same in everyday words, which the checks of
+/// wording against the passages can't follow.)
+pub fn judge_restated(sentence: &str, previous_claim: &str, picks: &[usize], g: &Grounding, earlier: &[Earlier], support: &dyn Support, th: &Thresholds) -> SentenceCheck {
+    let c = judge(sentence, previous_claim, picks, g, support, th);
+    if c.ok || earlier.is_empty() || !matches!(c.problem, Some("unsupported" | "clause" | "ungrounded" | "blend")) {
+        return c;
+    }
+    match restated(sentence, g, earlier, support, th) {
+        Some((cites, score)) => SentenceCheck { cites, ok: true, problem: None, score: Some(score), ..c },
+        None => c,
+    }
+}
+
+/// Whether `sentence` says again what one of `earlier` (the sentences of an answer this server
+/// wrote and checked) said: the cross-encoder finds it stated by that sentence, every name and
+/// number of it is in that sentence or the passages it drew on, and its years and large numbers
+/// stand with their names there ([`numbers_bound`]). The citations it gets are that sentence's
+/// passages, and the score; `None` when no sentence of the last answer says it.
+pub fn restated(sentence: &str, g: &Grounding, earlier: &[Earlier], support: &dyn Support, th: &Thresholds) -> Option<(Vec<usize>, f32)> {
+    let titles: Vec<&str> = g.sources.iter().map(|(label, _)| label.split(" › ").next().unwrap_or(label)).collect();
+    if only_a_lead_in(sentence) || persona_problem(sentence, false) {
+        return None;
+    }
+    let claim = claim_for(sentence, &titles);
+    let mut best: Option<(Vec<usize>, f32)> = None;
+    for (said, cites) in earlier {
+        let cites: Vec<usize> = cites.iter().copied().filter(|k| (1..=g.sources.len()).contains(k)).collect();
+        if cites.is_empty() {
+            continue;
+        }
+        let passages: Vec<&str> = cites.iter().map(|&k| g.sources[k - 1].1.as_str()).collect();
+        let mut words: HashSet<String> = plain_words(g.question).into_iter().collect();
+        words.extend(plain_words(said));
+        for &k in &cites {
+            words.extend(plain_words(&g.sources[k - 1].0));
+            words.extend(plain_words(&g.sources[k - 1].1));
+        }
+        if !names_in(&claim).iter().all(|n| name_in(n, &words)) || !numbers_bound(&claim, g.question, &passages) {
+            continue;
+        }
+        let Some(score) = support_score(support, &claim, &[said.as_str()]) else { continue };
+        if score >= RESTATED_MIN.max(th.cross) && best.as_ref().is_none_or(|(_, b)| score > *b) {
+            best = Some((cites, score));
+        }
+    }
+    best
+}
+
 /// Whether every clause of `claim` with two content words or more (beyond the question's) is
 /// stated by one of `passages`: most of its content words in one of them, or the cross-encoder
 /// against them. At most [`UNION_CLAUSES`] clauses are scored with the cross-encoder.
@@ -2036,6 +2098,33 @@ pub fn resolve_pronoun(previous: &str, claim: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_simpler_sentence_is_kept_when_it_says_again_what_the_last_answer_said() {
+        struct Says(f32);
+        impl Support for Says {
+            fn scores(&self, _claim: &str, passages: &[&str]) -> Option<Vec<f32>> {
+                Some(vec![self.0; passages.len()])
+            }
+        }
+        let sources = vec![
+            ("Volcano".to_string(), "A volcano is a rupture in the crust of a planetary-mass object, such as Earth, that allows hot lava, volcanic ash, and gases to escape from a magma chamber below the surface.".to_string()),
+            ("Volcano › Etymology".to_string(), "The word volcano is derived from the name of Vulcano, a volcanic island in the Aeolian Islands of Italy.".to_string()),
+        ];
+        let g = Grounding { question: "how does a volcano erupt?", sources: &sources };
+        let earlier: Vec<Earlier> = vec![("A volcano erupts when hot lava, volcanic ash, and gases escape from a magma chamber below the surface".to_string(), vec![1])];
+        let th = Thresholds::default();
+        let simple = "A volcano is a crack in the ground that lets hot rock and gas flow out from deep below [2].";
+        let c = judge_restated(simple, "", &[], &g, &earlier, &Says(0.5), &th);
+        assert!(c.ok, "{c:?}");
+        assert_eq!(c.cites, vec![1], "cited with the passage the last answer drew on");
+        // Not said before (the cross-encoder says no), or naming what neither says: left out.
+        assert!(restated(simple, &g, &earlier, &Says(-1.0), &th).is_none());
+        let named = "A volcano in Iceland lets hot rock and gas flow out from deep below [1].";
+        assert!(restated(named, &g, &earlier, &Says(0.99), &th).is_none());
+        // Without an earlier answer, as before.
+        assert_eq!(judge_restated(simple, "", &[], &g, &[], &Says(0.99), &th).ok, judge(simple, "", &[], &g, &Says(0.99), &th).ok);
+    }
+
     #[test]
     fn a_number_stands_with_the_name_it_is_told_of() {
         let bolivar = [
@@ -2889,3 +2978,27 @@ mod not_stated_tests {
     }
 }
 
+#[cfg(test)]
+mod restated_calibration {
+    use super::*;
+    /// `cargo test --features observatory,bundled-models restated_scores -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn restated_scores() {
+        let s = RerankSupport::default();
+        let earlier = "A volcano erupts when hot lava, volcanic ash, and gases escape from a magma chamber below the surface through a vent or fissure in the crust";
+        let ev = "Plants make food by absorbing energy from sunlight to transform water and carbon dioxide into oxygen and glucose";
+        for (claim, e) in [
+            ("A volcano is a crack in the ground that lets hot rock and gas flow out from deep below", earlier),
+            ("Hot melted rock, ash and gas come up from under the ground and burst out", earlier),
+            ("Volcanoes are found mostly where tectonic plates meet", earlier),
+            ("A volcano is a mountain made of ice", earlier),
+            ("Plants use sunlight to turn water and air into food for themselves", ev),
+            ("Plants also need special food from the soil to help them make this sugar", ev),
+            ("Plants eat insects to get their food", ev),
+            ("Plants make oxygen at night by burning sugar", ev),
+        ] {
+            println!("RS\t{:?}\t{claim}", support_score(&s, claim, &[e]));
+        }
+    }
+}

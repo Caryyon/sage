@@ -1000,6 +1000,7 @@ fn cat_followup() -> followup::FollowUp {
         by: "rules",
         subject: vec!["Griffin".into(), "cat".into()],
         meta: None,
+        verified: false,
     }
 }
 
@@ -1018,6 +1019,7 @@ async fn a_follow_ups_answer_about_someone_else_is_not_written() {
         by: "model",
         subject: vec!["Utterson".into()],
         meta: None,
+        verified: false,
     };
     let hits = vec![hit(45, "The Strange Case of Dr. Jekyll and Mr. Hyde", enfield, Confidence::High)];
     *r.llm.answer.lock().unwrap() = "From what I've read in The Strange Case of Dr. Jekyll and Mr. Hyde, his first name is Richard [1].".into();

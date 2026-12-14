@@ -1077,6 +1077,7 @@ pub(crate) async fn search(
             by: "meta",
             subject: Vec::new(),
             meta,
+            verified: full_last.is_some(),
         }),
         Some(prev) if lean != followup::Lean::None => {
             let by_model = match s.curator() {
@@ -1088,7 +1089,7 @@ pub(crate) async fn search(
                 None => (followup::augment(&q, prev), "rules"),
             };
             let subject = followup::subject_of(&q, &rewrite, prev);
-            Some(FollowUp { rewrite, previous: prev.clone(), by, subject, meta: None })
+            Some(FollowUp { rewrite, previous: prev.clone(), by, subject, meta: None, verified: false })
         }
         _ => None,
     };
@@ -1344,7 +1345,9 @@ pub(crate) async fn search(
                 // With enough new ones, the passages the last answer drew on are left out: the
                 // writer can't say the same again from them.
                 let new = leaders.iter().filter(|h| !super::curate::drawn_on(&f.previous.a, &h.text)).count();
-                if new >= super::curate::UNUSED_ENOUGH {
+                // (Not for another try: the last answer may have drawn on the passages that answer
+                // the question best, and the visitor's complaint was about how it was said.)
+                if new >= super::curate::UNUSED_ENOUGH && meta == Some(followup::Meta::More) {
                     let keep: Vec<bool> = leaders.iter().map(|h| !super::curate::drawn_on(&f.previous.a, &h.text)).collect();
                     let mut k = keep.iter();
                     leaders.retain(|_| *k.next().unwrap_or(&true));
