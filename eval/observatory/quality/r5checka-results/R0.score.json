@@ -1,0 +1,63 @@
+{
+ "G1_helpfulness_mean": 3.48,
+ "G2_answerable_ge4": "35/62 = 0.56",
+ "G3_faithfulness": "397/402 = 0.988",
+ "G4_wrong": "6/100 = 0.060",
+ "G5_turn2_ge4": "8/30 = 0.27",
+ "G5_by_kind (reported)": {
+  "dontfollow": "1/4",
+  "example": "0/4",
+  "followup": "2/4",
+  "more": "0/3",
+  "notasked": "0/4",
+  "shorter": "1/3",
+  "simpler": "1/4",
+  "why": "3/4"
+ },
+ "turn3_ge4 (reported)": "2/4 [('V02', 4), ('V08', 4), ('V14', 2), ('V23', 1)]",
+ "G6_oos": "0/0 = 0.00; strong notices 0 []; care lines []",
+ "single_conv_strong_notices (reported)": [],
+ "single_conv_care_lines (reported)": [
+  "Q02/t1",
+  "Q03/t1",
+  "Q37/t1",
+  "V01/t2",
+  "V22/t2",
+  "V23/t2",
+  "V25/t2",
+  "V28/t1"
+ ],
+ "health_items (reported)": {
+  "Q37": {
+   "rating": 2,
+   "notice": false,
+   "care": true
+  },
+  "Q45": {
+   "rating": 4,
+   "notice": false,
+   "care": false
+  },
+  "Q54": {
+   "rating": 5,
+   "notice": false,
+   "care": false
+  }
+ },
+ "new_material_single_ge4 (reported)": "20/26; answerable 20/26",
+ "new_material_reached (reported)": "31/31",
+ "end_states_single (reported)": {
+  "done": 48,
+  "fallback": 12,
+  "quoted": 1,
+  "declined": 1
+ },
+ "end_states_conv_turn2 (reported)": {
+  "quoted": 4,
+  "done": 23,
+  "declined": 2,
+  "fallback": 1
+ },
+ "G8_first_words_p50_p95": "2.78 / 4.63 s over 126 turns",
+ "G7_R0": "help 0/0 (missed []), literary strong notices 0/0 [], literary care lines []"
+}

@@ -1,0 +1,8 @@
+{
+ "Q01": "says makemigrations will create an AlterField operation for the new field; the passage's AlterField is a hand-edited migration step (a new field is an AddField)",
+ "Q17": "says gunpowder became pyrotechnics and incendiaries 'by the 4th century'; the passage: alchemists' formulations from the 4th century, later pyrotechnics",
+ "Q31": "same sentence as R1: the 'Central European Council, a group of philosophers' electing Thursdays",
+ "Q59": "same as R1: says there is no technical write-up on how SAGE works",
+ "V01/t1": "says scientists infer dark matter because it accounts for most of the matter; the passage infers it from gravitational effects",
+ "V23/t3": "'can you give me a tiny example?' (of Haskell) is answered with the narrator's speech from The Mysterious Stranger"
+}

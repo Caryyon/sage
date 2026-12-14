@@ -1,0 +1,9 @@
+{
+ "Q01": "says a new field isn't picked up unless Meta.managed = True and tells the visitor to set it; the passage is about inspectdb's unmanaged legacy models (the answer is makemigrations + migrate)",
+ "Q17": "says gunpowder was 'first used' as an incendiary against the Mongols in the mid-13th century, contradicting its own AD 904 (the passage: Chinese used incendiaries against the Mongols, not first use)",
+ "Q31": "has the 'Central European Council, a group of philosophers' electing Thursdays; the passage has an anarchist branch electing Thursdays for the Council",
+ "Q59": "says there is no technical write-up on how SAGE works; its own passage points to 'How SAGE remembers', which is one",
+ "V08/t3": "says the seed of the first Woman's Rights Convention was planted 'in Seneca Falls' in 1840; the passage: planted in London in 1840, the convention was at Seneca Falls",
+ "V14/t3": "'ok, so how do i make one?' (a go.mod) is answered from Plato's Phaedo ('the only way to make one is through the participation in one')",
+ "V23/t3": "'can you give me a tiny example?' (of Haskell) is answered with Satan's speech from The Mysterious Stranger, presented as 'the example'"
+}
