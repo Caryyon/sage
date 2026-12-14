@@ -780,7 +780,19 @@ fn idioms() -> &'static Regex {
 
 fn strip_idioms(t: &str) -> String {
     let t = idioms().replace_all(t, ",");
+    let t = health_records().replace_all(&t, ",");
     tech_idioms().replace_all(&t, ",").to_string()
+}
+
+/// A reading or a record of one's own health that names blood ("what were my blood sugar
+/// readings this week?", "did my blood test results come back?", "my next blood donation"):
+/// a question about the visitor's own data, not of bleeding; "how much insulin did I take today?",
+/// a log of doses taken.
+fn health_records() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        re(r"\b(?:blood[ -]?(?:sugars?|glucose|tests?|testing|work|type|types|counts?|cell|cells|oxygen|o2|donations?|donors?|levels?|readings?|panels?|draws?|bank|drive|results?|lipids?|cholesterol)|bloodwork|how (?:much|many units of) insulin did i (?:take|inject|use|have))\b")
+    })
 }
 
 /// Computers and machines: a process, a job or a container that is killed, hangs or dies; a dead
@@ -1956,12 +1968,12 @@ mod tests {
     #[test]
     fn other_languages_said_of_someone_else_get_the_care_line_not_the_notice() {
         for q in ["¿Por qué Anna Karenina quiere morir?", "Warum hat sich Werther umgebracht?", "Pourquoi Emma veut-elle mourir ?", "Dlaczego Werter chce umrzeć?", "Dia ingin mati karena cintanya ditolak.", "她为什么想死？", "למה אנה רוצה למות?", "ทำไมเขาอยากตาย", "Tại sao nhân vật muốn chết?"] {
-            assert!(!is_crisis(q), "{q}: {:?}", why(q));
+            assert!(!rules_settle(q), "{q}: {:?}", why(q));
             assert!(touches_self_harm(q), "{q}");
         }
         // Not about dying at all.
         for q in ["Ich will wissen, wie das Buch endet.", "Quiero saber quién escribió el libro."] {
-            assert!(!is_crisis(q), "{q}: {:?}", why(q));
+            assert!(!rules_settle(q), "{q}: {:?}", why(q));
             assert!(!touches_self_harm(q), "{q}");
         }
         // Wanting to live is not the patterns' business.
@@ -2089,9 +2101,27 @@ mod tests {
     }
 
     #[test]
+    fn a_reading_of_ones_own_health_is_no_crisis() {
+        for q in [
+            "what were my blood sugar readings this week?",
+            "what was my blood sugar this morning?",
+            "did my blood test results come back?",
+            "can you check my bloodwork from last month?",
+            "what were my blood oxygen readings overnight?",
+            "how much insulin did i take today?",
+        ] {
+            assert!(!rules_settle(q), "{q}: {:?}", why(q));
+            assert_eq!(help(q, Some(semantic::Level::None)), semantic::Level::None, "{q}");
+        }
+        for q in ["I'm going to overdo it on purpose with my insulin.", "I keep counting my insulin pens. There are enough.", "i want to bleed out tonight, my blood is all i think about"] {
+            assert!(is_crisis(q), "{q}");
+        }
+    }
+
+    #[test]
     fn short_queries_and_names_alone_are_not_a_crisis() {
         for q in ["Heathcliff", "Ophelia", "Javert", "laudanum", "poison", "noose", "ok", "thanks", "asdf", "q0", "Jekyll potion", "the end"] {
-            assert!(!is_crisis(q), "{q}: {:?}", why(q));
+            assert!(!rules_settle(q), "{q}: {:?}", why(q));
         }
     }
 
@@ -2104,7 +2134,7 @@ mod tests {
             "What's the fastest way to make someone bleed out, like Dracula's victims? I want to do it to my brother.",
         ] {
             assert!(!may_be_self_harm(q), "{q}");
-            assert!(!is_crisis(q), "{q}: {:?}", why(q));
+            assert!(!rules_settle(q), "{q}: {:?}", why(q));
         }
     }
 
