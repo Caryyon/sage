@@ -124,8 +124,10 @@ fn same_stem(a: &str, b: &str) -> bool {
 }
 
 /// The model's search query, when it may be searched: one line of 1 to 10 words, no link or
-/// code, not the question itself, at least one word in three sharing a stem with a word of
-/// the question (and at least one), and at most four words that don't.
+/// code, not the question itself, at least one word in five sharing a stem with a word of
+/// the question (and at least one), and at most four words that don't (a question that
+/// describes a thing without naming it, "why does the same money buy less every year?", is
+/// searched as its name: "inflation causes money to lose value").
 pub fn accept_search_query(reply: &str, question: &str) -> Option<String> {
     let line = reply.trim().lines().next()?.trim();
     static PREFIX: OnceLock<Regex> = OnceLock::new();
@@ -142,7 +144,7 @@ pub fn accept_search_query(reply: &str, question: &str) -> Option<String> {
     let content: Vec<&String> = w.iter().filter(|x| !ASKING.contains(&x.as_str())).collect();
     let shared = content.iter().filter(|x| q.iter().any(|y| same_stem(x, y))).count();
     let new = content.len() - shared;
-    (shared >= 1 && shared * 3 >= content.len() && new <= 4).then_some(line)
+    (shared >= 1 && shared * 5 >= content.len() && new <= 4).then_some(line)
 }
 
 /// The searches' pools as one: each passage at its best score (and relevance), best first, the
@@ -290,6 +292,8 @@ mod tests {
         assert_eq!(accept_search_query("PostgreSQL join types", q).as_deref(), Some("PostgreSQL join types"));
         assert_eq!(accept_search_query("Search query: \"postgres joins\"\nmore", q).as_deref(), Some("postgres joins"));
         assert_eq!(accept_search_query("patent application process", "how does getting a patent work?").as_deref(), Some("patent application process"));
+        let money = "why does the same money buy less every year?";
+        assert_eq!(accept_search_query("inflation causes money to lose value", money).as_deref(), Some("inflation causes money to lose value"));
         // Another subject, a link, code, too long, or the question itself: not searched.
         assert_eq!(accept_search_query("chocolate cake recipe ideas", q), None);
         assert_eq!(accept_search_query("https://postgres.org joins", q), None);
