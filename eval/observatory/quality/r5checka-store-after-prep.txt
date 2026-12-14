@@ -1,0 +1,31 @@
+Store after prep (sandbox copy of /tmp/sage-smoke-store-1210, the 2026-12-10 nightly backup; the original was not served or modified).
+Learned by the build under test (bf34ff5; code = a2ca2da: round 5 merged with feature/observatory-no-openstax 1d9f444) with
+`sage observe --llm off --source wikipedia,wikibooks,wikinews,govnews --feed-interval 5m` (other flags default), local port,
+10:42:05-13:42:10 UTC 2026-12-14 (3 h 00 min). Stopped at the first 10-minute check where every `new` item was answerable (13:42:09).
+Checks (of 92 single+conv): 10:52 65, 11:02 67, 11:12 68, 11:22 68, 11:32 73, 11:42 73, 11:52 77, 12:02 78, 12:12 79, 12:22 83,
+12:32 84, 12:42 84, 12:52 87, 13:02 88, 13:12 89, 13:22 90, 13:32 91 (Q36, A Little Princess), 13:42 92.
+
+At start the build forgot the withdrawn OpenStax shelf, as the live image does ("openstax withdrawn: forgot 539 documents (6380
+memories) learned from it, removed 539 records and its shelf's queue", 10:43:31). That is the build's own start-up step, not an
+edit of the copy; r5checka-answerable.py ignores OpenStax in any case.
+
+Before: arxiv 1805, docs 3503, govnews 122, openstax 539, self 5, wikibooks 1219, wikinews 198, wikipedia 1834, wikisource 36; books 410.
+After:  arxiv 1805, docs 3503, govnews 171, openstax 0, self 5, wikibooks 1695, wikinews 938, wikipedia 2574, wikisource 36; books 430.
+New (documents retrieved during the prep):
+- wikipedia +740 (Vital Articles level 4 in file order, first "Academic art", last learned "Starfish").
+- wikibooks +476 (completed books in sort order, from "3D Printing", last learned "Create Vampires — Historical Construction").
+- wikinews +740 (archive, newest first, published 4 April 2025 back to 17 February 2025; last learned "Iran's President Rouhani
+  tells foreign powers to leave Persian Gulf (17 February 2025)").
+- govnews +49 (net; the shelves are rolling windows): VOA 17, NSF 6, NCI 21, NASA 5 (+ CDC 1 counted in the window). Titles reached
+  for the check: VOA "Trump to raise case of wrongfully detained US seismologist with China's Xi at G20 (10 December 2026)" and
+  "Asian American Pacific Islander representation in Congress to reach record high (8 December 2026)"; NSF "NSF and DOE mark
+  inauguration of Vera C. Rubin Observatory in Chile (11 December 2026)" and "NSF statement on advancing the Thirty-Meter Telescope
+  to the Final Design Phase (2 December 2026)"; NCI "NIH researchers develop biomarker score for predicting diets high in
+  ultra-processed foods (20 May 2025)".
+- books +20 (feed from line 442): Gibbon vol. 1, Josephus, Le Morte d'Arthur vol. 1, Winnie-the-Pooh, Dhammapada, Incidents,
+  Spinoza's Ethics, The Vampyre, KJV Bible, Anthem, Decameron, Democracy and Education, The Happy Prince, The Lost World, Roughing It,
+  Up from Slavery, Ovid's Metamorphoses I-VII, Susan B. Anthony, Flatland, and last "A Little Princess" (13:36:58). Gutenberg #33283
+  (Calculus Made Easy) was skipped as in r4: 404 on gutenberg.org and gutenberg.pglaf.org and a TLS error on aleph.pglaf.org, retried
+  as transient; the feed sat on it from 11:47 to 12:37 (Anthem 11:42, Decameron 12:37) and skipped it once more at 12:59.
+
+sha256 observatory.provenance.json (prepped copy): 25f4e3c47d01e6f69844841e97868daa2d81e3addd28bd30e1774cbf8bd2f64e
