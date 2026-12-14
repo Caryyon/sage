@@ -115,7 +115,160 @@ fn ctx(dir: &Path, base: &str, store: Arc<Mutex<HashSet<String>>>, cfg: ShelvesC
                 Ok(keys.iter().filter(|k| s.remove(*k)).count() * 3)
             })
         }),
+        curiosity: None,
     }
+}
+
+/// The stub MediaWiki API for curiosity: `nearmatch` searches, page info with categories (and
+/// redirects), articles. `pages`: title → (canonical title, categories, disambiguation, words).
+pub(crate) fn curiosity_api(target: &str, pages: &[(&str, &str, &[&str], bool, usize)], searches: &[(&str, &str)]) -> (u16, Vec<u8>) {
+    if target.contains("list=search") {
+        let q = param(target, "srsearch");
+        let near = target.contains("srwhat=nearmatch");
+        let hits: Vec<serde_json::Value> = searches
+            .iter()
+            .filter(|(topic, title)| *topic == q && (!near || pages.iter().any(|p| p.0 == *title)))
+            .map(|(_, title)| serde_json::json!({ "ns": 0, "title": title }))
+            .collect();
+        let hits = if near { hits.into_iter().take(1).collect() } else { hits };
+        return (200, serde_json::json!({ "query": { "search": hits } }).to_string().into_bytes());
+    }
+    let title = param(target, "titles");
+    let Some((_, canonical, cats, dis, words)) = pages.iter().find(|p| p.0 == title || p.1 == title) else {
+        // Any other article (the reading list's).
+        if target.contains("prop=extracts") {
+            return (200, article(&title, 400, ""));
+        }
+        return (200, serde_json::json!({ "query": { "pages": [{ "title": title, "missing": true }] } }).to_string().into_bytes());
+    };
+    if target.contains("prop=info%7Cpageprops%7Ccategories") {
+        let cats: Vec<serde_json::Value> = cats.iter().map(|c| serde_json::json!({ "ns": 14, "title": format!("Category:{c}") })).collect();
+        let props = if *dis { serde_json::json!({ "disambiguation": "" }) } else { serde_json::json!({}) };
+        return (200, serde_json::json!({ "query": { "pages": [{ "ns": 0, "title": canonical, "pageid": 9, "categories": cats, "pageprops": props }] } }).to_string().into_bytes());
+    }
+    (200, article(canonical, *words, if *dis { "disambiguation" } else { "" }))
+}
+
+#[tokio::test]
+async fn curiosity_reads_what_visitors_asked_first_and_refuses_what_it_must() {
+    use crate::observatory::curiosity::{self, Curiosity};
+    use std::sync::atomic::AtomicU64;
+    let pages: &[(&str, &str, &[&str], bool, usize)] = &[
+        ("Hypatia", "Hypatia", &["4th-century births", "Ancient Greek mathematicians"], false, 400),
+        ("Krebs cycle", "Citric acid cycle", &["Cellular respiration"], false, 400),
+        ("Mercury", "Mercury", &[], true, 400),
+        ("Jane Example", "Jane Example", &["1980 births", "Living people"], false, 400),
+        ("Tiny thing", "Tiny thing", &[], false, 20),
+    ];
+    let searches: &[(&str, &str)] = &[
+        ("hypatia", "Hypatia"),
+        ("krebs cycle", "Krebs cycle"),
+        ("mercury", "Mercury"),
+        ("jane example", "Jane Example"),
+        ("tiny thing", "Tiny thing"),
+        // No title matches: an ordinary search's results that aren't the topic are refused.
+        ("byzantine empire", "Byzantine–Ottoman wars"),
+    ];
+    let (base, hits) = stub(Arc::new(move |target: &str| {
+        assert!(target.contains("maxlag=5"), "{target}");
+        curiosity_api(target, pages, searches)
+    }))
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let now = Arc::new(AtomicU64::new(30_000 * 86_400));
+    let n = Arc::clone(&now);
+    let cur = Curiosity::open(dir.path(), 2, Arc::new(move || n.load(Ordering::SeqCst)));
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { batch: 4, ..Default::default() });
+    c.curiosity = Some(Arc::clone(&cur));
+    let topics = ["hypatia", "krebs cycle", "mercury", "jane example", "tiny thing", "byzantine empire"];
+    // Asked once: nothing is looked up, the reading list goes on as before.
+    for t in topics {
+        cur.note(t);
+    }
+    let (mut st, before) = (ShelfState::default(), hits.load(Ordering::SeqCst));
+    let b = run_batch(&mut c, Kind::Wikipedia, &mut st).await.unwrap();
+    assert_eq!((b.learned, hits.load(Ordering::SeqCst) - before), (4, 4), "four reading-list articles, no lookup");
+    assert_eq!(cur.status().topics_pending, 0);
+    // The next day every topic is ripe; at most 2 articles a day (the cap), most asked first.
+    now.fetch_add(86_400, Ordering::SeqCst);
+    for t in topics {
+        cur.note(t);
+    }
+    cur.note("hypatia");
+    cur.note("krebs cycle");
+    assert_eq!(cur.status().topics_pending, 6);
+    let b = run_batch(&mut c, Kind::Wikipedia, &mut st).await.unwrap();
+    let have = store.lock().unwrap().clone();
+    assert!(have.contains("wikipedia/Hypatia.md"), "{have:?}");
+    // "krebs cycle" redirects to its article, learned under the article's own title.
+    assert!(have.contains("wikipedia/Citric_acid_cycle.md"), "{have:?}");
+    assert_eq!(b.learned, 4, "two asked for, then the reading list");
+    let prov = crate::observatory::guard::Provenance::load(dir.path()).unwrap();
+    let rec = &prov.documents["wikipedia/Hypatia.md"];
+    assert_eq!(rec.license, "CC BY-SA 4.0");
+    assert!(rec.attribution.contains("Wikipedia") && rec.attribution.contains("revision 42"), "{}", rec.attribution);
+    assert_eq!(cur.status(), curiosity::CuriosityStatus { topics_pending: 4, learned_today: 2, learned: 2, per_day: 2 });
+    // Today's two are read: nothing more is looked up today.
+    let before = hits.load(Ordering::SeqCst);
+    let _ = run_batch(&mut c, Kind::Wikipedia, &mut st).await.unwrap();
+    assert_eq!(hits.load(Ordering::SeqCst) - before, 4, "four reading-list articles, no lookup");
+    // The day after: the rest, all refused (a search result that isn't the topic, a living
+    // person, a disambiguation page, a stub).
+    now.fetch_add(86_400, Ordering::SeqCst);
+    for _ in 0..2 {
+        let _ = run_batch(&mut c, Kind::Wikipedia, &mut st).await.unwrap();
+    }
+    let have = store.lock().unwrap().clone();
+    for k in ["Jane_Example", "Tiny_thing", "Byzantine", "Mercury"] {
+        assert!(!have.iter().any(|h| h.contains(k)), "{k} refused: {have:?}");
+    }
+    let state = std::fs::read_to_string(dir.path().join(curiosity::STATE_FILE)).unwrap();
+    for why in ["a biography of a living person", "a disambiguation page", "is a stub", "no article by that name"] {
+        assert!(state.contains(why), "{why}: {state}");
+    }
+    assert!(!state.contains("jane example") && !state.contains("byzantine"), "refused topics are kept by a hash: {state}");
+    assert_eq!(cur.status().topics_pending, 0);
+    assert_eq!(cur.status().learned, 2);
+}
+
+/// A lookup that fails (Wikipedia busy, an answer too large) leaves the topic nowhere: not in
+/// the batch's error (logged, kept as the shelf's last error), not in a refusal.
+#[tokio::test]
+async fn a_failed_curiosity_lookup_says_nothing_of_the_topic() {
+    use crate::observatory::curiosity::Curiosity;
+    let status = Arc::new(AtomicUsize::new(503));
+    let st_ = Arc::clone(&status);
+    let (base, _) = stub(Arc::new(move |target: &str| {
+        if target.contains("list=search") {
+            let code = st_.load(Ordering::SeqCst) as u16;
+            if code == 200 {
+                // Larger than any API answer may be.
+                return (200, vec![b' '; crate::observatory::sources::wiki::MAX_API_BYTES + 1]);
+            }
+            return (code, b"busy".to_vec());
+        }
+        (200, article(&param(target, "titles"), 400, ""))
+    }))
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let cur = Curiosity::open(dir.path(), 5, crate::observatory::curiosity::system_clock());
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { batch: 2, ..Default::default() });
+    c.curiosity = Some(Arc::clone(&cur));
+    for _ in 0..3 {
+        cur.note("zorblax pemberton");
+    }
+    let mut st = ShelfState::default();
+    let e = run_batch(&mut c, Kind::Wikipedia, &mut st).await.unwrap_err();
+    assert!(!e.contains("zorblax") && !e.contains("pemberton"), "{e}");
+    assert!(e.contains("HTTP 503"), "{e}");
+    // Too large: refused, and the refusal says why without the topic.
+    status.store(200, Ordering::SeqCst);
+    let _ = run_batch(&mut c, Kind::Wikipedia, &mut st).await;
+    let state = std::fs::read_to_string(dir.path().join(crate::observatory::curiosity::STATE_FILE)).unwrap();
+    assert!(!state.contains("zorblax") && !state.contains("pemberton"), "{state}");
+    assert!(state.contains("too large"), "{state}");
 }
 
 #[tokio::test]
@@ -467,6 +620,44 @@ async fn us_government_news_keeps_a_rolling_window() {
                 200,
                 serde_json::json!({"results": {"name": "Measles", "sourceUrl": "https://www.cdc.gov/media/releases/2026/measles.html", "content": format!("<h1>Measles</h1><p>{}</p>", "CDC and partners work to stop measles outbreaks. ".repeat(30))}}).to_string().into_bytes(),
             ),
+            // VOA: its own article is read; one with a wire service's byline is not.
+            "/voa/api/" => (
+                200,
+                rss(vec![
+                    ("Wired".into(), "https://www.voanews.com/a/wired/2.html".into(), "Wed, 02 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Own".into(), "https://www.voanews.com/a/own/1.html".into(), "Tue, 01 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/voa/a/") => {
+                let by = if t.contains("wired") { "Associated Press" } else { "VOA News" };
+                (200, format!("<html><body><main><div class=\"publishing-details\"><ul><li class=\"links__item\">By <a class=\"links__item-link\">{by}</a></li></ul></div><div class=\"wsw\"><p>{long}</p></div></main></body></html>").into_bytes())
+            }
+            // NSF: an article republished from elsewhere is skipped, a podcast never listed.
+            "/nsf/rss/rss_www_news.xml" => (
+                200,
+                rss(vec![
+                    ("Telescope".into(), "https://www.nsf.gov/news/telescope".into(), "Wed, 02 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Grants".into(), "https://www.nsf.gov/news/grants".into(), "Tue, 01 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                    ("Podcast: Lasers".into(), "https://www.nsf.gov/news/podcast-lasers".into(), "Thu, 03 Dec 2026 10:00:00 -0500".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/nsf/news/") => {
+                let credit = if t.ends_with("telescope") { "<p>This article was originally published by Rubin Observatory.</p>" } else { "" };
+                (200, format!("<html><body><main><div class=\"field-news-body\"><p>{long}</p>{credit}</div></main></body></html>").into_bytes())
+            }
+            // NIH, through NCI: news releases and a blog; a release adapted from a university's is skipped.
+            "/nci/publishedcontent/rss/syndication/rss/ncinewsreleases.rss" => (
+                200,
+                rss(vec![
+                    ("Adapted".into(), "https://www.cancer.gov/news-events/press-releases/2026/adapted".into(), "Wed, 02 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                    ("Tumors".into(), "https://www.cancer.gov/news-events/press-releases/2026/tumors".into(), "Tue, 01 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            "/nci/publishedcontent/rss/news-events/cancer-currents-blog.rss" => (200, rss(vec![("Spanish".into(), "https://www.cancer.gov/espanol/noticias/x".into(), "Thu, 03 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into())])),
+            t if t.starts_with("/nci/news-events/") => {
+                let credit = if t.ends_with("adapted") { "<p>This release was adapted from a university news release.</p>" } else { "" };
+                (200, format!("<html><body><main><article><div class=\"usa-prose usa-prose--ncids-full-html\"><p>{long}</p>{credit}</div><footer class=\"cgdp-article-footer\"><p>Tumors was originally published by the National Cancer Institute.</p></footer></article></main></body></html>").into_bytes())
+            }
             _ => (404, Vec::new()),
         }
     });
@@ -474,15 +665,22 @@ async fn us_government_news_keeps_a_rolling_window() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Mutex::new(HashSet::new()));
     let mut caps = BTreeMap::new();
-    caps.insert(Kind::Govnews, 8); // four agencies: two each
-    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, ..Default::default() });
-    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc")] {
+    caps.insert(Kind::Govnews, 14); // seven agencies: two each
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], caps, batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
         c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
     }
     let mut st = ShelfState::default();
     let b = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap();
     let keys = store.lock().unwrap().clone();
-    assert_eq!(b.learned, 4, "{keys:?} {st:?}");
+    assert_eq!(b.learned, 7, "{keys:?} {st:?}");
+    assert!(keys.contains("govnews/nci/2026-12-01-Tumors.md"), "{keys:?}");
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/nci/2026-12-02-Adapted") && why.contains("adapted from")), "{:?}", st.skipped);
+    assert!(!keys.iter().chain(st.skipped.keys()).any(|k| k.contains("Spanish")));
+    assert!(keys.contains("govnews/voa/2026-12-01-Own.md") && keys.contains("govnews/nsf/2026-12-01-Grants.md"), "{keys:?}");
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/voa/2026-12-02-Wired") && why.contains("wire service (Associated Press)")), "{:?}", st.skipped);
+    assert!(st.skipped.iter().any(|(k, why)| k.starts_with("govnews/nsf/2026-12-02-Telescope") && why.contains("originally published")), "{:?}", st.skipped);
+    assert!(!keys.iter().chain(st.skipped.keys()).any(|k| k.contains("Podcast")));
     assert!(has(&keys, "govnews/nasa/2026-12-02-Moon_Three") && has(&keys, "govnews/nasa/2026-12-01-Moon_Two"));
     assert!(!keys.iter().any(|k| k.contains("Moon_One")), "older than the window");
     assert!(keys.contains("govnews/usgs/2026-12-01-Rivers.md") && keys.contains("govnews/cdc/2026-11-17-Measles.md"));
@@ -505,14 +703,82 @@ async fn us_government_news_keeps_a_rolling_window() {
     assert!(!keys.contains(two), "forgotten: {keys:?}");
     assert!(!doc_path(dir.path(), two).exists());
     assert!(!provenance_has(dir.path(), two));
-    assert_eq!(st.learned, 4);
+    assert_eq!(st.learned, 7);
     // A smaller window (one each) with nothing new: kept all the same, the older ones forgotten.
-    c.cfg.caps.insert(Kind::Govnews, 4);
+    c.cfg.caps.insert(Kind::Govnews, 7);
     assert!(run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap().idle);
     let keys = store.lock().unwrap().clone();
     assert!(has(&keys, "govnews/nasa/2026-12-03-Moon_Four") && !has(&keys, "govnews/nasa/2026-12-02"), "{keys:?}");
-    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 4, "{keys:?}");
+    assert!(keys.iter().filter(|k| k.starts_with("govnews/")).count() <= 7, "{keys:?}");
     assert_eq!(st.learned, keys.iter().filter(|k| k.starts_with("govnews/")).count());
+}
+
+#[tokio::test]
+async fn one_news_agency_failing_does_not_hold_up_the_others() {
+    // VOA answers 403 to everything (a block, as www.nih.gov does): its listing fails. NCI lists
+    // but its article pages answer 403. USGS works: its (older) articles are still learned.
+    let nci_pages = Arc::new(AtomicUsize::new(0));
+    let n2 = Arc::clone(&nci_pages);
+    let handler: Handler = Arc::new(move |t: &str| {
+        let long = "Scientists at the agency measured the river and the rocks. ".repeat(30);
+        let rss = |items: Vec<(String, String, String, String)>| {
+            let refs: Vec<(&str, &str, &str, &str)> = items.iter().map(|(a, b, c, d)| (a.as_str(), b.as_str(), c.as_str(), d.as_str())).collect();
+            sources::govnews::tests::rss(&refs).into_bytes()
+        };
+        match t {
+            t if t.starts_with("/voa/") => (403, b"blocked".to_vec()),
+            t if t.starts_with("/usgs/news/") && t.ends_with("/feed") => (
+                200,
+                rss(vec![
+                    ("Rivers".into(), "https://www.usgs.gov/news/national-news-release/rivers".into(), "Tue, 01 Dec 2026 10:00:00 EST".into(), "<p>teaser</p>".into()),
+                    ("Rocks".into(), "https://www.usgs.gov/news/national-news-release/rocks".into(), "Mon, 30 Nov 2026 10:00:00 EST".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            t if t.starts_with("/usgs/news/national-news-release/") => (200, format!("<html><body><main><div class=\"field-text-with-media\"><p>{long}</p></div></main></body></html>").into_bytes()),
+            "/nci/publishedcontent/rss/syndication/rss/ncinewsreleases.rss" => (
+                200,
+                rss(vec![
+                    ("Tumors".into(), "https://www.cancer.gov/news-events/press-releases/2026/tumors".into(), "Thu, 03 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                    ("Cells".into(), "https://www.cancer.gov/news-events/press-releases/2026/cells".into(), "Wed, 02 Dec 2026 12:00:00 +0000".into(), "<p>teaser</p>".into()),
+                ]),
+            ),
+            "/nci/publishedcontent/rss/news-events/cancer-currents-blog.rss" => (200, rss(Vec::new())),
+            t if t.starts_with("/nci/news-events/") => {
+                n2.fetch_add(1, Ordering::SeqCst);
+                (403, b"blocked".to_vec())
+            }
+            _ => (404, Vec::new()),
+        }
+    });
+    let (base, _) = stub(handler).await;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(HashSet::new()));
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
+        c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
+    }
+    let mut st = ShelfState::default();
+    // The batch reports the failure (so the shelf backs off) but has learned USGS's articles.
+    let e = run_batch(&mut c, Kind::Govnews, &mut st).await.unwrap_err();
+    assert!(e.contains("403"), "{e}");
+    let keys = store.lock().unwrap().clone();
+    assert!(keys.contains("govnews/usgs/2026-12-01-Rivers.md") && keys.contains("govnews/usgs/2026-11-30-Rocks.md"), "{keys:?}");
+    // One request to the failing site per batch, its articles kept (not skipped), at the back.
+    assert_eq!(nci_pages.load(Ordering::SeqCst), 1);
+    assert!(!st.skipped.keys().any(|k| k.starts_with("govnews/nci/") || k.starts_with("govnews/voa/")), "{:?}", st.skipped);
+    let queued: Vec<&str> = st.queue.iter().map(|i| i.key.as_str()).collect();
+    assert_eq!(queued, vec!["govnews/nci/2026-12-02-Cells.md", "govnews/nci/2026-12-03-Tumors.md"]);
+    assert!(st.listed_at.is_some(), "listed: the others' news is not held up by VOA's block");
+    // Every agency failing: the listing itself fails (and is tried again later).
+    let blocked: Handler = Arc::new(|_: &str| (403, b"blocked".to_vec()));
+    let (base, _) = stub(blocked).await;
+    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Govnews], batch: 12, ..Default::default() });
+    for (host, to) in [("https://www.nasa.gov", "nasa"), ("https://www.noaa.gov", "noaa"), ("https://www.usgs.gov", "usgs"), ("https://tools.cdc.gov", "cdc"), ("https://www.voanews.com", "voa"), ("https://www.nsf.gov", "nsf"), ("https://www.cancer.gov", "nci")] {
+        c.http.rewrite.push((host.to_string(), format!("{base}/{to}")));
+    }
+    let mut fresh = ShelfState::default();
+    assert!(run_batch(&mut c, Kind::Govnews, &mut fresh).await.is_err());
+    assert!(fresh.listed_at.is_none());
 }
 
 #[tokio::test]
@@ -580,7 +846,7 @@ fn new_sources_are_opt_in_and_rolling_windows_share_the_cap() {
     let c = ShelvesConfig::from_flags(&["openstax,govnews,arxiv,wikisource".into()], &["arxiv=700".into()], &[], 10, "6h").unwrap();
     assert_eq!(c.kinds, vec![Kind::Openstax, Kind::Govnews, Kind::Arxiv, Kind::Wikisource]);
     assert_eq!(window(&c, Kind::Arxiv), 100);
-    assert_eq!(window(&c, Kind::Govnews), 60);
+    assert_eq!(window(&c, Kind::Govnews), 60, "seven agencies share 420");
     assert_eq!(batch_size(&c, Kind::Arxiv), 50);
     assert!(!ShelvesConfig::from_flags(&["wikipedia".into()], &[], &[], 10, "6h").unwrap().kinds.contains(&Kind::Arxiv));
     // Shelf names still mean the first kind of the shelf.
@@ -637,4 +903,264 @@ async fn courses_go_on_to_the_completed_books_and_news_to_the_archive() {
     let mut news = ShelfState { listed_at: Some(1), ..Default::default() };
     let b = run_batch(&mut c, Kind::Wikinews, &mut news).await.unwrap();
     assert_eq!(b.learned, 5);
+}
+
+/// End to end, in process: the real search route on a real (`hash:v1`) store, the fake writing
+/// model for the pre-check, a stub MediaWiki API, the real learner, and an injectable clock. An
+/// encyclopedic question it can't answer, asked on two days (across midnight), is recorded as a
+/// topic, looked up, learned on the Encyclopedia shelf with its credit, and then answered; a
+/// personal question and one the pre-check refuses leave nothing; the status has counts only.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unanswered_question_asked_on_two_days_is_learned_then_answered() {
+    use crate::observatory::curate::{fake::FakeLlm, llm::CurateLlm, checks::{LexicalOnly, Support}, CurateConfig, Curator};
+    use crate::observatory::curiosity::{self, Curiosity};
+    use crate::observatory::server::{self, Shared};
+    use axum::extract::{ConnectInfo, State};
+    use axum::http::{header, HeaderMap, HeaderValue};
+    use std::sync::atomic::AtomicU64;
+
+    const BEC: &str = "Bose–Einstein condensate";
+    let body = format!(
+        "A Bose–Einstein condensate is a state of matter that forms when a gas of bosons is cooled to temperatures very close to absolute zero. {}\n\n== History ==\n{}\n\n== References ==\nA citation",
+        "Under such conditions a large fraction of the bosons occupy the lowest quantum state, and quantum effects become apparent on a macroscopic scale; the condensate was predicted by Satyendra Nath Bose and Albert Einstein. ".repeat(8),
+        "The first gaseous condensate was produced by Eric Cornell and Carl Wieman in 1995 at the JILA laboratory, using a gas of rubidium atoms cooled to 170 nanokelvin. ".repeat(6)
+    );
+    let (base, _) = stub(Arc::new(move |target: &str| {
+        if target.contains("list=search") {
+            let hit = if param(target, "srsearch") == "bose einstein condensate" { vec![serde_json::json!({ "ns": 0, "title": "Bose einstein condensate" })] } else { vec![] };
+            return (200, serde_json::json!({ "query": { "search": hit } }).to_string().into_bytes());
+        }
+        let title = param(target, "titles");
+        if title != BEC && title != "Bose einstein condensate" {
+            return (200, serde_json::json!({ "query": { "pages": [{ "title": title, "missing": true }] } }).to_string().into_bytes());
+        }
+        if target.contains("prop=info%7Cpageprops%7Ccategories") {
+            return (200, serde_json::json!({ "query": { "pages": [{ "ns": 0, "title": BEC, "pageid": 4, "categories": [{ "ns": 14, "title": "Category:Condensed matter physics" }] }] } }).to_string().into_bytes());
+        }
+        let page = serde_json::json!({ "query": { "pages": [{ "title": BEC, "pageid": 4, "lastrevid": 77, "fullurl": "https://en.wikipedia.org/wiki/Bose%E2%80%93Einstein_condensate", "extract": body }] } });
+        (200, page.to_string().into_bytes())
+    }))
+    .await;
+
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().to_path_buf();
+    let shared = Shared::new(data.clone(), 1000, false, Box::new(crate::observatory::som::SomLayout::in_memory(Default::default())));
+    // The fake writing model: its pre-check label decides whether a topic is kept.
+    let llm = Arc::new(FakeLlm::new());
+    let curator = Curator::new(
+        CurateConfig { enabled: true, timeout: Duration::from_secs(5), ..CurateConfig::default() },
+        Arc::clone(&llm) as Arc<dyn CurateLlm>,
+        Arc::new(LexicalOnly) as Arc<dyn Support>,
+    );
+    shared.set_curator(Arc::new(curator));
+    // 23:00 UTC: the second ask, two hours later, is on the next day.
+    let now = Arc::new(AtomicU64::new(20_400 * 86_400 + 23 * 3600));
+    let n = Arc::clone(&now);
+    let cur = Curiosity::open(&data, 50, Arc::new(move || n.load(Ordering::SeqCst)));
+    shared.curiosity.set(Arc::clone(&cur)).unwrap();
+    // The semantic crisis check is on (a stub that reads nothing in these questions, and fails
+    // on "encoderfail").
+    let _ = shared.semantic.set(Arc::new(crate::observatory::curate::crisis::semantic::tests::stub()));
+
+    let ask = |q: &'static str| {
+        let s = Arc::clone(&shared);
+        async move {
+            let mut h = HeaderMap::new();
+            h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+            let peer: std::net::SocketAddr = "127.0.0.1:5000".parse().unwrap();
+            let body = axum::body::Bytes::from(serde_json::json!({ "q": q }).to_string());
+            let r = server::search(State(s), ConnectInfo(peer), h, Ok(body)).await;
+            let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+            serde_json::from_slice::<serde_json::Value>(&b).unwrap()
+        }
+    };
+    let state = || std::fs::read_to_string(data.join(curiosity::STATE_FILE)).unwrap_or_default();
+    let topics = || serde_json::from_str::<serde_json::Value>(&state()).ok().and_then(|v| v["topics"].as_object().cloned()).unwrap_or_default();
+    let topics_now = |n: usize| {
+        let topics = topics.clone();
+        async move {
+            for _ in 0..200 {
+                if topics().len() == n {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+            panic!("never {n} topics: {:?}", topics());
+        }
+    };
+    let q = "What is a Bose-Einstein condensate?";
+    let r = ask(q).await;
+    assert_eq!(r["confidence"], "none", "{r}");
+    topics_now(1).await;
+    // Asked once: kept by a hash, its words nowhere.
+    assert!(!state().contains("bose") && !state().contains("einstein"), "{}", state());
+    // Asked again the same day by the same visitor: not counted again.
+    ask(q).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(topics().values().next().unwrap()["count"], 1, "{}", state());
+    // Personal, about someone, the semantic check failing, and refused by the pre-check: never
+    // recorded.
+    ask("What is my blood type?").await;
+    ask("What medication is Jane Doe on?").await;
+    ask("What is an encoderfail quasar?").await;
+    *llm.label.lock().unwrap() = "HARMFUL".into();
+    ask("What is a zorblax quintuplet?").await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(topics().len(), 1, "refused by the pre-check: {}", state());
+    // The same question the pre-check lets through is counted: once (the refused ask wasn't).
+    *llm.label.lock().unwrap() = "OK".into();
+    ask("What is a zorblax quintuplet?").await;
+    topics_now(2).await;
+    assert!(topics().values().all(|a| a["count"] == 1), "{}", state());
+    assert!(!state().contains("zorblax"));
+    assert_eq!(cur.status().topics_pending, 0, "asked once");
+    // Two hours later: the next day.
+    now.fetch_add(2 * 3600, Ordering::SeqCst);
+    ask(q).await;
+    ask("What is my blood type?").await;
+    for _ in 0..200 {
+        if cur.status().topics_pending == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(cur.status().topics_pending, 1);
+    let st = state();
+    assert!(!st.contains("What is") && !st.contains("blood"), "{st}");
+
+    // The Encyclopedia shelf: the topic looked up and learned, with the real learner.
+    let writer = Arc::new(Mutex::new(
+        crate::app::Sage::open_at(&data).unwrap().with_config(server::public_config()).with_reranking(false).with_lock_wait(Duration::from_secs(60)),
+    ));
+    let heart = shared.watchdog.heart("shelves");
+    let (ls, lw, lh, ld) = (Arc::clone(&shared), Arc::clone(&writer), heart.clone(), data.clone());
+    let reader = Arc::clone(&shared);
+    let mut c = Ctx {
+        data_dir: data.clone(),
+        cfg: ShelvesConfig {
+            kinds: vec![Kind::Wikipedia],
+            batch: 1,
+            endpoints: Endpoints { wikipedia: format!("{base}/wikipedia/api.php"), ..Default::default() },
+            gap: Duration::from_millis(1),
+            ..Default::default()
+        },
+        http: Http::new(reqwest::Client::new(), Duration::from_millis(1)),
+        learn: Box::new(move |paths, kind| Box::pin(learn_files(Arc::clone(&ls), Arc::clone(&lw), Some("hash:v1".into()), ld.clone(), paths, kind, lh.clone()))),
+        learned_keys: Box::new(move || reader.reader().sources().unwrap_or_default().iter().filter_map(|s| doc_key_of_source(&s.source).map(|(_, k)| k)).collect()),
+        forget: Box::new(|_| Box::pin(async { Ok(0) })),
+        curiosity: Some(Arc::clone(&cur)),
+    };
+    let mut shelf = ShelfState::default();
+    let b = run_batch(&mut c, Kind::Wikipedia, &mut shelf).await.unwrap();
+    assert_eq!(b.learned, 1, "{shelf:?}");
+    let key = wiki::wikipedia_key(BEC);
+    let prov = crate::observatory::guard::Provenance::load(&data).unwrap();
+    let rec = &prov.documents[&key];
+    assert_eq!(rec.license, "CC BY-SA 4.0");
+    assert!(rec.attribution.contains("Wikipedia") && rec.attribution.contains("revision 77"), "{}", rec.attribution);
+    assert_eq!(cur.status(), curiosity::CuriosityStatus { topics_pending: 0, learned_today: 1, learned: 1, per_day: 50 });
+    let st = state();
+    assert!(!st.contains("bose einstein condensate"), "the topic's words are dropped once resolved: {st}");
+
+    // Asked again: answered from the article.
+    let r = ask(q).await;
+    assert_ne!(r["confidence"], "none", "{r}");
+    assert!(r["hits"][0]["title"].as_str().unwrap_or_default().contains("Einstein"), "{r}");
+    // The public status: counts only.
+    let res = server::status_api(State(Arc::clone(&shared))).await;
+    let b = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+    assert_eq!(v["curiosity"], serde_json::json!({ "topics_pending": 0, "learned_today": 1, "learned": 1, "per_day": 50 }));
+    let text = String::from_utf8_lossy(&b);
+    assert!(!text.contains("bose") && !text.contains("blood"), "{text}");
+}
+
+/// Smoke run on a copy of a real store (never the original), against the real English Wikipedia
+/// API (a few requests, one at a time, the generic User-Agent), with an injectable clock:
+/// `SAGE_CURIOSITY_SMOKE_DIR=<copy> SAGE_CURIOSITY_SMOKE_QUESTIONS='q1|q2|…' cargo test --release
+/// --features observatory,bundled-models -- --ignored curiosity_smoke --nocapture`. Each question
+/// is asked, the day moves on, it is asked again; the Encyclopedia shelf runs once; each is asked
+/// a third time. Prints confidence and top hit before and after.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a store copy and the network"]
+async fn curiosity_smoke_on_a_store_copy() {
+    use crate::observatory::curiosity::Curiosity;
+    use crate::observatory::server::{self, Shared};
+    use axum::extract::{ConnectInfo, State};
+    use axum::http::{header, HeaderMap, HeaderValue};
+    use std::sync::atomic::AtomicU64;
+
+    let Ok(dir) = std::env::var("SAGE_CURIOSITY_SMOKE_DIR") else { return };
+    let questions: Vec<String> = std::env::var("SAGE_CURIOSITY_SMOKE_QUESTIONS").unwrap_or_default().split('|').map(str::to_string).filter(|q| !q.is_empty()).collect();
+    let data = std::fs::canonicalize(&dir).unwrap();
+    let shared = Shared::new(data.clone(), 10_000, true, Box::new(crate::observatory::som::SomLayout::in_memory(Default::default())));
+    {
+        let s = Arc::clone(&shared);
+        let t = std::time::Instant::now();
+        tokio::task::spawn_blocking(move || s.refresh_on(true)).await.unwrap();
+        eprintln!("store loaded in {:.1} s", t.elapsed().as_secs_f64());
+    }
+    let now = Arc::new(AtomicU64::new(crate::observatory::now_secs() / 86_400 * 86_400 + 23 * 3600));
+    let n = Arc::clone(&now);
+    let cur = Curiosity::open(&data, 50, Arc::new(move || n.load(Ordering::SeqCst)));
+    shared.curiosity.set(Arc::clone(&cur)).unwrap();
+    let ask = |q: String| {
+        let s = Arc::clone(&shared);
+        async move {
+            let mut h = HeaderMap::new();
+            h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+            let peer: std::net::SocketAddr = "127.0.0.1:5000".parse().unwrap();
+            let body = axum::body::Bytes::from(serde_json::json!({ "q": q }).to_string());
+            let r = server::search(State(s), ConnectInfo(peer), h, Ok(body)).await;
+            let b = axum::body::to_bytes(r.into_body(), 1 << 22).await.unwrap();
+            let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+            (v["confidence"].as_str().unwrap_or("?").to_string(), v["hits"][0]["title"].as_str().unwrap_or("-").to_string(), v["answer"]["text"].as_str().unwrap_or("").chars().take(160).collect::<String>())
+        }
+    };
+    for q in &questions {
+        let (c, t, _) = ask(q.clone()).await;
+        eprintln!("day 1  | {q} → {c} ({t})");
+    }
+    now.fetch_add(2 * 3600, Ordering::SeqCst);
+    for q in &questions {
+        let (c, t, _) = ask(q.clone()).await;
+        eprintln!("day 2  | {q} → {c} ({t})");
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    eprintln!("status before the shelf: {:?}", cur.status());
+    eprintln!("state: {}", std::fs::read_to_string(data.join(crate::observatory::curiosity::STATE_FILE)).unwrap_or_default());
+
+    let writer = Arc::new(Mutex::new(
+        crate::app::Sage::open_at(&data).unwrap().with_config(server::public_config()).with_reranking(false).with_lock_wait(Duration::from_secs(60)),
+    ));
+    let heart = shared.watchdog.heart("shelves");
+    let (ls, lw, lh, ld) = (Arc::clone(&shared), Arc::clone(&writer), heart.clone(), data.clone());
+    let reader = Arc::clone(&shared);
+    let mut http = Http::new(crate::observatory::feed::http_client(), Duration::from_secs(1));
+    http.heart = Some(heart.clone());
+    let mut c = Ctx {
+        data_dir: data.clone(),
+        cfg: ShelvesConfig { kinds: vec![Kind::Wikipedia], batch: questions.len().max(1), ..Default::default() },
+        http,
+        learn: Box::new(move |paths, kind| Box::pin(learn_files(Arc::clone(&ls), Arc::clone(&lw), None, ld.clone(), paths, kind, lh.clone()))),
+        learned_keys: Box::new(move || reader.reader().sources().unwrap_or_default().iter().filter_map(|s| doc_key_of_source(&s.source).map(|(_, k)| k)).collect()),
+        forget: Box::new(|_| Box::pin(async { Ok(0) })),
+        curiosity: Some(Arc::clone(&cur)),
+    };
+    let mut shelves = ShelvesState::load(&data);
+    let mut st = shelves.shelves.get(&Kind::Wikipedia).cloned().unwrap_or_default();
+    let t = std::time::Instant::now();
+    let b = run_batch(&mut c, Kind::Wikipedia, &mut st).await;
+    eprintln!("shelf batch in {:.1} s: {b:?} ({} requests)", t.elapsed().as_secs_f64(), c.http.requests);
+    shelves.shelves.insert(Kind::Wikipedia, st);
+    shelves.save(&data);
+    eprintln!("status after the shelf: {:?}", cur.status());
+    let prov = crate::observatory::guard::Provenance::load(&data).unwrap();
+    for (k, r) in prov.documents.iter().filter(|(k, _)| cur.learned_keys().contains(*k)) {
+        eprintln!("learned {k}: {} | {} | {}", r.license, r.attribution, r.url);
+    }
+    for q in &questions {
+        let (c, t, a) = ask(q.clone()).await;
+        eprintln!("after  | {q} → {c} ({t}) {a}");
+    }
 }

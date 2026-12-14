@@ -439,6 +439,10 @@ pub(crate) mod tests {
 
     impl Encoder for Stub {
         fn embed(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, String> {
+            // A model that fails (tests of what happens without its reading).
+            if texts.iter().any(|t| t.to_lowercase().contains("encoderfail")) {
+                return Err("the stub encoder fails on purpose".into());
+            }
             Ok(texts
                 .iter()
                 .map(|t| {

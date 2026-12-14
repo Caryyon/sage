@@ -872,6 +872,11 @@ struct ObserveArgs {
     /// Look for new Wikinews articles this often
     #[arg(long, value_name = "DURATION", default_value = "6h")]
     news_check: String,
+    /// With the Encyclopedia shelf on: Wikipedia articles learned a day at most about the subjects
+    /// of questions it couldn't answer (asked on 2 days or 3 times; the subject's words are kept,
+    /// never the question); 0: off
+    #[arg(long, value_name = "N", default_value_t = 50)]
+    curiosity_per_day: usize,
     /// Answers written per hour, for all visitors together (then answers are quoted)
     #[arg(long, value_name = "N", default_value_t = 200)]
     llm_cap_per_hour: u32,
@@ -1790,6 +1795,7 @@ fn run_observe(args: ObserveArgs) {
             args.source_batch,
             &args.news_check,
         )
+        .map(|c| sage::observatory::shelves::ShelvesConfig { curiosity_per_day: args.curiosity_per_day, ..c })
         .unwrap_or_else(|e| fail(e)),
     };
     if let Err(e) = sage::observatory::run(cfg) {

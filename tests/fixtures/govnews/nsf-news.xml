@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trimmed from the NSF News feed, https://www.nsf.gov/rss/rss_www_news.xml (fetched 2026-12-12): some of its items, as served. -->
+<rss version="2.0" xml:base="https://www.nsf.gov/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>NSF News</title>
+    <link>https://www.nsf.gov/</link>
+    <description>News posted on the NSF website</description>
+    <language>en</language>
+    
+    <item>
+  <title>NSF and DOE mark inauguration of Vera C. Rubin Observatory in Chile</title>
+  <link>https://www.nsf.gov/news/nsf-doe-mark-inauguration-vera-c-rubin-observatory-chile</link>
+  <description>The U.S. Department of Energy (DOE) and the U.S. National Science Foundation (NSF) today announced the official inauguration of the NSF–DOE Vera C. Rubin Observatory at its mountaintop site...</description>
+  <pubDate>Fri, 11 Dec 2026 14:01:11 -0500</pubDate>
+    <dc:creator>NSF</dc:creator>
+    <guid isPermaLink="false">https://www.nsf.gov/news/nsf-doe-mark-inauguration-vera-c-rubin-observatory-chile</guid>
+    </item>
+<item>
+  <title>NSF awards funding to expand student and educator participation in Presidential SI Challenge</title>
+  <link>https://www.nsf.gov/news/nsf-awards-funding-expand-student-educator-participation</link>
+  <description>The U.S. National Science Foundation today announced more than $2.4 million in supplemental funding to 27 existing NSF awardees to support participation in the nationwide Presidential SI Challenge...</description>
+  <pubDate>Thu, 10 Dec 2026 09:00:06 -0500</pubDate>
+    <dc:creator>NSF</dc:creator>
+    <guid isPermaLink="false">https://www.nsf.gov/news/nsf-awards-funding-expand-student-educator-participation</guid>
+    </item>
+<item>
+  <title>Podcast: 3D printing is about to go beyond plastic</title>
+  <link>https://www.nsf.gov/news/podcast-3d-printing-about-go-beyond-plastic</link>
+  <description>NSF-supported researcher Ryan Truby discusses a new additive manufacturing technique and how it is converging with materials design in applications including soft robotics...</description>
+  <pubDate>Wed, 09 Dec 2026 13:22:20 -0500</pubDate>
+    <dc:creator>NSF</dc:creator>
+    <guid isPermaLink="false">https://www.nsf.gov/news/podcast-3d-printing-about-go-beyond-plastic</guid>
+    </item>
+<item>
+  <title>New dwarf planet candidate discovered by NSF–DOE Rubin Observatory </title>
+  <link>https://www.nsf.gov/news/new-dwarf-planet-candidate-discovered-nsf-doe-rubin</link>
+  <description>  NSF–DOE Vera C. Rubin Observatory has found a large object that scientists have identified as a possible dwarf planet. A preliminary data analysis shows that the object is orbiting in the outer reaches of the solar system beyond Pluto and may be one…
+
+</description>
+  <pubDate>Tue, 27 Oct 2026 14:51:35 -0400</pubDate>
+    <dc:creator>NSF</dc:creator>
+    <guid isPermaLink="false">https://www.nsf.gov/news/new-dwarf-planet-candidate-discovered-nsf-doe-rubin</guid>
+    </item>
+
+  </channel>
+</rss>

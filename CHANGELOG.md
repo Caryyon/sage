@@ -2,6 +2,42 @@
 
 ## [Unreleased] - 0.9.0
 
+### Observatory: more news, wire copy kept out
+
+- **Voice of America, NSF and NIH on the News shelf** (`govnews`): VOA's Top Stories (its topic feeds
+  stopped in March 2025) and NSF's news, read from the article pages. VOA's own work is public
+  domain, but it also carries AP, Reuters and AFP copy under licence: an article that names a
+  wire service anywhere (title, byline, text), has no byline (unless it notes it is VOA's
+  original), or has a credit line that is not VOA's own is skipped. For every agency, a credit
+  line that is not its own ("contributed to this report", "originally published by", "adapted
+  from", "courtesy of", …) now skips the article, and NSF's whole article is checked (it notes
+  a republished story below the body). NIH's news comes through its National Cancer Institute
+  (cancer.gov: NIH's news releases and the Cancer Currents blog), since www.nih.gov blocks this
+  crawler; a release adapted from a university's, or with a credit line in its intro or footer
+  that is not NCI's or NIH's, is skipped. The shelf's default cap is 420 (was 240): 60 per
+  agency, seven agencies.
+- **A credit line is the agency's own only when it credits the agency alone**: the agency named
+  right after "adapted from", "came from", … (only "the original" and such between), or before
+  "contributed to this report", with no one else joined to it ("VOA Mandarin and Meduza", "…
+  with additional reporting by …"); "translated from", "excerpted from" and "reproduced from"
+  are credit lines too. A VOA story "translated from the original Mandarin article" (no VOA
+  named) is skipped.
+- **One agency's site failing does not hold up the others' news**: a listing that fails for one
+  agency (a block, an outage) goes on with the others, and an article whose page fails goes to
+  the back of the queue while the batch reads the other agencies' (one request to the failing
+  site per batch); before, a site answering 403, as www.nih.gov does, stopped the whole shelf.
+
+### Observatory: curiosity (learning from what visitors ask)
+
+- **It reads about what it couldn't answer.** When a question goes unanswered, its subject (a
+  few words, extracted without a model; never the question, the visitor or the conversation) is
+  counted; a subject asked on two different days, or three times, is resolved to an English
+  Wikipedia article (redirects followed; disambiguation pages, stubs, living people and
+  denylisted titles or categories refused) and learned on the Encyclopedia shelf first, with its
+  CC BY-SA credit, at most `--curiosity-per-day` (50) a day. Personal questions and any turn a
+  safety check flags leave nothing; `/live/api/status` gets counts only (`curiosity`). Design:
+  docs/OBSERVATORY_CURIOSITY.md.
+
 ### Observatory: explainers and guides on the shelves
 
 - **Explainers on the Encyclopedia shelf.** 354 English Wikipedia articles on the topics

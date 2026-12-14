@@ -1,15 +1,52 @@
-# SAGE Observatory, News shelf (more): science and health news of US federal agencies. Works of
-# the US federal government are in the public domain in the USA (17 U.S.C. 105); an article
-# whose text marks anything as copyrighted or used with permission is skipped, and images (often
-# credited to others) are never read. Feeds checked 2026-12-06.
+# SAGE Observatory, News shelf (more): news of US federal agencies and of the Voice of America.
+# Works of the US federal government are in the public domain in the USA (17 U.S.C. 105); an
+# article whose text marks anything as copyrighted or used with permission is skipped, and images
+# (often credited to others) are never read. Feeds checked 2026-12-06; VOA, NSF and NIH (NCI) added
+# 2026-12-12 (feeds, robots.txt and licence pages read that day).
 #
 # mode: feed (the feed's own full text), page (the article's page, its main part: the first of
 # `main` that matches), cdc (CDC's content syndication API, made for reuse).
 # hosts: an article must be on one of them. exclude: links containing any of these are skipped.
+# own: the names the agency goes by (default: its title). A credit line ("contributed to this
+# report", "originally published by", "adapted from", "translated from", "courtesy of", ...)
+# skips the article unless it credits the agency alone: named next to the phrase, no one else
+# joined to it (govnews.rs, CREDIT_PHRASES, foreign_credit), for every agency.
+# wire: news agencies whose copy the agency republishes under licence; an article that names
+# any of them anywhere (title, byline, text) is skipped. byline: the page's byline (CSS); with
+# one set, an article needs a byline, or a note that it is the agency's own original. check: more
+# of the page (CSS) whose text is checked by the same rules, but not learned.
 #
-# Left out: NIH (www.nih.gov and newsinhealth.nih.gov answer this crawler with a bot challenge,
-# HTTP 403, on 2026-12-06); NOAA's article pages answer HTTP 403 too, so NOAA is read from its
-# feed's full text only (items whose feed text is a teaser are skipped).
+# Licences, as the agencies state them (read 2026-12-12):
+# - VOA, voanews.com/p/5338.html ("Copyright Statement"): "All text, audio and video material
+#   produced exclusively by the Voice of America is in the public domain", credit to "voanews.com,
+#   Voice of America, or VOA"; but it "may also contain ... copyrighted material that is licensed
+#   for use in VOA programming only", and AFP, AP and Reuters material "shall not be published,
+#   broadcast, rewritten for broadcast or publication or redistributed". Hence the wire list, the
+#   byline rule and the credit lines: only what is plainly VOA's own is read.
+# - NSF, nsf.gov/policies/digital ("Copyright and reuse of images and text"): most text was
+#   "prepared by employees of the U.S. government as part of their official duties and therefore
+#   not subject to copyright", may be copied freely, credited "Courtesy: U.S. National Science
+#   Foundation"; "If copyrighted text is included ... it will be specifically identified."
+#   Its articles that were "originally published by" someone else (e.g. Rubin Observatory) are
+#   skipped by the credit-line rule; podcasts are left out.
+#
+# - NIH, read through its National Cancer Institute (cancer.gov), whose news releases are NIH's
+#   (issued by the NIH Press Office) and whose site still answers this crawler:
+#   cancer.gov/policies/copyright-reuse ("Reuse of NCI Information"): "Unless otherwise
+#   indicated, all text within National Cancer Institute (NCI) products is free of copyright and
+#   may be reused without our permission. Credit the National Cancer Institute as the source",
+#   e.g. "<title> was originally published by the National Cancer Institute"; graphics "are a mix
+#   of copyrighted and copyright-free materials" (images are never read). A release "adapted
+#   from" a university's, or noting text as someone else's, is skipped by the credit-line rule.
+#   robots.txt (read 2026-12-12) allows everything but /search/ and Drupal's own paths.
+#
+# Left out: www.nih.gov itself (it answers this crawler with a Cloudflare block, HTTP 403, for
+# its robots.txt and its news feed, on 2026-12-06 and twice on 2026-12-12; nihrecord.nih.gov and
+# newsinhealth.nih.gov the same; NHLBI has no feed; NIEHS's feed has not been updated since
+# 2025), so NIH's news comes from NCI, above. NOAA's article
+# pages answer HTTP 403 too, so NOAA is read from its feed's full text only (items whose feed text
+# is a teaser are skipped). VOA's topic feeds (voanews.com/rssfeeds) stopped on 2025-03-15; only
+# its Top Stories feed (/api/) is current, so it is the one read.
 
 [nasa]
 title = NASA
@@ -49,3 +86,47 @@ min_words = 120
 # CDC's terms for its public-domain content (cdc.gov/other/agencymaterials.html) ask for the
 # source, a no-endorsement statement and a note that it is available free on its website.
 attribution = Source: CDC (Centers for Disease Control and Prevention), a US federal government work, available free of charge at cdc.gov; its use here implies no endorsement by CDC, HHS or the US Government
+
+[voa]
+title = VOA
+# Top Stories, the one VOA feed still updated (2026-12-12; about three articles a day, many from
+# its language services, in English). Its items are teasers: the article page is read.
+feed = https://www.voanews.com/api/
+mode = page
+hosts = www.voanews.com
+main = .wsw
+byline = .publishing-details .links__item
+own = VOA, Voice of America, voanews.com
+wire = Associated Press, AP, Reuters, AFP, Agence France-Presse, Agence France Presse, Getty, Bloomberg, EFE, dpa, Deutsche Presse-Agentur, Xinhua, TASS, Interfax, Kyodo, Yonhap, ANSA, Anadolu, UPI, United Press International, PTI, Press Trust of India, ANI, Bernama, Shutterstock
+min_words = 150
+attribution = VOA (Voice of America, voanews.com), a US federal government work
+
+[nsf]
+title = NSF
+feed = https://www.nsf.gov/rss/rss_www_news.xml
+mode = page
+hosts = www.nsf.gov
+exclude = /podcast-
+main = .field-news-body
+# The whole article is checked: NSF notes a republished story below its body, in its related
+# links ("This article was originally published by Rubin Observatory").
+check = main
+own = NSF, National Science Foundation
+min_words = 120
+attribution = Courtesy: U.S. National Science Foundation (NSF), a US federal government work
+
+[nci]
+title = NCI
+# NIH's National Cancer Institute: its news releases (NIH's, about ten a year) and its Cancer
+# Currents blog (by NCI's staff writers), read from the article pages (the feeds are teasers).
+feed = https://www.cancer.gov/publishedcontent/rss/syndication/rss/ncinewsreleases.rss
+feed = https://www.cancer.gov/publishedcontent/rss/news-events/cancer-currents-blog.rss
+mode = page
+hosts = www.cancer.gov
+exclude = /espanol/
+main = article .usa-prose--ncids-full-html
+# The intro and the footer (references, the reuse note) are checked too, not learned.
+check = .cgdp-field-intro-text, .cgdp-article-footer
+own = NCI, National Cancer Institute, NIH, National Institutes of Health
+min_words = 150
+attribution = Originally published by the National Cancer Institute (NCI), part of the US National Institutes of Health (NIH), a US federal government work

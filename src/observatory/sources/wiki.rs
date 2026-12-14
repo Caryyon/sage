@@ -297,6 +297,122 @@ pub fn wikipedia_doc(entry: &WikiEntry, a: &Article, api: &str) -> Result<NewDoc
     })
 }
 
+// ── Curiosity: a topic to an article ────────────────────────────────────────────────────────
+
+/// The English Wikipedia article a curiosity topic names ([`crate::observatory::curiosity`],
+/// docs/OBSERVATORY_CURIOSITY.md): `Ok(Ok(title))`, or `Ok(Err(why))` when there is none or it
+/// is refused ([`crate::observatory::curiosity::refusal`]). Two or three requests, one at a time:
+/// the page whose title matches the topic ignoring case and punctuation (`srwhat=nearmatch`),
+/// else an ordinary search's best result only when its title is the topic's words
+/// ([`title_matches`]); then the page itself, redirects followed, with its categories.
+pub async fn resolve_topic(http: &mut Http, api: &str, topic: &str) -> Result<Result<String, String>, DownloadError> {
+    // The requests' URLs hold the topic: an error says what went wrong without them, so it can
+    // be logged, kept in the shelf's state or as a refusal (docs/OBSERVATORY_CURIOSITY.md).
+    resolve_topic_inner(http, api, topic).await.map_err(topic_free)
+}
+
+/// `e` without anything of its message but the kind of failure (an HTTP status, an API error
+/// code, a size limit): the URL, and so the topic, is dropped.
+pub fn topic_free(e: DownloadError) -> DownloadError {
+    let say = |m: &str| -> String {
+        let status = m.find("HTTP ").map(|i| m[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == ' ').take(8).collect::<String>());
+        let code = m.find("the API said ").map(|i| m[i + 13..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(40).collect::<String>());
+        let what = if let Some(s) = status {
+            s.trim().to_string()
+        } else if let Some(c) = code {
+            format!("the API said {c}")
+        } else if m.contains("larger than") {
+            "too large".to_string()
+        } else if m.contains("robots.txt") {
+            "robots.txt disallows it".to_string()
+        } else if m.contains("timed out") {
+            "timed out".to_string()
+        } else {
+            "the request failed".to_string()
+        };
+        format!("a curiosity lookup on Wikipedia: {what}")
+    };
+    match e {
+        DownloadError::Transient(m) => DownloadError::Transient(say(&m)),
+        DownloadError::Gone(m) => DownloadError::Gone(say(&m)),
+        DownloadError::Invalid(m) => DownloadError::Invalid(say(&m)),
+    }
+}
+
+async fn resolve_topic_inner(http: &mut Http, api: &str, topic: &str) -> Result<Result<String, String>, DownloadError> {
+    let search = |what: &str, limit: usize| {
+        format!(
+            "{api}?action=query&format=json&formatversion=2&maxlag=5&list=search&srsearch={}{what}&srnamespace=0&srlimit={limit}&srprop=",
+            qs(topic)
+        )
+    };
+    let titles = |v: &serde_json::Value| -> Vec<String> {
+        v.pointer("/query/search").and_then(|s| s.as_array()).map(|a| a.iter().filter_map(|p| p.get("title")?.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    };
+    let url = search("&srwhat=nearmatch", 1);
+    let v = http.get_json(&url, MAX_API_BYTES).await?;
+    if let Some(e) = api_error(&v, &url) {
+        return Err(e);
+    }
+    let mut title = titles(&v).into_iter().next();
+    if title.is_none() {
+        let url = search("", 3);
+        let v = http.get_json(&url, MAX_API_BYTES).await?;
+        if let Some(e) = api_error(&v, &url) {
+            return Err(e);
+        }
+        title = titles(&v).into_iter().find(|t| title_matches(topic, t));
+    }
+    let Some(title) = title else { return Ok(Err("no article by that name".into())) };
+    let url = format!(
+        "{api}?action=query&format=json&formatversion=2&maxlag=5&redirects=1&prop=info%7Cpageprops%7Ccategories\
+         &ppprop=disambiguation&clshow=!hidden&cllimit=max&titles={}",
+        qs(&title)
+    );
+    let v = http.get_json(&url, MAX_API_BYTES).await?;
+    if let Some(e) = api_error(&v, &url) {
+        return Err(e);
+    }
+    let Some(page) = v.pointer("/query/pages/0") else { return Ok(Err("no page in the answer".into())) };
+    if page.get("missing").is_some() || page.get("invalid").is_some() {
+        return Ok(Err("no such page".into()));
+    }
+    if page.get("ns").and_then(|n| n.as_u64()) != Some(0) {
+        return Ok(Err("not an article".into()));
+    }
+    let title = page.get("title").and_then(|t| t.as_str()).unwrap_or_default().to_string();
+    if title.is_empty() || title.len() > 250 {
+        return Ok(Err("no title".into()));
+    }
+    let categories: Vec<String> =
+        page.get("categories").and_then(|c| c.as_array()).map(|a| a.iter().filter_map(|c| c.get("title")?.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let disambiguation = page.pointer("/pageprops/disambiguation").is_some();
+    if let Some(why) = crate::observatory::curiosity::refusal(&title, &categories, disambiguation) {
+        return Ok(Err(why));
+    }
+    Ok(Ok(title))
+}
+
+/// Whether a search result's `title` is the topic: every topic word shares a stem with a word
+/// of the title (their first five letters, or the whole of a shorter one with at most a plural's ending more), and the title has at
+/// most one content word more ("history byzantine empire" → "History of the Byzantine Empire",
+/// not "Byzantine–Ottoman wars").
+pub fn title_matches(topic: &str, title: &str) -> bool {
+    let content = |t: &str| -> Vec<String> {
+        crate::observatory::curate::requery::words(&t.replace(['–', '—', '-', '_', '(', ')', ','], " "))
+            .into_iter()
+            .filter(|w| !crate::observatory::curate::requery::ASKING.contains(&w.as_str()))
+            .collect()
+    };
+    let stem = |a: &str, b: &str| {
+        let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+        let n = a.len().min(b.len()).min(5);
+        n >= 3 && a[..n] == b[..n] && (n == 5 || a.len().abs_diff(b.len()) <= 2)
+    };
+    let (topic, title) = (content(topic), content(title));
+    !topic.is_empty() && title.len() <= topic.len() + 1 && topic.iter().all(|w| title.iter().any(|t| stem(w, t)))
+}
+
 // ── Wikinews ────────────────────────────────────────────────────────────────────────────────
 
 /// A published Wikinews article, as the category lists it.
@@ -620,6 +736,38 @@ mod tests {
         assert!(d.attribution.contains("Wikibooks") && d.attribution.contains("revision 9"));
         let short = Article { extract: "Contents".into(), ..a };
         assert!(wikibooks_doc("Cookbook", 1, "Cookbook/Eggs", &short, WIKIBOOKS_API).is_err());
+    }
+
+    #[test]
+    fn a_failed_lookup_says_nothing_of_the_topic() {
+        let url = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=john+smith+elm+street";
+        for e in [
+            DownloadError::Transient(format!("{url}: HTTP 503 Service Unavailable, retry after 5 s")),
+            DownloadError::Transient(format!("{url}: the API said maxlag: Waiting for db: 6 seconds lagged (john smith)")),
+            DownloadError::Invalid(format!("{url}: larger than 2000000 bytes")),
+            DownloadError::Transient(format!("error sending request for url ({url}): connection refused")),
+            DownloadError::Gone(format!("{url}: HTTP 404 Not Found")),
+        ] {
+            let kind = std::mem::discriminant(&e);
+            let out = topic_free(e);
+            assert_eq!(std::mem::discriminant(&out), kind, "the kind is kept (transient backs off)");
+            let m = out.to_string();
+            assert!(!m.contains("john") && !m.contains("smith") && !m.contains("elm") && !m.contains("srsearch"), "{m}");
+            assert!(m.starts_with("a curiosity lookup on Wikipedia: "), "{m}");
+        }
+        assert!(topic_free(DownloadError::Transient("x: HTTP 503 Service".into())).to_string().ends_with("HTTP 503"));
+        assert!(topic_free(DownloadError::Transient("x: the API said maxlag: y".into())).to_string().ends_with("the API said maxlag"));
+    }
+
+    #[test]
+    fn search_results_must_be_the_topic() {
+        assert!(title_matches("history byzantine empire", "History of the Byzantine Empire"));
+        assert!(title_matches("black holes", "Black hole"));
+        assert!(!title_matches("krebs cycle", "Citric acid cycle (Krebs cycle)"), "two more words");
+        assert!(!title_matches("byzantine empire", "Byzantine–Ottoman wars"));
+        assert!(!title_matches("cat", "Catalonia"), "a short word must be the whole word");
+        assert!(title_matches("cat", "Cat"));
+        assert!(!title_matches("", "Anything"));
     }
 
     #[test]

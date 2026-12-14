@@ -10,6 +10,7 @@
 //! | `GET /live/api/answer/<ticket>` | the written answer's stages, streamed to the asker ([`super::curate`]) |
 //! | `GET /live/healthz`       | `ok`; 503 `stale: <loop> …` when a learning loop is stuck (watchdog) |
 //! | `GET /live/api/status`    | the `status` event as JSON (incl. the loops' heartbeats, `loops`) |
+//! | `GET /live/api/recent`    | sources learned lately (`since`, `until`, `shelf`, `limit`, `passages`), a few passages of each with the original's link and licence, and the window's counts per shelf ([`super::recent`]) |
 //!
 //! Anything else is a 404 (a wrong method on a route: 405). Every response carries strict
 //! security headers ([`SECURITY_HEADERS`]): a Content-Security-Policy that allows only this
@@ -245,6 +246,9 @@ pub struct Shared {
     pub generation: AtomicU64,
     snapshot: Mutex<Option<CachedSnapshot>>,
     snapshot_build: tokio::sync::Mutex<()>,
+    /// `/api/recent` answers by query, minute and generation; held while one is computed, so
+    /// at most one is computed at a time ([`super::recent::Cache`]).
+    recent_cache: tokio::sync::Mutex<super::recent::Cache>,
     pub viewers: AtomicUsize,
     /// Open event streams per client key.
     streams: Mutex<std::collections::HashMap<String, usize>>,
@@ -272,7 +276,10 @@ pub struct Shared {
     /// this many at once, so a flood can't spend the CPU on them.
     crisis_slots: Semaphore,
     /// The semantic crisis check ([`semantic`]); unset: the rules alone.
-    semantic: std::sync::OnceLock<Arc<semantic::Semantic>>,
+    pub(crate) semantic: std::sync::OnceLock<Arc<semantic::Semantic>>,
+    /// The subjects of unanswered questions ([`super::curiosity`]); unset: off (the
+    /// Encyclopedia shelf is off, or `--curiosity-per-day 0`).
+    pub curiosity: std::sync::OnceLock<Arc<super::curiosity::Curiosity>>,
 }
 
 impl Shared {
@@ -294,6 +301,7 @@ impl Shared {
             generation: AtomicU64::new(now_secs()),
             snapshot: Mutex::new(None),
             snapshot_build: tokio::sync::Mutex::new(()),
+            recent_cache: tokio::sync::Mutex::new(super::recent::Cache::default()),
             viewers: AtomicUsize::new(0),
             streams: Mutex::new(std::collections::HashMap::new()),
             started: Instant::now(),
@@ -310,6 +318,7 @@ impl Shared {
             crisis_notices: AtomicU64::new(0),
             crisis_slots: Semaphore::new(CRISIS_SLOTS),
             semantic: std::sync::OnceLock::new(),
+            curiosity: std::sync::OnceLock::new(),
         })
     }
 
@@ -356,6 +365,7 @@ impl Shared {
             at: now_secs(),
             loops: self.watchdog.health(),
             store: live.store,
+            curiosity: self.curiosity.get().map(|c| c.status()),
         }
     }
 
@@ -557,6 +567,7 @@ pub fn router(shared: Arc<Shared>, base: &str) -> Router {
         .route(&format!("{base}/api/answer/:ticket"), get(answer_stream))
         .route(&format!("{base}/healthz"), get(healthz))
         .route(&format!("{base}/api/status"), get(status_api))
+        .route(&format!("{base}/api/recent"), get(recent_api))
         .fallback(not_found)
         .layer(middleware::from_fn(security_headers))
         .with_state(shared)
@@ -576,9 +587,53 @@ async fn not_found() -> Response {
 }
 
 /// The current `status` event as JSON (monitoring: memories, the learning loops' heartbeats).
-async fn status_api(State(s): State<Arc<Shared>>) -> Response {
+pub(crate) async fn status_api(State(s): State<Arc<Shared>>) -> Response {
     let body = serde_json::to_vec(&s.status()).unwrap_or_default();
     ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response()
+}
+
+/// What was learned lately ([`super::recent`]): JSON, cached briefly. Public and unmetered, so
+/// it is cheap by construction: the clock is taken to the minute, each distinct query is
+/// computed at most once a minute (and again when the brain changes), and only one is computed
+/// at a time (others wait, then mostly hit the cache). A computation is a scan of the source
+/// records plus at most `limit × passages` passages: tens of milliseconds on the live store.
+async fn recent_api(State(s): State<Arc<Shared>>, q: Option<Query<super::recent::RecentQuery>>) -> Response {
+    let Some(Query(q)) = q else {
+        return json_error(StatusCode::BAD_REQUEST, "bad_query", "since, limit and passages are whole numbers.");
+    };
+    let now = super::recent::Cache::minute(now_secs());
+    let w = q.window(now);
+    let generation = s.generation.load(Ordering::Relaxed);
+    let mut cache = s.recent_cache.lock().await;
+    if let Some(body) = cache.get(&w, now, generation) {
+        return ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, super::recent::CACHE_CONTROL)], body).into_response();
+    }
+    let me = Arc::clone(&s);
+    let win = w.clone();
+    let body = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        let w = win;
+        let reader = me.reader();
+        let value = match reader.store().map_err(|e| e.to_string())? {
+            Some(store) => super::recent::for_server(store, &me.data_dir, w, now),
+            None => super::recent::for_server(&KnowledgeStore::new("none", 1), &me.data_dir, w, now),
+        };
+        serde_json::to_vec(&value).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r)
+    .map(Bytes::from);
+    if let Ok(body) = &body {
+        cache.put(w, now, generation, body.clone());
+    }
+    drop(cache);
+    match body {
+        Ok(body) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, super::recent::CACHE_CONTROL)], body).into_response(),
+        Err(e) => {
+            log(&format!("recent failed: {e}"));
+            json_error(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The brain is being reloaded; try again shortly.")
+        }
+    }
 }
 
 /// `ok`, or 503 naming each learning loop that is stale ([`super::watchdog`]): a liveness
@@ -891,7 +946,7 @@ fn crisis_response(s: &Shared, started: Instant, by: &str) -> Response {
         .into_response()
 }
 
-async fn search(
+pub(crate) async fn search(
     State(s): State<Arc<Shared>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
@@ -1164,6 +1219,37 @@ async fn search(
             }
         }
     }
+    // Curiosity: a question it couldn't answer, asked as it is (not leaning on the turn before,
+    // not about the last answer) and touching on nothing the safety checks read, leaves its
+    // topic (a few words, never the question), once the pre-check has cleared it.
+    // Nor right after a turn the safety checks read (the rules on the visitor's last question,
+    // or the semantic check on it or on the two together, at any level). A visitor's topic
+    // counts once a day ([`super::curiosity::Curiosity::note_by`]).
+    if let Some(c) = s.curiosity.get() {
+        let as_asked = followup.is_none() && meta.is_none() && lean == followup::Lean::None;
+        let quiet_before = super::curiosity::quiet_before(previous_q.as_deref())
+            && match (previous_q.as_deref(), across) {
+                (Some(p), Some((joined, alone))) => {
+                    crisis::help(&crisis::joined(p, &q), joined) == semantic::Level::None && crisis::help(p, alone) == semantic::Level::None
+                }
+                _ => true,
+            };
+        // With the semantic check on, it must have read the question (and the turns across) and
+        // found nothing: a check that failed leaves the rules alone, too little to keep a topic.
+        let read_clean = |l: Option<semantic::Level>| l == Some(semantic::Level::None);
+        let semantic_clean = s.semantic.get().is_none()
+            || (read_clean(level) && across.is_none_or(|(joined, alone)| read_clean(joined) && read_clean(alone)));
+        if as_asked && quiet_before && semantic_clean && matches!(retrieval.confidence, Confidence::None | Confidence::Low) && help == semantic::Level::None {
+            if let Some(topic) = super::curiosity::topic_of(&q) {
+                let (c, pre, visitor) = (Arc::clone(c), precheck.clone(), key.clone());
+                tokio::spawn(async move {
+                    if super::curiosity::cleared(pre, super::curiosity::PRECHECK_WAIT).await {
+                        c.note_by(&visitor, &topic);
+                    }
+                });
+            }
+        }
+    }
     let search_q = followup.as_ref().map_or_else(|| q.clone(), |f| f.rewrite.clone());
     let t_resp = crate::knowledge::timing::mark("ask_total", started);
     let index_of: std::collections::HashMap<String, usize> = reader
@@ -1386,6 +1472,16 @@ pub async fn serve(cfg: ObserveConfig, feed: Feed) -> Result<(), String> {
     }
     if let Ok(Some(sem)) = crisis_check.await {
         let _ = shared.semantic.set(Arc::new(sem));
+    }
+    if cfg.shelves.kinds.contains(&super::sources::Kind::Wikipedia) && cfg.shelves.curiosity_per_day > 0 {
+        let c = super::curiosity::Curiosity::open(&cfg.data_dir, cfg.shelves.curiosity_per_day, super::curiosity::system_clock());
+        log(&format!(
+            "curiosity: on; the subjects of unanswered questions (never the questions) are kept, and read about on Wikipedia once asked on {} days or {} times, {} articles a day at most",
+            super::curiosity::MIN_DAYS,
+            super::curiosity::MIN_ASKS,
+            c.per_day
+        ));
+        let _ = shared.curiosity.set(c);
     }
     let listener = tokio::net::TcpListener::bind(cfg.bind).await.map_err(|e| format!("--bind {}: {e}", cfg.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
@@ -1713,6 +1809,99 @@ mod tests {
         let refit = refit.expect("a layout event");
         assert_eq!((refit.reason.as_str(), refit.generation), ("refit", g + 1));
         assert!(!s.refit_if_due(), "once");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn recent_lists_what_was_learned_with_passages_and_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |rel: &str, topic: &str| {
+            let p = dir.path().join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            let own: String = (0..12).map(|k| format!(" {topic}{}", (b'a' + k) as char)).collect();
+            let text: String = (0..200)
+                .map(|i| format!("Paragraph {i}: the {topic} is a remarkable thing that people have studied for a very long time.{own}\n\n"))
+                .collect();
+            std::fs::write(&p, text).unwrap();
+            p
+        };
+        let files = vec![
+            write("public/gutenberg/pg11.txt", "lighthouse"),
+            write("private/notes.txt", "orchard"),
+            write("public/wikipedia/Cave_painting.md", "ochre"),
+        ];
+        let mut sage = Sage::open_at(dir.path()).unwrap().with_config(public_config());
+        let opts = crate::app::LearnOptions { embedder: Some(crate::embed::HASH_V1.into()), ..Default::default() };
+        for f in &files {
+            sage.learn(std::slice::from_ref(f), &opts).unwrap();
+        }
+        drop(sage);
+        let s = Shared::new(dir.path().to_path_buf(), 6, false, som(3600));
+        s.refresh_on(true);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(Arc::clone(&s), "/live");
+        tokio::spawn(async move { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await });
+        let client = reqwest::Client::new();
+        let base = format!("http://{addr}/live");
+
+        let r = client.get(format!("{base}/api/recent?passages=2")).send().await.unwrap();
+        assert_eq!(r.status(), 200);
+        assert_eq!(r.headers()[header::CACHE_CONTROL], super::super::recent::CACHE_CONTROL);
+        assert!(r.headers().contains_key("content-security-policy"));
+        let body = r.bytes().await.unwrap();
+        let j: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        // The same query again within the minute: the same answer, from the cache.
+        let again = client.get(format!("{base}/api/recent?passages=2")).send().await.unwrap().bytes().await.unwrap();
+        if j["at"].as_u64() == Some(super::super::recent::Cache::minute(now_secs())) {
+            assert_eq!(again, body);
+            assert_eq!(s.recent_cache.lock().await.len(), 1);
+        }
+        assert_eq!(j["schema"], 1);
+        assert_eq!(j["at"].as_u64().unwrap() % 60, 0, "the clock to the minute");
+        let sources = j["sources"].as_array().unwrap();
+        let origins: Vec<&str> = sources.iter().map(|x| x["origin"].as_str().unwrap()).collect();
+        // The private file is never listed; newest first (same second: later learned first).
+        assert_eq!(origins, ["wikipedia:Cave_painting", "gutenberg:11"], "{j}");
+        let book = &sources[1];
+        assert_eq!(book["shelf"], "books");
+        assert_eq!(book["doc"]["url"], "https://www.gutenberg.org/ebooks/11");
+        assert_eq!(book["doc"]["attribution"], "Project Gutenberg");
+        assert!(book["doc"].get("shelf").is_none(), "the shelf is said once");
+        let passages = book["passages"].as_array().unwrap();
+        assert!(book["chunks"].as_u64().unwrap() >= 2, "{j}");
+        assert_eq!(passages.len(), 2);
+        assert_ne!(passages[0]["id"], passages[1]["id"]);
+        assert!(passages[0]["text"].as_str().unwrap().contains("lighthouse"), "{j}");
+        assert!(passages.iter().all(|p| p["text"].as_str().unwrap().chars().count() <= super::super::recent::MAX_PASSAGE_CHARS));
+        assert!(!j.to_string().contains(&dir.path().display().to_string()), "never a server path: {j}");
+        // The window counts every listed source by shelf.
+        assert_eq!(j["window"]["sources"], 2);
+        assert_eq!(j["window"]["by_shelf"]["books"]["sources"], 1);
+        assert_eq!(j["window"]["by_shelf"]["encyclopedia"]["sources"], 1);
+        let memories = j["window"]["memories"].as_u64().unwrap();
+        assert!(memories > 0 && memories < j["memories"].as_u64().unwrap(), "the private file's memories aren't counted: {j}");
+
+        // shelf lists only those shelves' sources; the window stays whole. until bounds it.
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?shelf=books")).send().await.unwrap().json().await.unwrap();
+        let origins: Vec<&str> = j["sources"].as_array().unwrap().iter().map(|x| x["origin"].as_str().unwrap()).collect();
+        assert_eq!(origins, ["gutenberg:11"]);
+        assert_eq!(j["window"]["sources"], 2);
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?until=1")).send().await.unwrap().json().await.unwrap();
+        assert_eq!(j["window"]["sources"], 0, "{j}");
+
+        // limit and since.
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?limit=1&passages=0")).send().await.unwrap().json().await.unwrap();
+        assert_eq!(j["sources"].as_array().unwrap().len(), 1);
+        assert_eq!(j["sources"][0]["passages"], json!([]));
+        assert_eq!(j["window"]["sources"], 2, "the window is counted whole");
+        let future = now_secs() + 3600;
+        let j: serde_json::Value = client.get(format!("{base}/api/recent?since={future}")).send().await.unwrap().json().await.unwrap();
+        assert!(j["sources"].as_array().unwrap().is_empty() || j["since"].as_u64().unwrap() <= now_secs() + 1, "{j}");
+        // A bad query is a 400, a POST a 405.
+        let r = client.get(format!("{base}/api/recent?limit=lots")).send().await.unwrap();
+        assert_eq!(r.status(), 400);
+        let r = client.post(format!("{base}/api/recent")).send().await.unwrap();
+        assert_eq!(r.status(), 405);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2106,8 +2295,10 @@ mod tests {
         assert_eq!(status, 429, "{j}");
         let (status, j) = search_as(&client, &base, "198.51.100.33", "nevermore-morning").await;
         assert_eq!((status, &j["notice"]["kind"]), (200, &json!("crisis")), "{j}");
-        let (checks, cares, notices, errors) = semantic::stats();
-        assert!(checks >= 4 && cares >= 1 && notices >= 2 && errors == 0);
+        // (Errors aren't counted here: other tests' stub fails on purpose, and the counts are
+        // the process's.)
+        let (checks, cares, notices, _errors) = semantic::stats();
+        assert!(checks >= 4 && cares >= 1 && notices >= 2);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

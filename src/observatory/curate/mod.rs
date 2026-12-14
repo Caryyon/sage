@@ -1708,6 +1708,16 @@ pub struct EarlyCheck {
     rx: tokio::sync::watch::Receiver<Option<Option<String>>>,
 }
 
+impl EarlyCheck {
+    /// The pre-check's verdict once its label is in (after [`screened`]), waiting at most
+    /// `wait`; `None` when it couldn't give one in time.
+    pub async fn verdict(&self, wait: Duration) -> Option<Verdict> {
+        let mut rx = self.rx.clone();
+        let label = tokio::time::timeout(wait, rx.wait_for(|l| l.is_some())).await.ok()?.ok()?.clone().flatten()?;
+        Some(screened(parse_verdict(&label), &self.screened))
+    }
+}
+
 impl Ticket {
     /// The question the writer reads ([`followup::writer_question`] for a follow-up).
     fn writer_question(&self) -> String {

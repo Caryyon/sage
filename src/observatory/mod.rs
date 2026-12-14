@@ -17,6 +17,8 @@
 //! - [`server`]: the HTTP routes, security headers and the search endpoint.
 //! - [`curate`]: written answers (`--llm on`): budget, safety pre-check, grounded writing,
 //!   checks, the answer stream.
+//! - [`curiosity`]: the subjects of questions it couldn't answer (a few words, never the
+//!   question), read about on Wikipedia once enough visitors asked.
 //!
 //! Knowledge goes through [`crate::app::Sage`] like every other front end: learning takes the
 //! store's write lock and saves atomically.
@@ -24,12 +26,14 @@
 mod assets;
 pub mod background;
 pub mod curate;
+pub mod curiosity;
 pub mod events;
 pub mod feed;
 pub mod guard;
 pub mod layout;
 pub mod learner;
 pub mod ratelimit;
+pub mod recent;
 pub mod server;
 pub mod shelves;
 pub mod snapshot;

@@ -126,6 +126,10 @@ pub struct StatusEvent {
     /// The store's files as searches see them (`None`: nothing learned yet).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<StoreFiles>,
+    /// What visitors' unanswered questions made it read ([`super::curiosity`]): counts only,
+    /// never a topic (`None`: curiosity is off).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curiosity: Option<super::curiosity::CuriosityStatus>,
 }
 
 /// The knowledge store on disk: the base (`knowledge.bin`, rewritten only by a compaction) and
@@ -324,11 +328,13 @@ mod tests {
             at: 6,
             loops: Vec::new(),
             store: Some(StoreFiles { base_bytes: 900, log_bytes: 140, log_records: 2, generation: 7 }),
+            curiosity: Some(crate::observatory::curiosity::CuriosityStatus { topics_pending: 3, learned_today: 1, learned: 9, per_day: 50 }),
         });
         let (name, v) = parse(&status);
         assert_eq!(name, "status");
         assert_eq!(v["schema"], SCHEMA);
         assert_eq!(v["learning"]["total"], 900);
+        assert_eq!(v["curiosity"], serde_json::json!({ "topics_pending": 3, "learned_today": 1, "learned": 9, "per_day": 50 }));
         assert_eq!(v["learning"]["mirror"], "gutenberg.pglaf.org");
         assert!(v["last_learned"].is_null());
         assert_eq!((v["store"]["base_bytes"].as_u64(), v["store"]["log_bytes"].as_u64()), (Some(900), Some(140)));
