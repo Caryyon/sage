@@ -1000,8 +1000,12 @@ fn fake_ollama() -> (String, Arc<Mutex<Vec<String>>>) {
                             "OK".to_string()
                         } else if system.contains("You check whether passages") {
                             "1".to_string()
+                        } else if system.contains("into a short search query") {
+                            "lighthouse keeper watch".to_string()
                         } else {
-                            let user = msgs.last().unwrap()["content"].as_str().unwrap();
+                            // (The passages are in the first user message: a second draft's last
+                            // message is the request for more.)
+                            let user = msgs.iter().filter_map(|m| m["content"].as_str()).find(|c| c.contains("\n[1] ")).unwrap();
                             let after = user.split("\n[1] ").nth(1).unwrap();
                             let passage = after.lines().nth(1).unwrap();
                             // Far enough into the passage to say what the keeper watched: an answer must
@@ -1083,10 +1087,16 @@ fn written_answers_end_to_end() {
     let r = client.get(&answer_url).header("CF-Connecting-IP", "198.51.100.40").send().unwrap();
     assert_eq!(r.status(), StatusCode::NOT_FOUND, "single use");
 
-    // The question went to the LLM (pre-check and writer; the checking model gets the passages
-    // and the sentence, not the question), and nowhere else.
-    let to_llm = bodies.lock().unwrap().iter().filter(|b| b.contains(SECRET_WORD)).count();
-    assert_eq!(to_llm, 2, "the pre-check and the writer");
+    // The question went to the LLM (pre-check and writer, its second draft, and the search query when the one
+    // book the sandbox has answered it: a general question is searched again; the checking
+    // model gets the passages and the sentence, not the question), and nowhere else.
+    let to_llm: Vec<String> = bodies.lock().unwrap().iter().filter(|b| b.contains(SECRET_WORD)).cloned().collect();
+    let role = |b: &String| ["You screen questions", "into a short search query"].into_iter().find(|r| b.contains(r)).unwrap_or("writer");
+    let roles: Vec<&str> = to_llm.iter().map(role).collect();
+    assert_eq!(roles.iter().filter(|r| **r == "You screen questions").count(), 1, "the pre-check once: {roles:?}");
+    // (The writer twice when its one-sentence draft is asked for more: `REDRAFT_SHORT`.)
+    assert!((1..=2).contains(&roles.iter().filter(|r| **r == "writer").count()), "the writer once or twice: {roles:?}");
+    assert!(roles.iter().filter(|r| **r == "into a short search query").count() <= 1, "the search query at most once: {roles:?}");
     assert!(bodies.lock().unwrap().iter().any(|b| b.contains("You check whether passages")), "the draft was checked");
     wait_for("the recall event", Duration::from_secs(10), || !events_named(&sse.lock().unwrap(), "recall").is_empty(), &server.log);
     let public = sse.lock().unwrap().clone();
