@@ -1662,12 +1662,14 @@ fn number_twin(w: &str) -> Option<String> {
     (w == "hundred").then(|| "100".to_string())
 }
 
-/// Words of a claim a number is checked with ([`numbers_bound`]): within this many words of it.
-pub const NUMBER_NAME_WINDOW: usize = 8;
+/// Words before a number its name may stand ([`numbers_bound`]).
+pub const NUMBER_NAME_WINDOW: usize = 4;
+/// Words that may stand between a name and its number ([`numbers_bound`]).
+const CONNECTORS: &[&str] = &["in", "on", "at", "of", "around", "about", "by", "during", "since", "from", "until", "circa", "c", "the", "year", "early", "late", "mid"];
 
 /// Whether each year or large number of `claim` (three digits or more, or "thousand", "million")
-/// stands, in a sentence of `passages` that has it, with the name the claim tells it of (the
-/// nearest name within [`NUMBER_NAME_WINDOW`] words that the question doesn't use): in the same
+/// stands, in a sentence of `passages` that has it, with the name the claim tells it of (a name
+/// the question doesn't use right before it, only small words between: "Ayacucho in 1822"): in the same
 /// sentence, or in the one before when this one goes on with a pronoun ("In 1903 she shared …").
 /// A number no sentence of the passages has, or with no such name near it, isn't checked here.
 pub fn numbers_bound(claim: &str, question: &str, passages: &[&str]) -> bool {
@@ -1703,12 +1705,19 @@ pub fn numbers_bound(claim: &str, question: &str, passages: &[&str]) -> bool {
             continue;
         }
         let key = t.to_lowercase();
-        let name = (1..=NUMBER_NAME_WINDOW)
-            .flat_map(|d| [i.checked_sub(d), Some(i + d)])
-            .flatten()
-            .filter(|&j| j < tokens.len())
-            .find(|&j| is_name(j, &tokens[j]))
-            .map(|j| tokens[j].trim_end_matches("'s").trim_end_matches("’s").to_string());
+        // The name the number is told of: right before it, with only small words between ("the
+        // Battle of Ayacucho in 1822", "on 7 December 2024", "Anatolia around 1299").
+        let mut name = None;
+        for j in (i.saturating_sub(NUMBER_NAME_WINDOW)..i).rev() {
+            if is_name(j, &tokens[j]) {
+                name = Some(tokens[j].trim_end_matches("'s").trim_end_matches("’s").to_string());
+                break;
+            }
+            let w = tokens[j].to_lowercase();
+            if !(CONNECTORS.contains(&w.as_str()) || w.chars().all(|c| c.is_ascii_digit())) {
+                break;
+            }
+        }
         let Some(name) = name else { continue };
         let with: Vec<usize> = (0..sentences.len()).filter(|&k| sentences[k].contains(&key)).collect();
         if with.is_empty() {
@@ -2136,7 +2145,12 @@ mod tests {
         assert!(numbers_bound("Bolívar and his allies defeated the Spanish in Ecuador in 1822 and Peru in 1824", q, &bolivar));
         let lewis = ["The Lewis and Clark expedition's journey across the Continental Divide and the Rocky Mountains to the Pacific Ocean, which the party reached in November 1805, has become an American legend. They returned to St. Louis in September 1806 after a journey of more than eight thousand miles and subsequently reported their findings to Jefferson."];
         let q = "what were lewis and clark sent out west to find?";
-        assert!(!numbers_bound("The expedition departed and reached the Pacific Ocean in November 1805 after traveling more than eight thousand miles", q, &lewis));
+        assert!(!numbers_bound("The expedition reached the Pacific Ocean in 1806", q, &lewis));
+        // A number told of no name right before it isn't checked here ("after traveling more than
+        // eight thousand miles"), nor one with other words between ("the Analytical Engine between
+        // 1837 and 1840").
+        assert!(numbers_bound("The expedition reached the Pacific Ocean in November 1805 after traveling more than eight thousand miles", q, &lewis));
+        assert!(numbers_bound("Babbage prepared programs for the Analytical Engine between 1837 and 1840", "why is ada lovelace called the first programmer?", &["Bromley notes several dozen sample programs prepared by Babbage between 1837 and 1840."]));
         assert!(numbers_bound("The party reached the Pacific Ocean in November 1805", q, &lewis));
         assert!(numbers_bound("They returned to St. Louis in September 1806 after a journey of more than eight thousand miles", q, &lewis));
         let curie = ["Marie Curie was a physicist. In 1903 she shared the Nobel Prize in Physics with Pierre Curie and Henri Becquerel."];
