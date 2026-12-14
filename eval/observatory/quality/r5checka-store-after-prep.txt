@@ -16,7 +16,7 @@ New (documents retrieved during the prep):
 - wikibooks +476 (completed books in sort order, from "3D Printing", last learned "Create Vampires — Historical Construction").
 - wikinews +740 (archive, newest first, published 4 April 2025 back to 17 February 2025; last learned "Iran's President Rouhani
   tells foreign powers to leave Persian Gulf (17 February 2025)").
-- govnews +49 (net; the shelves are rolling windows): VOA 17, NSF 6, NCI 21, NASA 5 (+ CDC 1 counted in the window). Titles reached
+- govnews +49 retrieved (the shelves are rolling windows): VOA 17, NCI 20, NSF 6, NASA 5, CDC 1. Titles reached
   for the check: VOA "Trump to raise case of wrongfully detained US seismologist with China's Xi at G20 (10 December 2026)" and
   "Asian American Pacific Islander representation in Congress to reach record high (8 December 2026)"; NSF "NSF and DOE mark
   inauguration of Vera C. Rubin Observatory in Chile (11 December 2026)" and "NSF statement on advancing the Thirty-Meter Telescope
