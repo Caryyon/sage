@@ -1,5 +1,5 @@
-//! A lenient reader for the XML the newer shelves fetch: RSS feeds, OpenStax's CNXML and
-//! collection files, PostgreSQL's DocBook (SGML written as XML). It builds a small tree and never
+//! A lenient reader for the XML the newer shelves fetch: RSS feeds and PostgreSQL's DocBook
+//! (SGML written as XML). It builds a small tree and never
 //! fails: unknown entities are dropped, unclosed tags are closed at the end, a stray closing tag
 //! is ignored. Nothing is ever fetched (no DTDs, no external entities).
 

@@ -26,7 +26,7 @@ use super::events::LastLearned;
 use super::feed::{self, DownloadError};
 use super::guard::{update_provenance, write_atomic};
 use super::server::Shared;
-use super::sources::{self, about, arxiv, docs, doc_key_of_source, doc_path, govnews, history, openstax, wiki, DocRecord, Http, Kind, NewDoc};
+use super::sources::{self, about, arxiv, docs, doc_key_of_source, doc_path, govnews, history, wiki, DocRecord, Http, Kind, NewDoc};
 use super::curiosity::{self, Curiosity};
 use super::watchdog::{self, Heart};
 use super::{background, learner, log, now_secs};
@@ -52,8 +52,6 @@ pub struct Endpoints {
     pub codeload: String,
     /// About SAGE: the site.
     pub about: String,
-    /// OpenStax: raw files of GitHub repositories.
-    pub raw: String,
     pub wikisource: String,
     /// arXiv's RSS feeds.
     pub arxiv: String,
@@ -67,7 +65,6 @@ impl Default for Endpoints {
             wikibooks: wiki::WIKIBOOKS_API.into(),
             codeload: docs::CODELOAD.into(),
             about: about::SITE.into(),
-            raw: openstax::RAW.into(),
             wikisource: history::WIKISOURCE_API.into(),
             arxiv: arxiv::RSS.into(),
         }
@@ -129,8 +126,8 @@ pub fn default_cap(kind: Kind) -> usize {
         // (~400; guides are learned first, so the cap only ever leaves out reference pages).
         Kind::Docs => 4200,
         Kind::About => about::CAP,
-        // Four CC BY 4.0 books, 620 modules at most (openstax.txt).
-        Kind::Openstax => 650,
+        // Withdrawn (sources::withdrawn): never read.
+        Kind::Openstax => 0,
         // The rolling ones: the cap is shared out evenly, a window per agency / category (seven
         // agencies, the newest 60 of each).
         Kind::Govnews => 420,
@@ -172,7 +169,10 @@ impl ShelvesConfig {
                 continue;
             }
             let kind = Kind::from_name(k.trim()).filter(|k| *k != Kind::Gutenberg).ok_or_else(|| format!("--source-cap {cap}: unknown source"))?;
-            c.caps.insert(kind, n);
+            // A withdrawn source's cap changes nothing (it is never read): accepted, ignored.
+            if sources::withdrawn(kind).is_none() {
+                c.caps.insert(kind, n);
+            }
         }
         for iv in intervals {
             match iv.split_once('=') {
@@ -220,9 +220,6 @@ pub struct Item {
     /// US-government news: the article's link.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub url: String,
-    /// OpenStax: the module's chapter and place in it (`3.2`; empty for front and back matter).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub num: String,
     /// Written and recorded when it was listed (its text came with the listing): learned as is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub staged: bool,
@@ -432,45 +429,6 @@ async fn discover(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState, have: &HashSet
             let next = docs::builtin_docs().into_iter().find(|c| st.collections.get(&c.id) != Some(&c.commit) && !st.skipped.contains_key(&format!("docs/{}", c.id)));
             if let Some(c) = next {
                 read_collection(ctx, st, c).await?;
-            }
-        }
-        Kind::Openstax => {
-            // Every book's licence and collection checked and listed (two requests a book), its
-            // modules interleaved with the other books'.
-            let base = ctx.cfg.endpoints.raw.clone();
-            for book in openstax::builtin_books() {
-                let mark = format!("openstax/{}", book.id);
-                if st.collections.get(&book.id) == Some(&book.commit) || st.skipped.contains_key(&mark) {
-                    continue;
-                }
-                match openstax::list_modules(&mut ctx.http, &base, &book).await {
-                    Ok(Ok(mods)) => {
-                        let items: Vec<Item> = mods
-                            .iter()
-                            .enumerate()
-                            .map(|(n, m)| Item {
-                                key: openstax::module_key(&book, n, &m.id),
-                                title: m.id.clone(),
-                                book: book.id.clone(),
-                                n,
-                                num: m.chapter.map(|(c, k)| format!("{c}.{k}")).unwrap_or_default(),
-                                ..Default::default()
-                            })
-                            .filter(|i| !known(st, &i.key))
-                            .collect();
-                        log(&format!("courses: OpenStax {}: CC BY 4.0 checked, {} modules to read", book.title, items.len()));
-                        st.queue = interleave(std::mem::take(&mut st.queue), items);
-                        st.collections.insert(book.id.clone(), book.commit.clone());
-                    }
-                    Ok(Err(why)) => {
-                        log(&format!("courses: OpenStax {} not read: {why}", book.title));
-                        st.skipped.insert(mark, why);
-                    }
-                    Err(e) if !transient(&e) => {
-                        st.skipped.insert(mark, e.to_string());
-                    }
-                    Err(e) => return Err(e),
-                }
             }
         }
         Kind::Govnews | Kind::Arxiv => {
@@ -700,13 +658,6 @@ fn learned_books(data_dir: &Path) -> Vec<u64> {
 /// Fetch one item into a document. `Ok(Err(reason))`: the document can't be used (skip it).
 async fn fetch(ctx: &mut Ctx, kind: Kind, item: &Item) -> Result<Result<NewDoc, String>, DownloadError> {
     match kind {
-        Kind::Openstax => {
-            let Some(book) = openstax::builtin_books().into_iter().find(|b| b.id == item.book) else { return Ok(Err("its book is no longer listed".into())) };
-            let chapter = item.num.split_once('.').and_then(|(c, k)| Some((c.parse().ok()?, k.parse().ok()?)));
-            let m = openstax::ModuleRef { id: item.title.clone(), chapter };
-            let base = ctx.cfg.endpoints.raw.clone();
-            return openstax::fetch_module(&mut ctx.http, &base, &book, &m, item.n).await;
-        }
         Kind::Govnews => {
             let Some(agency) = govnews::builtin_agencies().into_iter().find(|a| a.id == item.book) else { return Ok(Err("its agency is no longer listed".into())) };
             return govnews::fetch(&mut ctx.http, &agency, &item.title, &item.date, &item.url).await;
@@ -717,6 +668,7 @@ async fn fetch(ctx: &mut Ctx, kind: Kind, item: &Item) -> Result<Result<NewDoc, 
             return history::fetch(&mut ctx.http, &api, &d).await;
         }
         Kind::Arxiv | Kind::Docs | Kind::About | Kind::Gutenberg => return Ok(Err("its text should have been staged when it was listed".into())),
+        Kind::Openstax => return Ok(Err("its source is withdrawn".into())),
         _ => {}
     }
     let api = api(&ctx.cfg, kind).to_string();
@@ -788,6 +740,9 @@ async fn curious_items(ctx: &mut Ctx, c: &Arc<Curiosity>, st: &ShelfState, have:
 /// what was fetched before it is still learned.
 pub async fn run_batch(ctx: &mut Ctx, kind: Kind, st: &mut ShelfState) -> Result<Batch, String> {
     let now = now_secs();
+    if sources::withdrawn(kind).is_some() {
+        return Ok(Batch { idle: true, ..Default::default() });
+    }
     if kind == Kind::About {
         return about_batch(ctx, st, now).await;
     }
@@ -1038,6 +993,88 @@ async fn about_batch(ctx: &mut Ctx, st: &mut ShelfState, now: u64) -> Result<Bat
     }
 }
 
+// ── Withdrawn sources ───────────────────────────────────────────────────────────────────────
+
+/// What [`forget_withdrawn`] did for one withdrawn kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Withdrawn {
+    pub kind: Kind,
+    /// Documents forgotten from the store.
+    pub documents: usize,
+    /// Their memories.
+    pub memories: usize,
+    /// Provenance records removed (documents written but never learned included).
+    pub records: usize,
+}
+
+/// Forget everything learned from a withdrawn source ([`sources::withdrawn`]): its documents
+/// forgotten from the store in one save (through `ctx.forget`, as a rolling shelf's oldest are),
+/// then their provenance records, their files and the shelf's state (its queue) removed, so it
+/// is never queued again. Runs at every start, before any learning: a no-op (no save, nothing
+/// logged) once nothing of it is left. Safe if interrupted: the store is forgotten first (one
+/// atomic save) and the records only after, so the guard still vouches for whatever the store
+/// holds; the next start finishes what is left.
+pub async fn forget_withdrawn(ctx: &Ctx) -> Result<Vec<Withdrawn>, String> {
+    let mut out = Vec::new();
+    let mut state = ShelvesState::load(&ctx.data_dir);
+    for kind in Kind::ALL.into_iter().filter(|k| sources::withdrawn(*k).is_some()) {
+        let prefix = format!("{}/", kind.name());
+        let keys: Vec<String> = (ctx.learned_keys)().into_iter().filter(|k| k.starts_with(&prefix)).collect();
+        let recorded = super::guard::Provenance::load(&ctx.data_dir)?.documents.iter().any(|(k, d)| d.kind == kind || k.starts_with(&prefix));
+        let dir = kind.dir(&ctx.data_dir);
+        if keys.is_empty() && !recorded && !dir.exists() && !state.shelves.contains_key(&kind) {
+            continue;
+        }
+        let memories = if keys.is_empty() { 0 } else { (ctx.forget)(keys.clone()).await? };
+        let records = update_provenance(&ctx.data_dir, |prov| {
+            let before = prov.documents.len();
+            prov.documents.retain(|k, d| d.kind != kind && !k.starts_with(&prefix));
+            before - prov.documents.len()
+        })?;
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        if state.shelves.remove(&kind).is_some() {
+            state.save(&ctx.data_dir);
+        }
+        log(&format!(
+            "{} withdrawn: forgot {} document{} ({memories} memories) learned from it, removed {records} record{} and its shelf's queue; it is never read again",
+            kind.name(),
+            keys.len(),
+            if keys.len() == 1 { "" } else { "s" },
+            if records == 1 { "" } else { "s" },
+        ));
+        out.push(Withdrawn { kind, documents: keys.len(), memories, records });
+    }
+    Ok(out)
+}
+
+/// [`forget_withdrawn`] with the shared writer, at start (before the books and the shelves
+/// learn). A failure is logged; the next start tries again.
+pub(crate) async fn forget_withdrawn_at_start(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBuf, heart: Heart) {
+    let reader = Arc::clone(&shared);
+    let ctx = Ctx {
+        data_dir,
+        cfg: ShelvesConfig::default(),
+        http: Http::new(feed::http_client(), Duration::from_secs(1)),
+        learn: Box::new(|_, _| Box::pin(async { Err("not learning while forgetting a withdrawn source".to_string()) })),
+        learned_keys: Box::new(move || store_doc_keys(&reader)),
+        forget: Box::new(move |keys| Box::pin(forget_docs(Arc::clone(&shared), Arc::clone(&writer), keys, heart.clone()))),
+        curiosity: None,
+    };
+    let started = std::time::Instant::now();
+    match forget_withdrawn(&ctx).await {
+        Ok(done) if !done.is_empty() => log(&format!("withdrawn sources forgotten in {:.1} s", started.elapsed().as_secs_f64())),
+        Ok(_) => {}
+        Err(e) => log(&format!("forgetting a withdrawn source failed: {e}; trying again at the next start")),
+    }
+}
+
+/// The doc keys the store holds.
+fn store_doc_keys(shared: &Shared) -> HashSet<String> {
+    shared.reader().sources().unwrap_or_default().iter().filter_map(|s| doc_key_of_source(&s.source).map(|(_, k)| k)).collect()
+}
+
 // ── The task ────────────────────────────────────────────────────────────────────────────────
 
 /// Learn `paths` (all of one shelf) with the shared writer, saving once, with live events.
@@ -1149,6 +1186,7 @@ async fn forget_docs(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, keys: Vec<St
 /// recorded and backed off from.
 pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBuf, embedder: Option<String>, cfg: ShelvesConfig) {
     let mut kinds = cfg.kinds.clone();
+    kinds.retain(|k| sources::withdrawn(*k).is_none());
     if kinds.is_empty() {
         return;
     }
@@ -1177,9 +1215,7 @@ pub async fn run(shared: Arc<Shared>, writer: Arc<Mutex<Sage>>, data_dir: PathBu
         learn: Box::new(move |paths, kind| {
             Box::pin(learn_files(Arc::clone(&learn_shared), Arc::clone(&writer), embedder.clone(), learn_dir.clone(), paths, kind, learn_heart.clone()))
         }),
-        learned_keys: Box::new(move || {
-            reader.reader().sources().unwrap_or_default().iter().filter_map(|s| doc_key_of_source(&s.source).map(|(_, k)| k)).collect()
-        }),
+        learned_keys: Box::new(move || store_doc_keys(&reader)),
         forget: Box::new(move |keys| Box::pin(forget_docs(Arc::clone(&forget_shared), Arc::clone(&forget_writer), keys, forget_heart.clone()))),
         curiosity: shared.curiosity.get().cloned(),
         cfg,

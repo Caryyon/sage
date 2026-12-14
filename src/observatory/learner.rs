@@ -316,6 +316,8 @@ pub async fn run(shared: Arc<Shared>, cfg: ObserveConfig, feed: Feed) {
         client: feed::http_client(),
         heart,
     };
+    // A withdrawn source's documents forgotten before anything is learned (a no-op once done).
+    super::shelves::forget_withdrawn_at_start(Arc::clone(&l.shared), Arc::clone(&l.writer), l.cfg.data_dir.clone(), l.heart.clone()).await;
     if !l.cfg.shelves.kinds.is_empty() {
         // Their own task, sharing the writer: no failure of theirs reaches the books or the server.
         let (shared, writer) = (Arc::clone(&l.shared), Arc::clone(&l.writer));

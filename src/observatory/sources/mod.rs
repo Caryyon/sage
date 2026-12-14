@@ -8,10 +8,13 @@
 //! | `wikinews`  | News         | Wikinews' published articles, newest first ([`wiki`])    | by date: CC BY 4.0, CC BY 2.5, public domain ([`wiki::wikinews_license`]) |
 //! | `wikibooks` | Courses      | Wikibooks' featured, then completed books, by chapter ([`wiki`]) | CC BY-SA 4.0                   |
 //! | `docs`      | Docs         | open documentation from repositories: Markdown, reST, DocBook ([`docs`]) | MIT / Apache-2.0 / BSD-3-Clause / PSF-2.0 / PostgreSQL, CC BY 4.0, CC BY-SA 2.5 |
-//! | `openstax`  | Courses      | OpenStax textbooks whose repository and book both say CC BY 4.0 ([`openstax`]) | CC BY 4.0 |
 //! | `govnews`   | News         | NASA, NOAA, USGS, CDC, VOA, NSF and NIH (NCI) news, a rolling window ([`govnews`]) | public domain (US federal government work) |
 //! | `arxiv`     | Research     | arXiv abstracts (metadata only), a rolling window ([`arxiv`]) | CC0 1.0 |
 //! | `wikisource`| Documents    | public-domain primary sources on Wikisource ([`history`]) | public domain |
+//!
+//! `openstax` (OpenStax textbooks, Courses) was withdrawn in December 2026 ([`withdrawn`]): it is
+//! never read, and what was learned from it is forgotten at start
+//! ([`super::shelves::forget_withdrawn`]).
 //!
 //! Books are on by default; every other kind is opt-in (`--source`). Each kind has a curated
 //! list compiled into the binary (`data/observatory/sources/`). A document is written to
@@ -30,7 +33,6 @@ pub mod arxiv;
 pub mod docs;
 pub mod govnews;
 pub mod history;
-pub mod openstax;
 pub mod rest;
 pub mod robots;
 pub mod wiki;
@@ -59,7 +61,8 @@ pub enum Kind {
     /// About SAGE: SAGE's own site ([`about`]).
     #[serde(rename = "self")]
     About,
-    /// Courses too: OpenStax textbooks under CC BY 4.0 ([`openstax`]).
+    /// Courses too: OpenStax textbooks. Withdrawn ([`withdrawn`]): kept only so older state
+    /// and records still read, and so what was learned from it can be forgotten.
     Openstax,
     /// News too: US federal agencies' science and health news ([`govnews`]).
     Govnews,
@@ -83,8 +86,8 @@ impl Kind {
         Kind::Wikisource,
     ];
     /// The kinds learned as documents in batches (everything but books).
-    pub const DOCUMENTS: [Kind; 9] =
-        [Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs, Kind::About, Kind::Openstax, Kind::Govnews, Kind::Arxiv, Kind::Wikisource];
+    pub const DOCUMENTS: [Kind; 8] =
+        [Kind::Wikipedia, Kind::Wikinews, Kind::Wikibooks, Kind::Docs, Kind::About, Kind::Govnews, Kind::Arxiv, Kind::Wikisource];
 
     /// Its name in flags, origins and directories.
     pub fn name(self) -> &'static str {
@@ -145,18 +148,34 @@ impl Kind {
     }
 }
 
+/// Why a kind of source is withdrawn, if it is: never read again (`--source` refuses it, `all`
+/// leaves it out), and what was learned from it is forgotten at start
+/// ([`super::shelves::forget_withdrawn`]).
+pub fn withdrawn(kind: Kind) -> Option<&'static str> {
+    match kind {
+        Kind::Openstax => Some(
+            "OpenStax was removed in December 2026 at the owner's request: openstax.org's terms now forbid using its content with LLMs and generative AI",
+        ),
+        _ => None,
+    }
+}
+
 /// `--source …`: kind names (`wikipedia`), shelf names (`encyclopedia`), `all`, comma lists.
-/// Books are always in. Returns the kinds in [`Kind::ALL`] order.
+/// Books are always in. A withdrawn kind ([`withdrawn`]) is refused, and not in `all`. Returns
+/// the kinds in [`Kind::ALL`] order.
 pub fn parse_sources(given: &[String]) -> Result<Vec<Kind>, String> {
     let mut on = vec![Kind::Gutenberg];
     for g in given.iter().flat_map(|g| g.split(',')).map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()) {
         if g == "all" {
-            on.extend(Kind::ALL);
+            on.extend(Kind::ALL.into_iter().filter(|k| withdrawn(*k).is_none()));
             continue;
         }
         let k = Kind::from_name(&g).ok_or_else(|| {
-            format!("--source {g}: unknown source (use gutenberg, wikipedia, wikinews, wikibooks, docs, self, openstax, govnews, arxiv, wikisource, or all)")
+            format!("--source {g}: unknown source (use gutenberg, wikipedia, wikinews, wikibooks, docs, self, govnews, arxiv, wikisource, or all)")
         })?;
+        if let Some(why) = withdrawn(k) {
+            return Err(format!("--source {g}: not available; {why}. What was learned from it is forgotten at start; remove it from --source"));
+        }
         on.push(k);
     }
     on.sort();
@@ -770,7 +789,7 @@ mod tests {
         assert_eq!(parse_sources(&[]).unwrap(), vec![Kind::Gutenberg]);
         assert_eq!(parse_sources(&["wikipedia".into(), "news".into()]).unwrap(), vec![Kind::Gutenberg, Kind::Wikipedia, Kind::Wikinews]);
         assert_eq!(parse_sources(&["docs,courses".into()]).unwrap(), vec![Kind::Gutenberg, Kind::Wikibooks, Kind::Docs]);
-        assert_eq!(parse_sources(&["all".into()]).unwrap(), Kind::ALL.to_vec());
+        assert_eq!(parse_sources(&["all".into()]).unwrap(), Kind::ALL.into_iter().filter(|k| *k != Kind::Openstax).collect::<Vec<_>>());
         assert!(parse_sources(&["reddit".into()]).is_err());
     }
 
