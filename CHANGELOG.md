@@ -2,6 +2,17 @@
 
 ## [Unreleased] - 0.9.0
 
+### Observatory: OpenStax removed
+
+- **OpenStax is no longer read, and what was learned from it is forgotten** (2026-12-14, at the
+  owner's request): openstax.org's website terms now forbid ingesting its content into LLMs and
+  generative AI. Its fetcher and book list are removed; `--source all` leaves it out and
+  `--source openstax` is refused with that reason (an old `--source-cap openstax=N` is ignored).
+  At start, before anything is learned, every document of the shelf (store sources under
+  `public/openstax/`) is forgotten from the store in one save, then its provenance records,
+  files and queue are removed; the step is safe if interrupted and a no-op once done. The page
+  and docs no longer credit OpenStax.
+
 ### Observatory: more news, wire copy kept out
 
 - **Voice of America, NSF and NIH on the News shelf** (`govnews`): VOA's Top Stories (its topic feeds

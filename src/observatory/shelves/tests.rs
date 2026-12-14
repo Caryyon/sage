@@ -85,7 +85,6 @@ fn ctx(dir: &Path, base: &str, store: Arc<Mutex<HashSet<String>>>, cfg: ShelvesC
                 wikibooks: format!("{base}/wikibooks/api.php"),
                 codeload: format!("{base}/codeload"),
                 about: format!("{base}/site"),
-                raw: format!("{base}/raw"),
                 wikisource: format!("{base}/wikisource/api.php"),
                 arxiv: format!("{base}/arxiv"),
             },
@@ -523,56 +522,117 @@ fn provenance_has(dir: &Path, key: &str) -> bool {
     crate::observatory::guard::Provenance::load(dir).unwrap().documents.contains_key(key)
 }
 
+#[test]
+fn openstax_is_withdrawn_refused_by_name_and_left_out_of_all() {
+    let all = ShelvesConfig::from_flags(&["all".into()], &[], &[], 10, "6h").unwrap();
+    assert!(!all.kinds.contains(&Kind::Openstax), "{:?}", all.kinds);
+    assert!(all.kinds.contains(&Kind::Wikibooks) && all.kinds.contains(&Kind::Govnews));
+    for given in ["openstax", "wikipedia,openstax", "OpenStax"] {
+        let e = ShelvesConfig::from_flags(&[given.into()], &[], &[], 10, "6h").unwrap_err();
+        assert!(e.contains("--source openstax") && e.contains("terms now forbid") && e.contains("generative AI"), "{e}");
+    }
+    // Courses is still Wikibooks; an old cap for it is accepted and changes nothing.
+    assert_eq!(ShelvesConfig::from_flags(&["courses".into()], &[], &[], 10, "6h").unwrap().kinds, vec![Kind::Wikibooks]);
+    let c = ShelvesConfig::from_flags(&["all".into()], &["openstax=650".into()], &[], 10, "6h").unwrap();
+    assert_eq!(c.cap(Kind::Openstax), 0);
+}
+
+fn record(kind: Kind, key: &str) -> DocRecord {
+    DocRecord {
+        kind,
+        title: key.into(),
+        url: format!("https://example.org/{key}"),
+        license: "CC BY 4.0".into(),
+        license_url: sources::license_url("CC BY 4.0").unwrap().into(),
+        attribution: "someone".into(),
+        retrieved_at: 1,
+        sha256: "ab".into(),
+        item: "x".into(),
+        fetched_from: None,
+        published: None,
+        revision: None,
+        previous_sha256: None,
+    }
+}
+
 #[tokio::test]
-async fn openstax_books_need_cc_by_in_licence_and_collection() {
-    let handler: Handler = Arc::new(|t: &str| {
-        let cc_by = b"Attribution 4.0 International\n\n====\nCreative Commons Corporation".to_vec();
-        if t.contains("osbooks-physics/") {
-            if t.ends_with("/LICENSE") {
-                return (200, cc_by);
-            }
-            if t.ends_with(".collection.xml") {
-                return (200, sources::openstax::tests::COLLECTION.as_bytes().to_vec());
-            }
-            if t.contains("/modules/m1/") {
-                return (200, sources::openstax::tests::module("", "Preface", 10).into_bytes());
-            }
-            if let Some(m) = ["m2", "m3"].iter().find(|m| t.contains(&format!("/modules/{m}/"))) {
-                let class = if *m == "m2" { "introduction" } else { "" };
-                return (200, sources::openstax::tests::module(class, "Physics: Definitions", 150).into_bytes());
-            }
-        }
-        if t.contains("osbooks-statistics/") && t.ends_with("/LICENSE") {
-            return (200, b"Attribution-NonCommercial-ShareAlike 4.0 International\n".to_vec());
-        }
-        if t.contains("osbooks-life-liberty") {
-            if t.ends_with("/LICENSE") {
-                return (200, cc_by);
-            }
-            if t.ends_with(".collection.xml") {
-                return (200, sources::openstax::tests::COLLECTION.replace("licenses/by/4.0", "licenses/by-nc-sa/4.0").into_bytes());
-            }
-        }
-        (404, Vec::new())
-    });
-    let (base, _) = stub(handler).await;
+async fn a_withdrawn_source_is_forgotten_once_and_never_queued_again() {
     let dir = tempfile::tempdir().unwrap();
-    let store = Arc::new(Mutex::new(HashSet::new()));
-    let mut c = ctx(dir.path(), &base, Arc::clone(&store), ShelvesConfig { kinds: vec![Kind::Openstax], ..Default::default() });
+    let d = dir.path();
+    let ostx = ["openstax/physics/0001-m2.md", "openstax/physics/0002-m3.md", "openstax/statistics/0001-m9.md"];
+    let others = ["wikibooks/Cookbook/000-Intro.md", "wikipedia/Physics.md", "govnews/nasa/2026-12-06-T.md"];
+    // A written but never learned module: its record and file go too.
+    let unlearned = "openstax/physics/0003-m4.md";
+    for key in ostx.iter().chain(&others).chain([&unlearned]) {
+        let p = doc_path(d, key);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "# x\n").unwrap();
+    }
+    update_provenance(d, |p| {
+        for key in ostx.iter().chain([&unlearned]) {
+            p.documents.insert(key.to_string(), record(Kind::Openstax, key));
+        }
+        for (key, kind) in others.iter().zip([Kind::Wikibooks, Kind::Wikipedia, Kind::Govnews]) {
+            p.documents.insert(key.to_string(), record(kind, key));
+        }
+    })
+    .unwrap();
+    let mut state = ShelvesState::default();
+    state.shelves.insert(Kind::Openstax, ShelfState { queue: vec![Item { key: unlearned.into(), ..Default::default() }], ..Default::default() });
+    state.shelves.insert(Kind::Wikibooks, ShelfState { learned: 1, books: vec!["Cookbook".into()], ..Default::default() });
+    state.save(d);
+
+    let store: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(ostx.iter().chain(&others).map(|k| k.to_string()).collect()));
+    let mut c = ctx(d, "http://127.0.0.1:9", Arc::clone(&store), ShelvesConfig::default());
+    let calls: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    {
+        let (store, calls) = (Arc::clone(&store), Arc::clone(&calls));
+        c.forget = Box::new(move |keys| {
+            let (store, calls) = (Arc::clone(&store), Arc::clone(&calls));
+            Box::pin(async move {
+                calls.lock().unwrap().push(keys.clone());
+                let mut s = store.lock().unwrap();
+                Ok(keys.iter().filter(|k| s.remove(*k)).count() * 7)
+            })
+        });
+    }
+
+    let done = forget_withdrawn(&c).await.unwrap();
+    assert_eq!(done, vec![Withdrawn { kind: Kind::Openstax, documents: 3, memories: 21, records: 4 }]);
+    // One forget (one save), of OpenStax's documents only.
+    let mut forgotten = calls.lock().unwrap().clone();
+    assert_eq!(forgotten.len(), 1);
+    forgotten[0].sort();
+    assert_eq!(forgotten[0], ostx.to_vec());
+    // Everything else intact: the store, the records, the files, the other shelves' state.
+    let left = store.lock().unwrap().clone();
+    assert_eq!(left, others.iter().map(|k| k.to_string()).collect::<HashSet<_>>());
+    let prov = crate::observatory::guard::Provenance::load(d).unwrap();
+    assert_eq!(prov.documents.len(), 3);
+    assert!(others.iter().all(|k| prov.documents.contains_key(*k) && doc_path(d, k).is_file()));
+    assert!(!Kind::Openstax.dir(d).exists());
+    let st = ShelvesState::load(d);
+    assert!(!st.shelves.contains_key(&Kind::Openstax));
+    assert_eq!(st.shelves[&Kind::Wikibooks], state.shelves[&Kind::Wikibooks]);
+
+    // The next start: nothing to do, nothing forgotten, nothing saved.
+    let before = std::fs::read(d.join(STATE_FILE)).unwrap();
+    assert!(forget_withdrawn(&c).await.unwrap().is_empty());
+    assert_eq!(calls.lock().unwrap().len(), 1);
+    assert_eq!(std::fs::read(d.join(STATE_FILE)).unwrap(), before);
+
+    // Interrupted after the store's save, before the records went: the next start finishes
+    // the job without forgetting anything more.
+    update_provenance(d, |p| p.documents.insert(unlearned.to_string(), record(Kind::Openstax, unlearned))).unwrap();
+    let done = forget_withdrawn(&c).await.unwrap();
+    assert_eq!(done, vec![Withdrawn { kind: Kind::Openstax, documents: 0, memories: 0, records: 1 }]);
+    assert_eq!(calls.lock().unwrap().len(), 1);
+
+    // Its shelf never reads again, even when asked to.
     let mut st = ShelfState::default();
     let b = run_batch(&mut c, Kind::Openstax, &mut st).await.unwrap();
-    // Physics read (its preface too short), the NC licence and the NC collection refused, the
-    // missing repository skipped.
-    assert_eq!((b.learned, b.skipped), (2, 1), "{st:?}");
-    assert!(st.skipped["openstax/statistics"].contains("not CC BY 4.0"));
-    assert!(st.skipped["openstax/life-liberty-and-pursuit-happiness"].contains("not CC BY 4.0"));
-    assert!(st.skipped.contains_key("openstax/introduction-intellectual-property"));
-    let keys = store.lock().unwrap().clone();
-    assert!(keys.contains("openstax/physics/0001-m2.md") && keys.contains("openstax/physics/0002-m3.md"));
-    let rec = &crate::observatory::guard::Provenance::load(dir.path()).unwrap().documents["openstax/physics/0002-m3.md"];
-    assert_eq!((rec.license.as_str(), rec.attribution.as_str()), ("CC BY 4.0", "OpenStax, Physics, CC BY 4.0; access for free at openstax.org"));
-    assert_eq!(rec.url, "https://openstax.org/books/physics/pages/1-1-physics-definitions");
-    assert!(run_batch(&mut c, Kind::Openstax, &mut st).await.unwrap().idle);
+    assert!(b.idle && b.learned == 0 && st.queue.is_empty());
+    assert!(!store.lock().unwrap().iter().any(|k| k.starts_with("openstax/")));
 }
 
 fn nasa_item(title: &str, date: &str) -> (String, String, String, String) {
@@ -843,8 +903,8 @@ async fn wikisource_documents_need_a_public_domain_template() {
 
 #[test]
 fn new_sources_are_opt_in_and_rolling_windows_share_the_cap() {
-    let c = ShelvesConfig::from_flags(&["openstax,govnews,arxiv,wikisource".into()], &["arxiv=700".into()], &[], 10, "6h").unwrap();
-    assert_eq!(c.kinds, vec![Kind::Openstax, Kind::Govnews, Kind::Arxiv, Kind::Wikisource]);
+    let c = ShelvesConfig::from_flags(&["govnews,arxiv,wikisource".into()], &["arxiv=700".into()], &[], 10, "6h").unwrap();
+    assert_eq!(c.kinds, vec![Kind::Govnews, Kind::Arxiv, Kind::Wikisource]);
     assert_eq!(window(&c, Kind::Arxiv), 100);
     assert_eq!(window(&c, Kind::Govnews), 60, "seven agencies share 420");
     assert_eq!(batch_size(&c, Kind::Arxiv), 50);
