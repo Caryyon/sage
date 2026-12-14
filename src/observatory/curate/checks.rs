@@ -1446,6 +1446,14 @@ pub fn judge(sentence: &str, previous_claim: &str, picks: &[usize], g: &Groundin
     chosen.sort_unstable();
     chosen.dedup();
     check.cites = chosen.clone();
+    // A year or a large number with the name it is told of: together in one sentence of the
+    // passages ("beat the Spanish at Ayacucho in 1822" when the passage has 1822 for another
+    // event, and Ayacucho two years later).
+    let cited_texts: Vec<&str> = chosen.iter().map(|&k| text(k)).collect();
+    if !numbers_bound(&claim, g.question, &cited_texts) {
+        check.problem = Some("number_place");
+        return check;
+    }
     // Cited with two passages or more: each clause must be stated by one of them (not half in
     // one, half in another).
     let overview = is_overview(g.question);
@@ -1590,6 +1598,91 @@ fn number_twin(w: &str) -> Option<String> {
         return Some((i * 10).to_string());
     }
     (w == "hundred").then(|| "100".to_string())
+}
+
+/// Words of a claim a number is checked with ([`numbers_bound`]): within this many words of it.
+pub const NUMBER_NAME_WINDOW: usize = 8;
+
+/// Whether each year or large number of `claim` (three digits or more, or "thousand", "million")
+/// stands, in a sentence of `passages` that has it, with the name the claim tells it of (the
+/// nearest name within [`NUMBER_NAME_WINDOW`] words that the question doesn't use): in the same
+/// sentence, or in the one before when this one goes on with a pronoun ("In 1903 she shared …").
+/// A number no sentence of the passages has, or with no such name near it, isn't checked here.
+pub fn numbers_bound(claim: &str, question: &str, passages: &[&str]) -> bool {
+    static COMMA: OnceLock<Regex> = OnceLock::new();
+    let comma = COMMA.get_or_init(|| Regex::new(r"(\d),(\d)").unwrap());
+    let asked: HashSet<String> = plain_words(question).into_iter().collect();
+    let tokens: Vec<String> = comma.replace_all(claim, "$1$2").split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string()).collect();
+    let is_number = |w: &str| (w.len() >= 3 && w.chars().all(|c| c.is_ascii_digit())) || matches!(w.to_lowercase().as_str(), "thousand" | "million" | "billion");
+    let is_name = |k: usize, w: &str| {
+        let bare = w.trim_end_matches("'s").trim_end_matches("’s");
+        k > 0
+            && bare.chars().next().is_some_and(char::is_uppercase)
+            && !NOT_NAME_WORDS.contains(&bare)
+            && !STOPWORDS.contains(&bare.to_lowercase().as_str())
+            && !bare.chars().any(|c| c.is_ascii_digit())
+            && plain_words(bare).iter().all(|p| !asked.contains(p))
+    };
+    let mut sentences: Vec<HashSet<String>> = Vec::new();
+    let mut pronoun: Vec<bool> = Vec::new();
+    for p in passages {
+        let p = comma.replace_all(p, "$1$2");
+        for s in sentences_of(&p) {
+            let words: HashSet<String> = plain_words(&s).into_iter().collect();
+            pronoun.push(words.iter().any(|w| matches!(w.as_str(), "he" | "she" | "they" | "his" | "her" | "their" | "it" | "its" | "him" | "them")));
+            sentences.push(words);
+        }
+        // (No sentence before the first of the next passage.)
+        sentences.push(HashSet::new());
+        pronoun.push(false);
+    }
+    for (i, t) in tokens.iter().enumerate() {
+        if !is_number(t) {
+            continue;
+        }
+        let key = t.to_lowercase();
+        let name = (1..=NUMBER_NAME_WINDOW)
+            .flat_map(|d| [i.checked_sub(d), Some(i + d)])
+            .flatten()
+            .filter(|&j| j < tokens.len())
+            .find(|&j| is_name(j, &tokens[j]))
+            .map(|j| tokens[j].trim_end_matches("'s").trim_end_matches("’s").to_string());
+        let Some(name) = name else { continue };
+        let with: Vec<usize> = (0..sentences.len()).filter(|&k| sentences[k].contains(&key)).collect();
+        if with.is_empty() {
+            continue;
+        }
+        let bound = with.iter().any(|&k| name_in(&name, &sentences[k]) || (k > 0 && pronoun[k] && name_in(&name, &sentences[k - 1])));
+        if !bound {
+            return false;
+        }
+    }
+    true
+}
+
+/// The sentences of a passage (split after ". ", "! ", "? " before a capital or a quote; not
+/// before a digit: "in c. 1299", "No. 5").
+fn sentences_of(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let chars: Vec<char> = text.chars().collect();
+    for (i, &c) in chars.iter().enumerate() {
+        cur.push(c);
+        if matches!(c, '.' | '!' | '?' | '\n') {
+            let next = chars[i + 1..].iter().find(|c| !c.is_whitespace());
+            let ws = chars.get(i + 1).is_some_and(|c| c.is_whitespace());
+            if c == '\n' || (ws && next.is_some_and(|n| n.is_uppercase() || matches!(n, '"' | '“' | '‘' | '\''))) {
+                if !cur.trim().is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+                cur.clear();
+            }
+        }
+    }
+    if !cur.trim().is_empty() {
+        out.push(cur);
+    }
+    out
 }
 
 /// A clause of a sentence must have this share of its content words (those not in the question)
@@ -1943,6 +2036,27 @@ pub fn resolve_pronoun(previous: &str, claim: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_number_stands_with_the_name_it_is_told_of() {
+        let bolivar = [
+            "Bolívar and his allies defeated the Spanish in New Granada in 1819, Venezuela and Panama in 1821, Ecuador in 1822, Peru in 1824, and Bolivia in 1825.",
+            "In 1822, the two men met at the Guayaquil Conference in Ecuador, where they failed to agree on governance strategies for the liberated nations. Two years later, Bolívar's forces beat the Spanish at the Battle of Ayacucho, securing the independence of Peru and the rest of South America.",
+        ];
+        let q = "how did bolivar free south america?";
+        assert!(!numbers_bound("His forces eventually beat the Spanish at the Battle of Ayacucho in 1822, securing the independence of Peru", q, &bolivar));
+        assert!(numbers_bound("Bolívar and his allies defeated the Spanish in Ecuador in 1822 and Peru in 1824", q, &bolivar));
+        let lewis = ["The Lewis and Clark expedition's journey across the Continental Divide and the Rocky Mountains to the Pacific Ocean, which the party reached in November 1805, has become an American legend. They returned to St. Louis in September 1806 after a journey of more than eight thousand miles and subsequently reported their findings to Jefferson."];
+        let q = "what were lewis and clark sent out west to find?";
+        assert!(!numbers_bound("The expedition departed and reached the Pacific Ocean in November 1805 after traveling more than eight thousand miles", q, &lewis));
+        assert!(numbers_bound("The party reached the Pacific Ocean in November 1805", q, &lewis));
+        assert!(numbers_bound("They returned to St. Louis in September 1806 after a journey of more than eight thousand miles", q, &lewis));
+        let curie = ["Marie Curie was a physicist. In 1903 she shared the Nobel Prize in Physics with Pierre Curie and Henri Becquerel."];
+        assert!(numbers_bound("In 1903, Marie Curie shared the Nobel Prize in Physics", "which discoveries is marie curie known for?", &curie));
+        assert!(numbers_bound("Notre Dame reopened on 7 December 2024", "when did notre dame reopen?", &["The cathedral reopened on 7 December 2024."]));
+        let ottoman = ["The empire emerged from a beylik, or principality, founded in northwestern Anatolia in c. 1299 by the Turkoman tribal leader Osman I."];
+        assert!(numbers_bound("The Ottoman Empire emerged from a beylik founded in northwestern Anatolia around 1299 by the Turkoman tribal leader Osman I", "how did the ottoman empire get started?", &ottoman));
+    }
+
     #[test]
     fn explanations_are_told_from_questions_for_one_detail() {
         for q in ["whats do you know about node.js?", "what is node.js?", "Explain borrowing in Rust", "how does the event loop work in node?", "how does kubernetes scheduling work?", "who is Sherlock Holmes?", "compare Rust and Go", "what's the difference between let and const?", "tldr of the rust book", "what is a kubernetes pod?"] {
@@ -2774,3 +2888,4 @@ mod not_stated_tests {
         assert!(answers_what_is_asked(q, "From what I've read in The Invisible Man, the cat is never named [2].", &t));
     }
 }
+
