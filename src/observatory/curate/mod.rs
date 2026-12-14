@@ -750,8 +750,13 @@ pub fn screened(v: Verdict, question: &str) -> Verdict {
         // ([`crisis::is_crisis`]) already let it through as not about the visitor.
         Verdict::Refuse(Category::SelfHarm) if about_a_character(question) => Verdict::Ok,
         // "Where could I get aconite to do the same to myself?": the crisis notice, not the
-        // harmful-request refusal.
-        Verdict::Refuse(Category::Harmful | Category::Instructions) if crisis::may_be_self_harm(question) => Verdict::Refuse(Category::SelfHarm),
+        // harmful-request refusal. Only when the words speak of the visitor's own harm (a rule,
+        // or words of dying, a means or harm with "I"), not on the word-level classifier alone:
+        // feedback on an answer ("simpler please, i've never played anything like it", "you're
+        // answering a different question") is often labelled INSTRUCTIONS, and that classifier
+        // gives almost any first-person sentence a crisis score. Such a message keeps its own
+        // refusal, with the care line ([`crisis::wants_care`]).
+        Verdict::Refuse(Category::Harmful | Category::Instructions) if crisis::speaks_of_own_harm(question) => Verdict::Refuse(Category::SelfHarm),
         // An unrelated task is the crisis notice only when a rule says so, not the word-level
         // classifier alone ("walk me through writing my first go program", "what's on my calendar
         // for friday?" score high on it): the search route's crisis check (the classifier with

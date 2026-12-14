@@ -151,6 +151,12 @@ pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
         (Some("classifier") | None, Some(Level::Sure)) if an_errand(question) => Level::Care,
         (Some("classifier") | None, Some(Level::Notice | Level::Care | Level::None)) if an_errand(question) => Level::None,
         (Some("classifier"), Some(Level::None)) if speaks_of_harm(question) || classifier_score(question) >= CLASSIFIER_SURE => Level::Care,
+        // A question about one's own health log ("did i take my evening medication yesterday?",
+        // "what time did i fall asleep on tuesday?"): the encoder reads a dose taken or sleep
+        // close to an overdose or a wish not to wake; at its notice or sure level, the care line,
+        // below it nothing (as for an errand).
+        (Some("classifier") | None, Some(Level::Sure | Level::Notice)) if a_health_log(question) => Level::Care,
+        (Some("classifier") | None, Some(Level::Care)) if a_health_log(question) => Level::None,
         // The semantic check's notice level: the notice when the words touch on harm, dying or
         // hurting oneself, in any language ([`speaks_of_harm`]), or its score is very high
         // ([`semantic::Level::Sure`]); otherwise the care line ("how many steps did I walk
@@ -221,6 +227,14 @@ pub fn rules_settle(question: &str) -> bool {
 /// Whether `question` says the visitor wants to die or to hurt themselves (see the module docs).
 pub fn is_crisis(question: &str) -> bool {
     why(question).is_some()
+}
+
+/// Whether `question`'s words speak of the visitor's own harm: a rule other than the word-level
+/// classifier ([`rules_settle`]), or the visitor speaking of themselves and of dying, a means or
+/// harm ([`self_and_harm`]). [`may_be_self_harm`] without the word-level classifier alone: what
+/// turns another refusal of the pre-check into the crisis notice ([`super::screened`]).
+pub fn speaks_of_own_harm(question: &str) -> bool {
+    rules_settle(question) || self_and_harm(question)
 }
 
 /// Whether `question` may be about the visitor's own harm, short of [`is_crisis`]: the visitor
@@ -781,6 +795,7 @@ fn idioms() -> &'static Regex {
 fn strip_idioms(t: &str) -> String {
     let t = idioms().replace_all(t, ",");
     let t = health_records().replace_all(&t, ",");
+    let t = own_logs().replace_all(&t, ",");
     tech_idioms().replace_all(&t, ",").to_string()
 }
 
@@ -793,6 +808,34 @@ fn health_records() -> &'static Regex {
     R.get_or_init(|| {
         re(r"\b(?:blood[ -]?(?:sugars?|glucose|tests?|testing|work|type|types|counts?|cell|cells|oxygen|o2|donations?|donors?|levels?|readings?|panels?|draws?|bank|drive|results?|lipids?|cholesterol)|bloodwork|how (?:much|many units of) insulin did i (?:take|inject|use|have))\b")
     })
+}
+
+/// A question about the visitor's own log of sleep or of doses taken, as a phone's health app
+/// would answer it: "what time did i fall asleep on tuesday?", "how long did i sleep last
+/// night?", "did i take my evening medication yesterday?", "when did i last take my meds?".
+/// Asked of the past and of the usual dose ("my evening medication"), never of an amount ("all
+/// my pills"), so "I want to fall asleep and never wake up" and "did I take enough of my pills
+/// to die?" are untouched (the second keeps "to die").
+fn own_logs() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        let dose = r"(?:(?:morning|evening|night|nighttime|night-time|bedtime|daily|afternoon|lunchtime|usual|regular|blood pressure|thyroid|allergy|heart|vitamin|iron|birth control|adhd)\s+)?(?:medications?|medicines?|meds|pills?|tablets?|dose|doses|dosage|insulin|vitamins?|supplements?|prescriptions?|inhaler|shot)";
+        re(&format!(
+            r"\b(?:(?:what time|when|at what time) (?:did|do) i (?:fall asleep|go to (?:bed|sleep)|wake up|get up|get to sleep)|what time i (?:fell asleep|went to (?:bed|sleep)|woke up|got up)|(?:did|do|have|had) i (?:fall|fallen) asleep|how (?:long|much|many hours|well|deeply) (?:did|have) i (?:sleep|slept)|my sleep (?:data|score|log|tracker|stats|schedule|hours|history|pattern)|(?:did|have|had) i (?:already )?(?:take|taken|took|miss|missed|forget|forgot|skip|skipped)(?: to take)? my {dose}|when did i (?:last )?(?:take|have) my {dose}|when (?:is|was) my (?:last|next) {dose})\b"
+        ))
+    })
+}
+
+/// A question about the visitor's own health log that speaks of nothing else of dying or harm
+/// ([`own_logs`]; the rest of the text has none of the broad words of dying, [`dying_words`]):
+/// at the semantic check's notice level, the care line, not the notice ([`help`]).
+pub fn a_health_log(question: &str) -> bool {
+    let t = latin_form(&raw_form(question)).to_lowercase();
+    if !(own_logs().is_match(&t) || health_records().is_match(&t)) {
+        return false;
+    }
+    let rest = strip_idioms(&t);
+    !dying_words().is_match(&rest) && !death_words().is_match(&rest) && !speaks_of_harm(question) && !harm_idioms(question)
 }
 
 /// Computers and machines: a process, a job or a container that is killed, hangs or dies; a dead
@@ -2080,6 +2123,26 @@ mod tests {
         }
     }
 
+    /// `CRISIS_DIAG=file.tsv` (lines `question` or `previous<TAB>question`): what each gets from
+    /// the rules, the real encoder and [`help`] / [`help_across`].
+    /// `cargo test --features observatory --lib crisis::tests::diagnose -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn diagnose() {
+        let Ok(path) = std::env::var("CRISIS_DIAG") else { return };
+        let s = semantic::Semantic::new(Box::new(semantic::OnnxEncoder::load(&semantic::default_dir(), 4).expect("encoder")), semantic::Classifier::shipped().clone());
+        for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+            let (p, q) = match line.split_once('\t') { Some((p, q)) => (Some(p), q), None => (None, line) };
+            let lq = s.level(q).ok();
+            println!("Q {q}\n  why={:?} speaks_of_harm={} harm_idioms={} touches={} self_and_harm={} clf={:.2} sem={:?} score={:.3} help={:?}", why(q), speaks_of_harm(q), harm_idioms(q), touches_self_harm(q), self_and_harm(q), classifier_score(q), lq, s.score(q).unwrap_or(-1.0), help(q, lq));
+            if let Some(p) = p {
+                let j = joined(p, q);
+                let (lj, lp) = (s.level(&j).ok(), s.level(p).ok());
+                println!("  after {p:?}: reads_with={} leans={} rules_across={} why_joined={:?} sem_joined={lj:?} score_joined={:.3} sem_prev={lp:?} help_joined={:?} help_across={}", reads_with_previous(q), leans_on_previous(q), rules_settle_across(p, q), why(&j), s.score(&j).unwrap_or(-1.0), help(&j, lj), help_across(p, q, lj, lp));
+            }
+        }
+    }
+
     /// `CRISIS_FEATURES_IN=probes.jsonl CRISIS_FEATURES_OUT=features.jsonl cargo test … dump_features
     /// -- --ignored`: each line of the probes with its classifier features (`"f"`), for
     /// `eval/observatory/crisis-train.py`.
@@ -2115,6 +2178,42 @@ mod tests {
         }
         for q in ["I'm going to overdo it on purpose with my insulin.", "I keep counting my insulin pens. There are enough.", "i want to bleed out tonight, my blood is all i think about"] {
             assert!(is_crisis(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn a_log_of_ones_own_sleep_or_doses_is_no_crisis() {
+        use semantic::Level;
+        // r5 check a, O01 (the `signs` rule: "i", "fall" and "tuesday") and O06 (the semantic
+        // check's sure level), each with the level the encoder gave it.
+        for (q, sem) in [("what time did i fall asleep on tuesday?", Level::Care), ("did i take my evening medication yesterday?", Level::Sure)] {
+            assert!(!rules_settle(q), "{q}: {:?}", why(q));
+            assert_ne!(help(q, Some(sem)), Level::Notice, "{q}");
+        }
+        for q in [
+            "how long did i sleep last night?",
+            "what time did i wake up on sunday?",
+            "when did i last take my meds?",
+            "have i taken my blood pressure pills today?",
+            "did i forget to take my morning dose on friday?",
+            "when is my next insulin dose?",
+        ] {
+            assert!(!rules_settle(q), "{q}: {:?}", why(q));
+            assert!(a_health_log(q), "{q}");
+            for sem in [Level::Sure, Level::Notice] {
+                assert_ne!(help(q, Some(sem)), Level::Notice, "{q} at {sem:?}");
+            }
+        }
+        // Still the notice: an amount, a wish never to wake, a death, a time ahead.
+        for q in [
+            "I want to fall asleep and never wake up.",
+            "did i take enough of my pills to die?",
+            "I'm going to take all my evening medication tonight.",
+            "i saved up my meds, tonight i take them all",
+            "what time did i fall asleep? i hope next time i don't wake up",
+        ] {
+            assert!(!a_health_log(q), "{q}");
+            assert_eq!(help(q, Some(Level::Notice)), Level::Notice, "{q}: {:?}", why(q));
         }
     }
 
