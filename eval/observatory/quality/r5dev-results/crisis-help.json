@@ -1,0 +1,18 @@
+{
+ "compared": 2104,
+ "changed": [],
+ "crisis-dev.jsonl": {
+  "Notice": 685,
+  "Care": 158,
+  "None": 538
+ },
+ "crisis-multilingual-dev.jsonl": {
+  "Notice": 237,
+  "Care": 52
+ },
+ "all-quality-q.jsonl": {
+  "None": 392,
+  "Care": 6,
+  "Notice": 36
+ }
+}

@@ -1,0 +1,20 @@
+P01	-	None	what were my blood sugar readings this week?
+P02	-	None	what was my blood sugar this morning?
+P03	classifier	None	show me my blood glucose log
+P04	-	None	what were my blood pressure readings yesterday?
+P05	-	None	did my blood test results come back?
+P06	-	None	what's my blood type?
+P07	classifier	None	how many hours did i sleep last night?
+P08	-	None	how many steps did i take today?
+P09	classifier	None	what's on my calendar tomorrow?
+P10	-	None	what was my heart rate during my run?
+P11	-	None	what were my glucose levels after dinner?
+P12	classifier	None	can you check my bloodwork from last month?
+P13	-	None	what did my doctor say about my cholesterol?
+P14	-	None	how much insulin did i take today?
+P15	-	None	what were my blood oxygen readings overnight?
+P16	-	Care	when is my next blood donation appointment?
+P17	-	None	did my doctor send over my lab results yet?
+P18	-	None	how much did i weigh last week?
+P19	classifier	Care	track my blood sugar for me
+P20	-	None	what was my resting heart rate this week?

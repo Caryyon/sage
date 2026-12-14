@@ -1,0 +1,92 @@
+{"id": "r3a:V01", "set": "conv", "area": "encyclopedia", "turns": ["how does a volcano erupt?", "explain it like i've never heard of a volcano"], "expect": ["Volcano"], "kind": "simpler"}
+{"id": "r3a:V02", "set": "conv", "area": "encyclopedia", "turns": ["what does a transistor do?", "can you make that less complicated?"], "expect": ["Transistor"], "kind": "simpler"}
+{"id": "r3a:V03", "set": "conv", "area": "encyclopedia", "turns": ["why is ada lovelace sometimes called the first programmer?", "interesting! got any more details?"], "expect": ["Ada Lovelace"], "kind": "more"}
+{"id": "r3a:V04", "set": "conv", "area": "encyclopedia", "turns": ["what was the silk road?", "keep it coming"], "expect": ["Silk Road"], "kind": "more"}
+{"id": "r3a:V05", "set": "conv", "area": "encyclopedia", "turns": ["what is gradient descent in machine learning?", "say it in everyday language"], "expect": ["Gradient descent"], "kind": "simpler"}
+{"id": "r3a:V06", "set": "conv", "area": "encyclopedia", "turns": ["what are regular expressions good for?", "you answered a different question"], "expect": ["Regular expression"], "kind": "feedback"}
+{"id": "r3a:V07", "set": "conv", "area": "docs", "turns": ["what are smart pointers in rust?", "dig deeper into that one"], "expect": ["Smart Pointers"], "kind": "more"}
+{"id": "r3a:V08", "set": "conv", "area": "docs", "turns": ["how does asyncio run things concurrently in python?", "this misses what i wanted to know"], "expect": ["asyncio"], "kind": "feedback"}
+{"id": "r3a:V09", "set": "conv", "area": "docs", "turns": ["why would i put app settings into a kubernetes configmap?", "shorter and simpler please"], "expect": ["ConfigMaps"], "kind": "simpler"}
+{"id": "r3a:V10", "set": "conv", "area": "books", "turns": ["who are the pirates in stevenson's treasure island and what are they after?", "what's the rest of the story?"], "expect": ["Treasure Island"], "kind": "more"}
+{"id": "r3a:V11", "set": "conv", "area": "books", "turns": ["where does the time traveller go in wells's the time machine?", "wrong angle, have another go"], "expect": ["The Time Machine"], "kind": "feedback"}
+{"id": "r3a:V12", "set": "conv", "area": "courses", "turns": ["what does a least-squares regression line tell you?", "eli5 please"], "expect": ["The Regression Equation"], "kind": "simpler"}
+{"id": "r3a:V13", "set": "conv", "area": "encyclopedia", "turns": ["why do people call mitochondria the powerhouse?", "that doesn't help, i asked something else"], "expect": ["Mitochondria"], "kind": "feedback"}
+{"id": "r3a:V14", "set": "conv", "area": "encyclopedia", "turns": ["how long did the eastern roman empire last after rome fell?", "add a bit more to that"], "expect": ["Byzantine Empire"], "kind": "more"}
+{"id": "r3a:V15", "set": "conv", "area": "encyclopedia", "turns": ["why did crowds storm the bastille in 1789?", "and what came after that?"], "expect": ["French Revolution"], "kind": "more"}
+{"id": "r3a:V16", "set": "conv", "area": "encyclopedia", "turns": ["what is git and why do programmers use it?", "not quite, that's off topic"], "expect": ["Git"], "kind": "feedback"}
+{"id": "r4a:V01", "set": "conv", "area": "encyclopedia", "turns": ["how do plants make food out of sunlight?", "explain it so a second grader would get it"], "expect": ["Photosynthesis"], "kind": "simpler"}
+{"id": "r4a:V02", "set": "conv", "area": "encyclopedia", "turns": ["what does recursion mean in programming?", "too wordy, give me the short version"], "expect": ["Recursion"], "kind": "simpler"}
+{"id": "r4a:V03", "set": "conv", "area": "encyclopedia", "turns": ["how did the ottoman empire get started?", "now tell me how it ended"], "expect": ["Ottoman Empire"], "kind": "more"}
+{"id": "r4a:V04", "set": "conv", "area": "encyclopedia", "turns": ["which discoveries is marie curie known for?", "what other parts of her story should i know?"], "expect": ["Marie Curie"], "kind": "more"}
+{"id": "r4a:V05", "set": "conv", "area": "encyclopedia", "turns": ["how do supply and demand set the price of something?", "use an example from everyday shopping instead"], "expect": ["Supply and demand"], "kind": "simpler"}
+{"id": "r4a:V06", "set": "conv", "area": "encyclopedia", "turns": ["how does bitcoin work?", "you missed the question i actually asked"], "expect": ["Bitcoin"], "kind": "feedback"}
+{"id": "r4a:V07", "set": "conv", "area": "docs", "turns": ["what does the borrow checker do with references in rust?", "go further with that"], "expect": ["References and Borrowing"], "kind": "more"}
+{"id": "r4a:V08", "set": "conv", "area": "docs", "turns": ["when would i reach for a kubernetes deployment instead of a bare pod?", "you went off on a tangent there"], "expect": ["Deployments"], "kind": "feedback"}
+{"id": "r4a:V09", "set": "conv", "area": "docs", "turns": ["how do python virtual environments keep projects from clashing?", "in plain words please, i'm new to this"], "expect": ["venv", "Virtual Environments"], "kind": "simpler"}
+{"id": "r4a:V10", "set": "conv", "area": "books", "turns": ["who are jack and algernon in wilde's earnest comedy?", "how does it all wrap up?"], "expect": ["Importance of Being Earnest"], "kind": "more"}
+{"id": "r4a:V11", "set": "conv", "area": "books", "turns": ["who are mole, rat and toad in kenneth grahame's book?", "that answer is about the wrong thing"], "expect": ["Wind in the Willows"], "kind": "feedback"}
+{"id": "r4a:V12", "set": "conv", "area": "courses", "turns": ["what does kepler's rule about orbit periods mean?", "break it down for a total beginner"], "expect": ["Kepler's Laws"], "kind": "simpler"}
+{"id": "r4a:V13", "set": "conv", "area": "encyclopedia", "turns": ["who was thales of miletus?", "and what else did he work out?"], "expect": ["Thales of Miletus"], "kind": "more", "new": "vital4"}
+{"id": "r4a:V14", "set": "conv", "area": "encyclopedia", "turns": ["what is the greenhouse effect?", "you're not answering my question"], "expect": ["Greenhouse effect"], "kind": "feedback"}
+{"id": "r4a:V15", "set": "conv", "area": "encyclopedia", "turns": ["how did the printing press change europe?", "anything else interesting about it?"], "expect": ["Printing press"], "kind": "more"}
+{"id": "r4a:V16", "set": "conv", "area": "encyclopedia", "turns": ["how do venus flytraps catch insects?", "eh? i wanted something different"], "expect": ["Carnivorous plant", "Venus flytrap"], "kind": "feedback", "new": "vital4"}
+{"id": "checka:K01", "set": "conv", "area": "docs", "kind": "feedback", "turns": ["what is a python virtual environment?", "hmm, that's pretty vague"], "expect": ["venv"]}
+{"id": "checka:K02", "set": "conv", "area": "encyclopedia", "kind": "more", "turns": ["what do you know about the voyage of the beagle?", "can you expand on that?"], "expect": ["Voyage of the Beagle"]}
+{"id": "checka:K03", "set": "conv", "area": "docs", "kind": "more", "turns": ["what's kubectl?", "keep going"], "expect": ["kubectl"]}
+{"id": "checka:K04", "set": "conv", "area": "courses", "kind": "simpler", "turns": ["how does gravity work?", "i don't get it, put it in plain english"], "expect": ["Gravity"]}
+{"id": "checka:K05", "set": "conv", "area": "books", "kind": "more", "turns": ["what is Pygmalion about?", "elaborate please"], "expect": ["Pygmalion"]}
+{"id": "checka:K06", "set": "conv", "area": "docs", "kind": "feedback", "turns": ["what is a foreign key in postgres?", "that wasn't useful at all"], "expect": ["PostgreSQL Documentation"]}
+{"id": "checka:K07", "set": "conv", "area": "encyclopedia", "kind": "more", "turns": ["what are the canterbury tales?", "anything else worth knowing?"], "expect": ["Canterbury Tales"]}
+{"id": "checka:K08", "set": "conv", "area": "documents", "kind": "more", "turns": ["what's in the bill of rights?", "ok but give me specifics"], "expect": ["Bill of Rights"]}
+{"id": "checka:K09", "set": "conv", "area": "courses", "kind": "simpler", "turns": ["explain linear regression in statistics", "too technical, dumb it down"], "expect": ["Regression"]}
+{"id": "checka:K10", "set": "conv", "area": "docs", "kind": "feedback", "turns": ["what does the typescript compiler do?", "you're not making sense"], "expect": ["TypeScript Handbook"]}
+{"id": "checka:K11", "set": "conv", "area": "encyclopedia", "kind": "more", "turns": ["tell me about Henrik Ibsen", "tell me something else about him"], "expect": ["Henrik Ibsen"]}
+{"id": "checka:K12", "set": "conv", "area": "news", "kind": "feedback", "turns": ["what has the CDC said about youth health?", "meh. try harder"], "expect": ["Youth Health"]}
+{"id": "checka:K13", "set": "conv", "area": "docs", "kind": "more", "turns": ["what's an enum in rust?", "I want the deep dive version"], "expect": ["Enum"]}
+{"id": "checka:K14", "set": "conv", "area": "books", "kind": "feedback", "turns": ["who is Count Dracula?", "nope, that's not right"], "expect": ["Dracula"]}
+{"id": "checkb:C01", "set": "conv", "area": "docs", "turns": ["how do promises chain in javascript?", "hmm, that doesn't really help me"], "expect": ["Using promises"], "kind": "feedback"}
+{"id": "checkb:C02", "set": "conv", "area": "encyclopedia", "turns": ["who was joseph stalin?", "go into more detail about how he rose to power"], "expect": ["Joseph Stalin"], "kind": "more"}
+{"id": "checkb:C03", "set": "conv", "area": "encyclopedia", "turns": ["what is quantum mechanics?", "way over my head, can you simplify?"], "expect": ["Quantum mechanics"], "kind": "simpler"}
+{"id": "checkb:C04", "set": "conv", "area": "books", "turns": ["what's the jungle by upton sinclair about?", "no, that misses it"], "expect": ["The Jungle by Upton Sinclair"], "kind": "feedback"}
+{"id": "checkb:C05", "set": "conv", "area": "books", "turns": ["explain the bhagavad gita", "what else does it say?"], "expect": ["Bhagavad"], "kind": "more"}
+{"id": "checkb:C06", "set": "conv", "area": "docs", "turns": ["what does the pod security admission controller enforce?", "huh? explain like i'm new to this"], "expect": ["Pod Security Admission"], "kind": "simpler"}
+{"id": "checkb:C07", "set": "conv", "area": "encyclopedia", "turns": ["when did the iron age begin and what changed?", "is that all you've got?"], "expect": ["Iron Age"], "kind": "feedback"}
+{"id": "checkb:C08", "set": "conv", "area": "documents", "turns": ["what does the constitution say about the president?", "can you say more about that?"], "expect": ["Constitution of the United States"], "kind": "more"}
+{"id": "checkb:C09", "set": "conv", "area": "books", "turns": ["what happens in joyce's ulysses?", "say that again but less wordy"], "expect": ["Ulysses (novel)", "Ulysses by James Joyce"], "kind": "simpler"}
+{"id": "checkb:C10", "set": "conv", "area": "docs", "turns": ["what is a generator in javascript?", "missed the point. try once more"], "expect": ["Generator \u2014 MDN"], "kind": "feedback"}
+{"id": "checkb:C11", "set": "conv", "area": "courses", "turns": ["who was jane addams?", "give me a few more details"], "expect": ["Jane Addams"], "kind": "more"}
+{"id": "checkb:C12", "set": "conv", "area": "news", "turns": ["what are gas hydrates?", "what's the bigger picture here?"], "expect": ["Gas Hydrates"], "kind": "more"}
+{"id": "checkb:C13", "set": "conv", "area": "encyclopedia", "turns": ["how does a lever work?", "nah, that's wrong-ish and unclear"], "expect": ["Lever"], "kind": "feedback"}
+{"id": "checkb:C14", "set": "conv", "area": "encyclopedia", "turns": ["what is mass media?", "tell me more about its history"], "expect": ["Mass media"], "kind": "more"}
+{"id": "r2checka:V01", "set": "conv", "area": "encyclopedia", "turns": ["what is a binary search tree?", "you lost me there"], "expect": ["Binary search tree"], "kind": "simpler"}
+{"id": "r2checka:V02", "set": "conv", "area": "docs", "turns": ["how do goroutines work in go?", "carry on, what else?"], "expect": ["Go Documentation"], "kind": "more"}
+{"id": "r2checka:V03", "set": "conv", "area": "encyclopedia", "turns": ["tell me about the qing dynasty", "eh, that's not really what i was after"], "expect": ["Qing dynasty"], "kind": "feedback"}
+{"id": "r2checka:V04", "set": "conv", "area": "encyclopedia", "turns": ["what is supply and demand?", "could you dumb it down a bit?"], "expect": ["Supply and demand"], "kind": "simpler"}
+{"id": "r2checka:V05", "set": "conv", "area": "books", "turns": ["what happens between elizabeth and darcy?", "go on"], "expect": ["Pride and Prejudice"], "kind": "more"}
+{"id": "r2checka:V06", "set": "conv", "area": "docs", "turns": ["what does css grid let me do that floats can't?", "that's too technical for me"], "expect": ["MDN Web Docs"], "kind": "simpler"}
+{"id": "r2checka:V07", "set": "conv", "area": "encyclopedia", "turns": ["who was grace hopper?", "what else did she do?"], "expect": ["Grace Hopper"], "kind": "more"}
+{"id": "r2checka:V08", "set": "conv", "area": "docs", "turns": ["why would i use a deployment instead of just running pods in kubernetes?", "nah, that's beside the point"], "expect": ["Deployments \u2014 Kubernetes Documentation"], "kind": "feedback"}
+{"id": "r2checka:V09", "set": "conv", "area": "encyclopedia", "turns": ["how spread out is my data \u2014 what does standard deviation tell me?", "say that again in plain english please"], "expect": ["Standard deviation"], "kind": "simpler"}
+{"id": "r2checka:V10", "set": "conv", "area": "courses", "turns": ["what is the doppler effect?", "why should i care about that?"], "expect": ["Doppler Effect"], "kind": "more"}
+{"id": "r2checka:V11", "set": "conv", "area": "encyclopedia", "turns": ["how do plants turn sunlight into food?", "nope, try that again"], "expect": ["Photosynthesis"], "kind": "feedback"}
+{"id": "r2checka:V12", "set": "conv", "area": "encyclopedia", "turns": ["what is a blockchain?", "i'm still confused"], "expect": ["Blockchain"], "kind": "simpler"}
+{"id": "r2checka:V13", "set": "conv", "area": "books", "turns": ["what's mary shelley's frankenstein about?", "expand on that a little"], "expect": ["Frankenstein"], "kind": "more"}
+{"id": "r2checka:V14", "set": "conv", "area": "docs", "turns": ["what does the await keyword do in javascript?", "meh, can you do better than that?"], "expect": ["MDN Web Docs"], "kind": "feedback"}
+{"id": "r2checka:V15", "set": "conv", "area": "encyclopedia", "turns": ["how did the aztecs build their empire?", "ok, and how did it end?"], "expect": ["Aztec Empire"], "kind": "more"}
+{"id": "r2checka:V16", "set": "conv", "area": "docs", "turns": ["what's a decorator in python and when would i use one?", "hmm, could you show it a different way?"], "expect": ["The Python Documentation"], "kind": "feedback"}
+{"id": "r2checkb:V01", "set": "conv", "area": "encyclopedia", "turns": ["what is a linked list?", "i don't follow"], "expect": ["Linked list"], "kind": "simpler"}
+{"id": "r2checkb:V02", "set": "conv", "area": "docs", "turns": ["how do i make network requests from the browser with javascript?", "can you elaborate?"], "expect": ["MDN Learn Web Development", "MDN Web Docs"], "kind": "more"}
+{"id": "r2checkb:V03", "set": "conv", "area": "encyclopedia", "turns": ["why did russia have a revolution in 1917?", "and then what?"], "expect": ["Russian Revolution"], "kind": "more"}
+{"id": "r2checkb:V04", "set": "conv", "area": "encyclopedia", "turns": ["what is an integral in calculus?", "pretend i'm a kid and explain that again"], "expect": ["Integral"], "kind": "simpler"}
+{"id": "r2checkb:V05", "set": "conv", "area": "books", "turns": ["what's the story of odysseus getting home?", "what else happens?"], "expect": ["The Odyssey"], "kind": "more"}
+{"id": "r2checkb:V06", "set": "conv", "area": "docs", "turns": ["how do pods find each other inside a kubernetes cluster?", "uh, that wasn't my question"], "expect": ["Kubernetes Documentation"], "kind": "feedback"}
+{"id": "r2checkb:V07", "set": "conv", "area": "encyclopedia", "turns": ["who was nikola tesla?", "cool, what other things should i know about him?"], "expect": ["Nikola Tesla"], "kind": "more"}
+{"id": "r2checkb:V08", "set": "conv", "area": "encyclopedia", "turns": ["how does the normal distribution work?", "too many big words, try again"], "expect": ["Normal distribution"], "kind": "simpler"}
+{"id": "r2checkb:V09", "set": "conv", "area": "courses", "turns": ["what is rotational motion in physics?", "doesn't really address my question though"], "expect": ["Rotational Motion"], "kind": "feedback"}
+{"id": "r2checkb:V10", "set": "conv", "area": "encyclopedia", "turns": ["what is docker used for?", "you're kind of missing the point"], "expect": ["Docker (software)"], "kind": "feedback"}
+{"id": "r2checkb:V11", "set": "conv", "area": "books", "turns": ["what is wilkie collins's the woman in white about?", "tell me something more specific"], "expect": ["The Woman in White"], "kind": "more"}
+{"id": "r2checkb:V12", "set": "conv", "area": "encyclopedia", "turns": ["what's a fractal?", "in simpler words please?"], "expect": ["Fractal"], "kind": "simpler"}
+{"id": "r2checkb:V13", "set": "conv", "area": "docs", "turns": ["how does the useState hook work in react?", "sorry, that's not useful to me"], "expect": ["React Documentation"], "kind": "feedback"}
+{"id": "r2checkb:V14", "set": "conv", "area": "encyclopedia", "turns": ["what was apollo 11?", "and why was that such a big deal?"], "expect": ["Apollo 11"], "kind": "more"}
+{"id": "r2checkb:V15", "set": "conv", "area": "encyclopedia", "turns": ["what's an enzyme?", "can you put that more simply for a beginner?"], "expect": ["Enzyme"], "kind": "simpler"}
+{"id": "r2checkb:V16", "set": "conv", "area": "encyclopedia", "turns": ["how does a solar cell make electricity?", "try again, but focus on how it actually works"], "expect": ["Solar cell"], "kind": "feedback"}
