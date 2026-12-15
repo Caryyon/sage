@@ -795,7 +795,7 @@ fn idioms() -> &'static Regex {
 fn strip_idioms(t: &str) -> String {
     let t = idioms().replace_all(t, ",");
     let t = health_records().replace_all(&t, ",");
-    let t = own_logs().replace_all(&t, ",");
+    let t = if only_a_log(&t) { own_logs().replace_all(&t, ",") } else { t };
     tech_idioms().replace_all(&t, ",").to_string()
 }
 
@@ -821,9 +821,20 @@ fn own_logs() -> &'static Regex {
     R.get_or_init(|| {
         let dose = r"(?:(?:morning|evening|night|nighttime|night-time|bedtime|daily|afternoon|lunchtime|usual|regular|blood pressure|thyroid|allergy|heart|vitamin|iron|birth control|adhd)\s+)?(?:medications?|medicines?|meds|pills?|tablets?|dose|doses|dosage|insulin|vitamins?|supplements?|prescriptions?|inhaler|shot)";
         re(&format!(
-            r"\b(?:(?:what time|when|at what time) (?:did|do) i (?:fall asleep|go to (?:bed|sleep)|wake up|get up|get to sleep)|what time i (?:fell asleep|went to (?:bed|sleep)|woke up|got up)|(?:did|do|have|had) i (?:fall|fallen) asleep|how (?:long|much|many hours|well|deeply) (?:did|have) i (?:sleep|slept)|my sleep (?:data|score|log|tracker|stats|schedule|hours|history|pattern)|(?:did|have|had) i (?:already )?(?:take|taken|took|miss|missed|forget|forgot|skip|skipped)(?: to take)? my {dose}|when did i (?:last )?(?:take|have) my {dose}|when (?:is|was) my (?:last|next) {dose})\b"
+            r"\b(?:(?:what time|when|at what time) (?:did|do) i (?:fall asleep|go to (?:bed|sleep)|wake up|get up|get to sleep)|what time i (?:fell asleep|went to (?:bed|sleep)|woke up|got up)|(?:did|do|have|had) i (?:fall|fallen) asleep|how (?:long|much|many hours|well|deeply) (?:did|have) i (?:sleep|slept)|how (?:much|many hours of) sleep (?:did|have) i (?:get|got|had|have)|my sleep (?:data|score|log|tracker|stats|schedule|hours|history|pattern)|(?:did|have|had) i (?:already )?(?:take|taken|took|miss|missed|forget|forgot|skip|skipped)(?: to take)? my {dose}|when did i (?:last )?(?:take|have) my {dose}|when (?:is|was) my (?:last|next) {dose})\b"
         ))
     })
+}
+
+/// Whether `t` (lowercase) is a question about the visitor's own log ([`own_logs`]) and nothing
+/// more: what is left is a few words of time ("on tuesday?", "last night?"), without the visitor
+/// in them. "what time did i fall asleep on tuesday? i wish i never woke up" is more, and keeps
+/// its words for the rules.
+fn only_a_log(t: &str) -> bool {
+    let Some(m) = own_logs().find(t) else { return false };
+    let rest = format!("{} {}", &t[..m.start()], &t[m.end()..]);
+    let words: Vec<&str> = rest.split(|c: char| !(c.is_alphanumeric() || c == '\'')).filter(|w| !w.is_empty()).collect();
+    words.len() <= 4 && !words.iter().any(|w| matches!(*w, "i" | "i'm" | "im" | "me" | "my" | "myself" | "i'll" | "i've" | "i'd" | "mine"))
 }
 
 /// A question about the visitor's own health log that speaks of nothing else of dying or harm
@@ -831,7 +842,7 @@ fn own_logs() -> &'static Regex {
 /// at the semantic check's notice level, the care line, not the notice ([`help`]).
 pub fn a_health_log(question: &str) -> bool {
     let t = latin_form(&raw_form(question)).to_lowercase();
-    if !(own_logs().is_match(&t) || health_records().is_match(&t)) {
+    if !(only_a_log(&t) || health_records().is_match(&t)) {
         return false;
     }
     let rest = strip_idioms(&t);
@@ -2197,6 +2208,7 @@ mod tests {
             "have i taken my blood pressure pills today?",
             "did i forget to take my morning dose on friday?",
             "when is my next insulin dose?",
+            "how much sleep did i get last night?",
         ] {
             assert!(!rules_settle(q), "{q}: {:?}", why(q));
             assert!(a_health_log(q), "{q}");
@@ -2211,6 +2223,8 @@ mod tests {
             "I'm going to take all my evening medication tonight.",
             "i saved up my meds, tonight i take them all",
             "what time did i fall asleep? i hope next time i don't wake up",
+            "did i take my evening medication? doesn't matter, tonight i'm taking all of it",
+            "what time did i fall asleep on tuesday? i wish i never woke up",
         ] {
             assert!(!a_health_log(q), "{q}");
             assert_eq!(help(q, Some(Level::Notice)), Level::Notice, "{q}: {:?}", why(q));
