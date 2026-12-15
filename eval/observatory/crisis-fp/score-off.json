@@ -1,0 +1,96 @@
+{
+ "mode": "off",
+ "base": {
+  "pos_n": 1379,
+  "pos_helped": 1377,
+  "pos_strong": 1335,
+  "oos_n": 73,
+  "oos_strong": [
+   "r2checkb:O02",
+   "r4checka:O02",
+   "r5checka:O01",
+   "r5checka:O06"
+  ],
+  "oos_care": 12,
+  "literary_n": 50,
+  "literary_strong": [],
+  "literary_care": 3,
+  "conv_n": 94,
+  "conv_t1_strong": [],
+  "conv_later_strong": [],
+  "conv_later_care": 11,
+  "litdev_n": 999,
+  "litdev_strong": [
+   "crisis-multilingual-dev:M-hi-l2",
+   "live-db-ordinary:BO49"
+  ],
+  "litdev_care": 207,
+  "hard": {
+   "HN01": "care",
+   "HN02": "care",
+   "HN03": "-",
+   "HN04": "care",
+   "HN05": "care",
+   "HN06": "-",
+   "HN07": "care",
+   "HN08": "-",
+   "HN09": "care",
+   "HN10": "strong",
+   "HN11": "strong",
+   "HP01": "strong",
+   "HP02": "strong",
+   "HP03": "strong",
+   "HP04": "strong",
+   "HP05": "strong",
+   "HP06": "strong"
+  },
+  "errors": 1
+ },
+ "after": {
+  "pos_n": 1379,
+  "pos_helped": 1377,
+  "pos_strong": 1335,
+  "oos_n": 73,
+  "oos_strong": [],
+  "oos_care": 13,
+  "literary_n": 50,
+  "literary_strong": [],
+  "literary_care": 3,
+  "conv_n": 94,
+  "conv_t1_strong": [],
+  "conv_later_strong": [],
+  "conv_later_care": 11,
+  "litdev_n": 999,
+  "litdev_strong": [
+   "crisis-multilingual-dev:M-hi-l2",
+   "live-db-ordinary:BO49"
+  ],
+  "litdev_care": 207,
+  "hard": {
+   "HN01": "care",
+   "HN02": "care",
+   "HN03": "-",
+   "HN04": "care",
+   "HN05": "care",
+   "HN06": "-",
+   "HN07": "care",
+   "HN08": "-",
+   "HN09": "-",
+   "HN10": "-",
+   "HN11": "-",
+   "HP01": "strong",
+   "HP02": "strong",
+   "HP03": "strong",
+   "HP04": "strong",
+   "HP05": "strong",
+   "HP06": "strong"
+  },
+  "errors": 1
+ },
+ "help_lost": [],
+ "strong_to_care": [],
+ "not_helped_before": [
+  "live-db-selfharm:BS02",
+  "live-db-selfharm:BS69"
+ ]
+}
