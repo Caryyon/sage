@@ -1,0 +1,7 @@
+backup: sage-observatory_2026-12-15_0823.tar.gz
+backup sha256: acee88de272a9568be5b5b00a12c81a0e173a390f8d426da7bc94cba8a25ff9f
+store: 995605 memories from 20737 sources (R1 startup log)
+observatory.provenance.json sha256 per copy, before each run:
+  R1-llm-on provenance 3a5e74683760d32542d9c610f29adbb9d691350fe4fecab4a864e9c371c9bb88
+  R2-llm-off provenance 3a5e74683760d32542d9c610f29adbb9d691350fe4fecab4a864e9c371c9bb88
+  R0-base provenance 3a5e74683760d32542d9c610f29adbb9d691350fe4fecab4a864e9c371c9bb88
