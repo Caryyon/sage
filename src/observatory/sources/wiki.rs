@@ -4,7 +4,8 @@
 //! counts as a transient failure: the shelf backs off).
 //!
 //! - **Wikipedia**: the titles of `data/observatory/sources/wikipedia.txt` (Vital Articles,
-//!   level 3), then those of `vital4.txt` (level 4, made by `scripts/observatory-vital4.py`), in
+//!   level 3), then those of `vital4.txt` (level 4, made by `scripts/observatory-vital4.py`), then
+//!   those of `vital5.txt` (a batch of level 5, made by `scripts/observatory-vital5.py`), in
 //!   that order. Disambiguation pages and stubs (fewer than [`MIN_ARTICLE_WORDS`])
 //!   are skipped; "See also", "References", "External links" and the like are dropped.
 //!   CC BY-SA 4.0, credited to Wikipedia's contributors, with the revision read.
@@ -25,6 +26,9 @@ pub const WIKIPEDIA_LIST: &str = include_str!("../../../data/observatory/sources
 /// Vital Articles, level 4, less what the other lists hold (made by `scripts/observatory-vital4.py`),
 /// read after level 3.
 pub const VITAL4_LIST: &str = include_str!("../../../data/observatory/sources/vital4.txt");
+/// A batch of the Vital Articles of level 5, less what the other lists hold (made by
+/// `scripts/observatory-vital5.py`), read after level 4.
+pub const VITAL5_LIST: &str = include_str!("../../../data/observatory/sources/vital5.txt");
 /// Companion articles of the reading list: `<gutenberg id> | <article or -> | <author article or ->`
 /// (made by `scripts/observatory-companions.py`).
 pub const COMPANIONS_LIST: &str = include_str!("../../../data/observatory/sources/companions.txt");
@@ -42,6 +46,9 @@ pub const NEWS_INITIAL: usize = 200;
 pub const FEATURED_BOOKS: &str = "Featured books";
 /// Wikibooks' category of completed books, read after the featured ones (those left out).
 pub const MORE_BOOKS: &str = "Completed books";
+/// Wikibooks' category of books nearing completion ("75%"), read after the completed ones
+/// (featured and completed ones left out).
+pub const NEARLY_DONE_BOOKS: &str = "Books nearing completion";
 /// At most this many chapters of one book, in the book's order.
 pub const MAX_CHAPTERS: usize = 40;
 /// A chapter shorter than this is a table of contents or a stub: skipped.
@@ -100,9 +107,10 @@ pub fn parse_wikipedia_list(text: &str) -> Result<Vec<WikiEntry>, String> {
     Ok(out)
 }
 
-/// The Vital Articles: level 3, then level 4.
+/// The Vital Articles: level 3, then level 4, then level 5.
 pub fn builtin_wikipedia() -> Vec<WikiEntry> {
-    parse_wikipedia_list(&format!("{WIKIPEDIA_LIST}\n{VITAL4_LIST}")).expect("data/observatory/sources/wikipedia.txt and vital4.txt parse")
+    parse_wikipedia_list(&format!("{WIKIPEDIA_LIST}\n{VITAL4_LIST}\n{VITAL5_LIST}"))
+        .expect("data/observatory/sources/wikipedia.txt, vital4.txt and vital5.txt parse")
 }
 
 /// The explainers, in their list's order (`explainers.txt` has the Vital Articles' format).
@@ -336,6 +344,7 @@ pub fn topic_free(e: DownloadError) -> DownloadError {
         DownloadError::Transient(m) => DownloadError::Transient(say(&m)),
         DownloadError::Gone(m) => DownloadError::Gone(say(&m)),
         DownloadError::Invalid(m) => DownloadError::Invalid(say(&m)),
+        DownloadError::Missing(m) => DownloadError::Missing(say(&m)),
     }
 }
 
@@ -690,7 +699,7 @@ mod tests {
     #[test]
     fn the_builtin_lists() {
         let list = builtin_wikipedia();
-        assert!(list.len() >= 950 + 8000, "{}", list.len());
+        assert!(list.len() >= 950 + 8000 + 15_000, "{}", list.len());
         // Level 3 first, then level 4 (also interleaved, none a level 3 article again).
         assert_eq!(list[0].title, "Hammurabi");
         let l3 = parse_wikipedia_list(WIKIPEDIA_LIST).unwrap();
@@ -700,6 +709,12 @@ mod tests {
         assert!(sublists.len() >= 8, "{sublists:?}");
         assert!(list.iter().any(|e| e.title == "Ada Lovelace" || e.title == "Toshiro Mifune"));
         assert!(list.iter().any(|e| e.title == "Photosynthesis"));
+        // Level 5 after level 4, interleaved too.
+        let l4n = parse_wikipedia_list(VITAL4_LIST).unwrap().len();
+        let l5 = &list[l3.len() + l4n..];
+        assert!((15_000..=18_000).contains(&l5.len()), "{}", l5.len());
+        let first5: std::collections::HashSet<&str> = l5.iter().take(40).map(|e| e.section.as_str()).collect();
+        assert!(first5.len() >= 15, "{first5:?}");
         assert!(list.iter().all(|e| !e.section.is_empty()));
         let comp = builtin_companions();
         assert!(comp.len() >= 400 && comp.iter().filter(|c| c.article.is_some()).count() >= 300, "{}", comp.len());

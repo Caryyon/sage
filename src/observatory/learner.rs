@@ -14,7 +14,9 @@
 //!   keep failing the interval stretches too (up to 4×, at most [`MAX_BACKOFF`]), and a
 //!   bootstrap stops fetching back to back. Only a book that downloaded but isn't usable or
 //!   couldn't be learned counts toward giving up ([`MAX_ATTEMPTS`]); a 404 / 410 from every
-//!   mirror gives up at once. When the mirror list changes, the backoff from transient
+//!   mirror gives up at once, and a 404 / 410 from some with the others failing transiently
+//!   (an ebook with no plain-text file, a mirror that can't be reached) after [`MAX_MISSING`]
+//!   such attempts, so it never holds up the books after it. When the mirror list changes, the backoff from transient
 //!   failures is reset ([`FeedState::use_mirrors`]).
 //! - **Resume**: `observatory.state.json` (next attempt, failures and their backoff) and the
 //!   provenance file survive restarts, and a restart waits for the next attempt it records,
@@ -51,6 +53,9 @@ pub const BOOTSTRAP_SPACING: Duration = Duration::from_secs(10);
 /// A book is given up on after this many attempts that failed because of the book itself
 /// ([`FailureKind::Invalid`]). Transient failures never count.
 pub const MAX_ATTEMPTS: u32 = 6;
+/// A book is given up on after this many attempts on which some mirrors said 404 / 410 and the
+/// others failed transiently ([`FailureKind::Missing`]).
+pub const MAX_MISSING: u32 = 3;
 /// The longest a failed book, or the feed, waits before the next attempt (unless the feed
 /// interval itself is longer).
 pub const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
@@ -73,6 +78,9 @@ pub enum FailureKind {
     Invalid,
     /// HTTP 404 / 410: Gutenberg has no such book. Given up on at once.
     Gone,
+    /// HTTP 404 / 410 from some mirrors, the others down or unreachable: most likely no
+    /// plain-text file. Given up on after [`MAX_MISSING`] of these.
+    Missing,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -116,15 +124,22 @@ pub struct Failure {
     /// HTTP 404 / 410.
     #[serde(default)]
     pub gone: bool,
+    /// Of the attempts, [`FailureKind::Missing`] ones.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub missing: u32,
     /// Unix seconds; not tried before then.
     pub retry_at: u64,
     pub reason: String,
 }
 
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
 impl Failure {
     /// Never tried again.
     pub fn given_up(&self) -> bool {
-        self.gone || self.invalid >= MAX_ATTEMPTS
+        self.gone || self.invalid >= MAX_ATTEMPTS || self.missing >= MAX_MISSING
     }
 }
 
@@ -152,13 +167,14 @@ impl FeedState {
 
     /// Record a failed attempt at `id`.
     pub fn failed(&mut self, id: u64, reason: &str, kind: FailureKind, interval: Duration, now: u64) {
-        let f = self.failures.entry(id).or_insert(Failure { attempts: 0, invalid: 0, gone: false, retry_at: 0, reason: String::new() });
+        let f = self.failures.entry(id).or_insert(Failure { attempts: 0, invalid: 0, gone: false, missing: 0, retry_at: 0, reason: String::new() });
         f.attempts += 1;
         f.reason = reason.chars().take(300).collect();
         match kind {
             FailureKind::Transient => self.consecutive_failures += 1,
             FailureKind::Invalid => f.invalid += 1,
             FailureKind::Gone => f.gone = true,
+            FailureKind::Missing => f.missing += 1,
         }
         // 2, 4, 8, … intervals, at most MAX_BACKOFF.
         f.retry_at = now + capped(interval, 1 << f.attempts.min(20));
@@ -186,6 +202,8 @@ impl FeedState {
             if f.invalid == 0 {
                 return false;
             }
+            // Another mirror may have it: the 404s count anew too.
+            f.missing = 0;
             f.attempts = f.invalid;
             f.retry_at = f.retry_at.min(now + capped(interval, 1 << f.attempts.min(20)));
             true
@@ -616,6 +634,7 @@ impl Learner {
                         Err(DownloadError::Transient(e)) => Err((e, FailureKind::Transient)),
                         Err(DownloadError::Gone(e)) => Err((e, FailureKind::Gone)),
                         Err(DownloadError::Invalid(e)) => Err((e, FailureKind::Invalid)),
+                        Err(DownloadError::Missing(e)) => Err((e, FailureKind::Missing)),
                     }
                 }
             },
@@ -627,13 +646,19 @@ impl Learner {
             },
             Err(f) => f,
         };
+        self.state.failed(entry.id, &reason, kind, self.cfg.feed_interval, now_secs());
+        let given_up = given_up(&self.state, entry.id);
         let what = match kind {
-            FailureKind::Transient => "will try again",
-            FailureKind::Invalid => "counts toward giving up on it",
-            FailureKind::Gone => "giving up on it",
+            FailureKind::Transient => "will try again".to_string(),
+            FailureKind::Invalid if !given_up => "counts toward giving up on it".to_string(),
+            FailureKind::Missing if !given_up => format!(
+                "no mirror has it, {} of {MAX_MISSING} times before giving up on it",
+                self.state.failures.get(&entry.id).map_or(0, |f| f.missing)
+            ),
+            FailureKind::Missing => format!("no mirror had it {MAX_MISSING} times: skipped for good"),
+            FailureKind::Invalid | FailureKind::Gone => "giving up on it".to_string(),
         };
         log(&format!("feed: skipped Gutenberg #{} ({what}): {reason}", entry.id));
-        self.state.failed(entry.id, &reason, kind, self.cfg.feed_interval, now_secs());
         Err(kind)
     }
 
@@ -984,7 +1009,7 @@ impl Watch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use FailureKind::{Gone, Invalid, Transient};
+    use FailureKind::{Gone, Invalid, Missing, Transient};
 
     const HOUR: u64 = 3600;
 
@@ -1052,6 +1077,45 @@ mod tests {
         assert_eq!(st.consecutive_failures, MAX_ATTEMPTS, "only transient failures stretch the interval");
         st.failed(8, "HTTP 410", Gone, iv, 1000);
         assert!(st.failures[&8].given_up());
+    }
+
+    #[test]
+    fn a_book_no_mirror_has_is_skipped_for_good_after_a_few_tries() {
+        let e = entries();
+        let mut st = FeedState::default();
+        let iv = Duration::from_secs(20 * 60);
+        let mut now = 1000;
+        for i in 0..MAX_MISSING {
+            assert_eq!(next_book(&e, &st, &|_| false, now).unwrap().id, 1, "still tried (attempt {})", i + 1);
+            // Transient failures in between don't count.
+            st.failed(1, "aleph.pglaf.org: timed out", Transient, iv, now);
+            st.failed(1, "www.gutenberg.org: HTTP 404; aleph.pglaf.org: TLS error", Missing, iv, now);
+            assert_eq!(st.failures[&1].given_up(), i + 1 >= MAX_MISSING, "after {} missing", i + 1);
+            now = st.failures[&1].retry_at;
+        }
+        assert_eq!(st.consecutive_failures, MAX_MISSING, "only the transient ones stretch the interval");
+        assert_eq!(next_book(&e, &st, &|_| false, now + 10 * MAX_BACKOFF.as_secs()).unwrap().id, 2, "never tried again");
+        assert_eq!(remaining(&e, &st, &|_| false), 3);
+        // Persisted, and a state file from before `missing` reads as none.
+        let dir = tempfile::tempdir().unwrap();
+        st.save(dir.path());
+        assert!(FeedState::load(dir.path()).failures[&1].given_up());
+        let old = r#"{"next_feed_at":null,"consecutive_failures":0,"failures":{"5":{"attempts":4,"invalid":0,"gone":false,"retry_at":9,"reason":"x"}}}"#;
+        std::fs::write(dir.path().join(STATE_FILE), old).unwrap();
+        let f = &FeedState::load(dir.path()).failures[&5];
+        assert_eq!(f.missing, 0);
+        assert!(!f.given_up());
+        // Other mirrors: a book not given up on yet is counted anew; one given up on stays so.
+        let mut st = FeedState::default();
+        st.failed(2, "404", Missing, iv, 0);
+        st.failed(3, "404", Missing, iv, 0);
+        st.failed(3, "not a book", Invalid, iv, 0);
+        st.failed(1, "404", Missing, iv, 0);
+        st.failures.get_mut(&1).unwrap().missing = MAX_MISSING;
+        st.use_mirrors("other", iv, 0);
+        assert!(!st.failures.contains_key(&2));
+        assert_eq!(st.failures[&3].missing, 0);
+        assert!(st.failures[&1].given_up());
     }
 
     #[test]

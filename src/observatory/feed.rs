@@ -295,12 +295,17 @@ pub enum DownloadError {
     /// The server sent something that can't be a book (larger than [`MAX_BOOK_BYTES`], or
     /// refused by the content checks).
     Invalid(String),
+    /// From [`fetch`]: some mirrors said 404 / 410 and the others failed transiently (a mirror
+    /// that is down, or can't be reached over TLS, for every book). Most likely the ebook has no
+    /// plain-text file (some are LaTeX, HTML or PDF only); given up on after a few of these
+    /// (the learner's `MAX_MISSING`), not at once, in case a mirror was only lagging.
+    Missing(String),
 }
 
 impl std::fmt::Display for DownloadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DownloadError::Transient(m) | DownloadError::Gone(m) | DownloadError::Invalid(m) => f.write_str(m),
+            DownloadError::Transient(m) | DownloadError::Gone(m) | DownloadError::Invalid(m) | DownloadError::Missing(m) => f.write_str(m),
         }
     }
 }
@@ -325,6 +330,7 @@ pub async fn download(client: &reqwest::Client, base: &str, id: u64) -> Result<V
         DownloadError::Transient(m) => DownloadError::Transient(format!("{url}: {m}")),
         DownloadError::Gone(m) => DownloadError::Gone(format!("{url}: {m}")),
         DownloadError::Invalid(m) => DownloadError::Invalid(format!("{url}: {m}")),
+        DownloadError::Missing(m) => DownloadError::Missing(format!("{url}: {m}")),
     })
 }
 
@@ -389,9 +395,10 @@ pub struct Fetched {
 /// behind), or a download that `accept` refuses (the content checks, [`prepare_book`]).
 ///
 /// When no mirror served a usable book: [`DownloadError::Gone`] if every one said 404 / 410;
-/// else [`DownloadError::Transient`] if any failed transiently (another try may find it
-/// there); else [`DownloadError::Invalid`] (what was served isn't a usable book). The message
-/// names each mirror and what it did.
+/// [`DownloadError::Missing`] if some did and the others failed transiently; else
+/// [`DownloadError::Transient`] if any failed transiently (another try may find it there);
+/// else [`DownloadError::Invalid`] (what was served isn't a usable book). The message names
+/// each mirror and what it did.
 pub async fn fetch(
     client: &reqwest::Client,
     mirrors: &[Mirror],
@@ -422,8 +429,12 @@ pub async fn fetch(
         failed.iter().map(|(m, e)| format!("{}: {e}", m.host)).collect::<Vec<_>>().join("; ")
     };
     let all_gone = !failed.is_empty() && failed.iter().all(|(_, e)| matches!(e, DownloadError::Gone(_)));
+    let some_gone = failed.iter().any(|(_, e)| matches!(e, DownloadError::Gone(_)));
+    let only_gone_or_down = failed.iter().all(|(_, e)| matches!(e, DownloadError::Gone(_) | DownloadError::Transient(_)));
     if all_gone {
         Err(DownloadError::Gone(reason))
+    } else if some_gone && only_gone_or_down {
+        Err(DownloadError::Missing(reason))
     } else if failed.is_empty() || failed.iter().any(|(_, e)| matches!(e, DownloadError::Transient(_))) {
         Err(DownloadError::Transient(reason))
     } else {
@@ -756,9 +767,15 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        // 404 / 410 everywhere: gone. 404 on one, down on another: try again later.
+        // 404 / 410 everywhere: gone. 404 on some, down on the others: missing (given up on
+        // after a few of these, as the PGLAF mirrors 404 and an unreachable mirror do for an
+        // ebook with no plain-text file).
         assert!(matches!(fetch84(vec![missing.clone(), removed.clone()]).await, Err(DownloadError::Gone(_))));
-        assert!(matches!(fetch84(vec![missing.clone(), down.clone()]).await, Err(DownloadError::Transient(_))));
+        match fetch84(vec![missing.clone(), removed.clone(), dead.clone()]).await {
+            Err(DownloadError::Missing(why)) => assert!(why.contains("404") && why.contains(&dead.host), "{why}"),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(fetch84(vec![missing.clone(), down.clone()]).await, Err(DownloadError::Missing(_))));
         // Something that isn't a book, and no mirror with the book: the book's problem.
         assert!(matches!(fetch84(vec![junk.clone(), missing.clone()]).await, Err(DownloadError::Invalid(_))));
         assert!(matches!(fetch84(vec![junk.clone(), down.clone()]).await, Err(DownloadError::Transient(_))), "unless a mirror may still have it");

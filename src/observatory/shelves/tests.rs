@@ -937,7 +937,11 @@ async fn courses_go_on_to_the_completed_books_and_news_to_the_archive() {
             return (200, serde_json::json!({"query": {"categorymembers": m}}).to_string().into_bytes());
         }
         if target.contains("list=categorymembers") {
-            let books: &[&str] = if param(target, "cmtitle") == "Category:Featured books" { &["Cookbook"] } else { &["Cookbook", "Chess"] };
+            let books: &[&str] = match param(target, "cmtitle").as_str() {
+                "Category:Featured books" => &["Cookbook"],
+                "Category:Completed books" => &["Cookbook", "Chess"],
+                _ => &["Chess", "Cookbook", "Go"],
+            };
             let m: Vec<serde_json::Value> = books.iter().enumerate().map(|(i, b)| serde_json::json!({"title": b, "pageid": i + 1, "timestamp": "2020-01-01T00:00:00Z"})).collect();
             return (200, serde_json::json!({"query": {"categorymembers": m}}).to_string().into_bytes());
         }
@@ -958,6 +962,11 @@ async fn courses_go_on_to_the_completed_books_and_news_to_the_archive() {
     assert_eq!(b.learned, 2);
     assert!(store.lock().unwrap().contains("wikibooks/Chess/01-Openings.md"));
     assert!(!store.lock().unwrap().iter().any(|k| k.starts_with("wikibooks/Cookbook/")), "featured books are not read again");
+    // Then the books nearing completion, the featured and completed ones left out.
+    let b = run_batch(&mut c, Kind::Wikibooks, &mut courses).await.unwrap();
+    assert!(courses.nearly_done_books);
+    assert_eq!(b.learned, 2);
+    assert!(store.lock().unwrap().contains("wikibooks/Go/01-Openings.md"));
     assert!(run_batch(&mut c, Kind::Wikibooks, &mut courses).await.unwrap().idle, "listed once");
     // News read up to its first listing: the next check lists back through the archive, to the cap.
     let mut news = ShelfState { listed_at: Some(1), ..Default::default() };

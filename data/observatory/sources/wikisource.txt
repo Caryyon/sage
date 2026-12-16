@@ -264,3 +264,240 @@ page = Eisenhower's farewell address (press copy)
 date = 1961-01-17
 by = Dwight D. Eisenhower
 pd = given as President (a US government work)
+
+# ── Added 2026-12-16: more of the same kinds, each page checked that day to exist, to have a PD-*
+# licence template (its own, or its root page's for a subpage, as history.rs checks) and nothing
+# that says otherwise, and to be the text itself (not a versions or disambiguation page). Where
+# a ruling's majority opinion upheld slavery or internment, the dissent is read instead (as for
+# Plessy v. Ferguson above).
+
+[founding/federalist-1]
+title = The Federalist No. 1
+page = The Federalist (Dawson)/1
+date = 1787-10-27
+by = Alexander Hamilton ("Publius")
+pd = published 1787
+
+[speeches/washington-first-inaugural]
+title = George Washington's First Inaugural Address
+page = George Washington's First Inaugural Address
+date = 1789-04-30
+by = George Washington
+pd = given as President (a US government work)
+
+[court/dred-scott-v-sandford-curtis-dissent]
+title = Dred Scott v. Sandford, Justice Curtis's dissent
+page = Dred Scott v. Sandford/Dissent Curtis
+date = 1857-03-06
+by = Justice Benjamin R. Curtis, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[acts/morrill-act]
+title = The Morrill Act (land-grant colleges)
+page = Morrill Act (1862)
+date = 1862-07-02
+by = 37th United States Congress
+pd = a federal statute (a US government work)
+
+[speeches/wilson-war-message]
+title = Woodrow Wilson's war message to Congress
+page = Woodrow Wilson Urges Congress to Declare War on Germany
+date = 1917-04-02
+by = Woodrow Wilson
+pd = given as President (a US government work)
+
+[court/schenck-v-united-states]
+title = Schenck v. United States, opinion of the Court
+page = Schenck v. United States/Opinion of the Court
+date = 1919-03-03
+by = Justice Oliver Wendell Holmes Jr., Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[founding/federalist-78]
+title = The Federalist No. 78
+page = The Federalist (Dawson)/78
+date = 1788-05-28
+by = Alexander Hamilton ("Publius")
+pd = published 1788
+
+[speeches/house-divided]
+title = "A House Divided" speech
+page = Life and Works of Abraham Lincoln/Volume 4/A House Divided Against Itself Cannot Stand
+date = 1858-06-16
+by = Abraham Lincoln
+pd = published 1858
+
+[court/lochner-v-new-york]
+title = Lochner v. New York, opinion of the Court
+page = Lochner v. New York/Opinion of the Court
+date = 1905-04-17
+by = Justice Rufus W. Peckham, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[acts/sherman-act]
+title = The Sherman Antitrust Act
+page = Sherman Act
+date = 1890-07-02
+by = 51st United States Congress
+pd = a federal statute (a US government work)
+
+[speeches/four-freedoms]
+title = The "Four Freedoms" State of the Union Address
+page = Franklin Delano Roosevelt's Eighth State of the Union Address
+date = 1941-01-06
+by = Franklin D. Roosevelt
+pd = given as President (a US government work)
+
+[court/worcester-v-georgia]
+title = Worcester v. Georgia, opinion of the Court
+page = Worcester v. Georgia/Opinion of the Court
+date = 1832-03-03
+by = Chief Justice John Marshall, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[founding/emancipation-proclamation]
+title = The Emancipation Proclamation
+page = Proclamation 95 (1863)
+date = 1863-01-01
+by = Abraham Lincoln
+pd = proclaimed as President (a US government work)
+
+[speeches/jefferson-second-inaugural]
+title = Thomas Jefferson's Second Inaugural Address
+page = Thomas Jefferson's Second Inaugural Address
+date = 1805-03-04
+by = Thomas Jefferson
+pd = given as President (a US government work)
+
+[court/korematsu-v-united-states-murphy-dissent]
+title = Korematsu v. United States, Justice Murphy's dissent
+page = Korematsu v. United States/Dissent Murphy
+date = 1944-12-18
+by = Justice Frank Murphy, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[speeches/lincoln-douglas-debates]
+title = The Lincoln–Douglas debates of 1858
+page = The Lincoln–Douglas debates of 1858
+date = 1858-08-21
+by = Abraham Lincoln and Stephen A. Douglas
+pd = published before 1930
+
+[speeches/truman-doctrine]
+title = The Truman Doctrine (address to Congress)
+page = Truman Doctrine
+date = 1947-03-12
+by = Harry S. Truman
+pd = given as President (a US government work)
+
+[court/mapp-v-ohio]
+title = Mapp v. Ohio, opinion of the Court
+page = Mapp v. Ohio/Opinion of the Court
+date = 1961-06-19
+by = Justice Tom C. Clark, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[founding/letter-to-the-danbury-baptists]
+title = Thomas Jefferson's letter to the Danbury Baptists
+page = Letter to the Danbury Baptists
+date = 1802-01-01
+by = Thomas Jefferson
+pd = written as President (a US government work); published before 1930
+
+[speeches/wilson-first-inaugural]
+title = Woodrow Wilson's First Inaugural Address
+page = Woodrow Wilson's First Inaugural Address
+date = 1913-03-04
+by = Woodrow Wilson
+pd = given as President (a US government work)
+
+[court/engel-v-vitale]
+title = Engel v. Vitale, opinion of the Court
+page = Engel v. Vitale/Opinion of the Court
+date = 1962-06-25
+by = Justice Hugo Black, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[speeches/atoms-for-peace]
+title = "Atoms for Peace" address to the United Nations
+page = Atoms for Peace Speech, President Eisenhower, December 8, 1953
+date = 1953-12-08
+by = Dwight D. Eisenhower
+pd = given as President (a US government work)
+
+[speeches/fdr-second-inaugural]
+title = Franklin D. Roosevelt's Second Inaugural Address
+page = Franklin D. Roosevelt's Second Inaugural Address
+date = 1937-01-20
+by = Franklin D. Roosevelt
+pd = given as President (a US government work)
+
+[court/brandenburg-v-ohio]
+title = Brandenburg v. Ohio, opinion of the Court
+page = Brandenburg v. Ohio/Opinion of the Court
+date = 1969-06-09
+by = Supreme Court of the United States (per curiam)
+pd = a US Supreme Court opinion (a US government work)
+
+[speeches/moon-speech]
+title = "We choose to go to the Moon" (address at Rice University)
+page = We choose to go to the moon
+date = 1962-09-12
+by = John F. Kennedy
+pd = given as President (a US government work)
+
+[acts/voting-rights-act]
+title = The Voting Rights Act of 1965
+page = Voting Rights Act of 1965
+date = 1965-08-06
+by = 89th United States Congress
+pd = a federal statute (a US government work)
+
+[speeches/ich-bin-ein-berliner]
+title = "Ich bin ein Berliner" speech
+page = Ich bin ein Berliner
+date = 1963-06-26
+by = John F. Kennedy
+pd = given as President (a US government work)
+
+[court/texas-v-johnson]
+title = Texas v. Johnson, opinion of the Court
+page = Texas v. Johnson/Opinion of the Court
+date = 1989-06-21
+by = Justice William J. Brennan Jr., Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[speeches/we-shall-overcome]
+title = "We Shall Overcome" (special message to Congress on voting rights)
+page = We Shall Overcome (Johnson)
+date = 1965-03-15
+by = Lyndon B. Johnson
+pd = given as President (a US government work)
+
+[acts/gulf-of-tonkin-resolution]
+title = The Gulf of Tonkin Resolution
+page = Gulf of Tonkin Resolution
+date = 1964-08-07
+by = 88th United States Congress
+pd = a joint resolution of Congress (a US government work)
+
+[speeches/fdr-third-inaugural]
+title = Franklin D. Roosevelt's Third Inaugural Address
+page = Franklin D. Roosevelt's Third Inaugural Address
+date = 1941-01-20
+by = Franklin D. Roosevelt
+pd = given as President (a US government work)
+
+[court/united-states-v-nixon]
+title = United States v. Nixon, opinion of the Court
+page = United States v. Nixon (418 U.S. 683)/Opinion of the Court
+date = 1974-07-24
+by = Chief Justice Warren E. Burger, Supreme Court of the United States
+pd = a US Supreme Court opinion (a US government work)
+
+[speeches/berlin-wall-speech]
+title = Ronald Reagan's Berlin Wall speech ("Tear down this wall!")
+page = Ronald Reagan's Berlin Wall Speech
+date = 1987-06-12
+by = Ronald Reagan
+pd = given as President (a US government work)

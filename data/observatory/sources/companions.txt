@@ -10,6 +10,9 @@
 # 501 of 711 books matched; 617 with an author article. The 411 books listed before 2026-12-11
 # keep their matches of 2026-12-03; of the new ones, three were corrected by hand after review
 # (67098: the book's own article, not its sequel's; 10: no author; 360: a redirect to the author).
+# The 300 books added 2026-12-16 were matched the same way that day (the earlier ones kept):
+# 128 of 300 matched, 228 with an author article; two corrected by hand (10577: an
+# anthology, not the article on the series; 1216: its author, Charles Babbage, is an explainer).
 #
 # <gutenberg id> | <article, or - for no confident match> | <author article, or ->
 1342 | Pride and Prejudice | Jane Austen
@@ -723,8 +726,308 @@
 2892 | Irish Fairy Tales | James Stephens (author)
 7864 | - | -
 2323 | - | -
+44608 | - | -
+972 | The Devil's Dictionary | Ambrose Bierce
+965 | The Black Tulip | Alexandre Dumas
+53419 | - | -
+520 | The Life and Adventures of Santa Claus | L. Frank Baum
+16960 | - | -
+41360 | The Elementary Forms of the Religious Life | -
+24527 | - | -
+6124 | Pamela; or, Virtue Rewarded | Samuel Richardson
+18137 | Little Fuzzy | H. Beam Piper
+4200 | - | Samuel Pepys
+1606 | Kenilworth (novel) | Walter Scott
+1301 | The French Revolution: A History | Thomas Carlyle
+3090 | - | Guy de Maupassant
+15143 | - | Dorothy Scarborough
+2490 | Lamia (poem) | John Keats
+1937 | The Second Jungle Book | Rudyard Kipling
+10636 | The Travels of Marco Polo | Marco Polo
+124 | - | -
+3796 | Rilla of Ingleside | Lucy Maud Montgomery
+7234 | - | -
+1377 | The Talisman (Scott novel) | Walter Scott
+38418 | - | -
+5122 | The Trail of the Lonesome Pine (novel) | John Fox Jr.
+42243 | The Hour of the Dragon | Robert E. Howard
+2849 | Against Apion | -
+4047 | The Leavenworth Case | Anna Katharine Green
+7885 | - | -
+1860 | Westward Ho! (novel) | Charles Kingsley
+13249 | - | William Temple Hornaday
+3760 | Sybil (novel) | Benjamin Disraeli
+1549 | - | Martin Luther
+22599 | - | -
+6478 | - | -
+12680 | - | Israel Zangwill
+434 | The Circular Staircase | Mary Roberts Rinehart
+33129 | - | John Lloyd Stephens
+9504 | Micah Clarke | Arthur Conan Doyle
+6615 | - | Charles Montgomery Skinner
+36962 | - | -
+15493 | The Lancashire Witches | William Harrison Ainsworth
+49525 | First Lensman | E. E. Smith
+16295 | - | -
+11242 | - | John Addington Symonds
+8172 | - | George Forbes (scientist)
+2070 | To the Last Man (Grey novel) | Zane Grey
+8123 | The Virginians | William Makepeace Thackeray
+1188 | The Lair of the White Worm | Bram Stoker
+39421 | - | -
+12384 | Battle-Pieces and Aspects of the War | Herman Melville
+22146 | - | Zora Neale Hurston
+15265 | - | W. E. B. Du Bois
+419 | The Magic of Oz | L. Frank Baum
+13029 | - | Vachel Lindsay
+1848 | Montezuma's Daughter | H. Rider Haggard
+27203 | - | -
+18993 | - | -
+31469 | The Shunned House | H. P. Lovecraft
+1366 | The Cloister and the Hearth | Charles Reade
+24246 | - | Ward Moore
+14558 | Darwinism (book) | Alfred Russel Wallace
+7959 | - | -
+1095 | - | Zane Grey
+506 | The Shuttle (novel) | Frances Hodgson Burnett
+832 | - | -
+10772 | - | -
+10556 | The Old Man in the Corner | Baroness Orczy
+585 | - | -
+11323 | Things as They Are; or, The Adventures of Caleb Williams | William Godwin
+3458 | - | Mary Baker Eddy
+12747 | - | -
+18350 | - | Jean-Henri Fabre
+6467 | - | Theodore Roosevelt
+7005 | The Antiquary | Walter Scott
+1353 | - | Jules Verne
+485 | The Road to Oz | L. Frank Baum
+21853 | - | -
+25016 | - | Arthur Machen
+8649 | - | Rudyard Kipling
+502 | - | Zane Grey
+340 | - | Charles Eastman
+4732 | - | -
+261 | - | Amy Lowell
+9104 | - | Theodore Roosevelt
+6944 | The Heart of Mid-Lothian | Walter Scott
+24886 | - | -
+960 | - | L. Frank Baum
+3457 | Man of the Forest (novel) | Zane Grey
+11232 | - | -
+23172 | - | Ambrose Bierce
+8914 | England, My England and Other Stories | D. H. Lawrence
+14811 | The New Freedom | -
+20728 | Space Viking | H. Beam Piper
+23428 | The Conquest of Bread | Peter Kropotkin
+1209 | - | -
+349 | The Harvester | Gene Stratton-Porter
+1027 | - | Zane Grey
+1566 | - | William Osler
+959 | The Lost Princess of Oz | L. Frank Baum
+20387 | A Thin Ghost and Others | M. R. James
+2447 | Eminent Victorians | Lytton Strachey
+6941 | Old Mortality | Walter Scott
+12797 | - | -
+4380 | Under Fire (Barbusse novel) | Henri Barbusse
+14368 | - | -
+133 | The Damnation of Theron Ware | Harold Frederic
+27250 | - | G. K. Chesterton
+8395 | The Gods of Pegāna | Lord Dunsany
+2568 | Trent's Last Case (novel) | Edmund Clerihew Bentley
+957 | The Scarecrow of Oz | L. Frank Baum
+3332 | The Variation of Animals and Plants Under Domestication | -
+3837 | Hospital Sketches | Louisa May Alcott
+840 | Lorna Doone | -
+6769 | The People of the Mist | H. Rider Haggard
+20897 | - | G. K. Chesterton
+841 | - | Amy Lowell
+1484 | The Four Horsemen of the Apocalypse (novel) | Vicente Blasco Ibáñez
+16831 | - | Ibn Tufayl
+22675 | - | Alice Morse Earle
+13882 | - | R. Austin Freeman
+1690 | Marie (novel) | H. Rider Haggard
+29042 | A Tangled Tale | Lewis Carroll
+37206 | Sea and Sardinia | D. H. Lawrence
+39858 | Trilby (novel) | George du Maurier
+28613 | - | -
+7477 | The Book of Wonder | Lord Dunsany
+15777 | - | -
+10577 | - | -
+2066 | - | Zane Grey
+11128 | - | R. Austin Freeman
+1371 | Astoria (book) | Washington Irving
+9914 | - | -
+956 | Tik-Tok of Oz | L. Frank Baum
+1396 | Rienzi | Edward Bulwer-Lytton
+15359 | The Negro | W. E. B. Du Bois
+6630 | - | Garrett P. Serviss
+5745 | She and Allan | H. Rider Haggard
+1265 | - | Lytton Strachey
+6406 | The Monastery: A Romance | Walter Scott
+3095 | The Lady of the Shroud | Bram Stoker
+3055 | The Wood Beyond the World | William Morris
+24968 | - | Elizabeth Keckley
+9841 | - | Martin Luther
+794 | The Wouldbegoods | E. Nesbit
+2183 | Three Men on the Bummel | Jerome K. Jerome
+13937 | - | Zane Grey
+54812 | - | Harriet Beecher Stowe
+2064 | A Journey to the Western Islands of Scotland | Samuel Johnson
+1020 | - | Amy Lowell
+10966 | The Ghost Pirates | William Hope Hodgson
+16767 | - | -
+19435 | - | -
+1312 | - | Bret Harte
+6764 | - | Thomas Wentworth Higginson
+1262 | - | Zane Grey
+472 | The House Behind the Cedars | Charles W. Chesnutt
+3536 | The Enchanted Castle | E. Nesbit
+5173 | - | -
+2176 | - | -
+8778 | The Water of the Wondrous Isles | William Morris
+1686 | The Secret of the Night | Gaston Leroux
+6768 | The Man Upstairs (short story collection) | P. G. Wodehouse
+336 | - | Charles Eastman
+19396 | - | John Masefield
+4065 | - | -
+2846 | The Life of Flavius Josephus | -
+2233 | A Damsel in Distress (novel) | P. G. Wodehouse
+961 | Glinda of Oz | L. Frank Baum
+444 | - | Pierre-Joseph Proudhon
+10633 | - | -
+11252 | - | Arthur Morrison
+6066 | King of the Khyber Rifles | Talbot Mundy
+14060 | Mr. Britling Sees It Through | H. G. Wells
+22965 | - | -
+8183 | Time and the Gods | Lord Dunsany
+22728 | - | -
+31318 | - | -
+7028 | The Clicking of Cuthbert | P. G. Wodehouse
+4357 | American Fairy Tales | L. Frank Baum
+5174 | The Holy Flower | H. Rider Haggard
+34732 | Max Carrados | Ernest Bramah
+3725 | - | -
+1722 | Luther's Large Catechism | Martin Luther
+11228 | The Marrow of Tradition | Charles W. Chesnutt
+28665 | - | H.D.
+12216 | - | -
+10736 | - | Jack London
+11057 | - | Charles W. Chesnutt
+24062 | - | Cecil Chesterton
+28570 | - | -
+10745 | The Story of the Champions of the Round Table | Howard Pyle
+16726 | - | Algernon Blackwood
+436 | - | L. Frank Baum
+1216 | - | -
+5396 | - | Winston Churchill
+8547 | - | -
+5067 | The Rainbow Trail | Zane Grey
+4657 | - | Richard Francis Burton
+7471 | The Man with Two Left Feet | P. G. Wodehouse
+15041 | The Negro Problem | Booker T. Washington
+5308 | - | J. S. Fletcher
+1557 | Men of Iron | Howard Pyle
+16449 | - | -
+4552 | The Border Legion | Zane Grey
+2900 | - | -
+7423 | Mike (novel) | P. G. Wodehouse
+4602 | - | Leo Tolstoy
+1076 | The Wallet of Kai Lung | Ernest Bramah
+3721 | - | Francis Parkman
+6753 | Psmith in the City | P. G. Wodehouse
+9297 | - | J. S. Fletcher
+20923 | - | -
+1881 | The Call of the Canyon (novel) | Zane Grey
+341 | - | -
+23777 | - | -
+4020 | Arcadian Adventures with the Idle Rich | Stephen Leacock
+4776 | - | Bertrand Russell
+30276 | - | -
+17087 | - | -
+7189 | - | -
+2805 | With Lee in Virginia | G. A. Henty
+3829 | Love Among the Chickens | P. G. Wodehouse
+2688 | - | Edgar Wallace
+4060 | - | Walter Pater
+6050 | The Roots of the Mountains | William Morris
+6803 | - | Charles Godfrey Leland
+3756 | Indiscretions of Archie | P. G. Wodehouse
+16467 | - | Romain Rolland
+24222 | - | -
+17766 | - | G. A. Henty
+53453 | Instincts of the Herd in Peace and War | -
+1949 | - | -
+7464 | The Adventures of Sally | P. G. Wodehouse
+14107 | The Lost Stradivarius | J. Meade Falkner
+14976 | - | Ida B. Wells
+24811 | - | -
+5803 | - | A. A. Milne
+1261 | Betty Zane (novel) | Zane Grey
+3092 | - | -
+5273 | Darwiniana | -
+23625 | The Magic Pudding | Norman Lindsay
+2607 | Psmith, Journalist | P. G. Wodehouse
+14168 | - | Oliver Onions
+3036 | - | -
+448 | - | -
+1390 | - | Owen Wister
+2897 | - | Walter L. Fleming
+22420 | - | Florence Holbrook
+6837 | Jill the Reckless | P. G. Wodehouse
+8672 | - | John Clare
+17187 | - | Zora Neale Hurston
+17774 | - | John Ruskin
+3802 | - | Émile Gaboriau
+1605 | The Crock of Gold (novel) | -
+7060 | - | G. A. Henty
+22428 | - | -
+11137 | - | Austin Steward
+20842 | - | Henri Bergson
+19103 | - | John Wilkins
+15132 | - | William Wells Brown
+4682 | - | Stephen Leacock
+11547 | - | George Bird Grinnell
+1711 | Child of Storm | H. Rider Haggard
+19164 | - | John Ruskin
+10542 | The Boats of the "Glen Carrig" | William Hope Hodgson
+6684 | Uneasy Money (novel) | P. G. Wodehouse
+813 | - | Ilya Tolstoy
+2089 | - | Thomas Henry Huxley
+14080 | - | Andrew Lang
+26853 | - | Thomas Anstey Guthrie
+3029 | - | Richard Harding Davis
+6422 | Captain Singleton | Daniel Defoe
+973 | - | Howard Pyle
+2060 | - | -
+31254 | - | W. E. B. Du Bois
+23169 | - | Fitz-James O'Brien
+2046 | Clotel | William Wells Brown
+14735 | - | -
+5805 | The League of the Scarlet Pimpernel | Baroness Orczy
+18431 | - | Garrett P. Serviss
+19746 | The Colonel's Dream | Charles W. Chesnutt
+20715 | - | Emma Goldman
+15398 | - | Henry Bibb
+15592 | - | Juliana Horatia Ewing
+11689 | - | Alice Duer Miller
+17144 | - | George Sylvester Viereck
+26507 | The Future of the American Negro | Booker T. Washington
+14667 | A Christmas Garland | Max Beerbohm
+25472 | - | Ralph Delahaye Paine
+31839 | - | Frederick Douglass
+7401 | A Crystal Age | William Henry Hudson
+9905 | A Deal in Wheat and Other Stories of the New and Old West | Frank Norris
+6574 | - | Alfred Noyes
+7836 | - | Simon Dubnow
+10986 | - | Charles W. Chesnutt
+7098 | - | Thomas Wentworth Higginson
+11074 | - | Algernon Blackwood
+4684 | - | Zane Grey
+9909 | Nightmare Abbey | Thomas Love Peacock
+13568 | - | -
 #
-# No confident match for the work (210):
+# No confident match for the work (382):
 #   360: What is Property? (Pierre-Joseph Proudhon)
 #   674: Plutarch: Lives of the noble Grecians and Romans (Plutarch)
 #   996: Don Quixote (Miguel de Cervantes Saavedra)
@@ -935,3 +1238,175 @@
 #   19221: The Golden Treasury Of the Best Songs and Lyrical Poems in the English Language (Francis Turner Palgrave)
 #   7864: The Mahabharata of Krishna-Dwaipayana Vyasa Translated into English Prose Adi Parva (Kisari Mohan Ganguli)
 #   2323: Recollections and Letters of General Robert E. Lee (Robert E. Lee)
+#   44608: The Bābur-nāma in English (Memoirs of Bābur) (Babur)
+#   53419: Twenty-Five Ghost Stories (W. Bob Holland)
+#   16960: History of the United States (Charles A. Beard and Mary Ritter Beard)
+#   24527: Fragments of Science: A Series of Detached Essays, Addresses, and Reviews. V. 1-2 (John Tyndall)
+#   4200: The Diary of Samuel Pepys — Complete (Samuel Pepys)
+#   3090: Complete Original Short Stories of Guy De Maupassant (Guy de Maupassant)
+#   15143: Famous Modern Ghost Stories (Dorothy Scarborough)
+#   124: Deuterocanonical Books of the Bible Apocrypha (Anonymous)
+#   7234: Species and Varieties, Their Origin by Mutation (Hugo de Vries)
+#   38418: From Manassas to Appomattox: Memoirs of the Civil War in America (James Longstreet)
+#   7885: Celtic Fairy Tales (Joseph Jacobs)
+#   13249: Our Vanishing Wild Life: Its Extermination and Preservation (William T. Hornaday)
+#   1549: Commentary on the Epistle to the Galatians (Martin Luther)
+#   22599: The Hindu-Arabic Numerals (David Eugene Smith and Louis Charles Karpinski)
+#   6478: Himalayan Journals — Complete Or, Notes of a Naturalist in Bengal, the Sikkim and Nepal Himalayas, the Khasia Mount (Joseph Dalton Hooker)
+#   12680: Children of the Ghetto: A Study of a Peculiar People (Israel Zangwill)
+#   33129: Incidents of Travel in Yucatan, Vol. I. (John L. Stephens)
+#   6615: Myths and Legends of Our Own Land — Complete (Charles M. Skinner)
+#   36962: My attainment of the Pole (Frederick Albert Cook)
+#   16295: The Vedanta-Sutras with the Commentary by Sankaracarya Sacred Books of the East, Volume 1 (G. Thibaut)
+#   11242: The Life of Michelangelo Buonarroti (John Addington Symonds)
+#   8172: History of Astronomy (George Forbes)
+#   39421: Mount Everest, the Reconnaissance, 1921 (Charles Howard-Bury and George Mallory)
+#   22146: De turkey and de law (Zora Neale Hurston)
+#   15265: The Quest of the Silver Fleece: A Novel (W. E. B. Du Bois)
+#   13029: The Art of the Moving Picture (Vachel Lindsay)
+#   27203: Self Mastery Through Conscious Autosuggestion (Emile Coué)
+#   18993: History of the World War (Francis A. March and Richard J. Beamish)
+#   24246: Greener Than You Think (Ward Moore)
+#   7959: The Reign of Tiberius, Out of the First Six Annals of Tacitus; With His Account of Germany, and Life of Agricola (Cornelius Tacitus)
+#   1095: The Light of the Western Stars (Zane Grey)
+#   832: Robin Hood (J. Walker McSpadden)
+#   10772: Inca Land: Explorations in the Highlands of Peru (Hiram Bingham)
+#   585: Running a Thousand Miles for Freedom Or, The Escape of William and Ellen Craft from Slavery (William Craft and Ellen Craft)
+#   3458: Science and Health, with Key to the Scriptures (Mary Baker Eddy)
+#   12747: The Story of Grettir the Strong (Eiríkr Magnússon and William Morris)
+#   18350: Social Life in the Insect World (Jean-Henri Fabre)
+#   6467: Letters to His Children (Theodore Roosevelt)
+#   1353: Off on a Comet! a Journey through Planetary Space (Jules Verne)
+#   21853: Woman's Work in the Civil War: A Record of Heroism, Patriotism, and Patience (L. P. Brockett and Mary C. Vaughan)
+#   25016: The House of Souls (Arthur Machen)
+#   8649: Indian Tales (Rudyard Kipling)
+#   502: Desert Gold (Zane Grey)
+#   340: The Soul of the Indian: An Interpretation (Charles A. Eastman)
+#   4732: Prolegomena to the History of Israel (Julius Wellhausen)
+#   261: A Dome of Many-Coloured Glass (Amy Lowell)
+#   9104: The Naval War of 1812 Or the History of the United States Navy during the Last War with Great Britain to Which Is A (Theodore Roosevelt)
+#   24886: An Account of the Foxglove and some of its Medical Uses With Practical Remarks on Dropsy and Other Diseases (William Withering)
+#   960: The Tin Woodman of Oz A Faithful Story of the Astonishing Adventure Undertaken by the Tin Woodman, Assisted by Woot (L. Frank Baum)
+#   11232: Bullets & Billets (Bruce Bairnsfather)
+#   23172: The Damned Thing 1898, From "In the Midst of Life" (Ambrose Bierce)
+#   1209: History of the Conquest of Peru (William Hickling Prescott)
+#   1027: The Lone Star Ranger: A Romance of the Border (Zane Grey)
+#   1566: The Evolution of Modern Medicine A Series of Lectures Delivered at Yale University on the Silliman Foundation in Ap (William Osler)
+#   12797: The Log of a Cowboy: A Narrative of the Old Trail Days (Andy Adams)
+#   14368: Hebraic Literature; Translations from the Talmud, Midrashim and Kabbala (Maurice H. Harris)
+#   27250: What I Saw in America (G. K. Chesterton)
+#   20897: A Short History of England (G. K. Chesterton)
+#   841: Men, Women and Ghosts (Amy Lowell)
+#   16831: The Improvement of Human Reason Exhibited in the Life of Hai Ebn Yokdhan (Ibn Tufayl)
+#   22675: Home Life in Colonial Days (Alice Morse Earle)
+#   13882: John Thorndyke's Cases related by Christopher Jervis and edited by R. Austin Freeman (R. Austin Freeman)
+#   28613: Pioneers of Science (Oliver Lodge)
+#   15777: A Voyage Towards the South Pole and Round the World, Volume 1 (James Cook)
+#   10577: International Short Stories: French (Francis J. Reynolds)
+#   2066: Wildfire (Zane Grey)
+#   11128: The Red Thumb Mark (R. Austin Freeman)
+#   9914: The Babylonian Legends of the Creation (E. A. Wallis Budge)
+#   6630: Curiosities of the Sky (Garrett Putman Serviss)
+#   1265: Queen Victoria (Lytton Strachey)
+#   24968: Behind the Scenes; or, Thirty years a slave, and Four Years in the White House (Elizabeth Keckley)
+#   9841: Selections from the Table Talk of Martin Luther (Martin Luther)
+#   13937: The Mysterious Rider (Zane Grey)
+#   54812: A Key to Uncle Tom's Cabin Presenting the original facts and documents upon which the story is founded. Together wi (Harriet Beecher Stowe)
+#   1020: Sword Blades and Poppy Seed (Amy Lowell)
+#   16767: Half-hours with the Telescope Being a Popular Guide to the Use of the Telescope as a Means of Amusement and Instruc (Richard A. Proctor)
+#   19435: The mule-bone (Langston Hughes and Zora Neale Hurston)
+#   1312: Selected Stories of Bret Harte (Bret Harte)
+#   6764: Army Life in a Black Regiment (Thomas Wentworth Higginson)
+#   1262: The Heritage of the Desert: A Novel (Zane Grey)
+#   5173: The Religion of the Samurai A Study of Zen Philosophy and Discipline in China and Japan (Kaiten Nukariya)
+#   2176: Seven Discourses on Art (Sir Joshua Reynolds)
+#   336: Indian Heroes and Great Chieftains (Charles A. Eastman)
+#   19396: On the Spanish Main; Or, Some English forays on the Isthmus of Darien (John Masefield)
+#   4065: Side-Lights on Astronomy and Kindred Fields of Popular Science (Simon Newcomb)
+#   444: System of Economical Contradictions; Or, The Philosophy of Misery (Pierre-Joseph Proudhon)
+#   10633: The History of the Rise, Progress and Accomplishment of the Abolition of the African Slave-Trade, by the British Pa (Thomas Clarkson)
+#   11252: Martin Hewitt, Investigator (Arthur Morrison)
+#   22965: Ten Thousand Miles with a Dog Sled A Narrative of Winter Travel in Interior Alaska (Hudson Stuck)
+#   22728: The Foundations of the Origin of Species Two Essays written in 1842 and 1844 (Charles Darwin)
+#   31318: Geronimo's Story of His Life (Geronimo)
+#   3725: Famous Men of the Middle Ages (John H. Haaren and Addison B. Poland)
+#   28665: Sea Garden (H. D.)
+#   12216: The pirates own book (Charles Ellms)
+#   10736: Children of the Frost (Jack London)
+#   11057: The Wife of his Youth and Other Stories of the Color Line, and Selected Essays (Charles W. Chesnutt)
+#   24062: A History of the United States (Cecil Chesterton)
+#   28570: Astronomy of To-day: A Popular Introduction in Non-Technical Language (Cecil Goodrich Julius Dolmage)
+#   16726: Four Weird Tales (Algernon Blackwood)
+#   436: The Master Key An Electrical Fairy Tale Founded Upon the Mysteries of Electricity (L. Frank Baum)
+#   1216: Reflections on the Decline of Science in England, and on Some of Its Causes (Charles Babbage)
+#   5396: The Crisis — Complete (Winston Churchill)
+#   8547: Pirke Avot: The Sayings of the Jewish Fathers (Joseph I. Gorfinkle)
+#   4657: Personal Narrative of a Pilgrimage to Al-Madinah & Meccah — Volume 1 (Richard Francis Burton)
+#   5308: The Paradise Mystery (J. S. Fletcher)
+#   16449: The Number Concept: Its Origin and Development (Levi L. Conant)
+#   2900: The Age of Invention: A Chronicle of Mechanical Conquest (Holland Thompson)
+#   4602: "The Kingdom of God Is Within You" Christianity Not as a Mystic Religion but as a New Theory of Life (Leo Tolstoy)
+#   3721: France and England in North America, Part I: Pioneers of France in the New World (Francis Parkman)
+#   9297: The Orange-Yellow Diamond (J. S. Fletcher)
+#   20923: A Negro Explorer at the North Pole (Matthew Alexander Henson)
+#   341: Myths and Legends of the Sioux (Marie L. McLaughlin)
+#   23777: An Essay on the Shaking Palsy (James Parkinson)
+#   4776: Political Ideals (Bertrand Russell)
+#   30276: Some Imagist Poets: An Anthology (Richard Aldington and John Gould Fletcher)
+#   17087: Ancient Art and Ritual (Jane Ellen Harrison)
+#   7189: A Short History of the Great War (A. F. Pollard)
+#   2688: The Clue of the Twisted Candle (Edgar Wallace)
+#   4060: The Renaissance: studies in art and poetry (Walter Pater)
+#   6803: Algonquin Legends of New England (Charles Godfrey Leland)
+#   16467: Musicians of to-day (Romain Rolland)
+#   24222: The Story of Eclipses (George F. Chambers)
+#   17766: With Wolfe in Canada: The Winning of a Continent (G. A. Henty)
+#   1949: On the Ruin of Britain (Gildas)
+#   14976: Mob Rule in New Orleans Robert Charles and His Fight to Death, the Story of His Life, Burning Human Beings Alive, O (Ida B. Wells-Barnett)
+#   24811: Viking Tales (Jennie Hall)
+#   5803: Not that it Matters (A. A. Milne)
+#   3092: The Conquest of New France; A Chronicle of the Colonial Wars (George McKinnon Wrong)
+#   14168: Widdershins (Oliver Onions)
+#   3036: The Railroad Builders: A Chronicle of the Welding of the States (John Moody)
+#   448: The Psychology of Revolution (Gustave Le Bon)
+#   1390: The Jimmyjohn Boss, and Other Stories (Owen Wister)
+#   2897: The Sequel of Appomattox: A Chronicle of the Reunion of the States (Walter L. Fleming)
+#   22420: The Book of Nature Myths (Florence Holbrook)
+#   8672: Poems Chiefly from Manuscript (John Clare)
+#   17187: Three plays (Zora Neale Hurston)
+#   17774: The Poetry of Architecture Or, the Architecture of the Nations of Europe Considered in its Association with Natural (John Ruskin)
+#   3802: The Lerouge Case (Emile Gaboriau)
+#   7060: At Agincourt (G. A. Henty)
+#   22428: Contributions to the Theory of Natural Selection A Series of Essays (Alfred Russel Wallace)
+#   11137: Twenty-Two Years a Slave, and Forty Years a Freeman Embracing a Correspondence of Several Years, While President of (Austin Steward)
+#   20842: Dreams (Henri Bergson)
+#   19103: The discovery of a world in the moone (John Wilkins)
+#   15132: Narrative of William W. Brown, a Fugitive Slave (William Wells Brown)
+#   4682: Nonsense Novels (Stephen Leacock)
+#   11547: Blackfoot Lodge Tales: The Story of a Prairie People (George Bird Grinnell)
+#   19164: Lectures on Art, Delivered Before the University of Oxford in Hilary Term, 1870 (John Ruskin)
+#   813: Reminiscences of Tolstoy, by His Son (Ilya Tolstoy)
+#   2089: On the Reception of the 'Origin of Species' (Thomas Henry Huxley)
+#   14080: Custom and Myth (Andrew Lang)
+#   26853: Vice Versa; or, A Lesson to Fathers (F. Anstey)
+#   3029: Real Soldiers of Fortune (Richard Harding Davis)
+#   973: Howard Pyle's Book of Pirates Fiction, Fact & Fancy Concerning the Buccaneers & Marooners of the Spanish Main (Howard Pyle)
+#   2060: The History of Caliph Vathek (William Beckford)
+#   31254: The Conservation of Races The American Negro Academy. Occasional Papers No. 2 (W. E. B. Du Bois)
+#   23169: The Diamond Lens (Fitz James O'Brien)
+#   14735: Political thought in England from Locke to Bentham (Harold J. Laski)
+#   18431: Other Worlds Their Nature, Possibilities and Habitability in the Light of the Latest Discoveries (Garrett Putman Serviss)
+#   20715: Marriage and Love (Emma Goldman)
+#   15398: Narrative of the Life and Adventures of Henry Bibb, an American Slave, Written by Himself (Henry Bibb)
+#   15592: Old-Fashioned Fairy Tales (Juliana Horatia Ewing)
+#   11689: Are Women People? A Book of Rhymes for Suffrage Times (Alice Duer Miller)
+#   17144: The House of the Vampire (George Sylvester Viereck)
+#   25472: Blackbeard: Buccaneer (Ralph Delahaye Paine)
+#   31839: John Brown: An Address at the 14th Anniversary of Storer College (Frederick Douglass)
+#   6574: Watchers of the Sky (Alfred Noyes)
+#   7836: Jewish History : An Essay in the Philosophy of History (Simon Dubnow)
+#   10986: Frederick Douglass A Biography (Charles W. Chesnutt)
+#   7098: Tales of the Enchanted Islands of the Atlantic (Thomas Wentworth Higginson)
+#   11074: The Damned (Algernon Blackwood)
+#   4684: The U. P. Trail (Zane Grey)
+#   13568: Woman Suffrage By Federal Constitutional Amendment (Carrie Chapman Catt)

@@ -4,9 +4,9 @@
 //! | kind        | shelf        | what                                                     | licence                        |
 //! |-------------|--------------|----------------------------------------------------------|--------------------------------|
 //! | `gutenberg` | Books        | the reading list of Project Gutenberg ebooks ([`super::feed`]) | public domain in the USA  |
-//! | `wikipedia` | Encyclopedia | Wikipedia's Vital Articles, levels 3 and 4 ([`wiki`])    | CC BY-SA 4.0                   |
+//! | `wikipedia` | Encyclopedia | Wikipedia's Vital Articles, levels 3, 4 and 5 ([`wiki`]) | CC BY-SA 4.0                   |
 //! | `wikinews`  | News         | Wikinews' published articles, newest first ([`wiki`])    | by date: CC BY 4.0, CC BY 2.5, public domain ([`wiki::wikinews_license`]) |
-//! | `wikibooks` | Courses      | Wikibooks' featured, then completed books, by chapter ([`wiki`]) | CC BY-SA 4.0                   |
+//! | `wikibooks` | Courses      | Wikibooks' featured, completed, then nearly done books, by chapter ([`wiki`]) | CC BY-SA 4.0                   |
 //! | `docs`      | Docs         | open documentation from repositories: Markdown, reST, DocBook ([`docs`]) | MIT / Apache-2.0 / BSD-3-Clause / PSF-2.0 / PostgreSQL, CC BY 4.0, CC BY-SA 2.5 |
 //! | `govnews`   | News         | NASA, NOAA, USGS, CDC, VOA, NSF and NIH (NCI) news, a rolling window ([`govnews`]) | public domain (US federal government work) |
 //! | `arxiv`     | Research     | arXiv abstracts (metadata only), a rolling window ([`arxiv`]) | CC0 1.0 |
@@ -628,6 +628,7 @@ fn prefix(url: &str, e: DownloadError) -> DownloadError {
         DownloadError::Transient(m) => DownloadError::Transient(format!("{url}: {m}")),
         DownloadError::Gone(m) => DownloadError::Gone(format!("{url}: {m}")),
         DownloadError::Invalid(m) => DownloadError::Invalid(format!("{url}: {m}")),
+        DownloadError::Missing(m) => DownloadError::Missing(format!("{url}: {m}")),
     }
 }
 

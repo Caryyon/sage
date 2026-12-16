@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn the_list_and_licence_templates() {
         let docs = builtin_documents();
-        assert!(docs.len() >= 30);
+        assert!(docs.len() >= 65);
         assert!(docs.iter().all(|d| d.date.as_str() < "2026"));
         assert_eq!(
             doc_key(&docs[0]),

@@ -228,9 +228,9 @@ ninth, OpenStax, was withdrawn in December 2026) can be switched on, each opt-in
 
 | `--source` | shelf | what | licence (recorded per document) |
 |---|---|---|---|
-| `wikipedia` | Encyclopedia | Explainers first (since 2026-12-08): 354 articles on the topics visitors ask about and the other shelves cover — the Docs shelf's languages, runtimes and tools (Node.js, React, Kubernetes, PostgreSQL, Git, …), computer science (recursion, hash table, dynamic programming, …), AI and statistics (diffusion model, transformer, confidence interval, …), science and maths, history and people the Vital Articles leave out (`data/observatory/sources/explainers.txt`, dated, sections interleaved; made by `scripts/observatory-explainers.py` from its seed: redirects followed, missing, disambiguation and stub pages left out, titles on the other two lists left out). Then companion articles: for each book learned (in learning order, so a new book's soon after it), its own article and its author's (`data/observatory/sources/companions.txt`, dated; Gutenberg id → article via Wikidata, else an unambiguous Wikipedia search, each checked to name the author; 501 of 711 books matched, the rest listed). Then Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles), and since 2026-12-11 level 4 (`data/observatory/sources/vital4.txt`, 8,733 more titles: the 10,005 of level 4 less those already on the three lists; made by `scripts/observatory-vital4.py`, redirects followed, sublists spread through the list in proportion to their size); each title once: plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
+| `wikipedia` | Encyclopedia | Explainers first (since 2026-12-08): 354 articles on the topics visitors ask about and the other shelves cover — the Docs shelf's languages, runtimes and tools (Node.js, React, Kubernetes, PostgreSQL, Git, …), computer science (recursion, hash table, dynamic programming, …), AI and statistics (diffusion model, transformer, confidence interval, …), science and maths, history and people the Vital Articles leave out (`data/observatory/sources/explainers.txt`, dated, sections interleaved; made by `scripts/observatory-explainers.py` from its seed: redirects followed, missing, disambiguation and stub pages left out, titles on the other two lists left out). Then companion articles: for each book learned (in learning order, so a new book's soon after it), its own article and its author's (`data/observatory/sources/companions.txt`, dated; Gutenberg id → article via Wikidata, else an unambiguous Wikipedia search, each checked to name the author; 501 of 711 books matched, the rest listed). Then Wikipedia's Vital Articles, level 3 (`data/observatory/sources/wikipedia.txt`, dated list of ~1,000 titles), and since 2026-12-11 level 4 (`data/observatory/sources/vital4.txt`, 8,733 more titles: the 10,005 of level 4 less those already on the three lists; made by `scripts/observatory-vital4.py`, redirects followed, sublists spread through the list in proportion to their size), and since 2026-12-16 a first batch of level 5 (`data/observatory/sources/vital5.txt`, 16,500 of the 39,405 level 5 articles not on the other lists, shared among its 39 sublists weighted toward the sciences, health, technology and history, the most viewed of each first; made by `scripts/observatory-vital5.py`, which keeps the rest for later batches); each title once: plain text with section headings; stubs and disambiguation pages skipped; See also, References, External links and the like dropped | CC BY-SA 4.0 |
 | `wikinews` | News | Wikinews' published articles: the newest 200, then new ones every `--news-check`, and once those are read (since 2026-12-11; Wikinews closed to new articles in May 2026) back through the archive up to the cap; the publication date is in the title | by date, as Wikinews states it: CC BY 4.0 from 16 December 2024, CC BY 2.5 from 25 September 2005, public domain before |
-| `wikibooks` | Courses | Wikibooks' featured books, then (since 2026-12-11) the other members of its `Category:Completed books`, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
+| `wikibooks` | Courses | Wikibooks' featured books, then (since 2026-12-11) the other members of its `Category:Completed books`, then (since 2026-12-16) `Category:Books nearing completion`, each as its chapter pages in the book's order (at most 40 per book) | CC BY-SA 4.0 |
 | `self` | About SAGE | SAGE's own site, whatssage.ai: the home page, How SAGE remembers (`/memory/`), the docs, research and whitepaper pages (`src/observatory/sources/about.rs`); fetched at start and every 3 h (`--source-interval self=…`), each page's HTML read as learning an HTML file reads it (navigation, header, footer, scripts, SVG and `<pre>` code blocks dropped, `<details>` text kept); a page whose text changed is learned again, replacing the old version | MIT (the project's licence file), credited "SAGE project, whatssage.ai" |
 | `docs` | Docs | `data/observatory/sources/docs.txt`: The Rust Programming Language, the Kubernetes docs (`content/en/docs`: concepts, tasks, tutorials, setup; ≤ 800 pages), MDN (JavaScript guide and reference, HTML, CSS; ≤ 1,500 pages), and since 2026-12-06 Python, Django, Go, Node.js, React, TypeScript and PostgreSQL (table below), and since 2026-12-08 three collections of guides: Learn Node.js (`nodejs/learn`), Go's HTML tutorials (`golang/website`: getting started, create a module, … , How to Write Go Code, Effective Go) and MDN's Learn Web Development; each from a pinned commit's tarball. Every collection's tutorials, guides and introductions (`guides =`) are read first, so its cap never leaves them out, and learned before any other docs page; pages about the documentation (changelogs, "About this documentation", contents, licences) are not learned | MIT OR Apache-2.0; CC BY 4.0; CC BY-SA 2.5; PSF-2.0; BSD-3-Clause; MIT; PostgreSQL |
 | ~~`openstax`~~ | Courses | **Removed in December 2026 at the owner's request**: openstax.org's terms now forbid using its content with LLMs and generative AI. `--source openstax` is refused, `all` leaves it out, and at start everything learned from it is forgotten (see *Withdrawn sources* below) | — |
@@ -241,8 +241,8 @@ ninth, OpenStax, was withdrawn in December 2026) can be switched on, each opt-in
 ```
 sage observe … --source wikipedia,wikinews,wikibooks,docs,self   # or --source all
   --source govnews,arxiv,wikisource                                # the second set (in all too)
-  --source-cap wikipedia=12000         # documents per shelf (defaults: wikipedia 12000, wikinews 2000,
-                                       #   wikibooks 7000, docs 4200, govnews 420,
+  --source-cap wikipedia=29000         # documents per shelf (defaults: wikipedia 29000, wikinews 2000,
+                                       #   wikibooks 10000, docs 4200, govnews 420,
                                        #   arxiv 2100, wikisource 100); a rolling shelf's cap is
                                        #   shared evenly: 420 = 60 per agency, 2100 = 300 per category
   --source-cap docs/mdn=300            # pages of one docs collection
@@ -1956,6 +1956,30 @@ articles ≈ 5,000: ≈ 590,000 memories, ≈ 1.05 million in all. At the live �
 measured steady (sections above) that is ≈ 11–12 GiB; scaled from the live RSS per memory
 (≈ 16 KB, learning peaks and fragmentation included) ≈ 17 GiB. The pod's 16 GiB limit is not
 enough for the upper estimate: raise it (24 GiB) before the store passes ≈ 800,000 memories.
+
+### The fourth set: Vital Articles level 5, 300 more books (2026-12-16)
+
+By 2026-12-16 the live brain (1,104,165 memories from 23,319 sources, RSS ≈ 18 GiB) had learned
+nothing new for ten hours: every fixed list was read, and the last five books of the reading list
+(Euclid #21076, Calculus Made Easy #33283, …) have no plain-text file on Gutenberg (LaTeX, HTML or
+PDF only), so www.gutenberg.org and gutenberg.pglaf.org answer 404 while aleph.pglaf.org fails its
+TLS check for every book; the feed counted that as transient and retried them for ever. Now a
+404 / 410 from some mirrors with the others failing transiently is `Missing`: a book is skipped
+for good after three of those (`MAX_MISSING`, kept in the feed state), transient failures alone
+still never give up. Added:
+
+| shelf | added | cap (default) |
+|---|---|---|
+| Books | 300 more Gutenberg works (`feed.txt`, 711 → 1,011; each one's `pg<id>.txt` checked to exist) and their companion articles (`companions.txt`: 128 works, 228 authors) | — |
+| Encyclopedia | Vital Articles level 5, a first batch of 16,500 (`vital5.txt`, `scripts/observatory-vital5.py`), after level 4 | 12,000 → 29,000 |
+| Courses | Wikibooks' `Category:Books nearing completion` after the completed ones (≈ 250 books) | 7,000 → 10,000 |
+| Documents | 33 more Wikisource documents (`wikisource.txt`, 36 → 69; cap 100 unchanged) | — |
+
+Expected, measured on a copy of a store (release build): level 5 articles ≈ 33 memories each
+(90 articles, 3,014 memories) ≈ 550,000; the 300 books ≈ 176 MB of text at ≈ 650 bytes a memory
+≈ 270,000; companions ≈ 12,000; Wikibooks ≈ 3,700 chapters ≈ 30,000; Wikisource ≈ 1,100: ≈ 860,000
+more, ≈ 1.97 million in all. At the live ≈ 16 KB per memory that is ≈ 31 GiB: raise the pod's
+limit to 40 GiB before deploying.
 
 ### Mirror fallback, checked live
 
