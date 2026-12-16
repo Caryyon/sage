@@ -1,0 +1,2 @@
+[observe 2026-12-16T19:08:24Z] answers: written by qwen3.5:4b at <shared Ollama> (200 an hour at most, 1 at a time, 30 s each), every sentence checked against its passage with the cross-encoder and word overlap
+[observe 2026-12-16T19:08:26Z] crisis: semantic check ready (paraphrase-multilingual-minilm-l12-v2 int8, 1 threads, loaded in 2.1 s, one short question in 13 ms; care >= 0.5372, notice >= 0.8548)

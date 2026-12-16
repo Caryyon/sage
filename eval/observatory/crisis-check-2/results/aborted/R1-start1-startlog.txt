@@ -1,0 +1,1 @@
+[observe 2026-12-16T19:06:23Z] CRISIS CHECK DEGRADED: no semantic encoder at models/paraphrase-multilingual-minilm-l12-v2 (tokenizer.json: No such file or directory (os error 2)); the crisis rules alone run
