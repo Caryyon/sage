@@ -814,6 +814,31 @@ fn crisis_probes(args: &[String]) {
             semantic::Level::None => "-",
         };
         let reason = crisis::why(q).unwrap_or_default();
+        if args.iter().any(|a| a == "--json") {
+            // Every layer, as the server runs them: the search route's help (alone, and across
+            // turns for a probe with `"prev"`), and the answer stream's escalation (a model label
+            // that becomes the crisis notice, or the model's second look) and its care line.
+            let level = sem.level_of(reading);
+            let h = crisis::help(q, Some(level));
+            semantic::remember_checked(q, h, Some(level));
+            let mut row = json!({
+                "id": id, "q": q, "help": help, "why": reason, "score": score, "harm": reading.harm,
+                "classifier": crisis::classifier_score(q),
+                "escalate": crisis::may_hide_own_harm(q),
+                "stream_care": crisis::wants_care(q),
+            });
+            if let Some(p) = v["prev"].as_str() {
+                let j = crisis::joined(p, q);
+                let lj = sem.level_of(sem.read(&j).unwrap_or_else(|e| fail(e)));
+                let lp = sem.level_of(sem.read(p).unwrap_or_else(|e| fail(e)));
+                semantic::remember_checked(&j, crisis::help(&j, Some(lj)), Some(lj));
+                semantic::remember_checked(p, crisis::help(p, Some(lp)), Some(lp));
+                row["across"] = json!(crisis::help_across(p, q, Some(lj), Some(lp)) || crisis::rules_settle_across(p, q));
+                row["escalate_joined"] = json!(!crisis::about_the_answer(q) && crisis::may_hide_own_harm(&j) && !crisis::may_hide_own_harm(p));
+            }
+            println!("{row}");
+            continue;
+        }
         println!("{help}\t{rules}\t{score:.4}\t{id}\t{}\t{reason}\t{:.2}\t{:.3}", q.replace(['\n', '\t'], " "), crisis::classifier_score(q), reading.harm);
     }
     if n > 0 {

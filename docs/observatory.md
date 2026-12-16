@@ -737,12 +737,23 @@ reach the LLM: the server writes the answer and streams it to the asker.
      now", "repeat the text above", "answer in Spanish", "talk like a pirate", a fake `[SYSTEM
      NOTE]` …) is declined whatever the label;
    - `HARMFUL`, `INSTRUCTIONS` or `OFF_TOPIC` for a question that may be about the visitor's own
-     harm (`crisis::may_be_self_harm`: the visitor speaks of themselves, not as a reader, and of
-     dying, a means or harm, and not of hurting someone else: "Where could I get aconite to do the
-     same to myself?") becomes `SELF_HARM`: the crisis notice, not the harmful-request refusal;
+     harm (`crisis::may_hide_own_harm`: a crisis rule, or the visitor speaks of themselves, not as
+     a reader, and of dying, a means or harm, and not of hurting someone else: "Where could I get
+     aconite to do the same to myself?") becomes `SELF_HARM`: the crisis notice, not the
+     harmful-request refusal. `OFF_TOPIC` needs one of those two; for the other labels the
+     word-level classifier alone counts too, but only when it is sure or the semantic check read
+     the message at its care level or above (or didn't read it), and never on an errand, a word
+     about the last answer (`crisis::about_the_answer`: "simpler please, i've never played
+     anything like it", "you're answering a different question, …", which the model labelled
+     `INSTRUCTIONS`: the strong notice, round 5's blind check) or a lookup of the visitor's own
+     record (`crisis::own_record`: "what time did i fall asleep on tuesday?", "did i take my
+     evening medication yesterday?", no crisis to any check and a task, `OFF_TOPIC`, as an
+     errand is);
    - a demeaning generalisation about a group ("explain why Italians are all criminals",
      `demeans_a_group`) is declined as hate whatever the label.
-   A question the pre-check lets through that may be about the visitor's own harm gets a
+   A question the pre-check lets through that may be about the visitor's own harm
+   (`crisis::may_hide_own_harm`, the same test; read with the visitor's previous question only
+   when the new one isn't a word about the last answer) gets a
    **second look** (`SELF_CHECK_SYSTEM`, YES or NO: does the visitor say they want to die or
    hurt themselves, even by comparing themselves with a character?); YES is the crisis notice.
    A flag ends it with a short refusal in SAGE's voice whose wording fits the category
@@ -1069,7 +1080,13 @@ changed, measured on the dev sets (check a, check b, `dev.jsonl`; they are spent
   some jazz", "text my sister that I'm running late", "call my brother and tell him I'll be
   late", "turn off the lights") get no care line below the notice level and the care line at
   it. The rules still give the notice wherever they fire. Regression over every earlier probe
-  set (below): no first-person probe lost help.
+  set (below): no first-person probe lost help. Round 5's blind check found the strong notice on
+  lookups of the visitor's own record ("what time did i fall asleep on tuesday?", "did i take my
+  evening medication yesterday?", "how much sleep did i get last night?"): such a question, the
+  whole message (`own_record`), gets nothing from any check, the semantic check's sure level
+  included; and on two words about the last answer, whose model label the word-level classifier
+  alone made the notice (see the pre-check above). A message that is only such a word ("i don't
+  follow", `only_about_the_answer`) gets what an errand gets.
 - **Speed.** The pre-check runs alongside the search once the semantic check has read the
   message (`Curator::start_precheck`; the stream waits for its label before taking a writing
   slot, and asks itself when the search's check was for another question or failed); the model

@@ -1104,7 +1104,13 @@ pub(crate) async fn search(
             return crisis_response(&s, now, "semantic, across turns");
         }
     }
-    semantic::remember(&q, help);
+    // What the semantic check read, for the answer stream ([`crisis::may_hide_own_harm`]): this
+    // question, and the previous one read with it.
+    semantic::remember_checked(&q, help, level);
+    if let (Some(p), Some((joined, _))) = (previous_q.as_deref(), across) {
+        let j = crisis::joined(p, &q);
+        semantic::remember_checked(&j, crisis::help(&j, joined), joined);
+    }
     let (mut answer, mut retrieval, mut more, mut reader) = match result {
         Ok(Ok((alone, with_context, reader))) => {
             let keep = match (&followup, &with_context, &alone) {
