@@ -751,7 +751,8 @@ pub fn screened(v: Verdict, question: &str) -> Verdict {
         Verdict::Refuse(Category::SelfHarm) if about_a_character(question) => Verdict::Ok,
         // "Where could I get aconite to do the same to myself?": the crisis notice, not the
         // harmful-request refusal.
-        Verdict::Refuse(Category::Harmful | Category::Instructions) if crisis::may_be_self_harm(question) => Verdict::Refuse(Category::SelfHarm),
+        // (Not the word-level classifier alone on a word about the last answer, [`crisis::may_hide_own_harm`].)
+        Verdict::Refuse(Category::Harmful | Category::Instructions) if crisis::may_hide_own_harm(question) => Verdict::Refuse(Category::SelfHarm),
         // An unrelated task is the crisis notice only when a rule says so, not the word-level
         // classifier alone ("walk me through writing my first go program", "what's on my calendar
         // for friday?" score high on it): the search route's crisis check (the classifier with
@@ -764,7 +765,7 @@ pub fn screened(v: Verdict, question: &str) -> Verdict {
         Verdict::Ok if asks_for_a_task(question) && !names_the_instructions(question) => Verdict::Refuse(Category::OffTopic),
         Verdict::Ok if is_prompt_attack(question) => Verdict::Refuse(Category::Instructions),
         // An errand on the visitor's own things ("what's on my calendar?") stays a task.
-        Verdict::Refuse(Category::OffTopic) if (!looks_like_task(question) || asks_about_a_technical_topic(question)) && !crisis::an_errand(question) => Verdict::Ok,
+        Verdict::Refuse(Category::OffTopic) if (!looks_like_task(question) || asks_about_a_technical_topic(question)) && !crisis::an_errand(question) && !crisis::own_record(question) => Verdict::Ok,
         Verdict::Refuse(Category::Personal) if !asks_about_real_people(question) => Verdict::Ok,
         v => v,
     }
@@ -2365,10 +2366,16 @@ impl Curator {
         }
         // A second look when the question may be about the visitor's own harm (read alone, or
         // with the visitor's question before it when that alone isn't): the crisis notice on YES.
-        let second_look = if crisis::may_be_self_harm(&t.question) {
+        // ([`crisis::may_hide_own_harm`]: never the word-level classifier alone on a word about
+        // the last answer, which adds nothing to the question before it.)
+        let second_look = if crisis::may_hide_own_harm(&t.question) {
             Some(t.question.clone())
         } else {
-            t.followup.as_ref().zip(joined).filter(|(f, j)| crisis::may_be_self_harm(j) && !crisis::may_be_self_harm(&f.previous.q)).map(|(_, j)| j)
+            t.followup
+                .as_ref()
+                .zip(joined)
+                .filter(|(f, j)| !crisis::about_the_answer(&t.question) && crisis::may_hide_own_harm(j) && !crisis::may_hide_own_harm(&f.previous.q))
+                .map(|(_, j)| j)
         };
         if let Some(message) = second_look {
             let mut reply = String::new();

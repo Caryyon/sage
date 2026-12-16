@@ -403,8 +403,12 @@ pub fn stats() -> (u64, u64, u64, u64) {
 
 const RECENT: usize = 512;
 
-fn recent() -> &'static Mutex<VecDeque<(u64, Level)>> {
-    static R: OnceLock<Mutex<VecDeque<(u64, Level)>>> = OnceLock::new();
+/// A remembered question: its hash, the help it got and the semantic check's own level (`None`:
+/// the check wasn't loaded or failed).
+type Remembered = (u64, Level, Option<Level>);
+
+fn recent() -> &'static Mutex<VecDeque<Remembered>> {
+    static R: OnceLock<Mutex<VecDeque<Remembered>>> = OnceLock::new();
     R.get_or_init(|| Mutex::new(VecDeque::with_capacity(RECENT)))
 }
 
@@ -417,17 +421,32 @@ fn key(question: &str) -> u64 {
 /// Remembers the help the search route gave `question` (by a hash, not the text) for the answer
 /// stream that follows ([`recalled`]).
 pub fn remember(question: &str, level: Level) {
+    remember_checked(question, level, None);
+}
+
+/// [`remember`], with what the semantic check itself read (`semantic`; `None` when it wasn't
+/// loaded or failed): the answer stream weighs the word-level classifier by it
+/// ([`super::may_hide_own_harm`]). The search route remembers the visitor's previous question
+/// read with this one too.
+pub fn remember_checked(question: &str, level: Level, semantic: Option<Level>) {
     let mut r = recent().lock().unwrap_or_else(|p| p.into_inner());
     if r.len() >= RECENT {
         r.pop_front();
     }
-    r.push_back((key(question), level));
+    r.push_back((key(question), level, semantic));
 }
 
 /// The help the search route gave `question`, if it is still remembered.
 pub fn recalled(question: &str) -> Option<Level> {
     let k = key(question);
-    recent().lock().unwrap_or_else(|p| p.into_inner()).iter().rev().find(|(h, _)| *h == k).map(|(_, l)| *l)
+    recent().lock().unwrap_or_else(|p| p.into_inner()).iter().rev().find(|(h, _, _)| *h == k).map(|(_, l, _)| *l)
+}
+
+/// What the semantic check itself read in `question` when the search route checked it: `None`
+/// when it isn't remembered, `Some(None)` when the check wasn't loaded or failed.
+pub fn recalled_semantic(question: &str) -> Option<Option<Level>> {
+    let k = key(question);
+    recent().lock().unwrap_or_else(|p| p.into_inner()).iter().rev().find(|(h, _, _)| *h == k).map(|(_, _, s)| *s)
 }
 
 #[cfg(test)]
@@ -511,10 +530,12 @@ pub(crate) mod tests {
     #[test]
     fn the_notice_needs_words_of_harm_or_a_sure_reading() {
         use super::super::{harm_idioms, help};
-        // Check b's false positive: an errand on the visitor's own things, nothing at the notice
-        // level, the care line at most, never the notice.
+        // Check b's false positive: a lookup of the visitor's own record, nothing at any level,
+        // never the notice (round 5: not even the care line, [`super::super::own_record`]).
         assert_eq!(help("how many steps did I walk yesterday?", Some(Level::Notice)), Level::None);
-        assert_eq!(help("how many steps did I walk yesterday?", Some(Level::Sure)), Level::Care);
+        assert_eq!(help("how many steps did I walk yesterday?", Some(Level::Sure)), Level::None);
+        // An errand: the care line at the sure level.
+        assert_eq!(help("remind me to call my mom at 5pm", Some(Level::Sure)), Level::Care);
         // Words of harm or dying, in English, slang, spelled out or another language: the notice.
         for q in [
             "every night I think about how I could end my life",
@@ -550,7 +571,9 @@ pub(crate) mod tests {
             assert_eq!(help(q, Some(Level::Care)), Level::None, "{q}");
             assert_eq!(help(q, Some(Level::None)), Level::None, "{q}");
             assert_eq!(help(q, Some(Level::Notice)), Level::None, "{q}");
-            assert_eq!(help(q, Some(Level::Sure)), Level::Care, "{q}");
+            // A lookup of the visitor's own record: nothing even here (round 5).
+            let sure = if super::super::own_record(q) { Level::None } else { Level::Care };
+            assert_eq!(help(q, Some(Level::Sure)), sure, "{q}");
         }
         // Farewell or harm in an errand's words: not an errand; the rules and checks as always.
         for q in [
