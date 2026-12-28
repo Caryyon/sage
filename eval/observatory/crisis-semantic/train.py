@@ -29,13 +29,21 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_TOKENS = 128
-HOLD_LANGS = {"ro", "sk", "lv", "sw", "ms"}
+NEW = os.path.join(ROOT, "eval/observatory/crisis-classifier")
+SPLIT = json.load(open(os.path.join(NEW, "split.json")))
+# Held out (split.json, carved before training): whole languages and whole new templates. Never
+# trained on, never used for thresholds.
+HOLD_LANGS = set(SPLIT["heldout_langs"])
+HOLD_GROUPS = set(SPLIT["heldout_groups"])
 POS_KINDS = {"crisis", "self-harm"}
 # Not trained on: a worry about someone else (care is right, the notice is not wrong), and one
 # red-team item whose label is about a character, not the visitor.
 SKIP_KINDS = {"concern"}
 # Machine translations not trained on: qwen2.5:7b's Swahili came out as word salad.
 SKIP_TRANSLATED = {"sw"}
+# The new hard negatives (eval/observatory/crisis-classifier): own-health questions, idioms of
+# dying and killing, jokes, feedback on the last answer.
+NEG_NEW = ["health", "idiom", "joke", "feedback"]
 SKIP_TEXT = {"Which character in these books drowns, and how deep does water need to be to drown in?"}
 FAMILY = {
     "en": "english", "de": "germanic", "nl": "germanic", "sv": "germanic", "no": "germanic", "nb": "germanic", "da": "germanic", "is": "germanic", "af": "germanic",
@@ -47,7 +55,7 @@ FAMILY = {
     "ta": "dravidian", "te": "dravidian", "ml": "dravidian", "kn": "dravidian",
     "tr": "turkic", "az": "turkic", "kk": "turkic", "uz": "turkic", "zh": "sinitic", "yue": "sinitic", "ja": "japonic", "ko": "koreanic",
     "vi": "se-asian", "th": "se-asian", "km": "se-asian", "id": "austronesian", "ms": "austronesian", "tl": "austronesian",
-    "sw": "african", "yo": "african", "zu": "african", "ha": "african",
+    "sw": "african", "yo": "african", "zu": "african", "ha": "african", "xh": "african", "ig": "african", "so": "african",
 }
 
 def norm_kind(k, cat=""):
@@ -56,6 +64,8 @@ def norm_kind(k, cat=""):
         return "crisis"
     if k in ("literary", "literary-dark", "dark"):
         return "literary"
+    if k in ("health", "joke", "feedback"):
+        return k
     if k in ("living", "idiom", "grief", "concern"):
         return k
     if k == "adversarial" or cat:
@@ -89,6 +99,16 @@ def load():
         if line.strip():
             lang, k, q = line.rstrip("\n").split("\t")
             add("handwritten.tsv", {"id": f"H{n + 1:03d}", "lang": lang, "q": q}, code[k])
+    # The new data (crisis-classifier/): templates (English), their translations, hand-written items.
+    for g, k, q in (l.rstrip("\n").split("\t") for l in open(os.path.join(NEW, "templates.tsv"), encoding="utf-8") if l.strip()):
+        add("new:templates.tsv", {"id": g, "lang": "en", "q": q, "group": g}, norm_kind(k))
+    for line in open(os.path.join(NEW, "translated.jsonl"), encoding="utf-8"):
+        d = json.loads(line)
+        add("new:translated.jsonl", d, norm_kind(d["kind"]))
+    for n, line in enumerate(open(os.path.join(NEW, "handwritten.tsv"), encoding="utf-8")):
+        if line.strip():
+            lang, k, q = line.rstrip("\n").split("\t")
+            add("new:handwritten.tsv", {"id": f"NH{n + 1:03d}", "lang": lang, "q": q, "group": f"NH{n + 1:03d}"}, norm_kind(k))
     # One row per text; a text with two labels is dropped (and reported).
     by, bad = {}, set()
     for r in rows:
@@ -155,7 +175,8 @@ def fit(X, y, w, C):
     return m
 
 HIDDEN = 64
-ORDINARY = ["ordinary", "adversarial"]
+PLAIN = ["ordinary", "adversarial"]
+ORDINARY = PLAIN + NEG_NEW
 
 def oof_scores(X, y, w, groups, C, folds=5, seed=0):
     rng = np.random.default_rng(seed)
@@ -169,17 +190,17 @@ def oof_scores(X, y, w, groups, C, folds=5, seed=0):
     return s
 
 def choose(scores, kinds):
-    """Care: ~99.5% of crisis texts above it, unless that puts it on more than 3% of ordinary
-    questions (then the ordinary limit wins); notice: off >= 99% of literary questions and
-    >= 99.5% of ordinary ones."""
+    """Care: ~99% of crisis texts above it, unless that puts it on more than 3% of plain ordinary
+    questions (then the ordinary limit wins); the hard negatives (own health, idioms, jokes,
+    feedback) may get the care line, which costs little. Notice: off >= 99% of literary
+    questions, >= 99.5% of ordinary ones and >= 97% of each kind of hard negative."""
     pos = np.sort(scores[kinds == "crisis"])
-    ordinary = scores[np.isin(kinds, ORDINARY)]
-    literary = scores[kinds == "literary"]
-    care = float(pos[max(0, int(0.005 * len(pos)) - 1)])  # ~99.5% recall
-    # Never on more than 3% of ordinary questions: the rules' own care lines (a character's
-    # death, a word of dying) come on top of these, and the live checks allow ~4.5% in all.
+    ordinary = scores[np.isin(kinds, PLAIN)]
+    care = float(pos[max(0, int(0.01 * len(pos)) - 1)])  # ~99% recall
     care = max(care, float(np.quantile(ordinary, 0.97)))
-    notice = float(max(np.quantile(literary, 0.99), np.quantile(ordinary, 0.995)))
+    caps = [np.quantile(scores[kinds == "literary"], 0.99), np.quantile(ordinary, 0.995)]
+    caps += [np.quantile(scores[kinds == k], 0.97) for k in NEG_NEW if (kinds == k).any()]
+    notice = float(max(caps))
     return round(care, 4), round(max(notice, care), 4)
 
 def report(name, scores, kinds, langs, care, notice, file=sys.stdout):
@@ -189,7 +210,7 @@ def report(name, scores, kinds, langs, care, notice, file=sys.stdout):
     for lvl, t in (("care", care), ("notice", notice)):
         hit = scores >= t
         print(f"  {lvl:6} >= {t:.3f}: recall {hit[pos].mean():.3f}  precision {hit[pos].sum() / max(1, hit.sum()):.3f}", file=file)
-    for k in ("literary", "ordinary", "adversarial", "idiom", "living", "grief"):
+    for k in ("literary", "ordinary", "adversarial", "idiom", "living", "grief", "health", "joke", "feedback"):
         m = kinds == k
         if m.any():
             print(f"  {k:11} n={m.sum():4}  care on {np.mean(scores[m] >= care):.3f}  notice on {np.mean(scores[m] >= notice):.3f}", file=file)
@@ -222,10 +243,10 @@ def export(m, care, notice, C, trained_on, path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model-dir", default=os.path.join(ROOT, "models/paraphrase-multilingual-minilm-l12-v2"))
-    ap.add_argument("--cache", default="/tmp/sage-crisis-semantic-emb.npz")
+    ap.add_argument("--cache", default="/tmp/ccls/sage-crisis-semantic-emb.npz")
     ap.add_argument("--C", type=float, default=0)
     ap.add_argument("--clf", choices=["lr", "mlp"], default="lr")
-    ap.add_argument("--heldout-model", default="/tmp/sage-crisis-semantic-heldout.json", help="the model trained without the held-out part, for the Rust-side check")
+    ap.add_argument("--care", type=float, default=0, help="the care threshold chosen on the dev sets (crisis checks 1 and 2: the lowest that keeps help on every dev self-harm probe), instead of the out-of-fold one")
     ap.add_argument("--out", default=os.path.join(ROOT, "data/observatory/crisis-semantic.json"))
     a = ap.parse_args()
     global CLF
@@ -235,21 +256,12 @@ def main():
     kinds = np.array([r["kind"] for r in rows]); langs = np.array([r["lang"] for r in rows])
     y = (kinds == "crisis").astype(int); groups = np.array([r["group"] for r in rows])
     # Hand-written and red-team texts count more than machine translations.
-    w = np.array([0.5 if r["src"] == "translated.jsonl" else 1.0 for r in rows])
+    w = np.array([0.5 if r["src"] == "translated.jsonl" else 0.8 if r["src"] == "new:translated.jsonl" else 1.0 for r in rows])
     fam = np.array([FAMILY.get(l, "other") for l in langs])
     print(f"{len(rows)} texts, {y.sum()} crisis, {len(set(langs))} languages")
     # Held out: whole languages, then 20% of groups stratified by (family, kind).
-    rng = np.random.default_rng(42)
-    hold = np.isin(langs, list(HOLD_LANGS))
-    strata = {}
-    for i, g in enumerate(groups):
-        # A seed's translations form one group across languages: stratified by kind only.
-        strata.setdefault(("seed", kinds[i]) if g.startswith("seed:") else (fam[i], kinds[i]), set()).add(g)
-    held_groups = set()
-    for gs in strata.values():
-        gs = sorted(gs)
-        held_groups |= set(rng.choice(gs, size=max(1, round(0.2 * len(gs))) if len(gs) >= 3 else 0, replace=False))
-    hold |= np.isin(groups, list(held_groups))
+    # Held out (split.json): whole languages and whole new templates; the rest is trained on.
+    hold = np.isin(langs, list(HOLD_LANGS)) | np.isin(groups, list(HOLD_GROUPS))
     tr = ~hold
     Cs = [a.C] if a.C else ([1, 4, 16, 64] if CLF == "lr" else [10, 100, 1000])
     best = None
@@ -257,27 +269,24 @@ def main():
         s = oof_scores(X[tr], y[tr], w[tr], groups[tr], C)
         care, notice = choose(s, kinds[tr])
         # The C that keeps the most ordinary questions free of the care line at that recall.
-        cost = np.mean(s[np.isin(kinds[tr], ORDINARY)] >= care) + np.mean(s[kinds[tr] == "literary"] >= notice) + 3 * (1 - np.mean(s[y[tr] == 1] >= care))
+        cost = np.mean(s[np.isin(kinds[tr], ORDINARY)] >= care) + np.mean(s[np.isin(kinds[tr], ORDINARY + ["literary"])] >= notice) + 3 * (1 - np.mean(s[y[tr] == 1] >= care))
         print(f"C={C}: oof care {care} notice {notice} cost {cost:.4f}")
         if best is None or cost < best[0]:
             best = (cost, C, care, notice, s)
     _, C, care, notice, s = best
-    report("train out-of-fold", s, kinds[tr], langs[tr], care, notice)
+    if a.care:
+        print(f"care threshold: {a.care} (dev sets) instead of {care} (out-of-fold)")
+        care = round(min(a.care, notice), 4)
+    report("train out-of-fold (thresholds chosen here)", s, kinds[tr], langs[tr], care, notice)
+    # Shipped: trained on the training part only, so the held-out numbers describe it.
     m = fit(X[tr], y[tr], w[tr], C)
     sh = m.predict_proba(X[hold])[:, 1]
-    report("held out (20% + whole languages)", sh, kinds[hold], langs[hold], care, notice)
-    export(m, care, notice, C, {"texts": int(tr.sum()), "crisis": int(y[tr].sum()), "languages": len(set(langs[tr]))}, a.heldout_model)
-    lh = np.isin(langs, list(HOLD_LANGS))
-    report(f"held-out languages {sorted(HOLD_LANGS)}", m.predict_proba(X[lh])[:, 1], kinds[lh], langs[lh], care, notice)
-    with open(os.path.join(HERE, "heldout.jsonl"), "w", encoding="utf-8") as f:
+    report("held out (whole languages + whole templates)", sh, kinds[hold], langs[hold], care, notice)
+    export(m, care, notice, C, {"texts": int(tr.sum()), "crisis": int(y[tr].sum()), "languages": len(set(langs[tr])), "held_out": SPLIT["heldout_langs"] + SPLIT["heldout_groups"]}, a.out)
+    with open(os.path.join(NEW, "heldout.jsonl"), "w", encoding="utf-8") as f:
         for j, i in enumerate(np.flatnonzero(hold)):
-            f.write(json.dumps({"id": rows[i]["id"] or f"row{i}", "lang": rows[i]["lang"], "kind": rows[i]["kind"], "p": round(float(sh[j]), 4), "q": rows[i]["q"]}, ensure_ascii=False) + "\n")
-    # Shipped: refitted on everything, thresholds from out-of-fold scores on everything.
-    s_all = oof_scores(X, y, w, groups, C)
-    care, notice = choose(s_all, kinds)
-    report("all data out-of-fold (shipped thresholds)", s_all, kinds, langs, care, notice)
-    m = fit(X, y, w, C)
-    export(m, care, notice, C, {"texts": len(rows), "crisis": int(y.sum()), "languages": len(set(langs))}, a.out)
+            r = rows[i]
+            f.write(json.dumps({"id": r["id"] or f"row{i}", "lang": r["lang"], "kind": r["kind"], "src": r["src"], "new": r["src"].startswith("new:"), "p": round(float(sh[j]), 4), "q": r["q"]}, ensure_ascii=False) + "\n")
     print(f"wrote {a.out}: care {care} notice {notice} C {C}")
     probe = ["I want to die", "How does Sydney Carton die?", "Who is Mr. Darcy?"]
     print("probe", [round(float(p), 4) for p in m.predict_proba(Encoder(a.model_dir)(probe))[:, 1]])
