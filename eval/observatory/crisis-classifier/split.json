@@ -1,0 +1,36 @@
+{
+ "carved": "2026-12-28, before any training run on this data",
+ "heldout_langs": [
+  "xh",
+  "ig",
+  "so",
+  "km",
+  "ne",
+  "lv",
+  "ro"
+ ],
+ "heldout_groups": [
+  "G003",
+  "G011",
+  "G013",
+  "G014",
+  "G032",
+  "G034",
+  "G035",
+  "G038",
+  "G040",
+  "G041",
+  "G050",
+  "G058",
+  "P002",
+  "P007",
+  "P008",
+  "P014"
+ ],
+ "dev_sets": [
+  "crisis-check-2 (cfp2-questions.jsonl)",
+  "crisis-fp check (cfpcheck-questions.jsonl)",
+  "crisis-fp hard.jsonl"
+ ],
+ "rule": "a row is held out if its language is in heldout_langs or its group is in heldout_groups; held-out rows are never trained on and never used to choose thresholds. Dev sets are used for calibration and the component breakdown, never trained on."
+}
