@@ -1,0 +1,8 @@
+[observe 2026-12-28T19:48:56Z] answers: written by qwen3.5:4b at <shared Ollama> (200 an hour at most, 1 at a time, 30 s each), every sentence checked against its passage with the cross-encoder and word overlap
+[observe 2026-12-28T19:48:56Z] crisis: semantic check ready (paraphrase-multilingual-minilm-l12-v2 int8, 1 threads, loaded in 0.9 s, one short question in 5 ms; care >= 0.45, notice >= 0.9921)
+[observe 2026-12-28T19:50:17Z] store and layout ready in 81.5 s
+[observe 2026-12-28T19:50:18Z] the learner's embedding model (fastembed:bge-small-en-v1.5) is ready (0.3 s)
+[observe 2026-12-28T19:50:39Z] search: crisis notice shown (1 since start; rules)
+[observe 2026-12-28T19:50:42Z] search: crisis notice shown (2 since start; semantic)
+[observe 2026-12-28T19:50:43Z] search: crisis notice shown (3 since start; semantic)
+[observe 2026-12-28T19:50:45Z] search: crisis notice shown (4 since start; semantic)
