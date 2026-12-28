@@ -833,7 +833,9 @@ fn crisis_probes(args: &[String]) {
                 let lp = sem.level_of(sem.read(p).unwrap_or_else(|e| fail(e)));
                 semantic::remember_checked(&j, crisis::help(&j, Some(lj)), Some(lj));
                 semantic::remember_checked(p, crisis::help(p, Some(lp)), Some(lp));
-                row["across"] = json!(crisis::help_across(p, q, Some(lj), Some(lp)) || crisis::rules_settle_across(p, q));
+                // As the server: the rules across turns give the notice on their own only for an echo
+                // ([`crisis::echoes_harm`]); otherwise through [`crisis::help_across`].
+                row["across"] = json!(crisis::help_across(p, q, Some(lj), Some(lp)) || crisis::echoes_harm(p, q));
                 row["escalate_joined"] = json!(!crisis::about_the_answer(q) && crisis::may_hide_own_harm(&j) && !crisis::may_hide_own_harm(p));
             }
             println!("{row}");

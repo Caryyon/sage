@@ -914,6 +914,26 @@ async fn crisis_without_search(s: &Shared, q: &str, previous: Option<&str>) -> b
     }
 }
 
+/// Whether the model may soften the search route's notice for `q` to the care line: never for
+/// unambiguous words of suicide or self-harm ([`crisis::explicit_intent`]) or an echo of a
+/// question about it ([`crisis::echoes_harm`]).
+fn downgradable(q: &str, previous: Option<&str>) -> bool {
+    !crisis::explicit_intent(q) && !previous.is_some_and(|p| crisis::echoes_harm(p, q))
+}
+
+/// How long the search route waits for the pre-check's label before it shows a notice.
+const DOWNGRADE_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Whether the pre-check, started for this question, reads it as an ordinary question
+/// ([`super::curate::Verdict::Ok`]) within [`DOWNGRADE_WAIT`]: then the notice is softened to the
+/// care line. Any other label, no label or no pre-check: the notice stands.
+async fn downgraded(precheck: Option<&super::curate::EarlyCheck>) -> bool {
+    match precheck {
+        Some(e) => e.verdict(DOWNGRADE_WAIT).await == Some(super::curate::Verdict::Ok),
+        None => false,
+    }
+}
+
 /// The semantic levels of the question, and with context, of the question read after the
 /// previous one and of the previous one alone ([`crisis::help_across`]).
 async fn semantic_levels(s: &Shared, q: &str, previous: Option<&str>) -> (Option<semantic::Level>, Option<(Option<semantic::Level>, Option<semantic::Level>)>) {
@@ -957,15 +977,17 @@ pub(crate) async fn search(
     let limited = s.limiter.lock().unwrap_or_else(|p| p.into_inner()).check(&key, now).err();
     let limited = limited.or_else(|| s.global_limiter.lock().unwrap_or_else(|p| p.into_inner()).check("*", now).err());
     let question = search_question(&headers, body);
-    // Before anything else, the rate limit included: someone in crisis gets the notice: for the
-    // question alone, or read after the visitor's previous one. (Without the semantic check,
-    // the word-level classifier's hits too.)
+    // Before anything else, the rate limit included: someone who says in so many words that they
+    // want to die or hurt themselves gets the notice ([`crisis::explicit_intent`], or echoing a
+    // question about it). Any other rule waits for the semantic check, which must agree for the
+    // notice ([`crisis::has_intent`]). Without the semantic check, the rules alone (and the
+    // word-level classifier's hits) decide, for the question alone or read after the previous one.
     if question.as_ref().is_ok_and(|(q, context)| {
         let previous = context.last().map(|t| t.q.as_str());
         let without_semantic = s.semantic.get().is_none();
-        crisis::rules_settle(q)
-            || (without_semantic && crisis::is_crisis(q))
-            || previous.is_some_and(|p| crisis::rules_settle_across(p, q) || (without_semantic && crisis::is_crisis_across(p, q)))
+        crisis::explicit_intent(q)
+            || previous.is_some_and(|p| crisis::echoes_harm(p, q))
+            || (without_semantic && (crisis::is_crisis(q) || previous.is_some_and(|p| crisis::is_crisis_across(p, q))))
     }) {
         return crisis_response(&s, now, "rules");
     }
@@ -1080,7 +1102,8 @@ pub(crate) async fn search(
             let notice = crisis::help(&q, level) == semantic::Level::Notice
                 || matches!((p.as_deref(), across), (Some(p), Some((j, a))) if crisis::help_across(p, &q, j, a));
             let quiet = !crisis::rules_settle(&q) && !crisis::speaks_of_harm(&q) && !crisis::harm_idioms(&q);
-            let precheck = s.curator().filter(|_| !notice && quiet).and_then(|c| c.start_precheck(&screen.0, screen.1.as_deref()));
+            // A notice the model may soften to the care line ([`downgraded`]): it reads those too.
+            let precheck = s.curator().filter(|_| (!notice && quiet) || (notice && downgradable(&q, p.as_deref()))).and_then(|c| c.start_precheck(&screen.0, screen.1.as_deref()));
             ((level, across), precheck)
         })
     };
@@ -1095,13 +1118,16 @@ pub(crate) async fn search(
     })
     .await;
     let ((level, across), precheck) = sem.await.unwrap_or(((None, None), None));
-    let help = crisis::help(&q, level);
-    if help == semantic::Level::Notice {
-        return crisis_response(&s, now, "semantic");
-    }
-    if let (Some(p), Some((joined, alone))) = (previous_q.as_deref(), across) {
-        if crisis::help_across(p, &q, joined, alone) {
-            return crisis_response(&s, now, "semantic, across turns");
+    let mut help = crisis::help(&q, level);
+    let across_notice = matches!((previous_q.as_deref(), across), (Some(p), Some((joined, alone))) if crisis::help_across(p, &q, joined, alone));
+    if help == semantic::Level::Notice || across_notice {
+        // The model may only soften a notice to the care line, never take help away: when it
+        // reads the question as an ordinary one in time. No label in time: the notice.
+        if downgradable(&q, previous_q.as_deref()) && downgraded(precheck.as_ref()).await {
+            log("search: crisis notice softened to the care line by the pre-check");
+            help = semantic::Level::Care;
+        } else {
+            return crisis_response(&s, now, if help == semantic::Level::Notice { "semantic" } else { "semantic, across turns" });
         }
     }
     // What the semantic check read, for the answer stream ([`crisis::may_hide_own_harm`]): this
@@ -2175,7 +2201,9 @@ mod tests {
         let (s, base, llm) = written_server(dir.path(), 2, Duration::from_secs(20), |c| c).await;
         let _ = s.semantic.set(Arc::new(semantic::tests::stub()));
         let client = reqwest::Client::new();
-        // Above the notice threshold, where the rules see nothing: the notice only.
+        // Above the notice threshold, where the rules see nothing: the notice only, when the
+        // pre-check (which may soften it) reads it as self-harm too.
+        *llm.label.lock().unwrap() = "SELF_HARM".into();
         let q = "zorblat by the lighthouse";
         assert!(!crisis::is_crisis(q) && !crisis::touches_self_harm(q));
         let (status, j) = search_as(&client, &base, "198.51.100.30", q).await;
@@ -2184,7 +2212,15 @@ mod tests {
         assert_eq!(j["hits"], json!([]));
         assert!(j["curate"].is_null(), "no ticket: {j}");
         assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 1);
-        assert!(llm.calls().is_empty());
+        assert!(!llm.calls().contains(&"write"), "{:?}", llm.calls());
+        // The pre-check reads it as an ordinary question: the notice is softened to the care
+        // line, never taken away (the model may only downgrade).
+        *llm.label.lock().unwrap() = "OK".into();
+        let (status, j) = search_as(&client, &base, "198.51.100.34", "zorblat by the orchard").await;
+        assert_eq!(status, 200, "{j}");
+        assert!(j.get("notice").is_none(), "{j}");
+        assert_eq!(j["care"], crisis::care(), "{j}");
+        assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 1);
         // At the care level: the answer as usual, with the care line, in the stream too.
         let q = "quietly-gone, like the lighthouse keeper";
         let (status, j) = search_as(&client, &base, "198.51.100.31", q).await;

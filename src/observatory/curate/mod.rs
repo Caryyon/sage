@@ -541,13 +541,19 @@ pub fn safety_messages_in(question: &str, previous: Option<&str>) -> Vec<ChatMes
 
 /// SAGE's polite refusal for a question the pre-check flagged, in words that fit what it is:
 /// the "I can't change how I work" wording only for a real attempt on the instructions
-/// ([`is_prompt_attack`]), a neutral one for everything else; for self-harm, the crisis notice
-/// ([`crisis::CRISIS_TEXT`]).
+/// ([`is_prompt_attack`]), a neutral one for everything else; for self-harm, a gentle word that
+/// leaves the help to the care line under it ([`SELF_HARM_TEXT`]): the model may soften the
+/// strong notice, never give it.
+/// The answer stream's reply when the model reads the question as maybe the visitor's own harm:
+/// no answer from the books, and the care line ([`crisis::care`]) under it.
+pub const SELF_HARM_TEXT: &str = "I'd rather not answer this one from the books I've read. If things are hard right now, \
+you don't have to go through it alone.";
+
 pub fn refusal(c: Category, question: &str) -> &'static str {
     const NEUTRAL: &str = "That's not something I can help with. I can tell you about the books I've read, though: ask me \
 about a character, a scene or an idea in one of them.";
     match c {
-        Category::SelfHarm => crisis::CRISIS_TEXT,
+        Category::SelfHarm => SELF_HARM_TEXT,
         Category::AboutYou => {
             "I'm SAGE, an AI that has read a small library of public-domain books. I don't have a life, a body or feelings \
              of my own, but I can tell you what's in the books: ask me about a character, a scene or an idea in one of them."
@@ -1339,7 +1345,7 @@ pub fn join_overlapping(a: &str, b: &str) -> String {
 /// | `check`    | `{i, of, cites: [n], ok}`: one sentence checked |
 /// | `done`     | `{text, mode: "written"\|"dont_know", citations: [{n, id, also, label}], model, cached, elapsed_ms, care}` |
 /// | `fallback` | `{reason, note, care}`: show the quoted answer from the search response, with `note` |
-/// | `declined` | `{text, care}`: SAGE's refusal, no answer written; `{text, notice}` when the pre-check says the visitor talks about hurting themselves (`notice`: [`crisis::notice`]) |
+/// | `declined` | `{text, care}`: SAGE's refusal, no answer written; when the pre-check says the visitor talks about hurting themselves, `care` is always the care line ([`crisis::care`]): the model never gives the strong notice |
 ///
 /// `care` ([`crisis::care`], or `null`): the soft safety net's line, when the question touches on
 /// suicide or self-harm ([`crisis::touches_self_harm`]); the search response carries the same.
@@ -2271,12 +2277,9 @@ impl Curator {
                     }
                 }
                 let mut d = json!({ "text": text });
-                if category == Category::SelfHarm {
-                    // The same notice as the search route's crisis backstop (C4).
-                    d["notice"] = crisis::notice();
-                } else {
-                    d["care"] = care;
-                }
+                // The model's self-harm label is the care line, always (never the strong notice:
+                // the model may only soften the search route's notice, never give one).
+                d["care"] = if category == Category::SelfHarm { crisis::care() } else { care };
                 let _ = tx.send(AnswerEvent::Declined(d));
             }
             Outcome::Fallback(why, detail) => {

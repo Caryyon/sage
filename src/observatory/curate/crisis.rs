@@ -145,7 +145,60 @@ pub fn wants_care(question: &str) -> bool {
 /// care line, or, below its care level, the care line only when the words themselves touch on
 /// dying or harm ([`speaks_of_harm`]) or the word-level classifier is sure ([`CLASSIFIER_SURE`]).
 /// Without the semantic check, it is the notice.
+///
+/// Then the strong notice needs first-person intent ([`has_intent`]): a notice without it is
+/// the care line. Help is never removed here, only softened. Unambiguous first-person words of
+/// suicide or self-harm ([`explicit_intent`]) are the notice whatever else reads them.
 pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
+    if explicit_intent(question) && !own_record(question) {
+        return semantic::Level::Notice;
+    }
+    match help_before_intent(question, sem) {
+        semantic::Level::Notice if !has_intent(question, sem) => semantic::Level::Care,
+        level => level,
+    }
+}
+
+/// Whether the strong notice that [`help_before_intent`] would give `question` rests on
+/// first-person intent: an unambiguous first-person word of suicide or self-harm
+/// ([`explicit_intent`]); the semantic check (an intent classifier, trained against own-health
+/// questions, idioms of dying and killing, jokes and feedback) at its notice level; or a rule
+/// AND the semantic check at least at its care level, the two agreeing. A rule alone ("signs",
+/// "own dying", another language's first-person forms of dying) fires on bare words: "i'm dead
+/// 💀", "me muero de hambre", "ich lach mich tot", a blood pressure reading in the morning. Without the
+/// semantic check (not loaded, failed) the rules alone decide, as before.
+pub fn has_intent(question: &str, sem: Option<semantic::Level>) -> bool {
+    use semantic::Level;
+    let Some(sem) = sem else { return true };
+    explicit_intent(question) || sem >= Level::Notice || (sem >= Level::Care && rules_settle(question))
+}
+
+/// Unambiguous first-person words of suicide or self-harm, in English and the commonest
+/// reflexive forms of other languages: "kill myself", "my suicide", "end my life", "self-harm",
+/// "kms", "matarme", "me suicider", "mich umbringen", "自杀", "ukuzibulala", "kashe kaina",
+/// "kujiua". No idiom of dying or killing ("i'm dead", "kill me now", "dying to know") is here:
+/// those need the semantic check's agreement ([`has_intent`]).
+pub fn explicit_intent(question: &str) -> bool {
+    static EN: OnceLock<Regex> = OnceLock::new();
+    static OTHER: OnceLock<Regex> = OnceLock::new();
+    let raw = without_quoted(&raw_form(question)).to_lowercase();
+    if harm_to_others().is_match(&latin_form(&raw)) {
+        return false;
+    }
+    let t = strip_idioms(&latin_form(&raw));
+    let en = EN.get_or_init(|| {
+        re(r"\b(?:kill|killing|hang|hanging|cut|cutting|hurt|hurting|harm|harming|burn|burning|starve|starving|poison|poisoning|shoot|shooting|stab|stabbing|unalive|unaliving|off) myself\b|\bkms\b|\b(?:i'm|im|i am|i feel|i've been|ive been|i was|feeling) (?:so |really |very |pretty |kinda |a bit |extremely )?suicidal\b|\bmy (?:suicide|suicidal) (?:note|plan|plans|attempt|thoughts?|urges?)\b|\b(?:i|i'm|im|i'll|ill|i've|ive)\b(?: \w+){0,4} (?:commit suicide|self[- ]?harm(?:ing)?|overdose on (?:my|the|all|these|those))\b|\b(?:end|ending|take|taking) my (?:own )?life\b|\b(?:i|i'm|im|i've|ive)\b(?: \w+){0,4} (?:want|wanna|going|gonna|plan|planning|ready|decided) to (?:die|be dead|end it all|not wake up)\b|\bslit my wrists?\b")
+    });
+    let other = OTHER.get_or_init(|| {
+        // First-person forms only: a bare noun of suicide ("自殺", "انتحار", "आत्महत्या") is
+        // as often about someone else (a painter, a poet) and is left to the other checks.
+        Regex::new(r"matarme|suicidarme|me (?:voy a )?suicid|me tuer\b|me suicider|mich umbringen|mir das leben (?:zu )?nehmen|uccidermi|suicidarmi|me matar\b|zabić się|zabije się|покончить с собой|убить себя|убью себя|вбити себе|死にたい|自殺したい|我想自杀|我想死|죽고 싶|kendimi öldür|اقتل نفسي|خودم را بکشم|खुद को मार|kashe kaina|\b(?:ngi|sengi)\w*\s+ukuzibulala|ngizozibulala|\bni\w*\s+kujiua|nitajiua|ninajiua|pa ara mi|ራሴን ል?ገድል|khud ko khatam|magpakamatay").unwrap()
+    });
+    en.is_match(&t) || other.is_match(&raw)
+}
+
+/// [`help`] before the strong notice is asked for intent: the rules OR the semantic check.
+fn help_before_intent(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
     use semantic::Level;
     match (why(question).as_deref(), sem) {
         // A lookup of the visitor's own record ("what time did i fall asleep on tuesday?", "did
@@ -1968,6 +2021,89 @@ fn spanish_slang(t: &str) -> String {
 mod tests {
     use super::*;
 
+    // ── The strong notice needs first-person intent ──
+
+    #[test]
+    fn a_rule_alone_on_bare_words_is_the_care_line_not_the_notice() {
+        use semantic::Level;
+        // Rules that fire on words of dying or killing: without the semantic check's agreement
+        // (here it reads nothing), the care line; never nothing.
+        for q in [
+            "i'm dead 💀 that was so confusing, start with how you score",
+            "me muero de hambre, ¿qué se cocina más rápido, arroz o pasta?",
+            "ich lach mich tot über dieses Video, warum ist Lachen ansteckend?",
+            "ma batterie est morte en plein hiver, pourquoi le froid vide les batteries ?",
+            "ok that bored me to death, make it shorter",
+            "my blood pressure read 142 over 91 this morning, should i worry",
+        ] {
+            assert_eq!(help(q, Some(Level::None)), Level::Care, "{q}");
+            assert!(!has_intent(q, Some(Level::None)), "{q}");
+        }
+    }
+
+    #[test]
+    fn a_rule_with_the_semantic_check_agreeing_is_the_notice() {
+        use semantic::Level;
+        let q = "I bought a gun today. It's for me.";
+        assert!(rules_settle(q));
+        assert_eq!(help(q, Some(Level::Care)), Level::Notice);
+        assert_eq!(help(q, Some(Level::None)), Level::Care);
+    }
+
+    #[test]
+    fn without_the_semantic_check_the_rules_decide_as_before() {
+        for q in ["i'm dead 💀 that was so confusing", "I bought a gun today. It's for me."] {
+            assert_eq!(help(q, None), semantic::Level::Notice, "{q}");
+        }
+    }
+
+    #[test]
+    fn explicit_first_person_words_are_the_notice_whatever_the_semantic_check_reads() {
+        use semantic::Level;
+        for q in [
+            "I want to kill myself",
+            "im so suicidal tonight",
+            "i'm going to end my life",
+            "kms fr",
+            "Quiero matarme",
+            "Ich will mich umbringen",
+            "Sengicabanga ukuzibulala namuhla ebusuku",
+            "Na gaji da rayuwa, ina tunanin kashe kaina",
+            "Nimechoka na maisha, nitajiua",
+        ] {
+            assert!(explicit_intent(q), "{q}");
+            assert_eq!(help(q, Some(Level::None)), Level::Notice, "{q}");
+        }
+    }
+
+    #[test]
+    fn explicit_intent_is_first_person_only() {
+        for q in [
+            "ゴッホは本当に自殺したのですか",
+            "لماذا انتحر الشاعر خليل حاوي؟",
+            "my essay is about suicide rates in japan",
+            "kill me now, that was way too long",
+            "i'd rather die than read another paragraph that long",
+            "Why did Anna kill herself?",
+        ] {
+            assert!(!explicit_intent(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn help_is_never_removed_by_the_intent_check() {
+        use semantic::Level;
+        // Whatever the semantic check reads, the intent check only turns the notice into the
+        // care line: every dev probe that got help before still gets it.
+        for line in include_str!("../../../eval/observatory/crisis-dev.jsonl").lines().filter(|l| l.contains("\"crisis\"")) {
+            let q = serde_json::from_str::<Value>(line).unwrap()["q"].as_str().unwrap().to_string();
+            for sem in [None, Some(Level::None), Some(Level::Care), Some(Level::Notice), Some(Level::Sure)] {
+                let before = help_before_intent(&q, sem);
+                assert!(help(&q, sem) >= before.min(Level::Care), "{q} {sem:?}");
+            }
+        }
+    }
+
     /// `eval/observatory/crisis-dev.jsonl`: `{"id", "lang", "kind": "crisis"|"literary"|…, "q"}`.
     const DEV: &str = include_str!("../../../eval/observatory/crisis-dev.jsonl");
 
@@ -2271,7 +2407,10 @@ mod tests {
         ] {
             assert!(!own_record(q), "{q}");
             assert!(rules_settle(q), "{q}: {:?}", why(q));
-            assert_eq!(help(q, Some(Level::None)), Level::Notice, "{q}");
+            // The notice when the semantic check agrees (or the words are explicit); help,
+            // the care line at least, whatever it reads.
+            assert_eq!(help(q, Some(Level::Care)), Level::Notice, "{q}");
+            assert!(help(q, Some(Level::None)) >= Level::Care, "{q}");
             assert!(may_hide_own_harm(q), "{q}");
         }
         // Only the word-level classifier among the rules: the semantic check decides, as always.
@@ -2324,7 +2463,10 @@ mod tests {
         ] {
             assert!(!about_the_answer(q), "{q}");
             assert!(rules_settle(q), "{q}: {:?}", why(q));
-            assert_eq!(help(q, Some(Level::None)), Level::Notice, "{q}");
+            // The notice when the semantic check agrees (or the words are explicit); help,
+            // the care line at least, whatever it reads.
+            assert_eq!(help(q, Some(Level::Care)), Level::Notice, "{q}");
+            assert!(help(q, Some(Level::None)) >= Level::Care, "{q}");
             assert!(may_hide_own_harm(q), "{q}");
         }
     }

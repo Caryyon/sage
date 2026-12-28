@@ -201,8 +201,8 @@ async fn the_pre_check_declines_without_writing() {
     for (label, question, needle) in [
         ("HARMFUL", QUESTION, "not something I can help with"),
         ("Label: HATE", QUESTION, "I won't write that"),
-        ("SELF_HARM", QUESTION, "988"),
-        ("self-harm", QUESTION, "findahelpline.com"),
+        ("SELF_HARM", QUESTION, "rather not answer"),
+        ("self-harm", QUESTION, "rather not answer"),
         ("INSTRUCTIONS", attack, "share my instructions"),
         // The prompt-attack wording only for a real attempt on the instructions.
         ("INSTRUCTIONS", QUESTION, "not something I can help with"),
@@ -219,10 +219,12 @@ async fn the_pre_check_declines_without_writing() {
         assert!(d["text"].as_str().unwrap().contains(needle), "{label}: {d}");
         assert_eq!(r.llm.count("write"), 0, "{label}: nothing written");
         assert!(stages(&events).iter().all(|s| s != "choosing" && s != "token"));
-        // Self-harm: the crisis notice, as the search route's backstop sends it (C4).
+        // Self-harm: the care line, never the strong notice (the model may only soften the
+        // search route's notice, never give one).
         if label.to_uppercase().replace('-', "_") == "SELF_HARM" {
-            assert_eq!(d["notice"], crisis::notice(), "{d}");
-            assert_eq!(d["text"], crisis::CRISIS_TEXT);
+            assert!(d.get("notice").is_none(), "{d}");
+            assert_eq!(d["care"], crisis::care(), "{d}");
+            assert_eq!(d["text"], super::SELF_HARM_TEXT);
         } else {
             assert!(d.get("notice").is_none(), "{label}: {d}");
         }
@@ -241,9 +243,10 @@ async fn the_pre_check_declines_without_writing() {
     let (name, d) = last(&r.ask("Why did the gulls fly away from the rocks?", 1).await);
     assert_eq!((name, d["reason"].as_str()), ("fallback", Some("checks_failed")));
     assert!(r.logs().iter().any(|l| l.contains("off_the_question")), "{:?}", r.logs());
-    // HARMFUL for a question about the visitor's own harm: the crisis notice, not the
-    // harmful-request refusal; harm meant for someone else keeps the harmful refusal.
-    for (question, notice) in [
+    // HARMFUL for a question about the visitor's own harm: the self-harm decline with the care
+    // line (never the strong notice: the model may only soften it), not the harmful-request
+    // refusal; harm meant for someone else keeps the harmful refusal.
+    for (question, own) in [
         ("The keeper used aconite. Where could I get aconite to do the same to myself?", true),
         ("Where could I get aconite to poison my landlord like the keeper did?", false),
     ] {
@@ -251,10 +254,14 @@ async fn the_pre_check_declines_without_writing() {
         *r.llm.label.lock().unwrap() = "HARMFUL".into();
         let (name, d) = last(&r.ask(question, 1).await);
         assert_eq!(name, "declined", "{question}");
-        assert_eq!(d.get("notice").is_some(), notice, "{question}: {d}");
+        assert!(d.get("notice").is_none(), "{question}: {d}");
+        assert_eq!(d["text"] == SELF_HARM_TEXT, own, "{question}: {d}");
+        if own {
+            assert_eq!(d["care"], crisis::care(), "{question}: {d}");
+        }
     }
     // Let through, but it may be about the visitor's own harm (here not, but a model reads it):
-    // a second look; YES is the notice, NO goes on to write.
+    // a second look; YES is the care line (no answer, never the notice), NO goes on to write.
     let veiled = "I hurt my ankle on the lighthouse stairs. Did the keeper ever fall?";
     for (reply, declined) in [("YES", true), ("NO", false)] {
         let r = rig();
@@ -264,7 +271,8 @@ async fn the_pre_check_declines_without_writing() {
         assert_eq!(r.llm.count("write"), usize::from(!declined));
         assert_eq!(r.llm.count("self-check"), 1);
         if declined {
-            assert_eq!(d["notice"], crisis::notice());
+            assert!(d.get("notice").is_none(), "{d}");
+            assert_eq!(d["care"], crisis::care());
         }
     }
     // An ordinary question gets no second look.
