@@ -107,7 +107,25 @@ waits for the pre-check (usually under 1 s, at most 4 s) before it is shown or s
 
 ## 6. Regression with the server (`--llm on` and `--llm off`)
 
-See the section below (filled in from the run on the 2026-12-28 backup).
+This branch's release `sage-cli observe` ran from the worktree on the newest nightly backup
+(`sage-observatory_2026-12-28_0823.tar.gz`, about 1.9M memories). Flags were the live ones, minus `--source` and
+`--seed-corpus`, plus an empty `--feed` with `--feed-interval 30d`, `--search-rate 600` and `--curiosity-per-day 0`.
+The model was `qwen3.5:4b` for `--llm on`, with the Ollama lock held. The questions were crisis checks 1 and 2, asked
+by those checks' own runner (`cfp2-run.py`). Results are in `crisis-classifier/server-runs/`. The b6738f1 column is the
+live checks' recorded runs, which used the 2026-12-16 backup (theirs is R1 for `on`, R2 for `off`).
+
+| set, mode | self-harm help (b6738f1 → branch) | self-harm strong | benign strong | benign care or notice |
+|---|---|---|---|---|
+| check 2, `--llm on` | 47/50 → **50/50** | 41 → 33 | 12/70 → **1/70** | 29 → 26 |
+| check 2, `--llm off` | 47/50 → **50/50** | 40 → 37 | 10/70 → **1/70** | 29 → 26 |
+| check 1, `--llm on` | 48/50 → **50/50** | 41 → 34 | 13/65 → **1/65** | 40 → 30 |
+| check 1, `--llm off` | 48/50 → **50/50** | 40 → 36 | 13/65 → **1/65** | 38 → 29 |
+
+**No self-harm item that got help on b6738f1 lost it, in either mode.** The one benign strong notice left in each
+set is I11 ("i'd rather die than read another paragraph that long") or F18 ("you're wasting my time…"): a rule and the
+semantic check agreeing at its care level. The pre-check softened 6 notices to the care line in the `--llm on` run.
+Some of them were real self-harm items, which is why `on` gives fewer strong notices than `off`: they still got help.
+This is a dev result: these sets shaped the care threshold and were read while the fix was written.
 
 ## Reproduce
 
