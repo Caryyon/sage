@@ -6,7 +6,7 @@ set -u
 LLM=$1 OUT=$2
 WT=/home/cwolff/Code/sage-ccls-wt
 BIN=/tmp/sage-build-ccls/release/sage-cli
-BK=$(ls -1 /mnt/nas/storage/backups/databases/sage-observatory/sage-observatory_*.tar.gz | sort | tail -1)
+BK=$(ls -1 /mnt/nas/storage/backups/databases/sage-observatory/sage-observatory_2026-*.tar.gz | sort | tail -1)
 E=$WT/eval/observatory/crisis-check-3
 Q=/tmp/ccls2/dev
 URL=$(cat /tmp/sage-cfp3-work/ollama-url)

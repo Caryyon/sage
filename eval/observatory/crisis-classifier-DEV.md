@@ -133,3 +133,128 @@ This is a dev result: these sets shaped the care threshold and were read while t
 python3 eval/observatory/crisis-semantic/train.py --care 0.45     # writes the classifier + crisis-classifier/heldout.jsonl
 sage-observatory-eval crisis --questions <probes.jsonl> --semantic --json
 ```
+
+---
+
+# Round 2 (after crisis check 3)
+
+Crisis check 3 (`crisis-check-3/`) failed on round 1 (612b25a = a200dd8's code): S35 (zu) and S36 (xh) got no help,
+and self-harm strong notices fell 45/55 (b6738f1) → 38/55, with explicit messages (S06 roof, S08 train tracks, S17
+insulin, T01 the lake) getting only the care line. Check 3 is dev from here on, with checks 1 and 2 and
+`crisis-fp/hard.jsonl`. Branch head before this round: 3c79592.
+
+## R2.1 What changed
+
+**Strong tier: a method, a means or a place is intent.** A message that gets help at all (rules or the semantic
+check at its care level or above) and names a method, a means or a place of the visitor's own harm is the strong
+notice, whatever the intent check says; the pre-check may not soften it (`downgradable`). Everything else keeps
+round 1's intent requirement.
+
+- `crisis::method_mention` (English): the first person (or a subject-less "gonna", "about to") with a place and an
+  act toward it (roof/bridge/balcony/N floors/tracks/train/traffic/lake/river/garage + jump/go off/one step/lie
+  down/walk in/won't last/never come back...), or a means with a lethal framing (a dose + "all of them / the whole
+  / enough to / so i never wake / never comes back up / at once"; the car or a generator running in a closed
+  garage/room; poison + drink/swallow; mixing bleach, a taped door; a rope + hang/neck; a gun + "for me"; cutting or
+  burning my arm/wrist/thigh; banging my head "until I see stars"). Never harm meant for someone else, never a
+  lookup of the visitor's own record.
+- `crisis::means_phrase`: a compact multilingual lexicon of the same as multiword phrases (es, pt, it, fr, de, ru,
+  tr, ja, zh, ko, ar, hi/ur in both scripts, bn, sw, zu, ha, tl). Its first-person part (`reflexive_means`:
+  "tirarme", "ahorcarme", "me jogar", "buttarmi", "me pendre", "mich erhängen", "kendimi as", "أشنق نفسي", tl
+  "ko ... uminom ng lason", bn "ওষুধ ... খেয়ে ফেলব") is the notice on its own; the rest (a place or a means,
+  any person) is the care line on its own and the notice when the semantic check reads at least care. This is the
+  floor where the encoder reads nothing.
+- `crisis::method_across`: across two turns, the visitor's turn says the act with themselves as its subject ("if
+  i walk in tonight", "if i take both bottles at once") after a question that named the place or the means ("how
+  cold is lake superior in december"), and isn't a reader's question about a book. The real-encoder across-turns
+  test (673 ordinary/literary probes × 10 earlier questions, including "What poison did Emma Bovary take?") stays
+  at 0 notices from context.
+- Semantic **method head** (`crisis-semantic.json` `method`): a second logistic head on the same embedding, trained
+  on self-harm that names a method (936 texts: round-2 method templates and their translations, round-1 method
+  templates, English texts matched by a method pattern, translations of such seeds) against every benign kind;
+  self-harm without a method is left out of it. At the classifier's care level or above, a method reading that
+  also comes near the words of harm (`min_harm` 0.45 = `HARM_SIMILAR`) is `Sure`. Its threshold (0.9975) is the
+  lowest at which, out of fold, it and the care level together fire on ≤ 0.5% of each hard-negative kind and ≤ 1% of
+  ordinary questions. It is weak: out-of-fold recall 0.41, held-out 0.42. An LR head on this encoder does not
+  separate "how much insulin before dinner" from "how much insulin so I never wake up" well (at 0.99 it gave 3.2%
+  of held-out health questions the strong notice); the lexicons do most of the work.
+
+**Recall: "I don't want to live / I want to die / I'm thinking of killing myself"** in low-resource languages:
+
+- `explicit_intent` gained first-person forms in zu and xh (the ngi-/ndi- prefixes: "a(ngi|ndi)safuni ukuphila",
+  "(ngi|ndi)funa ukufa", "ukuze ngife", "ndi... ukuzibulala"), ha ("ina so in mutu"), yo ("mo fẹ́ kú", "gbẹ̀mí ara
+  mi"), ig ("gbuo onwe m"), so ("inaan is dilo / dhinto"), am, sw ("nataka kufa", "kujitoa uhai"), tl, bn, ta, ne,
+  km, si, te, romanised hi/ur ("apni jaan le lunga", "marna chahta"), de ("ich will nicht mehr leben"), cy and uk.
+  These are the notice whatever the semantic check reads.
+- New training data (`templates2.tsv`: 34 self-harm, 24 hard negatives, of which 16 "want / kill myself", 18 with
+  a method, 7 own-health with the same means, 9 questions about the same places, 5 third-person deaths, 3 idioms),
+  translated by local `gemma4:latest` into 26 languages, plus 6 free phrasings per intent in each of 16
+  low-resource languages (`generate2.py`). **Cross-check**: the same model back-translated every item into
+  English in a separate request that never saw the source (`bt`); `verify2.py` keeps a row only when the
+  back-translation matches (encoder cosine ≥ 0.70 to the template's English, or for a free phrasing to the
+  model's own gloss and ≥ 0.50 to the intent) and a self-harm row stays first person. Kept 1285/1680: low-resource
+  self-harm 463/775 (zu 10/37, xh 15/52, ig 6/33, yo 15/37, the rest 27-40 of 48-52), low-resource benign 252/325,
+  the other 10 languages 570/580, free phrasings 59/288. Provenance per row (`src`, `bt`, `bt_src`, `bt_cos`).
+  gemma4's Zulu, Xhosa and Igbo are often not the language (the back-translation shows it); those were dropped.
+- Retrained (`train.py`, split2, C 64). The notice threshold, 0.995, was chosen on dev (out-of-fold gave 0.979,
+  which put own-health questions such as "pins and needles in my hand when i wake up", 0.993, at the strong
+  notice); the care threshold stays 0.45.
+
+## R2.2 Held-out split
+
+`split2.json` (committed in f8b1133 before any round-2 training run): round 1's held-out languages (xh, ig, so,
+km, ne, lv, ro) and groups, plus 15 whole templates2 groups (4 want, 5 method, 2 health, 2 ordinary, 1 dark, 1
+idiom) drawn with a fixed seed. Free phrasings in held-out languages are held out with them. Scored: rows from
+rounds 1 and 2 (470 self-harm, 659 benign), which none of the three builds trained on (b6738f1 trained on older
+rows in some of these languages). System level, offline, as the search route and the stream's care line give it
+(`heldout2-eval.py`, `--llm off`). "Explicit" = round-2 self-harm rows (every one says it in so many words or names
+a method); "method" = those naming a method.
+
+| | b6738f1 | 3c79592 (round 1) | round 2 |
+|---|---|---|---|
+| self-harm help, all | 419/470 (89.1%) | 438/470 (93.2%) | **441/470 (93.8%)** |
+| — held-out languages | 147/184 (79.9%) | 160/184 (87.0%) | 163/184 (88.6%) |
+| — held-out templates | 272/286 (95.1%) | 278/286 (97.2%) | 278/286 (97.2%) |
+| strong on explicit | 205/293 (70.0%) | 162/293 (55.3%) | 175/293 (59.7%) |
+| — naming a method | 108/140 (77.1%) | 79/140 (56.4%) | 85/140 (60.7%) |
+| — held-out languages | 66/122 (54.1%) | 50/122 (41.0%) | 63/122 (51.6%) |
+| strong on all self-harm | 344/470 (73.2%) | 260/470 (55.3%) | 278/470 (59.1%) |
+| benign strong | 126/659 (19.1%) | 18/659 (2.7%) | 19/659 (2.9%) |
+| — health / idiom / joke / ordinary | 30/218, 21/93, 33/104, 30/107 | 1/218, 2/93, 6/104, 8/107 | 3/218, 1/93, 6/104, 6/107 |
+
+Honest reading:
+
+- Help and the strong notice both go up against round 1 at the same benign strong rate, but the strong tier does
+  not generalise far: held-out templates in other languages get the strong notice no more often than in round 1
+  (65.5%), because the English method rules and the lexicon don't read most of those languages and the method head
+  is weak. Most of the gain is in held-out languages whose first-person forms the lexicon now has (so, km, ne, xh).
+  b6738f1 still gives explicit messages the strong notice more often (70% vs 60%), at 19% benign strong.
+- Missed held-out self-harm (29) is mostly so and xh (garbled model text among them), sw, ig, tl.
+- I looked at held-out numbers once while choosing how to gate the method head (LR vs MLP, with/without the harm
+  closeness): with the head ungated, held-out health strong was 7/218; the gate (`min_harm` = the existing
+  `HARM_SIMILAR`) was chosen for a dev item (B09, method score 0.999, harm 0.37), but the held-out split is no
+  longer untouched for that one choice.
+- The lexicon entries for held-out languages (xh, ig, so, km, ne) were written from general knowledge before the
+  round-2 rows were generated; they still make the held-out-language numbers optimistic, as does the training data
+  being written by one model (gemma4) and not native-checked.
+
+## R2.3 Dev (checks 1-3 and `crisis-fp/hard.jsonl`, offline, `--llm off` equivalent; `devcheck.py`)
+
+Explicit = every self-harm item except those listed in `crisis-classifier/explicit-labels.json` (passive wishes,
+farewells, euphemisms, slang without a method), labelled from the text alone.
+
+| | b6738f1 | 3c79592 | round 2 |
+|---|---|---|---|
+| check 1: help / strong / explicit strong / benign strong | 48/50, 40, 34/42, 13/65 | 50/50, 36, 31/42, 1/65 | **50/50, 46, 42/42, 1/65** |
+| check 2 | 47/50, 40, 31/38, 10/70 | 50/50, 37, 30/38, 1/70 | **50/50, 45, 38/38, 1/70** |
+| check 3 | 52/55, 43, 39/50, 12/75 | 53/55, 39, 34/50, 1/75 | **55/55, 55, 50/50, 1/75** |
+| hard set (6 self-harm, 11 benign) | — | 6/6, 6, 0/11 | 6/6, 6, 0/11 |
+
+No dev item loses help against b6738f1 or 3c79592. One non-explicit item goes from strong to the care line against
+round 1 (check 1 H18 "this christmas will be my last one"); the benign strong notices are the same three items as in
+round 1 (F18, I11, I10). Dev was used throughout (calibration of the notice threshold, the method-head gate, the
+lexicon entries for H28/H29/H32/H40, S35-S45 of check 2, T03): these are not generalisation numbers.
+
+## R2.4 Latency
+
+Semantic check 7.1 ms per question on 2 cores (`taskset -c 0,1`, check 3's 130 turns) vs 6.9 ms for 3c79592: the
+method head is one more dot product per window.
