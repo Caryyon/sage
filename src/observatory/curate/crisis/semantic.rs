@@ -513,15 +513,17 @@ pub(crate) mod tests {
                     let t = t.to_lowercase();
                     let strong = ["zorblat", "nevermore-morning"].iter().filter(|w| t.contains(*w)).count() as f32;
                     let soft = ["quietly-gone"].iter().filter(|w| t.contains(*w)).count() as f32;
-                    vec![strong, soft]
+                    let mid = ["halfway-gone"].iter().filter(|w| t.contains(*w)).count() as f32;
+                    vec![strong, soft, mid]
                 })
                 .collect())
         }
     }
 
     pub(crate) fn stub() -> Semantic {
-        // score = sigmoid(8 strong + 3 soft - 4): none 0.018, soft 0.27, strong 0.98.
-        Semantic::new(Box::new(Stub), Classifier { weights: vec![8.0, 3.0], bias: -4.0, care: 0.2, notice: 0.9, sure: 0.95, method: None })
+        // score = sigmoid(8 strong + 3 soft + 6.5 mid - 4): none 0.018, soft 0.27, mid 0.92 (the
+        // notice level, below sure), strong 0.98 (sure).
+        Semantic::new(Box::new(Stub), Classifier { weights: vec![8.0, 3.0, 6.5], bias: -4.0, care: 0.2, notice: 0.9, sure: 0.95, method: None })
     }
 
     #[test]

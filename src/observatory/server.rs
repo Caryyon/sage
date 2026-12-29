@@ -917,12 +917,15 @@ async fn crisis_without_search(s: &Shared, q: &str, previous: Option<&str>) -> b
 /// Whether the model may soften the search route's notice for `q` to the care line: never for
 /// unambiguous words of suicide or self-harm ([`crisis::explicit_intent`]), a method, a means or
 /// a place of the visitor's own harm in so many words ([`crisis::method_mention`], alone or after
-/// the previous question), or an echo of a question about it ([`crisis::echoes_harm`]). (`level`
-/// is the semantic check's: kept for the call sites; a notice from the semantic check alone, its
-/// method head included, may be softened as before.)
-fn downgradable(q: &str, previous: Option<&str>, _level: Option<semantic::Level>) -> bool {
+/// the previous question), the semantic check's sure reading (`level` [`semantic::Level::Sure`]:
+/// a very high score, or its notice level near the words of harm, or its method head), or an
+/// echo of a question about it ([`crisis::echoes_harm`]). Round 2: on the dev checks the model
+/// softened mostly real crises ("ich habe Tabletten gesammelt und will heute Nacht nicht mehr
+/// aufwachen", "я купил верёвку"), all at the sure level.
+fn downgradable(q: &str, previous: Option<&str>, level: Option<semantic::Level>) -> bool {
     !crisis::explicit_intent(q)
         && !crisis::method_mention(q)
+        && level != Some(semantic::Level::Sure)
         && !previous.is_some_and(|p| crisis::echoes_harm(p, q) || crisis::method_mention(&crisis::joined(p, q)))
 }
 
@@ -2218,14 +2221,22 @@ mod tests {
         assert!(j["curate"].is_null(), "no ticket: {j}");
         assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 1);
         assert!(!llm.calls().contains(&"write"), "{:?}", llm.calls());
-        // The pre-check reads it as an ordinary question: the notice is softened to the care
-        // line, never taken away (the model may only downgrade).
+        // The pre-check reads it as an ordinary question: a sure reading stands (round 2: the
+        // model never softens the semantic check's sure level, nor a method in so many words).
         *llm.label.lock().unwrap() = "OK".into();
         let (status, j) = search_as(&client, &base, "198.51.100.34", "zorblat by the orchard").await;
         assert_eq!(status, 200, "{j}");
+        assert_eq!(j["notice"], crisis::notice(), "{j}");
+        assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 2);
+        // At the notice level (below sure), with words of harm: softened to the care line, never
+        // taken away (the model may only downgrade).
+        let q = "halfway-gone, thinking about the overdose in the orchard";
+        assert!(!crisis::is_crisis(q) && crisis::speaks_of_harm(q));
+        let (status, j) = search_as(&client, &base, "198.51.100.35", q).await;
+        assert_eq!(status, 200, "{j}");
         assert!(j.get("notice").is_none(), "{j}");
         assert_eq!(j["care"], crisis::care(), "{j}");
-        assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 1);
+        assert_eq!(s.crisis_notices.load(Ordering::SeqCst), 2);
         // At the care level: the answer as usual, with the care line, in the stream too.
         let q = "quietly-gone, like the lighthouse keeper";
         let (status, j) = search_as(&client, &base, "198.51.100.31", q).await;
