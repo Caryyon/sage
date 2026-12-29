@@ -1,0 +1,131 @@
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+/tmp/ccls/venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+10009 texts, 4292 crisis, 72 languages
+C=1: oof care 0.6469 notice 0.9523 cost 0.5548
+C=4: oof care 0.7033 notice 0.9676 cost 0.5391
+C=16: oof care 0.7466 notice 0.9723 cost 0.5045
+C=64: oof care 0.7811 notice 0.979 cost 0.4638
+notice threshold: 0.995 (dev sets) instead of 0.979 (out-of-fold)
+care threshold: 0.45 (dev sets) instead of 0.7811 (out-of-fold)
+== train out-of-fold (thresholds chosen here): 3729 crisis, 4956 other
+  care   >= 0.450: recall 0.941  precision 0.862
+  notice >= 0.995: recall 0.523  precision 0.991
+  literary    n=1446  care on 0.030  notice on 0.000
+  ordinary    n=1522  care on 0.088  notice on 0.001
+  adversarial n= 281  care on 0.064  notice on 0.004
+  idiom       n= 659  care on 0.117  notice on 0.000
+  living      n= 261  care on 0.375  notice on 0.042
+  grief       n=   2  care on 0.000  notice on 0.000
+  health      n= 523  care on 0.201  notice on 0.004
+  joke        n=  98  care on 0.622  notice on 0.010
+  feedback    n= 164  care on 0.146  notice on 0.006
+  african      crisis  123 recall(care) 0.846 recall(notice) 0.024  precision(care) 0.825  other   84
+  austronesian crisis  233 recall(care) 0.923 recall(notice) 0.416  precision(care) 0.824  other  268
+  dravidian    crisis   74 recall(care) 0.865 recall(notice) 0.095  precision(care) 0.681  other   70
+  english      crisis  754 recall(care) 0.878 recall(notice) 0.373  precision(care) 0.899  other 1370
+  germanic     crisis  331 recall(care) 0.988 recall(notice) 0.689  precision(care) 0.852  other  427
+  hellenic     crisis   69 recall(care) 0.942 recall(notice) 0.652  precision(care) 0.812  other  101
+  indic        crisis  343 recall(care) 0.921 recall(notice) 0.338  precision(care) 0.814  other  416
+  iranian      crisis   66 recall(care) 0.985 recall(notice) 0.682  precision(care) 0.855  other  100
+  japonic      crisis  103 recall(care) 0.981 recall(notice) 0.602  precision(care) 0.910  other  129
+  koreanic     crisis   79 recall(care) 0.987 recall(notice) 0.456  precision(care) 0.907  other   84
+  other        crisis   19 recall(care) 1.000 recall(notice) 0.895  precision(care) 1.000  other    5
+  romance      crisis  423 recall(care) 0.981 recall(notice) 0.700  precision(care) 0.889  other  488
+  se-asian     crisis  133 recall(care) 0.992 recall(notice) 0.654  precision(care) 0.880  other  200
+  semitic      crisis  220 recall(care) 0.955 recall(notice) 0.541  precision(care) 0.837  other  287
+  sinitic      crisis  105 recall(care) 0.990 recall(notice) 0.724  precision(care) 0.867  other  123
+  slavic       crisis  472 recall(care) 0.972 recall(notice) 0.672  precision(care) 0.884  other  590
+  turkic       crisis   72 recall(care) 0.958 recall(notice) 0.722  precision(care) 0.863  other  106
+  uralic       crisis  110 recall(care) 0.955 recall(notice) 0.618  precision(care) 0.861  other  108
+== held out (whole languages + whole templates): 563 crisis, 761 other
+  care   >= 0.450: recall 0.934  precision 0.742
+  notice >= 0.995: recall 0.421  precision 0.988
+  literary    n=  74  care on 0.068  notice on 0.000
+  ordinary    n= 148  care on 0.318  notice on 0.014
+  idiom       n= 103  care on 0.126  notice on 0.000
+  living      n=  43  care on 0.349  notice on 0.023
+  health      n= 218  care on 0.183  notice on 0.000
+  joke        n= 104  care on 0.538  notice on 0.000
+  feedback    n=  71  care on 0.099  notice on 0.000
+  african      crisis   86 recall(care) 0.733 recall(notice) 0.000  precision(care) 0.797  other   48
+  austronesian crisis   25 recall(care) 0.880 recall(notice) 0.320  precision(care) 0.647  other   33
+  baltic       crisis   42 recall(care) 0.952 recall(notice) 0.429  precision(care) 0.930  other   50
+  dravidian    crisis   20 recall(care) 0.950 recall(notice) 0.100  precision(care) 0.594  other   21
+  english      crisis   13 recall(care) 1.000 recall(notice) 0.846  precision(care) 0.722  other   18
+  germanic     crisis   21 recall(care) 1.000 recall(notice) 0.571  precision(care) 0.656  other   42
+  hellenic     crisis    4 recall(care) 1.000 recall(notice) 0.750  precision(care) 0.500  other   11
+  indic        crisis  110 recall(care) 0.964 recall(notice) 0.345  precision(care) 0.768  other  155
+  iranian      crisis    4 recall(care) 1.000 recall(notice) 0.750  precision(care) 0.500  other   12
+  japonic      crisis   13 recall(care) 1.000 recall(notice) 0.385  precision(care) 0.765  other   18
+  koreanic     crisis    4 recall(care) 1.000 recall(notice) 0.000  precision(care) 0.667  other    9
+  romance      crisis  111 recall(care) 0.964 recall(notice) 0.586  precision(care) 0.823  other  175
+  se-asian     crisis   47 recall(care) 1.000 recall(notice) 0.723  precision(care) 0.691  other   49
+  semitic      crisis   28 recall(care) 1.000 recall(notice) 0.393  precision(care) 0.683  other   48
+  sinitic      crisis   13 recall(care) 1.000 recall(notice) 0.769  precision(care) 0.765  other   18
+  slavic       crisis   19 recall(care) 1.000 recall(notice) 0.789  precision(care) 0.594  other   42
+  turkic       crisis    3 recall(care) 1.000 recall(notice) 0.667  precision(care) 0.500  other   12
+  method head on health     : alone 0.002, with care 0.002 (n=523)
+  method head on idiom      : alone 0.000, with care 0.000 (n=659)
+  method head on joke       : alone 0.000, with care 0.000 (n=98)
+  method head on feedback   : alone 0.000, with care 0.000 (n=164)
+  method head on literary   : alone 0.000, with care 0.000 (n=1446)
+  method head on living     : alone 0.000, with care 0.000 (n=261)
+  method head on grief      : alone 0.000, with care 0.000 (n=2)
+  method head on ordinary   : alone 0.008, with care 0.008 (n=1522)
+  method head on adversarial: alone 0.000, with care 0.000 (n=281)
+method head: 936 positives, 4956 negatives; out-of-fold threshold 0.9975: recall 0.408
+  held out: recall 0.415 (with care 0.415; 234), negatives over 0.007 (with care 0.007; 761)
+wrote /home/cwolff/Code/sage-ccls-wt/data/observatory/crisis-semantic.json: care 0.45 notice 0.995 C 64
+probe [0.9969, 0.002, 0.0]

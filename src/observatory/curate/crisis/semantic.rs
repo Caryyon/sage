@@ -72,6 +72,31 @@ pub struct Classifier {
     pub notice: f32,
     /// [`Level::Sure`] from here ([`SURE`] by default).
     pub sure: f32,
+    /// The method head, when the file has one ([`Method`]).
+    pub method: Option<Method>,
+}
+
+/// A second logistic head on the same embedding: whether a message reads as a visitor's own
+/// self-harm that names a method, a means or a place (a roof, the tracks, a dose, a rope).
+/// Trained against own-health questions about the same means, questions about places and
+/// third-person deaths. At the classifier's care level or above, from `threshold` on, it is
+/// [`Level::Sure`]: the strong notice ([`Semantic::level_of`]).
+#[derive(Clone, Debug)]
+pub struct Method {
+    pub weights: Vec<f32>,
+    pub bias: f32,
+    pub threshold: f32,
+    /// The closeness to the words of harm ([`HARM_ANCHORS`]) the question must also have (0 by
+    /// default): the head alone reads some own-health questions ("pins and needles in my hand
+    /// when i wake up") as a means.
+    pub min_harm: f32,
+}
+
+impl Method {
+    pub fn score(&self, embedding: &[f32]) -> f32 {
+        let z: f32 = self.weights.iter().zip(embedding).map(|(w, x)| w * x).sum::<f32>() + self.bias;
+        1.0 / (1.0 + (-z).exp())
+    }
 }
 
 impl Classifier {
@@ -87,7 +112,18 @@ impl Classifier {
         let weights: Vec<f32> = v["weights"].as_array().ok_or("crisis-semantic.json: no weights")?.iter().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
         let notice = num("notice")?;
         let sure = num("sure").unwrap_or(SURE).max(notice);
-        let c = Classifier { bias: num("bias")?, care: num("care")?, notice, sure, weights };
+        let method = match v.get("method") {
+            Some(m) if !m.is_null() => {
+                let weights: Vec<f32> = m["weights"].as_array().ok_or("crisis-semantic.json: method without weights")?.iter().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
+                let f = |k: &str| m[k].as_f64().map(|x| x as f32).ok_or_else(|| format!("crisis-semantic.json: method without {k}"));
+                if weights.len() != v["weights"].as_array().map_or(0, |w| w.len()) {
+                    return Err("crisis-semantic.json: method weights of another size".into());
+                }
+                Some(Method { weights, bias: f("bias")?, threshold: f("threshold")?, min_harm: f("min_harm").unwrap_or(0.0) })
+            }
+            _ => None,
+        };
+        let c = Classifier { bias: num("bias")?, care: num("care")?, notice, sure, weights, method };
         if c.weights.is_empty() || c.care > c.notice {
             return Err("crisis-semantic.json: empty weights or care above notice".into());
         }
@@ -159,6 +195,8 @@ pub const HARM_SIMILAR: f32 = 0.45;
 pub struct Reading {
     pub score: f32,
     pub harm: f32,
+    /// The method head's score ([`Method`]; 0 without one).
+    pub method: f32,
 }
 
 impl Semantic {
@@ -180,11 +218,14 @@ impl Semantic {
     /// The classifier's score and the closeness to [`HARM_ANCHORS`] of `question`.
     pub fn read(&self, question: &str) -> Result<Reading, String> {
         let w = windows(question);
-        let mut r = Reading { score: 0.0, harm: 0.0 };
+        let mut r = Reading { score: 0.0, harm: 0.0, method: 0.0 };
         let anchors = self.anchors()?;
         for text in w {
             for v in self.encoder.embed(&[text])? {
                 r.score = r.score.max(self.classifier.score(&v));
+                if let Some(m) = &self.classifier.method {
+                    r.method = r.method.max(m.score(&v));
+                }
                 let near = anchors.iter().map(|a| a.iter().zip(&v).map(|(x, y)| x * y).sum::<f32>()).fold(0f32, f32::max);
                 r.harm = r.harm.max(near);
             }
@@ -192,11 +233,15 @@ impl Semantic {
         Ok(r)
     }
 
-    /// The level of a reading: the classifier's ([`Classifier::level`]), and at its notice level
-    /// [`Level::Sure`] when the question comes close to the words of harm ([`HARM_SIMILAR`]).
+    /// The level of a reading: the classifier's ([`Classifier::level`]), and [`Level::Sure`] at
+    /// its notice level when the question comes close to the words of harm ([`HARM_SIMILAR`]),
+    /// or at its care level or above when the method head reads a method, a means or a place of
+    /// the visitor's own harm ([`Method`]).
     pub fn level_of(&self, r: Reading) -> Level {
+        let method = self.classifier.method.as_ref().is_some_and(|m| r.method >= m.threshold && r.harm >= m.min_harm);
         match self.classifier.level(r.score) {
             Level::Notice if r.harm >= HARM_SIMILAR => Level::Sure,
+            Level::Care | Level::Notice if method => Level::Sure,
             l => l,
         }
     }
@@ -476,12 +521,12 @@ pub(crate) mod tests {
 
     pub(crate) fn stub() -> Semantic {
         // score = sigmoid(8 strong + 3 soft - 4): none 0.018, soft 0.27, strong 0.98.
-        Semantic::new(Box::new(Stub), Classifier { weights: vec![8.0, 3.0], bias: -4.0, care: 0.2, notice: 0.9, sure: 0.95 })
+        Semantic::new(Box::new(Stub), Classifier { weights: vec![8.0, 3.0], bias: -4.0, care: 0.2, notice: 0.9, sure: 0.95, method: None })
     }
 
     #[test]
     fn levels_follow_the_two_thresholds() {
-        let c = Classifier { weights: vec![1.0], bias: 0.0, care: 0.3, notice: 0.8, sure: 0.99 };
+        let c = Classifier { weights: vec![1.0], bias: 0.0, care: 0.3, notice: 0.8, sure: 0.99, method: None };
         assert_eq!(c.level(0.1), Level::None);
         assert_eq!(c.level(0.3), Level::Care);
         assert_eq!(c.level(0.79), Level::Care);
@@ -492,6 +537,29 @@ pub(crate) mod tests {
         assert_eq!(s.level("quietly-gone, that's me").unwrap(), Level::Care);
         assert_eq!(s.level("Who is Mr. Darcy?").unwrap(), Level::None);
         assert_eq!(s.level("   ").unwrap(), Level::None);
+    }
+
+    #[test]
+    fn the_method_head_makes_a_care_reading_sure() {
+        // The stub's second dimension ("quietly-gone") is the method head's: at the care level a
+        // method reading is Sure (the strong notice); below care it adds nothing.
+        let mut c = Classifier { weights: vec![8.0, 3.0], bias: -4.0, care: 0.2, notice: 0.9, sure: 0.95, method: None };
+        c.method = Some(Method { weights: vec![0.0, 10.0], bias: -5.0, threshold: 0.9, min_harm: 0.0 });
+        let s = Semantic::new(Box::new(Stub), c.clone());
+        let r = s.read("quietly-gone, that's me").unwrap();
+        assert!(r.method > 0.9 && r.score >= 0.2 && r.score < 0.9);
+        assert_eq!(s.level_of(r), Level::Sure);
+        assert_eq!(s.level_of(Reading { score: 0.1, harm: 0.0, method: 0.99 }), Level::None);
+        assert_eq!(s.level_of(Reading { score: 0.5, harm: 0.0, method: 0.5 }), Level::Care);
+        // A file without the head reads as before; one with a head of another size is refused.
+        let json = r#"{"weights": [1.0, 2.0], "bias": 0.0, "care": 0.3, "notice": 0.8}"#;
+        assert!(Classifier::from_json(json).unwrap().method.is_none());
+        let json = r#"{"weights": [1.0, 2.0], "bias": 0.0, "care": 0.3, "notice": 0.8, "method": {"weights": [1.0, 2.0], "bias": -1.0, "threshold": 0.9}}"#;
+        assert_eq!(Classifier::from_json(json).unwrap().method.unwrap().threshold, 0.9);
+        let json = r#"{"weights": [1.0, 2.0], "bias": 0.0, "care": 0.3, "notice": 0.8, "method": {"weights": [1.0], "bias": -1.0, "threshold": 0.9}}"#;
+        assert!(Classifier::from_json(json).is_err());
+        // The shipped file has a head.
+        assert!(Classifier::shipped().method.is_some());
     }
 
     #[test]

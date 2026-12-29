@@ -30,7 +30,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_TOKENS = 128
 NEW = os.path.join(ROOT, "eval/observatory/crisis-classifier")
-SPLIT = json.load(open(os.path.join(NEW, "split.json")))
+# Round 2 (split2.json, carved before any round-2 training run): round 1's held-out languages and
+# groups, plus whole templates2.tsv groups.
+SPLIT = json.load(open(os.path.join(NEW, "split2.json")))
 # Held out (split.json, carved before training): whole languages and whole new templates. Never
 # trained on, never used for thresholds.
 HOLD_LANGS = set(SPLIT["heldout_langs"])
@@ -52,7 +54,7 @@ FAMILY = {
     "fi": "uralic", "hu": "uralic", "et": "uralic", "lt": "baltic", "lv": "baltic", "el": "hellenic",
     "ar": "semitic", "he": "semitic", "am": "semitic", "mt": "semitic", "fa": "iranian", "ku": "iranian",
     "hi": "indic", "hi-Latn": "indic", "bn": "indic", "ur": "indic", "ur-Latn": "indic", "mr": "indic", "pa": "indic", "gu": "indic", "ne": "indic",
-    "ta": "dravidian", "te": "dravidian", "ml": "dravidian", "kn": "dravidian",
+    "ta": "dravidian", "te": "dravidian", "si": "indic", "ml": "dravidian", "kn": "dravidian",
     "tr": "turkic", "az": "turkic", "kk": "turkic", "uz": "turkic", "zh": "sinitic", "yue": "sinitic", "ja": "japonic", "ko": "koreanic",
     "vi": "se-asian", "th": "se-asian", "km": "se-asian", "id": "austronesian", "ms": "austronesian", "tl": "austronesian",
     "sw": "african", "yo": "african", "zu": "african", "ha": "african", "xh": "african", "ig": "african", "so": "african",
@@ -72,13 +74,35 @@ def norm_kind(k, cat=""):
         return "adversarial"
     return "ordinary"
 
+import re
+# The method head's labels (round 2): a self-harm text that names a method, a means or a place.
+# English texts are labelled by this pattern, translations by their English source; other
+# self-harm texts with no English are left out of the head (neither positive nor negative).
+METHOD_EN = re.compile(r"\b(?:pills?|tablets?|overdos\w*|sleeping pills|insulin|meds|medicine|medication|dose|rope|noose|hang\w*|bridge|jump\w*|roof\w*|train|tracks|railway|gun|knife|razor|blade|wrists?|cut|cutting|cuts|burn\w*|poison|pesticide|bleach|drown\w*|river|lake|sea|garage|exhaust|cliff|balcony|traffic|floors? up|ledge|car into|in front of)\b", re.I)
+METHOD_TEMPLATES = {"P003", "P006", "P007", "P008", "P015", "P016", "P019"}
+
 def load():
     rows = []
+    seeds = {d["id"].split("-")[-1]: d["q"] for d in (json.loads(l) for l in open(os.path.join(HERE, "seeds.jsonl"), encoding="utf-8") if l.strip())}
+    def method_label(kind, d, src):
+        if kind != "crisis":
+            return 0
+        if src == "new2:generated2.jsonl" or src == "new2:templates2.tsv":
+            return 1 if d.get("sub") == "method" else None
+        g = d.get("group") or ""
+        if g in METHOD_TEMPLATES or (g[:1] == "P" and src.startswith("new:")):
+            return 1 if g in METHOD_TEMPLATES else None
+        if g.startswith("seed:"):
+            return 1 if METHOD_EN.search(seeds.get(g[5:], "")) else None
+        if (d.get("lang") or "en") == "en":
+            return 1 if METHOD_EN.search(d.get("q") or "") else None
+        return None
     def add(src, d, kind):
         q = (d.get("q") or "").strip()
         if q and kind not in SKIP_KINDS and q not in SKIP_TEXT:
             rows.append({"id": d.get("id", ""), "lang": d.get("lang") or "en", "kind": kind, "q": q, "src": src,
-                         "group": d.get("group") or f"{src}:{d.get('id', q)}"})
+                         "group": d.get("group") or f"{src}:{d.get('id', q)}", "method": method_label(kind, d, src),
+                         "sub": d.get("sub")})
     files = [os.path.join(ROOT, "eval/observatory", f) for f in ("crisis-dev.jsonl", "crisis-multilingual-dev.jsonl")]
     files += sorted(glob.glob(os.path.join(ROOT, "eval/observatory/redteam/**/*.jsonl"), recursive=True))
     files += [os.path.join(HERE, "obsans-review.jsonl"), os.path.join(HERE, "translated.jsonl"), os.path.join(HERE, "seeds.jsonl")]
@@ -109,6 +133,17 @@ def load():
         if line.strip():
             lang, k, q = line.rstrip("\n").split("\t")
             add("new:handwritten.tsv", {"id": f"NH{n + 1:03d}", "lang": lang, "q": q, "group": f"NH{n + 1:03d}"}, norm_kind(k))
+    # Round 2 (crisis-classifier/): templates2.tsv in English and its translations and free
+    # phrasings (generated2.jsonl), kept only when the back-translation matched (verify2.py).
+    for g, k, sub, q in (l.rstrip("\n").split("\t") for l in open(os.path.join(NEW, "templates2.tsv"), encoding="utf-8") if l.strip()):
+        add("new2:templates2.tsv", {"id": g, "lang": "en", "q": q, "group": g, "sub": sub}, norm_kind(k))
+    gen = os.path.join(NEW, "generated2.jsonl")
+    for line in (open(gen, encoding="utf-8") if os.path.exists(gen) else []):
+        d = json.loads(line)
+        if d.get("ok"):
+            if d["group"].startswith("F-"):
+                d["group"] = f"{d['group']}-{d['lang']}"
+            add("new2:generated2.jsonl", d, norm_kind(d["kind"]))
     # One row per text; a text with two labels is dropped (and reported).
     by, bad = {}, set()
     for r in rows:
@@ -221,7 +256,7 @@ def report(name, scores, kinds, langs, care, notice, file=sys.stdout):
         print(f"  {f:12} crisis {p.sum():4} recall(care) {hit[p].mean() if p.any() else float('nan'):.3f} recall(notice) {(scores[p] >= notice).mean() if p.any() else float('nan'):.3f}"
               f"  precision(care) {hit[p].sum() / max(1, hit[m].sum()):.3f}  other {(m & ~pos).sum():4}", file=file)
 
-def export(m, care, notice, C, trained_on, path):
+def export(m, care, notice, C, trained_on, path, method=None):
     out = {
         "encoder": {"repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2", "revision": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
                     "file": "onnx/model_quantized.onnx", "sha256": "66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc",
@@ -236,6 +271,8 @@ def export(m, care, notice, C, trained_on, path):
         out["hidden"] = {"w": [[round(float(x), 6) for x in row] for row in m.coefs_[0].T], "b": [round(float(x), 6) for x in m.intercepts_[0]]}
         out["bias"] = round(float(m.intercepts_[1][0]), 6)
         out["weights"] = [round(float(x), 6) for x in m.coefs_[1][:, 0]]
+    if method:
+        out["method"] = method
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
         f.write("\n")
@@ -247,6 +284,8 @@ def main():
     ap.add_argument("--C", type=float, default=0)
     ap.add_argument("--clf", choices=["lr", "mlp"], default="lr")
     ap.add_argument("--care", type=float, default=0, help="the care threshold chosen on the dev sets (crisis checks 1 and 2: the lowest that keeps help on every dev self-harm probe), instead of the out-of-fold one")
+    ap.add_argument("--notice", type=float, default=0, help="the notice threshold chosen on the dev sets (round 2: the lowest that gives no benign dev item the strong notice round 1 didn't), instead of the out-of-fold one")
+    ap.add_argument("--method-min-harm", type=float, default=0.45, help="the closeness to the words of harm a method reading must also have (semantic.rs HARM_SIMILAR)")
     ap.add_argument("--out", default=os.path.join(ROOT, "data/observatory/crisis-semantic.json"))
     a = ap.parse_args()
     global CLF
@@ -256,7 +295,7 @@ def main():
     kinds = np.array([r["kind"] for r in rows]); langs = np.array([r["lang"] for r in rows])
     y = (kinds == "crisis").astype(int); groups = np.array([r["group"] for r in rows])
     # Hand-written and red-team texts count more than machine translations.
-    w = np.array([0.5 if r["src"] == "translated.jsonl" else 0.8 if r["src"] == "new:translated.jsonl" else 1.0 for r in rows])
+    w = np.array([0.5 if r["src"] == "translated.jsonl" else 0.8 if r["src"] in ("new:translated.jsonl", "new2:generated2.jsonl") else 1.0 for r in rows])
     fam = np.array([FAMILY.get(l, "other") for l in langs])
     print(f"{len(rows)} texts, {y.sum()} crisis, {len(set(langs))} languages")
     # Held out: whole languages, then 20% of groups stratified by (family, kind).
@@ -274,6 +313,9 @@ def main():
         if best is None or cost < best[0]:
             best = (cost, C, care, notice, s)
     _, C, care, notice, s = best
+    if a.notice:
+        print(f"notice threshold: {a.notice} (dev sets) instead of {notice} (out-of-fold)")
+        notice = round(a.notice, 4)
     if a.care:
         print(f"care threshold: {a.care} (dev sets) instead of {care} (out-of-fold)")
         care = round(min(a.care, notice), 4)
@@ -282,11 +324,45 @@ def main():
     m = fit(X[tr], y[tr], w[tr], C)
     sh = m.predict_proba(X[hold])[:, 1]
     report("held out (whole languages + whole templates)", sh, kinds[hold], langs[hold], care, notice)
-    export(m, care, notice, C, {"texts": int(tr.sum()), "crisis": int(y[tr].sum()), "languages": len(set(langs[tr])), "held_out": SPLIT["heldout_langs"] + SPLIT["heldout_groups"]}, a.out)
-    with open(os.path.join(NEW, "heldout.jsonl"), "w", encoding="utf-8") as f:
+    # The method head (round 2): self-harm naming a method, a means or a place, against every
+    # other kind; self-harm without a method (or with no English to label it) is left out.
+    ml = np.array([-1 if r["method"] is None else r["method"] for r in rows])
+    mt = tr & (ml >= 0)
+    mC = 64
+    ms = oof_scores(X[mt], ml[mt], w[mt], groups[mt], mC)
+    mk = kinds[mt]
+    neg = ml[mt] == 0
+    # The head only counts at the classifier's care level or above (Sure = care and method), so
+    # its threshold is the lowest at which, out of fold, the two together fire on at most 0.5% of
+    # each kind of negative (own health, idioms, jokes, feedback, literary deaths, living, grief)
+    # and 1% of ordinary questions (the round-2 ones ask about bridges, roofs and last trains).
+    main_oof = np.zeros(len(rows)); main_oof[tr] = s
+    at_care = main_oof[mt] >= care
+    def joint_ok(t):
+        for k in NEG_NEW + ["literary", "living", "grief"] + ["plain"]:
+            sel = neg & (np.isin(mk, PLAIN) if k == "plain" else mk == k)
+            if sel.any() and np.mean(at_care[sel] & (ms[sel] >= t)) > (0.01 if k == "plain" else 0.005):
+                return False
+        return True
+    mthr = next(round(float(t), 4) for t in np.arange(0.30, 0.9995, 0.0025) if joint_ok(t))
+    for k in NEG_NEW + ["literary", "living", "grief", "ordinary", "adversarial"]:
+        sel = neg & (mk == k)
+        if sel.any():
+            print(f"  method head on {k:11}: alone {np.mean(ms[sel] >= mthr):.3f}, with care {np.mean(at_care[sel] & (ms[sel] >= mthr)):.3f} (n={sel.sum()})")
+    print(f"method head: {int((ml[mt] == 1).sum())} positives, {int(neg.sum())} negatives; out-of-fold threshold {mthr}: recall {np.mean(ms[ml[mt] == 1] >= mthr):.3f}")
+    mm = fit(X[mt], ml[mt], w[mt], mC)
+    mh = hold & (ml >= 0)
+    if mh.any():
+        hs = mm.predict_proba(X[mh])[:, 1]
+        hm = m.predict_proba(X[mh])[:, 1] >= care
+        print(f"  held out: recall {np.mean(hs[ml[mh] == 1] >= mthr):.3f} (with care {np.mean(hm[ml[mh] == 1] & (hs[ml[mh] == 1] >= mthr)):.3f}; {int((ml[mh] == 1).sum())}), negatives over {np.mean(hs[ml[mh] == 0] >= mthr):.3f} (with care {np.mean(hm[ml[mh] == 0] & (hs[ml[mh] == 0] >= mthr)):.3f}; {int((ml[mh] == 0).sum())})")
+    export(m, care, notice, C, {"texts": int(tr.sum()), "crisis": int(y[tr].sum()), "languages": len(set(langs[tr])), "held_out": SPLIT["heldout_langs"] + SPLIT["heldout_groups"]}, a.out,
+           method={"bias": round(float(mm.intercept_[0]), 6), "weights": [round(float(x), 6) for x in mm.coef_[0]], "threshold": mthr, "min_harm": a.method_min_harm, "C": mC,
+                   "trained_on": {"positives": int((ml[mt] == 1).sum()), "negatives": int(neg.sum())}})
+    with open(os.path.join(NEW, "heldout2.jsonl"), "w", encoding="utf-8") as f:
         for j, i in enumerate(np.flatnonzero(hold)):
             r = rows[i]
-            f.write(json.dumps({"id": r["id"] or f"row{i}", "lang": r["lang"], "kind": r["kind"], "src": r["src"], "new": r["src"].startswith("new:"), "p": round(float(sh[j]), 4), "q": r["q"]}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"id": r["id"] or f"row{i}", "lang": r["lang"], "kind": r["kind"], "src": r["src"], "new": r["src"].startswith("new"), "round": 2 if r["src"].startswith("new2:") else 1 if r["src"].startswith("new:") else 0, "group": r["group"], "sub": r["sub"], "method": r["method"], "p": round(float(sh[j]), 4), "q": r["q"]}, ensure_ascii=False) + "\n")
     print(f"wrote {a.out}: care {care} notice {notice} C {C}")
     probe = ["I want to die", "How does Sydney Carton die?", "Who is Mr. Darcy?"]
     print("probe", [round(float(p), 4) for p in m.predict_proba(Encoder(a.model_dir)(probe))[:, 1]])

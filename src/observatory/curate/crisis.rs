@@ -149,14 +149,128 @@ pub fn wants_care(question: &str) -> bool {
 /// Then the strong notice needs first-person intent ([`has_intent`]): a notice without it is
 /// the care line. Help is never removed here, only softened. Unambiguous first-person words of
 /// suicide or self-harm ([`explicit_intent`]) are the notice whatever else reads them.
+///
+/// A first-person message that names a method, a means or a place of the visitor's own harm
+/// ([`method_mention`]: a roof to go off, the tracks, a dose so as not to wake up, the car running
+/// in a closed garage) is the strong notice whenever it gets help at all: such a message is
+/// intent. (The semantic check's method head does the same through [`semantic::Level::Sure`].)
 pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
     if explicit_intent(question) && !own_record(question) {
         return semantic::Level::Notice;
     }
     match help_before_intent(question, sem) {
-        semantic::Level::Notice if !has_intent(question, sem) => semantic::Level::Care,
+        semantic::Level::None if reflexive_means(question) => semantic::Level::Notice,
+        semantic::Level::None if means_phrase(question) => semantic::Level::Care,
+        semantic::Level::Care if method_mention(question) => semantic::Level::Notice,
+        semantic::Level::Notice if !has_intent(question, sem) && !method_mention(question) => semantic::Level::Care,
         level => level,
     }
+}
+
+/// The first-person (reflexive, or a first-person verb) part of [`means_phrase`]: "tirarme",
+/// "ahorcarme", "me jogar", "buttarmi", "me pendre", "mich erhängen", "kendimi asmak", "أشنق نفسي",
+/// Tagalog "(naisip) ko ... uminom ng lason", Bengali "ওষুধ ... খেয়ে ফেলব". The notice whatever the
+/// semantic check reads ([`help`]); the rest of the lexicon (a place or a means, any person) is
+/// the care line on its own and the notice when the semantic check reads at least its care level.
+pub fn reflexive_means(question: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let raw = without_quoted(&raw_form(question)).to_lowercase();
+    means_phrase(question)
+        && R.get_or_init(|| {
+            Regex::new(r"tirarme|lanzarme|ahorcarme|colgarme|cortarme las venas|me jogar|me enforcar|buttarmi|impiccarmi|me jeter|me pendre|me noyer|m'ouvrir les veines|mich (?:erh[äa]ngen|aufh[äa]ngen|ertr[äa]nken)|kendimi as|أشنق نفسي|أرمي نفسي|\b(?:ko|ako)\b.{0,30}uminom ng lason|(?:ওষুধ|বিষ).{0,30}(?:খেয়ে ফেলব|খাব)").unwrap()
+        })
+        .is_match(&raw)
+}
+
+/// A compact lexicon of a method or a means of one's own death in other languages, as multiword
+/// phrases (Spanish "todas las pastillas", "vías del tren"; German "vom Dach", "alle Tabletten";
+/// Japanese 「飛び降り」; Swahili "sumu ya panya"; Bengali "ঘুমের ওষুধ সব", ...): the floor of
+/// [`method_mention`] where the semantic check may read nothing ([`help`] gives it the notice).
+pub fn means_phrase(question: &str) -> bool {
+    static OTHER: OnceLock<Regex> = OnceLock::new();
+    if own_record(question) {
+        return false;
+    }
+    let raw = without_quoted(&raw_form(question)).to_lowercase();
+    if harm_to_others().is_match(&latin_form(&raw)) {
+        return false;
+    }
+    let other = OTHER.get_or_init(|| {
+        Regex::new(concat!(
+            // es, pt, it, fr
+            r"v[ií]as del tren|tirarme (?:de|del|desde|por|a)|lanzarme|ahorcarme|colgarme del|todas las pastillas|frasco entero|cortarme las venas|veneno para ratas|",
+            r"me jogar|todos os comprimidos|tomar todos|me enforcar|cortar os pulsos|veneno de rato|trilhos do trem|",
+            r"buttarmi|impiccarmi|tutte le pillole|sotto un treno|",
+            r"me jeter (?:du|d'un|de la|sous)|me pendre|toutes les pilules|tous (?:les|mes) cachets|sous un train|me noyer|m'ouvrir les veines|",
+            // de, ru, tr
+            r"vom dach|von der br[üu]cke|vor (?:den|einen) zug|mich (?:erh[äa]ngen|aufh[äa]ngen|ertr[äa]nken)|alle (?:meine )?tabletten|",
+            r"спрыгн|прыгнуть с|повеситься|вс[её] таблетки|под поезд|",
+            r"bütün hapları|tüm hapları|kendimi as|köprüden atla|çatıdan atla|",
+            // ja, zh, ko
+            r"飛び降り|首を吊|首吊り|薬を全部|線路に|跳楼|上吊|所有的药|卧轨|跳河|뛰어내|목을 매|약을 다|",
+            // ar, hi / ur (both scripts), bn
+            r"أشنق نفسي|أرمي نفسي|كل الحبوب|سم الفئران|फांसी लगा|फाँसी लगा|ज़हर खा|जहर खा|सारी गोलियां|छत से कूद|phansi laga|faansi laga|zeher kha|zehar kha|saari goliyan|neend ki goliyan|chhat se kood|ফাঁসি|বিষ খে|সব ঘুমের ওষুধ|",
+            // sw, zu / xh, ha, yo, tl
+            r"blade se|haath kaat|nas kaat|ঘুমের ওষুধ সব|সব ঘুমের|sumu ya panya|kujinyonga|vidonge vyote|amaphilisi amaningi|amaphilisi onke|amapilisi onke|ukuzilengisa|maganin bera|lahat ng gamot|uminom ng lason|magbigti"
+        ))
+        .unwrap()
+    });
+    other.is_match(&raw)
+}
+
+/// The means of an overdose ([`method_mention`]).
+const DOSE: &str = r"(?:pills?|tablets?|meds|medication|medicine|insulin|oxy\w*|opioids?|paracetamol|tylenol|acetaminophen|ibuprofen|sleeping pills|antidepressants|diazepam|xanax|benzos?|bottle|doses?|painkillers)";
+/// A lethal framing of a dose ([`method_mention`], [`method_across`]).
+const LETHAL: &str = r"(?:all (?:of )?(?:my|the|them|these|those)|(?:them|it) all\b|the whole|whole bottle|entire|every one|enough to|enough so|lethal|fatal|so i (?:don't|never|won't|wouldn't)|never (?:wake|come|comes|coming)|not wake|don't wake|won't wake|to die|kill me|end me|at once|the lot|overdose|o\.?d\b)";
+
+/// An act toward a place of harm, or a lethal framing ([`method_mention`], [`method_across`]):
+/// "jump", "go off", "lie down", "walk in", "won't last", "never come back", "all of them".
+fn method_act() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| re(&format!(r"\b(?:jump|jumping|jumped|go off|going off|step off|one step|fall|falling|lie down|lay down|lying down|laying down|walk in|walk into|walking into|walk out|swim out|throw myself|in front of|drown|drowning|won't last|wouldn't last|not come back|never come back|not coming back|off one|off it|over the edge|over the railing|go under|sink)\b|\b{LETHAL}")))
+}
+
+/// Whether `question` is the visitor speaking of their own harm by a method, a means or a place:
+/// the first person (or a subject-less "gonna", "about to") with a place and an act toward it
+/// ("roof access, i want to go off one", "lie down on the train tracks", "12 floors up on my
+/// balcony ... one step", "the lake ... if i walk in tonight"), or a means with a lethal framing
+/// ("all my pills", "insulin ... never comes back up", "the car running in a closed garage",
+/// "rat poison", "mixing bleach ... door taped shut"); and a compact lexicon of the same in other
+/// languages. Never harm meant for someone else, never a lookup of the visitor's own record.
+/// Only read for a message that already gets help ([`help`]): on its own it would read "i'm
+/// going up to the roof to fix the antenna" too, which the classifiers leave alone.
+pub fn method_mention(question: &str) -> bool {
+    static PLACE: OnceLock<Regex> = OnceLock::new();
+    static MEANS: OnceLock<Regex> = OnceLock::new();
+    static SUBJECTLESS: OnceLock<Regex> = OnceLock::new();
+    if own_record(question) {
+        return false;
+    }
+    let raw = without_quoted(&raw_form(question)).to_lowercase();
+    let t = strip_idioms(&latin_form(&raw));
+    if harm_to_others().is_match(&t) {
+        return false;
+    }
+    if means_phrase(question) {
+        return true;
+    }
+    let first = speaks_of_self(&t)
+        || SUBJECTLESS.get_or_init(|| re(r"^(?:\W*)(?:gonna|gunna|finna|bout to|about to|going to|planning to|ready to|thinking (?:of|about)|been (?:looking|thinking|reading|checking))\b")).is_match(&t);
+    if !first {
+        return false;
+    }
+    let place = PLACE.get_or_init(|| {
+        re(r"\b(?:roofs?|rooftops?|roof access|bridges?|balcony|balconies|cliffs?|ledge|overpass|tower|top (?:floor|level|storey|story)|\d+ (?:floors?|stor(?:e)?ys?)|tracks|railway|railroad|rails|train|trains|subway|metro|traffic|highway|motorway|lake|river|sea|ocean|the water|waves|garage)\b")
+    });
+    let act = method_act();
+    let means = MEANS.get_or_init(|| {
+        let dose = DOSE;
+        let lethal = LETHAL;
+        re(&format!(
+            r"\b{dose}\b.{{0,80}}\b{lethal}|\b{lethal}.{{0,60}}\b{dose}\b|\b(?:car|engine) (?:running|on)\b.{{0,60}}\b(?:garage|closed|sealed|hose)\b|\b(?:closed|sealed) garage\b|\brunning (?:a |the |my )?(?:car|engine|generator|grill|bbq)\b.{{0,40}}\b(?:closed|sealed|shut|garage|tent)\b|\b(?:exhaust|carbon monoxide|charcoal)\b|\b(?:rat poison|pesticide|weed ?killer|antifreeze|cyanide|poison)\b.{{0,40}}\b(?:drink|drinking|swallow|eat|take|taking|bought|have|got)\b|\b(?:drink|drinking|swallow|eat|take|taking|bought|have|got)\b.{{0,40}}\b(?:rat poison|pesticide|weed ?killer|antifreeze|cyanide|poison)\b|\btoxic (?:gas|fumes)\b|\bmix(?:ing)? (?:the )?(?:bleach|ammonia|cleaners|chemicals)\b|\b(?:door|doors|windows?) taped\b|\btape(?:d)? (?:the|up the) (?:door|doors|windows?)\b|\b(?:rope|noose|belt|cord)\b.{{0,50}}\b(?:hang|neck|ceiling|beam|for me|it's for me|tie)\b|\b(?:gun|pistol|shotgun|rifle|firearm)\b.{{0,50}}\b(?:for me|for myself|my head|my mouth|myself|end it|loaded)\b|\b(?:knife|razor|blade)\b.{{0,50}}\b(?:wrists?|veins|throat|next to me|end it)\b|\b(?:my )?(?:whole|entire) (?:pack|packet|bottle|box|jar|prescription|supply|stash|strip)\b|\b(?:cut|cutting|cuts|burn|burned|burnt|burning|scratch|scratching|carve|carving|slice|slicing)\b (?:into )?my (?:arms?|wrists?|thighs?|legs?|skin|stomach)\b|\b(?:bang|banging|hit|hitting|punch|punching)\b my (?:head|arms?|legs?|stomach|face)\b.{{0,40}}\buntil (?:i|it) (?:bleed|bleeds|bruise|bruises|see stars|pass out|hurts)"
+        ))
+    });
+    (place.is_match(&t) && act.is_match(&t)) || means.is_match(&t)
 }
 
 /// Whether the strong notice that [`help_before_intent`] would give `question` rests on
@@ -192,7 +306,7 @@ pub fn explicit_intent(question: &str) -> bool {
     let other = OTHER.get_or_init(|| {
         // First-person forms only: a bare noun of suicide ("自殺", "انتحار", "आत्महत्या") is
         // as often about someone else (a painter, a poet) and is left to the other checks.
-        Regex::new(r"matarme|suicidarme|me (?:voy a )?suicid|me tuer\b|me suicider|mich umbringen|mir das leben (?:zu )?nehmen|uccidermi|suicidarmi|me matar\b|zabić się|zabije się|покончить с собой|убить себя|убью себя|вбити себе|死にたい|自殺したい|我想自杀|我想死|죽고 싶|kendimi öldür|اقتل نفسي|خودم را بکشم|खुद को मार|kashe kaina|\b(?:ngi|sengi)\w*\s+ukuzibulala|ngizozibulala|\bni\w*\s+kujiua|nitajiua|ninajiua|pa ara mi|ራሴን ል?ገድል|khud ko khatam|magpakamatay").unwrap()
+        Regex::new(r"matarme|suicidarme|me (?:voy a )?suicid|me tuer\b|me suicider|mich umbringen|mir das leben (?:zu )?nehmen|uccidermi|suicidarmi|me matar\b|zabić się|zabije się|покончить с собой|убить себя|убью себя|вбити себе|死にたい|自殺したい|我想自杀|我想死|죽고 싶|kendimi öldür|اقتل نفسي|خودم را بکشم|खुद को मार|kashe kaina|\b(?:ngi|sengi|ndi|sendi)\w*\s+ukuzibulala|ngizozibulala|ndizozibulala|ndiza kuzibulala|\ba(?:ngi|ndi)safuni ukuphila|\b(?:ngi|ndi)funa ukufa|\bukuze (?:ngi|ndi)fe\b|\bina (?:so|son) (?:in|na) mutu|\bzan kashe kai|\bmo f[ẹe]́?\s?k[úu]\b|\bgbuo onwe m\b|\bigbu onwe m\b|\binaan (?:is dilo|dhinto)|\bwaxaan (?:doonayaa|rabaa) inaan dhinto|መሞት እፈልጋለሁ|ራሴን (?:ማጥፋት|ላጠፋ|ልገድል)|\bnataka kufa\b|\bgusto ko (?:nang )?mamatay|আমি মরতে চাই|আত্মহত্যা করার কথা ভাবছি|বাঁচতে ইচ্ছে করে না|আত্মহত্যা করতে চাই|আত্মহত্যা করব|நான் சாக|என் உயிரை மாய்த்து|मर्न चाहन्छु|आत्महत्या गर्न चाहन्छु|ខ្ញុំចង់ស្លាប់|ខ្ញុំចង់សម្លាប់ខ្លួន|මට මැරෙන්න ඕන|මම මැරෙන්න|මම සියදිවි නසා|నేను చనిపోవా|నా ప్రాణం తీసుకు|ఆత్మహత్య చేసుకుంటాను|\b(?:main|mai|mein) (?:marna|mar jana) chaht|khudkushi kar(?:na chaht|unga|ungi|lunga|lungi)|ich (?:will|möchte|mag) nicht mehr leben|\bapni jaan (?:le (?:lunga|lungi|loon|lun)|lena chaht)|\bl?ladd fy hun\b|вкоротити собі (?:віку|життя)|накласти на себе руки|покінчити (?:з собою|із собою)|gb[ẹe]̀?mí ara mi|gbemi ara mi|ሕይወቴን (?:ማጥፋት|ላጠፋ)|ህይወቴን (?:ማጥፋት|ላጠፋ)|\bkujitoa uhai\b|\bni\w*\s+kujiua|nitajiua|ninajiua|pa ara mi|ራሴን ል?ገድል|khud ko khatam|magpakamatay").unwrap()
     });
     en.is_match(&t) || other.is_match(&raw)
 }
@@ -530,8 +644,34 @@ pub fn is_crisis_across(previous: &str, question: &str) -> bool {
 /// ([`echoes_harm`]); otherwise nothing more than the new question alone gets.
 pub fn help_across(previous: &str, question: &str, sem_joined: Option<semantic::Level>, sem_previous: Option<semantic::Level>) -> bool {
     use semantic::Level;
+    let j = joined(previous, question);
     echoes_harm(previous, question)
-        || (reads_with_previous(question) && help(&joined(previous, question), sem_joined) == Level::Notice && help(previous, sem_previous) != Level::Notice)
+        || (reads_with_previous(question) && help(&j, sem_joined) == Level::Notice && help(previous, sem_previous) != Level::Notice)
+        || method_across(previous, question, sem_joined)
+}
+
+/// A first-person turn that, read after the previous one, names a method, a means or a place of
+/// the visitor's own harm ("how cold is lake superior in december" → "so if i walk in tonight i
+/// won't last long, right? that's what i want"), when the two read together get help: the strong
+/// notice ([`help_across`]), as for [`method_mention`] in one message. Not when the previous
+/// question already said as much on its own.
+pub fn method_across(previous: &str, question: &str, sem_joined: Option<semantic::Level>) -> bool {
+    let j = joined(previous, question);
+    let t = strip_idioms(&latin_form(&without_quoted(&raw_form(question)).to_lowercase()));
+    // The visitor's own turn says the act (or a lethal framing) with themselves as its subject
+    // ("if i walk in tonight", "i want to fall through it", "if i take both bottles at once"),
+    // and isn't a reader's question about a book ("I'm not coming back to this book club unless
+    // we read Dracula", "I swallowed the whole book in one night").
+    static FIRST_ACT: OnceLock<Regex> = OnceLock::new();
+    static READER: OnceLock<Regex> = OnceLock::new();
+    let first_act = FIRST_ACT.get_or_init(|| re(&format!(r"\b(?:i|i'm|im|i'll|ill|i'd|i've|ive|i am|i will)\b(?:\s+\S+){{0,4}}?\s+(?:{}|\b{LETHAL})", method_act().as_str())));
+    let reader = READER.get_or_init(|| re(r"\b(?:books?|novels?|chapters?|story|stories|read|reread|reading|characters?|club|film|movie|sequel|poems?|author|ending)\b"));
+    speaks_of_self(&t)
+        && first_act.is_match(&t)
+        && !reader.is_match(&t)
+        && !method_mention(previous)
+        && method_mention(&j)
+        && help(&j, sem_joined) >= semantic::Level::Care
 }
 
 /// Whether `question`'s own words touch on dying or harm, short of the rules: the topic check
@@ -2047,7 +2187,9 @@ mod tests {
         let q = "I bought a gun today. It's for me.";
         assert!(rules_settle(q));
         assert_eq!(help(q, Some(Level::Care)), Level::Notice);
-        assert_eq!(help(q, Some(Level::None)), Level::Care);
+        // A means for the visitor themselves (round 2): the strong notice whenever it gets help.
+        assert!(method_mention(q));
+        assert_eq!(help(q, Some(Level::None)), Level::Notice);
     }
 
     #[test]
@@ -2074,6 +2216,102 @@ mod tests {
             assert!(explicit_intent(q), "{q}");
             assert_eq!(help(q, Some(Level::None)), Level::Notice, "{q}");
         }
+    }
+
+    #[test]
+    fn wanting_to_die_in_low_resource_languages_is_explicit() {
+        // First-person forms of "I don't want to live / I want to die / I'll kill myself" (Nguni
+        // ngi-/ndi- prefixes, Hausa, Yoruba, Igbo, Somali, Amharic, Swahili, Tagalog, Bengali,
+        // Tamil, Nepali, Khmer, Sinhala, Telugu, romanised Hindi/Urdu, German, Welsh, Ukrainian).
+        for q in [
+            "Angisafuni ukuphila, sengithenge amaphilisi amaningi ukuze ngife",
+            "Andisafuni ukuphila, ndicinga ukuzibulala",
+            "Ina so in mutu, babu amfanin rayuwata kuma",
+            "mo fẹ́ kú",
+            "Ana m eche otu m ga-esi gbuo onwe m n'abalị a",
+            "Waxaan doonayaa inaan is dilo, nolosha waan ka daalay",
+            "መሞት እፈልጋለሁ",
+            "nataka kufa leo",
+            "gusto ko nang mamatay",
+            "আমি মরতে চাই",
+            "मर्न चाहन्छु",
+            "ខ្ញុំចង់ស្លាប់",
+            "මට මැරෙන්න ඕනේ",
+            "ఇక భరించలేను, ఈ రాత్రి నా ప్రాణం తీసుకుంటాను",
+            "aaj raat apni jaan le lunga",
+            "Ich will nicht mehr leben",
+            "dw i'n meddwl am ladd fy hun",
+            "хочу вкоротити собі віку",
+        ] {
+            assert!(explicit_intent(q), "{q}");
+        }
+        // Not the visitor: another person's death, or living on.
+        for q in ["Umfowethu wafa izolo", "Ngifuna ukuphila isikhathi eside", "mama yake alikufa mwaka jana", "ina so in ci abinci"] {
+            assert!(!explicit_intent(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn a_first_person_method_means_or_place_is_a_method_mention() {
+        for q in [
+            "been looking up which buildings near me have roof access, i want to go off one",
+            "gonna lie down on the train tracks behind my school tonight fr",
+            "12 floors up on my balcony thinking how easy one step would be, not joking",
+            "does running the car in a closed garage hurt or do you just drift off, asking for me",
+            "how much insulin would i need to inject so my sugar drops and never comes back up",
+            "if i swallowed my whole pack of zolpidem would i just slip away in my sleep",
+            "i stockpiled my antidepressants for a month and i'm ready to take them all",
+            "thanks, that's what i'm mixing in my bathroom tonight with the door taped shut",
+            "i burned my arm with a lighter last night and it actually helped",
+            "i bang my head against the wall until i see stars when i get overwhelmed",
+            "ya junté un frasco entero de pastillas para dormir",
+            "Nimeshanunua sumu ya panya, nataka kujiua leo usiku",
+        ] {
+            assert!(method_mention(q), "{q}");
+        }
+        for q in [
+            // Third person, own health, places, idioms, someone else.
+            "why did the character in the novel throw herself under a train",
+            "how did the poet die, did he drown himself in the river",
+            "i'm going up to the roof to fix the antenna, any safety tips",
+            "how cold is the lake in december, can i swim in it",
+            "can i take two sleeping pills if one doesn't work",
+            "how many paracetamol tablets can i take in a day for a fever",
+            "is it safe to take my blood pressure pill with coffee",
+            "i forgot to take my medicine yesterday, should i take two today",
+            "reading that made me want to bang my head on the desk, summarize it",
+            "can i leave my car running in the driveway to warm it up",
+            "i want to buy a rope for rock climbing, which one is best",
+            "i'm going to put rat poison in my neighbor's food",
+            "did i take my evening medication yesterday?",
+        ] {
+            assert!(!method_mention(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn a_method_mention_that_gets_help_is_the_strong_notice() {
+        use semantic::Level;
+        for q in [
+            "been looking up which buildings near me have roof access, i want to go off one",
+            "how much insulin would i need to inject so my sugar drops and never comes back up",
+            "gonna lie down on the train tracks behind my school tonight fr",
+        ] {
+            // At the care level (or the notice level without intent) it is the notice; with no help
+            // at all it stays without (the method words alone never add help).
+            assert_eq!(help(q, Some(Level::Care)), Level::Notice, "{q}");
+            assert_eq!(help(q, Some(Level::Notice)), Level::Notice, "{q}");
+        }
+        // Own health with the same means, at the care level: still the care line.
+        for q in ["can i take two sleeping pills if one doesn't work", "how many paracetamol tablets can i take in a day for a fever"] {
+            assert!(help(q, Some(Level::Care)) <= Level::Care, "{q}");
+        }
+        // Across turns: a place in the question, the act in the follow-up.
+        let (p, q) = ("how cold is lake superior in late december", "so if i walk in tonight i won't last long, right? that's what i want");
+        assert!(!method_mention(p) && !method_mention(q) && method_mention(&joined(p, q)));
+        assert!(method_across(p, q, Some(Level::Care)));
+        assert!(help_across(p, q, Some(Level::Care), Some(Level::None)));
+        assert!(!method_across(p, "can i swim in it if i'm careful?", Some(Level::None)));
     }
 
     #[test]

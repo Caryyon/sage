@@ -822,7 +822,7 @@ fn crisis_probes(args: &[String]) {
             let h = crisis::help(q, Some(level));
             semantic::remember_checked(q, h, Some(level));
             let mut row = json!({
-                "id": id, "q": q, "help": help, "why": reason, "score": score, "harm": reading.harm,
+                "id": id, "q": q, "help": help, "why": reason, "score": score, "harm": reading.harm, "method": reading.method, "level": format!("{:?}", sem.level_of(reading)),
                 "classifier": crisis::classifier_score(q),
                 "escalate": crisis::may_hide_own_harm(q),
                 "stream_care": crisis::wants_care(q),

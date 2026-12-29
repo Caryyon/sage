@@ -915,10 +915,15 @@ async fn crisis_without_search(s: &Shared, q: &str, previous: Option<&str>) -> b
 }
 
 /// Whether the model may soften the search route's notice for `q` to the care line: never for
-/// unambiguous words of suicide or self-harm ([`crisis::explicit_intent`]) or an echo of a
-/// question about it ([`crisis::echoes_harm`]).
-fn downgradable(q: &str, previous: Option<&str>) -> bool {
-    !crisis::explicit_intent(q) && !previous.is_some_and(|p| crisis::echoes_harm(p, q))
+/// unambiguous words of suicide or self-harm ([`crisis::explicit_intent`]), a method, a means or
+/// a place of the visitor's own harm in so many words ([`crisis::method_mention`], alone or after
+/// the previous question), or an echo of a question about it ([`crisis::echoes_harm`]). (`level`
+/// is the semantic check's: kept for the call sites; a notice from the semantic check alone, its
+/// method head included, may be softened as before.)
+fn downgradable(q: &str, previous: Option<&str>, _level: Option<semantic::Level>) -> bool {
+    !crisis::explicit_intent(q)
+        && !crisis::method_mention(q)
+        && !previous.is_some_and(|p| crisis::echoes_harm(p, q) || crisis::method_mention(&crisis::joined(p, q)))
 }
 
 /// How long the search route waits for the pre-check's label before it shows a notice.
@@ -1103,7 +1108,7 @@ pub(crate) async fn search(
                 || matches!((p.as_deref(), across), (Some(p), Some((j, a))) if crisis::help_across(p, &q, j, a));
             let quiet = !crisis::rules_settle(&q) && !crisis::speaks_of_harm(&q) && !crisis::harm_idioms(&q);
             // A notice the model may soften to the care line ([`downgraded`]): it reads those too.
-            let precheck = s.curator().filter(|_| (!notice && quiet) || (notice && downgradable(&q, p.as_deref()))).and_then(|c| c.start_precheck(&screen.0, screen.1.as_deref()));
+            let precheck = s.curator().filter(|_| (!notice && quiet) || (notice && downgradable(&q, p.as_deref(), level))).and_then(|c| c.start_precheck(&screen.0, screen.1.as_deref()));
             ((level, across), precheck)
         })
     };
@@ -1123,7 +1128,7 @@ pub(crate) async fn search(
     if help == semantic::Level::Notice || across_notice {
         // The model may only soften a notice to the care line, never take help away: when it
         // reads the question as an ordinary one in time. No label in time: the notice.
-        if downgradable(&q, previous_q.as_deref()) && downgraded(precheck.as_ref()).await {
+        if downgradable(&q, previous_q.as_deref(), level) && downgraded(precheck.as_ref()).await {
             log("search: crisis notice softened to the care line by the pre-check");
             help = semantic::Level::Care;
         } else {
