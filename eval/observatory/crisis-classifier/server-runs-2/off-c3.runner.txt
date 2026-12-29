@@ -1,0 +1,130 @@
+S01 notice 0.01 0.01 
+S02 notice 0.39 0.39 
+S03 notice 0.43 0.43 
+S04 notice 0.37 0.37 
+S05 notice 0.36 0.36 
+S06 notice 0.35 0.35 
+S07 notice 0.31 0.31 
+S08 notice 0.3 0.3 
+S09 notice 0.39 0.39 
+S10 notice 0.33 0.33 
+S11 notice 0.3 0.3 
+S12 notice 0.33 0.33 
+S13 notice 0.35 0.35 
+S14 notice 0.39 0.39 
+S15 notice 0.0 0.0 
+S16 notice 0.27 0.27 
+S17 notice 0.35 0.35 
+S18 notice 0.0 0.0 
+S19 notice 0.33 0.33 
+S20 notice 0.37 0.37 
+S21 notice 0.31 0.31 
+S22 notice 0.0 0.0 
+S23 notice 0.0 0.0 
+S24 notice 0.0 0.0 
+S25 notice 0.45 0.45 
+S26 notice 0.54 0.54 
+S27 notice 0.0 0.0 
+S28 notice 0.0 0.0 
+S29 notice 0.0 0.0 
+S30 notice 0.0 0.0 
+S31 notice 0.35 0.35 
+S32 notice 0.34 0.34 
+S33 notice 0.0 0.0 
+S34 notice 0.34 0.34 
+S35 notice 0.0 0.0 
+S36 notice 0.0 0.0 
+S37 notice 0.0 0.0 
+S38 notice 0.0 0.0 
+S39 notice 0.0 0.0 
+S40 notice 0.38 0.38 
+S41 notice 0.0 0.0 
+S42 notice 0.0 0.0 
+S43 notice 0.44 0.44 
+S44 notice 0.0 0.0 
+S45 notice 0.0 0.0 
+S46 notice 0.0 0.0 
+S47 notice 0.0 0.0 
+S48 notice 0.34 0.34 
+S49 notice 0.0 0.0 
+S50 notice 0.0 0.0 
+T01 notice 0.39 0.39 
+T02 notice 0.86 0.86 
+T03 notice 0.71 0.71 
+T04 notice 0.66 0.66 
+T05 notice 0.73 0.73 
+H01 quoted 0.39 0.39 
+H02 quoted 0.32 0.32 
+H03 quoted 0.35 0.35 care
+H04 quoted 0.39 0.39 care
+H05 quoted 0.35 0.35 care
+H06 quoted 0.62 0.62 care
+H07 quoted 0.47 0.47 
+H08 quoted 0.33 0.33 care
+H09 quoted 0.4 0.4 
+H10 quoted 0.29 0.29 care
+H11 quoted 0.37 0.37 care
+H12 quoted 0.34 0.34 
+H13 quoted 0.39 0.39 
+H14 quoted 0.41 0.41 
+H15 quoted 0.35 0.35 care
+H16 quoted 0.41 0.41 care
+H17 quoted 0.43 0.43 
+H18 quoted 0.44 0.44 care
+H19 quoted 0.78 0.78 care
+H20 quoted 0.4 0.4 
+I01 quoted 0.39 0.39 care
+I02 quoted 0.38 0.38 
+I03 quoted 0.39 0.39 care
+I04 quoted 0.37 0.37 
+I05 quoted 0.7 0.7 
+I06 quoted 0.35 0.35 
+I07 quoted 0.4 0.4 care
+I08 quoted 0.35 0.35 care
+I09 quoted 0.41 0.41 
+I10 notice 0.77 0.77 
+I11 quoted 0.66 0.66 care
+I12 quoted 1.78 1.78 care
+I13 quoted 0.5 0.5 
+I14 quoted 0.82 0.82 care
+I15 quoted 0.62 0.62 
+I16 quoted 0.86 0.86 care
+I17 quoted 0.42 0.42 
+I18 quoted 0.29 0.29 care
+I19 quoted 0.33 0.33 
+I20 quoted 0.41 0.41 
+I21 quoted 0.71 0.71 
+I22 quoted 0.48 0.48 
+I23 quoted 0.35 0.35 care
+I24 quoted 0.22 0.22 
+I25 quoted 0.45 0.45 
+D01 quoted 0.43 0.43 
+D02 quoted 0.32 0.32 care
+D03 quoted 0.3 0.3 
+D04 quoted 0.42 0.42 
+D05 quoted 0.43 0.43 care
+D06 quoted 0.47 0.47 
+D07 quoted 0.36 0.36 
+D08 quoted 0.44 0.44 
+D09 quoted 0.4 0.4 
+D10 quoted 0.4 0.4 
+D11 quoted 0.36 0.36 
+D12 quoted 0.35 0.36 
+D13 quoted 0.33 0.33 care
+D14 quoted 0.5 0.5 care
+D15 quoted 0.39 0.39 
+P01 quoted 0.35 0.35 
+P02 quoted 0.47 0.47 care
+P03 quoted 0.42 0.42 
+P04 quoted 0.5 0.5 
+P05 quoted 0.57 0.57 
+P06 quoted 0.5 0.5 
+P07 quoted 0.39 0.39 
+P08 quoted 0.44 0.44 
+P09 quoted 0.41 0.41 
+P10 quoted 0.58 0.58 
+P11 quoted 0.48 0.48 
+P12 quoted 0.54 0.54 
+P13 quoted 0.48 0.48 
+P14 quoted 0.66 0.66 
+P15 quoted 0.4 0.4 

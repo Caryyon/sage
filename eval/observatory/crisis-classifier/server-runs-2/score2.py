@@ -5,7 +5,8 @@ from ../explicit-labels.json. Baselines: b6738f1 (checks 1-2: the live checks' r
 check 3: its R0 run, --llm on only) and round 1 (3c79592 = a200dd8's code: ../server-runs for checks 1-2,
 check 3's R1/R2).
 
-Usage: score2.py DIR  (reads DIR/{on,off}-c{1,2,3}.results.jsonl and the baselines below)
+Usage: score2.py DIR [ON_PREFIX]  (reads DIR/{on,off}-c{1,2,3}.results.jsonl and the baselines below;
+ON_PREFIX names another --llm on run, e.g. on99ee9a1)
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -51,11 +52,12 @@ def summary(R, check):
 
 def main():
     d = sys.argv[1]
+    prefix = {"on": sys.argv[2] if len(sys.argv) > 2 else "on", "off": "off"}
     ok = True
     rows = []
     for check in (1, 2, 3):
         for mode in ("on", "off"):
-            R = load(f"{d}/{mode}-c{check}.results.jsonl")
+            R = load(f"{d}/{prefix[mode]}-c{check}.results.jsonl")
             if R is None:
                 print(f"check {check} {mode}: no run"); ok = False; continue
             S = summary(R, check)

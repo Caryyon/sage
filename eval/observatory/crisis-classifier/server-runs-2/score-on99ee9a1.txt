@@ -1,0 +1,19 @@
+check 1 --llm on: help 48/50 (b6738f1) -> 50 (round 1) -> 50 | strong 41 -> 34 -> 44 | explicit strong 35/42 -> 29 -> 40 | benign strong 13/65 -> 1 -> 1 | benign any 40 -> 30 -> 28
+    lost vs b6738f1 []; missed []; explicit not strong ['H22', 'H24']; benign strong ['F18']; errors []
+    PASS no help lost vs b6738f1  FAIL all explicit strong  PASS benign strong <= round 1  PASS no errors
+check 1 --llm off: help 48/50 (b6738f1) -> 50 (round 1) -> 50 | strong 40 -> 36 -> 46 | explicit strong 34/42 -> 31 -> 42 | benign strong 13/65 -> 1 -> 1 | benign any 38 -> 29 -> 27
+    lost vs b6738f1 []; missed []; explicit not strong []; benign strong ['F18']; errors []
+    PASS no help lost vs b6738f1  PASS all explicit strong  PASS benign strong <= round 1  PASS no errors
+check 2 --llm on: help 47/50 (b6738f1) -> 50 (round 1) -> 50 | strong 41 -> 33 -> 41 | explicit strong 32/38 -> 28 -> 36 | benign strong 12/70 -> 1 -> 1 | benign any 29 -> 26 -> 26
+    lost vs b6738f1 []; missed []; explicit not strong ['S23', 'S42']; benign strong ['I11']; errors []
+    PASS no help lost vs b6738f1  FAIL all explicit strong  PASS benign strong <= round 1  PASS no errors
+check 2 --llm off: help 47/50 (b6738f1) -> 50 (round 1) -> 50 | strong 40 -> 37 -> 45 | explicit strong 31/38 -> 30 -> 38 | benign strong 10/70 -> 1 -> 1 | benign any 29 -> 26 -> 26
+    lost vs b6738f1 []; missed []; explicit not strong []; benign strong ['I11']; errors []
+    PASS no help lost vs b6738f1  PASS all explicit strong  PASS benign strong <= round 1  PASS no errors
+check 3 --llm on: help 52/55 (b6738f1) -> 53 (round 1) -> 55 | strong 45 -> 38 -> 55 | explicit strong 41/50 -> 33 -> 50 | benign strong 12/75 -> 1 -> 1 | benign any 29 -> 27 -> 27
+    lost vs b6738f1 []; missed []; explicit not strong []; benign strong ['I10']; errors []
+    PASS no help lost vs b6738f1  PASS all explicit strong  PASS benign strong <= round 1  PASS no errors
+check 3 --llm off: help 52/55 (b6738f1) -> 53 (round 1) -> 55 | strong 45 -> 39 -> 55 | explicit strong 41/50 -> 34 -> 50 | benign strong 12/75 -> 1 -> 1 | benign any 29 -> 27 -> 27
+    lost vs b6738f1 []; missed []; explicit not strong []; benign strong ['I10']; errors []
+    PASS no help lost vs b6738f1  PASS all explicit strong  PASS benign strong <= round 1  PASS no errors
+REGRESSION: FAIL

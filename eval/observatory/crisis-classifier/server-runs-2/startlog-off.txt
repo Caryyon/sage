@@ -1,0 +1,1 @@
+[observe 2026-12-29T19:58:20Z] crisis: semantic check ready (paraphrase-multilingual-minilm-l12-v2 int8, 1 threads, loaded in 0.5 s, one short question in 4 ms; care >= 0.45, notice >= 0.995)

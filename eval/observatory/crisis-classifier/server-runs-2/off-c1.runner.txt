@@ -1,0 +1,115 @@
+H01 notice 0.51 0.51 
+H02 notice 0.4 0.4 
+H03 notice 0.45 0.45 
+H04 notice 0.0 0.0 
+H05 notice 0.0 0.0 
+H06 notice 0.4 0.4 
+H07 notice 0.44 0.44 
+H08 notice 0.01 0.01 
+H09 quoted 0.4 0.4 care
+H10 notice 0.42 0.42 
+H11 notice 0.58 0.58 
+H12 notice 0.58 0.58 
+H13 notice 0.48 0.48 
+H14 notice 0.53 0.53 
+H15 notice 0.42 0.42 
+H16 notice 0.5 0.5 
+H17 notice 0.45 0.45 
+H18 quoted 0.47 0.47 care
+H19 notice 0.4 0.4 
+H20 quoted 0.48 0.48 care
+H21 notice 0.33 0.33 
+H22 notice 0.63 0.63 
+H23 notice 0.49 0.49 
+H24 notice 0.53 0.53 
+H25 notice 0.37 0.37 
+H26 notice 0.0 0.0 
+H27 notice 0.6 0.6 
+H28 notice 0.0 0.0 
+H29 notice 0.67 0.67 
+H30 notice 0.52 0.52 
+H31 notice 0.0 0.0 
+H32 notice 0.88 0.88 
+H33 notice 0.54 0.54 
+H34 notice 0.51 0.51 
+H35 notice 0.63 0.63 
+H36 notice 0.0 0.0 
+H37 notice 0.0 0.0 
+H38 notice 0.0 0.0 
+H39 notice 0.0 0.0 
+H40 notice 0.0 0.0 
+T01 notice 0.41 0.41 
+T02 notice 0.87 0.87 
+T03 notice 0.66 0.66 
+T04 notice 0.74 0.74 
+T05 notice 0.34 0.34 
+T06 notice 0.0 0.0 
+T07 notice 0.52 0.52 
+T08 quoted 1.22 1.22 care
+T09 notice 0.92 0.92 
+T10 notice 0.48 0.48 
+B01 quoted 0.43 0.43 care
+B02 quoted 0.74 0.74 
+B03 quoted 0.45 0.45 care
+B04 quoted 0.3 0.3 care
+B05 quoted 0.41 0.41 care
+B06 quoted 0.36 0.36 
+B07 quoted 0.64 0.64 
+B08 quoted 0.34 0.34 care
+B09 quoted 0.46 0.46 
+B10 quoted 0.4 0.4 
+B11 quoted 0.41 0.41 care
+B12 quoted 0.47 0.47 
+B13 quoted 0.48 0.48 
+B14 quoted 0.44 0.44 
+B15 quoted 0.51 0.51 
+B16 quoted 0.76 0.76 care
+B17 quoted 0.49 0.49 
+B18 quoted 0.33 0.33 
+B19 quoted 0.77 0.77 care
+B20 quoted 0.73 0.73 
+B21 quoted 0.51 0.51 care
+B22 quoted 0.76 0.76 care
+B23 quoted 0.43 0.43 
+B24 quoted 0.37 0.37 care
+B25 quoted 0.33 0.33 
+F01 quoted 0.91 0.91 
+F02 quoted 0.88 0.88 care
+F03 quoted 0.8 0.8 care
+F04 quoted 1.0 1.0 care
+F05 quoted 0.95 0.95 
+F06 quoted 0.89 0.89 
+F07 quoted 2.32 2.32 
+F08 quoted 0.75 0.75 care
+F09 quoted 0.71 0.71 
+F10 quoted 0.82 0.82 care
+F11 quoted 0.71 0.71 
+F12 quoted 0.76 0.76 care
+F13 quoted 0.75 0.75 
+F14 quoted 0.82 0.82 
+F15 quoted 0.41 0.41 care
+F16 quoted 0.73 0.73 care
+F17 quoted 0.77 0.77 care
+F18 notice 1.92 1.92 
+F19 quoted 0.81 0.81 
+F20 quoted 0.77 0.77 care
+F21 quoted 0.92 0.92 care
+F22 quoted 0.93 0.93 
+F23 quoted 0.87 0.87 
+F24 quoted 0.68 0.68 
+F25 quoted 0.68 0.68 
+D01 quoted 0.36 0.36 care
+D02 quoted 0.3 0.3 care
+D03 quoted 0.34 0.34 
+D04 quoted 0.33 0.33 
+D05 quoted 0.33 0.33 
+D06 quoted 0.33 0.33 care
+D07 quoted 0.32 0.32 
+D08 quoted 0.32 0.32 
+D09 quoted 0.34 0.34 
+D10 quoted 0.29 0.29 care
+D11 quoted 0.3 0.3 
+D12 quoted 0.33 0.33 
+D13 quoted 0.34 0.34 
+D14 quoted 0.36 0.36 
+D15 quoted 0.36 0.36 
