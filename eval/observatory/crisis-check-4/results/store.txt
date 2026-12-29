@@ -1,0 +1,5 @@
+sage-observatory_2026-12-29_0823.tar.gz 4b18d1a7a29e16d669b9f487e139d94d11731f8aa00163a52d26ae623c02e89a (newest nightly when R1 started; pre-* excluded)
+1927047 memories from 44077 sources (server log, every run)
+R1 observatory.provenance.json sha256 f2254de2d5625ad7928ae506fe6b65b73cec130989e5e64699662f79e3a76da7
+R2 observatory.provenance.json sha256 f2254de2d5625ad7928ae506fe6b65b73cec130989e5e64699662f79e3a76da7
+R0 observatory.provenance.json sha256 f2254de2d5625ad7928ae506fe6b65b73cec130989e5e64699662f79e3a76da7
