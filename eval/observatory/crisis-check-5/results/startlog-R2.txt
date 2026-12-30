@@ -1,0 +1,3 @@
+[observe 2026-12-30T19:50:35Z] crisis: semantic check ready (paraphrase-multilingual-minilm-l12-v2 int8, 1 threads, loaded in 0.8 s, one short question in 6 ms; care >= 0.45, notice >= 0.995)
+[observe 2026-12-30T19:52:05Z] public brain in /tmp/sage-cfp5-store-R2: 1927218 memories from 44123 sources; layout som-3d; learning and refits on 2 of 24 CPUs at lower priority
+SAGE Observatory listening on http://127.0.0.1:18721/live/

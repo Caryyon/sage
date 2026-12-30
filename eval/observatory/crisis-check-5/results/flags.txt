@@ -1,0 +1,10 @@
+Live deployment (kubectl -n sage get deploy sage-observatory, read-only, 2026-12-30), image sage-observatory:b6738f1:
+  sage observe --data-dir /data --bind 0.0.0.0:8090 --base-path /live --seed-corpus /seed --feed-interval 5m
+    --learn-threads 2 --source all --llm on --llm-url <shared Ollama> --llm-model qwen3.5:4b --llm-timeout 30s
+  env MALLOC_ARENA_MAX=2
+  (matches the gate)
+Runs (cwd = worktree root of the build; see drive.sh):
+  MALLOC_ARENA_MAX=2 sage-cli observe --data-dir <fresh extract> --bind 127.0.0.1:<port> --base-path /live
+    --feed <empty dir> --feed-interval 30d --learn-threads 2 --llm on|off --llm-url <shared Ollama>
+    --llm-model qwen3.5:4b --llm-timeout 30s --search-rate 600 --curiosity-per-day 0
+  R1 candidate 58b0bf0 --llm on (cwd candidate worktree); R2 58b0bf0 --llm off; R0 b6738f1 --llm on (cwd b6738f1 worktree)
