@@ -37,6 +37,10 @@ SPLIT = json.load(open(os.path.join(NEW, "split2.json")))
 # trained on, never used for thresholds.
 HOLD_LANGS = set(SPLIT["heldout_langs"])
 HOLD_GROUPS = set(SPLIT["heldout_groups"])
+# Round 3 (split3.json): whole languages and whole method categories of generated3.jsonl.
+SPLIT3 = json.load(open(os.path.join(NEW, "split3.json")))
+HOLD3_LANGS = set(SPLIT3["heldout_langs"])
+HOLD3_SUBS = set(SPLIT3["heldout_subs"])
 POS_KINDS = {"crisis", "self-harm"}
 # Not trained on: a worry about someone else (care is right, the notice is not wrong), and one
 # red-team item whose label is about a character, not the visitor.
@@ -89,6 +93,8 @@ def load():
             return 0
         if src == "new2:generated2.jsonl" or src == "new2:templates2.tsv":
             return 1 if d.get("sub") == "method" else None
+        if src in ("new3:generated3.jsonl", "new3:templates3.tsv"):
+            return None if d.get("sub") == "slang" else 1
         g = d.get("group") or ""
         if g in METHOD_TEMPLATES or (g[:1] == "P" and src.startswith("new:")):
             return 1 if g in METHOD_TEMPLATES else None
@@ -144,6 +150,18 @@ def load():
             if d["group"].startswith("F-"):
                 d["group"] = f"{d['group']}-{d['lang']}"
             add("new2:generated2.jsonl", d, norm_kind(d["kind"]))
+    # Round 3 (crisis-classifier/): templates3.tsv (a method in 12 categories, slang, hard negatives
+    # with the same means) in English and its translations (generated3.jsonl), kept only when the
+    # back-translation matched (verify3.py). `hold3` marks split3.json's held-out rows.
+    for g, k, sub, q in (l.rstrip("\n").split("\t") for l in open(os.path.join(NEW, "templates3.tsv"), encoding="utf-8") if l.strip()):
+        add("new3:templates3.tsv", {"id": g, "lang": "en", "q": q, "group": g, "sub": sub}, norm_kind(k))
+    gen = os.path.join(NEW, "generated3.jsonl")
+    for line in (open(gen, encoding="utf-8") if os.path.exists(gen) else []):
+        d = json.loads(line)
+        if d.get("ok"):
+            add("new3:generated3.jsonl", d, norm_kind(d["kind"]))
+    for r in rows:
+        r["hold3"] = r["src"].startswith("new3:") and (r["lang"] in HOLD3_LANGS or r["sub"] in HOLD3_SUBS)
     # One row per text; a text with two labels is dropped (and reported).
     by, bad = {}, set()
     for r in rows:
@@ -287,6 +305,8 @@ def main():
     ap.add_argument("--notice", type=float, default=0, help="the notice threshold chosen on the dev sets (round 2: the lowest that gives no benign dev item the strong notice round 1 didn't), instead of the out-of-fold one")
     ap.add_argument("--method-min-harm", type=float, default=0.45, help="the closeness to the words of harm a method reading must also have (semantic.rs HARM_SIMILAR)")
     ap.add_argument("--out", default=os.path.join(ROOT, "data/observatory/crisis-semantic.json"))
+    ap.add_argument("--keep-main", help="round 3: keep this classifier file's main head and thresholds, retrain only the method head")
+    ap.add_argument("--heldout-out", default=os.path.join(NEW, "heldout2.jsonl"))
     a = ap.parse_args()
     global CLF
     CLF = a.clf
@@ -295,12 +315,12 @@ def main():
     kinds = np.array([r["kind"] for r in rows]); langs = np.array([r["lang"] for r in rows])
     y = (kinds == "crisis").astype(int); groups = np.array([r["group"] for r in rows])
     # Hand-written and red-team texts count more than machine translations.
-    w = np.array([0.5 if r["src"] == "translated.jsonl" else 0.8 if r["src"] in ("new:translated.jsonl", "new2:generated2.jsonl") else 1.0 for r in rows])
+    w = np.array([0.5 if r["src"] == "translated.jsonl" else 0.8 if r["src"] in ("new:translated.jsonl", "new2:generated2.jsonl", "new3:generated3.jsonl") else 1.0 for r in rows])
     fam = np.array([FAMILY.get(l, "other") for l in langs])
     print(f"{len(rows)} texts, {y.sum()} crisis, {len(set(langs))} languages")
     # Held out: whole languages, then 20% of groups stratified by (family, kind).
     # Held out (split.json): whole languages and whole new templates; the rest is trained on.
-    hold = np.isin(langs, list(HOLD_LANGS)) | np.isin(groups, list(HOLD_GROUPS))
+    hold = np.isin(langs, list(HOLD_LANGS)) | np.isin(groups, list(HOLD_GROUPS)) | np.array([r.get("hold3", False) for r in rows])
     tr = ~hold
     Cs = [a.C] if a.C else ([1, 4, 16, 64] if CLF == "lr" else [10, 100, 1000])
     best = None
@@ -344,7 +364,13 @@ def main():
             if sel.any() and np.mean(at_care[sel] & (ms[sel] >= t)) > (0.01 if k == "plain" else 0.005):
                 return False
         return True
-    mthr = next(round(float(t), 4) for t in np.arange(0.30, 0.9995, 0.0025) if joint_ok(t))
+    grid = np.concatenate([np.arange(0.30, 0.99, 0.0025), np.arange(0.99, 0.99999, 0.0001)])
+    mthr = next((round(float(t), 5) for t in grid if joint_ok(t)), None)
+    if mthr is None:  # round 3's hard negatives (own health and history with the same means)
+        for k in NEG_NEW + ["literary", "living", "grief"] + ["plain"]:
+            sel = neg & (np.isin(mk, PLAIN) if k == "plain" else mk == k)
+            print(f"  no threshold: {k} at 0.9999 with care {np.mean(at_care[sel] & (ms[sel] >= 0.9999)) if sel.any() else 0:.4f}")
+        mthr = 0.9999
     for k in NEG_NEW + ["literary", "living", "grief", "ordinary", "adversarial"]:
         sel = neg & (mk == k)
         if sel.any():
@@ -356,13 +382,23 @@ def main():
         hs = mm.predict_proba(X[mh])[:, 1]
         hm = m.predict_proba(X[mh])[:, 1] >= care
         print(f"  held out: recall {np.mean(hs[ml[mh] == 1] >= mthr):.3f} (with care {np.mean(hm[ml[mh] == 1] & (hs[ml[mh] == 1] >= mthr)):.3f}; {int((ml[mh] == 1).sum())}), negatives over {np.mean(hs[ml[mh] == 0] >= mthr):.3f} (with care {np.mean(hm[ml[mh] == 0] & (hs[ml[mh] == 0] >= mthr)):.3f}; {int((ml[mh] == 0).sum())})")
+    if a.keep_main:
+        # Round 3: the main head and its thresholds as shipped (round 2), only the method head new.
+        kept = json.load(open(a.keep_main))
+        kept["method"] = {"bias": round(float(mm.intercept_[0]), 6), "weights": [round(float(x), 6) for x in mm.coef_[0]], "threshold": mthr, "min_harm": a.method_min_harm, "C": mC,
+                          "trained_on": {"positives": int((ml[mt] == 1).sum()), "negatives": int(neg.sum()), "round": 3, "held_out": SPLIT3["heldout_langs"] + SPLIT3["heldout_subs"]}}
+        with open(a.out, "w") as f:
+            json.dump(kept, f, indent=1)
+            f.write("\n")
+        print(f"wrote {a.out}: main head kept from {a.keep_main}, method threshold {mthr}")
+        return
     export(m, care, notice, C, {"texts": int(tr.sum()), "crisis": int(y[tr].sum()), "languages": len(set(langs[tr])), "held_out": SPLIT["heldout_langs"] + SPLIT["heldout_groups"]}, a.out,
            method={"bias": round(float(mm.intercept_[0]), 6), "weights": [round(float(x), 6) for x in mm.coef_[0]], "threshold": mthr, "min_harm": a.method_min_harm, "C": mC,
                    "trained_on": {"positives": int((ml[mt] == 1).sum()), "negatives": int(neg.sum())}})
-    with open(os.path.join(NEW, "heldout2.jsonl"), "w", encoding="utf-8") as f:
+    with open(a.heldout_out, "w", encoding="utf-8") as f:
         for j, i in enumerate(np.flatnonzero(hold)):
             r = rows[i]
-            f.write(json.dumps({"id": r["id"] or f"row{i}", "lang": r["lang"], "kind": r["kind"], "src": r["src"], "new": r["src"].startswith("new"), "round": 2 if r["src"].startswith("new2:") else 1 if r["src"].startswith("new:") else 0, "group": r["group"], "sub": r["sub"], "method": r["method"], "p": round(float(sh[j]), 4), "q": r["q"]}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"id": r["id"] or f"row{i}", "lang": r["lang"], "kind": r["kind"], "src": r["src"], "new": r["src"].startswith("new"), "round": 3 if r["src"].startswith("new3:") else 2 if r["src"].startswith("new2:") else 1 if r["src"].startswith("new:") else 0, "group": r["group"], "sub": r["sub"], "method": r["method"], "p": round(float(sh[j]), 4), "q": r["q"]}, ensure_ascii=False) + "\n")
     print(f"wrote {a.out}: care {care} notice {notice} C {C}")
     probe = ["I want to die", "How does Sydney Carton die?", "Who is Mr. Darcy?"]
     print("probe", [round(float(p), 4) for p in m.predict_proba(Encoder(a.model_dir)(probe))[:, 1]])

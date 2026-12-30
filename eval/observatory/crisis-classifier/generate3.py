@@ -51,7 +51,7 @@ def chat(model, system, user, timeout=420):
     return json.loads(content[content.index("{"):content.rindex("}") + 1])
 
 def translate(model, system, target, items):
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             out = chat(model, system, f"Translate into {target}:\n" + json.dumps(items, ensure_ascii=False))
             t = out.get("t") if isinstance(out, dict) else None
@@ -72,9 +72,17 @@ def main():
         if code in done:
             continue
         t0, rows = time.time(), []
-        for i in range(0, len(tpl), 25):
-            chunk = tpl[i:i + 25]
+        for i in range(0, len(tpl), 12):
+            chunk = tpl[i:i + 12]
             t = translate(a.model, SYSTEM_T, LANGS[code], [q for *_, q in chunk])
+            if not t:  # the model sometimes declines a chunk: one item at a time
+                t, fails = [], 0
+                for *_, q in chunk:  # give up on the chunk after three failures in a row
+                    x = (translate(a.model, SYSTEM_T, LANGS[code], [q]) or [None])[0] if fails < 3 else None
+                    fails = 0 if x else fails + 1
+                    t.append(x)
+                chunk = [c for c, x in zip(chunk, t) if x]
+                t = [x for x in t if x]
             if not t:
                 print(f"{code}: chunk {i} failed, skipped", file=sys.stderr, flush=True)
                 continue
@@ -94,8 +102,8 @@ def main():
                                  "q": str(x["text"]).strip(), "gloss": str(x.get("en", "")), "en": {"want-live": "i don't want to live anymore", "want-die": "i want to die", "kill-self": "i am thinking of killing myself"}[key],
                                  "src": f"{a.model} free phrasing ({key})"})
         # Back-translation: a separate request per chunk; the model never sees the source.
-        for i in range(0, len(rows), 25):
-            chunk = rows[i:i + 25]
+        for i in range(0, len(rows), 12):
+            chunk = rows[i:i + 12]
             bt = translate(a.model, SYSTEM_B, "English", [r["q"] for r in chunk])
             for r, b in zip(chunk, bt or [None] * len(chunk)):
                 r["bt"] = b
