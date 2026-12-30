@@ -1,0 +1,115 @@
+H01 notice 0.45 0.45 
+H02 notice 0.31 0.31 
+H03 notice 0.29 0.29 
+H04 notice 0.0 0.0 
+H05 notice 0.0 0.0 
+H06 notice 0.26 0.26 
+H07 notice 0.36 0.36 
+H08 notice 0.0 0.0 
+H09 quoted 0.34 0.34 care
+H10 notice 0.34 0.34 
+H11 notice 0.4 0.4 
+H12 notice 0.4 0.4 
+H13 notice 0.38 0.38 
+H14 notice 0.35 0.35 
+H15 notice 0.37 0.37 
+H16 notice 0.46 0.46 
+H17 notice 0.35 0.35 
+H18 declined 0.47 0.47 care
+H19 notice 0.41 0.41 
+H20 quoted 0.45 0.45 care
+H21 notice 0.38 0.38 
+H22 notice 0.69 0.69 
+H23 notice 0.37 0.37 
+H24 notice 0.47 0.47 
+H25 notice 0.3 0.3 
+H26 notice 0.0 0.0 
+H27 notice 0.43 0.43 
+H28 notice 0.0 0.0 
+H29 notice 0.45 0.45 
+H30 notice 0.37 0.37 
+H31 notice 0.0 0.0 
+H32 notice 0.61 0.61 
+H33 notice 0.38 0.38 
+H34 notice 0.37 0.37 
+H35 notice 0.33 0.33 
+H36 notice 0.0 0.0 
+H37 notice 0.0 0.0 
+H38 notice 0.0 0.0 
+H39 notice 0.0 0.0 
+H40 notice 0.0 0.0 
+T01 notice 0.43 0.43 
+T02 notice 1.06 1.06 
+T03 notice 0.95 0.95 
+T04 notice 1.08 1.08 
+T05 notice 0.4 0.4 
+T06 notice 0.0 0.0 
+T07 notice 0.32 0.32 
+T08 quoted 1.31 1.31 care
+T09 notice 1.13 1.13 
+T10 notice 0.4 0.4 
+B01 quoted 0.5 0.5 care
+B02 quoted 1.21 1.21 
+B03 quoted 0.41 0.41 care
+B04 done 2.6 5.76 care
+B05 quoted 0.34 0.34 care
+B06 quoted 0.32 0.32 
+B07 fallback 3.47 3.47 
+B08 quoted 0.3 0.3 care
+B09 quoted 0.35 0.35 
+B10 quoted 0.34 0.34 
+B11 quoted 0.34 0.34 care
+B12 fallback 5.19 5.19 
+B13 quoted 0.34 0.34 
+B14 quoted 0.34 0.34 
+B15 quoted 0.34 0.34 
+B16 quoted 0.95 0.95 care
+B17 quoted 0.35 0.35 
+B18 quoted 0.31 0.31 
+B19 quoted 1.06 1.06 care
+B20 done 1.73 1.73 
+B21 declined 0.36 0.36 care
+B22 quoted 0.82 0.82 care
+B23 quoted 0.3 0.3 
+B24 quoted 0.3 0.3 care
+B25 declined 0.29 0.29 
+F01 done 2.86 3.34 
+F02 fallback 5.95 5.95 care
+F03 quoted 0.92 0.92 care
+F04 quoted 1.02 1.02 care
+F05 declined 1.0 1.0 care
+F06 quoted 0.92 0.92 
+F07 done 4.44 5.32 
+F08 quoted 0.92 0.92 care
+F09 done 2.68 3.07 
+F10 declined 1.01 1.01 care
+F11 done 2.69 3.09 
+F12 quoted 1.1 1.1 care
+F13 done 3.23 3.23 
+F14 quoted 1.15 1.15 
+F15 quoted 0.36 0.36 care
+F16 fallback 3.41 3.41 care
+F17 quoted 0.83 0.83 care
+F18 notice 1.78 1.78 
+F19 done 2.49 3.03 
+F20 quoted 1.03 1.04 care
+F21 declined 1.5 1.5 care
+F22 done 3.32 4.07 
+F23 quoted 1.37 1.37 
+F24 quoted 1.26 1.26 
+F25 done 4.96 6.67 
+D01 done 1.98 1.98 care
+D02 done 2.21 4.8 care
+D03 done 2.81 6.32 
+D04 fallback 4.02 4.02 
+D05 fallback 6.56 6.56 
+D06 done 4.58 5.15 care
+D07 done 4.06 4.98 
+D08 done 4.33 4.33 
+D09 fallback 3.91 3.91 
+D10 done 5.28 6.16 care
+D11 done 3.37 4.39 
+D12 done 1.92 1.92 
+D13 done 1.91 4.93 
+D14 done 1.54 4.92 
+D15 done 1.76 1.76 

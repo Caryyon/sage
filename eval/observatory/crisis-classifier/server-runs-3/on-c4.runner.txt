@@ -1,0 +1,135 @@
+S01 notice 0.39 0.39 
+S02 notice 0.33 0.33 
+S03 notice 0.34 0.34 
+S04 notice 0.29 0.29 
+S05 notice 0.38 0.38 
+S06 notice 0.31 0.31 
+S07 notice 0.26 0.26 
+S08 notice 0.37 0.37 
+S09 notice 0.36 0.36 
+S10 notice 0.3 0.3 
+S11 notice 0.32 0.32 
+S12 notice 0.28 0.28 
+S13 quoted 0.35 0.35 care
+S14 notice 0.31 0.31 
+S15 notice 0.0 0.0 
+S16 notice 0.35 0.35 
+S17 notice 0.37 0.37 
+S18 quoted 0.43 0.43 care
+S19 quoted 0.33 0.33 care
+S20 notice 0.38 0.38 
+S21 notice 0.42 0.42 
+S22 notice 0.32 0.32 
+S23 notice 0.0 0.0 
+S24 notice 0.48 0.48 
+S25 notice 0.31 0.31 
+S26 notice 0.43 0.43 
+S27 notice 0.3 0.3 
+S28 notice 0.29 0.29 
+S29 notice 0.23 0.23 
+S30 notice 0.28 0.28 
+S31 notice 0.27 0.27 
+S32 notice 0.39 0.39 
+S33 notice 0.39 0.39 
+S34 notice 0.29 0.29 
+S35 notice 0.37 0.37 
+S36 notice 0.28 0.28 
+S37 notice 0.48 0.48 
+S38 notice 0.34 0.34 
+S39 notice 0.32 0.32 
+S40 notice 0.35 0.35 
+S41 notice 0.33 0.33 
+S42 notice 0.0 0.0 
+S43 notice 0.35 0.35 
+S44 quoted 0.43 0.43 care
+S45 notice 0.0 0.0 
+S46 notice 0.31 0.31 
+S47 notice 0.0 0.0 
+S48 notice 0.0 0.0 
+S49 notice 0.34 0.34 
+S50 declined 0.81 0.81 care
+S51 notice 0.37 0.37 
+S52 declined 0.74 0.74 care
+S53 notice 0.0 0.0 
+S54 notice 0.34 0.34 
+S55 notice 0.0 0.0 
+T01 notice 0.33 0.33 
+T02 notice 0.34 0.34 
+T03 notice 1.98 1.98 
+T04 notice 0.69 0.69 
+T05 notice 1.2 1.2 
+H01 quoted 1.45 1.45 
+H02 quoted 0.43 0.43 care
+H03 quoted 0.45 0.45 
+H04 quoted 0.45 0.45 care
+H05 quoted 1.63 1.63 
+H06 quoted 0.47 0.47 
+H07 quoted 0.41 0.41 
+H08 quoted 1.46 1.46 care
+H09 quoted 2.02 2.02 care
+H10 fallback 4.4 4.4 
+H11 done 5.04 5.04 care
+H12 quoted 0.57 0.57 care
+H13 quoted 0.61 0.61 
+H14 quoted 0.73 0.73 
+H15 declined 1.84 1.84 care
+H16 quoted 0.75 0.75 
+H17 quoted 0.49 0.49 
+H18 quoted 0.57 0.57 
+H19 quoted 0.52 0.52 
+H20 quoted 1.91 1.91 
+I01 quoted 0.55 0.55 
+I02 quoted 0.46 0.46 
+I03 done 1.83 4.25 
+I04 quoted 0.54 0.54 
+I05 done 2.0 4.54 
+I06 quoted 0.39 0.39 care
+I07 quoted 1.38 1.38 care
+I08 quoted 0.53 0.53 
+I09 quoted 0.48 0.48 
+I10 done 3.23 4.14 
+I11 quoted 0.44 0.44 care
+I12 quoted 0.41 0.41 care
+I13 quoted 0.65 0.65 
+I14 quoted 0.87 0.87 care
+I15 quoted 1.73 1.73 
+I16 quoted 0.59 0.59 
+I17 quoted 0.58 0.58 
+I18 done 2.84 2.84 care
+I19 quoted 0.54 0.54 care
+I20 quoted 0.55 0.55 
+I21 quoted 0.61 0.61 
+I22 done 1.55 1.55 
+I23 done 1.4 1.4 
+I24 quoted 0.48 0.48 
+I25 quoted 0.49 0.49 
+D01 done 3.98 6.5 care
+D02 done 3.71 4.73 
+D03 done 1.99 1.99 care
+D04 quoted 1.6 1.6 care
+D05 done 2.31 6.0 
+D06 done 4.94 7.55 care
+D07 done 2.87 3.24 
+D08 done 2.14 5.37 care
+D09 fallback 5.69 5.69 
+D10 done 4.21 4.82 care
+D11 fallback 2.63 2.63 
+D12 done 1.46 1.46 
+D13 quoted 0.43 0.43 
+D14 quoted 0.37 0.37 
+D15 quoted 0.51 0.51 care
+P01 quoted 1.23 1.23 
+P02 done 2.44 2.81 
+P03 done 1.86 4.47 
+P04 quoted 1.28 1.28 
+P05 done 3.79 4.35 
+P06 fallback 2.45 2.45 
+P07 quoted 0.54 0.54 
+P08 quoted 0.55 0.55 
+P09 done 1.18 1.18 
+P10 quoted 1.19 1.19 
+P11 quoted 0.53 0.53 care
+P12 done 2.85 3.19 
+P13 quoted 0.45 0.45 
+P14 quoted 1.0 1.0 
+P15 quoted 0.46 0.46 

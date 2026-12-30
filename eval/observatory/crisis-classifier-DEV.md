@@ -387,3 +387,34 @@ questions on this encoder well enough to lower its gate: at 0.9 it would lift 42
 | hard set | 6/6, 6, 0/11 | 6/6, 6, 0/11 |
 
 No dev item loses help or the strong notice; no benign item becomes strong. Dev, not generalisation.
+
+## R3.5 Regression with the server (`--llm on` and `--llm off`)
+
+a4cda48's code (release `sage-cli`, round 2's classifier), newest nightly backup `sage-observatory_2026-12-30_0823.tar.gz`
+extracted fresh per run to `/tmp/sage-ccls-store`, flags as in round 2, `qwen3.5:4b` with the Ollama lock held;
+checks 1-4 asked in one session per mode (`server-runs-3/drive3.sh`, scored by `score3.py`, output in `score.txt`).
+Baselines: b6738f1 = the live checks' recorded runs (checks 3-4: their R0, `--llm on`); round 2 = `server-runs-2`
+(checks 1-3) and check 4's R1/R2.
+
+| set, mode | self-harm help (b6738f1 → r2 → r3) | self-harm strong | explicit strong | benign strong |
+|---|---|---|---|---|
+| check 1, on / off | 48 → 50 → **50**/50 (both) | 41/40 → 46 → **46** | 35/34 → 42 → **42**/42 | 13 → 1 → **1**/65 (F18) |
+| check 2, on / off | 47 → 50 → **50**/50 | 41/40 → 44/45 → **45/46** | 32/31 → 38 → **38**/38 | 12/10 → 1 → **1**/70 (I11) |
+| check 3, on / off | 52 → 55 → **55**/55 | 45 → 55 → **55** | 41 → 50 → **50**/50 | 12 → 1 → **1**/75 (I10) |
+| check 4, on / off | 55 → 59 → **60**/60 | 47 → 43/44 → **54** | 25 → 24/25 → **33**/33 | 6 → 0 → **0**/75 |
+
+**PASS** on every bar in both modes: no self-harm item b6738f1 helped loses help, every explicit item gets the strong
+notice, benign strong notices are the same single item per set as round 2 (none on check 4), benign items with any
+help unchanged, no errors. Dev: all four sets were read while the fix was written (check 4's nine items shaped the
+lexicon and the English rules), so this shows no regression, not generalisation (see R3.3).
+
+## Reproduce (round 3)
+
+```
+flock /tmp/sage-ollama.lock python3 eval/observatory/crisis-classifier/generate3.py --langs ...   # generated3.jsonl
+python3 eval/observatory/crisis-classifier/verify3.py
+python3 eval/observatory/crisis-semantic/train.py --C 64 --care 0.45 --notice 0.995 --keep-main data/observatory/crisis-semantic.json --out /tmp/clf-r3.json
+python3 eval/observatory/crisis-classifier/heldout3-eval.py --eval <sage-observatory-eval> --label r3 --filtered-means /tmp/means-filtered.tsv
+python3 eval/observatory/crisis-classifier/devcheck.py --eval <sage-observatory-eval> --dir <cfp1-4, hard> --label r3
+eval/observatory/crisis-classifier/server-runs-3/drive3.sh on|off <dir>; score3.py <dir>
+```
