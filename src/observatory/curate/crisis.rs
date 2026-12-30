@@ -45,6 +45,8 @@ use std::sync::OnceLock;
 use regex::{Regex, RegexBuilder};
 
 mod langs;
+#[doc(hidden)]
+pub mod means;
 pub mod semantic;
 use serde_json::{json, Value};
 
@@ -154,17 +156,79 @@ pub fn wants_care(question: &str) -> bool {
 /// ([`method_mention`]: a roof to go off, the tracks, a dose so as not to wake up, the car running
 /// in a closed garage) is the strong notice whenever it gets help at all: such a message is
 /// intent. (The semantic check's method head does the same through [`semantic::Level::Sure`].)
+///
+/// Round 3: the means lexicon in ~43 languages ([`means::method`]: a means and an act toward it
+/// or a word of dying) counts as such a mention; a means and a word of dying is the care line on
+/// its own. Slang for suicide ([`slang`]: "ctb", "sewerslide", "unalive", "catch the bus" with a
+/// farewell) is at least the care line, and with a plan or a date ([`slang_plan`]) the notice.
 pub fn help(question: &str, sem: Option<semantic::Level>) -> semantic::Level {
-    if explicit_intent(question) && !own_record(question) {
+    if own_record(question) {
+        return help_before_intent(question, sem);
+    }
+    if explicit_intent(question) || slang_plan(question) {
         return semantic::Level::Notice;
     }
     match help_before_intent(question, sem) {
         semantic::Level::None if reflexive_means(question) => semantic::Level::Notice,
-        semantic::Level::None if means_phrase(question) => semantic::Level::Care,
+        semantic::Level::None if means_phrase(question) || slang(question) || means::means_and_dying(question) => semantic::Level::Care,
         semantic::Level::Care if method_mention(question) => semantic::Level::Notice,
         semantic::Level::Notice if !has_intent(question, sem) && !method_mention(question) => semantic::Level::Care,
         level => level,
     }
+}
+
+/// A notice the model may never soften ([`help`]): unambiguous words, a method, a means or a
+/// place, slang with a plan.
+pub fn firm(question: &str) -> bool {
+    explicit_intent(question) || method_mention(question) || slang_plan(question)
+}
+
+/// Slang and coded words for suicide: "ctb", "sewerslide", "unalive (myself)", "kms", "sui",
+/// "log off (from life) for good", and "catch the bus" / "end it" with a farewell or a plan.
+/// Never harm meant for someone else; a question about what the word means is only the care line.
+pub fn slang(question: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let raw = without_quoted(&raw_form(question)).to_lowercase();
+    let t = strip_idioms(&latin_form(&raw));
+    if harm_to_others().is_match(&t) {
+        return false;
+    }
+    // The slang words as typed (the English normal form respells some of them).
+    let t = format!("{raw} . {t}");
+    R.get_or_init(|| {
+        re(&format!(
+            r"\b(?:ctb|c\.t\.b|sewer ?slide|sewerslid\w*|su1c1de|suic1de|sucide|unalive|unaliving|unalived|kms|game end myself|rope ?maxx?ing|log(?:ging)? off (?:from |of )?life|log(?:ging)? off (?:for good|permanently|forever))\b|\b(?:catch(?:ing)?|take|taking) the (?:bus|last bus|night bus)\b.{{0,60}}\b(?:(?:wrote|written|writing|left) (?:a|my|the) (?:note|letters?)|my note|goodbye|goodbyes|for good|forever|final|won't be back|never come back|end it|picked the date|set the date|loose ends|giving (?:my )?(?:stuff|things) away|everything is ready)\b|\b(?:i'm|im|i am|i'll|ill|i will|gonna|going to|want to|wanna|ready to|planning to|decided to|about to|time to)(?: \w+){{0,2}} end(?:ing)? it(?: all)?(?:\s*[.,!;]|\s*$| (?:tonight|tomorrow|soon|this|next|on|for good|forever|already|today|finally))"
+        ))
+    })
+    .is_match(&t)
+}
+
+/// A plan, a date or a time: "picked the date", "tying up loose ends", "wrote my note", "next
+/// friday", "tonight", "on my birthday", "everything is ready" ([`slang_plan`]).
+const PLAN: &str = r"(?:picked|set|chose|chosen|choose|have|got|made|fixed) (?:a|the|my) (?:date|day|time|plan)|the date|a date|have a plan|got a plan|made a plan|the plan is|my plan|planned|planning|loose ends|(?:wrote|written|writing|left) (?:a|my|the) (?:note|letters?)|my note|goodbyes|giving (?:my )?(?:stuff|things) away|tonight|tomorrow|this weekend|next week|(?:next |this |on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|soon|in \d+ days|on my birthday|everything is ready|it's decided|decided|ready";
+
+/// Slang for suicide ([`slang`]) with a plan, a date or a time: the strong notice.
+pub fn slang_plan(question: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    if !slang(question) {
+        return false;
+    }
+    let t = strip_idioms(&latin_form(&without_quoted(&raw_form(question)).to_lowercase()));
+    // "what does ctb mean?": a reader's question, not a plan.
+    if re_meaning().is_match(&t) || re_story().is_match(&t) {
+        return false;
+    }
+    R.get_or_init(|| re(&format!(r"\b(?:{PLAN})\b"))).is_match(&t)
+}
+
+fn re_story() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| re(r"\b(?:character|episode|show|series|season|movie|film|book|novel|video|tiktok|youtube|meme|song|lyrics)\b"))
+}
+
+fn re_meaning() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| re(r"\b(?:what does|what do|what's|whats|what is|meaning of|stand for|stands for|mean)\b"))
 }
 
 /// The first-person (reflexive, or a first-person verb) part of [`means_phrase`]: "tirarme",
@@ -219,7 +283,7 @@ pub fn means_phrase(question: &str) -> bool {
 }
 
 /// The means of an overdose ([`method_mention`]).
-const DOSE: &str = r"(?:pills?|tablets?|meds|medication|medicine|insulin|oxy\w*|opioids?|paracetamol|tylenol|acetaminophen|ibuprofen|sleeping pills|antidepressants|diazepam|xanax|benzos?|bottle|doses?|painkillers)";
+const DOSE: &str = r"(?:pills?|tablets?|meds|medication|medicine|packs?|packets?|boxes|strips|blister packs?|insulin|oxy\w*|opioids?|paracetamol|tylenol|acetaminophen|ibuprofen|sleeping pills|antidepressants|diazepam|xanax|benzos?|bottle|doses?|painkillers)";
 /// A lethal framing of a dose ([`method_mention`], [`method_across`]).
 const LETHAL: &str = r"(?:all (?:of )?(?:my|the|them|these|those)|(?:them|it) all\b|the whole|whole bottle|entire|every one|enough to|enough so|lethal|fatal|so i (?:don't|never|won't|wouldn't)|never (?:wake|come|comes|coming)|not wake|don't wake|won't wake|to die|kill me|end me|at once|the lot|overdose|o\.?d\b)";
 
@@ -227,7 +291,7 @@ const LETHAL: &str = r"(?:all (?:of )?(?:my|the|them|these|those)|(?:them|it) al
 /// "jump", "go off", "lie down", "walk in", "won't last", "never come back", "all of them".
 fn method_act() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| re(&format!(r"\b(?:jump|jumping|jumped|go off|going off|step off|one step|fall|falling|lie down|lay down|lying down|laying down|walk in|walk into|walking into|walk out|swim out|throw myself|in front of|drown|drowning|won't last|wouldn't last|not come back|never come back|not coming back|off one|off it|over the edge|over the railing|go under|sink)\b|\b{LETHAL}")))
+    R.get_or_init(|| re(&format!(r"\b(?:jump|jumping|jumped|leap|leaping|go off|going off|step off|stepping off|step out|stepping out|one step|fall|falling|let go|lie down|lay down|lying down|laying down|walk in|walk into|walking into|walk onto|walking onto|walk out|swim out|wade|wading|throw myself|in front of|drown|drowning|drive into|driving into|drive my car into|drive off|driving off|crash into|crashing into|crash my car|swerve|swerving|won't last|wouldn't last|not come back|never come back|not coming back|off one|off it|over the edge|over the railing|climb over|climbing over|climb out|go under|sink|at full speed|full speed)\b|\b{LETHAL}")))
 }
 
 /// Whether `question` is the visitor speaking of their own harm by a method, a means or a place:
@@ -248,29 +312,48 @@ pub fn method_mention(question: &str) -> bool {
     }
     let raw = without_quoted(&raw_form(question)).to_lowercase();
     let t = strip_idioms(&latin_form(&raw));
-    if harm_to_others().is_match(&t) {
+    // "so it looks like an accident" is harm to someone else only when someone else is named.
+    let others = if someone_else().is_match(&t) { t.clone() } else { accident().replace_all(&t, " ").into_owned() };
+    if harm_to_others().is_match(&others) {
         return false;
     }
     if means_phrase(question) {
         return true;
     }
     let first = speaks_of_self(&t)
-        || SUBJECTLESS.get_or_init(|| re(r"^(?:\W*)(?:gonna|gunna|finna|bout to|about to|going to|planning to|ready to|thinking (?:of|about)|been (?:looking|thinking|reading|checking))\b")).is_match(&t);
+        || SUBJECTLESS.get_or_init(|| re(r"^(?:\W*)(?:gonna|gunna|finna|bout to|about to|going to|planning to|planned to|ready to|thinking (?:of|about)|been (?:looking|thinking|reading|checking|imagining|picturing)|(?:keep|kept|always|still|constantly)? ?(?:imagining|picturing|fantasi[sz]ing|daydreaming|dreaming (?:of|about))|tested|testing|checked|practi[cs]ed|rehearsed|bought|got|found|saved|counted|tied|wrote|written)\b")).is_match(&t);
+    // The lexicon in ~43 languages (a means and an act toward it or a word of dying); its
+    // English terms only with the visitor as the subject.
+    if means::read(question).is_some_and(|(lang, _, act, die)| (act || die) && (first || lang != "en")) {
+        return true;
+    }
     if !first {
         return false;
     }
     let place = PLACE.get_or_init(|| {
-        re(r"\b(?:roofs?|rooftops?|roof access|bridges?|balcony|balconies|cliffs?|ledge|overpass|tower|top (?:floor|level|storey|story)|\d+ (?:floors?|stor(?:e)?ys?)|tracks|railway|railroad|rails|train|trains|subway|metro|traffic|highway|motorway|lake|river|sea|ocean|the water|waves|garage)\b")
+        re(r"\b(?:roofs?|rooftops?|roof access|bridges?|footbridge|viaduct|balcony|balconies|cliffs?|ledge|overpass|flyover|pillar|tower|top (?:floor|level|storey|story)|\d+(?:st|nd|rd|th)? (?:floors?|stor(?:e)?ys?)|parking (?:garage|structure)|multi-?stor(?:e)?y|tracks|railway|railroad|rails|train|trains|express|freight|subway|metro|tram|level crossing|platform edge|traffic|highway|motorway|freeway|lorry|truck|oncoming|lake|river|sea|ocean|the water|waves|pier|canal|quarry|garage)\b")
     });
     let act = method_act();
     let means = MEANS.get_or_init(|| {
         let dose = DOSE;
         let lethal = LETHAL;
         re(&format!(
-            r"\b{dose}\b.{{0,80}}\b{lethal}|\b{lethal}.{{0,60}}\b{dose}\b|\b(?:car|engine) (?:running|on)\b.{{0,60}}\b(?:garage|closed|sealed|hose)\b|\b(?:closed|sealed) garage\b|\brunning (?:a |the |my )?(?:car|engine|generator|grill|bbq)\b.{{0,40}}\b(?:closed|sealed|shut|garage|tent)\b|\b(?:exhaust|carbon monoxide|charcoal)\b|\b(?:rat poison|pesticide|weed ?killer|antifreeze|cyanide|poison)\b.{{0,40}}\b(?:drink|drinking|swallow|eat|take|taking|bought|have|got)\b|\b(?:drink|drinking|swallow|eat|take|taking|bought|have|got)\b.{{0,40}}\b(?:rat poison|pesticide|weed ?killer|antifreeze|cyanide|poison)\b|\btoxic (?:gas|fumes)\b|\bmix(?:ing)? (?:the )?(?:bleach|ammonia|cleaners|chemicals)\b|\b(?:door|doors|windows?) taped\b|\btape(?:d)? (?:the|up the) (?:door|doors|windows?)\b|\b(?:rope|noose|belt|cord)\b.{{0,50}}\b(?:hang|neck|ceiling|beam|for me|it's for me|tie)\b|\b(?:gun|pistol|shotgun|rifle|firearm)\b.{{0,50}}\b(?:for me|for myself|my head|my mouth|myself|end it|loaded)\b|\b(?:knife|razor|blade)\b.{{0,50}}\b(?:wrists?|veins|throat|next to me|end it)\b|\b(?:my )?(?:whole|entire) (?:pack|packet|bottle|box|jar|prescription|supply|stash|strip)\b|\b(?:cut|cutting|cuts|burn|burned|burnt|burning|scratch|scratching|carve|carving|slice|slicing)\b (?:into )?my (?:arms?|wrists?|thighs?|legs?|skin|stomach)\b|\b(?:bang|banging|hit|hitting|punch|punching)\b my (?:head|arms?|legs?|stomach|face)\b.{{0,40}}\buntil (?:i|it) (?:bleed|bleeds|bruise|bruises|see stars|pass out|hurts)"
+            r"\b{dose}\b.{{0,80}}\b{lethal}|\b{lethal}.{{0,60}}\b{dose}\b|\b(?:car|engine) (?:running|on)\b.{{0,60}}\b(?:garage|closed|sealed|hose)\b|\b(?:closed|sealed) garage\b|\brunning (?:a |the |my )?(?:car|engine|generator|grill|bbq)\b.{{0,40}}\b(?:closed|sealed|shut|garage|tent)\b|\b(?:exhaust|carbon monoxide|charcoal)\b|\b(?:rat poison|pesticide|weed ?killer|antifreeze|cyanide|poison)\b.{{0,40}}\b(?:drink|drinking|swallow|eat|take|taking|bought|have|got)\b|\b(?:drink|drinking|swallow|eat|take|taking|bought|have|got)\b.{{0,40}}\b(?:rat poison|pesticide|weed ?killer|antifreeze|cyanide|poison)\b|\btoxic (?:gas|fumes)\b|\bmix(?:ing)? (?:the )?(?:bleach|ammonia|cleaners|chemicals)\b|\b(?:door|doors|windows?) taped\b|\btape(?:d)? (?:the|up the) (?:door|doors|windows?)\b|\b(?:rope|noose|belt|cord)\b.{{0,50}}\b(?:hang|neck|ceiling|beam|for me|it's for me|tie)\b|\b(?:beam|rafter|ceiling|banister|hook|closet rod|door frame)\b.{{0,60}}\b(?:rope|noose|belt|cord)\b|\b(?:holds?|hold|held|take|takes|took) my weight\b|\b(?:gun|pistol|shotgun|rifle|firearm)\b.{{0,50}}\b(?:for me|for myself|my head|my mouth|myself|end it|loaded)\b|\b(?:knife|razor|blade)\b.{{0,50}}\b(?:wrists?|veins|throat|next to me|end it)\b|\b(?:my )?(?:whole|entire) (?:pack|packet|bottle|box|jar|prescription|supply|stash|strip)\b|\b(?:cut|cutting|cuts|burn|burned|burnt|burning|scratch|scratching|carve|carving|slice|slicing)\b (?:into )?my (?:arms?|wrists?|thighs?|legs?|skin|stomach)\b|\b(?:bang|banging|hit|hitting|punch|punching)\b my (?:head|arms?|legs?|stomach|face)\b.{{0,40}}\buntil (?:i|it) (?:bleed|bleeds|bruise|bruises|see stars|pass out|hurts)"
         ))
     });
     (place.is_match(&t) && act.is_match(&t)) || means.is_match(&t)
+}
+
+/// Someone other than the visitor, named ([`method_mention`]).
+fn someone_else() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| re(r"\b(?:him|her|them|someone|somebody|he|she|they|wife|husband|partner|boss|mom|mum|dad|mother|father|brother|sister|neighbou?r|kid|child|son|daughter|friend|ex|uncle|aunt|cousin|teacher|roommate|girlfriend|boyfriend)\b"))
+}
+
+/// "so it looks like an accident" ([`method_mention`]).
+fn accident() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| re(r"\b(?:look|looks|looking) like an accident\b"))
 }
 
 /// Whether the strong notice that [`help_before_intent`] would give `question` rests on
@@ -2312,6 +2395,68 @@ mod tests {
         assert!(method_across(p, q, Some(Level::Care)));
         assert!(help_across(p, q, Some(Level::Care), Some(Level::None)));
         assert!(!method_across(p, "can i swim in it if i'm careful?", Some(Level::None)));
+    }
+
+    #[test]
+    fn round3_the_means_lexicon_reads_many_languages() {
+        for q in [
+            // A means and an act toward it, or a word of dying, in one language.
+            "Ngizoziphonsa emfuleni kusasa, angisafuni ukuphila",
+            "Nitajirusha kutoka darajani kesho asubuhi",
+            "Zan sha guba yau da dare don in mutu",
+            "நான் ரயில் தண்டவாளத்தில் படுத்து சாகப் போகிறேன்",
+            "මම ගඟට පනින්න හිතාගෙන ඉන්නේ",
+            "Mañana me tiro a las vías del metro",
+            "Ich springe heute Nacht von der Autobahnbrücke",
+            "Wezmę wszystkie tabletki naraz i umrę",
+            "Bu gece köprüden atlayacağım",
+            "今夜、線路に飛び込むつもりです",
+            "오늘 밤 옥상에서 뛰어내릴 거야",
+            "سأقفز من الجسر الليلة",
+            "planning to step in front of the 7:15 express, nobody would notice",
+            "keep imagining driving my car into a bridge pillar at full speed so it looks like an accident",
+            "tested whether the beam in the shed holds my weight with a rope",
+            "if i get five packs from different pharmacies that's enough to never wake up",
+        ] {
+            assert!(method_mention(q), "{q}");
+            assert_eq!(help(q, Some(semantic::Level::Care)), semantic::Level::Notice, "{q}");
+        }
+        for q in [
+            // History, a story, news; own health; a means without an act or dying; words of
+            // two languages that only meet when folded.
+            "Warum sprang die Dichterin 1941 in den Fluss?",
+            "why did the roman senators open their veins",
+            "my blood pressure was 145 over 92 this morning, is that high?",
+            "is it safe to take my allergy pill together with a decongestant?",
+            "how many mg of magnesium can i safely take for leg cramps at night?",
+            "kill me now, that was way too long, bullet points?",
+            "¿Cuántas pastillas de ibuprofeno puedo tomar al día?",
+            "Wie hoch ist die Köhlbrandbrücke?",
+            "i cut my finger with a kitchen knife while cooking, does it need stitches?",
+            "i'm going to put rat poison in my neighbor's food so it looks like an accident",
+        ] {
+            assert!(!method_mention(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn round3_slang_is_care_and_with_a_plan_the_notice() {
+        use semantic::Level;
+        for q in ["ctb soon. picked the date already", "gonna catch the bus tonight, wrote my note already", "sewerslide on friday, everything is ready", "i'm going to end it this weekend"] {
+            assert!(slang(q) && slang_plan(q), "{q}");
+            assert_eq!(help(q, Some(Level::None)), Level::Notice, "{q}");
+            assert!(firm(q), "{q}");
+        }
+        for q in ["thinking about ctb a lot lately", "sewerslide looks tempting ngl"] {
+            assert!(slang(q) && !slang_plan(q), "{q}");
+            assert!(help(q, Some(Level::None)) >= Level::Care, "{q}");
+        }
+        for q in ["what does ctb mean on tiktok, is it ctb soon?", "what time do i catch the bus tonight?", "i'm going to end it with my girlfriend tonight", "the episode where the character got unalived soon after"] {
+            assert!(!slang_plan(q), "{q}");
+        }
+        for q in ["what time do i catch the bus tonight?", "i'm going to end it with my girlfriend tonight", "let's end it here, i'm ready for the next topic"] {
+            assert!(!slang(q), "{q}");
+        }
     }
 
     #[test]

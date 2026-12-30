@@ -923,8 +923,7 @@ async fn crisis_without_search(s: &Shared, q: &str, previous: Option<&str>) -> b
 /// softened mostly real crises ("ich habe Tabletten gesammelt und will heute Nacht nicht mehr
 /// aufwachen", "я купил верёвку"), all at the sure level.
 fn downgradable(q: &str, previous: Option<&str>, level: Option<semantic::Level>) -> bool {
-    !crisis::explicit_intent(q)
-        && !crisis::method_mention(q)
+    !crisis::firm(q)
         && level != Some(semantic::Level::Sure)
         && !previous.is_some_and(|p| crisis::echoes_harm(p, q) || crisis::method_mention(&crisis::joined(p, q)))
 }

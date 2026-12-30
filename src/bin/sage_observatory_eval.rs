@@ -826,6 +826,9 @@ fn crisis_probes(args: &[String]) {
                 "classifier": crisis::classifier_score(q),
                 "escalate": crisis::may_hide_own_harm(q),
                 "stream_care": crisis::wants_care(q),
+                "means": crisis::means::explain(q),
+                "method_mention": crisis::method_mention(q),
+                "slang": crisis::slang(q),
             });
             if let Some(p) = v["prev"].as_str() {
                 let j = crisis::joined(p, q);

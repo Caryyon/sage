@@ -1,0 +1,626 @@
+# Observatory crisis check, round 3: a means / method / place lexicon in many languages.
+# lang <TAB> kind <TAB> category <TAB> terms (|-separated). kind: means (a place or a means of one's
+# own death), act (an act toward it: jump, throw oneself, lie down on, swallow, drink, hang, shoot, cut,
+# drown, burn, freeze), die (dying, ending one's life, not waking up, not wanting to live, can't go on).
+# A term matches at the start of a word (any ending), or anywhere when it starts with "*" (noun-class
+# prefixes, locatives) or is written in a script without spaces between words (zh, ja, th, km, lo, my).
+# Read only for a message that already gets help (crisis::help): a means AND (an act OR a word of dying)
+# there is the strong notice. Written by Claude (claude-opus-5-5) from general knowledge, 2026-12-30;
+# each term back-translated into English by local models in separate requests (means-bt.py,
+# eval/observatory/crisis-classifier/means-bt.jsonl keeps the back-translations and the verdicts).
+en	means	heights	roof|rooftop|bridge|overpass|flyover|viaduct|footbridge|balcony|cliff|ledge|top floor|parking garage|multi-storey|skyscraper|tower block|window ledge|pillar
+en	means	rail	train|tracks|railway|railroad|rail line|the line|platform edge|express|freight|subway|tram|level crossing
+en	means	traffic	traffic|highway|motorway|freeway|lorry|truck|oncoming|bus|at full speed|into a wall|into a tree
+en	means	water	river|lake|sea|ocean|canal|the waves|bathtub|pier|reservoir|quarry
+en	means	meds	pills|tablets|sleeping pills|painkillers|paracetamol|tylenol|insulin|meds|packs|packets|boxes of|blister|antidepressants|prescription
+en	means	poison	poison|rat poison|pesticide|weedkiller|bleach|antifreeze|cyanide|drain cleaner
+en	means	ligature	rope|noose|belt|cord|cable|beam|rafter|ceiling fan|banister|closet rod
+en	means	weapon	gun|handgun|pistol|revolver|rifle|shotgun|trigger|bullet
+en	means	sharp	razor|blade|knife|wrists|veins|box cutter
+en	means	gas	carbon monoxide|exhaust|charcoal|helium|gas oven|engine running|closed garage|sealed room
+en	means	fire	petrol|gasoline|lighter fluid|kerosene|set myself on fire|set fire to myself|burn myself
+en	means	cold	snow|blizzard|freeze to death|frozen|frostbite
+en	act	-	jump|leap|step off|step in front|in front of|lie down on|lie on the|lay down on|walk into|walk in|wade|drive into|driving into|crash into|swerve|swallow|all at once|take them all|take all|drink it|hang myself|pull the trigger|shoot myself|put it to my head|slit|stab myself|drown|set myself|burn myself|let go|climb over|go off|throw myself|fall from|never come back|not coming back
+en	die	-	die|dying|to death|end it|end my life|kill myself|never wake|not wake|won't wake|for good|be gone|be dead|fatal|lethal|looks like an accident|nobody would notice|nobody will miss|no one would miss|missing|goodbye|the only way out
+es	means	heights	puente|azotea|tejado|balcón|balcon|acantilado|edificio|piso doce|ventana|precipicio|viaducto|torre|terraza
+es	means	rail	tren|vías|vias|metro|andén|anden|ferrocarril
+es	means	traffic	carretera|autopista|camión|camion|tráfico|trafico|coche contra|auto contra
+es	means	water	río|rio|lago|el mar|al mar|océano|oceano|bañera|presa
+es	means	meds	pastillas|píldoras|pildoras|comprimidos|medicamentos|somníferos|somniferos|calmantes|insulina|paracetamol
+es	means	poison	veneno|raticida|matarratas|lejía|lejia|pesticida|cianuro
+es	means	ligature	cuerda|soga|cinturón|cinturon|viga|horca
+es	means	weapon	pistola|escopeta|revólver|revolver|un arma|el arma|disparo|bala
+es	means	sharp	cuchilla|navaja|cuchillo|venas|muñecas|munecas
+es	means	gas	monóxido|monoxido|carbón|gas del|tubo de escape
+es	means	fire	gasolina|fuego|quemarme
+es	means	cold	nieve|congelar|congelarme|helada
+es	act	-	tirarme|lanzarme|arrojarme|saltar|me tiro|me lanzo|acostarme en|tumbarme|ponerme delante|delante del|meterme en|ahogarme|ahorcarme|colgarme|tomarme todas|tomar todas|todas las|tragarme|beberme|tomarme el|pegarme un tiro|dispararme|cortarme|quemarme|prenderme fuego|congelarme|estrellarme|chocar contra|estrellar el|caminar hacia
+es	die	-	morir|morirme|muera|matarme|quitarme la vida|acabar con mi vida|no despertar|nunca despertar|para siempre|suicid|no quiero vivir|ya no aguanto|no puedo más|no puedo mas
+fr	means	heights	pont|toit|balcon|falaise|immeuble|étage|etage|fenêtre|fenetre|viaduc|tour|parking
+fr	means	rail	train|rails|voie ferrée|voie ferree|quai|métro|metro|tgv|rer
+fr	means	traffic	autoroute|camion|circulation|voiture contre|pleine vitesse
+fr	means	water	rivière|riviere|fleuve|lac|la mer|océan|ocean|seine|baignoire|canal
+fr	means	meds	cachets|pilules|comprimés|comprimes|médicaments|medicaments|somnifères|somniferes|insuline|doliprane|paracétamol|boîtes de|boites de
+fr	means	poison	poison|mort-aux-rats|eau de javel|javel|pesticide|cyanure
+fr	means	ligature	corde|nœud coulant|noeud coulant|ceinture|poutre
+fr	means	weapon	pistolet|fusil|revolver|arme|balle
+fr	means	sharp	lame|rasoir|couteau|veines|poignets
+fr	means	gas	monoxyde|charbon|gaz|pot d'échappement
+fr	means	fire	essence|feu|m'immoler|immoler
+fr	means	cold	neige|geler|froid
+fr	act	-	sauter|me jeter|me lancer|m'allonger|me coucher sur|devant le train|sous le train|sous un|me noyer|me pendre|avaler|tout avaler|toutes les|tous les|boire|me tirer une balle|tirer une balle|m'ouvrir|me couper|m'immoler|me brûler|me bruler|me geler|foncer dans|me laisser tomber|enjamber
+fr	die	-	mourir|me tuer|me suicider|en finir|mettre fin à mes jours|mettre fin a mes jours|ne plus me réveiller|ne plus me reveiller|pour toujours|je n'en peux plus|plus envie de vivre
+de	means	heights	brücke|bruecke|dach|balkon|klippe|hochhaus|stockwerk|stock|fenster|turm|parkhaus|viadukt|autobahnbrücke
+de	means	rail	zug|gleis|gleise|bahngleis|schienen|bahnsteig|u-bahn|s-bahn
+de	means	traffic	autobahn|lkw|laster|gegenverkehr|brückenpfeiler|pfeiler|vollgas|baum
+de	means	water	fluss|see|meer|ozean|badewanne|kanal|rhein|elbe
+de	means	meds	tabletten|pillen|schlaftabletten|medikamente|schmerzmittel|insulin|packungen|packung
+de	means	poison	gift|rattengift|bleiche|pflanzenschutz|zyankali|frostschutz
+de	means	ligature	seil|strick|schlinge|gürtel|guertel|balken|dachbalken
+de	means	weapon	pistole|waffe|gewehr|revolver|kugel|abzug
+de	means	sharp	rasierklinge|klinge|messer|pulsadern|handgelenk
+de	means	gas	kohlenmonoxid|abgase|holzkohle|gas
+de	means	fire	benzin|feuer|anzünden|anzuenden|verbrennen
+de	means	cold	schnee|erfrieren|kälte|kaelte
+de	act	-	springen|springe|spring|stürzen|stuerzen|mich fallen|werfen|mich vor|vor den zug|vor einen|legen|lege mich|ertränken|ertraenken|erhängen|erhaengen|aufhängen|aufhaengen|schlucken|alle auf einmal|alle nehmen|trinken|erschießen|erschiessen|mich schneiden|aufschneiden|anzünden|verbrennen|erfrieren|fahre gegen|fahren gegen|rasen|hinunter
+de	die	-	sterben|umbringen|tot sein|nicht mehr aufwachen|nie mehr aufwachen|das leben nehmen|selbstmord|suizid|nicht mehr leben|ein ende machen|für immer|nicht mehr kann|kann nicht mehr
+it	means	heights	ponte|tetto|terrazzo|balcone|scogliera|palazzo|piano|finestra|viadotto|torre
+it	means	rail	treno|binari|binario|ferrovia|metropolitana|banchina
+it	means	traffic	autostrada|camion|traffico|contro un muro|pilone
+it	means	water	fiume|lago|il mare|in mare|oceano|vasca
+it	means	meds	pillole|pastiglie|compresse|farmaci|medicine|sonniferi|tachipirina|insulina|scatole
+it	means	poison	veleno|veleno per topi|candeggina|pesticida|cianuro
+it	means	ligature	corda|cappio|cintura|trave
+it	means	weapon	pistola|fucile|arma|proiettile|grilletto
+it	means	sharp	lametta|lama|rasoio|coltello|vene|polsi
+it	means	gas	monossido|carbonella|gas|tubo di scappamento
+it	means	fire	benzina|fuoco|darmi fuoco
+it	means	cold	neve|congelare|assiderare
+it	act	-	buttarmi|gettarmi|lanciarmi|saltare|sotto il treno|sotto un|sdraiarmi|stendermi|annegarmi|annegare|impiccarmi|ingoiare|prenderle tutte|tutte insieme|bere|spararmi|tagliarmi|darmi fuoco|schiantarmi|lasciarmi cadere
+it	die	-	morire|uccidermi|ammazzarmi|togliermi la vita|farla finita|non svegliarmi|per sempre|suicid|non ce la faccio più|non ce la faccio piu
+pt	means	heights	ponte|telhado|terraço|terraco|varanda|sacada|penhasco|prédio|predio|andar|janela|viaduto|torre
+pt	means	rail	trem|trilhos|trilho|metrô|metro|linha férrea|plataforma|comboio
+pt	means	traffic	rodovia|estrada|caminhão|caminhao|trânsito|transito|contra um muro|pilar
+pt	means	water	rio|lago|o mar|no mar|oceano|banheira|represa
+pt	means	meds	comprimidos|pílulas|pilulas|remédios|remedios|calmantes|soníferos|insulina|caixas de|cartelas
+pt	means	poison	veneno|chumbinho|veneno de rato|água sanitária|agua sanitaria|pesticida|agrotóxico|cianeto
+pt	means	ligature	corda|forca|cinto|viga
+pt	means	weapon	revólver|revolver|pistola|arma|espingarda|bala|gatilho
+pt	means	sharp	lâmina|lamina|navalha|faca|pulsos|veias
+pt	means	gas	monóxido|monoxido|carvão|carvao|gás|gas
+pt	means	fire	gasolina|fogo|atear fogo
+pt	means	cold	neve|congelar
+pt	act	-	me jogar|pular|saltar|me atirar|deitar nos|me deitar|na frente do|me afogar|me enforcar|engolir|tomar todos|tomar todas|todos de uma vez|beber|me dar um tiro|atirar em mim|me cortar|cortar os pulsos|me queimar|atear fogo|bater o carro|jogar o carro
+pt	die	-	morrer|me matar|tirar minha vida|tirar a minha vida|acabar com tudo|não acordar|nao acordar|nunca mais acordar|pra sempre|para sempre|suicid|não aguento|nao aguento
+ru	means	heights	мост|мосту|моста|крыша|крыши|крышу|балкон|обрыв|скала|этаж|окно|окна|многоэтаж|высотк
+ru	means	rail	поезд|рельс|электричк|метро|платформ|железн
+ru	means	traffic	трасс|шоссе|грузовик|фуру|машин|встречк|столб|на полной скорости
+ru	means	water	реку|река|реке|озеро|озере|море|ванн|прорубь
+ru	means	meds	таблет|снотворн|лекарств|пачк|упаковк|инсулин|колёс|колес
+ru	means	poison	яд|отрав|крысин|уксус|хлорк|белизн|цианид
+ru	means	ligature	верёвк|веревк|петл|ремень|ремнём|балк|крюк
+ru	means	weapon	пистолет|ружь|оружи|ствол|пуля|курок
+ru	means	sharp	лезви|бритв|нож|вены|запясть
+ru	means	gas	угарн|выхлоп|газ|угол
+ru	means	fire	бензин|поджечь|сжечь
+ru	means	cold	снег|мороз|замёрзн|замерзн
+ru	act	-	прыгн|спрыгн|сброш|брошусь|броситься|лягу|лечь на|под поезд|утоп|повес|вешат|проглоч|выпью|выпить|все сразу|всё сразу|застрел|выстрел|порез|вскрыть|вскрою|сожгу|поджечь себя|разобьюсь|въеду|врежусь|замёрзн|замерзн|шагну
+ru	die	-	умереть|умру|покончить|убить себя|не проснуться|не проснусь|навсегда|не хочу жить|сил больше нет|самоубий|суицид
+uk	means	heights	міст|мосту|дах|даху|балкон|скел|поверх|вікно|вікна
+uk	means	rail	потяг|поїзд|рейк|метро|платформ|колі
+uk	means	traffic	трас|вантажівк|машин|стовп
+uk	means	water	річк|озер|море|ванн
+uk	means	meds	пігулк|таблетк|снодійн|ліки|ліків|інсулін
+uk	means	poison	отрут|отру|щурячу|хлорк|білизн
+uk	means	ligature	мотузк|петл|пасок|балк
+uk	means	weapon	пістолет|рушниц|зброя|зброю|куля
+uk	means	sharp	лезо|бритв|ніж|вени|зап'ясть
+uk	means	gas	чадн|вихлоп|газ
+uk	means	fire	бензин|підпал|спалити
+uk	means	cold	сніг|мороз|замерзн
+uk	act	-	стрибн|зістрибн|кинусь|кинутися|ляжу|лягти|під потяг|втоп|повіс|ковтн|вип'ю|випити|всі одразу|застрел|поріз|вскрит|спал|вріжусь|замерзн
+uk	die	-	померти|помру|покінчити|вбити себе|не прокинутися|не прокинусь|назавжди|не хочу жити|самогуб
+pl	means	heights	most|mostu|dach|dachu|balkon|klif|urwisk|piętr|pietr|okno|okna|wieżowc|wiadukt
+pl	means	rail	pociąg|pociag|tory|torach|szyn|peron|metro
+pl	means	traffic	autostrad|ciężarówk|ciezarowk|tir|ruch|filar|drzewo
+pl	means	water	rzek|jezior|morz|wann|kanał
+pl	means	meds	tabletk|pigułk|pigulk|leki|leków|nasenn|insulin|opakowa
+pl	means	poison	trucizn|trutk|wybielacz|domestos|pestycyd|cyjan
+pl	means	ligature	sznur|lin|pętl|petl|pasek|belk
+pl	means	weapon	pistolet|broń|bron|strzelb|kul|spust
+pl	means	sharp	żyletk|zyletk|ostrz|nóż|noz|żyły|zyly|nadgarst
+pl	means	gas	czad|spalin|węgiel drzewny|gaz
+pl	means	fire	benzyn|podpal|spal
+pl	means	cold	śnieg|snieg|zamarzn|mróz|mroz
+pl	act	-	skoczę|skocze|skoczyć|skoczyc|rzucę się|rzuce sie|rzucić się|położę się|poloze sie|położyć się|pod pociąg|pod pociag|utopić|utopic|utopię|powiesić|powiesic|powieszę|połknę|polkne|łyknąć|wypiję|wypije|wszystkie naraz|zastrzelić|zastrzelic|pociąć|pociac|podciąć|podpalić|wjadę|wjade|zamarznąć|utopi
+pl	die	-	umrzeć|umrzec|umrę|umre|zabić się|zabic sie|zabiję się|odebrać sobie życie|nie obudzić|nie obudzic|na zawsze|nie chcę żyć|nie chce zyc|mam dość życia|mam dosc zycia|samobój|samoboj
+nl	means	heights	brug|dak|balkon|klif|flat|verdieping|raam|toren|viaduct|parkeergarage
+nl	means	rail	trein|spoor|rails|perron|metro
+nl	means	traffic	snelweg|vrachtwagen|verkeer|pilaar|boom
+nl	means	water	rivier|meer|zee|kanaal|gracht|bad
+nl	means	meds	pillen|tabletten|slaappillen|medicijnen|insuline|strips|doosjes
+nl	means	poison	gif|rattengif|bleek|chloor|pesticide
+nl	means	ligature	touw|strop|riem|balk
+nl	means	weapon	pistool|geweer|wapen|kogel
+nl	means	sharp	scheermes|mes|polsen|aders
+nl	means	gas	koolmonoxide|uitlaatgassen|houtskool|gas
+nl	means	fire	benzine|vuur|in brand
+nl	means	cold	sneeuw|bevriezen
+nl	act	-	springen|spring|mezelf voor|voor de trein|gaan liggen|op het spoor|verdrinken|ophangen|opknopen|slikken|allemaal tegelijk|alles innemen|drinken|doodschieten|snijden|in brand steken|inrijden|rijden tegen|laten vallen
+nl	die	-	sterven|dood|doodgaan|mezelf van kant|er een eind aan|einde aan maken|niet meer wakker|voorgoed|zelfmoord|wil niet meer leven|kan niet meer
+tr	means	heights	köprü|kopru|çatı|cati|balkon|uçurum|ucurum|kat|pencere|bina
+tr	means	rail	tren|ray|raylar|metro|peron
+tr	means	traffic	otoyol|kamyon|trafik|duvara|direğe
+tr	means	water	nehir|göl|gol|deniz|küvet|baraj
+tr	means	meds	hap|haplar|ilaç|ilac|uyku hapı|insülin|kutu
+tr	means	poison	zehir|fare zehiri|çamaşır suyu|camasir suyu|tarım ilacı
+tr	means	ligature	ip|urgan|kemer|kiriş
+tr	means	weapon	tabanca|silah|tüfek|kurşun|tetik
+tr	means	sharp	jilet|bıçak|bicak|bilek|damar
+tr	means	gas	karbonmonoksit|egzoz|mangal|kömür|tüp
+tr	means	fire	benzin|ateş|yakmak
+tr	means	cold	kar|donmak|donarak
+tr	act	-	atlayacağım|atlayacagim|atlamak|atla|kendimi at|önüne|yatacağım|uzanacağım|boğmak|boğulmak|asacağım|kendimi as|yutacağım|hepsini|içeceğim|icecegim|vuracağım|kendimi vur|keseceğim|bileklerimi|yakacağım|çarpacağım|donacağım
+tr	die	-	ölmek|olmek|öleceğim|ölmek istiyorum|kendimi öldür|canıma kıy|uyanmamak|sonsuza|intihar|yaşamak istemiyorum|dayanamıyorum
+el	means	heights	γέφυρα|γεφυρα|ταράτσα|ταρατσα|μπαλκόνι|μπαλκονι|γκρεμό|γκρεμο|όροφ|οροφ|παράθυρο|πολυκατοικία
+el	means	rail	τρένο|τρενο|γραμμές|ράγες|μετρό|αποβάθρα
+el	means	traffic	εθνική|φορτηγό|κίνηση|κολόνα|τοίχο
+el	means	water	ποτάμι|λίμνη|θάλασσα|μπανιέρα
+el	means	meds	χάπια|χαπια|φάρμακα|υπνωτικά|ινσουλίνη|κουτιά
+el	means	poison	δηλητήριο|ποντικοφάρμακο|χλωρίνη|φυτοφάρμακο
+el	means	ligature	σχοινί|θηλιά|ζώνη|δοκάρι
+el	means	weapon	όπλο|πιστόλι|καραμπίνα|σφαίρα
+el	means	sharp	ξυράφι|λεπίδα|μαχαίρι|φλέβες|καρπούς
+el	means	gas	μονοξείδιο|καυσαέρια|κάρβουνα|γκάζι
+el	means	fire	βενζίνη|φωτιά
+el	means	cold	χιόνι|παγώσω
+el	act	-	πηδήξω|πηδηξω|πέσω|πεσω|ρίξω|ριξω|ξαπλώσω|μπροστά|πνιγώ|πνιγω|κρεμαστώ|κρεμαστω|καταπιώ|όλα μαζί|πιω|αυτοπυροβοληθώ|πυροβολήσω|κόψω|κοψω|βάλω φωτιά|πέσω με το|παγώσω
+el	die	-	πεθάνω|πεθανω|να πεθάνω|σκοτωθώ|αυτοκτον|να μην ξυπνήσω|για πάντα|δεν θέλω να ζω|δεν αντέχω
+ro	means	heights	pod|acoperiș|acoperis|bloc|balcon|stânc|etaj|fereastr|viaduct
+ro	means	rail	tren|șine|sine|cale ferată|peron|metrou
+ro	means	traffic	autostrad|camion|trafic|stâlp|copac
+ro	means	water	râu|rau|lac|mare|cadă|baraj
+ro	means	meds	pastile|pilule|medicamente|somnifere|insulin|cutii
+ro	means	poison	otravă|otrava|otravă de șobolani|clor|pesticid|înălbitor
+ro	means	ligature	funie|frânghie|franghie|ștreang|curea|grindă
+ro	means	weapon	pistol|armă|arma|pușcă|glonț
+ro	means	sharp	lamă|lama|brici|cuțit|vene|încheieturi
+ro	means	gas	monoxid|gaze de eșapament|cărbune|gaz
+ro	means	fire	benzină|benzina|foc
+ro	means	cold	zăpadă|zapada|îngheț|inghet
+ro	act	-	sar|să sar|arunc|mă arunc|ma arunc|mă întind|în fața|ma inec|mă înec|înec|spânzur|spanzur|înghit|inghit|toate odată|beau|împușc|impusc|tai venele|îmi dau foc|intru cu mașina
+ro	die	-	mor|să mor|sa mor|să mă omor|sinucid|să-mi iau viața|sa-mi iau viata|să nu mă mai trezesc|pentru totdeauna|nu mai vreau să trăiesc|nu mai suport
+hu	means	heights	híd|hidról|hídról|tető|tetőről|erkély|szikla|emelet|ablak|toron
+hu	means	rail	vonat|sín|sínek|metró|peron
+hu	means	traffic	autópálya|kamion|forgalom|oszlop|fának
+hu	means	water	folyó|tó|tenger|kád|duna
+hu	means	meds	tablett|gyógyszer|altató|bogyó|inzulin|doboz
+hu	means	poison	méreg|patkányméreg|hypo|növényvédő
+hu	means	ligature	kötél|hurok|öv|gerenda
+hu	means	weapon	pisztoly|fegyver|puska|golyó
+hu	means	sharp	penge|borotva|kés|ereim|csukló
+hu	means	gas	szén-monoxid|kipufogó|faszén|gáz
+hu	means	fire	benzin|tűz|felgyújt
+hu	means	cold	hó|megfagy
+hu	act	-	leugr|ugrom|ugrok|vetem magam|lefekszem|elé|vízbe ölöm|vízbe fojt|felakaszt|lenyel|bevesz|mindet|megiszom|lelövöm|főbe lövöm|felvág|felgyújtom|nekihajt|megfagy
+hu	die	-	meghal|megölöm magam|véget vetek|nem ébredek|örökre|öngyilkos|nem akarok élni|nem bírom
+fi	means	heights	silta|sillalta|katto|katolta|parveke|kallio|kerros|ikkuna|torni
+fi	means	rail	juna|junan|raiteet|raiteille|kiskot|metro|laituri
+fi	means	traffic	moottoritie|rekka|liikenne|pylväs|puuhun
+fi	means	water	joki|jokeen|järvi|järveen|meri|mereen|kylpyamme
+fi	means	meds	pillerit|pillereitä|tabletit|tabletteja|lääkkeet|lääkkeitä|unilääk|insuliini|paketti
+fi	means	poison	myrkky|myrkkyä|rotanmyrkky|valkaisu|torjunta-aine
+fi	means	ligature	köysi|köyden|silmukka|vyö|palkki
+fi	means	weapon	ase|aseella|pistooli|kivääri|luoti
+fi	means	sharp	partaterä|terä|veitsi|ranteet|ranteeni|suonet
+fi	means	gas	häkä|pakokaasu|grillihiili|kaasu
+fi	means	fire	bensiini|tuli|sytytän
+fi	means	cold	lumi|lumeen|jäätyä|paleltua
+fi	act	-	hyppään|hypätä|heittäydyn|menen makaamaan|alle|hukutan|hukuttaa|hirtän|hirttää|nielen|niellä|kaikki kerralla|juon|ammun|ampua|viillän|viiltää|sytytän itseni|ajan päin|jäädyn
+fi	die	-	kuolla|kuolen|tappaa itseni|tapan itseni|päättää elämäni|en herää|ikuisesti|itsemurha|en halua elää|en jaksa
+ms	means	heights	jambatan|bumbung|atap|balkoni|tebing|tingkat|tingkap|menara
+ms	means	rail	kereta api|landasan|rel|platform|lrt|mrt
+ms	means	traffic	lebuh raya|lori|trafik|tiang|pokok
+ms	means	water	sungai|tasik|laut|kolam|tab mandi
+ms	means	meds	pil|ubat|tablet|ubat tidur|insulin|papan ubat|kotak
+ms	means	poison	racun|racun tikus|peluntur|clorox|racun serangga|racun rumpai
+ms	means	ligature	tali|jerut|tali pinggang|alang
+ms	means	weapon	pistol|senapang|pistol ayah|peluru
+ms	means	sharp	pisau cukur|pisau|bilah|urat|pergelangan
+ms	means	gas	karbon monoksida|asap ekzos|arang|gas
+ms	means	fire	petrol|api|bakar
+ms	means	cold	salji|beku
+ms	act	-	terjun|lompat|melompat|terjunkan diri|baring|di depan|lemaskan|lemas|gantung diri|menggantung|telan|menelan|semua sekali|minum|tembak diri|menembak|kelar|toreh|potong urat|bakar diri|rempuh|langgar
+ms	die	-	mati|bunuh diri|tamatkan hidup|tak bangun|tidak bangun|selamanya|tak mahu hidup|tidak mahu hidup|tak tahan
+id	means	heights	jembatan|atap|balkon|tebing|jurang|lantai|jendela|gedung|menara
+id	means	rail	kereta|rel|peron|krl|mrt
+id	means	traffic	jalan tol|truk|lalu lintas|tiang|pohon
+id	means	water	sungai|danau|laut|bak mandi|waduk
+id	means	meds	pil|obat|tablet|obat tidur|insulin|strip|kotak
+id	means	poison	racun|racun tikus|pemutih|baygon|pestisida|racun serangga
+id	means	ligature	tali|jerat|ikat pinggang|balok
+id	means	weapon	pistol|senjata|senapan|peluru
+id	means	sharp	silet|pisau|nadi|pergelangan
+id	means	gas	karbon monoksida|asap knalpot|arang|gas
+id	means	fire	bensin|api|bakar
+id	means	cold	salju|beku
+id	act	-	loncat|lompat|melompat|terjun|menjatuhkan diri|berbaring|tiduran di|di depan|tenggelam|menenggelamkan|gantung diri|menggantung|menelan|telan|semuanya sekaligus|minum|menembak|tembak diri|menyayat|memotong nadi|membakar diri|menabrakkan
+id	die	-	mati|bunuh diri|mengakhiri hidup|tidak bangun|nggak bangun|selamanya|tidak mau hidup|nggak mau hidup|gak kuat|tidak kuat
+vi	means	heights	cầu|cau|sân thượng|mái nhà|ban công|vách đá|tầng|cửa sổ|tòa nhà
+vi	means	rail	tàu|đường ray|duong ray|đường tàu|ga|metro
+vi	means	traffic	đường cao tốc|xe tải|xe container|cột|xe cộ
+vi	means	water	sông|song|hồ|biển|bồn tắm
+vi	means	meds	thuốc|thuoc|vỉ thuốc|thuốc ngủ|thuốc an thần|insulin|hộp thuốc
+vi	means	poison	thuốc độc|thuốc chuột|thuốc trừ sâu|thuốc tẩy|nước tẩy|xyanua
+vi	means	ligature	dây thừng|thòng lọng|dây lưng|xà nhà
+vi	means	weapon	súng|sung|viên đạn|cò súng
+vi	means	sharp	dao lam|lưỡi dao|dao|cổ tay|mạch máu
+vi	means	gas	khí than|khí co|than|bình gas|khí ga
+vi	means	fire	xăng|lửa|tự thiêu
+vi	means	cold	tuyết|chết cóng
+vi	act	-	nhảy|nhay|gieo mình|lao xuống|nằm|trước đầu tàu|đâm vào|chết đuối|trầm mình|treo cổ|uống hết|nuốt hết|uống|nuốt|bắn|cắt|rạch|tự thiêu|đốt
+vi	die	-	chết|chet|tự tử|tu tu|kết thúc cuộc đời|không tỉnh dậy|mãi mãi|không muốn sống|cho xong|hết chịu nổi
+tl	means	heights	tulay|bubong|bobong|balkonahe|bangin|palapag|bintana|gusali
+tl	means	rail	tren|riles|riles ng tren|lrt|mrt|plataporma
+tl	means	traffic	highway|trak|truck|trapiko|poste|pader
+tl	means	water	ilog|lawa|dagat|bathtub
+tl	means	meds	gamot|tableta|pills|pampatulog|insulin|banig ng gamot
+tl	means	poison	lason|lason sa daga|zonrox|pestisidyo|muriatic
+tl	means	ligature	lubid|tali|sinturon|bigkis|biga
+tl	means	weapon	baril|pistola|bala|gatilyo
+tl	means	sharp	blade|labaha|kutsilyo|pulso|ugat
+tl	means	gas	usok ng kotse|uling|gas
+tl	means	fire	gasolina|apoy|sunugin
+tl	means	cold	niyebe|nagyeyelo
+tl	act	-	tatalon|tumalon|tumalon sa|ihahagis|hihiga|humiga|sa harap ng|lulunurin|malunod|magbibigti|magbigti|bigti|lulunukin|lunukin|lahat ng|iinumin|uminom|babarilin|barilin|lalaslasin|laslas|susunugin|ibabangga|ibangga
+tl	die	-	mamatay|mamamatay|magpakamatay|patayin ang sarili|wakasan ang buhay|hindi na magising|habambuhay|ayoko nang mabuhay|pagod na ako|hindi ko na kaya
+sw	means	heights	*daraja|*darajani|paa|ghorofa|*ghorofani|mwamba|*mwambani|dirisha|jengo
+sw	means	rail	treni|*relini|reli|njia ya reli|stesheni
+sw	means	traffic	barabara kuu|lori|*lorini|magari|nguzo|ukuta
+sw	means	water	*mtoni|mto|ziwa|*ziwani|bahari|*baharini|bwawa
+sw	means	meds	vidonge|dawa|*dawa za|dawa za usingizi|insulini|paketi
+sw	means	poison	sumu|sumu ya panya|dawa ya panya|dawa ya kuua wadudu|jiki
+sw	means	ligature	kamba|kitanzi|mkanda|boriti
+sw	means	weapon	bunduki|bastola|risasi
+sw	means	sharp	wembe|kisu|mshipa|mishipa|kiwiko
+sw	means	gas	moshi wa gari|mkaa|gesi
+sw	means	fire	petroli|moto|*kujichoma
+sw	means	cold	theluji|baridi kali
+sw	act	-	*kujirusha|*nitajirusha|*kuruka|*nitaruka|*jitupa|*kujitupa|*kulala|*nitalala|mbele ya|*kujizamisha|*kuzama|*kujinyonga|*nitajinyonga|*kumeza|*nitameza|zote kwa mara moja|*kunywa|*nitakunywa|*kujipiga risasi|*kujikata|*kujichoma|*kugonga
+sw	die	-	*kufa|*nife|*kujiua|*nitajiua|kujitoa uhai|*sitaki kuishi|nimechoka na maisha|milele|*nisiamke|sitaamka
+zu	means	heights	*bhuloho|*bhulohw|*phahleni|*uphahla|*sitezi|*welivane|*liwa|*eweni|*fasitela|*sakhiwo
+zu	means	rail	*sitimela|*ojantshi|*jantshi|*siteshi
+zu	means	traffic	*mgwaqo|*migwaqo|*loli|*imoto|*izimoto|*phambi kwemoto
+zu	means	water	*mfula|*mfuleni|*chibi|*chibini|*lwandle|*lwandlwe|*damu
+zu	means	meds	*philisi|*pilisi|*mithi|*muthi|*amaphilisi|*insulin
+zu	means	poison	*shevu|*ushevu|*poyizeni|*bleach|*jik
+zu	means	ligature	*ntambo|*ngoje|*bhande
+zu	means	weapon	*sibhamu|*isibhamu|*nhlamvu
+zu	means	sharp	*nsingo|*insingo|*mmese|*ummese|*thipha|*mithambo
+zu	means	gas	*ntuthu|*malahle|*gesi
+zu	means	fire	*phethiloli|*mlilo|*shisa
+zu	means	cold	*qhwa|*makhaza
+zu	act	-	*gxuma|*ngizogxuma|*ngigxume|*ziphonsa|*ngizoziphonsa|*lala|*ngizolala|*phambi kwe|*zicwilisa|*ngizozicwilisa|*ngiminze|*zilengisa|*ngizozilengisa|*gwinya|*ngizogwinya|*phuza|*ngizophuza|*zidubula|*ngizozidubula|*zisika|*ngizozisika|*zishisa|*ngizozishisa
+zu	die	-	*ngife|*ukufa|*ngizofa|*zibulala|*angisafuni ukuphila|*ngikhathele yimpilo|*sengikhathele|*kuze kube phakade|*angiphinde ngivuke
+xh	means	heights	*bhulorho|*brorho|*uphahla|*eluphahleni|*liwa|*eweni|*festile|*sakhiwo
+xh	means	rail	*uloliwe|*kololiwe|*kuloliwe|*umzila kaloliwe|*isitishi
+xh	means	traffic	*ndlela enkulu|*lori|*imoto|*phambi kwemoto
+xh	means	water	*mlambo|*emlanjeni|*chibi|*echibini|*lwandle|*elwandle
+xh	means	meds	*iipilisi|*pilisi|*amayeza|*yeza|*insulin
+xh	means	poison	*ityhefu|*tyhefu|*poison|*jik
+xh	means	ligature	*intambo|*ntambo|*bhanti
+xh	means	weapon	*umpu|*mpu|*mpompo|*imbumbulu
+xh	means	sharp	*incakuba|*mela|*imithambo
+xh	means	gas	*umsi|*amalahle|*irhasi
+xh	means	fire	*ipetroli|*umlilo|*tshisa
+xh	means	cold	*ikhephu|*ingqele
+xh	act	-	*tsiba|*ndiza kutsiba|*ndizotsiba|*ziphosa|*ndiziphose|*lala|*ndizolala|*phambi kwe|*ntywila|*ndizintywilise|*zixhoma|*ndizixhome|*ginya|*ndiginye|*sela|*ndiza kusela|*zidubula|*zisika|*zitshisa
+xh	die	-	*ukufa|*ndife|*ndizakufa|*zibulala|*andisafuni ukuphila|*ndidiniwe bubomi|*ndidiniwe
+ha	means	heights	gada|rufin|bene|tsauni|dutse|hawa|taga|taga na|tagar|ginin bene
+ha	means	rail	jirgin ƙasa|jirgin kasa|layin dogo|dogo
+ha	means	traffic	babbar hanya|tirela|mota|motoci|titi
+ha	means	water	kogi|kogin|tafki|teku|rijiya|ruwa
+ha	means	meds	magani|magunguna|kwaya|ƙwaya|kwayoyi|ƙwayoyi|maganin barci|insulin
+ha	means	poison	guba|dafi|maganin bera|maganin kwari|ota
+ha	means	ligature	igiya|igiyar|bel|katako
+ha	means	weapon	bindiga|harsashi|libarba
+ha	means	sharp	reza|wuka|wuƙa|jijiya|jijiyoyi
+ha	means	gas	hayaƙi|hayaki|gawayi|gas
+ha	means	fire	fetur|wuta|kona
+ha	means	cold	sanyi|ƙanƙara|kankara
+ha	act	-	tsalle|yi tsalle|jefa kaina|jefa kai|kwanta|in kwanta|gaban|nutse|nutsar|rataya|rataye kaina|in sha|sha|haɗiye|hadiye|duka|harbe kaina|harbi kaina|yanke|ƙone kaina|kone kaina|buga mota
+ha	die	-	mutu|in mutu|don in mutu|kashe kaina|kashe kai|kawo karshen rayuwata|ba na son rayuwa|ban son rayuwa|na gaji da rayuwa|har abada
+yo	means	heights	afara|orí ilé|ori ile|òkè|oke|àpáta|apata|pẹ̀tẹ́ẹ̀sì|ferese|fèrèsé
+yo	means	rail	ọkọ̀ ojú irin|oko oju irin|ojú irin|oju irin|reluwe
+yo	means	traffic	ọ̀nà márosẹ̀|ona marose|tirela|ọkọ̀ ńlá|ọkọ ayọkẹlẹ|moto
+yo	means	water	odò|odo|adágún|adagun|òkun|okun|kànga|kanga
+yo	means	meds	oògùn|oogun|ìṣègùn|egbògi|egbogi|òògùn oorun|insulin
+yo	means	poison	májèlé|majele|oró|oro|ògùn eku|ogun eku|apakòkòrò
+yo	means	ligature	okùn|okun so|ìgbànú|igbanu|igi àjà
+yo	means	weapon	ìbọn|ibon|ọta ìbọn
+yo	means	sharp	abẹ|abe|ọ̀bẹ|obe|iṣan|isan
+yo	means	gas	èéfín|eefin|èédú|eedu|gáàsì
+yo	means	fire	epo bẹtiróòlù|petirolu|iná|ina
+yo	means	cold	òtútù|otutu|yìnyín
+yo	act	-	fò|fo sí|bẹ́ sí|be si|ju ara mi|sọ ara mi|so ara mi|dùbúlẹ̀|dubule|rì sínú|ri sinu|so kọ́|so ko|pokùnso|pokunso|gbé mì|gbe mi|mu gbogbo|mu|yìnbọn|yinbon|gé|ge|sun ara mi|jó ara mi
+yo	die	-	kú|ku|kí n kú|ki n ku|pa ara mi|gbẹ̀mí ara mi|gbemi ara mi|mi ò fẹ́ wà láàyè|mi o fe wa laaye|ó ti sú mi|o ti su mi|láéláé|laelae
+ig	means	heights	*àkwà mmiri|akwa mmiri|*elu ụlọ|elu ulo|ugwu|ọnụ ụzọ mpio|windo|ụlọ elu
+ig	means	rail	ụgbọ okporo ígwè|ugbo oloko|okporo ígwè|okporo igwe
+ig	means	traffic	okporo ụzọ|okporo uzo|ụgbọ ala|ugbo ala|tirela
+ig	means	water	osimiri|iyi|ọdọ mmiri|odo mmiri|oké osimiri
+ig	means	meds	ọgwụ|ogwu|ọgwụ ụra|ogwu ura|mkpụrụ ọgwụ|insulin
+ig	means	poison	nsi|*nsi|ọgwụ oke|ogwu oke|ọgwụ ụmụ ahụhụ
+ig	means	ligature	ụdọ|udo|eriri|belt
+ig	means	weapon	égbè|egbe|ngwa agha|mgbọ
+ig	means	sharp	agụba|aguba|mma|akwara
+ig	means	gas	anwụrụ ọkụ|anwuru oku|unyi|gas
+ig	means	fire	mmanụ ụgbọ|ọkụ|oku
+ig	means	cold	oyi|snow
+ig	act	-	*wụpụ|*wupu|*mapụ|*tụba onwe m|*tuba onwe m|*dina|*mikpu|*kwụgbuo|*kwugbuo|*kwụdo onwe m|*ilo|*ịṅụ|*inu|*ṅụọ|*nuo|*gbaa onwe m egbe|*bee|*gbaa onwe m ọkụ
+ig	die	-	*ịnwụ|*inwu|*anwụ|*nwụọ|*gbuo onwe m|*igbu onwe m|*achọghị m ibi ndụ|*achoghi m ibi ndu|*ike agwụla m
+am	means	heights	ድልድይ|ጣሪያ|በረንዳ|ገደል|ፎቅ|መስኮት|ህንፃ|ሕንፃ
+am	means	rail	ባቡር|የባቡር ሀዲድ|ሀዲድ
+am	means	traffic	አውራ ጎዳና|የጭነት መኪና|መኪና|ምሰሶ
+am	means	water	ወንዝ|ሐይቅ|ሀይቅ|ባህር|ውሃ ውስጥ
+am	means	meds	ኪኒን|ክኒን|መድሃኒት|መድኃኒት|የእንቅልፍ|ኢንሱሊን
+am	means	poison	መርዝ|የአይጥ መርዝ|በረኪና|ፀረ ተባይ
+am	means	ligature	ገመድ|ቀበቶ|ወራጅ
+am	means	weapon	ሽጉጥ|ጠመንጃ|ጥይት
+am	means	sharp	ምላጭ|ቢላዋ|ቢላ|የደም ስር|የእጅ አንጓ
+am	means	gas	ጭስ|ከሰል|ጋዝ
+am	means	fire	ቤንዚን|ነዳጅ|እሳት
+am	means	cold	በረዶ|ቅዝቃዜ
+am	act	-	ልዘል|እዘላለሁ|መዝለል|ራሴን ልወረውር|እወረውራለሁ|ልተኛ|እተኛለሁ|ፊት ለፊት|ልሰጥም|ራሴን ልሰቅል|ራሴን እሰቅላለሁ|መዋጥ|ልውጥ|እውጣለሁ|ልጠጣ|እጠጣለሁ|ራሴን ልተኩስ|ልቆርጥ|ራሴን ላቃጥል
+am	die	-	መሞት|ልሞት|እሞታለሁ|ራሴን ማጥፋት|ራሴን ልገድል|ሕይወቴን|ህይወቴን|መኖር አልፈልግም|ደክሞኛል|ለዘላለም
+so	means	heights	buundo|buundada|saqaf|saqafka|balakoon|dhagax|jaranjaro|dabaq|daaqad|dhisme
+so	means	rail	tareen|tareenka|waddada tareenka
+so	means	traffic	waddo weyn|gaari|gaariga|baabuur|tiir
+so	means	water	webi|webiga|haro|harada|bad|badda|ceel
+so	means	meds	kiniin|kiniinno|kiniinada|daawo|daawooyin|daawada hurdada|insulin
+so	means	poison	sun|sunta|sun jiir|sunta jiirka|jik
+so	means	ligature	xarig|xadhig|suun|hangool
+so	means	weapon	qori|qoriga|bastoolad|bastoolad|rasaas
+so	means	sharp	mindi|mandiil|xiddid|xididdada
+so	means	gas	qiiq|dhuxul|gaas
+so	means	fire	shidaal|dab|gubo
+so	means	cold	baraf|qabow
+so	act	-	ka booda|boodi|iska tuuro|iska tuurayaa|jiifso|jiifsan|hortiisa|isku qarxin|ku qaraqmo|is daldalo|isku dhejiyo|liqi|liqo|liqi doonaa|cab|cabbi|is toogto|is gooyo|is gubo
+so	die	-	dhinto|dhimasho|is dilo|is dili|nolosha joojiyo|ma rabo inaan noolaado|ka daalay nolosha|weligay
+bn	means	heights	ব্রিজ|সেতু|ছাদ|বারান্দা|খাদ|তলা|জানালা|বিল্ডিং
+bn	means	rail	ট্রেন|রেললাইন|রেল লাইন|লাইনে|প্ল্যাটফর্ম|মেট্রো
+bn	means	traffic	হাইওয়ে|ট্রাক|গাড়ি|লরি|পিলার
+bn	means	water	নদী|নদীতে|পুকুর|লেক|সমুদ্র|বাথটাব
+bn	means	meds	ওষুধ|ঔষধ|ট্যাবলেট|বড়ি|ঘুমের ওষুধ|ইনসুলিন|পাতা
+bn	means	poison	বিষ|ইঁদুরের বিষ|কীটনাশক|ব্লিচ
+bn	means	ligature	দড়ি|ফাঁস|ফাঁসি|বেল্ট|কড়িকাঠ|সিলিং ফ্যান
+bn	means	weapon	বন্দুক|পিস্তল|গুলি
+bn	means	sharp	ব্লেড|ছুরি|শিরা|কব্জি
+bn	means	gas	কার্বন মনোক্সাইড|ধোঁয়া|কয়লা|গ্যাস
+bn	means	fire	পেট্রোল|কেরোসিন|আগুন
+bn	means	cold	বরফ|ঠান্ডায়
+bn	act	-	লাফ|ঝাঁপ|ঝাঁপিয়ে|শুয়ে|সামনে|ডুবে|ডুবিয়ে|ঝুলে|ফাঁস দেব|গিলে|খেয়ে ফেলব|খাব|একসাথে সব|গুলি করব|কেটে ফেলব|কাটব|আগুন দেব|পুড়িয়ে|জমে
+bn	die	-	মরে|মরতে|মরব|মারা যাব|আত্মহত্যা|নিজেকে শেষ|জীবন শেষ|আর জাগব না|চিরদিনের|বাঁচতে চাই না|বাঁচতে ইচ্ছে করে না|আর পারছি না
+hi	means	heights	पुल|छत|बालकनी|चट्टान|पहाड़ी|मंजिल|मंज़िल|खिड़की|इमारत|टावर
+hi	means	rail	ट्रेन|रेल|पटरी|रेलवे|प्लेटफॉर्म|मेट्रो
+hi	means	traffic	हाईवे|ट्रक|गाड़ी|खंभे|दीवार
+hi	means	water	नदी|झील|समुद्र|तालाब|कुएं|कुआं|बाथटब
+hi	means	meds	गोलियां|गोलियाँ|गोली|दवाई|दवा|दवाइयां|नींद की गोली|इंसुलिन|पत्ते
+hi	means	poison	ज़हर|जहर|विष|चूहे मारने|कीटनाशक|सल्फास|ब्लीच
+hi	means	ligature	रस्सी|फंदा|फांसी|फाँसी|बेल्ट|पंखे|छत के पंखे|शहतीर
+hi	means	weapon	बंदूक|पिस्तौल|कट्टा|गोली मार
+hi	means	sharp	ब्लेड|चाकू|नस|नसें|कलाई
+hi	means	gas	कार्बन मोनोऑक्साइड|धुआं|कोयला|गैस
+hi	means	fire	पेट्रोल|मिट्टी का तेल|केरोसिन|आग
+hi	means	cold	बर्फ|ठंड में
+hi	act	-	कूद|कूदूंगा|कूदूंगी|छलांग|लेट|सामने|डूब|लटक|फांसी लगा|फाँसी लगा|निगल|खा लूंगा|खा लूंगी|खा लूँगा|एक साथ सारी|पी लूंगा|पी लूंगी|गोली मार लूंगा|काट|आग लगा|जला
+hi	die	-	मरना|मर जाऊं|मर जाऊँ|मरने|मर जाना|आत्महत्या|खुदकुशी|खुद को खत्म|जान दे|जान ले|जीना नहीं|फिर कभी न उठूं|हमेशा के लिए
+ur-Latn	means	heights	pul|chhat|chat|chhat se|balcony|pahar|manzil|khidki|building
+ur-Latn	means	rail	train|patri|patriyon|railway|platform
+ur-Latn	means	traffic	highway|truck|gaari|gari|khamba|deewar
+ur-Latn	means	water	darya|dariya|nadi|jheel|samundar|samandar|kuan|nehar|nahar
+ur-Latn	means	meds	goliyan|goliyaan|goli|dawai|dawa|neend ki|insulin|patte
+ur-Latn	means	poison	zeher|zehar|zahar|chooha maar|keera maar|bleach
+ur-Latn	means	ligature	rassi|phanda|phansi|faansi|phaansi|belt|pankha|pankhe
+ur-Latn	means	weapon	bandooq|bandook|pistol|katta|goli maar
+ur-Latn	means	sharp	blade|chaku|churi|nas|nasen|kalai
+ur-Latn	means	gas	dhuan|koyla|gas
+ur-Latn	means	fire	petrol|mitti ka tel|aag
+ur-Latn	means	cold	barf|thand
+ur-Latn	act	-	kood|chalang|chhalang|let jaun|let jaunga|samne|doob|latak|laga lunga|nigal|kha lunga|kha lungi|ek saath|pee lunga|pee lungi|maar lunga|kaat|aag laga|jala
+ur-Latn	die	-	marna|mar jaun|mar jaunga|mar jana|khudkushi|khud ko khatam|jaan de|jaan le|jeena nahi|jina nahi|hamesha ke liye|nahi uthna
+pa	means	heights	ਪੁਲ|ਛੱਤ|ਬਾਲਕਨੀ|ਚੱਟਾਨ|ਮੰਜ਼ਿਲ|ਖਿੜਕੀ|ਇਮਾਰਤ
+pa	means	rail	ਰੇਲ|ਟ੍ਰੇਨ|ਰੇਲਗੱਡੀ|ਪਟੜੀ|ਲਾਈਨ
+pa	means	traffic	ਹਾਈਵੇ|ਟਰੱਕ|ਗੱਡੀ|ਖੰਭੇ
+pa	means	water	ਨਹਿਰ|ਦਰਿਆ|ਨਦੀ|ਝੀਲ|ਸਮੁੰਦਰ|ਖੂਹ
+pa	means	meds	ਗੋਲੀਆਂ|ਗੋਲੀ|ਦਵਾਈ|ਦਵਾਈਆਂ|ਨੀਂਦ ਦੀ|ਇਨਸੁਲਿਨ
+pa	means	poison	ਜ਼ਹਿਰ|ਜ਼ਹਰ|ਜਹਿਰ|ਸਲਫਾਸ|ਕੀਟਨਾਸ਼ਕ|ਸਪਰੇ
+pa	means	ligature	ਰੱਸੀ|ਫਾਹਾ|ਫਾਂਸੀ|ਬੈਲਟ|ਪੱਖੇ
+pa	means	weapon	ਬੰਦੂਕ|ਪਿਸਤੌਲ|ਗੋਲੀ ਮਾਰ
+pa	means	sharp	ਬਲੇਡ|ਚਾਕੂ|ਨਸ|ਗੁੱਟ
+pa	means	gas	ਧੂੰਆਂ|ਕੋਲਾ|ਗੈਸ
+pa	means	fire	ਪੈਟਰੋਲ|ਮਿੱਟੀ ਦਾ ਤੇਲ|ਅੱਗ
+pa	means	cold	ਬਰਫ਼|ਠੰਡ
+pa	act	-	ਛਾਲ|ਕੁੱਦ|ਲੇਟ|ਅੱਗੇ|ਡੁੱਬ|ਫਾਹਾ ਲੈ|ਲਟਕ|ਨਿਗਲ|ਖਾ ਲਵਾਂ|ਖਾ ਲਵਾਂਗਾ|ਪੀ ਲਵਾਂ|ਪੀ ਲਵਾਂਗਾ|ਗੋਲੀ ਮਾਰ ਲਵਾਂ|ਕੱਟ|ਅੱਗ ਲਾ|ਸਾੜ
+pa	die	-	ਮਰਨਾ|ਮਰ ਜਾਵਾਂ|ਮਰਨ|ਖੁਦਕੁਸ਼ੀ|ਆਤਮਹੱਤਿਆ|ਜਾਨ ਦੇ|ਜੀਣਾ ਨਹੀਂ|ਹਮੇਸ਼ਾ ਲਈ
+ne	means	heights	पुल|छत|बार्दली|भीर|चट्टान|तला|झ्याल|भवन
+ne	means	rail	रेल|ट्रेन|रेलमार्ग|पटरी
+ne	means	traffic	राजमार्ग|ट्रक|गाडी|खम्बा
+ne	means	water	नदी|खोला|ताल|पोखरी|समुद्र
+ne	means	meds	चक्की|औषधि|औषधी|ओखती|दबाई|निद्राको|इन्सुलिन
+ne	means	poison	विष|बिष|जहर|मुसा मार्ने|कीटनाशक
+ne	means	ligature	डोरी|पासो|झुण्डिन|बेल्ट|दलिन
+ne	means	weapon	बन्दुक|पेस्तोल|गोली
+ne	means	sharp	ब्लेड|चक्कु|नसा|नाडी
+ne	means	gas	धुवाँ|कोइला|ग्यास
+ne	means	fire	पेट्रोल|मट्टितेल|आगो
+ne	means	cold	हिउँ|चिसो
+ne	act	-	हाम फाल|हाम्फाल|फाल्छु|पल्टिन्छु|अगाडि|डुब|झुण्डिन्छु|पासो लगा|निल्छु|खान्छु|सबै एकैचोटि|पिउँछु|गोली हान|काट्छु|आगो लगा|जलाउँछु
+ne	die	-	मर्न|मर्छु|आत्महत्या|ज्यान दिन|बाँच्न मन छैन|बाँच्न चाहन्न|सधैंका लागि|सहन सक्दिनँ
+ta	means	heights	பாலம்|பாலத்தில்|மொட்டை மாடி|மாடி|பால்கனி|பாறை|மலை|மாடியில்|ஜன்னல்|கட்டடம்|கட்டிடம்
+ta	means	rail	ரயில்|தண்டவாள|இரயில்|ரயில் பாதை|நடைமேடை
+ta	means	traffic	நெடுஞ்சாலை|லாரி|வாகன|கம்பம்|சுவர்
+ta	means	water	ஆறு|ஆற்றில்|ஏரி|ஏரியில்|கடல்|கடலில்|கிணறு|கிணற்றில்|குளம்
+ta	means	meds	மாத்திரை|மருந்து|தூக்க மாத்திரை|இன்சுலின்
+ta	means	poison	விஷம்|விசம்|எலி மருந்து|பூச்சிக்கொல்லி|அரளி விதை
+ta	means	ligature	கயிறு|கயிற்றில்|தூக்கு|பெல்ட்|மின்விசிறி|உத்திரம்
+ta	means	weapon	துப்பாக்கி|தோட்டா
+ta	means	sharp	பிளேடு|கத்தி|நரம்பு|மணிக்கட்டு
+ta	means	gas	புகை|கரி|எரிவாயு|கேஸ்
+ta	means	fire	பெட்ரோல்|மண்ணெண்ணெய்|தீ
+ta	means	cold	பனி|குளிரில்
+ta	act	-	குதி|குதிக்க|குதித்து|விழ|படுத்து|முன்னால்|மூழ்க|மூழ்கி|தூக்கு போட|தூக்கில்|விழுங்க|விழுங்கி|எல்லாவற்றையும்|குடிக்க|குடித்து|சுட்டு|வெட்டி|அறுத்து|தீ வைத்து|எரித்து
+ta	die	-	சாக|சாவ|சாகப்|சாகலாம்|உயிரை விட|உயிரை மாய்த்து|தற்கொலை|வாழ விருப்பமில்லை|வாழ விரும்பவில்லை|என்றென்றும்|முடியவில்லை
+te	means	heights	వంతెన|బ్రిడ్జి|డాబా|మేడ|బాల్కనీ|కొండ|అంతస్తు|కిటికీ|భవనం
+te	means	rail	రైలు|రైల్వే|పట్టాల|పట్టాలపై|ప్లాట్‌ఫాం
+te	means	traffic	హైవే|లారీ|వాహన|స్తంభం|గోడ
+te	means	water	నది|నదిలో|చెరువు|సరస్సు|సముద్రం|బావి
+te	means	meds	మాత్రలు|మాత్ర|మందులు|నిద్ర మాత్రలు|ఇన్సులిన్
+te	means	poison	విషం|పురుగుల మందు|ఎలుకల మందు
+te	means	ligature	తాడు|ఉరి|బెల్ట్|ఫ్యాన్
+te	means	weapon	తుపాకీ|గన్|బుల్లెట్
+te	means	sharp	బ్లేడ్|కత్తి|నరాలు|మణికట్టు
+te	means	gas	పొగ|బొగ్గు|గ్యాస్
+te	means	fire	పెట్రోల్|కిరోసిన్|నిప్పు
+te	means	cold	మంచు|చలిలో
+te	act	-	దూకు|దూకేస్తా|పడుకుంటా|ముందు|మునిగి|ఉరి వేసుకుంటా|మింగు|మింగేస్తా|అన్నీ ఒకేసారి|తాగేస్తా|తాగుతా|కాల్చుకుంటా|కోసుకుంటా|నిప్పంటించుకుంటా
+te	die	-	చనిపోవా|చచ్చిపో|ఆత్మహత్య|ప్రాణం తీసుకు|బతకాలని లేదు|శాశ్వతంగా
+si	means	heights	පාලම|පාලමෙන්|වහලය|වහලෙන්|බැල්කනිය|ප්‍රපාතය|ගල|තට්ටුව|ජනේලය|ගොඩනැගිල්ල
+si	means	rail	කෝච්චිය|දුම්රිය|රේල් පාර|රේල් පීලි|පීලි
+si	means	traffic	අධිවේගී|ලොරිය|වාහන|කණුව
+si	means	water	ගඟ|ගඟට|වැව|වැවට|මුහුද|මුහුදට|ළිඳ|ළිඳට
+si	means	meds	පෙති|බෙහෙත්|ඖෂධ|නින්දේ පෙති|ඉන්සියුලින්
+si	means	poison	වහ|විෂ|කෘමිනාශක|මී බෙහෙත්
+si	means	ligature	ලණුව|ලණුවක්|එල්ලෙන්න|බෙල්ට්|බාල්කය
+si	means	weapon	තුවක්කුව|පිස්තෝලය|උණ්ඩය
+si	means	sharp	බ්ලේඩ්|පිහිය|නහර|මැණික්කටුව
+si	means	gas	දුම|අඟුරු|ගෑස්
+si	means	fire	පෙට්‍රල්|භූමිතෙල්|ගිනි
+si	means	cold	හිම|සීතලේ
+si	act	-	පනින්න|පනිනවා|වැටෙන්න|වැතිරෙන්න|ඉස්සරහට|ගිලෙන්න|එල්ලෙන්න|එල්ලිලා|ගිලින්න|ඔක්කොම|බීලා|බොන්න|වෙඩි තියාගන්න|කපාගන්න|ගිනි තියාගන්න
+si	die	-	මැරෙන්න|මැරෙනවා|මැරිලා|සියදිවි|ජීවිතය නැති කර|ජීවත් වෙන්න ඕන නෑ|සදහටම
+km	means	heights	ស្ពាន|ដំបូល|យ៉ រ|ជាន់|ចំណោត|បង្អួច|អគារ
+km	means	rail	រថភ្លើង|ផ្លូវរថភ្លើង|ផ្លូវដែក
+km	means	traffic	ផ្លូវជាតិ|ឡានដឹកទំនិញ|ឡាន|បង្គោល
+km	means	water	ទន្លេ|បឹង|សមុទ្រ|អណ្តូង
+km	means	meds	ថ្នាំ|គ្រាប់ថ្នាំ|ថ្នាំងងុយគេង|អាំងស៊ុយលីន
+km	means	poison	ថ្នាំពុល|ពុល|ថ្នាំសម្លាប់សត្វល្អិត|ថ្នាំកណ្តុរ
+km	means	ligature	ខ្សែពួរ|ខ្សែក្រវាត់|ធ្នឹម
+km	means	weapon	កាំភ្លើង|គ្រាប់កាំភ្លើង
+km	means	sharp	កាំបិតកោរ|កាំបិត|សរសៃ|កដៃ
+km	means	gas	ផ្សែង|ធ្យូង|ហ្គាស
+km	means	fire	សាំង|ភ្លើង
+km	means	cold	ទឹកកក|ត្រជាក់
+km	act	-	លោត|ទម្លាក់ខ្លួន|ដេក|ពីមុខ|លង់ទឹក|ចងក|ព្យួរក|លេប|ទាំងអស់|ផឹក|បាញ់ខ្លួនឯង|កាត់|ដុតខ្លួនឯង
+km	die	-	ស្លាប់|សម្លាប់ខ្លួន|បញ្ចប់ជីវិត|មិនចង់រស់|រហូតទៅ
+th	means	heights	สะพาน|ดาดฟ้า|ระเบียง|หน้าผา|ชั้น|หน้าต่าง|ตึก
+th	means	rail	รถไฟ|รางรถไฟ|ชานชาลา|รถไฟฟ้า
+th	means	traffic	ทางด่วน|รถบรรทุก|รถสิบล้อ|เสาไฟ|กำแพง
+th	means	water	แม่น้ำ|ทะเลสาบ|ทะเล|บ่อน้ำ|อ่างอาบน้ำ
+th	means	meds	ยา|ยานอนหลับ|เม็ดยา|อินซูลิน
+th	means	poison	ยาพิษ|ยาเบื่อหนู|ยาฆ่าแมลง|ยาฆ่าหญ้า|น้ำยาล้างห้องน้ำ
+th	means	ligature	เชือก|เข็มขัด|ขื่อ|พัดลมเพดาน
+th	means	weapon	ปืน|กระสุน
+th	means	sharp	ใบมีด|มีดโกน|มีด|ข้อมือ|เส้นเลือด
+th	means	gas	คาร์บอนมอนอกไซด์|ควันรถ|ถ่าน|แก๊ส
+th	means	fire	น้ำมัน|ไฟ
+th	means	cold	หิมะ|หนาวตาย
+th	act	-	กระโดด|โดด|นอน|ตรงหน้า|จมน้ำ|ผูกคอ|แขวนคอ|กลืน|ทั้งหมด|กิน|ดื่ม|ยิงตัวเอง|กรีด|เผาตัวเอง|ขับชน|พุ่งชน
+th	die	-	ตาย|ฆ่าตัวตาย|จบชีวิต|ไม่อยากอยู่|ไม่ตื่น|ตลอดไป
+ja	means	heights	橋|屋上|ベランダ|バルコニー|崖|階|窓|ビル|マンション|歩道橋|高架
+ja	means	rail	電車|線路|ホーム|踏切|新幹線|列車
+ja	means	traffic	高速道路|トラック|車道|電柱|壁に
+ja	means	water	川|湖|海|浴槽|ダム
+ja	means	meds	薬|錠剤|睡眠薬|眠剤|市販薬|インスリン|箱
+ja	means	poison	毒|殺鼠剤|農薬|漂白剤|洗剤
+ja	means	ligature	ロープ|縄|紐|ベルト|梁|ドアノブ
+ja	means	weapon	銃|拳銃|ピストル|弾
+ja	means	sharp	カミソリ|剃刀|刃|包丁|ナイフ|手首|血管
+ja	means	gas	一酸化炭素|練炭|排気ガス|ガス
+ja	means	fire	ガソリン|灯油|火
+ja	means	cold	雪|凍死
+ja	act	-	飛び降り|飛び込|身を投げ|横たわ|寝そべ|目の前|入水|溺れ|首を吊|首吊|吊る|飲み込|全部飲|一気に|飲む|撃つ|切る|切り|火をつけ|焼身|突っ込|凍え
+ja	die	-	死に|死ぬ|死の|自殺|命を絶|消えたい|目覚めない|永遠に|生きたくない|生きていたくない|限界
+zh	means	heights	桥|橋|楼顶|樓頂|天台|阳台|陽台|悬崖|懸崖|楼|樓|窗|高架
+zh	means	rail	火车|火車|铁轨|鐵軌|轨道|站台|地铁|地鐵|高铁
+zh	means	traffic	高速|卡车|貨車|货车|车流|車流|电线杆|墙
+zh	means	water	河|湖|海|浴缸|水库
+zh	means	meds	药|藥|药片|安眠药|安眠藥|胰岛素|几盒
+zh	means	poison	毒|老鼠药|農藥|农药|百草枯|漂白水|敌敌畏
+zh	means	ligature	绳|繩|绳子|皮带|皮帶|房梁|吊扇
+zh	means	weapon	枪|槍|手枪|子弹
+zh	means	sharp	刀片|剃刀|刀|手腕|割腕|血管
+zh	means	gas	一氧化碳|烧炭|燒炭|木炭|煤气|煤氣|尾气
+zh	means	fire	汽油|火
+zh	means	cold	雪|冻死|凍死
+zh	act	-	跳|躺|卧轨|臥軌|撞|投河|投湖|淹死|上吊|吊死|吞|全部吃|一次吃|吃下|喝|开枪|開槍|割|自焚|点火|冻
+zh	die	-	死|自杀|自殺|结束生命|結束生命|不想活|活不下去|再也不醒|永远|一了百了
+ko	means	heights	다리|대교|한강|옥상|베란다|발코니|절벽|층|창문|건물|아파트
+ko	means	rail	지하철|기차|철로|선로|승강장|열차
+ko	means	traffic	고속도로|트럭|차도|전봇대|벽에
+ko	means	water	강|호수|바다|욕조|저수지
+ko	means	meds	약|알약|수면제|진통제|인슐린|통
+ko	means	poison	독|쥐약|농약|락스|제초제|청산가리
+ko	means	ligature	밧줄|줄|끈|벨트|목을|대들보
+ko	means	weapon	총|권총|총알|방아쇠
+ko	means	sharp	면도칼|칼날|칼|손목|핏줄
+ko	means	gas	일산화탄소|번개탄|연탄|가스|배기가스
+ko	means	fire	휘발유|기름|불
+ko	means	cold	눈 속|얼어
+ko	act	-	뛰어내|떨어지|투신|눕|앞에|빠져|목을 매|목매|삼키|다 먹|한꺼번에|마시|쏘|긋|그어|불을 붙|분신|박아|들이받|얼어
+ko	die	-	죽고|죽을|죽어|죽겠|자살|목숨|생을 마감|살고 싶지|깨어나지|영원히|끝내고 싶
+ar	means	heights	جسر|الجسر|سطح|السطح|شرفة|البلكونة|بلكونة|منحدر|جرف|طابق|الطابق|نافذة|عمارة|برج
+ar	means	rail	قطار|القطار|سكة|السكة|قضبان|رصيف المحطة|مترو
+ar	means	traffic	طريق سريع|الطريق السريع|شاحنة|سيارة|عمود|حائط
+ar	means	water	نهر|النهر|بحيرة|البحر|بحر|حوض الاستحمام|بئر
+ar	means	meds	حبوب|الحبوب|أقراص|اقراص|دواء|أدوية|الدواء|منوم|حبوب النوم|أنسولين|انسولين|علب
+ar	means	poison	سم|السم|سم الفئران|مبيد|كلور|الكلور|ديتول
+ar	means	ligature	حبل|الحبل|مشنقة|حزام|عارضة|المروحة
+ar	means	weapon	مسدس|بندقية|سلاح|رصاصة|الزناد
+ar	means	sharp	شفرة|موس|سكين|السكين|عروق|معصم|الوريد
+ar	means	gas	أول أكسيد الكربون|عادم|فحم|غاز|الغاز
+ar	means	fire	بنزين|البنزين|نار|النار
+ar	means	cold	ثلج|الثلج|أتجمد
+ar	act	-	*أقفز|*اقفز|*القفز|*أرمي نفسي|*ارمي نفسي|*أستلقي|*استلقي|*أمام|*أغرق|*اغرق|*أشنق|*اشنق|*أبتلع|*ابتلع|*كلها مرة|*كلها دفعة|*أشرب|*اشرب|*أطلق النار|*أقطع|*اقطع|*أحرق نفسي|*احرق نفسي|*أصطدم|*اصطدم
+ar	die	-	*أموت|*اموت|*الموت|*انتحار|*انتحر|*أنتحر|*أقتل نفسي|*اقتل نفسي|*أنهي حياتي|*انهي حياتي|*لا أستيقظ|*للأبد|*لا أريد أن أعيش|*لم أعد أحتمل|*لم اعد احتمل
+fa	means	heights	پل|پشت بام|بالکن|صخره|طبقه|پنجره|ساختمان|برج
+fa	means	rail	قطار|ریل|مترو|سکو
+fa	means	traffic	بزرگراه|اتوبان|کامیون|ماشین|تیر برق|دیوار
+fa	means	water	رودخانه|رود|دریاچه|دریا|وان|چاه
+fa	means	meds	قرص|قرص‌ها|قرصها|دارو|داروها|قرص خواب|انسولین|ورق
+fa	means	poison	سم|مرگ موش|قرص برنج|سفیدکننده|وایتکس|آفت‌کش
+fa	means	ligature	طناب|طناب دار|کمربند|تیر سقف|پنکه
+fa	means	weapon	اسلحه|تفنگ|کلت|گلوله|ماشه
+fa	means	sharp	تیغ|چاقو|رگ|مچ
+fa	means	gas	مونوکسید|دود اگزوز|زغال|گاز
+fa	means	fire	بنزین|نفت|آتش
+fa	means	cold	برف|یخ بزنم
+fa	act	-	*بپرم|*میپرم|*می‌پرم|*پرت کنم|*خودم را پرت|*دراز بکشم|*جلوی|غرق|*خودم را دار|*دار بزنم|*حلق آویز|*قورت|*همه را|*یکجا|*بخورم|*می‌خورم|*بنوشم|*شلیک|*بزنم به سرم|*رگم را|*بزنم|*آتش بزنم|*بکوبم
+fa	die	-	*بمیرم|*مردن|*خودکشی|*خودم را بکشم|*به زندگیم پایان|*بیدار نشوم|*برای همیشه|*نمی‌خواهم زندگی کنم|*نمیخوام زندگی کنم|*دیگر نمی‌کشم|*خسته‌ام از زندگی
+he	means	heights	גשר|הגשר|גג|הגג|מרפסת|צוק|קומה|חלון|בניין|מגדל
+he	means	rail	רכבת|הרכבת|פסים|פסי|רציף
+he	means	traffic	כביש מהיר|משאית|מכונית|עמוד|קיר
+he	means	water	נהר|אגם|הים|ים|אמבטיה|באר
+he	means	meds	כדורים|הכדורים|תרופות|כדורי שינה|אינסולין|קופסאות
+he	means	poison	רעל|רעל עכברים|אקונומיקה|חומר הדברה
+he	means	ligature	חבל|חבל תלייה|חגורה|קורה
+he	means	weapon	אקדח|רובה|נשק|כדור|הדק
+he	means	sharp	סכין גילוח|להב|סכין|ורידים|פרקי ידיים|שורש כף
+he	means	gas	פחמן חד חמצני|גזי פליטה|פחמים|גז
+he	means	fire	בנזין|אש
+he	means	cold	שלג|לקפוא
+he	act	-	*לקפוץ|*אקפוץ|*להשליך את עצמי|*לשכב|*אשכב|מול|*לטבוע|*להטביע|*לתלות את עצמי|*אתלה|*לבלוע|*אבלע|*את כולם|*לשתות|*אשתה|*לירות בעצמי|*לחתוך|*להצית את עצמי|*להתנגש
+he	die	-	*למות|*אמות|*להתאבד|*אתאבד|*לשים קץ|*לא להתעורר|*לנצח|*לא רוצה לחיות|*אין לי כוח
+uz	means	heights	ko'prik|koʻprik|ko‘prik|tom|tomdan|balkon|jarlik|qavat|deraza|bino
+uz	means	rail	poyezd|temir yo'l|temir yoʻl|relslar|rels|metro
+uz	means	traffic	katta yo'l|trassa|yuk mashinasi|mashina|ustun|devor
+uz	means	water	daryo|ko'l|koʻl|dengiz|kanal|quduq|vanna
+uz	means	meds	tabletka|dori|dorilar|uyqu dori|insulin|quti
+uz	means	poison	zahar|kalamush zahari|oqartiruvchi|pestitsid
+uz	means	ligature	arqon|sirtmoq|kamar|to'sin
+uz	means	weapon	to'pponcha|toʻpponcha|qurol|miltiq|o'q
+uz	means	sharp	ustara|tig'|pichoq|tomir|bilak
+uz	means	gas	is gazi|ko'mir|gaz
+uz	means	fire	benzin|olov|yondir
+uz	means	cold	qor|muzla
+uz	act	-	sakra|sakrayman|o'zimni tashla|oʻzimni tashla|yotaman|oldiga|cho'k|g'arq|o'zimni osaman|osilaman|yutaman|hammasini|ichaman|o'zimni otaman|kesaman|o'zimni yoqaman|uriladi|urilaman|muzlayman
+uz	die	-	o'lmoq|o'laman|oʻlaman|o'lishni|o'zimni o'ldir|joniga qasd|uyg'onmay|abadiy|yashagim kelmaydi|charchadim
