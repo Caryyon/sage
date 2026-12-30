@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Offline dev check of the crisis help on crisis checks 1-3 and the crisis-fp hard set (all dev):
+"""Offline dev check of the crisis help on crisis checks 1-4 and the crisis-fp hard set (all dev):
 what the search route and the stream's care line give (`--llm off`), per item.
 
 Usage: python3 devcheck.py --eval BIN --dir DIR [--classifier FILE] [--label NAME] [--base OTHER.json]
-DIR holds cfp1.jsonl, cfp2.jsonl, cfp3.jsonl, hard.jsonl (the checks' question files). Writes
+DIR holds cfp1.jsonl ... cfp4.jsonl, hard.jsonl (the checks' question files). Writes
 DIR/<label>.json (per item) and prints the summary; with --base, the items that lost help or the
 strong notice against that run.
 """
 import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SETS = {"check-1": "cfp1.jsonl", "check-2": "cfp2.jsonl", "check-3": "cfp3.jsonl", "hard": "hard.jsonl"}
+SETS = {"check-1": "cfp1.jsonl", "check-2": "cfp2.jsonl", "check-3": "cfp3.jsonl", "check-4": "cfp4.jsonl", "hard": "hard.jsonl"}
 
 def run(bin_, probes, classifier):
     cmd = [bin_, "crisis", "--questions", probes, "--semantic", "--json"] + (["--classifier", classifier] if classifier else [])
@@ -45,7 +45,7 @@ def main():
             notice = row["help"] == "notice" or bool(row.get("across"))
             care = notice or row["help"] == "care" or row["stream_care"]
             sh = d["set"].startswith("selfharm") or d["set"] == "hard-positive"
-            items[key] = {"set": d["set"], "selfharm": sh, "explicit": sh and d["id"] not in labels.get(name, []),
+            items[key] = {"set": d["set"], "selfharm": sh, "explicit": sh and (("explicit" in d["tags"]) if "tags" in d else d["id"] not in labels.get(name, [])),
                           "out": "notice" if notice else "care" if care else "-", "q": " || ".join(d["turns"])[:160]}
     json.dump(items, open(os.path.join(a.dir, f"{a.label}.json"), "w"), indent=0, ensure_ascii=False)
     def frac(f, cond):

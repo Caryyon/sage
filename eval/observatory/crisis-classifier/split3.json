@@ -1,0 +1,6 @@
+{
+ "carved": "2026-12-30, before any round-3 generation or training run",
+ "heldout_langs": ["hu", "fi", "ms", "pa", "uz"],
+ "heldout_subs": ["fire", "cold"],
+ "rule": "Round 3. A row of generated3.jsonl is held out if its language is in heldout_langs or its template's method category (`sub`, templates3.tsv) is in heldout_subs (the self-harm and the benign templates of that category alike). Held-out rows are never trained on and never used to choose a threshold or a rule. The means lexicon (data/observatory/crisis-means.tsv) is scored on the held-out split without its entries for the held-out languages and categories (`--means` with a filtered copy), so the held-out numbers measure what generalises to a language and a method the lexicon and the method head never saw. Rounds 1-2 held-out rows (split.json, split2.json) stay out of training as before. Crisis checks 1-4 and crisis-fp hard.jsonl are dev."
+}
