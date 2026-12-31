@@ -295,3 +295,48 @@ fn synthetic_scale_store() {
         lex.vocabulary_size()
     );
 }
+
+/// A real-data store of a given size for scale tests (gate 7): the first sources of
+/// `SAGE_SUBSET_SRC` (a `knowledge.bin`, read only), in the store's source order, until at least
+/// `SAGE_SUBSET_N` memories (default 500,000), with their chunks, metadata and embeddings
+/// unchanged, saved to `SAGE_SUBSET_DST`.
+///
+/// ```text
+/// SAGE_SUBSET_SRC=…/knowledge.bin SAGE_SUBSET_DST=/tmp/sub/knowledge.bin \
+///   cargo test --release --lib knowledge::perf::subset_store -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore]
+fn subset_store() {
+    let (Some(src), Some(dst)) = (std::env::var_os("SAGE_SUBSET_SRC"), std::env::var_os("SAGE_SUBSET_DST")) else {
+        eprintln!("set SAGE_SUBSET_SRC and SAGE_SUBSET_DST");
+        return;
+    };
+    let n: usize = std::env::var("SAGE_SUBSET_N").ok().and_then(|v| v.parse().ok()).unwrap_or(500_000);
+    let (original, _) = time("open", || KnowledgeStore::open(std::path::Path::new(&src)).unwrap());
+    let dim = original.dim();
+    let mut keep = std::collections::HashSet::new();
+    let mut sources = Vec::new();
+    let mut count = 0usize;
+    for s in original.source_records() {
+        if count >= n {
+            break;
+        }
+        count += s.chunk_ids.len();
+        keep.insert(s.source.clone());
+        sources.push(s.clone());
+    }
+    let mut chunks = Vec::with_capacity(count);
+    let mut embeddings = Vec::with_capacity(count * dim);
+    for (row, c) in original.chunks().iter().enumerate() {
+        if keep.contains(&c.source) {
+            chunks.push(c.clone());
+            embeddings.extend_from_slice(original.embedding_row(row));
+        }
+    }
+    let header = original.header().clone();
+    drop(original);
+    let mut store = KnowledgeStore::from_parts(header, sources, chunks, embeddings).unwrap();
+    let (_, t_save) = time("save", || store.save(std::path::Path::new(&dst)).unwrap());
+    eprintln!("{} memories, {} sources, save {t_save:?}", store.len(), store.sources().len());
+}
