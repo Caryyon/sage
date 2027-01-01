@@ -16,6 +16,44 @@ pub struct SageConfig {
     pub memory: MemoryConfig,
     /// `[watch]`: `sage watch` (docs/WATCH_SPEC.md).
     pub watch: WatchConfig,
+    /// `[search]`: how hybrid search uses the cross-encoder reranker.
+    pub search: SearchConfig,
+}
+
+/// `[search]`: reranker settings for hybrid search (eval/perf/rerank-PREREG.md).
+/// `rerank_candidates`: how many of the best fused candidates the reranker reorders (0 turns
+/// reranking off; at least the search's limit is reranked). `rerank_max_tokens`: tokens the
+/// reranker reads per (query, passage) pair (16-512; longer pairs are truncated).
+/// `rerank_batch`: score all candidates in one ONNX call instead of one call per pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct SearchConfig {
+    pub rerank_candidates: usize,
+    pub rerank_max_tokens: usize,
+    pub rerank_batch: bool,
+}
+
+impl Default for SearchConfig {
+    fn default() -> Self {
+        SearchConfig { rerank_candidates: 10, rerank_max_tokens: 512, rerank_batch: false }
+    }
+}
+
+impl SearchConfig {
+    /// Clamp out-of-range values (with a warning each).
+    pub fn sanitize(&mut self) -> Vec<String> {
+        let mut w = Vec::new();
+        if self.rerank_candidates > 100 {
+            w.push(format!("[search] rerank_candidates = {} is above 100, using 100", self.rerank_candidates));
+            self.rerank_candidates = 100;
+        }
+        let t = self.rerank_max_tokens.clamp(16, 512);
+        if t != self.rerank_max_tokens {
+            w.push(format!("[search] rerank_max_tokens = {} is outside 16-512, using {t}", self.rerank_max_tokens));
+            self.rerank_max_tokens = t;
+        }
+        w
+    }
 }
 
 /// `[watch]`: how long a file must be quiet before `sage watch` learns or forgets it
@@ -50,6 +88,7 @@ impl Default for SageConfig {
             mcp: McpConfig::default(),
             memory: MemoryConfig::default(),
             watch: WatchConfig::default(),
+            search: SearchConfig::default(),
         }
     }
 }
@@ -454,6 +493,22 @@ mod memory_config_tests {
 }
 
 #[cfg(test)]
+mod search_config_tests {
+    use super::*;
+
+    #[test]
+    fn search_section_defaults_and_parses() {
+        assert_eq!(SageConfig::default().search, SearchConfig { rerank_candidates: 10, rerank_max_tokens: 512, rerank_batch: false });
+        let (cfg, w) = parse_config_text("c", Some("[search]\nrerank_candidates = 5\nrerank_max_tokens = 256\nrerank_batch = true\n"));
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(cfg.search, SearchConfig { rerank_candidates: 5, rerank_max_tokens: 256, rerank_batch: true });
+        let (cfg, w) = parse_config_text("c", Some("[search]\nrerank_max_tokens = 4096\nrerank_batc = true\n"));
+        assert_eq!(cfg.search.rerank_max_tokens, 512);
+        assert!(w.iter().any(|w| w.contains("outside 16-512")) && w.iter().any(|w| w.contains("rerank_batc")), "{w:?}");
+    }
+}
+
+#[cfg(test)]
 mod mcp_config_tests {
     use super::*;
 
@@ -512,6 +567,7 @@ pub fn parse_config_text(path: &str, contents: Option<&str>) -> (SageConfig, Vec
             }
             warnings.extend(cfg.llm.sanitize());
             warnings.extend(cfg.memory.warnings());
+            warnings.extend(cfg.search.sanitize());
             warnings.extend(unknown_keys(contents));
             (cfg, warnings)
         }
@@ -544,9 +600,10 @@ fn unknown_keys(contents: &str) -> Vec<String> {
     const MCP: &[&str] = &["learn_roots", "allow_forget"];
     const MEMORY: &[&str] = &["corrections", "corrections_detector", "corrections_application"];
     const WATCH: &[&str] = &["settle"];
+    const SEARCH: &[&str] = &["rerank_candidates", "rerank_max_tokens", "rerank_batch"];
     let Ok(table) = contents.parse::<toml::Table>() else { return Vec::new() };
     let mut out = Vec::new();
-    for (section, known) in [("llm", LLM), ("mcp", MCP), ("memory", MEMORY), ("watch", WATCH)] {
+    for (section, known) in [("llm", LLM), ("mcp", MCP), ("memory", MEMORY), ("watch", WATCH), ("search", SEARCH)] {
         if let Some(t) = table.get(section).and_then(|v| v.as_table()) {
             for k in t.keys().filter(|k| !known.contains(&k.as_str())) {
                 out.push(format!("unknown key '{k}' in [{section}] is ignored (known: {})", known.join(", ")));

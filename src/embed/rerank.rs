@@ -181,19 +181,39 @@ pub fn download(id: &str) -> Result<(), EmbedError> {
     Ok(())
 }
 
-/// Build a reranker from raw file bytes.
+/// How a loaded reranker reads its input (`[search]` in config.toml; see
+/// eval/perf/rerank-PREREG.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RerankOptions {
+    /// Tokens per (query, passage) pair; longer pairs are truncated. Capped at the spec's
+    /// [`RerankSpec::max_tokens`].
+    pub max_tokens: usize,
+    /// Score all passages of one call in a single padded ONNX run instead of one run per pair.
+    /// Faster, but with the int8 (dynamically quantized) model a passage's score can then
+    /// depend slightly on the other passages in the batch.
+    pub batch: bool,
+}
+
+impl Default for RerankOptions {
+    fn default() -> Self {
+        RerankOptions { max_tokens: 512, batch: false }
+    }
+}
+
+/// Build a reranker from raw file bytes, truncating pairs at `max_tokens`.
 pub(crate) fn build_model(
     spec: &RerankSpec,
     onnx: Vec<u8>,
     tokenizer: TokenizerFiles,
+    max_tokens: usize,
 ) -> Result<TextRerank, EmbedError> {
     let mut opts = RerankInitOptionsUserDefined::default();
-    opts.max_length = spec.max_tokens;
+    opts.max_length = max_tokens.clamp(1, spec.max_tokens);
     TextRerank::try_new_from_user_defined(UserDefinedRerankingModel::new(onnx, tokenizer), opts)
         .map_err(|e| unavailable(spec, format!("loading the ONNX model failed: {e:#}")))
 }
 
-fn load_from_files(spec: &RerankSpec, files: &ModelFiles) -> Result<TextRerank, EmbedError> {
+fn load_from_files(spec: &RerankSpec, files: &ModelFiles, max_tokens: usize) -> Result<TextRerank, EmbedError> {
     let read = |p: &Path| {
         std::fs::read(p).map_err(|e| unavailable(spec, format!("reading {}: {e}", p.display())))
     };
@@ -204,33 +224,35 @@ fn load_from_files(spec: &RerankSpec, files: &ModelFiles) -> Result<TextRerank, 
         special_tokens_map_file: read(c)?,
         tokenizer_config_file: read(d)?,
     };
-    build_model(spec, read(&files.onnx)?, tokenizer)
+    build_model(spec, read(&files.onnx)?, tokenizer, max_tokens)
 }
 
-/// Rerankers loaded in this process, by id.
-static LOADED: OnceLock<Mutex<HashMap<&'static str, Arc<TextRerank>>>> = OnceLock::new();
+/// Rerankers loaded in this process, by id and truncation length.
+#[allow(clippy::type_complexity)]
+static LOADED: OnceLock<Mutex<HashMap<(&'static str, usize), Arc<TextRerank>>>> = OnceLock::new();
 
 /// The loaded model, if it is bundled or cached (`None`: not available offline).
-fn shared_model_offline(spec: &'static RerankSpec) -> Option<Result<Arc<TextRerank>, EmbedError>> {
+fn shared_model_offline(spec: &'static RerankSpec, max_tokens: usize) -> Option<Result<Arc<TextRerank>, EmbedError>> {
+    let max_tokens = max_tokens.clamp(1, spec.max_tokens);
     let map = LOADED.get_or_init(Default::default);
     let mut loaded = map.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some(m) = loaded.get(spec.id) {
+    if let Some(m) = loaded.get(&(spec.id, max_tokens)) {
         return Some(Ok(m.clone()));
     }
     #[cfg(feature = "bundled-reranker")]
-    let bundled = bundled::load(spec);
+    let bundled = bundled::load(spec, max_tokens);
     #[cfg(not(feature = "bundled-reranker"))]
     let bundled: Option<Result<TextRerank, EmbedError>> = None;
     let model = match bundled {
         Some(m) => m,
         None => {
             let files = cached_files(spec, &paths::fastembed_cache_dir())?;
-            load_from_files(spec, &files)
+            load_from_files(spec, &files, max_tokens)
         }
     };
     Some(model.map(|m| {
         let m = Arc::new(m);
-        loaded.insert(spec.id, m.clone());
+        loaded.insert((spec.id, max_tokens), m.clone());
         m
     }))
 }
@@ -239,6 +261,7 @@ fn shared_model_offline(spec: &'static RerankSpec) -> Option<Result<Arc<TextRera
 pub struct FastReranker {
     spec: &'static RerankSpec,
     model: Arc<TextRerank>,
+    batch: bool,
 }
 
 impl std::fmt::Debug for FastReranker {
@@ -253,10 +276,15 @@ impl std::fmt::Debug for FastReranker {
 /// `None`: not available (see [`download`]). `Some(Err)`: the files are there but can't be
 /// loaded.
 pub fn load_offline(id: &str) -> Option<Result<FastReranker, EmbedError>> {
+    load_offline_with(id, RerankOptions::default())
+}
+
+/// [`load_offline`] with these [`RerankOptions`].
+pub fn load_offline_with(id: &str, opts: RerankOptions) -> Option<Result<FastReranker, EmbedError>> {
     let Some(spec) = spec(id) else {
         return Some(Err(EmbedError::UnknownEmbedder(id.to_string())));
     };
-    shared_model_offline(spec).map(|r| r.map(|model| FastReranker { spec, model }))
+    shared_model_offline(spec, opts.max_tokens).map(|r| r.map(|model| FastReranker { spec, model, batch: opts.batch }))
 }
 
 impl Reranker for FastReranker {
@@ -265,11 +293,13 @@ impl Reranker for FastReranker {
     }
 
     fn score(&self, query: &str, passages: &[&str]) -> Result<Vec<f32>, EmbedError> {
-        // Batch size 1: one ONNX run per pair (fastembed runs them in parallel), because with
-        // dynamic quantization a batch's scores depend on each other.
+        // Default: batch size 1, one ONNX run per pair (fastembed runs them in parallel),
+        // because with dynamic quantization a batch's scores depend on each other. With
+        // `batch`, one padded run for all passages.
+        let batch = if self.batch { passages.len().max(1) } else { 1 };
         let results = self
             .model
-            .rerank(query, passages.to_vec(), false, Some(1))
+            .rerank(query, passages.to_vec(), false, Some(batch))
             .map_err(|e| EmbedError::Failed(format!("{}: {e:#}", self.spec.id)))?;
         let mut out = vec![f32::NAN; passages.len()];
         for r in results {
@@ -324,7 +354,7 @@ mod bundled {
     static SPECIAL_TOKENS_MAP: &[u8] = bundled_file!("special_tokens_map.json");
     static TOKENIZER_CONFIG: &[u8] = bundled_file!("tokenizer_config.json");
 
-    pub(crate) fn load(spec: &RerankSpec) -> Option<Result<TextRerank, EmbedError>> {
+    pub(crate) fn load(spec: &RerankSpec, max_tokens: usize) -> Option<Result<TextRerank, EmbedError>> {
         if spec.id != BUNDLED_ID {
             return None;
         }
@@ -334,7 +364,7 @@ mod bundled {
             special_tokens_map_file: SPECIAL_TOKENS_MAP.to_vec(),
             tokenizer_config_file: TOKENIZER_CONFIG.to_vec(),
         };
-        Some(build_model(spec, ONNX.to_vec(), tokenizer))
+        Some(build_model(spec, ONNX.to_vec(), tokenizer, max_tokens))
     }
 }
 
@@ -426,6 +456,57 @@ mod tests {
             !paths::fastembed_cache_dir().exists(),
             "loading the bundled model must not download anything"
         );
+    }
+
+    /// Per-pair and batched logits for fixed pairs (passages of very different lengths).
+    #[cfg(feature = "bundled-reranker")]
+    fn per_pair_and_batched(max_tokens: usize) -> (Vec<f32>, Vec<f32>) {
+        let q = "How long are raw event files kept before they are deleted?";
+        let long = "The retention policy was reviewed by the platform group in March. ".repeat(40);
+        let passages = [
+            "The espresso machine needs descaling every two months.",
+            "Raw event files are retained in object storage for 400 days, then deleted.",
+            "The capital of France is Paris.",
+            long.as_str(),
+            "Backups of the metrics database are kept for 35 days; raw event files for 400 days. Older objects are removed by a nightly job.",
+            "Staging uses port 8443 and production uses port 9443.",
+            "Old event files are deleted after a retention period of about thirteen months.",
+        ];
+        let one = load_offline_with(JINA_TURBO, RerankOptions { max_tokens, batch: false }).unwrap().unwrap();
+        let all = load_offline_with(JINA_TURBO, RerankOptions { max_tokens, batch: true }).unwrap().unwrap();
+        (one.score(q, &passages).unwrap(), all.score(q, &passages).unwrap())
+    }
+
+    #[cfg(feature = "bundled-reranker")]
+    fn order(s: &[f32]) -> Vec<usize> {
+        let mut i: Vec<usize> = (0..s.len()).collect();
+        i.sort_by(|&x, &y| s[y].total_cmp(&s[x]));
+        i
+    }
+
+    /// C3 of eval/perf/rerank-PREREG.md, with the pre-registered tolerance: one batched ONNX
+    /// run must score like one run per pair (|Δlogit| <= 0.05 each, same order). It FAILS with
+    /// the int8 model (dynamic quantization scales over the whole batch: max |Δ| ~0.09 at 512
+    /// tokens, ~0.11 at 256, and at 256 two near-tied irrelevant passages swap places), so
+    /// batching is not output-equivalent; kept as the record, see
+    /// eval/perf/rerank-RESULTS.md. Run: `cargo test --features bundled-models --lib
+    /// batched_scoring -- --ignored`.
+    #[cfg(feature = "bundled-reranker")]
+    #[test]
+    #[ignore = "fails with the int8 model: batched logits differ by up to ~0.1 (rerank-RESULTS.md)"]
+    fn batched_scoring_matches_per_pair_scoring() {
+        let dir = tempfile::tempdir().unwrap();
+        let _home = crate::paths::HomeGuard::new(dir.path());
+        let mut fails = Vec::new();
+        for max_tokens in [512, 256] {
+            let (a, b) = per_pair_and_batched(max_tokens);
+            let max_d = a.iter().zip(&b).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+            eprintln!("max_tokens {max_tokens}: max |Δlogit| {max_d:.4}; per-pair {a:?}; batched {b:?}");
+            if max_d > 0.05 || order(&a) != order(&b) {
+                fails.push(max_tokens);
+            }
+        }
+        assert!(fails.is_empty(), "not equivalent at max_tokens {fails:?}");
     }
 
     /// Needs the model: `cargo test --lib embed::rerank -- --ignored` (downloads ~39 MB into a

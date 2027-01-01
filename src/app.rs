@@ -638,6 +638,7 @@ impl Sage {
     pub fn open_at(home: impl Into<PathBuf>) -> Result<Self, AppError> {
         let home = home.into();
         let config = config::load_config_from(&home.join("config.toml").to_string_lossy());
+        let search_base = RetrieveOptions { rerank_candidates: config.search.rerank_candidates, ..RetrieveOptions::default() };
         let sage = Sage {
             home,
             config,
@@ -645,7 +646,7 @@ impl Sage {
             embedder: Mutex::new(None),
             reranker: OnceLock::new(),
             rerank: true,
-            search_base: RetrieveOptions::default(),
+            search_base,
             calibration: crate::knowledge::Calibration::default(),
             notice: Arc::new(|m: &str| eprintln!("{m}")),
             warned_layout: std::sync::atomic::AtomicBool::new(false),
@@ -674,6 +675,7 @@ impl Sage {
 
     /// Use this configuration instead of the data directory's `config.toml`.
     pub fn with_config(mut self, config: SageConfig) -> Self {
+        self.search_base.rerank_candidates = config.search.rerank_candidates;
         self.config = config;
         self
     }
@@ -1830,14 +1832,19 @@ impl Sage {
             return None;
         }
         self.reranker
-            .get_or_init(|| match embed::rerank::load_offline(embed::DEFAULT_RERANKER) {
+            .get_or_init(|| {
+                let opts = embed::rerank::RerankOptions {
+                    max_tokens: self.config.search.rerank_max_tokens,
+                    batch: self.config.search.rerank_batch,
+                };
+                match embed::rerank::load_offline_with(embed::DEFAULT_RERANKER, opts) {
                 None => None,
                 Some(Ok(r)) => Some(Arc::new(r) as Arc<dyn Reranker>),
                 Some(Err(e)) => {
                     self.notice(&format!("warning: {e}; search ranks without the reranker"));
                     None
                 }
-            })
+            }})
             .clone()
     }
 
@@ -1857,7 +1864,7 @@ impl Sage {
         let available_offline = embed::rerank::is_available_offline(id);
         let active = self.rerank && available_offline;
         let note = if active {
-            format!("reranks the best {} hybrid search candidates", RetrieveOptions::default().rerank_candidates)
+            format!("reranks the best {} hybrid search candidates", self.search_base.rerank_candidates)
         } else if !self.rerank {
             "turned off: search ranks by fused dense + lexical scores only".to_string()
         } else {
