@@ -86,7 +86,7 @@ SAGE v0.9.0
   Knowledge:        /home/you/.sage/knowledge.bin (22.59 KB)
                     2 sources, 12 chunks; updated 2026-11-29 18:09
   Embedder:         fastembed:bge-small-en-v1.5 (384-dim) — available offline
-  Reranker:         fastembed:jina-reranker-v1-turbo-en — built in; reranks the best 10 hybrid search candidates
+  Reranker:         fastembed:jina-reranker-v1-turbo-en — built in; reranks the best 5 hybrid search candidates
   Answers:          extractive, no LLM (no local Ollama chat model found; set [llm] in config.toml to use one)
   Corrections:      on — 0 supersessions recorded (newer passages ranked above the ones they update); no dream yet
   Usage records:    1 answer waiting to be folded into the store on the next write

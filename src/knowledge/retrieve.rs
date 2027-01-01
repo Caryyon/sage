@@ -86,7 +86,9 @@ pub struct RetrieveOptions {
     /// Reciprocal-rank-fusion constant ([`Fusion::Rrf`]).
     pub rrf_k: f32,
     /// With a reranker ([`Retriever::with_reranker`]): how many of the best fused candidates it
-    /// reorders (at least `top_k`). 0 turns reranking off.
+    /// reorders (at least `top_k`). 0 turns reranking off. Default 5 (was 10 up to v0.9.0):
+    /// same dev recall and abstention, search p95 at 500k 391 -> 257 ms on 4 threads
+    /// (eval/perf/rerank-RESULTS.md, config C2).
     pub rerank_candidates: usize,
     /// Stored-embedding cosine above which a candidate duplicates a kept hit, provided their
     /// texts also overlap by more than [`RetrieveOptions::dup_cosine_jaccard`].
@@ -126,7 +128,7 @@ impl Default for RetrieveOptions {
             fusion: Fusion::Linear,
             dense_weight: 0.7,
             rrf_k: 60.0,
-            rerank_candidates: 10,
+            rerank_candidates: 5,
             dup_cosine: 0.97,
             dup_cosine_jaccard: 0.6,
             dup_jaccard: 0.85,

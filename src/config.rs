@@ -22,7 +22,8 @@ pub struct SageConfig {
 
 /// `[search]`: reranker settings for hybrid search (eval/perf/rerank-PREREG.md).
 /// `rerank_candidates`: how many of the best fused candidates the reranker reorders (0 turns
-/// reranking off; at least the search's limit is reranked). `rerank_max_tokens`: tokens the
+/// reranking off; at least the search's limit is reranked; default 5, config C2 of
+/// eval/perf/rerank-RESULTS.md). `rerank_max_tokens`: tokens the
 /// reranker reads per (query, passage) pair (16-512; longer pairs are truncated).
 /// `rerank_batch`: score all candidates in one ONNX call instead of one call per pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -35,7 +36,7 @@ pub struct SearchConfig {
 
 impl Default for SearchConfig {
     fn default() -> Self {
-        SearchConfig { rerank_candidates: 10, rerank_max_tokens: 512, rerank_batch: false }
+        SearchConfig { rerank_candidates: 5, rerank_max_tokens: 512, rerank_batch: false }
     }
 }
 
@@ -498,7 +499,7 @@ mod search_config_tests {
 
     #[test]
     fn search_section_defaults_and_parses() {
-        assert_eq!(SageConfig::default().search, SearchConfig { rerank_candidates: 10, rerank_max_tokens: 512, rerank_batch: false });
+        assert_eq!(SageConfig::default().search, SearchConfig { rerank_candidates: 5, rerank_max_tokens: 512, rerank_batch: false });
         let (cfg, w) = parse_config_text("c", Some("[search]\nrerank_candidates = 5\nrerank_max_tokens = 256\nrerank_batch = true\n"));
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(cfg.search, SearchConfig { rerank_candidates: 5, rerank_max_tokens: 256, rerank_batch: true });

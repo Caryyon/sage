@@ -22,7 +22,9 @@
 //! fp32 one (eval/results/tuning-v0.7.md).
 //!
 //! Tuning results (dev split only): reranking the 10 best fused candidates raised answerable
-//! hit@1 from 0.790 to 0.887 and paraphrase hit@1 from 0.4 to 0.6; see
+//! hit@1 from 0.790 to 0.887 and paraphrase hit@1 from 0.4 to 0.6. Since gate 7
+//! (eval/perf/rerank-RESULTS.md) search reranks the best 5 by default: same dev recall and
+//! abstention as 10, ~35% faster; see
 //! [`crate::knowledge::calibration`] for how its scores decide confidence.
 
 use super::fast::TOKENIZER_FILES;
